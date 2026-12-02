@@ -30,6 +30,8 @@ namespace Assets.Scripts.DE.Client.UI
 
         public GameObject ScreenTransferLayerNode => _ScreenTransferLayerNode;
 
+        public GameObject LoadingLayerNode => _LoadingLayerNode;
+
         public GameObject NotificationLayerNode => _NotificationLayerNode;
 
         public GameObject DialogLayerNode => _DialogLayerNode;
@@ -39,6 +41,7 @@ namespace Assets.Scripts.DE.Client.UI
         private GameObject _RootNode;
         private GameObject _DebugInfoLayerNode;
         private GameObject _ScreenTransferLayerNode;
+        private GameObject _LoadingLayerNode;
         private GameObject _NotificationLayerNode;
         private GameObject _DialogLayerNode;
         private GameObject _PanelLayerNode;

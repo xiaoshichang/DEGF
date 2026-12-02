@@ -22,6 +22,58 @@ Demo 通过 `ApplicationRoot.RegisterGameplay` 注册业务程序集和 `GameIns
 在 Unity 中刷新资源并重新生成 IDE 项目文件后，可构建 `Demo/Demo.sln`。
 启动注册的回归验证位于 Unity Test Runner 的 EditMode 测试 `Demo.Client.Tests.GameplayRegistrationTests`。
 
+## Loading 与玩家输入
+
+`UIManager.Loading.cs` 管理 Loading 实例。`LoadingLayer` 的排序为 350，位于 NotificationLayer（300）上方、ScreenTransferLayer（400）下方；
+转场遮罩可以覆盖 Loading。每次打开的视图直接挂在 LoadingLayer 下，不增加 LoadingRoot 或 InputBlocker，不参与 Panel 栈。
+
+`ShowLoading(LoadingRequest request)` 同步取得 Prefab 并创建实例，返回 `ILoadingView`。
+请求包含 `ResourcePath` 和可选的 `object Args`；资源路径沿用 AssetManager 的逻辑路径，业务可为 Args 定义专用类型。
+Prefab 的根节点必须有 RectTransform，且恰好有一个实现 ILoadingView 的 MonoBehaviour。
+
+```csharp
+// 先在此路径制作业务 Prefab，并在根节点挂载 LoadingViewBase 或业务派生视图。
+var request = new LoadingRequest("Demo/Asb/UI/Loading/Loading.prefab");
+ILoadingView view = UIManager.Instance.ShowLoading(request);
+view.SetProgress(0.5f);
+view.SetProgress(1.0f);
+UIManager.Instance.CloseLoading(view);
+```
+
+`ILoadingView` 只定义 Show(args)、SetProgress(progress)、Hide()，没有 Loading 过程事件。
+`LoadingViewBase` 提供可复写的默认实现：显示时重置进度，更新可选的 Slider 和百分比 Text，隐藏时停用节点。
+自定义视图可覆写 Show 解析 Args，覆写 SetProgress 更新自己的文本、图片或动画；调用基类行为时使用对应的 base 方法。
+进度限制在 0～1，到达 100% 不自动关闭。实例、资源句柄及退出时的清理由 UIManager 管理，业务统一通过 CloseLoading 结束实例。
+多个视图可以同时打开，同一路径也可创建多个实例；不互斥、不排队、不自动替换，显示关系由业务保证。
+
+玩家输入许可独立放在 `UIManager.PlayerInput.cs`，不与 Loading、转场或进度绑定。
+`SetPlayerInputEnabled(uint source, bool enabled)` 的 source 为 0～63 的位索引，通常由业务层的 uint 枚举转换得到；
+不同业务枚举需避免数值重叠，不使用 Flags 位值作为 source。
+内部用一个 ulong 记录禁止输入的 source，默认全允许；任意一个 source 为 false 时 CanPlayerInput 为 false，
+只有全部限制解除才恢复。重复设置同一 source 不累计次数，越界 source 抛出 ArgumentOutOfRangeException。
+
+```csharp
+// source 由业务枚举提供；一个业务来源只解除自己设置的限制。
+uint source = 0;
+UIManager.Instance.SetPlayerInputEnabled(source, false);
+try
+{
+    // 业务组织加载、转场以及 Loading 的打开、进度更新和关闭。
+}
+finally
+{
+    UIManager.Instance.SetPlayerInputEnabled(source, true);
+}
+```
+
+UIManager 在项目的 EventSystem 上安装 PlayerInputModule，并保留原 StandaloneInputModule 的输入配置；清理时恢复原来启用的模块。
+该模块约束触屏、鼠标和键盘／手柄导航，禁止输入时清理按下、拖动、悬停和选中状态，不补发点击或提交。
+禁用期间的输入不排队，尚未抬起的触屏输入需先释放再接受新触摸。
+输入许可由底层输入模块统一检查，业务消费经过筛选的输入，不在各个按钮、GM 命令或游戏逻辑中独立判断。
+其他底层输入模块可订阅 PlayerInputEnabledChanged 清理持续输入状态。
+当前接入范围为 EventSystem；UnityEngine.Input 的直接查询不会被引擎停用，GM 原有的直接键盘读取保留原行为。
+后续游戏、相机等设备输入应经过统一的底层输入模块，再在该模块接入总开关。网络、加载、UI 动画及已开始的业务流程继续运行。
+
 ## 3D URP 与 Demo 资源
 
 项目默认使用 3D 模式和 `Assets/Settings/Renderer3D.asset`，由现有 `UniversalRP.asset` 引用。

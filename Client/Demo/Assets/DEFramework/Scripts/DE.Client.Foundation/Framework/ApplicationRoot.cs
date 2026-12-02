@@ -149,6 +149,7 @@ namespace Assets.Scripts.DE.Client.Framework
         {
             _UIManager?.UnInit();
             _UIManager = null;
+            UIManager.Instance = null;
         }
 
         private void _InitAssetManager()

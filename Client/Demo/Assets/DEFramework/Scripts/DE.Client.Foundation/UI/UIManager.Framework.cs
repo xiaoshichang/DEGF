@@ -9,6 +9,7 @@ namespace Assets.Scripts.DE.Client.UI
         private const int PanelLayerSortingOrder = 100;
         private const int DialogLayerSortingOrder = 200;
         private const int NotificationLayerSortingOrder = 300;
+        private const int LoadingLayerSortingOrder = 350;
         private const int ScreenTransferLayerSortingOrder = 400;
         private const int DebugInfoLayerSortingOrder = 500;
 
@@ -19,7 +20,7 @@ namespace Assets.Scripts.DE.Client.UI
                 return;
             }
 
-            _RootNode = new GameObject("UIRoot", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            _RootNode = new GameObject("UIRoot", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(CanvasGroup));
             Object.DontDestroyOnLoad(_RootNode);
 
             var canvas = _RootNode.GetComponent<Canvas>();
@@ -39,6 +40,7 @@ namespace Assets.Scripts.DE.Client.UI
             _PanelLayerNode = _CreateLayerNode("PanelLayer", _RootNode.transform, PanelLayerSortingOrder);
             _DialogLayerNode = _CreateLayerNode("DialogLayer", _RootNode.transform, DialogLayerSortingOrder);
             _NotificationLayerNode = _CreateLayerNode("NotificationLayer", _RootNode.transform, NotificationLayerSortingOrder);
+            _LoadingLayerNode = _CreateLayerNode("LoadingLayer", _RootNode.transform, LoadingLayerSortingOrder);
             _ScreenTransferLayerNode = _CreateLayerNode("ScreenTransferLayer", _RootNode.transform, ScreenTransferLayerSortingOrder);
             _DebugInfoLayerNode = _CreateLayerNode("DebugInfoLayer", _RootNode.transform, DebugInfoLayerSortingOrder);
 
@@ -60,13 +62,16 @@ namespace Assets.Scripts.DE.Client.UI
                 _ScreenTransferLayerController.ScreenTransferExited -= _HandleScreenTransferExited;
             }
 
+            _UninitLoading();
             _UninitPanelLayer();
+            _UninitPlayerInput();
 
             _PerformanceDataPanelController = null;
             _GMPanelController = null;
             _ScreenTransferLayerController = null;
             _DebugInfoLayerNode = null;
             _ScreenTransferLayerNode = null;
+            _LoadingLayerNode = null;
             _NotificationLayerNode = null;
             _DialogLayerNode = null;
             _PanelLayerNode = null;
@@ -104,13 +109,14 @@ namespace Assets.Scripts.DE.Client.UI
 
         private void _EnsureEventSystem()
         {
-            if (EventSystem.current != null)
+            var eventSystem = EventSystem.current;
+            if (eventSystem == null)
             {
-                return;
+                _EventSystemNode = new GameObject("EventSystem", typeof(EventSystem));
+                Object.DontDestroyOnLoad(_EventSystemNode);
+                eventSystem = _EventSystemNode.GetComponent<EventSystem>();
             }
-
-            _EventSystemNode = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
-            Object.DontDestroyOnLoad(_EventSystemNode);
+            _InitPlayerInput(eventSystem);
         }
 
         private void _StretchToFullScreen(RectTransform rectTransform)

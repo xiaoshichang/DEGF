@@ -23,7 +23,14 @@ namespace Assets.Scripts.DE.Client.Framework
         public string ClientHost;
         public int ClientPort;
         public Guid AvatarId;
-        public ClientAvatarEntity Avatar;
+        public ClientPlayerAvatarEntity Avatar
+        {
+            get
+            {
+                var avatar = GameInstance.Instance?.PlayerAvatar;
+                return avatar != null && avatar.Guid == AvatarId ? avatar : null;
+            }
+        }
     }
 
     public enum AuthState
@@ -89,7 +96,7 @@ namespace Assets.Scripts.DE.Client.Framework
             _ReceiveBuffer.Clear();
             _PendingGateConfig = null;
             _PendingAccount = string.Empty;
-            _CurrentAccountInfo?.Avatar?.UnInitializeEntity();
+            GameInstance.Instance?.ClearPlayerAvatar();
             _CurrentAccountInfo = null;
             _SetState(AuthState.Idle);
             _ClearLoginCallbacks();
@@ -141,7 +148,7 @@ namespace Assets.Scripts.DE.Client.Framework
             NetworkManager.Instance.Disconnect();
 
             _ReceiveBuffer.Clear();
-            _CurrentAccountInfo?.Avatar?.UnInitializeEntity();
+            GameInstance.Instance?.ClearPlayerAvatar();
             _CurrentAccountInfo = null;
             _PendingAccount = normalizedAccount;
             _PendingGateConfig = _SelectGateConfig(normalizedAccount);
@@ -345,7 +352,7 @@ namespace Assets.Scripts.DE.Client.Framework
             _ReceiveBuffer.Clear();
             _PendingGateConfig = null;
             _PendingAccount = string.Empty;
-            _CurrentAccountInfo?.Avatar?.UnInitializeEntity();
+            GameInstance.Instance?.ClearPlayerAvatar();
             _CurrentAccountInfo = null;
 
             _SetState(AuthState.Idle);
@@ -535,10 +542,10 @@ namespace Assets.Scripts.DE.Client.Framework
                 return;
             }
 
-            var avatar = _CreateAvatar();
+            ClientPlayerAvatarEntity avatar;
             try
             {
-                avatar.InitializeEntity(loginRsp.AvatarData, EntitySerializationProfile.Owner, loginRsp.AvatarId);
+                avatar = ClientEntityFactory.CreatePlayerAvatar(loginRsp.AvatarData, loginRsp.AvatarId);
             }
             catch (Exception error)
             {
@@ -554,17 +561,12 @@ namespace Assets.Scripts.DE.Client.Framework
             }
 
             _CurrentAccountInfo.AvatarId = loginRsp.AvatarId;
-            _CurrentAccountInfo.Avatar = avatar;
+            GameInstance.Instance.SetPlayerAvatar(avatar);
             _SetState(AuthState.Authenticated);
             DELogger.Info(
                 LogTag,
                 "Login succeeded, account=" + _CurrentAccountInfo.Account + ", gate=" + _CurrentAccountInfo.ServerId + ", sessionId=" + _CurrentAccountInfo.SessionId + ", conv=" + _CurrentAccountInfo.Conv + ", avatarId=" + _CurrentAccountInfo.AvatarId + ".");
             _NotifyLoginSucceeded(_CurrentAccountInfo);
-        }
-
-        private ClientAvatarEntity _CreateAvatar()
-        {
-            return (ClientAvatarEntity)Activator.CreateInstance(ClientEntityFactory.PlayerAvatarType);
         }
 
         private bool _InvokeGeneratedClientRpc(ClientAvatarEntity avatar, uint methodId, byte[] argsPayload)
@@ -697,7 +699,7 @@ namespace Assets.Scripts.DE.Client.Framework
             _ReceiveBuffer.Clear();
             _PendingGateConfig = null;
             _PendingAccount = string.Empty;
-            _CurrentAccountInfo?.Avatar?.UnInitializeEntity();
+            GameInstance.Instance?.ClearPlayerAvatar();
             _CurrentAccountInfo = null;
             _SetState(AuthState.Idle);
 

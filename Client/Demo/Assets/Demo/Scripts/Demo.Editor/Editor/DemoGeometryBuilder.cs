@@ -76,7 +76,7 @@ namespace Demo.Editor
             ConvertSceneTemplate();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("Demo geometry generated: City (SpaceNo 1), Outskirts (SpaceNo 2), Warrior, Archer, Mage, Merchant.");
+            Debug.Log("Demo geometry generated: City, Outskirts, Warrior, Archer, Mage, Merchant. Space mappings are configured in SpaceData.");
         }
 
         private static void Configure3DUrp()
@@ -365,7 +365,7 @@ namespace Demo.Editor
         private static void CreateWorld(bool city)
         {
             ClearWorkScene();
-            var root = Node(city ? "City_SpaceNo_1" : "Outskirts_SpaceNo_2", null, Vector3.zero);
+            var root = Node(city ? "City" : "Outskirts", null, Vector3.zero);
             Box("Ground_100x100m", root, new Vector3(0, -0.5f, 0), new Vector3(100, 1, 100), city ? "GrassLight" : "Grass", true);
             if (city)
             {

@@ -1,6 +1,7 @@
 using DE.Share.Entities;
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace DE.Client.Entities
 {
@@ -48,10 +49,11 @@ namespace DE.Client.Entities
         internal bool IsPreInitializing { get; private set; }
 
         /// <summary>
-        /// 唯一初始化入口：PreInitialize → 恢复身份和属性 → Initialize → PostInitialize。
+        /// 唯一初始化入口：在指定容器下创建根节点，再执行 PreInitialize → 恢复身份和属性 → Initialize → PostInitialize。
         /// 只执行一次；阶段失败时中断初始化，调用方通过 UnInitializeEntity 清理部分初始化的资源。
         /// </summary>
         public void InitializeEntity(
+            Transform entityRoot,
             byte[] propertyData = null,
             EntitySerializationProfile profile = EntitySerializationProfile.Owner,
             Guid? entityId = null)
@@ -60,8 +62,13 @@ namespace DE.Client.Entities
             {
                 throw new InvalidOperationException("Entity initialization has already started.");
             }
+            if (entityRoot == null)
+            {
+                throw new ArgumentNullException(nameof(entityRoot));
+            }
 
             LifecycleState = EntityLifecycleState.Initializing;
+            _InitializeRoot(entityRoot);
             IsPreInitializing = true;
             try
             {
@@ -79,8 +86,11 @@ namespace DE.Client.Entities
             {
                 EntitySerializer.RestoreSnapshot(this, profile, propertyData, entityId);
             }
+            _RefreshRootName();
             Initialize();
+            _CheckInitializingRoot();
             PostInitialize();
+            _CheckInitializingRoot();
             LifecycleState = EntityLifecycleState.Initialized;
         }
 
@@ -102,12 +112,13 @@ namespace DE.Client.Entities
             PreUnInitialize();
             UnInitialize();
             PostUnInitialize();
+            _UninitRoot();
             LifecycleState = EntityLifecycleState.UnInitialized;
         }
 
         /// <summary>
-        /// 初始化实体属性和字段，构造组件并准备组件内部的属性与字段；此阶段不处理组件依赖。
-        /// 重写时调用 base，默认值允许随后由 InitializeEntity 的 entityId 或属性快照覆盖。
+        /// 初始化实体属性和字段，构造组件并准备组件内部的属性与字段；根节点已创建，此阶段不处理组件依赖。
+        /// 重写时调用 base，默认值允许随后由 entityId 或属性快照覆盖，恢复后统一更新根节点名称。
         /// </summary>
         protected virtual void PreInitialize()
         {

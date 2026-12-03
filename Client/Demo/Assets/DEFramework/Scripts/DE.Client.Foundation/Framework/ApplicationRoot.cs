@@ -3,8 +3,11 @@ using Assets.Scripts.DE.Client.Core;
 using Assets.Scripts.DE.Client.Network;
 using Assets.Scripts.DE.Client.UI;
 using DE.Client.Entities;
+using DE.Share.DataFramework;
+using DE.Share.DataFramework.DataProvider;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using UnityEngine;
 
@@ -14,6 +17,11 @@ namespace Assets.Scripts.DE.Client.Framework
 
     public class ApplicationRoot : MonoBehaviour
     {
+        [SerializeField, Tooltip("配置表目录；相对路径以 Application.dataPath 为基准，也支持绝对路径。")]
+        private string _DataRoot = "../../../Data/Excel";
+
+        private bool _DataRuntimeInitialized;
+
         public static void RegisterGameplay(Assembly assembly, Func<GameInstance> factory)
         {
             if (assembly == null)
@@ -91,6 +99,23 @@ namespace Assets.Scripts.DE.Client.Framework
             _GameInstance.Init();
         }
 
+        private void _InitDataRuntime()
+        {
+            DataRuntime.Initialize(() => new ExcelDataProvider());
+            _DataRuntimeInitialized = true;
+            DataRuntime.SetRootDirectory(Path.GetFullPath(Path.Combine(Application.dataPath, _DataRoot)));
+        }
+
+        private void _UninitDataRuntime()
+        {
+            if (!_DataRuntimeInitialized)
+            {
+                return;
+            }
+            DataRuntime.Shutdown();
+            _DataRuntimeInitialized = false;
+        }
+
         private void _InitNetworkManager()
         {
             _NetworkManager = new NetworkManager();
@@ -100,7 +125,7 @@ namespace Assets.Scripts.DE.Client.Framework
 
         private void _InitAuthSystem()
         {
-            ClientEntityFactory.Initialize(_RegisteredGameplayAssembly);
+            ClientEntityFactory.DiscoverEntityTypes(_RegisteredGameplayAssembly);
             _AuthSystem = new AuthSystem();
             _AuthSystem.Init();
             AuthSystem.Instance = _AuthSystem;
@@ -185,6 +210,7 @@ namespace Assets.Scripts.DE.Client.Framework
             DELogger.Info("ApplicationRoot Awake");
 
             _CollectAssemblies();
+            _InitDataRuntime();
             _InitAssetManager();
             _InitUIManager();
             _InitNetworkManager();
@@ -214,6 +240,7 @@ namespace Assets.Scripts.DE.Client.Framework
             _UninitNetworkManager();
             _UninitUIManager();
             _UninitAssetManager();
+            _UninitDataRuntime();
             
             DELogger.Info("ApplicationRoot OnDestroy");
             _UninitLogger();

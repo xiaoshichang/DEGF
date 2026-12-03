@@ -67,6 +67,8 @@ finally
 ```
 
 UIManager 在项目的 EventSystem 上安装 PlayerInputModule，并保留原 StandaloneInputModule 的输入配置；清理时恢复原来启用的模块。
+Awake 阶段只记录旧模块，接管延后到 PlayerInputModule.Start，确保场景模块已完成 OnEnable 并缓存 EventSystem。
+只有 EventSystem 已激活的旧模块才执行 DeactivateModule，清理时仅恢复实际由本次接管禁用的模块。
 该模块约束触屏、鼠标和键盘／手柄导航，禁止输入时清理按下、拖动、悬停和选中状态，不补发点击或提交。
 禁用期间的输入不排队，尚未抬起的触屏输入需先释放再接受新触摸。
 输入许可由底层输入模块统一检查，业务消费经过筛选的输入，不在各个按钮、GM 命令或游戏逻辑中独立判断。
@@ -89,9 +91,19 @@ Runtime 场景使用透视相机和有阴影的方向光；新场景模板为 `L
 | `Character` | Warrior、Archer、Mage、Merchant 各占一个目录，分别包含自己的 Prefab、Controller、Animations、Materials 和 Meshes |
 
 两张静态地图的地面均为 100 × 100 米，原点在地面中心，并提供 `SpawnPoint`。
-SpaceNo 1 对应城市，SpaceNo 2 对应郊外，此处是资源命名约定；尚未接入服务器配置表和登录后的空间加载回调。
+空间编号以 `Data/Excel/SpaceData.xlsx` 的 Id 为准，`ScenePrefabPath` 明确指定客户端静态场景 Prefab：
+
+| SpaceNo | Name | ScenePrefabPath |
+| --- | --- | --- |
+| 1001 | MainCity | `Demo/Asb/StaticScene/City.prefab` |
+| 1002 | Arena | `Demo/Asb/StaticScene/Outskirts.prefab` |
+
+Arena 当前复用 Outskirts 静态地图。资源路径相对于 Assets，使用 `/` 并包含 `.prefab` 扩展名。
+DemoSpaceGameplaySystem 按 SpaceNo 查表并异步加载 ScenePrefabPath；新增空间只需配置对应行，不再修改编号分支。
+ApplicationRoot 负责初始化和关闭 DataRuntime；Inspector 中的 Data Root 默认为 `../../../Data/Excel`，相对 Application.dataPath 解析，
+也支持绝对路径。独立客户端需部署配置表并设置对应目录，当前不会自动把仓库 Excel 打入客户端资源包。
 Space 的表现资源以地图 Prefab 提供，不生成对应的 `.unity` 文件，也不使用 Unity SceneManager 管理空间切换。
-后续接入空间加载时，业务应通过 AssetManager 加载地图资源，再按空间生命周期实例化、销毁地图对象并释放加载句柄。
+DemoSpaceGameplaySystem 独立持有 LoadingInstance、地图对象及句柄，在逻辑空间变化或系统清理时释放；Entity 不持有表现资源。
 地图 Prefab 仅包含静态场景内容，相机和光照由客户端统一管理。
 角色不预置在静态地图内，按需实例化。各角色采用一致的约 2 米高主体设计、胶囊身体、球形双手与方形双脚，配饰可能略高于头顶。
 
@@ -106,11 +118,16 @@ Animator 的 `Speed` 大于 0.1 时跑步，小于 0.1 时待机；`Attack`、`H
 
 实体框架从 `DE.Client.Foundation/Entities/ClientEntity` 开始派生，组件从 `ClientEntityComponent` 派生。
 客户端独立维护生命周期、组件集合和 EntitySerializer。
+GameInstance.Root 下建立 EntityRoot，所有实体 Root 按 `[实体实际类型名][Guid]` 命名并平铺挂载，身份恢复后刷新名称。
+ClientEntityFactory 初始化时接收 EntityRoot.transform，并在创建本人和观察者时传入实体；实体自行创建和销毁 Root，GameInstance 不维护根节点实体集合。
+空间成员关系不改变实体根节点父级；地图表现由 GameplaySystem 挂在对应 Space.Root 下，资源仍由系统管理。
 框架在鉴权初始化前反射扫描 `ApplicationRoot.RegisterGameplay` 注册的业务程序集，自动发现 Avatar、PlayerAvatar、Space 和 Npc。
-`DemoClientAvatarEntity` 对应 `DemoServerAvatarEntity`，用于观察者实体；`DemoClientPlayerAvatarEntity` 继承前者，仅由登录流程创建本人。
-Space 对应 `DemoClientSpaceEntity` / `DemoServerSpaceEntity`；空间加载回调只安装在 PlayerAvatar 上。
-普通 Avatar 取业务继承链的根类型，PlayerAvatar 取其唯一业务派生分支；无派生类型时回退到普通 Avatar，多个分支在启动时明确报错。
-`ClientEntityFactory` 按客户端类名中的 `Client` → `Server` 建立服务器名称映射，排除 PlayerAvatar 分支；Npc 现有同名映射保持兼容。
+`DemoClientAvatarEntity : ClientAvatarEntity` 对应 `DemoServerAvatarEntity`，用于观察者实体。
+`DemoClientPlayerAvatarEntity : ClientPlayerAvatarEntity` 仅由登录流程创建本人，两个业务分支通过相同的 BasicInfo 组件属性复用协议。
+Space 对应 `DemoClientSpaceEntity` / `DemoServerSpaceEntity`；本人直接处理逻辑入场，表现加载由 GameInstance 下的 GameplaySystem 负责。
+普通 Avatar 与 PlayerAvatar 分别从 ClientAvatarEntity、ClientPlayerAvatarEntity 发现，普通分支排除本人类型；没有业务类型时回退到对应框架类型。
+`ClientEntityFactory` 按客户端类名中的 `Client` → `Server` 建立服务器名称映射，排除 PlayerAvatar 分支。
+Npc 使用 `DemoClientNpcEntity` / `DemoServerNpcEntity` 对应。
 DemoGameInstance 不再手动注册实体，反射构造的业务类型使用 Preserve 保留；会话重置及鉴权清理时清空类型注册。
 EntityPropertyAttribute、EntityComponentAttribute 和 EntityPropertyFlag 统一定义在 `DE.Share/Entities`，双端通过 `DE.Share.Entities` 使用。
 服务器在 DE.Server.Entities 内实现对应类型，双端使用版本 4 的属性树协议。
@@ -125,7 +142,7 @@ EntityPropertyAttribute、EntityComponentAttribute 和 EntityPropertyFlag 统一
 Profile 区分 Owner、Observer、Migration；Mode 区分 Snapshot、Patch。Owner 同时接收 ClientServer 和 AllClients，Observer 接收 AllClients。
 Snapshot 恢复状态；服务器 setter 仅按属性路径标脏，发送时由 SG 读取当前字段，每个属性只发送最新值，发送后清空脏集合，暂不处理发送失败或重试。
 不记录中间值，不保证跨属性变化顺序；本地回调仍逐次执行。RPC 与属性同步不保证相互顺序，服务器没有接收 Patch 的入口。
-客户端依赖有序传输按包和记录的接收顺序应用，不维护同步基线，不去重或检查序号缺口；Owner 快照在开始加载空间时应用。
+客户端依赖有序传输按包和记录的接收顺序应用，不维护同步基线，不去重或检查序号缺口；Owner 快照在入场 RPC 中建立空间引用后应用。
 接收端先完整校验，再重新解析并直接赋值后备字段，不触发属性回调；业务通过 `OnPropertiesApplied` 读取本次属性状态更新，不将其作为逐次变化事件。
 Owner / Observer 跳过未知节点；`Guid` 必须存在，Migration 严格要求完整且兼容的服务端状态。
 双端 Transform 组件直接操作 `Position` 和 `Rotation` 属性，使用共享数学类型，属性访问器由 SG 生成。

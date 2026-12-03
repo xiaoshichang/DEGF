@@ -16,19 +16,69 @@ namespace DE.Client.Entities
 
         internal void Add(ClientEntity entity)
         {
+            if (entity is ClientPlayerAvatarEntity)
+            {
+                throw new InvalidOperationException("The local PlayerAvatar must enter through its Space component.");
+            }
+            if (_entities.TryGetValue(entity.Guid, out var previous) && previous is ClientPlayerAvatarEntity)
+            {
+                entity.UnInitializeEntity();
+                throw new InvalidOperationException("An observer snapshot cannot replace the local PlayerAvatar.");
+            }
             Remove(entity.Guid);
+            if (!IsInitialized)
+            {
+                entity.UnInitializeEntity();
+                return;
+            }
+            if (entity is ClientAvatarEntity avatar)
+            {
+                avatar.SpaceCmpt.EnterSpace(this);
+                return;
+            }
+            AddMember(entity);
+        }
+
+        internal void AddMember(ClientEntity entity, bool notify = true)
+        {
             _entities.Add(entity.Guid, entity);
+            if (notify)
+            {
+                NotifyMemberAdded(entity);
+            }
+        }
+
+        internal void NotifyMemberAdded(ClientEntity entity)
+        {
             InvokeSafely(EntityAdded, entity);
+        }
+
+        internal void RemoveMember(ClientEntity entity)
+        {
+            if (_entities.TryGetValue(entity.Guid, out var member) && ReferenceEquals(member, entity))
+            {
+                _entities.Remove(entity.Guid);
+                InvokeSafely(item => item.OnRemovedFromSpace(), entity);
+                InvokeSafely(EntityRemoved, entity);
+            }
         }
 
         internal void Remove(Guid entityId)
         {
             if (_entities.TryGetValue(entityId, out var entity))
             {
-                _entities.Remove(entityId);
-                InvokeSafely(item => item.OnRemovedFromSpace(), entity);
-                InvokeSafely(item => item.UnInitializeEntity(), entity);
-                InvokeSafely(EntityRemoved, entity);
+                if (entity is ClientAvatarEntity avatar)
+                {
+                    avatar.SpaceCmpt.LeaveSpace();
+                }
+                else
+                {
+                    RemoveMember(entity);
+                }
+                if (!(entity is ClientPlayerAvatarEntity))
+                {
+                    entity.UnInitializeEntity();
+                }
             }
         }
 

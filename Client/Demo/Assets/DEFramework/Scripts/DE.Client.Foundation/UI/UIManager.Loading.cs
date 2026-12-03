@@ -7,13 +7,13 @@ namespace Assets.Scripts.DE.Client.UI
 {
     public partial class UIManager
     {
-        private sealed class LoadingInstance
+        private sealed class LoadingViewInstance
         {
             public GameObject Node;
             public AssetLoadHandle AssetHandle;
         }
 
-        private readonly Dictionary<ILoadingView, LoadingInstance> _LoadingInstances = new Dictionary<ILoadingView, LoadingInstance>();
+        private readonly Dictionary<ILoadingView, LoadingViewInstance> _LoadingInstances = new Dictionary<ILoadingView, LoadingViewInstance>();
 
         /// <summary>同步创建独立的 Loading 实例；不互斥、不自动关闭，也不修改玩家输入许可。</summary>
         public ILoadingView ShowLoading(LoadingRequest request)
@@ -64,7 +64,7 @@ namespace Assets.Scripts.DE.Client.UI
                     throw new InvalidOperationException("Loading prefab root must implement ILoadingView: " + request.ResourcePath);
                 }
 
-                _LoadingInstances.Add(view, new LoadingInstance { Node = node, AssetHandle = handle });
+                _LoadingInstances.Add(view, new LoadingViewInstance { Node = node, AssetHandle = handle });
                 view.Show(request.Args);
                 return view;
             }

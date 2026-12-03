@@ -27,12 +27,6 @@ namespace DE.Client.Entities
         [EntityComponent]
         public ClientAvatarTransformComponent TransformCmpt { get; private set; }
 
-        public override void OnRemovedFromSpace()
-        {
-            TransformCmpt.OnRemovedFromSpace();
-            base.OnRemovedFromSpace();
-        }
-
         public bool CallServer(string methodName, params object[] args)
         {
             uint methodId = RpcMethodId.Compute(methodName, args);

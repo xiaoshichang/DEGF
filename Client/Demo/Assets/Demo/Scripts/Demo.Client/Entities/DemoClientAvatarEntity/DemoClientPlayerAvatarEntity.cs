@@ -1,19 +1,21 @@
+using DE.Client.Entities;
+using DE.Share.Entities;
+
 namespace Assets.Scripts.Demo.Client.Entities
 {
-    /// <summary>当前登录玩家的 Avatar，承载仅本人需要的客户端逻辑。</summary>
+    /// <summary>当前登录玩家的业务逻辑实体；空间表现由 DemoSpaceGameplaySystem 负责。</summary>
     [UnityEngine.Scripting.Preserve]
-    public partial class DemoClientPlayerAvatarEntity : DemoClientAvatarEntity
+    public partial class DemoClientPlayerAvatarEntity : ClientPlayerAvatarEntity
     {
-        /// <summary>在组件初始化完成后，为本人安装 Demo 空间加载回调。</summary>
-        protected override void PostInitialize()
+        [EntityComponent]
+        public ClientAvatarBasicInfoComponent BasicInfo { get; private set; }
+
+        /// <summary>装配本人业务组件，复用普通 Avatar 相同的基础信息属性节点。</summary>
+        protected override void PreInitialize()
         {
-            base.PostInitialize();
-            TransformCmpt.Spaces.Load = context =>
-            {
-                // The Demo has no per-Space static resource mapping yet. Replace this loader to load resources by SpaceNo.
-                Assets.Scripts.DE.Client.Core.DELogger.Info("Space loading, spaceNo=" + context.SpaceNo + ", spaceId=" + context.Space.Guid);
-                context.Complete();
-            };
+            base.PreInitialize();
+            BasicInfo = AddComponent(new ClientAvatarBasicInfoComponent());
         }
+
     }
 }

@@ -2,12 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using UnityEngine;
 
 namespace DE.Client.Entities
 {
     /// <summary>从业务程序集发现实体类型，并将服务器类型名映射到普通客户端实体。</summary>
     public static class ClientEntityFactory
     {
+        private static Transform _EntityRoot;
+
         private static readonly Dictionary<string, Type> EntityTypes = new Dictionary<string, Type>(StringComparer.Ordinal)
         {
             { "ServerAvatarEntity", typeof(ClientAvatarEntity) },
@@ -16,12 +19,12 @@ namespace DE.Client.Entities
         };
 
         public static Type AvatarType { get; private set; } = typeof(ClientAvatarEntity);
-        public static Type PlayerAvatarType { get; private set; } = typeof(ClientAvatarEntity);
+        public static Type PlayerAvatarType { get; private set; } = typeof(ClientPlayerAvatarEntity);
         public static Type SpaceType { get; private set; } = typeof(ClientSpaceEntity);
         public static Type NpcType { get; private set; } = typeof(ClientNpcEntity);
 
-        /// <summary>启动时扫描一次业务程序集；普通 Avatar 的唯一业务派生类型用于创建本人。</summary>
-        internal static void Initialize(Assembly gameplayAssembly)
+        /// <summary>启动时扫描一次业务程序集；普通 Avatar 与本人分别从各自框架基类发现。</summary>
+        internal static void DiscoverEntityTypes(Assembly gameplayAssembly)
         {
             if (gameplayAssembly == null)
             {
@@ -33,8 +36,9 @@ namespace DE.Client.Entities
                 .Where(type => typeof(ClientEntity).IsAssignableFrom(type) && !type.IsAbstract && !type.ContainsGenericParameters)
                 .OrderBy(type => type.FullName, StringComparer.Ordinal)
                 .ToArray();
-            AvatarType = FindGameplayType(typeof(ClientAvatarEntity), entityTypes);
-            PlayerAvatarType = FindGameplayType(AvatarType, entityTypes);
+            AvatarType = FindGameplayType(typeof(ClientAvatarEntity), entityTypes
+                .Where(type => !typeof(ClientPlayerAvatarEntity).IsAssignableFrom(type)).ToArray());
+            PlayerAvatarType = FindGameplayType(typeof(ClientPlayerAvatarEntity), entityTypes);
             SpaceType = FindGameplayType(typeof(ClientSpaceEntity), entityTypes);
             NpcType = FindGameplayType(typeof(ClientNpcEntity), entityTypes);
 
@@ -42,7 +46,7 @@ namespace DE.Client.Entities
             foreach (var entityType in entityTypes)
             {
                 // 本人类型只能由登录流程创建，服务器 Avatar 的观察者映射始终使用普通 Avatar。
-                if (PlayerAvatarType != AvatarType && PlayerAvatarType.IsAssignableFrom(entityType))
+                if (typeof(ClientPlayerAvatarEntity).IsAssignableFrom(entityType))
                 {
                     continue;
                 }
@@ -56,10 +60,26 @@ namespace DE.Client.Entities
             }
         }
 
+        /// <summary>绑定实体根节点容器；后续创建的实体自行管理其根节点生命周期。</summary>
+        internal static void Initialize(Transform entityRoot)
+        {
+            if (entityRoot == null)
+            {
+                throw new ArgumentNullException(nameof(entityRoot));
+            }
+            _EntityRoot = entityRoot;
+        }
+
+        internal static void UnInitialize()
+        {
+            _EntityRoot = null;
+        }
+
         internal static void Reset()
         {
+            UnInitialize();
             AvatarType = typeof(ClientAvatarEntity);
-            PlayerAvatarType = typeof(ClientAvatarEntity);
+            PlayerAvatarType = typeof(ClientPlayerAvatarEntity);
             SpaceType = typeof(ClientSpaceEntity);
             NpcType = typeof(ClientNpcEntity);
             EntityTypes.Clear();
@@ -74,9 +94,32 @@ namespace DE.Client.Entities
             {
                 throw new InvalidOperationException("Unregistered server entity type: " + serverTypeName);
             }
+            return CreateEntity(entityType, data, EntitySerializationProfile.Observer);
+        }
+
+        public static ClientPlayerAvatarEntity CreatePlayerAvatar(byte[] data, Guid entityId)
+        {
+            return (ClientPlayerAvatarEntity)CreateEntity(PlayerAvatarType, data, EntitySerializationProfile.Owner, entityId);
+        }
+
+        private static ClientEntity CreateEntity(Type entityType, byte[] data, EntitySerializationProfile profile, Guid? entityId = null)
+        {
+            if (_EntityRoot == null)
+            {
+                throw new InvalidOperationException("ClientEntityFactory requires an initialized entity root.");
+            }
             var entity = (ClientEntity)Activator.CreateInstance(entityType);
-            entity.InitializeEntity(data, EntitySerializationProfile.Observer);
-            return entity;
+            try
+            {
+                entity.InitializeEntity(_EntityRoot, data, profile, entityId);
+                return entity;
+            }
+            catch
+            {
+                // 工厂负责回收部分初始化的组件和已创建的根节点，不留下孤立实体。
+                entity.UnInitializeEntity();
+                throw;
+            }
         }
 
         private static Type FindGameplayType(Type baseType, IReadOnlyCollection<Type> entityTypes)

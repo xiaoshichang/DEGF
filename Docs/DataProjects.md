@@ -62,6 +62,10 @@ namespace DE.Share.Data
         public string Name { get; private set; }
 
         public int MaxPlayers { get; private set; }
+
+        public int PersistentCount { get; private set; }
+
+        public string ScenePrefabPath { get; private set; }
     }
 }
 ```
@@ -94,6 +98,11 @@ SpaceDataRow row = spaces.GetRow(key);
 Initialize 接收 Provider 工厂，每次调用必须返回新实例；每张表独立持有并释放自己的 Provider。Excel 文件在首次读取时打开，后续缓存未命中通过 Reset 复用同一 Reader 和文件句柄，直到加载失败或 Shutdown 时关闭。IDataTableReader 不再负责 Dispose，释放入口统一为 IDataProvider.Dispose。Shutdown 会尝试释放全部表，完成清理后再报告释放异常。
 
 仓库的 `Data/Excel/SpaceData.xlsx` 是可直接读取的示例，工作表名为 `SpaceData`。默认资源名和 Sheet 名均为 attribute 的表名；可以用 `[DataTable("SpaceData", Source = "World/SpaceData", Sheet = "SpaceData")]` 指定映射。Source 不含扩展名。第 1 行是列名，第 2 行开始是数据，列名默认匹配属性名，也可以用 `[DataColumn("DisplayName")]` 覆盖映射。
+
+SpaceData 的 Id 就是 SpaceNo，当前行保持 1001 / MainCity 和 1002 / Arena。
+ScenePrefabPath 指定客户端静态场景 Prefab 的逻辑资源路径，相对于 Unity Assets，包含 `.prefab` 扩展名。
+当前分别配置 `Demo/Asb/StaticScene/City.prefab`、`Demo/Asb/StaticScene/Outskirts.prefab`，后者由 Arena 复用。
+客户端按配置加载资源，服务端保留同一列但不加载 Unity 资源。
 
 `DataRuntime` 是静态类，当前按单线程使用，不包含锁或多线程同步。启动时只需 Initialize 和设置根目录，各处直接调用 GetTable。无需逐表注册，SG 不再生成 Register 方法。首次 GetTable 自动创建表句柄；Full 同时加载所有行，Row 在 GetRow 未命中时加载对应批次，后续 GetTable 复用句柄。重复初始化会报错；应用结束时调用 `DataRuntime.Shutdown()` 清理 Provider、根目录和已加载表。Shutdown 可以重复调用，之后允许重新初始化；旧句柄仍可读取已缓存行和已知 Count，但不能再从数据源加载；重新初始化后需要重新 GetTable。
 

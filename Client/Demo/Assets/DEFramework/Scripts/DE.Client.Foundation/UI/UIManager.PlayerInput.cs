@@ -10,6 +10,7 @@ namespace Assets.Scripts.DE.Client.UI
         private ulong _DisabledPlayerInputSources;
         private PlayerInputModule _PlayerInputModule;
         private CanvasGroup _PlayerInputCanvasGroup;
+        private readonly List<BaseInputModule> _PendingInputModules = new List<BaseInputModule>();
         private readonly List<BaseInputModule> _PreviousInputModules = new List<BaseInputModule>();
 
         /// <summary>所有 source 均允许时才允许输入；由底层输入模块统一检查，业务消费经过筛选的输入。</summary>
@@ -68,9 +69,8 @@ namespace Assets.Scripts.DE.Client.UI
                 {
                     previousStandalone = standalone;
                 }
-                _PreviousInputModules.Add(module);
-                module.DeactivateModule();
-                module.enabled = false;
+                // Awake 期间场景模块的 OnEnable 可能尚未运行，此处仅记录，Start 时再接管。
+                _PendingInputModules.Add(module);
             }
 
             _PlayerInputModule = eventSystem.gameObject.AddComponent<PlayerInputModule>();
@@ -91,24 +91,62 @@ namespace Assets.Scripts.DE.Client.UI
             _PlayerInputModule.Bind(this);
         }
 
+        internal void TakeOverPlayerInput(PlayerInputModule requester, EventSystem eventSystem)
+        {
+            if (!ReferenceEquals(_PlayerInputModule, requester) || eventSystem == null)
+            {
+                return;
+            }
+            var pending = new List<BaseInputModule>(_PendingInputModules);
+            _PendingInputModules.Clear();
+            foreach (var module in pending)
+            {
+                if (!ReferenceEquals(_PlayerInputModule, requester) || eventSystem == null)
+                {
+                    return;
+                }
+                if (module == null || !module.enabled)
+                {
+                    continue;
+                }
+                if (ReferenceEquals(eventSystem.currentInputModule, module))
+                {
+                    // 只有已经激活的模块需要撤销输入状态；未激活模块无需 DeactivateModule。
+                    module.DeactivateModule();
+                    if (!ReferenceEquals(_PlayerInputModule, requester) || eventSystem == null)
+                    {
+                        return;
+                    }
+                }
+                if (module != null && module.enabled)
+                {
+                    _PreviousInputModules.Add(module);
+                    module.enabled = false;
+                }
+            }
+        }
+
         private void _UninitPlayerInput()
         {
-            if (_PlayerInputModule != null)
+            var playerInputModule = _PlayerInputModule;
+            _PlayerInputModule = null;
+            var previous = new List<BaseInputModule>(_PreviousInputModules);
+            _PreviousInputModules.Clear();
+            _PendingInputModules.Clear();
+            if (playerInputModule != null)
             {
-                _PlayerInputModule.SuspendInput();
-                _PlayerInputModule.Bind(null);
-                _PlayerInputModule.enabled = false;
-                UnityEngine.Object.Destroy(_PlayerInputModule);
-                _PlayerInputModule = null;
+                playerInputModule.Bind(null);
+                playerInputModule.SuspendInput();
+                playerInputModule.enabled = false;
+                UnityEngine.Object.Destroy(playerInputModule);
             }
-            foreach (var module in _PreviousInputModules)
+            foreach (var module in previous)
             {
                 if (module != null)
                 {
                     module.enabled = true;
                 }
             }
-            _PreviousInputModules.Clear();
             _PlayerInputCanvasGroup = null;
             _DisabledPlayerInputSources = 0;
             PlayerInputEnabledChanged = null;

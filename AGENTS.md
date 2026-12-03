@@ -24,11 +24,22 @@ GM 等全部 Game 网络就绪、全部 Gate 确认分配表后，发送 `AllNod
 - `ServerEntity`、`ClientEntity` 分别作为双端实体继承根，以 `Guid` 唯一标识，各自实现生命周期、组件管理、属性描述和序列化。
 - 实体统一通过 `UnInitializeEntity()` 结束生命周期，依次执行 `PreUnInitialize()`、`UnInitialize()`、`PostUnInitialize()`；组件清理由对应的 base 阶段逐阶段逆序执行，重复或重入清理无效。
 - Avatar 分为 `ServerAvatarEntity`、`ClientAvatarEntity`，Npc 分为 `ServerNpcEntity`、`ClientNpcEntity`。同一角色的双端 Avatar 通过属性同步和 RPC 通信。
-  Demo 双端分别使用 `DemoServerAvatarEntity`、`DemoClientAvatarEntity`；`DemoClientPlayerAvatarEntity` 继承后者，仅代表当前登录玩家。
+  Demo 双端分别使用 `DemoServerAvatarEntity`、`DemoClientAvatarEntity`；本人 `DemoClientPlayerAvatarEntity` 单独继承框架 `ClientPlayerAvatarEntity`。
   服务器从业务程序集反射发现服务端实体；客户端在鉴权初始化前扫描已注册的业务程序集，不再由 GameInstance 手动注册实体。
-  客户端选择业务 Avatar 继承链的根类型作为普通 Avatar，再选择其唯一业务派生分支作为 PlayerAvatar；无派生类型时回退到普通 Avatar。
+  客户端分别从 `ClientAvatarEntity` 的非本人分支、`ClientPlayerAvatarEntity` 分支发现业务类型；无业务类型时回退到各自框架类型。
   服务器类型名通过将客户端类名中的 `Client` 替换为 `Server` 建立对应，PlayerAvatar 分支不注册为观察者实体。
-  Space 使用 `DemoServerSpaceEntity`、`DemoClientSpaceEntity` 对应；空间加载回调仅由 PlayerAvatar 安装，反射创建的客户端业务实体需添加 Preserve。
+  Space 使用 `DemoServerSpaceEntity`、`DemoClientSpaceEntity` 对应；反射创建的客户端业务实体需添加 Preserve。
+  客户端 Entity 只代表与服务器映射的逻辑状态；Transform 处理坐标，Space 组件保存 SpaceId / SpaceNo / Space 引用。
+  本人直接处理入场、AOI 和属性 RPC，不保留 ClientSpaceManager、SpaceLoadingComponent 或 Entity 持有的 Loading 资源。
+  入场 RPC 创建空间后立即更新 GameInstance.CurrentSpaceEntity，让本人进入并恢复快照，再销毁旧空间及观察者并重建新观察者。
+  逻辑入场完成后通知 GameplaySystem；GameInstance 按注册顺序更新、逆序清理系统，先保证逻辑正确，再使表现最终一致。
+  DemoSpaceGameplaySystem 管理地图、LoadingInstance、Loading 界面及输入 source，资源和已加载表现均由系统独立持有。
+  新入场立即使旧表现回调失效，系统中断和清理旧加载；不定义 Loading 失败、重试或回滚，不引入多线程。
+  GameInstance 持有本人和最新逻辑 CurrentSpaceEntity，加载期间仍指向新空间；表现是否就绪仅由 GameplaySystem 记录。
+  GameInstance.Root 下的 EntityRoot 平铺所有 ClientEntity.Root，根节点命名为 `[实体实际类型名][Guid]`，身份恢复后刷新名称。
+  ClientEntityFactory 初始化时接收 EntityRoot.transform，创建实体时传入容器；实体自行创建和销毁 Root，GameInstance 不维护根节点实体集合。
+  Entity 根节点仅作为生命周期和层级锚点，完整清理后销毁；Space 成员关系不改变 Avatar 根节点父级。
+  GameplaySystem 仍管理表现资源，地图的 Presentation 节点挂在 Space.Root 下；GameInstance 退出先清理实体及系统，最后销毁 Root。
 - `ServerAvatarImmigateComponent` 封装 Avatar 的 `Real` / `Ghost` / `Teleporting` 迁移角色，依据 KBEngine 2.5.12；
   `ServerAvatarSpaceComponent` 封装空间出入、请求及 `SpaceId` / `SpaceNo`；Transform 组件封装位置和旋转。
   源迁移时转成 Ghost，把收到的 RPC 按指定目标 Game 的 MailBox 经 Gate 转发；目标恢复并预校验后按 MigrationEnd、void Enter、TeleportResult 顺序交接。

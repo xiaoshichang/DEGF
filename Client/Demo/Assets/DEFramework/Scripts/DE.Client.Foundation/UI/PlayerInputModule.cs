@@ -13,7 +13,7 @@ namespace Assets.Scripts.DE.Client.UI
         private bool _IsResetting;
         private bool _WaitForTouchRelease;
 
-        private bool CanProcessInput => _UIManager != null && _UIManager.CanPlayerInput && !_ResetPending;
+        private bool CanProcessInput => _UIManager != null && eventSystem != null && _UIManager.CanPlayerInput && !_ResetPending;
 
         private bool HasInputFocus
         {
@@ -30,6 +30,13 @@ namespace Assets.Scripts.DE.Client.UI
         internal void Bind(UIManager manager)
         {
             _UIManager = manager;
+        }
+
+        protected override void Start()
+        {
+            base.Start();
+            // 场景内模块已完成 OnEnable，此时再停用旧模块，避免访问尚未初始化的 EventSystem 缓存。
+            _UIManager?.TakeOverPlayerInput(this, eventSystem);
         }
 
         public override bool ShouldActivateModule()
@@ -342,6 +349,12 @@ namespace Assets.Scripts.DE.Client.UI
 
         internal void SuspendInput()
         {
+            if (eventSystem == null)
+            {
+                _ResetPending = false;
+                m_PointerData.Clear();
+                return;
+            }
             _WaitForTouchRelease = input.touchCount > 0;
             // 输入回调可同步关闭输入；等当前分发返回再清理，避免改动正在枚举的触点集合。
             if (_IsProcessing)
@@ -359,6 +372,11 @@ namespace Assets.Scripts.DE.Client.UI
 
         private void _ResetInput()
         {
+            if (eventSystem == null)
+            {
+                m_PointerData.Clear();
+                return;
+            }
             if (_IsResetting || (m_PointerData.Count == 0 && eventSystem.currentSelectedGameObject == null))
             {
                 return;
@@ -385,7 +403,10 @@ namespace Assets.Scripts.DE.Client.UI
                     _ClearHover(pointer);
                 }
                 m_PointerData.Clear();
-                eventSystem.SetSelectedGameObject(null, GetBaseEventData());
+                if (eventSystem != null)
+                {
+                    eventSystem.SetSelectedGameObject(null, GetBaseEventData());
+                }
             }
             finally
             {

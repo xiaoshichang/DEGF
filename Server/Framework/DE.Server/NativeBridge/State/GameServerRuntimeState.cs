@@ -295,7 +295,6 @@ namespace DE.Server.NativeBridge
                 return false;
             }
 
-            DELogger.Info(nameof(GameServerRuntimeState), $"Stub RPC invoked, stubName={rpc.StubName}, methodId={rpc.MethodId}, sourceServerId={sourceServerId}.");
             return true;
         }
 
@@ -331,7 +330,6 @@ namespace DE.Server.NativeBridge
                 return false;
             }
 
-            DELogger.Info(nameof(GameServerRuntimeState), $"Avatar proxy RPC invoked, avatarId={rpc.EntityId}, methodId={rpc.MethodId}, sourceServerId={sourceServerId}.");
             return true;
         }
 

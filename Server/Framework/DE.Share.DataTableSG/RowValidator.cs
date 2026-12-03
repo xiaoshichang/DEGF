@@ -47,6 +47,10 @@ namespace DE.Share.DataTableSG
                 {
                     row.SheetName = argument.Value.Value as string ?? string.Empty;
                 }
+                else if (argument.Key == "KeyColumn")
+                {
+                    row.KeyColumnName = argument.Value.Value as string ?? string.Empty;
+                }
                 else if (argument.Key == "Load")
                 {
                     row.Load = argument.Value.Value is int load ? load : -1;
@@ -75,7 +79,7 @@ namespace DE.Share.DataTableSG
                 Report(GeneratorDiagnostics.InvalidPolicy, symbol, "CacheCapacity", symbol.Name, row.CacheCapacity.ToString(CultureInfo.InvariantCulture),
                     "CacheCapacity must be a positive integer");
             }
-            if (string.IsNullOrWhiteSpace(row.SheetName))
+            if (string.IsNullOrWhiteSpace(row.SheetName) || string.IsNullOrWhiteSpace(row.KeyColumnName))
             {
                 Report(GeneratorDiagnostics.InvalidAttribute, symbol, symbol.Name);
             }
@@ -97,7 +101,7 @@ namespace DE.Share.DataTableSG
             }
 
             var columnAttribute = context.Compilation.GetTypeByMetadataName("DE.Share.DataFramework.DataColumnAttribute");
-            var names = new HashSet<string>(StringComparer.Ordinal) { "Id" };
+            var names = new HashSet<string>(StringComparer.Ordinal) { row.KeyColumnName };
             foreach (var member in symbol.GetMembers().Where(member => !member.IsImplicitlyDeclared).OrderBy(member => member.Name, StringComparer.Ordinal))
             {
                 context.CancellationToken.ThrowIfCancellationRequested();

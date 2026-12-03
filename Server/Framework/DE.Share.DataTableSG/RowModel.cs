@@ -17,6 +17,7 @@ namespace DE.Share.DataTableSG
         public string TableName { get; }
         public string SourceName { get; set; }
         public string SheetName { get; set; }
+        public string KeyColumnName { get; set; } = "Id";
         public int Load { get; set; }
         public int Cache { get; set; }
         public int CacheCapacity { get; set; } = 1024;

@@ -198,9 +198,11 @@ SpaceStaticSceneStreamingSubSystem 为目标空间创建 StaticScene 节点，�
 模型加载完成先保持隐藏，最终节点检查当前目标和全部成员就绪后呈现；Show/Close 回调返回后再次检查，才允许交还控制权。
 完成后的静态场景由流式子系统持有，成员模型由各自组件持有，下一次 DAG 或实体生命周期负责释放。
 Avatar 模型跟随逻辑 Transform，Npc 暂无坐标属性。
-Demo 默认 Avatar 使用 Warrior、Npc 使用 Merchant，其他无模型约定的实体保留 Root，由业务资源路径选择函数扩展。
+Demo Avatar 按 BasicInfo.CharacterID 查询 CharacterData.PrefabPath，Npc 暂时使用 Merchant 的配置，其他无模型约定的实体保留 Root。
 
 Demo 本人类型装配与普通 Avatar 相同的 BasicInfo 逻辑组件，并继承基础实体自动装配的模型组件。
+BasicInfo 仅包含广播的 Name、CharacterID，暂按初始化后固定处理；新角色默认 Warrior，名字缺省时使用 Player- 加 Guid 前六位。
+MainPanel 显示或更换本人对象时读取名字，并按 CharacterData.IconPath 异步加载左上角头像；普通属性同步和 RPC 不重新加载头像。
 SpaceSceneGameSystem 按 SpaceNo 读取 SpaceData.ScenePrefabPath，异步加载指定的地图 Prefab，并使用 DemoLoadingView。
 当前 1001 MainCity 使用 City.prefab，1002 Arena 复用 Outskirts.prefab；不再存在 SpaceNo 1 / 2 的硬编码映射。
 系统显式控制自己的输入 source，并在连续切图期间复用 Loading 视图。

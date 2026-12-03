@@ -76,6 +76,13 @@ namespace DE.Share.Data
 
 `DataRow.Id` 使用 `DataTableKey`，目前只支持 int。`DataTableDescribe` 和 `DataColumnDescribe` 是框架定义的类型；SG 生成每张表的 `TableDescribe` 初始化代码，列顺序为 Id 在前，其余属性按 Ordinal 排序。表内部使用字典，公开按键查询统一使用 `GetRow`，不提供索引器、字典接口或 int 隐式转换。
 
+主键的源表列名默认是 `Id`，可通过 `DataTableAttribute.KeyColumn` 指定业务名称；生成的行仍使用继承的 `Id`，不重复声明主键属性。
+Demo 的 `Character/CharacterDataRow.cs` 使用 `[DataTable("CharacterData", KeyColumn = "CharacterID", ...)]`，采用 Full + KeepAlive。
+对应 `Data/Excel/CharacterData.xlsx` 的 `CharacterData` 工作表只有 `CharacterID`、`PrefabPath`、`IconPath` 三列。
+角色编号 1001 / 1002 / 1003 / 1004 分别对应 Warrior / Archer / Mage / Merchant，由 `CharacterIds` 定义。
+PrefabPath 和 IconPath 均相对于 Unity Assets，分别指向角色 Prefab 和 Sprite 头像；服务端可使用角色编号但不加载这些 Unity 资源。
+客户端通过 `GetRow(DataTableKey.FromInt32(characterID))` 查询角色配置，模型和头像共用同一行。
+
 ## 读取配置表
 
 例如从仓库根目录运行：

@@ -26,6 +26,9 @@ namespace DE.Share.DataFramework
         /// </summary>
         public string Sheet { get; set; }
 
+        /// <summary>继承的 DataRow.Id 对应的源表列名，默认 Id；可使用 CharacterID 等业务主键名称。</summary>
+        public string KeyColumn { get; set; } = "Id";
+
         public DataLoadPolicy Load { get; set; } = DataLoadPolicy.Full;
         public DataCachePolicy Cache { get; set; } = DataCachePolicy.KeepAlive;
         public int CacheCapacity { get; set; } = 1024;

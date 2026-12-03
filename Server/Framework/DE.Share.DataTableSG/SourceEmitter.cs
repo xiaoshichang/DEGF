@@ -67,7 +67,8 @@ namespace DE.Share.DataTableSG
                 .Append("            ").Append(DataFramework).Append("DataLoadPolicy.").Append(loadPolicy).Append(", ")
                 .Append(DataFramework).Append("DataCachePolicy.").Append(cachePolicy).Append(", ")
                 .Append(row.CacheCapacity.ToString(CultureInfo.InvariantCulture)).Append(",\n")
-                .Append("            new ").Append(Describe).Append("DataColumnDescribe(\"Id\", \"Id\", ").Append(Describe).Append("DataValueKind.Int32, isKey: true)");
+                .Append("            new ").Append(Describe).Append("DataColumnDescribe(\"Id\", ")
+                .Append(Literal(row.KeyColumnName)).Append(", ").Append(Describe).Append("DataValueKind.Int32, isKey: true)");
             foreach (var column in row.Columns)
             {
                 builder.Append(",\n            new ").Append(Describe).Append("DataColumnDescribe(")

@@ -1,8 +1,12 @@
+using Assets.Scripts.DE.Client.Asset;
+using Assets.Scripts.DE.Client.Core;
 using Assets.Scripts.DE.Client.Framework;
 using Assets.Scripts.DE.Client.UI;
 using Assets.Scripts.Demo.Client.Entities;
+using DE.Client.Entities;
+using DE.Share.DataFramework;
+using Demo.Share.Data;
 using TMPro;
-using UnityEngine;
 using UnityEngine.UI;
 
 namespace Assets.Scripts.Demo.Client.UI
@@ -10,91 +14,102 @@ namespace Assets.Scripts.Demo.Client.UI
     [PanelMeta("Demo/Asb/UI/Main/MainPanel.prefab")]
     public class MainPanel : PanelBase
     {
+        private TMP_Text _playerName;
+        private Image _avatarIcon;
+        private AssetLoadHandle _iconHandle;
+        private ClientPlayerAvatarEntity _boundAvatar;
+        private bool _visible;
+
         protected override void Bind()
         {
-            _AvatarInfoText = UIUtils.FindChildComponent<TMP_Text>(transform, "ResultText");
-            _SetRandomHeadIconButton = UIUtils.FindChildComponent<Button>(transform, "SetRandomHeadIconButton");
-            _SetRandomHeadIconButton.onClick.AddListener(_OnSetRandomHeadIconClicked);
-        }
-
-        protected override void OnHide()
-        {
-            if (AuthSystem.Instance != null)
-            {
-                AuthSystem.Instance.AvatarUpdated -= _RefreshAvatarInfo;
-            }
+            _playerName = UIUtils.FindChildComponent<TMP_Text>(transform, "PlayerName");
+            _avatarIcon = UIUtils.FindChildComponent<Image>(transform, "AvatarIcon");
         }
 
         protected override void OnShow(object arg)
         {
+            _visible = true;
             if (AuthSystem.Instance != null)
             {
-                AuthSystem.Instance.AvatarUpdated -= _RefreshAvatarInfo;
-                AuthSystem.Instance.AvatarUpdated += _RefreshAvatarInfo;
+                AuthSystem.Instance.AvatarUpdated -= _OnAvatarUpdated;
+                AuthSystem.Instance.AvatarUpdated += _OnAvatarUpdated;
             }
-
-            AuthAccountInfo accountInfo = arg as AuthAccountInfo;
-            if (accountInfo == null && AuthSystem.Instance != null)
-            {
-                accountInfo = AuthSystem.Instance.CurrentAccountInfo;
-            }
-
-            _RefreshAvatarInfo(accountInfo);
+            _RefreshPlayerIdentity(arg as AuthAccountInfo ?? AuthSystem.Instance?.CurrentAccountInfo);
         }
 
-        private void _RefreshAvatarInfo(AuthAccountInfo accountInfo)
+        protected override void OnHide()
         {
-            if (_AvatarInfoText == null)
-            {
-                return;
-            }
-
-            if (accountInfo == null || accountInfo.Avatar == null)
-            {
-                _AvatarInfoText.text = "Avatar Guid: --\nHeadIcon: --\nScore: --";
-                return;
-            }
-
-            var avatar = accountInfo.Avatar as DemoClientPlayerAvatarEntity;
-            string headIcon = avatar == null || string.IsNullOrEmpty(avatar.BasicInfo.HeadIcon)
-                ? "--"
-                : avatar.BasicInfo.HeadIcon;
-            string score = avatar == null ? "--" : avatar.BasicInfo.Score.ToString();
-
-            _AvatarInfoText.text =
-                "Avatar Guid: " + accountInfo.Avatar.Guid
-                + "\nHeadIcon: " + headIcon
-                + "\nScore: " + score;
+            _visible = false;
+            _Unsubscribe();
+            _ReleaseIcon();
+            _boundAvatar = null;
         }
 
-        private void _OnSetRandomHeadIconClicked()
+        private void _OnAvatarUpdated(AuthAccountInfo accountInfo)
         {
-            if (AuthSystem.Instance == null)
+            // 此通知也随普通属性 Patch/RPC 触发，身份固定时只处理本人对象的重新绑定。
+            if (_visible && !ReferenceEquals(_boundAvatar, accountInfo?.Avatar))
             {
-                return;
+                _RefreshPlayerIdentity(accountInfo);
             }
-
-            string headIcon = s_HeadIconCandidates[Random.Range(0, s_HeadIconCandidates.Length)];
-            var avatar = AuthSystem.Instance.CurrentAccountInfo?.Avatar as DemoClientPlayerAvatarEntity;
-            if (avatar == null)
-            {
-                return;
-            }
-
-            avatar.CallServer("SetHeadIcon", headIcon);
         }
 
-
-        private static readonly string[] s_HeadIconCandidates =
+        private void _RefreshPlayerIdentity(AuthAccountInfo accountInfo)
         {
-            "head_icon_01.png",
-            "head_icon_02.png",
-            "head_icon_03.png",
-            "head_icon_04.png",
-            "head_icon_05.png",
-        };
+            _ReleaseIcon();
+            _boundAvatar = accountInfo?.Avatar;
+            var basicInfo = accountInfo?.Avatar?.GetComponent<ClientAvatarBasicInfoComponent>();
+            _playerName.text = basicInfo == null ? "--" : basicInfo.Name;
+            if (!_visible || basicInfo == null)
+            {
+                return;
+            }
 
-        private TMP_Text _AvatarInfoText;
-        private Button _SetRandomHeadIconButton;
+            // 身份信息在本阶段固定，显示面板或本人重新绑定时读取一次配置。
+            var character = DataRuntime.GetTable<CharacterDataTable>().GetRow(DataTableKey.FromInt32(basicInfo.CharacterID));
+            _iconHandle = AssetManager.Instance.LoadAssetAsync<UnityEngine.Sprite>(character.IconPath);
+            _iconHandle.RegisterCompleted(handle =>
+            {
+                if (this == null || !_visible || !ReferenceEquals(_iconHandle, handle))
+                {
+                    return;
+                }
+                if (!handle.IsSuccess)
+                {
+                    DELogger.Error("MainPanel", "Failed to load character icon: " + handle.Error);
+                    return;
+                }
+                _avatarIcon.sprite = handle.GetAsset<UnityEngine.Sprite>();
+                _avatarIcon.enabled = true;
+            });
+        }
+
+        private void _ReleaseIcon()
+        {
+            var handle = _iconHandle;
+            _iconHandle = null;
+            if (_avatarIcon != null)
+            {
+                _avatarIcon.sprite = null;
+                _avatarIcon.enabled = false;
+            }
+            handle?.Release();
+        }
+
+        private void _Unsubscribe()
+        {
+            if (AuthSystem.Instance != null)
+            {
+                AuthSystem.Instance.AvatarUpdated -= _OnAvatarUpdated;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            _visible = false;
+            _Unsubscribe();
+            _ReleaseIcon();
+            _boundAvatar = null;
+        }
     }
 }

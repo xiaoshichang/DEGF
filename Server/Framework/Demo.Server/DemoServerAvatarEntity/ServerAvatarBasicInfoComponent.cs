@@ -1,40 +1,33 @@
 using DE.Share.Entities;
 using DE.Server.Entities;
-using DE.Share.Rpc;
+using Demo.Share.Data;
 
 namespace Demo;
 
 
 public partial class ServerAvatarBasicInfoComponent : ServerEntityComponent
 {
-    [EntityProperty(EntityPropertyFlag.ClientServer | EntityPropertyFlag.Persistent)]
-    private string __HeadIcon = null!;
+    [EntityProperty(EntityPropertyFlag.ClientServer | EntityPropertyFlag.AllClients | EntityPropertyFlag.Persistent)]
+    private string __Name = null!;
 
-    [EntityProperty(EntityPropertyFlag.ClientServer | EntityPropertyFlag.Persistent)]
-    private int __Score;
+    [EntityProperty(EntityPropertyFlag.ClientServer | EntityPropertyFlag.AllClients | EntityPropertyFlag.Persistent)]
+    private int __CharacterID;
 
-    private DemoServerAvatarEntity _owner = null!;
-
-    /// <summary>初始化基础信息默认属性和所属 Avatar 字段，不处理组件依赖。</summary>
+    /// <summary>准备基础身份默认值，迁移快照随后覆盖；名字和角色编号通过属性同步广播。</summary>
     protected override void PreInitialize()
     {
         base.PreInitialize();
-        __HeadIcon = "xxx.png";
-        __Score = 1;
-        _owner = (DemoServerAvatarEntity)OwnerEntity;
+        __Name = string.Empty;
+        __CharacterID = CharacterIds.Warrior;
     }
 
-    /// <summary>依赖清理完成后释放所属 Avatar 字段。</summary>
-    protected override void PostUnInitialize()
+    /// <summary>为新创建的角色补全显示名称；已恢复的名字保持不变。</summary>
+    protected override void PostInitialize()
     {
-        _owner = null!;
-        base.PostUnInitialize();
-    }
-
-    [ServerRpc]
-    public void SetHeadIcon(string headIcon)
-    {
-        HeadIcon = headIcon ?? string.Empty;
-        _owner.CallClient("NotifyHeadIconChanged", HeadIcon);
+        base.PostInitialize();
+        if (string.IsNullOrWhiteSpace(Name))
+        {
+            Name = "Player-" + OwnerEntity.Guid.ToString("N").Substring(0, 6);
+        }
     }
 }

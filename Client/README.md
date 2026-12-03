@@ -88,7 +88,7 @@ Runtime 场景使用透视相机和有阴影的方向光；新场景模板为 `L
 | --- | --- |
 | `StaticSceneItem` | 共用材质、基础 Mesh，以及房屋、树、岩石、长椅、路灯、货箱、栅栏、摊位、喷泉和小桥 Prefab |
 | `StaticScene` | 可供实例化的 `City.prefab`、`Outskirts.prefab` 静态地图 |
-| `Character` | Warrior、Archer、Mage、Merchant 各占一个目录，分别包含自己的 Prefab、Controller、Animations、Materials 和 Meshes |
+| `Character` | Warrior、Archer、Mage、Merchant 各占一个目录，分别包含自己的 Prefab、Controller、Animations、Materials、Meshes 和 Icon.png 头像 |
 
 两张静态地图的地面均为 100 × 100 米，原点在地面中心，并提供 `SpawnPoint`。
 空间编号以 `Data/Excel/SpaceData.xlsx` 的 Id 为准，`ScenePrefabPath` 明确指定客户端静态场景 Prefab：
@@ -124,7 +124,10 @@ Graph.Statistics 保存整图、编译、准备、执行、中断清理和业务
 旧成员、旧空间节点在 OnInterrupt 完成必要销毁；资源节点释放提前请求的句柄，即使中断时还没有正式执行也能清理。
 流程为打开 Loading 并锁输入、清理旧成员、清理旧空间、加载新场景、加载全部新成员表现、检查连续切图、关闭 Loading 并解锁输入。
 连续入场立即停止旧调度，由中断钩子完成必要清理；最新流程也持有完整旧空间快照，覆盖未启动的连续切图。过期回调失效，中途不归还控制权。
-当前 Avatar 使用 Warrior，Npc 使用 Merchant，统一由业务 ResolveEntityPrefabPath 选择；没有模型约定的其他实体只保留逻辑 Root。
+Avatar 按 BasicInfo.CharacterID 查询 CharacterData.PrefabPath，Npc 暂时查询 Merchant 的配置；没有模型约定的其他实体只保留逻辑 Root。
+`Data/Excel/CharacterData.xlsx` 包含 CharacterID、PrefabPath、IconPath；1001～1004 分别对应 Warrior、Archer、Mage、Merchant。
+Demo BasicInfo 只保留广播的 Name、CharacterID；新建角色默认 Warrior，名称为 Player- 加 Guid 的前六位，迁移恢复已有身份。
+名字和角色编号暂按初始化后固定处理。MainPanel 在左上角显示本人的名字和配置头像，仅在显示或更换本人对象时读取，不监听身份属性变化。
 ClientModelComponent 通过本地坐标事件和属性包应用通知使 Avatar Root 跟随 Transform；当前 Npc 没有坐标属性，其模型使用默认坐标。
 地图 Prefab 仅包含静态场景内容，相机和光照由客户端统一管理。
 角色不预置在静态地图内，按需实例化。各角色采用一致的约 2 米高主体设计、胶囊身体、球形双手与方形双脚，配饰可能略高于头顶。

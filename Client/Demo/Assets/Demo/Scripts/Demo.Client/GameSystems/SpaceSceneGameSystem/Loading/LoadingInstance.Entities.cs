@@ -1,5 +1,8 @@
 using System.Collections.Generic;
 using DE.Client.Entities;
+using Assets.Scripts.Demo.Client.Entities;
+using DE.Share.DataFramework;
+using Demo.Share.Data;
 
 namespace Demo.Client.GameSystems.SpaceScene.Loading
 {
@@ -56,13 +59,14 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
 
         private static string ResolveEntityPrefabPath(ClientEntity entity)
         {
-            if (entity is ClientAvatarEntity)
+            var basicInfo = entity.GetComponent<ClientAvatarBasicInfoComponent>();
+            if (basicInfo != null)
             {
-                return "Demo/Asb/Character/Warrior/Warrior.prefab";
+                return DataRuntime.GetTable<CharacterDataTable>().GetRow(DataTableKey.FromInt32(basicInfo.CharacterID)).PrefabPath;
             }
             if (entity is ClientNpcEntity)
             {
-                return "Demo/Asb/Character/Merchant/Merchant.prefab";
+                return DataRuntime.GetTable<CharacterDataTable>().GetRow(DataTableKey.FromInt32(CharacterIds.Merchant)).PrefabPath;
             }
             return null;
         }

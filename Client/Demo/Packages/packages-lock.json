@@ -147,6 +147,13 @@
       },
       "url": "https://packages.unity.cn"
     },
+    "com.veriorpies.parrelsync": {
+      "version": "https://github.com/VeriorPies/ParrelSync.git?path=/ParrelSync",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "aeb24753b7dedba7c76eaf2f1c4f7bb9a834d094"
+    },
     "com.unity.modules.ai": {
       "version": "1.0.0",
       "depth": 0,

@@ -4,18 +4,18 @@ using Assets.Scripts.DE.Client.Core;
 using Assets.Scripts.DE.Client.Framework;
 using Assets.Scripts.DE.Client.UI;
 using Assets.Scripts.Demo.Client.UI;
-using Demo.Client.GameplaySystems;
+using Demo.Client.GameSystems.SpaceScene;
 
 namespace Demo.Client.Application
 {
     public class DemoGameInstance : GameInstance
     {
-        public DemoSpaceGameplaySystem SpaceGameplaySystem { get; private set; }
+        public SpaceSceneGameSystem SpaceSceneSystem { get; private set; }
 
         public override void Init()
         {
             base.Init();
-            SpaceGameplaySystem = AddGameplaySystem(new DemoSpaceGameplaySystem());
+            SpaceSceneSystem = AddGameSystem(new SpaceSceneGameSystem());
             DELogger.Info("DemoGameInstance initialized");
             UIManager.Instance.PushPanel<LoginPanel>();
         }
@@ -28,7 +28,7 @@ namespace Demo.Client.Application
         public override void UnInit()
         {
             base.UnInit();
-            SpaceGameplaySystem = null;
+            SpaceSceneSystem = null;
             DELogger.Info("DemoGameInstance uninitialized");
         }
     }

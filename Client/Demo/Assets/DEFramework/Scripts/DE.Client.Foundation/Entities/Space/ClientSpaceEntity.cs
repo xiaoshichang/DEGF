@@ -63,7 +63,8 @@ namespace DE.Client.Entities
             }
         }
 
-        internal void Remove(Guid entityId)
+        /// <summary>移除成员并结束其生命周期；本人只解除空间关系，保留逻辑实体。</summary>
+        public void Remove(Guid entityId)
         {
             if (_entities.TryGetValue(entityId, out var entity))
             {

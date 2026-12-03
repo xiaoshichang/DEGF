@@ -99,11 +99,33 @@ Runtime 场景使用透视相机和有阴影的方向光；新场景模板为 `L
 | 1002 | Arena | `Demo/Asb/StaticScene/Outskirts.prefab` |
 
 Arena 当前复用 Outskirts 静态地图。资源路径相对于 Assets，使用 `/` 并包含 `.prefab` 扩展名。
-DemoSpaceGameplaySystem 按 SpaceNo 查表并异步加载 ScenePrefabPath；新增空间只需配置对应行，不再修改编号分支。
+SpaceSceneGameSystem 按 SpaceNo 查表并异步加载 ScenePrefabPath；新增空间只需配置对应行，不再修改编号分支。
 ApplicationRoot 负责初始化和关闭 DataRuntime；Inspector 中的 Data Root 默认为 `../../../Data/Excel`，相对 Application.dataPath 解析，
 也支持绝对路径。独立客户端需部署配置表并设置对应目录，当前不会自动把仓库 Excel 打入客户端资源包。
 Space 的表现资源以地图 Prefab 提供，不生成对应的 `.unity` 文件，也不使用 Unity SceneManager 管理空间切换。
-DemoSpaceGameplaySystem 独立持有 LoadingInstance、地图对象及句柄，在逻辑空间变化或系统清理时释放；Entity 不持有表现资源。
+SpaceSceneGameSystem 只管理空间切换和静态场景子模块；每个非 Space 实体自动装配 ClientModelComponent，独立持有自己的模型资源和加载状态。
+GameSystem 基类统一维护 GameSystemState（Created / Initializing / Running / Stopping / Stopped），派生系统通过 State 读取生命周期状态。
+GameInstance 仅更新 Running 系统，初始化和清理入口负责状态转换，派生系统不再保存额外的停止标记。
+GameSystem 下边界明确的常驻模块统一称为 GameSubsystem，使用 AddGameSubsystem / GetGameSubsystem<T> 挂载和查询，
+由所属系统驱动 Initialize / Update / UnInitialize，按注册顺序初始化和更新、逆序清理。
+业务系统位于 Demo.Client/GameSystems，每个系统一个目录；SpaceSceneGameSystem 下包含主文件、Loading 和 Streaming 子目录。
+SpaceLoadingSubSystem 和 SpaceStaticSceneStreamingSubSystem 均继承 GameSubsystem，由 SpaceSceneGameSystem 持有；前者管理切图流程、UI 和输入。
+后者整张加载 ScenePrefabPath 指定的 Prefab，实例化到 Space.Root/StaticScene 下；后续流式策略在此模块扩展。
+实体模型通过 ModelCmpt 的 Prepare / Load / Show / Release 管理，挂在对应 Entity.Root/Model 下；实体清理自动释放句柄和模型。
+ClientModelComponent 显式不参与属性树，不标记 EntityComponent；组件的本地状态不会写入同步协议。
+LoadingInstance 位于 Demo.Client/GameSystems/SpaceSceneGameSystem/Loading，代表一次完整的切换空间流程，保存旧新空间及其全部成员的引用快照。
+SpaceLoadingSubSystem 是常驻子系统，LoadingInstance 是其中的一次切图实例；成员模型编排位于 LoadingInstance.Entities.cs，不维护模型集合。
+RPC 先建立新逻辑并更新 CurrentSpaceEntity；旧空间和观察者的完整逻辑销毁由业务 DAG 执行，本人逻辑对象保留。
+DAG 节点通过 DependsOn 声明依赖，Kahn 算法计算拓扑顺序；主线程执行节点，成员 Prefab 可以同时发起异步加载，不引入多线程。
+_BuildGraph 将阶段声明与主干依赖分开，成员并行加载在独立方法中组织。
+Graph.Statistics 保存整图、编译、准备、执行、中断清理和业务阶段的计时，以及所有节点的开始、结束和耗时。
+计时使用 UTC 时间戳和 Stopwatch 耗时；并行阶段按实际时间跨度统计，中断清理单独记录，默认不自动打印日志。
+节点 OnPrepare 在正式调度前无视依赖发起资源请求，正式执行仍等待依赖；OnInterrupt 按正向拓扑顺序覆盖所有节点且只执行一次。
+旧成员、旧空间节点在 OnInterrupt 完成必要销毁；资源节点释放提前请求的句柄，即使中断时还没有正式执行也能清理。
+流程为打开 Loading 并锁输入、清理旧成员、清理旧空间、加载新场景、加载全部新成员表现、检查连续切图、关闭 Loading 并解锁输入。
+连续入场立即停止旧调度，由中断钩子完成必要清理；最新流程也持有完整旧空间快照，覆盖未启动的连续切图。过期回调失效，中途不归还控制权。
+当前 Avatar 使用 Warrior，Npc 使用 Merchant，统一由业务 ResolveEntityPrefabPath 选择；没有模型约定的其他实体只保留逻辑 Root。
+ClientModelComponent 通过本地坐标事件和属性包应用通知使 Avatar Root 跟随 Transform；当前 Npc 没有坐标属性，其模型使用默认坐标。
 地图 Prefab 仅包含静态场景内容，相机和光照由客户端统一管理。
 角色不预置在静态地图内，按需实例化。各角色采用一致的约 2 米高主体设计、胶囊身体、球形双手与方形双脚，配饰可能略高于头顶。
 
@@ -120,11 +142,11 @@ Animator 的 `Speed` 大于 0.1 时跑步，小于 0.1 时待机；`Attack`、`H
 客户端独立维护生命周期、组件集合和 EntitySerializer。
 GameInstance.Root 下建立 EntityRoot，所有实体 Root 按 `[实体实际类型名][Guid]` 命名并平铺挂载，身份恢复后刷新名称。
 ClientEntityFactory 初始化时接收 EntityRoot.transform，并在创建本人和观察者时传入实体；实体自行创建和销毁 Root，GameInstance 不维护根节点实体集合。
-空间成员关系不改变实体根节点父级；地图表现由 GameplaySystem 挂在对应 Space.Root 下，资源仍由系统管理。
+空间成员关系不改变实体根节点父级；地图表现由 GameSystem 挂在对应 Space.Root 下，资源仍由系统管理。
 框架在鉴权初始化前反射扫描 `ApplicationRoot.RegisterGameplay` 注册的业务程序集，自动发现 Avatar、PlayerAvatar、Space 和 Npc。
 `DemoClientAvatarEntity : ClientAvatarEntity` 对应 `DemoServerAvatarEntity`，用于观察者实体。
 `DemoClientPlayerAvatarEntity : ClientPlayerAvatarEntity` 仅由登录流程创建本人，两个业务分支通过相同的 BasicInfo 组件属性复用协议。
-Space 对应 `DemoClientSpaceEntity` / `DemoServerSpaceEntity`；本人直接处理逻辑入场，表现加载由 GameInstance 下的 GameplaySystem 负责。
+Space 对应 `DemoClientSpaceEntity` / `DemoServerSpaceEntity`；本人直接处理逻辑入场，表现加载由 GameInstance 下的 GameSystem 负责。
 普通 Avatar 与 PlayerAvatar 分别从 ClientAvatarEntity、ClientPlayerAvatarEntity 发现，普通分支排除本人类型；没有业务类型时回退到对应框架类型。
 `ClientEntityFactory` 按客户端类名中的 `Client` → `Server` 建立服务器名称映射，排除 PlayerAvatar 分支。
 Npc 使用 `DemoClientNpcEntity` / `DemoServerNpcEntity` 对应。

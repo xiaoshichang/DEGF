@@ -30,6 +30,8 @@ namespace DE.Client.Entities
         }
 
         public IReadOnlyList<ClientEntityComponent> Components => _components.Items;
+        // 纯客户端组件，无 EntityComponent 标记，不构成同步属性节点。
+        public ClientModelComponent ModelCmpt { get; private set; }
 
         /// <summary>装配组件；持有属性的协议标识由 SG 生成的组件引用路由确定。</summary>
         protected TComponent AddComponent<TComponent>(TComponent component) where TComponent : ClientEntityComponent
@@ -123,6 +125,10 @@ namespace DE.Client.Entities
         protected virtual void PreInitialize()
         {
             Guid = Guid.NewGuid();
+            if (!(this is ClientSpaceEntity))
+            {
+                ModelCmpt = AddComponent(new ClientModelComponent());
+            }
         }
 
         /// <summary>
@@ -168,6 +174,7 @@ namespace DE.Client.Entities
         protected virtual void PostUnInitialize()
         {
             _components.PostUnInitialize();
+            ModelCmpt = null;
         }
 
         public virtual void OnRemovedFromSpace()

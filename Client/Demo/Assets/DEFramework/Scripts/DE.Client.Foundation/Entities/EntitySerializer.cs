@@ -157,7 +157,7 @@ namespace DE.Client.Entities
 
         public static void ValidateComponentBinding(ClientEntity owner, ClientEntityComponent component, ulong propertyId)
         {
-            if (owner == null || component == null || !ReferenceEquals(component.OwnerEntity, owner)
+            if (owner == null || component == null || !component.ParticipatesInPropertyTree || !ReferenceEquals(component.OwnerEntity, owner)
                 || !((IEntityPropertyNode)owner).TryGetComponentPropertyHash(component, out ulong propertyHash)
                 || propertyHash != propertyId)
             {
@@ -348,6 +348,10 @@ namespace DE.Client.Entities
             node.ValidatePropertyTree();
             foreach (var component in entity.Components)
             {
+                if (!component.ParticipatesInPropertyTree)
+                {
+                    continue;
+                }
                 if (!node.TryGetComponentPropertyHash((IEntityPropertyNode)component, out _))
                 {
                     throw new InvalidOperationException("A mounted component is missing its EntityComponent declaration.");

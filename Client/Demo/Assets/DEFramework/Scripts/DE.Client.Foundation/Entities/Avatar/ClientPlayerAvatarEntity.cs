@@ -10,6 +10,21 @@ namespace DE.Client.Entities
         public long SpaceEntrySequence { get; private set; }
         public bool IsSpaceEntryComplete { get; private set; }
 
+        /// <summary>由业务切图流程销毁已离开的空间；本人已转入新空间，不随旧空间销毁。</summary>
+        public void DestroyRetiredSpace(ClientSpaceEntity space)
+        {
+            if (space == null)
+            {
+                return;
+            }
+            if (ReferenceEquals(SpaceCmpt.Space, space))
+            {
+                throw new System.InvalidOperationException("Cannot destroy the player's current logical space.");
+            }
+            _spaces.Remove(space);
+            space.UnInitializeEntity();
+        }
+
         /// <summary>停止空间逻辑处理，解除本人关系并清理旧空间及其观察者，不处理表现资源。</summary>
         protected override void PreUnInitialize()
         {

@@ -3,7 +3,7 @@ using DE.Share.Entities;
 
 namespace Assets.Scripts.Demo.Client.Entities
 {
-    /// <summary>当前登录玩家的业务逻辑实体；空间表现由 DemoSpaceGameplaySystem 负责。</summary>
+    /// <summary>当前登录玩家的业务逻辑实体；空间表现由 SpaceSceneGameSystem 负责。</summary>
     [UnityEngine.Scripting.Preserve]
     public partial class DemoClientPlayerAvatarEntity : ClientPlayerAvatarEntity
     {

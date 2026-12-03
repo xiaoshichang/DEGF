@@ -13,7 +13,7 @@ DemoBootstrap 不需要挂在 GameObject 上。场景保留 ApplicationRoot 组�
 当前支持注册一个业务程序集和一个 GameInstance 工厂。参数不能为空，同一运行会话中重复注册会报错；未注册或工厂返回 null 也会明确报错。
 
 ApplicationRoot 用 ExcelDataProvider 初始化 DataRuntime。Data Root 在 Inspector 配置，默认 `../../../Data/Excel`，
-相对 Application.dataPath 解析，也可指定绝对路径；退出时先结束实体、GameplaySystem 和其他服务，再关闭配置表运行时。
+相对 Application.dataPath 解析，也可指定绝对路径；退出时先结束实体、GameSystem 和其他服务，再关闭配置表运行时。
 SpaceData.ScenePrefabPath 是相对 Assets、包含 `.prefab` 扩展名的逻辑资源路径。
 
 实体类型由 ClientEntityFactory 在鉴权初始化前从业务程序集发现，不再由 DemoGameInstance 手动注册。
@@ -32,7 +32,7 @@ GameInstance
 └─ EntityRoot
    ├─ [DemoClientPlayerAvatarEntity][Guid]
    ├─ [DemoClientSpaceEntity][Guid]
-   │  └─ Presentation
+   │  └─ StaticScene
    │     └─ 地图对象
    ├─ [DemoClientAvatarEntity][Guid]
    └─ [DemoClientNpcEntity][Guid]
@@ -43,15 +43,19 @@ GameInstance
 身份和快照恢复后、Initialize 前统一刷新名称为 `[实体实际类型名][Guid]`。
 根节点在六阶段实体生命周期中保留，完整 PostUnInitialize 返回后停用并销毁；重复清理无效。
 实体必须在工厂绑定容器后创建。GameInstance 不登记或维护根节点所属实体集合，实体持有者负责结束其生命周期。
-退出时先解除工厂的容器引用，再清理本人及逻辑空间、GameplaySystem、GameInstance.Root。
+退出时先解除工厂的容器引用，再清理本人及逻辑空间、GameSystem、GameInstance.Root。
 Space.Entities 只表示逻辑成员关系，Avatar 根节点不会被挂到 Space 根节点下。
+成员 Prefab 位于各自 Entity.Root/Model 下；非 Space 实体的 ClientModelComponent 自行管理模型资源，静态场景由流式子系统管理。
 
 ## 客户端空间入场
 
 ClientAvatarTransformComponent 只处理空间坐标属性。ClientAvatarSpaceComponent 保存 SpaceId、SpaceNo 和 Space 引用，
 通过 EnterSpace / LeaveSpace 建立或解除空间成员关系。
 ClientPlayerAvatarEntity 直接接收入场、AOI 和属性 Patch RPC；不再存在 ClientSpaceManager 或 SpaceLoadingComponent。
-Entity 表示服务器映射的逻辑状态，并提供用于组织层级的 Root；加载实例、业务表现、UI 和资源句柄由 GameplaySystem 管理。
+Entity 的同步属性表示服务器映射的逻辑状态，并提供用于组织层级的 Root。
+非 Space 实体在基础 PreInitialize 自动装配 ClientModelComponent，通过 ModelCmpt 访问；组件独立拥有本地模型资源和加载状态。
+组件不标记 EntityComponent，ParticipatesInPropertyTree 显式为 false，不加入属性树协议；同步组件仍必须通过原有声明和挂载校验。
+切图实例、静态场景流式策略及 Loading UI 由 GameSystem 下的子系统管理。
 
 GameInstance 持有 PlayerAvatar 和 CurrentSpaceEntity。AuthSystem 创建本人并交给 GameInstance 管理，账号信息仅按 AvatarId 读取该引用。
 CurrentSpaceEntity 始终表示最新逻辑空间：入场 RPC 创建空间后立即更新，加载期间也不会变为 null 或退回旧空间。
@@ -60,42 +64,148 @@ CurrentSpaceEntity 始终表示最新逻辑空间：入场 RPC 创建空间后�
 OnEnterSpace 的主线程顺序如下：
 
 1. 推进本人的逻辑入场代次，使旧代次的表现回调立即失效，并标记本次逻辑构建尚未完成。
-2. 从空间快照创建目标 SpaceEntity，立即更新 GameInstance.CurrentSpaceEntity。
+2. 保存旧空间及成员引用快照，从空间快照创建目标 SpaceEntity，立即更新 GameInstance.CurrentSpaceEntity。
 3. 本人先离开旧空间、建立目标 Space 引用和成员关系，再应用 Owner 快照，随后通知成员加入。
-4. 销毁全部旧空间及其观察者实体；本人已移出旧成员表，保留原实例，CurrentSpaceEntity 始终指向新空间。
+4. 保留旧空间及其观察者，完整逻辑销毁延后到业务 Loading DAG；本人已移出旧成员表，保留原实例。
 5. 从 RPC 的可见实体快照重新创建观察者并进入目标空间，即使 Guid 与旧空间相同也不复用旧对象。
-6. 标记逻辑入场完成，触发 GameInstance.CurrentSpaceChanged；GameplaySystem 此后才能开始表现工作。
+6. 标记逻辑入场完成，通过 GameInstance.SpaceEntered 发布 ClientSpaceTransition，再通知 CurrentSpaceChanged。
+
+ClientSpaceTransition 保存 OldSpace、NewSpace 的空间及成员引用快照，成员集合固定，实体对象仍代表实时逻辑状态。
+PreviousSpaces 包含本人持有的全部旧空间；同一帧连续入场或同步回调重入时，最新流程仍能清理尚未销毁的所有旧对象。
 
 空间在 RPC 中即已完成实体入场，后续 AOI 和 Patch 直接更新当前目标空间，不等待资源完成。
 同步入场回调均检查代次及本人身份；同步回调重入触发更晚入场时，旧流程不得继续修改空间关系。
 空间成员关系本身也使用独立代次，防止离场回调重入后旧 EnterSpace 将本人重新挂回过期空间。
 
-## GameplaySystem 与空间表现
+## GameSystem 与空间表现
 
-GameInstance 通过 AddGameplaySystem 注册系统，使用 GetGameplaySystem<T> 按具体类型取得系统。
-GameplaySystem 公开可重写的 Initialize()、Update()、UnInitialize() 生命周期接口，统一由 GameInstance 驱动。
-系统按注册顺序 Initialize 和 Update，按逆序 UnInitialize；系统直接持有资源，Entity 仅提供逻辑状态及组织层级 Root。
+GameInstance 通过 AddGameSystem 注册系统，使用 GetGameSystem<T> 按具体类型取得系统。
+GameSystem 公开可重写的 Initialize()、Update()、UnInitialize() 生命周期接口，统一由 GameInstance 驱动。
+GameSystem.State 统一使用 GameSystemState：Created → Initializing → Running → Stopping → Stopped。
+框架入口在调用派生初始化和清理钩子前切换状态，全部钩子正常返回后才进入 Running 或 Stopped；初始化中被清理不得重新进入 Running。
+只有 Running 系统参与更新；子系统仅能在 Initializing 或 Running 状态注册，重复清理无效，清理异常保留 Stopping 并外抛。
+SpaceSceneGameSystem 不再维护独立的停止标记。
+系统按注册顺序 Initialize 和 Update，按逆序 UnInitialize；系统持有空间级资源，实体模型由各自 ClientModelComponent 持有。
 ApplicationRoot 先处理网络输入，再执行 GameInstance.Update 推进系统，最后处理网络输出。
 GameInstance 退出时先清理逻辑实体，再逆序释放系统；此时 UIManager、AssetManager 等基础服务仍有效。
 
-DemoGameInstance 注册 DemoSpaceGameplaySystem。系统在 CurrentSpaceChanged 后撤销旧加载和表现，
-Update 中读取最新且已构建完成的逻辑空间，同一帧多次入场会合并为最新目标；系统不回写 CurrentSpaceEntity。
-PresentedSpaceEntity 仅记录本系统已呈现的空间，不可作为游戏逻辑的当前空间来源。
+GameSystem 下职责边界明确的常驻模块统称 GameSubsystem，统一继承框架基类。
+子系统通过 AddGameSubsystem 挂载到唯一所属系统，通过 GetGameSubsystem<T> 在该系统内按具体类型取得。
+GameSubsystem 提供 Initialize()、Update()、UnInitialize()，并保存 GameSystem 归属及其 GameInstance 入口。
+挂载时初始化，GameSystem.Update 按注册顺序更新，GameSystem.UnInitialize 逆序清理；派生系统按依赖顺序调用 base。
+GameSubsystem 依附所属 GameSystem，不在 GameInstance 中独立注册。
 
-LoadingInstance 位于框架 Framework/Loading，提供 LoadAssetAsync、InstantiatePrefab、Complete、Interrupt，
-状态为 Created、Running、Completed、Interrupted。实例不引用空间实体或切图组件，通过系统提供的有效性条件判断能否继续。
+业务系统目录统一为 Demo.Client/GameSystems，每个系统有一个独立目录：
+
+```text
+GameSystems/
+└─ SpaceSceneGameSystem/
+   ├─ SpaceSceneGameSystem.cs
+   ├─ Streaming/
+   │  └─ SpaceStaticSceneStreamingSubSystem.cs
+   └─ Loading/
+      ├─ SpaceLoadingSubSystem.cs
+      ├─ LoadingInstance.cs
+      ├─ LoadingInstance.Entities.cs
+      ├─ LoadingGraph.cs
+      └─ LoadingNode.cs
+```
+
+SpaceSceneGameSystem 通过 AddGameSubsystem 先注册 SpaceStaticSceneStreamingSubSystem，再注册依赖它的 SpaceLoadingSubSystem。
+两者均为 GameSubsystem，分别通过 StaticSceneStreamingSubSystem 和 LoadingSubSystem 属性访问；清理时先停止 Loading，再释放 Streaming。
+SpaceStaticSceneStreamingSubSystem 仅管理静态场景的流式加载策略；当前 Prepare 请求整张 Prefab，Load 等待资源并实例化，Show 激活，Release 释放。
+后续分块、距离或优先级策略在子模块内部扩展，不将成员模型、Loading UI 或输入许可纳入静态场景模块。
+SpaceSceneGameSystem 只保留空间级子系统和静态场景操作，不维护成员模型集合。
+ClientModelComponent 提供 Prepare / Load / IsReady / Show / Release，并维护 Unloaded、Prepared、Loading、Loaded 模型状态。
+LoadingInstance.Entities.cs 只按成员调用组件、订阅 AOI 增删及汇总就绪状态，不持有模型资源或额外模型集合。
+坐标跟随由模型组件订阅 TransformChanged，并在网络属性包完整应用后同步；不由场景系统逐帧扫描。
+组件 PreUnInitialize 会使回调失效并释放全部模型和预加载句柄；纯客户端组件不增加实体生命周期阶段。
+
+DemoGameInstance 注册 SpaceSceneGameSystem。其 SpaceLoadingSubSystem 订阅 SpaceEntered，立即中断旧资源加载，保存最新 pending 并持续限制输入，
+在子系统 Update 中为最新完整逻辑入场创建业务 LoadingInstance，推进 DAG 并更新 UI 进度。被跳过的空间交给最新实例统一清理。
+切图子系统管理 Loading UI、输入 source、ActiveLoading 和 LoadedSpaceEntity；系统不回写 CurrentSpaceEntity。
+LoadedSpaceEntity 仅记录本系统已呈现的空间，不可作为游戏逻辑的当前空间来源。
+
+LoadingInstance 位于 Demo.Client/GameSystems/SpaceSceneGameSystem/Loading，代表一次完整切图，直接保存旧新空间、旧新成员和全部待清理旧空间。
+SpaceLoadingSubSystem 是跨多次切图持有的 GameSubsystem；LoadingInstance 是它持有的单次流程对象，LoadingGraph 和 LoadingNode 是该流程的组成部分。
+状态为 Created、Running、Completed、Interrupted；其 LoadingGraph 及 LoadingNode 也只属于业务层。
+节点通过 DependsOn 声明依赖，启动前用 Kahn 算法生成拓扑顺序，拒绝环、跨图依赖和重复节点名。
+每个节点的开始动作只执行一次；异步节点在完成条件满足后推进后继，同一时刻可以有多个成员资源请求等待完成。
+
+_BuildGraph 先按业务阶段声明节点，再集中声明主干依赖；成员并发节点及汇合关系由 _BuildEntityLoadingStage 构建。
+每个节点通过 LoadingStage 标记所属业务阶段，未标记的自定义节点归入 Unspecified。
+
+### Loading 计时数据
+
+Graph.Statistics 返回 LoadingGraphStatistics，可在加载中读取，也可保留引用在完成或中断后查看；默认不写日志。
+
+| 范围 | 数据入口 | 计时含义 |
+| --- | --- | --- |
+| 整图 | Statistics.Total | 图开始到正常完成，或中断钩子全部返回 |
+| 拓扑编译 | Statistics.Compilation | 依赖校验和拓扑排序 |
+| 准备阶段 | Statistics.Preparation | 所有 OnPrepare 的调用过程 |
+| 执行阶段 | Statistics.Execution | 首次 Tick 到图执行结束，包含跨帧及异步等待 |
+| 中断清理 | Statistics.Interruption | 所有 OnInterrupt 的调用过程 |
+| 业务阶段 | Statistics.Stages[LoadingStage] | 该阶段第一个节点正式开始到最后一个节点完成 |
+| 单节点 | Statistics.Nodes / node.Statistics | Prepare、Execution、Interruption 三段时间 |
+
+业务阶段包括 OpenLoading、DestroyOldEntities、DestroyOldSpaces、LoadScene、LoadEntities 和 FinishLoading。
+并行节点的阶段耗时取实际时间跨度，不累计节点耗时；节点 Duration 指正式执行到完成条件满足，包含异步等待，不包含依赖等待。
+Preparation 只统计准备钩子的调用时间，提前请求的 IO 可以与其他阶段重叠；整图耗时独立测量，不由各阶段相加得到。
+LoadingTiming 提供 StartedAtUtc、EndedAtUtc 和 Duration；时间戳用 UTC 展示，耗时用 Stopwatch 单调时钟计算。
+未开始的时间戳为空，进行中的 Duration 持续增长；中断时统一结束执行计时，再开始清理计时，未执行节点不会伪造执行时间。
+Completed 表示正常完成；节点 Interrupted 表示收到中断钩子，已经完成的节点仍保留自己的完成时间及 Completed 标记。
+
+```csharp
+var statistics = loading.Graph.Statistics;
+TimeSpan totalDuration = statistics.Total.Duration;
+TimeSpan modelsDuration = statistics.Stages[LoadingStage.LoadEntities].Duration;
+IReadOnlyList<LoadingNodeStatistics> nodes = statistics.Nodes;
+```
+
+LoadingNode 提供 OnPrepare 和 OnInterrupt 两个钩子，Graph.Add 通过 onPrepare / onInterrupt 参数指定节点行为。
+OnPrepare 在图开始正式调度前按节点声明顺序调用一次，不等待任何依赖，适合提前发起异步 IO。
+场景和成员节点在准备阶段仅请求 Prefab；正式执行时才等待已请求资源并实例化，旧实体销毁和场景依赖仍严格生效。
+图被中断后停止普通节点，按正向拓扑顺序调用所有节点的 OnInterrupt，包括未准备、未执行以及已完成的节点，每个钩子只执行一次。
+旧成员及旧空间节点在中断钩子中完成必须执行的销毁，先成员后空间；资源节点释放准备阶段持有的句柄。
+如果中断发生于正在执行的准备或节点回调，先立即停止后续调度，再等该回调退栈后执行中断钩子，避免重入实体生命周期。
+
+```mermaid
+flowchart TD
+    A[打开 Loading 并限制输入] --> B[销毁旧成员的表现和逻辑]
+    B --> C[销毁旧空间的表现和逻辑]
+    C --> D[加载新空间场景]
+    D --> E[加载成员 1 表现]
+    D --> F[加载成员 N 表现]
+    E --> G[等待当前全部成员就绪]
+    F --> G
+    G --> H[检查连续切图]
+    H --> I[呈现新空间、关闭 Loading、归还控制权]
+```
+
+旧成员及旧空间依次通过既有 UnInitializeEntity 完成六阶段清理，不额外细分实体生命周期。
+本人属于新旧成员快照，但只清理旧表现，始终保留同一逻辑 Avatar 实例。
 本阶段只处理成功或中断，不定义失败状态、自动重试和回滚；资源缺失或不变量错误仍作为异常报告。
-资源完成回调执行前检查实例仍为当前加载；Interrupt 立即清理资源句柄和表现根节点，底层无法取消的 IO 自然结束，不再调用业务。
+资源完成回调执行前检查实例仍为当前加载；Interrupt 停止 DAG，并通过节点 OnInterrupt 完成旧逻辑实体销毁和预加载资源释放。
+PreviousSpaces 仍保留全部旧空间，覆盖尚未启动就被合并的 pending；对已经清理的实体重复清理无效。退出会话统一清理本人持有的空间。
+底层无法取消的 IO 自然结束，不再操作实体、视图或输入许可。
 有效性条件包括系统身份、本人身份、最新逻辑空间引用、入场代次以及逻辑入场是否完整。
-Demo 的加载根节点命名为 Presentation，挂在目标 Space.Root 下，准备期间保持不激活；空间清理时立即停用整棵实体根节点。
-Complete 只完成和激活表现，不修改逻辑状态；完成后的实例及资源继续由 DemoSpaceGameplaySystem 持有，到目标变化或系统清理时释放。
+SpaceStaticSceneStreamingSubSystem 为目标空间创建 StaticScene 节点，挂在 Space.Root 下，准备期间保持不激活。
+静态场景子模块只保存场景对象及资源句柄；各实体 ModelCmpt 保存自己的模型及句柄，模型在 Entity.Root/Model 下。
+本人跨空间复用时，组件可以同时保留当前模型和新目标的预加载请求；旧 DAG 按空间引用释放旧模型，不影响新请求。
+场景和初始成员在 OnPrepare 同时请求资源；场景执行完毕后才为成员实例化模型，期间 AOI 新成员也提前请求资源并加入就绪检查。
+移出的成员取消加载并清理表现。
+模型加载完成先保持隐藏，最终节点检查当前目标和全部成员就绪后呈现；Show/Close 回调返回后再次检查，才允许交还控制权。
+完成后的静态场景由流式子系统持有，成员模型由各自组件持有，下一次 DAG 或实体生命周期负责释放。
+Avatar 模型跟随逻辑 Transform，Npc 暂无坐标属性。
+Demo 默认 Avatar 使用 Warrior、Npc 使用 Merchant，其他无模型约定的实体保留 Root，由业务资源路径选择函数扩展。
 
-Demo 本人类型只装配与普通 Avatar 相同的 BasicInfo 逻辑组件。
-DemoSpaceGameplaySystem 按 SpaceNo 读取 SpaceData.ScenePrefabPath，异步加载指定的地图 Prefab，并使用 DemoLoadingView。
+Demo 本人类型装配与普通 Avatar 相同的 BasicInfo 逻辑组件，并继承基础实体自动装配的模型组件。
+SpaceSceneGameSystem 按 SpaceNo 读取 SpaceData.ScenePrefabPath，异步加载指定的地图 Prefab，并使用 DemoLoadingView。
 当前 1001 MainCity 使用 City.prefab，1002 Arena 复用 Outskirts.prefab；不再存在 SpaceNo 1 / 2 的硬编码映射。
 系统显式控制自己的输入 source，并在连续切图期间复用 Loading 视图。
 仅当前有效实例完成后关闭视图并解除输入限制，过期实例不能恢复输入或覆盖新目标的表现状态。
-界面不驱动空间生命周期，也没有 Loading 过程事件。基础版使用资源完成回调，不引入多线程或通用 DAG 调度器。
+界面不驱动空间生命周期，也没有 Loading 过程事件。DAG 只在主线程推进，资源异步加载，不引入多线程或框架级调度器。
 
 ## IL2CPP 与反射
 

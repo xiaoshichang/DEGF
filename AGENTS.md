@@ -29,17 +29,34 @@ GM 等全部 Game 网络就绪、全部 Gate 确认分配表后，发送 `AllNod
   客户端分别从 `ClientAvatarEntity` 的非本人分支、`ClientPlayerAvatarEntity` 分支发现业务类型；无业务类型时回退到各自框架类型。
   服务器类型名通过将客户端类名中的 `Client` 替换为 `Server` 建立对应，PlayerAvatar 分支不注册为观察者实体。
   Space 使用 `DemoServerSpaceEntity`、`DemoClientSpaceEntity` 对应；反射创建的客户端业务实体需添加 Preserve。
-  客户端 Entity 只代表与服务器映射的逻辑状态；Transform 处理坐标，Space 组件保存 SpaceId / SpaceNo / Space 引用。
+  客户端 Entity 的同步属性代表服务器映射的逻辑状态；Transform 处理坐标，Space 组件保存 SpaceId / SpaceNo / Space 引用。
+  每个非 Space 实体在基础 PreInitialize 装配 ClientModelComponent，通过 ModelCmpt 维护自身模型请求、状态、根节点及资源释放。
+  模型组件是纯客户端组件，不标记 EntityComponent，ParticipatesInPropertyTree 显式为 false；同步组件仍保留严格声明和挂载校验。
   本人直接处理入场、AOI 和属性 RPC，不保留 ClientSpaceManager、SpaceLoadingComponent 或 Entity 持有的 Loading 资源。
-  入场 RPC 创建空间后立即更新 GameInstance.CurrentSpaceEntity，让本人进入并恢复快照，再销毁旧空间及观察者并重建新观察者。
-  逻辑入场完成后通知 GameplaySystem；GameInstance 按注册顺序更新、逆序清理系统，先保证逻辑正确，再使表现最终一致。
-  DemoSpaceGameplaySystem 管理地图、LoadingInstance、Loading 界面及输入 source，资源和已加载表现均由系统独立持有。
+  入场 RPC 创建空间后立即更新 GameInstance.CurrentSpaceEntity，让本人进入并恢复快照，重建新观察者；旧空间及成员保留到业务 Loading DAG 销毁。
+  逻辑入场完成后通知 GameSystem；GameInstance 按注册顺序更新、逆序清理系统，先保证逻辑正确，再使表现最终一致。
+  GameSystem 基类维护 GameSystemState（Created / Initializing / Running / Stopping / Stopped），框架入口转换状态，仅 Running 系统更新。
+  初始化中发生清理不得恢复 Running；重复或重入清理无效，异常保留 Stopping 并外抛，派生系统不额外保存停止标记。
+  SpaceSceneGameSystem 只处理空间级子系统和场景资源；Loading 子系统管理切图、UI 和输入，LoadingInstance 代表一次完整切换空间流程。
+  ClientSpaceTransition 保存旧新空间及成员引用快照，PreviousSpaces 包含全部尚未销毁的旧空间，连续切图替换 pending 不丢失清理责任。
+  业务 LoadingGraph 通过依赖声明和 Kahn 拓扑排序组织 UI、旧成员销毁、旧空间销毁、场景加载、成员表现加载、连续切图检查及控制权交还。
+  _BuildGraph 分开声明业务阶段与主干依赖，成员并发节点独立构建；Graph.Statistics 记录整图、调度阶段、业务阶段及各节点的开始、结束和耗时。
+  时间戳使用 UTC，耗时使用 Stopwatch；并行阶段取实际时间跨度，中断清理单独计时，未执行节点不伪造执行时间，默认不打印统计日志。
+  节点 OnPrepare 无视依赖提前请求异步资源，正式执行仍遵守依赖；OnInterrupt 按正向拓扑覆盖所有节点且只执行一次，完成必要销毁和资源释放。
+  中断立即停止后续调度；若发生在节点回调中，等回调退栈后再执行中断钩子，避免重入实体生命周期。
+  旧实体在 DAG 中通过既有 UnInitializeEntity 结束完整生命周期，不新增实体生命周期阶段；本人逻辑实例跨空间复用，只销毁并重建表现。
   新入场立即使旧表现回调失效，系统中断和清理旧加载；不定义 Loading 失败、重试或回滚，不引入多线程。
-  GameInstance 持有本人和最新逻辑 CurrentSpaceEntity，加载期间仍指向新空间；表现是否就绪仅由 GameplaySystem 记录。
+  GameInstance 持有本人和最新逻辑 CurrentSpaceEntity，加载期间仍指向新空间；表现是否就绪仅由 GameSystem 记录。
   GameInstance.Root 下的 EntityRoot 平铺所有 ClientEntity.Root，根节点命名为 `[实体实际类型名][Guid]`，身份恢复后刷新名称。
   ClientEntityFactory 初始化时接收 EntityRoot.transform，创建实体时传入容器；实体自行创建和销毁 Root，GameInstance 不维护根节点实体集合。
   Entity 根节点仅作为生命周期和层级锚点，完整清理后销毁；Space 成员关系不改变 Avatar 根节点父级。
-  GameplaySystem 仍管理表现资源，地图的 Presentation 节点挂在 Space.Root 下；GameInstance 退出先清理实体及系统，最后销毁 Root。
+  业务 GameSystems 目录下每个系统一个目录；场景系统为 SpaceSceneGameSystem，持有 SpaceStaticSceneStreamingSubSystem 静态场景流式子模块。
+  GameSystem 下边界明确的常驻模块统一称 GameSubsystem，通过 AddGameSubsystem 挂载、GetGameSubsystem 查询；生命周期由所属系统驱动。
+  子系统提供 Initialize / Update / UnInitialize，按注册顺序初始化和更新、逆序清理；子系统不在 GameInstance 中独立注册。
+  SpaceLoadingSubSystem 和 SpaceStaticSceneStreamingSubSystem 均为 GameSubsystem；LoadingInstance 是前者持有的单次切图流程。
+  子模块当前整张加载场景 Prefab，管理 Space.Root/StaticScene 及场景句柄；成员模型由各自 ModelCmpt 管理，挂在 Entity.Root/Model 下。
+  LoadingInstance.Entities 仅编排组件接口和成员就绪，不维护模型集合；组件负责坐标同步，场景系统不再逐帧扫描成员模型。
+  GameInstance 退出先清理实体及系统，最后销毁 Root。
 - `ServerAvatarImmigateComponent` 封装 Avatar 的 `Real` / `Ghost` / `Teleporting` 迁移角色，依据 KBEngine 2.5.12；
   `ServerAvatarSpaceComponent` 封装空间出入、请求及 `SpaceId` / `SpaceNo`；Transform 组件封装位置和旋转。
   源迁移时转成 Ghost，把收到的 RPC 按指定目标 Game 的 MailBox 经 Gate 转发；目标恢复并预校验后按 MigrationEnd、void Enter、TeleportResult 顺序交接。

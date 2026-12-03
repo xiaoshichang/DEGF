@@ -14,6 +14,12 @@ namespace Assets.Scripts.DE.Client.Framework
         /// <summary>最新的逻辑空间；入场 RPC 中立即更新，不等待资源和表现加载。</summary>
         public ClientSpaceEntity CurrentSpaceEntity { get; private set; }
         public event Action<ClientSpaceEntity> CurrentSpaceChanged;
+        public event Action<ClientSpaceTransition> SpaceEntered;
+
+        internal void NotifySpaceEntered(ClientSpaceTransition transition)
+        {
+            SpaceEntered?.Invoke(transition);
+        }
 
         internal void SetCurrentSpaceEntity(ClientSpaceEntity space)
         {
@@ -53,7 +59,7 @@ namespace Assets.Scripts.DE.Client.Framework
 
         public virtual void Update()
         {
-            _UpdateGameplaySystems();
+            _UpdateGameSystems();
         }
 
         public virtual void UnInit()
@@ -65,8 +71,9 @@ namespace Assets.Scripts.DE.Client.Framework
             _Uninitializing = true;
             ClientEntityFactory.UnInitialize();
             ClearPlayerAvatar();
-            _UninitGameplaySystems();
+            _UninitGameSystems();
             CurrentSpaceChanged = null;
+            SpaceEntered = null;
             _UninitRoot();
         }
 

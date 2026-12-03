@@ -312,7 +312,6 @@ namespace DE.Server.NativeBridge
                 return false;
             }
 
-            DELogger.Info(nameof(GameServerRuntimeState), $"Entity RPC invoked, entityId={rpc.EntityId}, methodId={rpc.MethodId}, sourceServerId={sourceServerId}.");
             return true;
         }
 

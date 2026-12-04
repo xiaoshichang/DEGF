@@ -623,6 +623,17 @@ namespace Demo.Editor
             }
         }
 
+        [MenuItem("DEGF/Demo/Regenerate Warrior Animations")]
+        public static void RegenerateWarriorAnimations()
+        {
+            foreach (string action in new[] { "Idle", "Run", "Hit", "Jump", "Death", "Attack" })
+            {
+                CreateClip(action, "Warrior");
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log("Warrior animations regenerated: Run and Attack include forward root motion and planted-foot trajectories.");
+        }
+
         private static void CreateCharacters()
         {
             foreach (string role in new[] { "Warrior", "Archer", "Mage", "Merchant" })
@@ -891,10 +902,84 @@ namespace Demo.Editor
                 Curve(clip, body, "localEulerAnglesRaw.y", duration, 0, -25, -30, 30, 0);
                 Curve(clip, left, "localEulerAnglesRaw.x", duration, 0, -25, -35, -20, 0);
             }
+            if (role == "Warrior")
+            {
+                ConfigureWarriorRootMotion(clip, action, duration);
+            }
             var settings = AnimationUtility.GetAnimationClipSettings(clip);
             settings.loopTime = action == "Run" || action == "Idle";
             AnimationUtility.SetAnimationClipSettings(clip, settings);
             return Save(clip, Characters + "/" + role + "/Animations/" + role + "_" + action + ".anim");
+        }
+
+        private static void ConfigureWarriorRootMotion(AnimationClip clip, string action, float duration)
+        {
+            // Every Warrior state restores foot pitch, including transitions out of a moving pose with Write Defaults disabled.
+            foreach (string side in new[] { "Left", "Right" })
+            {
+                Curve(clip, "Visual/" + side + "Leg/Foot", "localEulerAnglesRaw.x", duration, 0, 0);
+            }
+            if (action != "Run" && action != "Attack")
+            {
+                return;
+            }
+
+            // Animator extracts root Transform curves as generic root motion; Visual keeps only pose offsets.
+            var travel = action == "Run" ? AnimationCurve.Linear(0, 0, duration, 1.28f)
+                : new AnimationCurve(new Keyframe(0, 0), new Keyframe(duration * 0.2f, 0),
+                    new Keyframe(duration * 0.55f, 0.6f), new Keyframe(duration, 0.6f));
+            AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("", typeof(Transform), "m_LocalPosition.z"), travel);
+            Curve(clip, "", "m_LocalPosition.x", duration, 0, 0);
+            Curve(clip, "", "m_LocalPosition.y", duration, 0, 0);
+            ConfigureWarriorFootMotion(clip, duration, travel, action == "Run", true);
+            ConfigureWarriorFootMotion(clip, duration, travel, action == "Run", false);
+        }
+
+        private static void ConfigureWarriorFootMotion(AnimationClip clip, float duration, AnimationCurve travel, bool running, bool left)
+        {
+            const int segments = 64;
+            string leg = "Visual/" + (left ? "Left" : "Right") + "Leg";
+            var pitch = AnimationUtility.GetEditorCurve(clip, EditorCurveBinding.FloatCurve(leg, typeof(Transform), "localEulerAnglesRaw.x"));
+            var bob = AnimationUtility.GetEditorCurve(clip, EditorCurveBinding.FloatCurve("Visual", typeof(Transform), "m_LocalPosition.y"));
+            var heightKeys = new Keyframe[segments + 1];
+            var forwardKeys = new Keyframe[segments + 1];
+            var pitchKeys = new Keyframe[segments + 1];
+            var footPitchKeys = new Keyframe[segments + 1];
+            for (int index = 0; index <= segments; index++)
+            {
+                float normalizedTime = (float)index / segments;
+                float time = duration * normalizedTime;
+                float footForward;
+                float lift;
+                float angle;
+                if (running)
+                {
+                    // One 0.64 s cycle travels 1.28 m (2 m/s). Each support foot stays fixed for half a cycle.
+                    float phase = Mathf.Repeat(normalizedTime + (left ? 0.5f : 0), 1);
+                    float swing = Mathf.Clamp01((phase - 0.5f) * 2);
+                    footForward = 0.08f + (phase < 0.5f ? 1.28f * (0.25f - phase)
+                        : Mathf.Lerp(-0.32f, 0.32f, Mathf.SmoothStep(0, 1, swing)));
+                    lift = 0.14f * Mathf.Sin(Mathf.PI * swing) * Mathf.Sin(Mathf.PI * swing);
+                    angle = pitch.Evaluate(time);
+                }
+                else
+                {
+                    // Step into the strike, then bring the trailing foot forward; finish in a neutral pose at the new position.
+                    float step = Mathf.InverseLerp(left ? 0.2f : 0.6f, left ? 0.55f : 0.95f, normalizedTime);
+                    footForward = 0.08f + 0.6f * Mathf.SmoothStep(0, 1, step) - travel.Evaluate(time);
+                    lift = 0.14f * Mathf.Sin(Mathf.PI * step) * Mathf.Sin(Mathf.PI * step);
+                    angle = -Mathf.Atan2(footForward - 0.08f, 0.51f) * Mathf.Rad2Deg;
+                }
+                var footOffset = Quaternion.Euler(angle, 0, 0) * new Vector3(0, -0.51f, 0.08f);
+                heightKeys[index] = new Keyframe(time, 0.14f + lift - bob.Evaluate(time) - footOffset.y);
+                forwardKeys[index] = new Keyframe(time, footForward - footOffset.z);
+                pitchKeys[index] = new Keyframe(time, angle);
+                footPitchKeys[index] = new Keyframe(time, -angle);
+            }
+            SetTransformCurve(clip, leg, "m_LocalPosition.y", new AnimationCurve(heightKeys));
+            SetTransformCurve(clip, leg, "m_LocalPosition.z", new AnimationCurve(forwardKeys));
+            SetTransformCurve(clip, leg, "localEulerAnglesRaw.x", new AnimationCurve(pitchKeys));
+            SetTransformCurve(clip, leg + "/Foot", "localEulerAnglesRaw.x", new AnimationCurve(footPitchKeys));
         }
 
         private static void Curve(AnimationClip clip, string path, string property, float duration, params float[] values)
@@ -904,8 +989,12 @@ namespace Demo.Editor
             {
                 keys[index] = new Keyframe(duration * index / (values.Length - 1), values[index]);
             }
-            var curve = new AnimationCurve(keys);
-            for (int index = 0; index < keys.Length; index++)
+            SetTransformCurve(clip, path, property, new AnimationCurve(keys));
+        }
+
+        private static void SetTransformCurve(AnimationClip clip, string path, string property, AnimationCurve curve)
+        {
+            for (int index = 0; index < curve.length; index++)
             {
                 AnimationUtility.SetKeyLeftTangentMode(curve, index, AnimationUtility.TangentMode.ClampedAuto);
                 AnimationUtility.SetKeyRightTangentMode(curve, index, AnimationUtility.TangentMode.ClampedAuto);

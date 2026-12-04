@@ -127,7 +127,7 @@ namespace DE.Server.Entities
             var targets = new Dictionary<ServerAvatarEntity, EntitySerializationProfile>();
             if (this is ServerAvatarEntity avatar)
             {
-                if (runtime.AvatarClientSessionIds.ContainsKey(avatar.Guid))
+                if (avatar.SessionCmpt.IsClientReady)
                 {
                     targets[avatar] = EntitySerializationProfile.Owner;
                 }
@@ -137,7 +137,7 @@ namespace DE.Server.Entities
                     foreach (var observer in agent.Observers)
                     {
                         if (observer.Id != avatar.Guid && runtime.Avatars.TryGetValue(observer.Id, out var recipient)
-                            && CanSynchronizeAvatar(recipient) && runtime.AvatarClientSessionIds.ContainsKey(recipient.Guid))
+                            && CanSynchronizeAvatar(recipient) && recipient.SessionCmpt.IsClientReady)
                         {
                             targets[recipient] = EntitySerializationProfile.Observer;
                         }

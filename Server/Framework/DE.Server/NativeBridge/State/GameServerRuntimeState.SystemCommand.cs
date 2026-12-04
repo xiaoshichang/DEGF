@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Text.Json;
+using DE.Server.Entities;
 
 namespace DE.Server.NativeBridge
 {
@@ -69,7 +70,8 @@ namespace DE.Server.NativeBridge
             {
                 return false;
             }
-            var result = CreateAvatarLocal(command.EntityId, request.OwnerGateId);
+            var result = ValidateAvatarClientAttach(command.EntityId, request)
+                ?? CreateAvatarLocal(command.EntityId, request.OwnerGateId);
             request.Success = result.IsSuccess;
             request.StatusCode = result.StatusCode;
             request.Error = result.Error;
@@ -92,6 +94,21 @@ namespace DE.Server.NativeBridge
                 NotifyAvatarClientAttached(Avatars[command.EntityId], request.ClientSessionId);
             }
             return true;
+        }
+
+        private CreateAvatarResult? ValidateAvatarClientAttach(Guid avatarId, CreateAvatarCommand request)
+        {
+            if (request.ClientSessionId == 0 || !Avatars.TryGetValue(avatarId, out var avatar))
+            {
+                return null;
+            }
+            if (avatar.ImmigateCmpt.ImmigrationState != AvatarImmigrationState.Real
+                || request.ClientSessionId < avatar.SessionCmpt.LastAcceptedClientSessionId
+                || (avatar.Proxy.IsValid && avatar.Proxy.BindingGate != request.OwnerGateId))
+            {
+                return new CreateAvatarResult(false, 409, "Avatar session is stale or migration is in progress", Array.Empty<byte>());
+            }
+            return null;
         }
 
         internal static bool SendCreateAvatarCommand(string targetServerId, Guid avatarId, string ownerGateId, ulong clientSessionId)

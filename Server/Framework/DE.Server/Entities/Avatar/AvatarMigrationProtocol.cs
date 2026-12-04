@@ -20,7 +20,7 @@ namespace DE.Server.NativeBridge
 
     internal sealed class AvatarMigrationMessage
     {
-        public const ushort CurrentVersion = 3;
+        public const ushort CurrentVersion = 4;
         public ushort Version { get; set; } = CurrentVersion;
         public AvatarMigrationCommand Command { get; set; }
         public Guid MigrationId { get; set; }
@@ -30,6 +30,8 @@ namespace DE.Server.NativeBridge
         public string TargetGameServerId { get; set; } = string.Empty;
         public string GateServerId { get; set; } = string.Empty;
         public ulong ClientSessionId { get; set; }
+        public ulong LastClientSessionId { get; set; }
+        public bool ClientWorldReady { get; set; }
         public bool Success { get; set; } = true;
         public string Error { get; set; } = string.Empty;
         public byte[] AvatarData { get; set; } = Array.Empty<byte>();
@@ -46,6 +48,8 @@ namespace DE.Server.NativeBridge
                 TargetGameServerId = TargetGameServerId,
                 GateServerId = GateServerId,
                 ClientSessionId = ClientSessionId,
+                LastClientSessionId = LastClientSessionId,
+                ClientWorldReady = ClientWorldReady,
                 Success = success,
                 Error = error ?? string.Empty,
             };
@@ -90,6 +94,8 @@ namespace DE.Server.NativeBridge
                 return false;
             }
             return message != null && message.Version == AvatarMigrationMessage.CurrentVersion
+                && message.LastClientSessionId >= message.ClientSessionId
+                && (message.ClientSessionId != 0 || !message.ClientWorldReady)
                 && Enum.IsDefined(typeof(AvatarMigrationCommand), message.Command)
                 && message.MigrationId != Guid.Empty && message.AvatarId != Guid.Empty && message.TargetSpaceId != Guid.Empty
                 && message.AvatarId == envelope.EntityId && (uint)message.Command == envelope.CommandId

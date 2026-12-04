@@ -3,6 +3,23 @@
 RPC addresses entity methods. SystemCommand addresses framework operations dispatched by Game or Gate RuntimeState.
 They have separate message IDs, envelopes, native send APIs and managed receive entry points.
 
+## Client session takeover
+
+ServerRpcPayload v4 adds ClientSessionId (uint64) and DeliveryKind (uint16) to its 42-byte fixed header.
+Delivery kinds are Normal and WorldInitialization. Outer messages, the NativeBridge ABI and client AvatarRpc stay unchanged.
+Client-originated Avatar RPCs carry their source session; Game-to-Gate client RPCs carry their destination session.
+Game dispatch, Gate delivery, Ghost forwarding and migration queues preserve and validate this identity.
+The legacy unscoped internal AvatarRpc entry is rejected. Ordinary server-originated entity RPCs keep ClientSessionId=0.
+
+A newly accepted session starts Initializing. Gate sends LoginRsp before forwarding InitializeClientWorld,
+then opens ordinary input/output after successful initialization delivery. Game suppresses ordinary client output until initialization is queued.
+No login message queue, client-ready acknowledgement, RPC replay or delivery retry is introduced.
+Initialization exception recovery is outside this change; exceptions keep their existing propagation behavior.
+World initialization uses existing EntitySerializer snapshots without changing the server Avatar's Space or AOI membership.
+Actual entry still uses the normal lifecycle. A disconnected client's Avatar and its OwnerGate-to-Game route remain alive.
+Real Avatar destruction removes the route; migration Ghost deletion does not. Delayed removal cannot delete a newer login's route.
+Avatar migration protocol v4 transfers the current and last accepted session and initialization state.
+
 ## RPC targets
 
 `RpcTargetKind` contains exactly these kinds:
@@ -128,20 +145,21 @@ The generator checks sibling hash collisions across the inheritance chain, inclu
 Business declarations, lifecycle and callbacks stay in handwritten files; typed accessors and codecs live in generated .g.cs files.
 Entity property-tree version 4 rejects older snapshots; deploy matching protocol versions together.
 
-After entry or migration commit, ServerAvatarEntity.OnAfterEnterSpace invokes ClientAvatarEntity.OnEnterSpace through an entity RPC.
+After actual entry, ServerAvatarSpaceComponent.OnAfterEnterSpace sends a world snapshot through the session component.
+Initializing sessions receive InitializeClientWorld; ready sessions receive OnEnterSpace for subsequent space changes.
 Space membership changes are bracketed by OnBeforeEnterSpace/OnAfterEnterSpace and OnBeforeLeaveSpace/OnAfterLeaveSpace.
-Migration activation runs only the before-entry phase; the after-entry phase follows the Gate route commit and AOI registration.
+Migration targets run entry after publishing MigrationEnd; client output may remain buffered by Gate until migration completion.
 AOISpaceComponent.AddAOIAgent/RemoveAOIAgent manage agents without an Avatar-entry completion concept.
 The arguments are the Space type name, serialized Space state, serialized Owner state, visible type names and visible entity states.
 All entity states use EntitySerializer; string[] and byte[][] use the existing RPC binary reader, writer and generated dispatch.
 Visibility deltas use the entity type name and serialized state directly. There is no separate Space snapshot codec.
-Game sends the creation response before OnAvatarClientAttached starts entry, without a client-ready RPC.
-Gate sends LoginRsp when handling the creation response and forwards subsequent Avatar RPCs directly.
-Reconnection and old in-flight RPCs are outside the current scope; there is no login-stage RPC queue.
+Game sends the creation response before accepting the session and choosing normal entry or current-world initialization, without a client-ready RPC.
+Gate sends LoginRsp when handling the creation response, then waits for world initialization before forwarding ordinary client RPCs.
+Old-session traffic is discarded by session identity; there is no automatic reconnect or login-stage RPC queue.
 AuthSystem constructs the Avatar and completes login callbacks while processing LoginRsp before dispatching later RPCs.
-An RPC before Avatar creation is a protocol-order error. ClientSpaceManager retains pending entities when no loader is installed.
-Installing the loader starts the pending context once; AOI deltas continue updating it while waiting or loading.
-ClientSpaceManager applies Owner state immediately when beginning the pending context, before subsequent patches arrive.
+An RPC before Avatar creation is a protocol-order error. ClientPlayerAvatarEntity applies the complete world snapshot immediately.
+Both world notifications publish ClientSpaceTransition; the business Loading DAG loads scenes, models and camera presentation.
+AOI deltas continue updating the current logical Space while resources load; Owner state is restored before later patches arrive.
 
 ## Entity property-tree encoding
 

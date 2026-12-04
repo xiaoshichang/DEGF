@@ -13,10 +13,16 @@ namespace DE.Server.NativeBridge
         ClientAvatarProxy = 4,
     }
 
+    public enum ClientRpcDeliveryKind : ushort
+    {
+        Normal = 0,
+        WorldInitialization = 1,
+    }
+
     public struct ServerRpcPayload
     {
-        public const ushort CurrentVersion = 3;
-        public const int FixedWireSize = 32;
+        public const ushort CurrentVersion = 4;
+        public const int FixedWireSize = 42;
 
         public ushort Version;
         public RpcTargetKind TargetKind;
@@ -25,6 +31,8 @@ namespace DE.Server.NativeBridge
         public string StubName;
         public uint MethodId;
         public byte[] ArgsPayload;
+        public ulong ClientSessionId;
+        public ClientRpcDeliveryKind DeliveryKind;
 
         public byte[] Serialize()
         {
@@ -53,6 +61,9 @@ namespace DE.Server.NativeBridge
             WriteUInt16BigEndian(bytes, 22, (ushort)stubNameBytes.Length);
             WriteUInt32BigEndian(bytes, 24, MethodId);
             WriteUInt32BigEndian(bytes, 28, (uint)argsPayloadBytes.Length);
+            WriteUInt32BigEndian(bytes, 32, (uint)(ClientSessionId >> 32));
+            WriteUInt32BigEndian(bytes, 36, (uint)ClientSessionId);
+            WriteUInt16BigEndian(bytes, 40, (ushort)DeliveryKind);
             if (targetServerIdBytes.Length > 0)
             {
                 Buffer.BlockCopy(targetServerIdBytes, 0, bytes, FixedWireSize, targetServerIdBytes.Length);
@@ -89,7 +100,14 @@ namespace DE.Server.NativeBridge
             int stubNameLength = ReadUInt16BigEndian(data, offset + 22);
             parsed.MethodId = ReadUInt32BigEndian(data, offset + 24);
             uint argsPayloadLength = ReadUInt32BigEndian(data, offset + 28);
+            parsed.ClientSessionId = ((ulong)ReadUInt32BigEndian(data, offset + 32) << 32) | ReadUInt32BigEndian(data, offset + 36);
+            parsed.DeliveryKind = (ClientRpcDeliveryKind)ReadUInt16BigEndian(data, offset + 40);
             if (parsed.Version != CurrentVersion || !Enum.IsDefined(typeof(RpcTargetKind), parsed.TargetKind)
+                || !Enum.IsDefined(typeof(ClientRpcDeliveryKind), parsed.DeliveryKind)
+                || (parsed.TargetKind == RpcTargetKind.ClientAvatarProxy && parsed.ClientSessionId == 0)
+                || (parsed.DeliveryKind != ClientRpcDeliveryKind.Normal && parsed.TargetKind != RpcTargetKind.ClientAvatarProxy)
+                || (parsed.ClientSessionId != 0 && parsed.TargetKind != RpcTargetKind.ClientAvatarProxy
+                    && parsed.TargetKind != RpcTargetKind.ServerAvatarProxy && parsed.TargetKind != RpcTargetKind.ServerMailbox)
                 || argsPayloadLength > int.MaxValue
                 || dataSize != FixedWireSize + targetServerIdLength + stubNameLength + (int)argsPayloadLength)
             {

@@ -23,6 +23,19 @@ namespace DE.Server.NativeBridge
                         && response.OriginServerId == _managedRuntimeState.ServerId
                         && HandleCreateAvatarRsp(sourceServerId, command.EntityId, response.ClientSessionId,
                             response.Success, response.StatusCode, response.Error, response.AvatarData);
+                case SystemCommandKind.AvatarRouteRemoved:
+                    if (AvatarIdToAccount.TryGetValue(command.EntityId, out var account)
+                        && account.GameServerId == sourceServerId && !IsAvatarMigrating(command.EntityId)
+                        && command.Data?.Length == 8
+                        && account.LastClientSessionId <= System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(command.Data))
+                    {
+                        if (account.ClientSessionId != 0)
+                        {
+                            NativeAPI.ActiveDisconnectClient(account.ClientSessionId);
+                        }
+                        ClearAvatarAccount(account);
+                    }
+                    return true;
                 default:
                     return false;
                 }

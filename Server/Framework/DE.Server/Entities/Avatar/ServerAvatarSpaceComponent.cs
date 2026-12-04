@@ -37,7 +37,7 @@ namespace DE.Server.Entities
             }
         }
 
-        // This tracks the entry snapshot notification call, not client resource loading or acknowledgement.
+        // Real space entry publication and a particular client's world readiness have separate lifetimes.
         internal bool IsSpaceEntryNotified { get; private set; }
 
         private ServerSpaceEntity _currentSpace;
@@ -90,18 +90,7 @@ namespace DE.Server.Entities
                     $"Cannot create the space entry snapshot with pending dirty properties, avatarId={Guid}, count={dirtyPropertyCount}.");
             }
 
-            var runtime = ManagedRuntimeState.RequireCurrentGameServerRuntimeState();
-
-            // 按 AOI 收集本人可见的实体，使用 Observer 范围生成类型和快照一一对应的数组。
-            var visible = space.AOISpace.GetVisibleAgents(Guid).Select(agent => runtime.Entities[agent.Id]).ToArray();
-            var entityTypes = visible.Select(entity => entity.GetType().Name).ToArray();
-            var entityData = visible.Select(entity => EntitySerializer.SerializeSnapshot(entity, EntitySerializationProfile.Observer)).ToArray();
-
-            // 空间使用 Observer 快照，本人使用 Owner 快照，将完整入场状态一次性发送给本人。
-            // 其他观察者已在加入 AOI 时收到 NotifySpaceEntityAppeared，此处无需再次广播。
-            var spaceData = EntitySerializer.SerializeSnapshot(space, EntitySerializationProfile.Observer);
-            var ownerData = EntitySerializer.SerializeSnapshot(Avatar, EntitySerializationProfile.Owner);
-            Avatar.CallClient("OnEnterSpace", space.GetType().Name, spaceData, ownerData, entityTypes, entityData);
+            Avatar.SessionCmpt.SendSpaceSnapshot();
             IsSpaceEntryNotified = true;
         }
 
@@ -220,6 +209,7 @@ namespace DE.Server.Entities
             }
         }
 
+        /// <summary>尚未入场的 Avatar 按保存的空间标识或默认配置发起正常登录入场。</summary>
         internal void EnterLoginSpace()
         {
             bool accepted;

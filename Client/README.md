@@ -4,8 +4,8 @@ Unity 工程位于 `Demo`，框架源码位于 `Demo/Assets/DEFramework/Scripts`
 
 | 程序集 | 职责 | 依赖方向 |
 | --- | --- | --- |
-| `DE.Client.Foundation` | 与游戏类型无关的核心功能：应用架构、资源管理、日志、网络、UI、Entity、鉴权和 GM | 依赖双端共享程序集，不依赖 Features 或 Demo |
-| `DE.Client.Features` | 某一类游戏可以复用的功能，例如移动控制、相机控制 | 依赖 Foundation 和双端共享程序集 |
+| `DE.Client.Foundation` | 与游戏类型无关的核心功能：应用架构、资源、日志、网络、UI、Entity、鉴权、GM 和摄像机 | 依赖共享程序集和 Cinemachine，不依赖 Features 或 Demo |
+| `DE.Client.Features` | 某一类游戏可以复用的功能，例如移动控制、特定类型的镜头策略 | 依赖 Foundation 和双端共享程序集 |
 | `DE.Client.Editor` | 框架的 Unity 编辑器工具 | 依赖 Foundation，仅在 Editor 编译 |
 | `Demo.Client` | Demo 业务逻辑及启动注册 | 依赖 Foundation、Features 和共享程序集 |
 | `Demo.Editor` | Demo 几何体资源生成工具 | 仅依赖 Unity Editor 和 URP，不依赖游戏运行时 |
@@ -82,6 +82,33 @@ Awake 阶段只记录旧模块，接管延后到 PlayerInputModule.Start，确�
 Runtime 场景使用透视相机和有阴影的方向光；新场景模板为 `Lit 3D (URP)`。
 原有 Renderer2D 保留为可选 Renderer，项目不再依赖 2D Feature 包。
 
+### 摄像机
+
+底层采用 Cinemachine 3.1.8（最低 Unity 2022.3），依赖通过 Package Manager 解析。
+`DE.Client.Foundation/Framework/Camera` 中的 CameraSystem 是 Application 级模块，生命周期由 ApplicationRoot 驱动。
+ApplicationRoot 默认通过 Camera.main 获取输出相机；场景必须存在启用且标记为 MainCamera 的相机，原有 URP 和 AudioListener 继续由场景配置。
+CameraSystem 在 GameInstance 前初始化，在玩法和实体清理后释放；镜头位于持久化的 CameraSystem 根节点下。
+退出时 ApplicationRoot 在 OnApplicationQuit 提前执行统一清理，OnDestroy 作为兜底，同一实例不会重复或重入清理。
+CameraRig 的归属与底层 Unity 组件存活分别检查；停用、解除目标和销毁可处理退出时已被 Unity 销毁的组件。
+Brain 完全由 CameraSystem 创建、管理和销毁，输出相机不预挂 CinemachineBrain；初始化发现已有 Brain 时直接报错。
+模块在 ApplicationRoot.LateUpdate 手动更新一次 Brain，晚于网络和游戏逻辑。
+
+通用能力由 CameraSystem、CameraRig 和 CameraSettings 提供：
+
+- CreateCamera / DestroyCamera 管理镜头；ActivateCamera 通过 Cinemachine 优先级和平滑混合切换，时长为 0 时重置镜头。
+- CameraRig.SetTargets 分别设置跟随和观察目标，省略观察目标时观察跟随目标；SetPose 清除目标并设置固定机位。
+- CameraSettings 配置视野角、位置及旋转阻尼、初始偏航／俯仰、距离和限制；Rotate / Zoom / SetFieldOfView 提供调整入口。
+- 跟随使用 CinemachineFollow，观察使用 CinemachineRotationComposer；RotationDamping 分别控制水平和垂直旋转的平滑响应。
+- TargetOffset 在跟随位置中按世界坐标使用，在观察点中按目标本地坐标使用；默认 Y 轴偏移用于观察角色上半身。
+- NotifyTargetWarped 用于同空间瞬移；SnapToTarget 清除旧混合和阻尼，在下一次 LateUpdate 更新输出，IsReady 用于等待镜头就绪。
+- DeactivateCamera 停止控制并冻结当前画面；CameraRig.VirtualCamera 可供特殊玩法添加 Cinemachine 扩展。
+
+通用模块不读取设备输入；后续鼠标、手柄等输入应通过统一输入入口并遵守 UIManager.CanPlayerInput，再调用镜头调整接口。
+Demo 的 CameraGameSystem 位于独立业务目录，只选择本人实体和镜头参数，并处理入场、退出与连续切图的目标交接。
+DemoGameInstance 先注册 CameraGameSystem，再注册 SpaceSceneGameSystem，保证旧镜头在旧模型释放前解除绑定。
+Loading DAG 在成员加载和连续切图检查后执行 PrepareSpaceCamera，绑定本人的实体 Root，并等待输出就绪后关闭 Loading、恢复输入。
+本人 Root 跨空间保留，镜头不会绑定到会被重新创建的 Model；过期 DAG 的中断只能解除自身代次的镜头。
+
 `Assets/Demo/Asb` 下的资源按以下目录组织，Unity 中 1 单位对应 1 米，Y 向上、Z 为角色前方：
 
 | 目录 | 内容 |
@@ -122,7 +149,7 @@ Graph.Statistics 保存整图、编译、准备、执行、中断清理和业务
 计时使用 UTC 时间戳和 Stopwatch 耗时；并行阶段按实际时间跨度统计，中断清理单独记录，默认不自动打印日志。
 节点 OnPrepare 在正式调度前无视依赖发起资源请求，正式执行仍等待依赖；OnInterrupt 按正向拓扑顺序覆盖所有节点且只执行一次。
 旧成员、旧空间节点在 OnInterrupt 完成必要销毁；资源节点释放提前请求的句柄，即使中断时还没有正式执行也能清理。
-流程为打开 Loading 并锁输入、清理旧成员、清理旧空间、加载新场景、加载全部新成员表现、检查连续切图、关闭 Loading 并解锁输入。
+流程为打开 Loading 并锁输入、清理旧成员、清理旧空间、加载新场景、加载全部新成员表现、检查连续切图、准备镜头、关闭 Loading 并解锁输入。
 连续入场立即停止旧调度，由中断钩子完成必要清理；最新流程也持有完整旧空间快照，覆盖未启动的连续切图。过期回调失效，中途不归还控制权。
 Avatar 按 BasicInfo.CharacterID 查询 CharacterData.PrefabPath，Npc 暂时查询 Merchant 的配置；没有模型约定的其他实体只保留逻辑 Root。
 `Data/Excel/CharacterData.xlsx` 包含 CharacterID、PrefabPath、IconPath；1001～1004 分别对应 Warrior、Archer、Mage、Merchant。

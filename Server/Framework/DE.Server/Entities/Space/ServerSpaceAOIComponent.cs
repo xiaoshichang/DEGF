@@ -138,7 +138,7 @@ namespace DE.Server.Entities
                 return;
             }
             // The entry snapshot supplies the initial visible set before later AOI notifications are sent.
-            if (!avatar.IsInitialized || !avatar.SpaceCmpt.IsSpaceEntryNotified
+            if (!avatar.IsInitialized || !avatar.SessionCmpt.IsClientReady || !avatar.SpaceCmpt.IsSpaceEntryNotified
                 || !ReferenceEquals(avatar.SpaceCmpt.CurrentSpace, OwnerEntity))
             {
                 return;
@@ -164,7 +164,7 @@ namespace DE.Server.Entities
             {
                 return;
             }
-            if (!avatar.IsInitialized || !avatar.SpaceCmpt.IsSpaceEntryNotified
+            if (!avatar.IsInitialized || !avatar.SessionCmpt.IsClientReady || !avatar.SpaceCmpt.IsSpaceEntryNotified
                 || !ReferenceEquals(avatar.SpaceCmpt.CurrentSpace, OwnerEntity))
             {
                 return;

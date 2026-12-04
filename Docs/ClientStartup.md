@@ -6,7 +6,8 @@ Demo.Client 引用 DE.Client.Foundation，通过 ApplicationRoot.RegisterGamepla
 
 1. SubsystemRegistration：ApplicationRoot 清空业务入口及实体类型注册，支持关闭 Domain Reload 后重复进入 Play Mode。
 2. BeforeSceneLoad：DemoBootstrap 注册 typeof(DemoGameInstance).Assembly 和 () => new DemoGameInstance()。此时只保存工厂，不创建或初始化实例。
-3. ApplicationRoot.Awake：确认注册完成，收集框架和业务程序集，初始化配置表运行时、资源、UI、网络；扫描业务实体后初始化鉴权和 GM，最后创建 GameInstance 并执行 Init。
+3. ApplicationRoot.Awake：确认注册完成，收集框架和业务程序集，初始化配置表运行时、资源、UI、网络；
+   扫描业务实体后初始化鉴权、GM 和 CameraSystem，最后创建 GameInstance 并执行 Init。
 
 DemoBootstrap 不需要挂在 GameObject 上。场景保留 ApplicationRoot 组件，不再配置 AssemblyNameList。
 
@@ -61,6 +62,24 @@ GameInstance 持有 PlayerAvatar 和 CurrentSpaceEntity。AuthSystem 创建本�
 CurrentSpaceEntity 始终表示最新逻辑空间：入场 RPC 创建空间后立即更新，加载期间也不会变为 null 或退回旧空间。
 本人 SpaceCmpt.Space 随入场建立关系；退出或重新登录时先撤销本人及当前空间引用，再清理本人和所持逻辑空间。
 
+新的登录会话复用服务端 Avatar 时，保留原 Avatar、当前空间、成员表及 AOI 关系，不执行 Leave / Enter 或相关业务回调。
+ServerAvatarSessionComponent 维护 Detached / Initializing / Ready、当前会话及最近接受的会话标识；旧断线不能解除新绑定。
+Game 先发送创建／复用成功响应，让 Gate 按序发送 LoginRsp，再为新会话发送 InitializeClientWorld。
+已有空间直接用 CreateClientWorldSnapshot 读取 Space、Owner 和当前可见实体；未入空间的 Avatar 才调用 EnterLoginSpace。
+真实入场仍由 OnAfterEnterSpace 触发通知；首次会话使用 InitializeClientWorld，已就绪会话的后续切图继续使用 OnEnterSpace。
+两种客户端通知共用快照应用和 ClientSpaceTransition / Loading DAG，初始化通知校验会话并只消费一次，重复 LoginRsp 不重建本人。
+
+Gate 只在 LoginRsp 成功发出后放行指定会话的世界初始化，初始化成功发出后才开放普通客户端输入及输出。
+Game 的普通客户端输出、属性和 AOI 通知同样检查会话 Ready；无登录阶段消息缓存，也不等待客户端就绪 ACK。
+内部 ServerRpcPayload v4 携带 ClientSessionId 和 DeliveryKind，旧会话输入、输出及迁移队列在转发／分发时丢弃；
+普通 Server→Avatar RPC 不携带客户端会话，不受该检查影响，原无会话标识的 Avatar RPC 内部入口拒绝处理。
+快照读取前按既有机制同步本人脏属性给其他已就绪观察者，不能通过直接清空脏标记替代同步。
+
+普通断线只清除客户端连接映射，Gate 保留账号、AvatarId 和当前 Game 路由，迁移结束后继续维护该路由。
+真正销毁 Real Avatar 时通知 OwnerGate 清除路由；删除迁移源 Ghost 或失败目标不清除现有路由。
+迁移内部协议 v4 携带当前／最近会话及世界初始化状态，迁移中暂时拒绝新登录；普通空间请求仍拒绝当前空间。
+当前聚焦正常会话接管，不新增初始化异常恢复；不实现自动重连、离线过期、跨 Gate 接管或节点重启恢复。
+
 OnEnterSpace 的主线程顺序如下：
 
 1. 推进本人的逻辑入场代次，使旧代次的表现回调立即失效，并标记本次逻辑构建尚未完成。
@@ -87,7 +106,12 @@ GameSystem.State 统一使用 GameSystemState：Created → Initializing → Run
 SpaceSceneGameSystem 不再维护独立的停止标记。
 系统按注册顺序 Initialize 和 Update，按逆序 UnInitialize；系统持有空间级资源，实体模型由各自 ClientModelComponent 持有。
 ApplicationRoot 先处理网络输入，再执行 GameInstance.Update 推进系统，最后处理网络输出。
+退出 Play 或应用时，ApplicationRoot.OnApplicationQuit 在 Unity 销毁资源根节点前统一清理；OnDestroy 使用同一入口兜底。
+清理入口在开始时标记退出，重复或重入无效，保持先实体和玩法、再摄像机及其他服务、最后数据和日志的顺序。
+CameraSystem 属于 Application 级模块，封装 Cinemachine Brain、通用镜头创建、切换、跟随、旋转缩放和瞬移重置。
+ApplicationRoot.LateUpdate 统一驱动镜头输出；基础模块不依赖实体或游戏规则，具体镜头策略交给玩法 CameraGameSystem。
 GameInstance 退出时先清理逻辑实体，再逆序释放系统；此时 UIManager、AssetManager 等基础服务仍有效。
+Brain 完全由 CameraSystem 创建、管理和销毁，输出相机不预挂 Brain；玩法释放后 ApplicationRoot 清理镜头并销毁 Brain。
 
 GameSystem 下职责边界明确的常驻模块统称 GameSubsystem，统一继承框架基类。
 子系统通过 AddGameSubsystem 挂载到唯一所属系统，通过 GetGameSubsystem<T> 在该系统内按具体类型取得。
@@ -99,6 +123,8 @@ GameSubsystem 依附所属 GameSystem，不在 GameInstance 中独立注册。
 
 ```text
 GameSystems/
+├─ CameraGameSystem/
+│  └─ CameraGameSystem.cs
 └─ SpaceSceneGameSystem/
    ├─ SpaceSceneGameSystem.cs
    ├─ Streaming/
@@ -121,7 +147,8 @@ LoadingInstance.Entities.cs 只按成员调用组件、订阅 AOI 增删及汇�
 坐标跟随由模型组件订阅 TransformChanged，并在网络属性包完整应用后同步；不由场景系统逐帧扫描。
 组件 PreUnInitialize 会使回调失效并释放全部模型和预加载句柄；纯客户端组件不增加实体生命周期阶段。
 
-DemoGameInstance 注册 SpaceSceneGameSystem。其 SpaceLoadingSubSystem 订阅 SpaceEntered，立即中断旧资源加载，保存最新 pending 并持续限制输入，
+DemoGameInstance 依次注册 CameraGameSystem、SpaceSceneGameSystem；前者先订阅 SpaceEntered，在旧模型清理前解除镜头目标。
+后者的 SpaceLoadingSubSystem 订阅 SpaceEntered，立即中断旧资源加载，保存最新 pending 并持续限制输入，
 在子系统 Update 中为最新完整逻辑入场创建业务 LoadingInstance，推进 DAG 并更新 UI 进度。被跳过的空间交给最新实例统一清理。
 切图子系统管理 Loading UI、输入 source、ActiveLoading 和 LoadedSpaceEntity；系统不回写 CurrentSpaceEntity。
 LoadedSpaceEntity 仅记录本系统已呈现的空间，不可作为游戏逻辑的当前空间来源。
@@ -129,6 +156,8 @@ LoadedSpaceEntity 仅记录本系统已呈现的空间，不可作为游戏逻�
 LoadingInstance 位于 Demo.Client/GameSystems/SpaceSceneGameSystem/Loading，代表一次完整切图，直接保存旧新空间、旧新成员和全部待清理旧空间。
 SpaceLoadingSubSystem 是跨多次切图持有的 GameSubsystem；LoadingInstance 是它持有的单次流程对象，LoadingGraph 和 LoadingNode 是该流程的组成部分。
 状态为 Created、Running、Completed、Interrupted；其 LoadingGraph 及 LoadingNode 也只属于业务层。
+成员表现加载和连续切图检查后，PrepareSpaceCamera 节点调用 CameraGameSystem 绑定本人实体 Root，清除旧混合与阻尼。
+该节点等待 CameraSystem 在 LateUpdate 实际更新输出，再允许关闭 Loading 和恢复输入；中断仅释放当前流程自己绑定的镜头。
 节点通过 DependsOn 声明依赖，启动前用 Kahn 算法生成拓扑顺序，拒绝环、跨图依赖和重复节点名。
 每个节点的开始动作只执行一次；异步节点在完成条件满足后推进后继，同一时刻可以有多个成员资源请求等待完成。
 

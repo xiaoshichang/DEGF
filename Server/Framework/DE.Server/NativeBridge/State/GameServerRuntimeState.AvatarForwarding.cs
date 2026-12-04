@@ -38,6 +38,7 @@ namespace DE.Server.NativeBridge
                 TargetServerId = route.Message.TargetGameServerId,
                 MethodId = rpc.MethodId,
                 ArgsPayload = rpc.ArgsPayload,
+                ClientSessionId = rpc.ClientSessionId,
             };
             // The specific target address prevents the OwnerGate from routing this back to the source Ghost.
             sent = NativeAPI.SendServerRpcToServer(route.Message.GateServerId, forwarded.Serialize());

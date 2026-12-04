@@ -9,9 +9,28 @@ namespace DE.Client.Entities
     public partial class ClientPlayerAvatarEntity
     {
         [ClientRpc]
+        public void InitializeClientWorld(
+            ulong clientSessionId, string spaceType, byte[] spaceData, byte[] ownerData, string[] entityTypes, byte[][] entityData)
+        {
+            if (!_clientSessionBound || ClientSessionId != clientSessionId || _clientWorldInitialized || !IsEntryCurrent(SpaceEntrySequence))
+            {
+                return;
+            }
+
+            // 先占用本会话的初始化入口，避免快照和实体初始化回调重入时重复构建世界。
+            _clientWorldInitialized = true;
+            ApplySpaceSnapshot(spaceType, spaceData, ownerData, entityTypes, entityData);
+        }
+
+        [ClientRpc]
         public void OnEnterSpace(string spaceType, byte[] spaceData, byte[] ownerData, string[] entityTypes, byte[][] entityData)
         {
-            if (_resettingSpace)
+            ApplySpaceSnapshot(spaceType, spaceData, ownerData, entityTypes, entityData);
+        }
+
+        private void ApplySpaceSnapshot(string spaceType, byte[] spaceData, byte[] ownerData, string[] entityTypes, byte[][] entityData)
+        {
+            if (!IsEntryCurrent(SpaceEntrySequence))
             {
                 return;
             }
@@ -78,7 +97,7 @@ namespace DE.Client.Entities
 
         private bool IsEntryCurrent(long sequence)
         {
-            return !_resettingSpace && sequence == SpaceEntrySequence && ReferenceEquals(GameInstance.Instance?.PlayerAvatar, this);
+            return IsInitialized && !_resettingSpace && sequence == SpaceEntrySequence && ReferenceEquals(GameInstance.Instance?.PlayerAvatar, this);
         }
 
         [ClientRpc]

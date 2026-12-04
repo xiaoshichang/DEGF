@@ -84,8 +84,9 @@ OwnerGate 处理发给自己的命令，其余命令转发给指定 Game。
 
 内部 `AvatarMigrationMessage` 为版本 **3** 的 UTF-8 JSON，包含命令、MigrationId、AvatarId、TargetSpaceId、
 源 Game、目标 Game、OwnerGate、客户端会话、成功标记和错误文本；`TeleportToGame` 携带完整迁移快照。
-本次只升级迁移内部协议；NativeBridge API、外层 SystemCommand 和普通 RPC 格式不变。
-集群各节点必须同时使用迁移协议 v3，旧版迁移消息拒绝处理。
+迁移内部协议 v4 额外携带当前／最近客户端会话及世界初始化状态；ServerRpcPayload v4 为客户端消息携带会话标识和投递类别。
+NativeBridge API、外层 SystemCommand 和客户端 AvatarRpc 格式不变；Ghost 转发及 Gate 缓存保留会话标识，过期会话不投递。
+集群各节点必须同时使用迁移协议 v4 和 ServerRpcPayload v4，旧版内部消息拒绝处理。
 
 | 命令 | 方向 | 作用及 KBEngine 对应入口 |
 | --- | --- | --- |

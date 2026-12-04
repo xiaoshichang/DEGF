@@ -44,12 +44,28 @@ namespace DE.Server.NativeBridge
             }
 
             if (!AvatarIdToAccount.TryGetValue(request.AvatarId, out var account)
-                || !string.Equals(account.GameServerId, request.SourceGameServerId, StringComparison.Ordinal)
-                || (account.ClientSessionId != 0 && account.ClientSessionId != request.ClientSessionId))
+                || !string.Equals(account.GameServerId, request.SourceGameServerId, StringComparison.Ordinal))
             {
                 DELogger.Error(nameof(GateServerRuntimeState),
                     $"Rejected Avatar migration route or session, avatarId={request.AvatarId}, migrationId={request.MigrationId}.");
                 return false;
+            }
+
+            if (account.ClientSessionId != 0 && account.ClientSessionId != request.ClientSessionId)
+            {
+                // A new login can reach Gate before an already-started migration's Start arrives from Game.
+                // The authoritative handoff wins; rejecting its Start would strand both the Ghost and target.
+                if (!account.CreateAvatarPending || account.ClientWorldReady || request.LastClientSessionId > account.LastClientSessionId
+                    || request.Command == AvatarMigrationCommand.SourceInputDrained)
+                {
+                    return false;
+                }
+                var pendingSession = account.ClientSessionId;
+                NativeAPI.SendAvatarLoginRsp(pendingSession, account.AvatarId, false, ReplacedByNewLoginStatusCode,
+                    "Avatar migration is in progress", Array.Empty<byte>());
+                NotifyAvatarClientDetached(account, AvatarClientDetachReason.Disconnected);
+                DetachClientConnection(account);
+                NativeAPI.ActiveDisconnectClient(pendingSession);
             }
 
             if (_gateAvatarMigrations.TryGetValue(request.AvatarId, out var context))
@@ -206,7 +222,10 @@ namespace DE.Server.NativeBridge
                     continue;
                 }
 
-                if (!NativeAPI.SendAvatarRpcToClient(account.ClientSessionId, context.ClientMessages.Peek()))
+                var queued = context.ClientMessages.Peek();
+                if (!ServerRpcPayload.TryDeserialize(queued, 0, queued.Length, out var rpc)
+                    || !DeliverClientRpc(context.Message.Success ? context.Message.TargetGameServerId : context.Message.SourceGameServerId,
+                        rpc, allowMigrationBuffer: false))
                 {
                     DELogger.Error(nameof(GateServerRuntimeState),
                         $"Failed to forward migration output, avatarId={context.Message.AvatarId}, migrationId={context.Message.MigrationId}.");
@@ -232,7 +251,17 @@ namespace DE.Server.NativeBridge
             // receipt was processed. Send the FIFO before removing the context and resuming direct input.
             while (context.ClientInputs.Count > 0)
             {
-                if (!NativeAPI.SendServerRpcToServer(targetGame, context.ClientInputs.Peek()))
+                var queued = context.ClientInputs.Peek();
+                if (!ServerRpcPayload.TryDeserialize(queued, 0, queued.Length, out var input))
+                {
+                    return false;
+                }
+                if (account.ClientSessionId == 0 || account.ClientSessionId != input.ClientSessionId || !account.ClientWorldReady)
+                {
+                    context.ClientInputs.Dequeue();
+                    continue;
+                }
+                if (!NativeAPI.SendServerRpcToServer(targetGame, queued))
                 {
                     DELogger.Error(nameof(GateServerRuntimeState),
                         $"Failed to forward migration input, avatarId={request.AvatarId}, migrationId={request.MigrationId}, targetGame={targetGame}.");

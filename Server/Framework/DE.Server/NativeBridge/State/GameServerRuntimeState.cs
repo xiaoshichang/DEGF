@@ -215,45 +215,9 @@ namespace DE.Server.NativeBridge
 
         private bool HandleAvatarRpcPayload(string sourceServerId, byte[] payload)
         {
-            MessageDef.AvatarRpc rpc;
-            if (!MessageDef.AvatarRpc.TryDeserialize(payload, 0, payload == null ? 0 : payload.Length, out rpc))
-            {
-                DELogger.Warn(nameof(GameServerRuntimeState), "Received invalid avatar RPC payload.");
-                return false;
-            }
-
-            var serverRpc = new ServerRpcPayload
-            {
-                Version = ServerRpcPayload.CurrentVersion,
-                TargetKind = RpcTargetKind.ServerAvatarProxy,
-                EntityId = rpc.AvatarId,
-                MethodId = rpc.MethodId,
-                ArgsPayload = rpc.ArgsPayload,
-            };
-            if (TryForwardMigratingAvatarRpc(serverRpc, out var forwarded))
-            {
-                return forwarded;
-            }
-            if (!Avatars.TryGetValue(rpc.AvatarId, out var avatar) || avatar == null)
-            {
-                DELogger.Warn(
-                    nameof(GameServerRuntimeState),
-                    $"Received avatar RPC for unknown avatarId={rpc.AvatarId}, sourceServerId={sourceServerId}."
-                );
-                return false;
-            }
-
-            if (!InvokeGeneratedServerRpc(avatar, rpc.MethodId, rpc.ArgsPayload))
-            {
-                DELogger.Warn(
-                    nameof(GameServerRuntimeState),
-                    $"Failed to invoke avatar RPC, avatarId={rpc.AvatarId}, methodId={rpc.MethodId}, sourceServerId={sourceServerId}."
-                );
-                return false;
-            }
-
-            DELogger.Info(nameof(GameServerRuntimeState), $"Avatar RPC invoked, avatarId={rpc.AvatarId}, methodId={rpc.MethodId}, sourceServerId={sourceServerId}.");
-            return true;
+            // Client traffic must carry a session identity in ServerRpcPayload v4.
+            DELogger.Warn(nameof(GameServerRuntimeState), "Rejected unscoped legacy Avatar RPC.");
+            return false;
         }
 
         private bool HandleServerRpcPayload(string sourceServerId, ServerRpcPayload rpc)
@@ -306,6 +270,12 @@ namespace DE.Server.NativeBridge
                 return false;
             }
 
+            if (rpc.ClientSessionId != 0 && (entity is not ServerAvatarEntity clientAvatar
+                || sourceServerId != clientAvatar.Proxy.BindingGate || !clientAvatar.SessionCmpt.IsClientReady
+                || clientAvatar.SessionCmpt.ClientSessionId != rpc.ClientSessionId))
+            {
+                return true;
+            }
             if (!InvokeGeneratedServerRpc(entity, rpc.MethodId, rpc.ArgsPayload))
             {
                 DELogger.Warn(nameof(GameServerRuntimeState), $"Failed to invoke entity RPC, entityId={rpc.EntityId}, methodId={rpc.MethodId}, sourceServerId={sourceServerId}.");
@@ -321,6 +291,12 @@ namespace DE.Server.NativeBridge
             {
                 DELogger.Warn(nameof(GameServerRuntimeState), $"Received avatar proxy RPC for unknown avatarId={rpc.EntityId}, sourceServerId={sourceServerId}.");
                 return false;
+            }
+
+            if (rpc.ClientSessionId != 0 && (sourceServerId != avatar.Proxy.BindingGate
+                || !avatar.SessionCmpt.IsClientReady || avatar.SessionCmpt.ClientSessionId != rpc.ClientSessionId))
+            {
+                return true;
             }
 
             if (!InvokeGeneratedServerRpc(avatar, rpc.MethodId, rpc.ArgsPayload))
@@ -445,12 +421,11 @@ namespace DE.Server.NativeBridge
                 return false;
             }
 
-            if (AvatarClientSessionIds.TryGetValue(avatar.Guid, out var existedClientSessionId)
-                && clientSessionId <= existedClientSessionId)
+            if (!avatar.SessionCmpt.AcceptClientSession(clientSessionId))
             {
                 DELogger.Info(
                     nameof(GameServerRuntimeState),
-                    $"Ignored stale avatar client attach, avatarId={avatar.Guid}, clientSessionId={clientSessionId}, existedClientSessionId={existedClientSessionId}."
+                    $"Ignored stale avatar client attach, avatarId={avatar.Guid}, clientSessionId={clientSessionId}."
                 );
                 return false;
             }
@@ -458,15 +433,35 @@ namespace DE.Server.NativeBridge
             AvatarClientSessionIds[avatar.Guid] = clientSessionId;
             avatar.SpaceCmpt.CancelSpaceRequest();
             avatar.SessionCmpt.OnAvatarClientAttached(clientSessionId);
+            if (avatar.SessionCmpt.ClientSessionId != clientSessionId || !avatar.IsInitialized)
+            {
+                return false;
+            }
+            if (avatar.ImmigateCmpt.ImmigrationState != AvatarImmigrationState.Real)
+            {
+                // A business attachment callback may have started migration; its target owns world initialization.
+                return true;
+            }
+            if (avatar.SpaceCmpt.CurrentSpace == null)
+            {
+                avatar.SpaceCmpt.EnterLoginSpace();
+            }
+            else
+            {
+                avatar.SessionCmpt.InitializeClientWorld();
+            }
             return true;
         }
 
-        internal void DetachAvatarClientSession(ServerAvatarEntity avatar, ulong clientSessionId)
+        internal bool DetachAvatarClientSession(ServerAvatarEntity avatar, ulong clientSessionId)
         {
-            if (AvatarClientSessionIds.TryGetValue(avatar.Guid, out var currentSessionId) && currentSessionId == clientSessionId)
+            if (!avatar.SessionCmpt.DetachClientSession(clientSessionId))
             {
-                AvatarClientSessionIds.Remove(avatar.Guid);
+                return false;
             }
+            AvatarClientSessionIds.Remove(avatar.Guid);
+            avatar.SpaceCmpt.CancelSpaceRequest();
+            return true;
         }
 
         private static bool InvokeGeneratedServerRpc(ServerEntity entity, uint methodId, byte[] argsPayload)

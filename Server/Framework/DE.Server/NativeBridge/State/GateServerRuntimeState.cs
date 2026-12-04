@@ -15,6 +15,9 @@ namespace DE.Server.NativeBridge
         public Guid AvatarId { get; set; }
         public string Account { get; set; } = string.Empty;
         public ulong ClientSessionId { get; set; }
+        public ulong LastClientSessionId { get; set; }
+        public bool ClientWorldReady { get; set; }
+        public bool LoginResponseSent { get; set; }
         public string GameServerId { get; set; } = string.Empty;
         public bool CreateAvatarPending { get; set; }
         public Guid LastMigrationId { get; set; }
@@ -93,6 +96,12 @@ namespace DE.Server.NativeBridge
                 : account.Trim();
             var avatarId = GenerateStableAvatarId(accountName);
 
+            if (AvatarIdToAccount.TryGetValue(avatarId, out var currentAccount)
+                && clientSessionId <= currentAccount.LastClientSessionId)
+            {
+                return true;
+            }
+
             if (AccountToAvatarId.TryGetValue(accountName, out var migratingAvatarId)
                 && IsAvatarMigrating(migratingAvatarId))
             {
@@ -119,7 +128,7 @@ namespace DE.Server.NativeBridge
                 lastMigrationCommitted = existedAccount.LastMigrationCommitted;
                 if (existedAccount.ClientSessionId != clientSessionId)
                 {
-                    if (existedAccount.ClientSessionId != 0 && !existedAccount.CreateAvatarPending)
+                    if (existedAccount.ClientSessionId != 0)
                     {
                         NotifyAvatarClientDetached(existedAccount, AvatarClientDetachReason.ReplacedByNewLogin);
                     }
@@ -150,6 +159,7 @@ namespace DE.Server.NativeBridge
                 AvatarId = avatarId,
                 Account = accountName,
                 ClientSessionId = clientSessionId,
+                LastClientSessionId = clientSessionId,
                 GameServerId = existingGameServerId,
                 CreateAvatarPending = createAvatarPending,
                 LastMigrationId = lastMigrationId,
@@ -192,7 +202,7 @@ namespace DE.Server.NativeBridge
                 var sent = TrySendLoginRspByAvatarId(avatarId, false, 503, "no game server is available");
                 if (AvatarIdToAccount.TryGetValue(avatarId, out var failedAvatarAccount))
                 {
-                    ClearAvatarAccount(failedAvatarAccount);
+                    DetachClientConnection(failedAvatarAccount);
                 }
 
                 return sent;
@@ -210,7 +220,7 @@ namespace DE.Server.NativeBridge
                 var loginRspSent = TrySendLoginRspByAvatarId(avatarId, false, 503, "failed to send create avatar request");
                 if (avatarAccount != null)
                 {
-                    ClearAvatarAccount(avatarAccount);
+                    DetachClientConnection(avatarAccount);
                 }
 
                 return loginRspSent;
@@ -248,6 +258,11 @@ namespace DE.Server.NativeBridge
                 return true;
             }
 
+            if (!avatarAccount.CreateAvatarPending || avatarAccount.GameServerId != sourceServerId || avatarAccount.ClientSessionId == 0)
+            {
+                return true;
+            }
+
             avatarAccount.CreateAvatarPending = false;
 
             DELogger.Info(
@@ -255,9 +270,11 @@ namespace DE.Server.NativeBridge
                 $"Received avatar creation result, account={avatarAccount.Account}, clientSessionId={avatarAccount.ClientSessionId}, avatarId={avatarId}, success={isSuccess}, sourceServerId={sourceServerId}."
             );
             var sent = NativeAPI.SendAvatarLoginRsp(avatarAccount.ClientSessionId, avatarId, isSuccess, statusCode, error, avatarData);
-            if (!isSuccess)
+            avatarAccount.LoginResponseSent = sent && isSuccess;
+            if (!isSuccess || !sent)
             {
-                ClearAvatarAccount(avatarAccount);
+                NotifyAvatarClientDetached(avatarAccount, AvatarClientDetachReason.Disconnected);
+                DetachClientConnection(avatarAccount);
             }
 
             return sent;
@@ -277,26 +294,14 @@ namespace DE.Server.NativeBridge
                 return true;
             }
 
-            if (!avatarAccount.CreateAvatarPending)
-            {
-                NotifyAvatarClientDetached(avatarAccount, AvatarClientDetachReason.Disconnected);
-            }
+            NotifyAvatarClientDetached(avatarAccount, AvatarClientDetachReason.Disconnected);
 
-            if (IsAvatarMigrating(avatarId))
-            {
-                avatarAccount.ClientSessionId = 0;
-                DELogger.Info(
-                    nameof(GateServerRuntimeState),
-                    $"Kept Avatar route while disconnected client is migrating, account={avatarAccount.Account}, clientSessionId={clientSessionId}, avatarId={avatarId}."
-                );
-                return true;
-            }
-
-            ClearAvatarAccount(avatarAccount);
+            DetachClientConnection(avatarAccount);
 
             DELogger.Info(
                 nameof(GateServerRuntimeState),
-                $"Cleared avatar login session, account={avatarAccount.Account}, clientSessionId={clientSessionId}, avatarId={avatarId}."
+                $"Detached avatar client and retained Game route, account={avatarAccount.Account}, "
+                + $"clientSessionId={clientSessionId}, avatarId={avatarId}."
             );
             return true;
         }
@@ -311,6 +316,11 @@ namespace DE.Server.NativeBridge
                     $"Received avatar RPC for unauthenticated clientSessionId={clientSessionId}."
                 );
                 return false;
+            }
+
+            if (avatarAccount.ClientSessionId != clientSessionId || !avatarAccount.ClientWorldReady)
+            {
+                return true;
             }
 
             if (string.IsNullOrWhiteSpace(avatarAccount.GameServerId))
@@ -333,6 +343,7 @@ namespace DE.Server.NativeBridge
                 EntityId = avatarId,
                 MethodId = clientRpc.MethodId,
                 ArgsPayload = clientRpc.ArgsPayload,
+                ClientSessionId = clientSessionId,
             }.Serialize();
 
             return TryBufferAvatarClientInput(avatarId, managedPayload)
@@ -341,22 +352,9 @@ namespace DE.Server.NativeBridge
 
         public bool HandleServerAvatarRpc(string sourceServerId, byte[] payload)
         {
-            if (!TryReadAvatarIdFromPayload(payload, out var avatarId)
-                || !AvatarIdToAccount.TryGetValue(avatarId, out var avatarAccount))
-            {
-                DELogger.Warn(
-                    nameof(GateServerRuntimeState),
-                    $"Received server avatar RPC for unknown avatarId={avatarId}, sourceServerId={sourceServerId}."
-                );
-                return false;
-            }
-
-            if (TryBufferAvatarClientRpc(avatarId, sourceServerId, payload))
-            {
-                return true;
-            }
-
-            return NativeAPI.SendAvatarRpcToClient(avatarAccount.ClientSessionId, payload);
+            // Keep the native entry for ABI stability, but never infer a session from the current connection.
+            DELogger.Warn(nameof(GateServerRuntimeState), "Rejected unscoped legacy client Avatar RPC.");
+            return false;
         }
 
         public bool HandleServerRpc(string sourceServerId, byte[] payload)
@@ -405,6 +403,15 @@ namespace DE.Server.NativeBridge
             }
         }
 
+        private void DetachClientConnection(AvatarAccount account)
+        {
+            ClientSessionIdToAvatarId.Remove(account.ClientSessionId);
+            account.ClientSessionId = 0;
+            account.ClientWorldReady = false;
+            account.LoginResponseSent = false;
+            account.CreateAvatarPending = false;
+        }
+
         private bool NotifyAvatarClientDetached(AvatarAccount avatarAccount, AvatarClientDetachReason reason)
         {
             if (avatarAccount == null || string.IsNullOrWhiteSpace(avatarAccount.GameServerId))
@@ -432,8 +439,7 @@ namespace DE.Server.NativeBridge
                 {
                     return false;
                 }
-                return HandleServerAvatarRpc(sourceServerId,
-                    RpcCaller.BuildAvatarRpcPayload(serverRpc.EntityId, serverRpc.MethodId, serverRpc.ArgsPayload));
+                return DeliverClientRpc(sourceServerId, serverRpc);
             }
             if (serverRpc.TargetKind == RpcTargetKind.ServerStub || serverRpc.TargetKind == RpcTargetKind.ServerMailbox)
             {

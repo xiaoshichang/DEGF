@@ -10,6 +10,7 @@ namespace DE.Server.NativeBridge
         CreateEntity = 2,
         CreateAvatar = 3,
         CreateAvatarResponse = 4,
+        AvatarRouteRemoved = 5,
     }
 
     public struct SystemCommandPayload

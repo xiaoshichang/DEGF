@@ -7,6 +7,11 @@ namespace DE.Server.Entities
     {
         public static bool CallClient(ServerAvatarEntity avatar, uint methodId, byte[] argsPayload)
         {
+            return CallClient(avatar, methodId, argsPayload, ClientRpcDeliveryKind.Normal);
+        }
+
+        internal static bool CallClient(ServerAvatarEntity avatar, uint methodId, byte[] argsPayload, ClientRpcDeliveryKind deliveryKind)
+        {
             if (avatar == null)
             {
                 return false;
@@ -23,6 +28,12 @@ namespace DE.Server.Entities
                 return false;
             }
 
+            var session = avatar.SessionCmpt;
+            if (session.ClientSessionId == 0 || (deliveryKind == ClientRpcDeliveryKind.Normal && !session.IsClientReady))
+            {
+                return false;
+            }
+
             var payload = new ServerRpcPayload
             {
                 Version = ServerRpcPayload.CurrentVersion,
@@ -31,6 +42,8 @@ namespace DE.Server.Entities
                 TargetServerId = avatar.Proxy.BindingGate,
                 MethodId = methodId,
                 ArgsPayload = argsPayload,
+                ClientSessionId = session.ClientSessionId,
+                DeliveryKind = deliveryKind,
             };
             return NativeAPI.SendServerRpcToServer(avatar.Proxy.BindingGate, payload.Serialize());
         }

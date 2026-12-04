@@ -530,6 +530,13 @@ namespace Assets.Scripts.DE.Client.Framework
                 return;
             }
 
+            var accountInfo = _CurrentAccountInfo;
+            // 失败响应仍在上方处理顶号；同会话成功响应不能替换已经创建或正在创建的本人。
+            if (_State == AuthState.Authenticated || ReferenceEquals(_CreatingAvatarAccountInfo, accountInfo))
+            {
+                return;
+            }
+
             if (loginRsp.AvatarId == Guid.Empty)
             {
                 _FailAuth("Login failed because avatar id is empty.");
@@ -543,30 +550,69 @@ namespace Assets.Scripts.DE.Client.Framework
             }
 
             ClientPlayerAvatarEntity avatar;
+            var game = GameInstance.Instance;
+            _CreatingAvatarAccountInfo = accountInfo;
             try
             {
                 avatar = ClientEntityFactory.CreatePlayerAvatar(loginRsp.AvatarData, loginRsp.AvatarId);
             }
             catch (Exception error)
             {
-                _FailAuth("Login failed because avatar initialization failed: " + error.Message);
+                if (_IsLoginResponseCurrent(accountInfo, game))
+                {
+                    _FailAuth("Login failed because avatar initialization failed: " + error.Message);
+                }
+                return;
+            }
+            finally
+            {
+                if (ReferenceEquals(_CreatingAvatarAccountInfo, accountInfo))
+                {
+                    _CreatingAvatarAccountInfo = null;
+                }
+            }
+
+            if (!_IsLoginResponseCurrent(accountInfo, game))
+            {
+                avatar.UnInitializeEntity();
                 return;
             }
 
             if (avatar.Guid != loginRsp.AvatarId)
             {
                 avatar.UnInitializeEntity();
-                _FailAuth("Login failed because avatar data id mismatched, expected=" + loginRsp.AvatarId + ", actual=" + avatar.Guid + ".");
+                if (_IsLoginResponseCurrent(accountInfo, game))
+                {
+                    _FailAuth("Login failed because avatar data id mismatched, expected=" + loginRsp.AvatarId + ", actual=" + avatar.Guid + ".");
+                }
                 return;
             }
 
-            _CurrentAccountInfo.AvatarId = loginRsp.AvatarId;
-            GameInstance.Instance.SetPlayerAvatar(avatar);
+            avatar.BindClientSession(accountInfo.SessionId);
+            accountInfo.AvatarId = loginRsp.AvatarId;
+            game.SetPlayerAvatar(avatar);
+            if (!_IsLoginResponseCurrent(accountInfo, game) || !ReferenceEquals(game.PlayerAvatar, avatar))
+            {
+                avatar.UnInitializeEntity();
+                return;
+            }
             _SetState(AuthState.Authenticated);
+            if (!_IsInitialized || _State != AuthState.Authenticated || !ReferenceEquals(_CurrentAccountInfo, accountInfo)
+                || !ReferenceEquals(GameInstance.Instance, game) || !ReferenceEquals(game.PlayerAvatar, avatar))
+            {
+                return;
+            }
             DELogger.Info(
                 LogTag,
-                "Login succeeded, account=" + _CurrentAccountInfo.Account + ", gate=" + _CurrentAccountInfo.ServerId + ", sessionId=" + _CurrentAccountInfo.SessionId + ", conv=" + _CurrentAccountInfo.Conv + ", avatarId=" + _CurrentAccountInfo.AvatarId + ".");
-            _NotifyLoginSucceeded(_CurrentAccountInfo);
+                "Login succeeded, account=" + accountInfo.Account + ", gate=" + accountInfo.ServerId + ", sessionId=" + accountInfo.SessionId
+                + ", conv=" + accountInfo.Conv + ", avatarId=" + accountInfo.AvatarId + ".");
+            _NotifyLoginSucceeded(accountInfo);
+        }
+
+        private bool _IsLoginResponseCurrent(AuthAccountInfo accountInfo, GameInstance game)
+        {
+            return _IsInitialized && _State == AuthState.LoggingIn && ReferenceEquals(_CurrentAccountInfo, accountInfo)
+                && game != null && ReferenceEquals(GameInstance.Instance, game);
         }
 
         private bool _InvokeGeneratedClientRpc(ClientAvatarEntity avatar, uint methodId, byte[] argsPayload)
@@ -839,6 +885,7 @@ namespace Assets.Scripts.DE.Client.Framework
         private string _PendingAccount = string.Empty;
         private GateEndpointConfig _PendingGateConfig;
         private AuthAccountInfo _CurrentAccountInfo;
+        private AuthAccountInfo _CreatingAvatarAccountInfo;
         private Action<AuthState> _PendingStateChangedCallback;
         private Action<AuthAccountInfo> _PendingSucceededCallback;
         private Action<string> _PendingFailedCallback;

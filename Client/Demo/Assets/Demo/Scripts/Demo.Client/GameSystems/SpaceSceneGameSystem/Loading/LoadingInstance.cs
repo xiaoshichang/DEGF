@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using DE.Client.Entities;
 using DE.Share.Data;
 using DE.Share.DataFramework;
+using Demo.Client.GameSystems.Camera;
 
 namespace Demo.Client.GameSystems.SpaceScene.Loading
 {
@@ -80,13 +81,23 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
                 start: null,
                 isComplete: () => _loadingSubSystem.FinishLoading(this));
 
-            // 主干依赖：打开界面 → 销毁旧成员 → 销毁旧空间 → 场景 → 成员 → 连续切图检查 → 交还控制权。
+            var cameraSystem = _system.GameInstance.GetGameSystem<CameraGameSystem>()
+                ?? throw new InvalidOperationException("CameraGameSystem must be registered before SpaceSceneGameSystem.");
+            var prepareCamera = Graph.Add(
+                name: "PrepareSpaceCamera",
+                stage: LoadingStage.FinishLoading,
+                start: null,
+                isComplete: () => IsCurrent && cameraSystem.PrepareSpaceCamera(Transition),
+                onInterrupt: () => cameraSystem.ReleaseSpaceCamera(Transition));
+
+            // 主干依赖：打开界面 → 旧成员 → 旧空间 → 场景 → 成员 → 连续切图检查 → 镜头就绪 → 交还控制权。
             destroyOldEntities.DependsOn(openLoading);
             destroyOldSpaces.DependsOn(destroyOldEntities);
             loadScene.DependsOn(destroyOldSpaces);
             loadEntities.DependsOn(loadScene);
             checkContinuousSwitch.DependsOn(loadEntities);
-            closeLoading.DependsOn(checkContinuousSwitch);
+            prepareCamera.DependsOn(checkContinuousSwitch);
+            closeLoading.DependsOn(prepareCamera);
         }
 
         private void _CheckContinuousSwitch()

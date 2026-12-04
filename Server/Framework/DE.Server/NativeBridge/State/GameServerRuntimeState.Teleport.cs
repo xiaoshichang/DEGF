@@ -153,6 +153,8 @@ namespace DE.Server.NativeBridge
                 TargetGameServerId = targetSpace.BindingGame,
                 GateServerId = avatar.Proxy.BindingGate,
                 ClientSessionId = AvatarClientSessionIds.TryGetValue(avatar.Guid, out var sessionId) ? sessionId : 0,
+                LastClientSessionId = avatar.SessionCmpt.LastAcceptedClientSessionId,
+                ClientWorldReady = avatar.SessionCmpt.IsClientReady,
             };
             var context = new SourceAvatarMigrationContext
             {
@@ -264,6 +266,7 @@ namespace DE.Server.NativeBridge
                 }
                 avatar.InitializeEntity(request.AvatarData, EntitySerializationProfile.Migration, request.AvatarId);
                 avatar.AttachToGateServer(request.GateServerId);
+                avatar.SessionCmpt.RestoreClientSession(request.ClientSessionId, request.LastClientSessionId, request.ClientWorldReady);
                 avatar.ImmigateCmpt.BeginTeleport(
                     request.MigrationId, new EntityMailBox(request.TargetSpaceId, request.TargetGameServerId));
                 RegisterLocalEntity(avatar);
@@ -466,6 +469,7 @@ namespace DE.Server.NativeBridge
             return left != null && right != null && left.Version == right.Version
                 && left.MigrationId == right.MigrationId && left.AvatarId == right.AvatarId
                 && left.TargetSpaceId == right.TargetSpaceId && left.ClientSessionId == right.ClientSessionId
+                && left.LastClientSessionId == right.LastClientSessionId && left.ClientWorldReady == right.ClientWorldReady
                 && left.SourceGameServerId == right.SourceGameServerId && left.TargetGameServerId == right.TargetGameServerId
                 && left.GateServerId == right.GateServerId;
         }
@@ -510,6 +514,19 @@ namespace DE.Server.NativeBridge
                 }
                 else
                 {
+                    if (avatar.ImmigateCmpt.ImmigrationState == AvatarImmigrationState.Real && avatar.Proxy.IsValid)
+                    {
+                        var routeSession = new byte[8];
+                        System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(routeSession, avatar.SessionCmpt.LastAcceptedClientSessionId);
+                        SystemCommandCaller.Send(new SystemCommandPayload
+                        {
+                            Version = SystemCommandPayload.CurrentVersion,
+                            Kind = SystemCommandKind.AvatarRouteRemoved,
+                            EntityId = avatar.Guid,
+                            TargetServerId = avatar.Proxy.BindingGate,
+                            Data = routeSession,
+                        });
+                    }
                     Avatars.Remove(entity.Guid);
                     AvatarClientSessionIds.Remove(entity.Guid);
                     removed = true;

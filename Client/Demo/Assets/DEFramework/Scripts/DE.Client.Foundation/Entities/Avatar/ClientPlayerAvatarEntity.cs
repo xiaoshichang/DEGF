@@ -7,8 +7,22 @@ namespace DE.Client.Entities
     {
         private readonly HashSet<ClientSpaceEntity> _spaces = new HashSet<ClientSpaceEntity>();
         private bool _resettingSpace;
+        private bool _clientSessionBound;
+        private bool _clientWorldInitialized;
+        public ulong ClientSessionId { get; private set; }
         public long SpaceEntrySequence { get; private set; }
         public bool IsSpaceEntryComplete { get; private set; }
+
+        /// <summary>本人创建完成后绑定本次客户端会话；同一实体不跨客户端会话复用。</summary>
+        internal void BindClientSession(ulong clientSessionId)
+        {
+            if (_clientSessionBound || _resettingSpace)
+            {
+                throw new System.InvalidOperationException("The PlayerAvatar client session is already bound or has ended.");
+            }
+            ClientSessionId = clientSessionId;
+            _clientSessionBound = true;
+        }
 
         /// <summary>由业务切图流程销毁已离开的空间；本人已转入新空间，不随旧空间销毁。</summary>
         public void DestroyRetiredSpace(ClientSpaceEntity space)
@@ -29,6 +43,7 @@ namespace DE.Client.Entities
         protected override void PreUnInitialize()
         {
             _resettingSpace = true;
+            _clientSessionBound = false;
             IsSpaceEntryComplete = false;
             SpaceEntrySequence++;
             SpaceCmpt?.LeaveSpace();

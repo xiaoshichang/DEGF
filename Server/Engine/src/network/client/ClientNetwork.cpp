@@ -303,6 +303,14 @@ namespace de::server::engine::network
 	{
 		if (error)
 		{
+			if (error == asio::error::connection_reset || error == asio::error::connection_refused)
+			{
+				// A UDP peer may have closed its port. This notification does not stop the shared listener.
+				// The failed receive does not identify a session, so leave session ownership unchanged.
+				StartReceive();
+				return;
+			}
+
 			if (!shuttingDown_ && error != asio::error::operation_aborted)
 			{
 				Logger::Warn("ClientNetwork", "UDP receive failed: " + error.message());

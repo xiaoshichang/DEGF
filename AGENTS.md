@@ -68,7 +68,8 @@ GM 等全部 Game 网络就绪、全部 Gate 确认分配表后，发送 `AllNod
   该保证依赖会话连续有效、顺序发送和串行分发，是 DEGF 扩展；不修改 KBE Avatar 角色，不覆盖异步任务完成顺序。
   Server → Avatar 输入不冻结，输入与输出分队列；失败路径只会合 Start / End 并向源释放新输入，已转发的旧 RPC 仍可能丢失或乱序。
   源对象删除后保留 5 秒转发路由处理旧 MailBox；不增加迁移重试定时器、自动重发、应用级 RPC ACK 或容灾协议。
-  迁移内部协议 v3 使用 MigrationStart、TeleportToGame、TeleportResult、MigrationEnd、MigrationOver、SourceInputDrained，集群节点需同版；外层消息不变。
+  迁移内部协议 v4 携带当前／最近客户端会话及初始化状态，使用 MigrationStart、TeleportToGame、TeleportResult、MigrationEnd、MigrationOver、SourceInputDrained。
+  集群节点需同版；外层消息不变。
   各状态及 Gate 会合标志见 `Docs/AvatarEntityImmigrationDesign.md` 的 KBEngine 固定版本源码表。
 - `EntityPropertyAttribute`、`EntityComponentAttribute` 和 `EntityPropertyFlag` 统一由 `DE.Share/Entities` 定义，命名空间为 `DE.Share.Entities`；实体是属性树根，`Guid` 是根属性，标注 `[EntityComponent]` 的组件持有属性构成子节点。
   组件通过 `AddComponent(component)` 装配；SG 根据 `[EntityComponent]` 持有属性生成组件实例到属性名哈希的引用路由，继承类继续调用基类路由。
@@ -113,9 +114,13 @@ GM 等全部 Game 网络就绪、全部 Gate 确认分配表后，发送 `AllNod
 - `SpaceStub.Init.cs` 处理启动和创建确认，`SpaceStub.Stat.cs` 处理负载统计。空间每分钟上报 UTC 时间和当前人数，不维护版本戳。
 - `ServerSpaceAvatarManageComponent` 管理空间 Avatar 成员和进出，`ServerSpaceStatisticsComponent` 在组件初始化时启动每分钟人数上报，并在清理时注销定时器；实体分别通过 `AvatarManageCmpt`、`StatisticsCmpt` 引用。
 - 空间实体在服务端命名为 `ServerSpaceEntity`，客户端对应 `ClientSpaceEntity`；`ClientEntityFactory` 映射双端类型名。
-- 服务器入场成功后调用客户端 `OnEnterSpace` RPC，传递空间、Owner 和可见实体的 `EntitySerializer` 数据，不定义场景专用快照或编解码器。
+- 服务器入场成功后按会话状态发送 `InitializeClientWorld` 或 `OnEnterSpace` RPC，传递空间、Owner 和可见实体的 `EntitySerializer` 数据，不定义专用编解码器。
 - Game 发出创建响应后才执行会话绑定回调并主动入场；Gate 按连接顺序发送 LoginRsp 和后续 Avatar RPC，确保客户端先创建 Avatar。
-- 当前不处理客户端重连和旧会话的在途 RPC；Gate 不增加登录阶段的 RPC 缓存，服务器不通过重新绑定重发当前场景状态。
+- 同账号新会话接管保留服务端 Avatar、空间及 AOI，不执行 Leave / Enter；已有空间通过 InitializeClientWorld 重建新客户端世界，未入场才请求登录空间。
+  ServerAvatarSessionComponent 维护 Detached / Initializing / Ready、当前会话及最近接受的会话；快照构建与真实入场回调分离，客户端校验会话并防重复初始化。
+  Game 先发创建响应，Gate 先发 LoginRsp 再发世界初始化，初始化发出后开放普通输入输出；不增加登录缓存或客户端就绪 ACK。
+  ServerRpcPayload v4 携带 ClientSessionId / DeliveryKind，普通客户端输入输出、Ghost 转发和迁移队列均隔离旧会话；普通 Server→Avatar RPC 保持原行为。
+  Gate 普通断线保留当前 Game 路由，真实 Avatar 销毁才清除，迁移源 Ghost 删除不清路由；当前不实现自动重连、离线过期或 Gate 重启恢复。
 - 不等待客户端就绪 RPC；客户端仅在加载器设置前保留待加载场景和 AOI 变化，不缓存 Avatar 创建前的 RPC。
 - 服务器 Avatar 使用 `OnBeforeEnterSpace` / `OnAfterEnterSpace`、`OnBeforeLeaveSpace` / `OnAfterLeaveSpace` 回调。
   普通及迁移入场均在设置空间属性、加入成员表和 AOI 后，调用 `OnAfterEnterSpace` 前强制同步脏属性到 Owner 和 AOI 观察者。

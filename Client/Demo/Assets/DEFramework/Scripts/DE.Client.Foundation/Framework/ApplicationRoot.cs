@@ -21,6 +21,7 @@ namespace Assets.Scripts.DE.Client.Framework
         private string _DataRoot = "../../../Data/Excel";
 
         private bool _DataRuntimeInitialized;
+        private bool _ShuttingDown;
 
         public static void RegisterGameplay(Assembly assembly, Func<GameInstance> factory)
         {
@@ -97,6 +98,20 @@ namespace Assets.Scripts.DE.Client.Framework
 
             GameInstance.Instance = _GameInstance;
             _GameInstance.Init();
+        }
+
+        private void _InitCameraSystem()
+        {
+            _CameraSystem = new CameraSystem();
+            _CameraSystem.Init(Camera.main);
+            CameraSystem.Instance = _CameraSystem;
+        }
+
+        private void _UninitCameraSystem()
+        {
+            _CameraSystem?.UnInit();
+            _CameraSystem = null;
+            CameraSystem.Instance = null;
         }
 
         private void _InitDataRuntime()
@@ -206,6 +221,7 @@ namespace Assets.Scripts.DE.Client.Framework
 
         void Awake()
         {
+            _ShuttingDown = false;
             _InitLogger();
             DELogger.Info("ApplicationRoot Awake");
 
@@ -216,6 +232,7 @@ namespace Assets.Scripts.DE.Client.Framework
             _InitNetworkManager();
             _InitAuthSystem();
             _InitGMSystem();
+            _InitCameraSystem();
             _InitGameInstance();
         }
 
@@ -232,9 +249,32 @@ namespace Assets.Scripts.DE.Client.Framework
             _NetworkManager?.TickOutgoing();
         }
 
+        private void LateUpdate()
+        {
+            _CameraSystem?.LateUpdate();
+        }
+
+        /// <summary>退出应用或 Play 时，在 Unity 销毁各资源根节点前按依赖顺序清理应用。</summary>
+        private void OnApplicationQuit()
+        {
+            _UninitApplication();
+        }
+
+        /// <summary>场景对象被独立销毁时同样清理；退出流程已执行则不重复清理。</summary>
         private void OnDestroy()
         {
+            _UninitApplication();
+        }
+
+        private void _UninitApplication()
+        {
+            if (_ShuttingDown)
+            {
+                return;
+            }
+            _ShuttingDown = true;
             _UninitGameInstance();
+            _UninitCameraSystem();
             _UninitGMSystem();
             _UninitAuthSystem();
             _UninitNetworkManager();
@@ -242,7 +282,7 @@ namespace Assets.Scripts.DE.Client.Framework
             _UninitAssetManager();
             _UninitDataRuntime();
             
-            DELogger.Info("ApplicationRoot OnDestroy");
+            DELogger.Info("ApplicationRoot uninitialized");
             _UninitLogger();
         }
 
@@ -256,5 +296,6 @@ namespace Assets.Scripts.DE.Client.Framework
         private AuthSystem _AuthSystem;
         private GameInstance _GameInstance;
         private GMSystem _GMSystem;
+        private CameraSystem _CameraSystem;
     }
 }

@@ -157,6 +157,10 @@ Unity 工程包含框架、Demo 业务和双端共享源码。框架源码根目
 - `Assets/csc.rsp` 定义 `DE_CLIENT`；服务端通过 `Server/Framework/Directory.Build.props` 统一定义 `DE_SERVER`。
 - `Demo.sln` 和客户端 `.csproj` 由 Unity 生成，不纳入版本控制；调整程序集后先在 Unity 刷新资源并重新生成项目文件。
 - 移动资源时保留 `.meta` GUID；新增资源需包含相应 `.meta`，避免破坏场景、脚本和程序集引用。
+- `Assets/Demo/Asb/Scene` 按 `Scene[场景ID]_[区域]/Scene[场景ID]_[区域].prefab` 组织，当前区域均为 `01`。
+  场景目录目前仅放同名 Prefab，后续 NavMesh 和流式加载后处理数据随区域扩展。
+- `Assets/Demo/Asb/SceneItem` 每个物件按 `[物件名]/[物件名].prefab` 组织；私有纹理、网格、材质和后续 LOD 随物件保存。
+  共享资源统一放在 `Common`。
 
 ### Server/Engine
 

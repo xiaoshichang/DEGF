@@ -108,7 +108,7 @@ Initialize 接收 Provider 工厂，每次调用必须返回新实例；每张�
 
 SpaceData 的 Id 就是 SpaceNo，当前行保持 1001 / MainCity 和 1002 / Arena。
 ScenePrefabPath 指定客户端静态场景 Prefab 的逻辑资源路径，相对于 Unity Assets，包含 `.prefab` 扩展名。
-当前分别配置 `Demo/Asb/StaticScene/City.prefab`、`Demo/Asb/StaticScene/Outskirts.prefab`，后者由 Arena 复用。
+当前分别配置 `Demo/Asb/Scene/Scene1001_01/Scene1001_01.prefab`、`Demo/Asb/Scene/Scene1002_01/Scene1002_01.prefab`，后者由 Arena 复用。
 客户端按配置加载资源，服务端保留同一列但不加载 Unity 资源。
 
 `DataRuntime` 是静态类，当前按单线程使用，不包含锁或多线程同步。启动时只需 Initialize 和设置根目录，各处直接调用 GetTable。无需逐表注册，SG 不再生成 Register 方法。首次 GetTable 自动创建表句柄；Full 同时加载所有行，Row 在 GetRow 未命中时加载对应批次，后续 GetTable 复用句柄。重复初始化会报错；应用结束时调用 `DataRuntime.Shutdown()` 清理 Provider、根目录和已加载表。Shutdown 可以重复调用，之后允许重新初始化；旧句柄仍可读取已缓存行和已知 Count，但不能再从数据源加载；重新初始化后需要重新 GetTable。

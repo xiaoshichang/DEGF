@@ -233,7 +233,7 @@ Demo 本人类型装配与普通 Avatar 相同的 BasicInfo 逻辑组件，并�
 BasicInfo 仅包含广播的 Name、CharacterID，暂按初始化后固定处理；新角色默认 Warrior，名字缺省时使用 Player- 加 Guid 前六位。
 MainPanel 显示或更换本人对象时读取名字，并按 CharacterData.IconPath 异步加载左上角头像；普通属性同步和 RPC 不重新加载头像。
 SpaceSceneGameSystem 按 SpaceNo 读取 SpaceData.ScenePrefabPath，异步加载指定的地图 Prefab，并使用 DemoLoadingView。
-当前 1001 MainCity 使用 City.prefab，1002 Arena 复用 Outskirts.prefab；不再存在 SpaceNo 1 / 2 的硬编码映射。
+当前 1001 MainCity 使用 Scene1001_01/Scene1001_01.prefab，1002 Arena 使用 Scene1002_01/Scene1002_01.prefab；不再存在 SpaceNo 1 / 2 的硬编码映射。
 系统显式控制自己的输入 source，并在连续切图期间复用 Loading 视图。
 仅当前有效实例完成后关闭视图并解除输入限制，过期实例不能恢复输入或覆盖新目标的表现状态。
 界面不驱动空间生命周期，也没有 Loading 过程事件。DAG 只在主线程推进，资源异步加载，不引入多线程或框架级调度器。

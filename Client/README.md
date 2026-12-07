@@ -113,17 +113,19 @@ Loading DAG 在成员加载和连续切图检查后执行 PrepareSpaceCamera，�
 
 | 目录 | 内容 |
 | --- | --- |
-| `StaticSceneItem` | 共用材质、基础 Mesh，以及房屋、树、岩石、长椅、路灯、货箱、栅栏、摊位、喷泉和小桥 Prefab |
-| `StaticScene` | 可供实例化的 `City.prefab`、`Outskirts.prefab` 静态地图 |
+| `SceneItem` | 每个物件一个同名目录和 Prefab；`Common` 保存共享材质和网格。白盒场景仅复用 `WhiteboxCube`、`WhiteboxPlane` |
+| `Scene` | `Scene1001_01/Scene1001_01.prefab`、`Scene1002_01/Scene1002_01.prefab`，每个场景区域一个目录 |
 | `Character` | Warrior、Archer、Mage、Merchant 各占一个目录，分别包含自己的 Prefab、Controller、Animations、Materials、Meshes 和 Icon.png 头像 |
 
-两张静态地图的地面均为 100 × 100 米，原点在地面中心，并提供 `SpawnPoint`。
+两张白盒地图均为 128 × 128 米，采用连续单块 Plane 地面与少量 Cube 占位，原点在地面中心，并提供 `SpawnPoint`。
+城镇仅保留主路、广场、建筑体块与边界；野外仅保留道路、河流和桥、农田、森林体块、瀑布与猎人营地。
+场景目录目前仅保存同名 Prefab 及其 meta，后续 NavMesh、流式加载后处理数据随区域扩展；物件的私有资源与 LOD 随物件目录扩展。
 空间编号以 `Data/Excel/SpaceData.xlsx` 的 Id 为准，`ScenePrefabPath` 明确指定客户端静态场景 Prefab：
 
 | SpaceNo | Name | ScenePrefabPath |
 | --- | --- | --- |
-| 1001 | MainCity | `Demo/Asb/StaticScene/City.prefab` |
-| 1002 | Arena | `Demo/Asb/StaticScene/Outskirts.prefab` |
+| 1001 | MainCity | `Demo/Asb/Scene/Scene1001_01/Scene1001_01.prefab` |
+| 1002 | Arena | `Demo/Asb/Scene/Scene1002_01/Scene1002_01.prefab` |
 
 Arena 当前复用 Outskirts 静态地图。资源路径相对于 Assets，使用 `/` 并包含 `.prefab` 扩展名。
 SpaceSceneGameSystem 按 SpaceNo 查表并异步加载 ScenePrefabPath；新增空间只需配置对应行，不再修改编号分支。
@@ -157,16 +159,17 @@ Demo BasicInfo 只保留广播的 Name、CharacterID；新建角色默认 Warrio
 名字和角色编号暂按初始化后固定处理。MainPanel 在左上角显示本人的名字和配置头像，仅在显示或更换本人对象时读取，不监听身份属性变化。
 ClientModelComponent 通过本地坐标事件和属性包应用通知使 Avatar Root 跟随 Transform；当前 Npc 没有坐标属性，其模型使用默认坐标。
 地图 Prefab 仅包含静态场景内容，相机和光照由客户端统一管理。
-角色不预置在静态地图内，按需实例化。各角色采用一致的约 2 米高主体设计、胶囊身体、球形双手与方形双脚，配饰可能略高于头顶。
+角色不预置在静态地图内，按需实例化。各角色以单个约 1.9 米高的胶囊同时表示头部与身体，不另设头部；胶囊正面有两个眼睛，顶部保留职业帽子。
+球形双手与胶囊保持少量距离，无腿脚和手臂模型，武器随对应手部锚点放置。
 
-角色之间不共用 Mesh、材质、动画或 Controller，也不引用 StaticSceneItem 中的资源。
-每个角色分别保存 Idle、Run、Hit（受击）、Jump、Death、Attack 六个动画；攻击分别表现剑击、拉弓、施法和挥动货包。
+角色之间不共用 Mesh、材质、动画或 Controller，也不引用 SceneItem 中的资源。
+每个角色分别保存 Idle、Run、Hit（受击）、Jump、Death、Attack 六个动画；职业以头盔与剑盾、猎人帽与弓、法师帽与法杖、便帽与交易木锤区分。六种动作已适配悬浮球形手，Controller 与参数保持兼容。
+动画统一绑定 `Visual/BodyPivot/LeftHandPivot`、`RightHandPivot`；双手和武器按同一手部枢轴运动，不再绑定腿脚。
 Animator 的 `Speed` 大于 0.1 时跑步，小于 0.1 时待机；`Attack`、`Hit`、`Jump`、`Death` 为 Trigger。
 死亡状态没有出口；重生时由业务显式重置 Animator。动画不驱动实体根位移，Jump 只抬升 Visual，实际移动和碰撞由业务控制。
 
-编辑器菜单 `DEGF/Demo/Generate Geometry Assets` 可重新生成上述资源并恢复 3D URP 配置。
-执行前保存当前场景并退出 Play Mode；重新生成会覆盖生成器负责的资源内容，已有资源 `.meta` GUID 保留。
-工具同时将场景与五种动作的预览输出到不纳入版本控制的 `Library/DemoGeometryPreview`。
+现有编辑器菜单 `DEGF/Demo/Generate Geometry Assets` 属于旧版资源生成工具，会生成旧目录和完整四肢。
+当前白盒 Prefab 直接作为资源维护，不使用该工具覆盖。
 
 实体框架从 `DE.Client.Foundation/Entities/ClientEntity` 开始派生，组件从 `ClientEntityComponent` 派生。
 客户端独立维护生命周期、组件集合和 EntitySerializer。

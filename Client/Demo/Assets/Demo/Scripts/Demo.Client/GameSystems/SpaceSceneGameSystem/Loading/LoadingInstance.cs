@@ -110,7 +110,6 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
 
         private void _ReleaseTargetScene()
         {
-            ReleaseModels(Transition.NewSpace);
             _system.ReleaseSpaceScene(NewSpace);
         }
 
@@ -166,8 +165,7 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
                     {
                         break;
                     }
-                    entity.ModelCmpt?.Release(snapshot.Space);
-                    // 本人逻辑实体跨空间保留，仅销毁旧表现；其他实体在此结束完整生命周期。
+                    // 本人模型保留到下一次异步加载成功；其他实体通过生命周期释放模型。
                     if (!ReferenceEquals(entity, Transition.PlayerAvatar))
                     {
                         snapshot.Space.Remove(entity.Guid);
@@ -202,14 +200,19 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
 
         public void Interrupt()
         {
-            if (State == LoadingState.Completed || State == LoadingState.Interrupted)
+            if (State == LoadingState.Completed)
+            {
+                _UnsubscribeSpace();
+                return;
+            }
+            if (State == LoadingState.Interrupted)
             {
                 return;
             }
             State = LoadingState.Interrupted;
             _UnsubscribeSpace();
             Graph.Interrupt();
-            // 图向所有节点分发 OnInterrupt；清理旧实体和释放准备资源也属于节点职责。
+            // 图向所有节点分发 OnInterrupt；旧实体销毁会驱动其组件完成资源清理。
         }
 
         public void Dispose()

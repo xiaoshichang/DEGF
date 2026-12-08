@@ -10,7 +10,6 @@ namespace DE.Client.Entities
         private bool _clientSessionBound;
         private bool _clientWorldInitialized;
         public ulong ClientSessionId { get; private set; }
-        public long SpaceEntrySequence { get; private set; }
         public bool IsSpaceEntryComplete { get; private set; }
 
         /// <summary>本人创建完成后绑定本次客户端会话；同一实体不跨客户端会话复用。</summary>
@@ -45,7 +44,6 @@ namespace DE.Client.Entities
             _resettingSpace = true;
             _clientSessionBound = false;
             IsSpaceEntryComplete = false;
-            SpaceEntrySequence++;
             SpaceCmpt?.LeaveSpace();
             foreach (var space in new List<ClientSpaceEntity>(_spaces))
             {

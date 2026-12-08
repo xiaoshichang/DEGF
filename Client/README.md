@@ -73,8 +73,30 @@ Awake 阶段只记录旧模块，接管延后到 PlayerInputModule.Start，确�
 禁用期间的输入不排队，尚未抬起的触屏输入需先释放再接受新触摸。
 输入许可由底层输入模块统一检查，业务消费经过筛选的输入，不在各个按钮、GM 命令或游戏逻辑中独立判断。
 其他底层输入模块可订阅 PlayerInputEnabledChanged 清理持续输入状态。
-当前接入范围为 EventSystem；UnityEngine.Input 的直接查询不会被引擎停用，GM 原有的直接键盘读取保留原行为。
-后续游戏、相机等设备输入应经过统一的底层输入模块，再在该模块接入总开关。网络、加载、UI 动画及已开始的业务流程继续运行。
+UIManager 提供按键状态、鼠标位置、相对位移和滚轮增量查询，统一检查输入许可、UI 存活和窗口焦点。
+一般业务通过 `PlayerInputGameSystem → UIManager → UnityEngine.Input` 查询输入，不直接读取引擎 Input。
+PlayerInputGameSystem 位于 Demo.Client/GameSystems/PlayerInputGameSystem，提供 GetKey / GetKeyDown / GetKeyUp、
+TryGetMousePosition / TryGetMouseDelta / TryGetMouseScrollDelta，
+以及 RegisterKeyCallback(KeyCode, PlayerInputKeyState, Action)。Held 每帧触发，Down / Up 分别对应按下和松开帧。
+注册返回 IDisposable，业务在清理时 Dispose 注销；系统退出时统一注销剩余回调。回调按注册顺序执行，新注册项下帧生效，注销和禁用立即生效。
+禁用或失焦期间不分发回调，也不补发期间的按键事件；恢复后按实际设备状态查询，仍按住的键可继续触发 Held。
+UnityEngine.Input 的直接查询不会被引擎停用，GM 原有的直接键盘读取保留原行为。网络、加载、UI 动画及已开始的业务流程继续运行。
+
+Demo 本人的 MovementCmpt 为纯客户端组件，只处理 WASD 位移和角色朝向，不参与属性树，也不处理镜头输入或鼠标捕获。
+CameraGameSystem.Update 通过 PlayerInputGameSystem 处理本帧右键拖动和滚轮缩放；DemoGameInstance 在系统更新后推进本人移动。
+移动默认速度为每秒 5 单位，可通过 MovementCmpt.MoveSpeed 调整；使用镜头控制 Yaw 定义 W/S 前后、A/D 左右，Y 保持不变。
+镜头输入先于移动执行，轨道和移动共用同一份本帧朝向。
+不将上一帧输出相机的阻尼结果反馈给移动，避免转镜头时角色朝向落后一帧；镜头俯仰不参与水平移动。
+镜头转动后移动方向随之改变；相反方向抵消，斜向归一化，镜头俯仰不改变移动速度。
+角色朝向始终与本帧的实际移动方向一致，包括后退、侧移和斜向移动；不移动时保留最后朝向。
+按住鼠标右键后锁定并隐藏指针，左右拖动调整 Yaw，上下拖动调整 Pitch；鼠标向上移动时视线抬高，松开右键或按 Escape 恢复指针。
+俯仰角限制为 -20°～80°，水平角可连续环绕；镜头转角独立于角色朝向，角色在后续移动时按本帧镜头控制角转向。
+CameraGameSystem.MouseSensitivity 控制每单位 Mouse X / Y 输入对应的角度，默认 3；相对鼠标位移不乘 deltaTime，静止鼠标不会因镜头变化而继续自转。
+滚轮向前拉近、向后拉远，无需按住右键；CameraGameSystem.ZoomSensitivity 默认为每单位滚轮输入改变 2 个距离单位。
+本人镜头初始距离为 10，最小 2、最大 15；缩放由 CameraRig 统一限制，不改变移动方向和高度。
+锁定和相对位移同样经过 PlayerInputGameSystem / UIManager；禁用输入、失焦、切图或退出时释放指针，恢复后重新按下右键才开始转向。
+移动只更新本人 Root 的本地表现姿态，不修改 TransformCmpt 的服务器同步属性，也不发送 RPC。其他客户端和服务器不会看到这次移动。
+组件仅在当前空间加载完成且本人模型就绪后工作；切图暂停，每次入场重新采用恢复的 Root 姿态，不处理地形、碰撞或动画。
 
 ## 3D URP 与 Demo 资源
 
@@ -98,16 +120,26 @@ Brain 完全由 CameraSystem 创建、管理和销毁，输出相机不预挂 Ci
 - CreateCamera / DestroyCamera 管理镜头；ActivateCamera 通过 Cinemachine 优先级和平滑混合切换，时长为 0 时重置镜头。
 - CameraRig.SetTargets 分别设置跟随和观察目标，省略观察目标时观察跟随目标；SetPose 清除目标并设置固定机位。
 - CameraSettings 配置视野角、位置及旋转阻尼、初始偏航／俯仰、距离和限制；Rotate / Zoom / SetFieldOfView 提供调整入口。
-- 跟随使用 CinemachineFollow，观察使用 CinemachineRotationComposer；RotationDamping 分别控制水平和垂直旋转的平滑响应。
+- 跟随使用 CinemachineOrbitalFollow 的球形轨道，观察使用 CinemachineRotationComposer；RotationDamping 分别控制水平和垂直旋转的平滑响应。
+- Rotate 直接驱动轨道水平／垂直轴，Zoom 调整轨道半径，不挂载设备输入控制器，也不启用轴自动回中。
+  原生轨道组件补偿主动绕转引起的观察角度变化，避免将鼠标绕转再次作为观察阻尼处理；目标移动仍保留跟随与观察阻尼。
 - TargetOffset 在跟随位置中按世界坐标使用，在观察点中按目标本地坐标使用；默认 Y 轴偏移用于观察角色上半身。
 - NotifyTargetWarped 用于同空间瞬移；SnapToTarget 清除旧混合和阻尼，在下一次 LateUpdate 更新输出，IsReady 用于等待镜头就绪。
 - DeactivateCamera 停止控制并冻结当前画面；CameraRig.VirtualCamera 可供特殊玩法添加 Cinemachine 扩展。
 
 通用模块不读取设备输入；后续鼠标、手柄等输入应通过统一输入入口并遵守 UIManager.CanPlayerInput，再调用镜头调整接口。
-Demo 的 CameraGameSystem 位于独立业务目录，只选择本人实体和镜头参数，并处理入场、退出与连续切图的目标交接。
-DemoGameInstance 先注册 CameraGameSystem，再注册 SpaceSceneGameSystem，保证旧镜头在旧模型释放前解除绑定。
+Demo 的 CameraGameSystem 位于独立业务目录，持有镜头输入灵敏度，处理旋转、缩放及鼠标捕获，并负责入场、退出与连续切图的目标交接。
+输入不可用、本人或镜头未就绪、切图及退出时，由镜头系统释放鼠标捕获；Movement 仅依赖镜头提供的控制角计算移动方向。
+本人镜头通过 RotatePlayerCamera 改变独立的轨道 Yaw / Pitch，通过 ZoomPlayerCamera 调整距离，并继续通过 RotationComposer 观察角色。
+玩家镜头将 RotationDamping 设为 0，使观察目标即时回到构图位置；保留 PositionDamping 平滑跟随目标移动，避免观察层再次滞后追赶。
+每次入场先按恢复后的角色朝向初始化镜头 Yaw，此后角色转身不会带动镜头。
+
+该组合遵循 Cinemachine 3.1 的 [FreeLook 示例](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/FreeLookCameras.html)。
+[ThirdPersonWithAimMode](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/ThirdPersonCameras.html) 演示另一种过肩瞄准方式：
+旋转独立的瞄准目标，由 ThirdPersonFollow 同时控制位置和朝向，不能将两种方式的输入与朝向控制混用。
+DemoGameInstance 依次注册 PlayerInputGameSystem、CameraGameSystem、SpaceSceneGameSystem，保证旧镜头在旧模型释放前解除绑定。
 Loading DAG 在成员加载和连续切图检查后执行 PrepareSpaceCamera，绑定本人的实体 Root，并等待输出就绪后关闭 Loading、恢复输入。
-本人 Root 跨空间保留，镜头不会绑定到会被重新创建的 Model；过期 DAG 的中断只能解除自身代次的镜头。
+本人 Root 跨空间保留，镜头不会绑定到会被重新创建的 Model；过期 DAG 的中断只能解除自身 ClientSpaceTransition 绑定的镜头。
 
 `Assets/Demo/Asb` 下的资源按以下目录组织，Unity 中 1 单位对应 1 米，Y 向上、Z 为角色前方：
 
@@ -140,24 +172,35 @@ GameSystem 下边界明确的常驻模块统一称为 GameSubsystem，使用 Add
 业务系统位于 Demo.Client/GameSystems，每个系统一个目录；SpaceSceneGameSystem 下包含主文件、Loading 和 Streaming 子目录。
 SpaceLoadingSubSystem 和 SpaceStaticSceneStreamingSubSystem 均继承 GameSubsystem，由 SpaceSceneGameSystem 持有；前者管理切图流程、UI 和输入。
 后者整张加载 ScenePrefabPath 指定的 Prefab，实例化到 Space.Root/StaticScene 下；后续流式策略在此模块扩展。
-实体模型通过 ModelCmpt 的 Prepare / Load / Show / Release 管理，挂在对应 Entity.Root/Model 下；实体清理自动释放句柄和模型。
+实体模型通过 ModelCmpt.LoadAsync(path) 异步加载，返回并通过 LoadHandle 公开 AssetLoadHandle；调用方使用 RegisterCompleted 订阅完成。
+组件只管理加载、实例替换和资源释放，不引用 ClientSpaceEntity，不提供空间相关的 Prepare / Load / IsReady / Show / Release 重载。
+Root 位于对应 Entity.Root/Model 下，IsLoaded 表示最新请求已生成模型；不再维护 ModelLoad 或 Prepared / Loading 等状态枚举。
+新模型实例化成功后才销毁上一次模型并释放其资源，尚未完成的旧请求在再次加载时取消；加载失败保留旧模型。
+新实例默认隐藏，调用方在完成回调或业务依赖满足后通过 Root.SetActive(true) 显示；组件清理统一释放模型和句柄。
+每个非 Space Entity 只装配一个 ModelCmpt，并由该组件维护唯一当前模型；组件集合会拒绝重复装配同一组件类型。
+加载句柄和模型的资源所有权均归组件；Loading 中断只使旧回调失效并停止调度，不直接释放模型或请求句柄。
+旧图实体销毁通过 UnInitializeEntity 驱动组件清理；复用的本人实体由组件下一次加载接管请求，并在替换成功后释放旧模型。
 ClientModelComponent 显式不参与属性树，不标记 EntityComponent；组件的本地状态不会写入同步协议。
+Avatar 的 ClientAvatarBasicInfoComponent 按 CharacterID 计算 PrefabPath；Npc 的纯客户端 ClientNpcBasicInfoComponent 当前提供 Merchant 的 PrefabPath。
+BasicInfo 只提供路径，不在生命周期中发起模型加载；Loading 等上层流程读取路径并直接调用 ModelCmpt.LoadAsync，不再定义模型加载接口。
 LoadingInstance 位于 Demo.Client/GameSystems/SpaceSceneGameSystem/Loading，代表一次完整的切换空间流程，保存旧新空间及其全部成员的引用快照。
-SpaceLoadingSubSystem 是常驻子系统，LoadingInstance 是其中的一次切图实例；成员模型编排位于 LoadingInstance.Entities.cs，不维护模型集合。
+SpaceLoadingSubSystem 是常驻子系统，LoadingInstance 是其中的一次切图实例；LoadingInstance.Entities.cs 直接读取 ModelCmpt.LoadHandle 判断就绪，不维护模型或句柄集合。
+模型对象和资源归组件持有；本人切图时先隐藏旧模型，直到新模型加载成功再替换，旧空间清理不提前释放本人的模型。
 RPC 先建立新逻辑并更新 CurrentSpaceEntity；旧空间和观察者的完整逻辑销毁由业务 DAG 执行，本人逻辑对象保留。
 DAG 节点通过 DependsOn 声明依赖，Kahn 算法计算拓扑顺序；主线程执行节点，成员 Prefab 可以同时发起异步加载，不引入多线程。
 _BuildGraph 将阶段声明与主干依赖分开，成员并行加载在独立方法中组织。
 Graph.Statistics 保存整图、编译、准备、执行、中断清理和业务阶段的计时，以及所有节点的开始、结束和耗时。
 计时使用 UTC 时间戳和 Stopwatch 耗时；并行阶段按实际时间跨度统计，中断清理单独记录，默认不自动打印日志。
 节点 OnPrepare 在正式调度前无视依赖发起资源请求，正式执行仍等待依赖；OnInterrupt 按正向拓扑顺序覆盖所有节点且只执行一次。
-旧成员、旧空间节点在 OnInterrupt 完成必要销毁；资源节点释放提前请求的句柄，即使中断时还没有正式执行也能清理。
+旧成员、旧空间节点在 OnInterrupt 完成必要销毁，由实体生命周期清理成员模型和请求；场景资源节点释放自己持有的句柄。
 流程为打开 Loading 并锁输入、清理旧成员、清理旧空间、加载新场景、加载全部新成员表现、检查连续切图、准备镜头、关闭 Loading 并解锁输入。
 连续入场立即停止旧调度，由中断钩子完成必要清理；最新流程也持有完整旧空间快照，覆盖未启动的连续切图。过期回调失效，中途不归还控制权。
-Avatar 按 BasicInfo.CharacterID 查询 CharacterData.PrefabPath，Npc 暂时查询 Merchant 的配置；没有模型约定的其他实体只保留逻辑 Root。
+模型路径由各自 BasicInfo 组件提供并由 Loading 传入模型组件；没有模型路径及加载句柄的实体只保留逻辑 Root。
 `Data/Excel/CharacterData.xlsx` 包含 CharacterID、PrefabPath、IconPath；1001～1004 分别对应 Warrior、Archer、Mage、Merchant。
-Demo BasicInfo 只保留广播的 Name、CharacterID；新建角色默认 Warrior，名称为 Player- 加 Guid 的前六位，迁移恢复已有身份。
+Demo Avatar BasicInfo 的同步属性仅包含广播的 Name、CharacterID；新建角色默认 Warrior，名称为 Player- 加 Guid 的前六位，迁移恢复已有身份。
 名字和角色编号暂按初始化后固定处理。MainPanel 在左上角显示本人的名字和配置头像，仅在显示或更换本人对象时读取，不监听身份属性变化。
-ClientModelComponent 通过本地坐标事件和属性包应用通知使 Avatar Root 跟随 Transform；当前 Npc 没有坐标属性，其模型使用默认坐标。
+ClientAvatarTransformComponent 在初始化、坐标 setter 和完整属性包应用后更新 Avatar Root；模型组件不依赖坐标组件。
+当前 Npc 没有坐标属性，其模型使用默认坐标。
 地图 Prefab 仅包含静态场景内容，相机和光照由客户端统一管理。
 角色不预置在静态地图内，按需实例化。各角色以单个约 1.9 米高的胶囊同时表示头部与身体，不另设头部；胶囊正面有两个眼睛，顶部保留职业帽子。
 球形双手与胶囊保持少量距离，无腿脚和手臂模型，武器随对应手部锚点放置。

@@ -22,13 +22,32 @@ namespace DE.Client.Entities
             __Rotation = Quaternion.Identity;
         }
 
+        /// <summary>属性快照恢复后，将逻辑姿态应用到实体根节点，不依赖模型资源是否加载。</summary>
+        protected override void Initialize()
+        {
+            base.Initialize();
+            SynchronizeTransform();
+        }
+
+        public void SynchronizeTransform()
+        {
+            if (OwnerEntity?.Root == null)
+            {
+                return;
+            }
+            OwnerEntity.Root.transform.localPosition = new UnityEngine.Vector3(Position.X, Position.Y, Position.Z);
+            OwnerEntity.Root.transform.localRotation = new UnityEngine.Quaternion(Rotation.X, Rotation.Y, Rotation.Z, Rotation.W);
+        }
+
         partial void OnAfterPositionChange(Vector3 value)
         {
+            SynchronizeTransform();
             TransformChanged?.Invoke();
         }
 
         partial void OnAfterRotationChange(Quaternion value)
         {
+            SynchronizeTransform();
             TransformChanged?.Invoke();
         }
 

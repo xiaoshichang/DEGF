@@ -8,7 +8,7 @@ namespace Assets.Scripts.DE.Client.Framework
     /// <summary>由 CameraSystem 持有的镜头；封装跟随、观察、轨道旋转、缩放和固定机位。</summary>
     public sealed class CameraRig
     {
-        private readonly CinemachineFollow _follow;
+        private readonly CinemachineOrbitalFollow _follow;
         private readonly CinemachineRotationComposer _lookAt;
 
         internal CameraRig(GameObject root, CameraSettings settings, Camera outputCamera)
@@ -16,7 +16,7 @@ namespace Assets.Scripts.DE.Client.Framework
             VirtualCamera = root.AddComponent<CinemachineCamera>();
             VirtualCamera.Lens = LensSettings.FromCamera(outputCamera);
             VirtualCamera.StandbyUpdate = CinemachineVirtualCameraBase.StandbyUpdateMode.Never;
-            _follow = root.AddComponent<CinemachineFollow>();
+            _follow = root.AddComponent<CinemachineOrbitalFollow>();
             _lookAt = root.AddComponent<CinemachineRotationComposer>();
             ApplySettings(settings);
         }
@@ -37,8 +37,21 @@ namespace Assets.Scripts.DE.Client.Framework
             Settings = settings;
             _follow.TrackerSettings.BindingMode = BindingMode.WorldSpace;
             _follow.TrackerSettings.PositionDamping = settings.PositionDamping;
-            // 跟随偏移使用世界坐标；观察偏移使用目标本地坐标，与 Cinemachine 的约定一致。
-            _follow.FollowOffset = settings.TargetOffset + Quaternion.Euler(settings.Pitch, settings.Yaw, 0) * Vector3.back * settings.Distance;
+            // 轨道轴由业务显式驱动，原生轨道组件为主动绕转提供观察阻尼补偿。
+            _follow.OrbitStyle = CinemachineOrbitalFollow.OrbitStyles.Sphere;
+            _follow.TargetOffset = settings.TargetOffset;
+            _follow.Radius = settings.Distance;
+            _follow.HorizontalAxis.Range = new Vector2(0, 360);
+            _follow.HorizontalAxis.Wrap = true;
+            _follow.HorizontalAxis.Value = settings.Yaw;
+            _follow.HorizontalAxis.Recentering.Enabled = false;
+            _follow.VerticalAxis.Range = new Vector2(settings.MinPitch, settings.MaxPitch);
+            _follow.VerticalAxis.Wrap = false;
+            _follow.VerticalAxis.Value = settings.Pitch;
+            _follow.VerticalAxis.Recentering.Enabled = false;
+            _follow.RadialAxis.Range = Vector2.one;
+            _follow.RadialAxis.Value = 1;
+            _follow.RadialAxis.Recentering.Enabled = false;
             _lookAt.TargetOffset = settings.TargetOffset;
             _lookAt.Damping = settings.RotationDamping;
             VirtualCamera.Lens.FieldOfView = settings.FieldOfView;

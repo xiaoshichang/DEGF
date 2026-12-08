@@ -5,245 +5,97 @@ using Object = UnityEngine.Object;
 
 namespace DE.Client.Entities
 {
-    public enum ClientModelState
-    {
-        Unloaded,
-        Prepared,
-        Loading,
-        Loaded,
-    }
-
-    /// <summary>实体本地模型组件，独立拥有模型请求、根节点和加载状态，不参与服务器属性协议。</summary>
+    /// <summary>只负责模型异步加载、实例替换和资源释放；不依赖空间、切图或坐标组件。</summary>
     public sealed class ClientModelComponent : ClientEntityComponent
     {
-        private sealed class ModelLoad
-        {
-            public ClientSpaceEntity Space;
-            public string PrefabPath;
-            public Func<bool> IsCurrent;
-            public AssetLoadHandle Asset;
-            public GameObject Root;
-            public bool Ready;
-            public bool Visible;
-        }
+        private AssetLoadHandle _modelAsset;
 
-        // 本人跨空间复用：新 IO 提前发起，旧模型由 DAG 清理后才实例化新模型。
-        private ModelLoad _current;
-        private ModelLoad _prepared;
-        private ClientAvatarTransformComponent _transform;
-
-        public GameObject Root => _current?.Root;
+        public GameObject Root { get; private set; }
+        public AssetLoadHandle LoadHandle { get; private set; }
+        public bool IsLoaded => Root != null && ReferenceEquals(_modelAsset, LoadHandle)
+            && LoadHandle != null && LoadHandle.IsSuccess && !LoadHandle.IsReleased;
         public override bool ParticipatesInPropertyTree => false;
-        public ClientModelState State => _prepared != null ? ClientModelState.Prepared
-            : _current == null ? ClientModelState.Unloaded : _current.Ready ? ClientModelState.Loaded : ClientModelState.Loading;
-        public float Progress => (_prepared ?? _current)?.Asset?.Progress ?? (_current?.Ready == true ? 1 : 0);
 
-        /// <summary>准备本地字段；组件由非 Space 实体的 PreInitialize 装配。</summary>
-        protected override void PreInitialize()
+        /// <summary>发起模型加载并返回组件持有的句柄；调用方通过 RegisterCompleted 订阅结果，不负责释放已加载模型的句柄。</summary>
+        public AssetLoadHandle LoadAsync(string prefabPath)
         {
-            base.PreInitialize();
-            _current = null;
-            _prepared = null;
-            _transform = null;
-        }
-
-        /// <summary>全部组件构造完成后订阅本地坐标变化。</summary>
-        protected override void Initialize()
-        {
-            base.Initialize();
-            _transform = (OwnerEntity as ClientAvatarEntity)?.TransformCmpt;
-            if (_transform != null)
+            if (OwnerEntity == null || !OwnerEntity.IsInitialized || OwnerEntity.Root == null)
             {
-                _transform.TransformChanged += SynchronizeTransform;
+                throw new InvalidOperationException("Model loading requires an initialized entity.");
             }
+            var handle = AssetManager.Instance.LoadAssetAsync<GameObject>(prefabPath);
+            var previous = LoadHandle;
+            LoadHandle = handle;
+            if (!ReferenceEquals(previous, _modelAsset))
+            {
+                previous?.Release();
+            }
+            // 内部替换先于调用方回调；句柄已经完成时也按相同顺序处理。
+            handle.RegisterCompleted(_OnLoadCompleted);
+            return handle;
         }
 
-        /// <summary>停止所有模型回调并释放已加载和预加载资源。</summary>
+        private void _OnLoadCompleted(AssetLoadHandle handle)
+        {
+            if (!_CanApply(handle) || !handle.IsSuccess)
+            {
+                return;
+            }
+            var root = new GameObject("Model");
+            root.SetActive(false);
+            root.transform.SetParent(OwnerEntity.Root.transform, false);
+            Object.Instantiate(handle.GetAsset<GameObject>(), root.transform, false);
+            // Prefab Awake 可以同步触发下一次加载或实体清理。
+            if (!_CanApply(handle))
+            {
+                Object.Destroy(root);
+                return;
+            }
+            var previousRoot = Root;
+            var previousAsset = _modelAsset;
+            Root = root;
+            _modelAsset = handle;
+            _DestroyModel(previousRoot, previousAsset);
+            // 新模型保持隐藏，调用方在完成回调或业务依赖满足后决定显示时机。
+        }
+
+        private bool _CanApply(AssetLoadHandle handle)
+        {
+            return ReferenceEquals(LoadHandle, handle) && !handle.IsReleased
+                && OwnerEntity != null && OwnerEntity.IsInitialized && OwnerEntity.Root != null;
+        }
+
+        /// <summary>取消尚未完成的请求，销毁当前模型并释放组件持有的资源；重复调用无效。</summary>
+        public void Release()
+        {
+            var handle = LoadHandle;
+            var asset = _modelAsset;
+            var root = Root;
+            LoadHandle = null;
+            _modelAsset = null;
+            Root = null;
+            if (!ReferenceEquals(handle, asset))
+            {
+                handle?.Release();
+            }
+            _DestroyModel(root, asset);
+        }
+
+        private static void _DestroyModel(GameObject root, AssetLoadHandle asset)
+        {
+            if (root != null)
+            {
+                root.SetActive(false);
+                Object.Destroy(root);
+            }
+            asset?.Release();
+        }
+
+        /// <summary>先使异步回调失效，再销毁模型并释放全部句柄。</summary>
         protected override void PreUnInitialize()
         {
             Release();
             base.PreUnInitialize();
-        }
-
-        /// <summary>解除坐标组件订阅，容忍部分初始化状态。</summary>
-        protected override void UnInitialize()
-        {
-            if (_transform != null)
-            {
-                _transform.TransformChanged -= SynchronizeTransform;
-            }
-            base.UnInitialize();
-        }
-
-        /// <summary>清理本地组件引用，随后由组件入口解除实体挂载。</summary>
-        protected override void PostUnInitialize()
-        {
-            _transform = null;
-            base.PostUnInitialize();
-        }
-
-        private bool CanUse(ModelLoad model)
-        {
-            var entity = OwnerEntity;
-            return model != null && (ReferenceEquals(_current, model) || ReferenceEquals(_prepared, model))
-                && entity != null && entity.IsInitialized && entity.Root != null && model.Space.IsInitialized && model.IsCurrent()
-                && model.Space.Entities.TryGetValue(entity.Guid, out var member) && ReferenceEquals(member, entity);
-        }
-
-        /// <summary>提前请求指定空间的模型，不实例化，也不销毁仍在旧空间显示的模型。</summary>
-        public void Prepare(ClientSpaceEntity space, string prefabPath, Func<bool> isCurrent)
-        {
-            if (space == null || isCurrent == null)
-            {
-                throw new ArgumentNullException(space == null ? nameof(space) : nameof(isCurrent));
-            }
-            if (OwnerEntity == null || !OwnerEntity.IsInitialized || !space.IsInitialized || !isCurrent())
-            {
-                return;
-            }
-            if ((_current != null && ReferenceEquals(_current.Space, space))
-                || (_prepared != null && ReferenceEquals(_prepared.Space, space)))
-            {
-                return;
-            }
-            var previous = _prepared;
-            _prepared = null;
-            DestroyModel(previous);
-            var request = new ModelLoad { Space = space, PrefabPath = prefabPath, IsCurrent = isCurrent };
-            _prepared = request;
-            if (!CanUse(request))
-            {
-                _prepared = null;
-                return;
-            }
-            if (prefabPath != null)
-            {
-                request.Asset = AssetManager.Instance.LoadAssetAsync<GameObject>(prefabPath);
-            }
-        }
-
-        /// <summary>空间依赖满足后执行实例化；旧模型必须已由切图流程释放。</summary>
-        public void Load(ClientSpaceEntity space)
-        {
-            var request = _prepared;
-            if (request == null || !ReferenceEquals(request.Space, space) || !CanUse(request))
-            {
-                return;
-            }
-            if (_current != null)
-            {
-                throw new InvalidOperationException("Release the previous entity model before loading another space.");
-            }
-            _prepared = null;
-            _current = request;
-            if (request.PrefabPath == null)
-            {
-                request.Ready = true;
-                return;
-            }
-            request.Root = new GameObject("Model");
-            request.Root.SetActive(false);
-            request.Root.transform.SetParent(OwnerEntity.Root.transform, false);
-            if (!CanUse(request))
-            {
-                return;
-            }
-            request.Asset.RegisterCompleted(handle =>
-            {
-                if (!CanUse(request))
-                {
-                    return;
-                }
-                if (!handle.IsSuccess)
-                {
-                    throw new InvalidOperationException("Entity model asset must load successfully: " + handle.Error);
-                }
-                var model = Object.Instantiate(handle.GetAsset<GameObject>(), request.Root.transform, false);
-                if (!CanUse(request))
-                {
-                    Object.Destroy(model);
-                    return;
-                }
-                request.Ready = true;
-                SynchronizeTransform();
-                request.Root.SetActive(request.Visible);
-            });
-        }
-
-        public bool IsReady(ClientSpaceEntity space)
-        {
-            return _current != null && ReferenceEquals(_current.Space, space) && _current.Ready && CanUse(_current)
-                && (_current.PrefabPath == null || _current.Root != null);
-        }
-
-        /// <summary>记录显示意图；资源尚未完成时，在模型完成后显示。</summary>
-        public bool Show(ClientSpaceEntity space)
-        {
-            var request = _current != null && ReferenceEquals(_current.Space, space) ? _current : _prepared;
-            if (request == null || !ReferenceEquals(request.Space, space) || !CanUse(request))
-            {
-                return false;
-            }
-            request.Visible = true;
-            if (request.Ready && request.Root != null)
-            {
-                request.Root.SetActive(true);
-            }
-            return IsReady(space);
-        }
-
-        /// <summary>由本地坐标变化和属性包应用入口同步坐标，旧代次模型不会跟随新空间坐标。</summary>
-        public void SynchronizeTransform()
-        {
-            if (_transform == null || !CanUse(_current))
-            {
-                return;
-            }
-            var position = _transform.Position;
-            var rotation = _transform.Rotation;
-            OwnerEntity.Root.transform.localPosition = new Vector3(position.X, position.Y, position.Z);
-            OwnerEntity.Root.transform.localRotation = new Quaternion(rotation.X, rotation.Y, rotation.Z, rotation.W);
-        }
-
-        /// <summary>按空间引用释放，旧 DAG 不得误清理本人已准备的新空间模型。</summary>
-        public void Release(ClientSpaceEntity space)
-        {
-            var current = _current != null && ReferenceEquals(_current.Space, space) ? _current : null;
-            var prepared = _prepared != null && ReferenceEquals(_prepared.Space, space) ? _prepared : null;
-            if (current != null)
-            {
-                _current = null;
-            }
-            if (prepared != null)
-            {
-                _prepared = null;
-            }
-            DestroyModel(current);
-            DestroyModel(prepared);
-        }
-
-        public void Release()
-        {
-            var current = _current;
-            var prepared = _prepared;
-            _current = null;
-            _prepared = null;
-            DestroyModel(current);
-            DestroyModel(prepared);
-        }
-
-        private static void DestroyModel(ModelLoad model)
-        {
-            if (model == null)
-            {
-                return;
-            }
-            if (model.Root != null)
-            {
-                model.Root.SetActive(false);
-                Object.Destroy(model.Root);
-            }
-            model.Asset?.Release();
         }
     }
 }

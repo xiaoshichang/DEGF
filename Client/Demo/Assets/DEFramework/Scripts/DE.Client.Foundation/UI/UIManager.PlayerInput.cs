@@ -10,6 +10,9 @@ namespace Assets.Scripts.DE.Client.UI
         private ulong _DisabledPlayerInputSources;
         private PlayerInputModule _PlayerInputModule;
         private CanvasGroup _PlayerInputCanvasGroup;
+        private bool _PlayerMouseLookEnabled;
+        private CursorLockMode _PreviousPlayerCursorLock;
+        private bool _PreviousPlayerCursorVisible;
         private readonly List<BaseInputModule> _PendingInputModules = new List<BaseInputModule>();
         private readonly List<BaseInputModule> _PreviousInputModules = new List<BaseInputModule>();
 
@@ -18,6 +21,74 @@ namespace Assets.Scripts.DE.Client.UI
 
         /// <summary>聚合输入许可改变时通知其他底层输入模块清理持续输入状态；与 Loading、转场生命周期无绑定。</summary>
         public event Action<bool> PlayerInputEnabledChanged;
+
+        /// <summary>玩法输入只在 UI 已初始化、允许输入且窗口有焦点时读取设备；UI 自身仍由 EventSystem 处理。</summary>
+        public bool CanReadPlayerInput => _RootNode != null && CanPlayerInput && Application.isFocused;
+
+        public bool GetPlayerKey(KeyCode key) => CanReadPlayerInput && Input.GetKey(key);
+        public bool GetPlayerKeyDown(KeyCode key) => CanReadPlayerInput && Input.GetKeyDown(key);
+        public bool GetPlayerKeyUp(KeyCode key) => CanReadPlayerInput && Input.GetKeyUp(key);
+
+        public bool IsPlayerMouseLookEnabled => _PlayerMouseLookEnabled && Cursor.lockState == CursorLockMode.Locked;
+
+        /// <summary>相对鼠标位移不乘 deltaTime，Mouse X / Y 使用工程 InputManager 的轴配置。</summary>
+        public bool TryGetPlayerMouseDelta(out Vector2 delta)
+        {
+            delta = default;
+            if (!CanReadPlayerInput || !Input.mousePresent)
+            {
+                return false;
+            }
+            delta = new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y"));
+            return true;
+        }
+
+        /// <summary>读取滚轮本帧增量；正 Y 表示向前滚动，不乘 deltaTime。</summary>
+        public bool TryGetPlayerMouseScrollDelta(out Vector2 delta)
+        {
+            delta = default;
+            if (!CanReadPlayerInput || !Input.mousePresent)
+            {
+                return false;
+            }
+            delta = Input.mouseScrollDelta;
+            return true;
+        }
+
+        /// <summary>玩法转向期间锁定并隐藏指针；结束时恢复获取控制前的状态。</summary>
+        public void SetPlayerMouseLookEnabled(bool enabled)
+        {
+            enabled = enabled && CanReadPlayerInput;
+            if (enabled == _PlayerMouseLookEnabled)
+            {
+                return;
+            }
+            _PlayerMouseLookEnabled = enabled;
+            if (enabled)
+            {
+                _PreviousPlayerCursorLock = Cursor.lockState;
+                _PreviousPlayerCursorVisible = Cursor.visible;
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
+            else
+            {
+                Cursor.lockState = _PreviousPlayerCursorLock;
+                Cursor.visible = _PreviousPlayerCursorVisible;
+            }
+        }
+
+        /// <summary>禁止输入时不返回伪造的屏幕原点，调用方应跳过本帧指针操作。</summary>
+        public bool TryGetPlayerMousePosition(out Vector2 position)
+        {
+            position = default;
+            if (!CanReadPlayerInput || !Input.mousePresent)
+            {
+                return false;
+            }
+            position = Input.mousePosition;
+            return true;
+        }
 
         /// <summary>source 为业务枚举转换得到的 0～63 位索引；未设置的 source 默认允许输入。</summary>
         public void SetPlayerInputEnabled(uint source, bool enabled)
@@ -48,6 +119,7 @@ namespace Assets.Scripts.DE.Client.UI
             }
             if (!CanPlayerInput)
             {
+                SetPlayerMouseLookEnabled(false);
                 _PlayerInputModule?.SuspendInput();
             }
             PlayerInputEnabledChanged?.Invoke(CanPlayerInput);
@@ -55,6 +127,7 @@ namespace Assets.Scripts.DE.Client.UI
 
         private void _InitPlayerInput(EventSystem eventSystem)
         {
+            Application.focusChanged += _OnPlayerInputFocusChanged;
             _PlayerInputCanvasGroup = _RootNode.GetComponent<CanvasGroup>();
             _PlayerInputCanvasGroup.interactable = CanPlayerInput;
 
@@ -126,8 +199,19 @@ namespace Assets.Scripts.DE.Client.UI
             }
         }
 
+        private void _OnPlayerInputFocusChanged(bool focused)
+        {
+            if (!focused)
+            {
+                // 失焦时游戏 Update 可能暂停，直接通过应用事件释放指针。
+                SetPlayerMouseLookEnabled(false);
+            }
+        }
+
         private void _UninitPlayerInput()
         {
+            Application.focusChanged -= _OnPlayerInputFocusChanged;
+            SetPlayerMouseLookEnabled(false);
             var playerInputModule = _PlayerInputModule;
             _PlayerInputModule = null;
             var previous = new List<BaseInputModule>(_PreviousInputModules);

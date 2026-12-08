@@ -6,7 +6,6 @@ namespace DE.Client.Entities
     public partial class ClientAvatarSpaceComponent : ClientEntityComponent
     {
         public ClientSpaceEntity Space { get; private set; }
-        private long _spaceChange;
 
         /// <summary>初始化空间标识与本地字段，默认属性随后可由快照覆盖。</summary>
         protected override void PreInitialize()
@@ -34,9 +33,8 @@ namespace DE.Client.Entities
             {
                 return;
             }
-            long change = ++_spaceChange;
             _DetachSpace();
-            if (change != _spaceChange || !space.IsInitialized)
+            if (!space.IsInitialized)
             {
                 return;
             }
@@ -48,7 +46,7 @@ namespace DE.Client.Entities
             {
                 EntitySerializer.ApplySnapshot(OwnerEntity, EntitySerializationProfile.Owner, ownerSnapshot);
             }
-            if (change != _spaceChange || !ReferenceEquals(Space, space))
+            if (!ReferenceEquals(Space, space))
             {
                 return;
             }
@@ -61,7 +59,6 @@ namespace DE.Client.Entities
 
         public void LeaveSpace()
         {
-            _spaceChange++;
             _DetachSpace();
         }
 

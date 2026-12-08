@@ -12,7 +12,7 @@ namespace DE.Client.Entities
         public void InitializeClientWorld(
             ulong clientSessionId, string spaceType, byte[] spaceData, byte[] ownerData, string[] entityTypes, byte[][] entityData)
         {
-            if (!_clientSessionBound || ClientSessionId != clientSessionId || _clientWorldInitialized || !IsEntryCurrent(SpaceEntrySequence))
+            if (!_clientSessionBound || ClientSessionId != clientSessionId || _clientWorldInitialized || !IsCurrentPlayer())
             {
                 return;
             }
@@ -30,16 +30,11 @@ namespace DE.Client.Entities
 
         private void ApplySpaceSnapshot(string spaceType, byte[] spaceData, byte[] ownerData, string[] entityTypes, byte[][] entityData)
         {
-            if (!IsEntryCurrent(SpaceEntrySequence))
+            if (!IsCurrentPlayer())
             {
                 return;
             }
-            long sequence = ++SpaceEntrySequence;
             IsSpaceEntryComplete = false;
-            if (!IsEntryCurrent(sequence))
-            {
-                return;
-            }
             var game = GameInstance.Instance;
             ClientSpaceSnapshot oldSpace = null;
             var previousSpaces = new List<ClientSpaceSnapshot>();
@@ -53,7 +48,7 @@ namespace DE.Client.Entities
                 }
             }
             var space = (ClientSpaceEntity)ClientEntityFactory.Create(spaceType, spaceData);
-            if (!IsEntryCurrent(sequence))
+            if (!IsCurrentPlayer())
             {
                 space.UnInitializeEntity();
                 return;
@@ -63,7 +58,7 @@ namespace DE.Client.Entities
             // CurrentSpaceEntity 始终是最新逻辑状态，属性应用回调也能读取目标空间。
             game.SetCurrentSpaceEntity(space);
             SpaceCmpt.EnterSpace(space, ownerData);
-            if (!IsEntryCurrent(sequence))
+            if (!IsCurrentPlayer())
             {
                 return;
             }
@@ -74,13 +69,13 @@ namespace DE.Client.Entities
             for (int index = 0; index < entityTypes.Length; index++)
             {
                 var entity = ClientEntityFactory.Create(entityTypes[index], entityData[index]);
-                if (!IsEntryCurrent(sequence))
+                if (!IsCurrentPlayer())
                 {
                     entity.UnInitializeEntity();
                     return;
                 }
                 space.Add(entity);
-                if (!IsEntryCurrent(sequence))
+                if (!IsCurrentPlayer())
                 {
                     return;
                 }
@@ -88,27 +83,26 @@ namespace DE.Client.Entities
 
             // 逻辑关系已完整建立，GameSystem 才能开始追赶表现；此处不加载资源。
             IsSpaceEntryComplete = true;
-            game.NotifySpaceEntered(new ClientSpaceTransition(this, sequence, oldSpace, previousSpaces, new ClientSpaceSnapshot(space)));
-            if (IsEntryCurrent(sequence))
+            game.NotifySpaceEntered(new ClientSpaceTransition(this, oldSpace, previousSpaces, new ClientSpaceSnapshot(space)));
+            if (IsCurrentPlayer())
             {
                 game.NotifyCurrentSpaceChanged();
             }
         }
 
-        private bool IsEntryCurrent(long sequence)
+        private bool IsCurrentPlayer()
         {
-            return IsInitialized && !_resettingSpace && sequence == SpaceEntrySequence && ReferenceEquals(GameInstance.Instance?.PlayerAvatar, this);
+            return IsInitialized && !_resettingSpace && ReferenceEquals(GameInstance.Instance?.PlayerAvatar, this);
         }
 
         [ClientRpc]
         public void NotifySpaceEntityAppeared(Guid spaceId, string entityType, byte[] entityData)
         {
             var space = SpaceCmpt.Space;
-            long sequence = SpaceEntrySequence;
-            if (space != null && space.Guid == spaceId && IsEntryCurrent(sequence))
+            if (space != null && space.Guid == spaceId && IsCurrentPlayer())
             {
                 var entity = ClientEntityFactory.Create(entityType, entityData);
-                if (!IsEntryCurrent(sequence) || !space.IsInitialized || !ReferenceEquals(SpaceCmpt.Space, space))
+                if (!IsCurrentPlayer() || !space.IsInitialized || !ReferenceEquals(SpaceCmpt.Space, space))
                 {
                     entity.UnInitializeEntity();
                     return;

@@ -82,7 +82,7 @@ Game 的普通客户端输出、属性和 AOI 通知同样检查会话 Ready；�
 
 OnEnterSpace 的主线程顺序如下：
 
-1. 推进本人的逻辑入场代次，使旧代次的表现回调立即失效，并标记本次逻辑构建尚未完成。
+1. 标记本次逻辑入场尚未完成。
 2. 保存旧空间及成员引用快照，从空间快照创建目标 SpaceEntity，立即更新 GameInstance.CurrentSpaceEntity。
 3. 本人先离开旧空间、建立目标 Space 引用和成员关系，再应用 Owner 快照，随后通知成员加入。
 4. 保留旧空间及其观察者，完整逻辑销毁延后到业务 Loading DAG；本人已移出旧成员表，保留原实例。
@@ -93,8 +93,7 @@ ClientSpaceTransition 保存 OldSpace、NewSpace 的空间及成员引用快照�
 PreviousSpaces 包含本人持有的全部旧空间；同一帧连续入场或同步回调重入时，最新流程仍能清理尚未销毁的所有旧对象。
 
 空间在 RPC 中即已完成实体入场，后续 AOI 和 Patch 直接更新当前目标空间，不等待资源完成。
-同步入场回调均检查代次及本人身份；同步回调重入触发更晚入场时，旧流程不得继续修改空间关系。
-空间成员关系本身也使用独立代次，防止离场回调重入后旧 EnterSpace 将本人重新挂回过期空间。
+同步入场回调检查本人身份及生命周期；当前不维护入场序号或空间成员关系的代次计数。
 
 ## GameSystem 与空间表现
 
@@ -123,6 +122,8 @@ GameSubsystem 依附所属 GameSystem，不在 GameInstance 中独立注册。
 
 ```text
 GameSystems/
+├─ PlayerInputGameSystem/
+│  └─ PlayerInputGameSystem.cs
 ├─ CameraGameSystem/
 │  └─ CameraGameSystem.cs
 └─ SpaceSceneGameSystem/
@@ -142,13 +143,17 @@ SpaceSceneGameSystem 通过 AddGameSubsystem 先注册 SpaceStaticSceneStreaming
 SpaceStaticSceneStreamingSubSystem 仅管理静态场景的流式加载策略；当前 Prepare 请求整张 Prefab，Load 等待资源并实例化，Show 激活，Release 释放。
 后续分块、距离或优先级策略在子模块内部扩展，不将成员模型、Loading UI 或输入许可纳入静态场景模块。
 SpaceSceneGameSystem 只保留空间级子系统和静态场景操作，不维护成员模型集合。
-ClientModelComponent 提供 Prepare / Load / IsReady / Show / Release，并维护 Unloaded、Prepared、Loading、Loaded 模型状态。
-LoadingInstance.Entities.cs 只按成员调用组件、订阅 AOI 增删及汇总就绪状态，不持有模型资源或额外模型集合。
-坐标跟随由模型组件订阅 TransformChanged，并在网络属性包完整应用后同步；不由场景系统逐帧扫描。
-组件 PreUnInitialize 会使回调失效并释放全部模型和预加载句柄；纯客户端组件不增加实体生命周期阶段。
+ClientModelComponent 只提供 LoadAsync(path)、LoadHandle、Root、IsLoaded 和无参数 Release，不引用空间或坐标组件，不维护 ModelLoad 及双请求状态对象。
+LoadAsync 返回组件持有的 AssetLoadHandle，内部先完成模型实例替换，再执行调用方 RegisterCompleted 注册的回调；新实例默认隐藏，由调用方决定显示。
+新模型实例化成功后才销毁上一次模型并释放资源；再次加载会取消尚未完成的旧请求，失败保留旧模型。调用方不能释放被已加载模型使用的句柄。
+每个非 Space 实体只装配一个 ModelCmpt，由该组件维护唯一当前模型及句柄；Loading 不维护额外模型或请求集合。
+BasicInfo 只计算并提供当前 PrefabPath，不发起模型加载；Loading 等上层流程读取该路径后直接调用 ModelCmpt.LoadAsync。
+LoadingInstance.Entities.cs 通过 ModelCmpt.LoadHandle 判断当前加载是否完成，订阅 AOI 新增成员并汇总就绪；Loading 不查角色配置表，也不持有模型资源所有权。
+坐标同步由 ClientAvatarTransformComponent 在初始化、本地 setter 和完整属性包应用后更新实体 Root；不依赖模型加载，也不由场景系统逐帧扫描。
+模型组件 PreUnInitialize 使回调失效并释放模型及句柄；纯客户端组件不增加实体生命周期阶段。
 
-DemoGameInstance 依次注册 CameraGameSystem、SpaceSceneGameSystem；前者先订阅 SpaceEntered，在旧模型清理前解除镜头目标。
-后者的 SpaceLoadingSubSystem 订阅 SpaceEntered，立即中断旧资源加载，保存最新 pending 并持续限制输入，
+DemoGameInstance 依次注册 PlayerInputGameSystem、CameraGameSystem、SpaceSceneGameSystem；镜头系统先订阅 SpaceEntered，在旧模型清理前解除镜头目标。
+空间系统的 SpaceLoadingSubSystem 订阅 SpaceEntered，立即中断旧资源加载，保存最新 pending 并持续限制输入，
 在子系统 Update 中为最新完整逻辑入场创建业务 LoadingInstance，推进 DAG 并更新 UI 进度。被跳过的空间交给最新实例统一清理。
 切图子系统管理 Loading UI、输入 source、ActiveLoading 和 LoadedSpaceEntity；系统不回写 CurrentSpaceEntity。
 LoadedSpaceEntity 仅记录本系统已呈现的空间，不可作为游戏逻辑的当前空间来源。
@@ -213,24 +218,44 @@ flowchart TD
 ```
 
 旧成员及旧空间依次通过既有 UnInitializeEntity 完成六阶段清理，不额外细分实体生命周期。
-本人属于新旧成员快照，但只清理旧表现，始终保留同一逻辑 Avatar 实例。
+本人属于新旧成员快照，始终保留同一逻辑 Avatar 实例；切图先隐藏旧模型，新模型成功实例化后才由模型组件替换并释放旧模型。
 本阶段只处理成功或中断，不定义失败状态、自动重试和回滚；资源缺失或不变量错误仍作为异常报告。
-资源完成回调执行前检查实例仍为当前加载；Interrupt 停止 DAG，并通过节点 OnInterrupt 完成旧逻辑实体销毁和预加载资源释放。
+资源完成回调执行前检查实例仍为当前加载；Interrupt 停止 DAG 并使旧回调失效，通过节点 OnInterrupt 完成旧逻辑实体销毁。
+模型及其请求在实体生命周期中统一清理；Loading 停止调度和空间事件订阅，不重复释放组件持有的句柄。
 PreviousSpaces 仍保留全部旧空间，覆盖尚未启动就被合并的 pending；对已经清理的实体重复清理无效。退出会话统一清理本人持有的空间。
 底层无法取消的 IO 自然结束，不再操作实体、视图或输入许可。
-有效性条件包括系统身份、本人身份、最新逻辑空间引用、入场代次以及逻辑入场是否完整。
+有效性条件包括系统身份、本人身份、最新逻辑空间引用以及逻辑入场是否完整。
 SpaceStaticSceneStreamingSubSystem 为目标空间创建 StaticScene 节点，挂在 Space.Root 下，准备期间保持不激活。
 静态场景子模块只保存场景对象及资源句柄；各实体 ModelCmpt 保存自己的模型及句柄，模型在 Entity.Root/Model 下。
-本人跨空间复用时，组件可以同时保留当前模型和新目标的预加载请求；旧 DAG 按空间引用释放旧模型，不影响新请求。
-场景和初始成员在 OnPrepare 同时请求资源；场景执行完毕后才为成员实例化模型，期间 AOI 新成员也提前请求资源并加入就绪检查。
-移出的成员取消加载并清理表现。
+本人跨空间复用时，组件在新加载完成前保留旧模型；下一次加载由组件接管未完成请求，旧 DAG 不取消请求或按空间释放模型。
+场景和初始成员在 OnPrepare 同时请求资源；成员资源完成后组件生成隐藏实例，正式成员阶段仍依赖场景就绪，期间 AOI 新成员也请求资源并加入就绪检查。
+移出的成员通过实体生命周期取消加载并清理模型。
 模型加载完成先保持隐藏，最终节点检查当前目标和全部成员就绪后呈现；Show/Close 回调返回后再次检查，才允许交还控制权。
 完成后的静态场景由流式子系统持有，成员模型由各自组件持有，下一次 DAG 或实体生命周期负责释放。
 Avatar 模型跟随逻辑 Transform，Npc 暂无坐标属性。
-Demo Avatar 按 BasicInfo.CharacterID 查询 CharacterData.PrefabPath，Npc 暂时使用 Merchant 的配置，其他无模型约定的实体保留 Root。
+Demo Avatar 的 ClientAvatarBasicInfoComponent 按 CharacterID 查询并提供 CharacterData.PrefabPath。
+Demo Npc 装配不参与属性树的 ClientNpcBasicInfoComponent，当前提供 Merchant 配置的路径；两者只提供 PrefabPath，由 Loading 发起模型加载。
 
 Demo 本人类型装配与普通 Avatar 相同的 BasicInfo 逻辑组件，并继承基础实体自动装配的模型组件。
-BasicInfo 仅包含广播的 Name、CharacterID，暂按初始化后固定处理；新角色默认 Warrior，名字缺省时使用 Player- 加 Guid 前六位。
+本人另外装配纯客户端 ClientPlayerAvatarMovementComponent，通过 PlayerInputGameSystem → UIManager → 引擎 Input 获取输入。
+CameraGameSystem.Update 先通过 PlayerInputGameSystem 读取鼠标和滚轮，处理镜头控制角、缩放及鼠标捕获。
+DemoGameInstance 在全部系统更新后推进本人 Movement：读取已更新的镜头控制 Yaw，定义 WASD 的水平前后左右，只处理位移和角色朝向。
+MouseSensitivity / ZoomSensitivity 归 CameraGameSystem 持有；镜头系统在输入禁用、本人或镜头未就绪、切图及清理时释放鼠标捕获。
+角色始终朝向实际移动方向，停止时保留最后朝向；不读取上一帧输出相机方向，避免阻尼输出反向参与本帧移动形成延迟反馈。
+镜头俯仰不影响水平移动，斜向不加速；保持高度、不处理碰撞、不发送移动 RPC。
+按住鼠标右键通过相对位移调用 CameraGameSystem.RotatePlayerCamera，左右调整轨道 Yaw，上下调整 Pitch；俯仰限制为 -20°～80°。
+滚轮通过 PlayerInputGameSystem / UIManager 查询，向前拉近、向后拉远，无需按住右键；ZoomPlayerCamera 将距离限制在 2～15，初始距离为 10。
+鼠标与滚轮输入均不乘 deltaTime；本帧镜头输入先于移动计算，俯仰和缩放不影响水平移动方向、速度和高度。
+CameraRig 使用 CinemachineOrbitalFollow 的球形轨道，直接设置水平／垂直轴和半径，关闭自动回中，不接入 Cinemachine 的设备输入控制器。
+主动绕转由轨道组件提供 RotationDampingBypass 补偿，目标移动仍保留阻尼；不通过逐帧改写 CinemachineFollow.FollowOffset 模拟轨道。
+本人镜头另外将 RotationDamping 设为 0，观察目标即时回到构图位置；只保留位置跟随阻尼，避免观察层再次产生屏幕滞后。
+镜头使用世界偏移，不跟随角色朝向旋转，避免侧移或后退时角色转身改变下一帧的移动基准；每次入场以恢复后的角色朝向初始化镜头 Yaw。
+使用相对鼠标位移避免屏幕指针与旋转镜头相互驱动；鼠标静止时不继续旋转镜头。
+右键旋转镜头期间由 UIManager 锁定并隐藏指针，松开右键、按 Escape、禁用输入、失焦、切图及退出时恢复指针；恢复后需重新按下右键。
+MovementCmpt 不参与属性树，不修改服务器映射的 Position / Rotation；保留独立的本地姿态，在 SpaceEntered 通知中从恢复后的 Root 重新开始。
+Movement 不检查入场序号或场景加载状态，移动由 PlayerInputGameSystem 的输入许可控制。
+输入许可关闭或窗口失焦时停止控制；切图完成且模型就绪后才恢复移动。按键回调可通过 RegisterKeyCallback 注册并用返回的 IDisposable 注销。
+Avatar BasicInfo 的同步属性仅包含广播的 Name、CharacterID，暂按初始化后固定处理；新角色默认 Warrior，名字缺省时使用 Player- 加 Guid 前六位。
 MainPanel 显示或更换本人对象时读取名字，并按 CharacterData.IconPath 异步加载左上角头像；普通属性同步和 RPC 不重新加载头像。
 SpaceSceneGameSystem 按 SpaceNo 读取 SpaceData.ScenePrefabPath，异步加载指定的地图 Prefab，并使用 DemoLoadingView。
 当前 1001 MainCity 使用 Scene1001_01/Scene1001_01.prefab，1002 Arena 使用 Scene1002_01/Scene1002_01.prefab；不再存在 SpaceNo 1 / 2 的硬编码映射。

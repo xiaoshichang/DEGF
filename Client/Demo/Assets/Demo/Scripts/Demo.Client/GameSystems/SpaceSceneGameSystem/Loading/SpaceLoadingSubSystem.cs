@@ -31,8 +31,7 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
 
         private void _OnSpaceEntered(ClientSpaceTransition transition)
         {
-            if (_stopping || !ReferenceEquals(GameInstance.PlayerAvatar, transition.PlayerAvatar)
-                || transition.Sequence != transition.PlayerAvatar.SpaceEntrySequence)
+            if (_stopping || !ReferenceEquals(GameInstance.PlayerAvatar, transition.PlayerAvatar))
             {
                 return;
             }
@@ -40,12 +39,12 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
             ActiveLoading?.Interrupt();
             if (_stopping || !ReferenceEquals(_pending, transition)
                 || !ReferenceEquals(GameInstance.PlayerAvatar, transition.PlayerAvatar)
-                || !ReferenceEquals(GameInstance.CurrentSpaceEntity, transition.NewSpace.Space)
-                || transition.Sequence != transition.PlayerAvatar.SpaceEntrySequence)
+                || !ReferenceEquals(GameInstance.CurrentSpaceEntity, transition.NewSpace.Space))
             {
                 return;
             }
             LoadedSpaceEntity = null;
+            transition.PlayerAvatar.ModelCmpt?.Root?.SetActive(false);
             UIManager.Instance.SetPlayerInputEnabled((uint)PlayerInputSource.SpaceLoading, false);
         }
 
@@ -65,8 +64,7 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
                 previous?.Dispose();
                 if (_stopping || _pending != null || GameInstance == null
                     || !ReferenceEquals(GameInstance.PlayerAvatar, pending.PlayerAvatar)
-                    || !ReferenceEquals(GameInstance.CurrentSpaceEntity, pending.NewSpace.Space)
-                    || pending.Sequence != pending.PlayerAvatar.SpaceEntrySequence)
+                    || !ReferenceEquals(GameInstance.CurrentSpaceEntity, pending.NewSpace.Space))
                 {
                     return;
                 }
@@ -89,7 +87,6 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
                 && ReferenceEquals(GameInstance.PlayerAvatar, transition.PlayerAvatar)
                 && ReferenceEquals(GameInstance.CurrentSpaceEntity, transition.NewSpace.Space)
                 && transition.NewSpace.Space.IsInitialized && transition.PlayerAvatar.IsSpaceEntryComplete
-                && transition.PlayerAvatar.SpaceEntrySequence == transition.Sequence
                 && ReferenceEquals(transition.PlayerAvatar.SpaceCmpt.Space, transition.NewSpace.Space);
         }
 
@@ -153,23 +150,10 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
         private void _Clear()
         {
             var owner = Owner;
-            var pending = _pending;
             _pending = null;
             var active = ActiveLoading;
             ActiveLoading = null;
             active?.Dispose();
-            if (active != null)
-            {
-                LoadingInstance.ReleaseModels(active.Transition.NewSpace);
-            }
-            if (pending != null)
-            {
-                foreach (var snapshot in pending.PreviousSpaces)
-                {
-                    LoadingInstance.ReleaseModels(snapshot);
-                }
-                LoadingInstance.ReleaseModels(pending.NewSpace);
-            }
             LoadedSpaceEntity = null;
             owner?.ClearSpaceScenes();
             var view = _loadingView;

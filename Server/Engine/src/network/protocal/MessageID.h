@@ -18,6 +18,9 @@ namespace de::server::engine::network
 			LoginReq = 0x00010004u,
 			LoginRsp = 0x00010005u,
 			RpcNtf = 0x00010006u,
+			AvatarMovementReportNtf = 0x00010007u,
+			AvatarMovementNtf = 0x00010008u,
+			AvatarMovementCorrectionNtf = 0x00010009u,
 		};
 
 		enum class SS : std::uint32_t
@@ -38,6 +41,7 @@ namespace de::server::engine::network
 			StubDistributeGateAck = 0x0002000Eu,
 			SystemCommandNtf = 0x0002000Fu,
 			GameNetworkReadyNtf = 0x00020010u,
+			AvatarMovementNtf = 0x00020011u,
 		};
 
 		constexpr bool IsCS(std::uint32_t messageId)

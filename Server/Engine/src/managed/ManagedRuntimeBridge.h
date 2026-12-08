@@ -57,9 +57,22 @@ namespace de::server::engine::managed
 		const std::uint8_t* payload,
 		std::int32_t payloadSizeBytes
 	);
+	using NativeSendAvatarMovementToServerFn = std::int32_t (DE_MANAGED_CALLTYPE*)(
+		void* context,
+		const char* targetServerId,
+		const std::uint8_t* payload,
+		std::int32_t payloadSizeBytes
+	);
 	using NativeSendAvatarRpcToClientFn = std::int32_t (DE_MANAGED_CALLTYPE*)(
 		void* context,
 		std::uint64_t clientSessionId,
+		const std::uint8_t* payload,
+		std::int32_t payloadSizeBytes
+	);
+	using NativeSendAvatarMovementToClientFn = std::int32_t (DE_MANAGED_CALLTYPE*)(
+		void* context,
+		std::uint64_t clientSessionId,
+		std::uint32_t messageId,
 		const std::uint8_t* payload,
 		std::int32_t payloadSizeBytes
 	);
@@ -114,6 +127,8 @@ namespace de::server::engine::managed
 		NativePostToIoContextFn PostToIoContext = nullptr;
 		NativeCompleteGateAuthValidationFn CompleteGateAuthValidation = nullptr;
 		NativeSendSystemCommandToServerFn SendSystemCommandToServer = nullptr;
+		NativeSendAvatarMovementToServerFn SendAvatarMovementToServer = nullptr;
+		NativeSendAvatarMovementToClientFn SendAvatarMovementToClient = nullptr;
 	};
 
 	struct ManagedRuntimeInitInfo
@@ -163,10 +178,20 @@ namespace de::server::engine::managed
 		const void* payload,
 		std::int32_t payloadSizeBytes
 	);
+	using ManagedHandleClientAvatarMovementFn = int (DE_MANAGED_CALLTYPE*)(
+		std::uint64_t clientSessionId,
+		const void* payload,
+		std::int32_t payloadSizeBytes
+	);
 	using ManagedHandleClientDisconnectFn = int (DE_MANAGED_CALLTYPE*)(
 		std::uint64_t clientSessionId
 	);
 	using ManagedHandleServerAvatarRpcFn = int (DE_MANAGED_CALLTYPE*)(
+		const char* sourceServerId,
+		const void* payload,
+		std::int32_t payloadSizeBytes
+	);
+	using ManagedHandleServerAvatarMovementFn = int (DE_MANAGED_CALLTYPE*)(
 		const char* sourceServerId,
 		const void* payload,
 		std::int32_t payloadSizeBytes

@@ -74,7 +74,7 @@ namespace DE.Share.EntityPropertySG
                 Line(builder, indent + 1, "case " + IdLiteral(field.PropertyName) + ":");
                 Line(builder, indent + 1, "{");
                 byte mask = GetProfileMask(field.Flags);
-                if (mask != 0)
+                if (mask != 0 && (field.Flags & 32) == 0)
                 {
                     Line(builder, indent + 2, "if (!(" + ProfilePredicate(mask, module) + "))");
                     ReturnFalse(builder, indent + 2);
@@ -172,7 +172,7 @@ namespace DE.Share.EntityPropertySG
             Line(builder, indent + 1, "if (wireTag != " + field.Codec.CodeLiteral + " || !(" + ProfilePredicate(mask, module, "context.Profile") + "))");
             ReturnFalse(builder, indent + 1);
             bool identity = IsIdentityField(type, field);
-            if (identity)
+            if (identity || (field.Flags & 32) != 0)
             {
                 Line(builder, indent + 1, "if (context.Mode == " + module + ".EntitySerializationMode.Patch)");
                 ReturnFalse(builder, indent + 1);

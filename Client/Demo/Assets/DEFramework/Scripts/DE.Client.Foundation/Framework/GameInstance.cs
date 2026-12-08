@@ -60,6 +60,7 @@ namespace Assets.Scripts.DE.Client.Framework
         public virtual void Update()
         {
             _UpdateGameSystems();
+            _UpdateAvatarMovement();
         }
 
         public virtual void UnInit()

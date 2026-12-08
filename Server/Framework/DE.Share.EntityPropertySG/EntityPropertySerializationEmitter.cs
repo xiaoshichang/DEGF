@@ -145,7 +145,7 @@ namespace DE.Share.EntityPropertySG
             string ownerArgument = component ? ", this" : string.Empty;
             string trackingCondition = component
                 ? "OwnerEntity != null && OwnerEntity.IsPropertyChangeTrackingEnabled" : "IsPropertyChangeTrackingEnabled";
-            byte mask = GetProfileMask(field.Flags);
+            byte mask = (field.Flags & 32) != 0 ? (byte)0 : GetProfileMask(field.Flags);
             AppendUnchangedReturn(builder, field, indent);
             AppendSetterWriteValidation(builder, server, identity, target, id, ownerArgument, indent);
             Line(builder, indent, "OnBefore" + field.PropertyName + "Change(value);");

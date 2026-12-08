@@ -48,8 +48,10 @@ namespace de::server::engine
 			const std::vector<std::byte>& avatarData
 		);
 		bool HandleClientAvatarRpc(std::uint64_t clientSessionId, const std::vector<std::byte>& payload);
+		bool HandleClientAvatarMovement(std::uint64_t clientSessionId, const std::vector<std::byte>& payload);
 		bool HandleClientDisconnect(std::uint64_t clientSessionId);
 		bool HandleServerAvatarRpc(const std::string& sourceServerId, const std::vector<std::byte>& payload);
+		bool HandleServerAvatarMovement(const std::string& sourceServerId, const std::vector<std::byte>& payload);
 		bool HandleServerRpc(const std::string& sourceServerId, const std::vector<std::byte>& payload);
 		bool HandleSystemCommand(const std::string& sourceServerId, const std::vector<std::byte>& payload);
 		bool BeginGmTotalEntityCountCommand(std::uint64_t requestId, const std::vector<std::string>& gameServerIds);
@@ -63,7 +65,9 @@ namespace de::server::engine
 		void SetAvatarLoginRspSender(std::function<bool(std::uint64_t, const network::LoginRspMessage&)> sender);
 		void SetActiveDisconnectClientSender(std::function<bool(std::uint64_t)> sender);
 		void SetAvatarRpcToServerSender(std::function<bool(const std::string&, const std::vector<std::byte>&)> sender);
+		void SetAvatarMovementToServerSender(std::function<bool(const std::string&, const std::vector<std::byte>&)> sender);
 		void SetAvatarRpcToClientSender(std::function<bool(std::uint64_t, const std::vector<std::byte>&)> sender);
+		void SetAvatarMovementToClientSender(std::function<bool(std::uint64_t, std::uint32_t, const std::vector<std::byte>&)> sender);
 		void SetServerRpcToServerSender(std::function<bool(const std::string&, const std::vector<std::byte>&)> sender);
 		void SetSystemCommandToServerSender(std::function<bool(const std::string&, const std::vector<std::byte>&)> sender);
 
@@ -106,9 +110,22 @@ namespace de::server::engine
 			const std::uint8_t* payload,
 			std::int32_t payloadSizeBytes
 		);
+		static std::int32_t DE_MANAGED_CALLTYPE NativeSendAvatarMovementToServer(
+			void* context,
+			const char* targetServerId,
+			const std::uint8_t* payload,
+			std::int32_t payloadSizeBytes
+		);
 		static std::int32_t DE_MANAGED_CALLTYPE NativeSendAvatarRpcToClient(
 			void* context,
 			std::uint64_t clientSessionId,
+			const std::uint8_t* payload,
+			std::int32_t payloadSizeBytes
+		);
+		static std::int32_t DE_MANAGED_CALLTYPE NativeSendAvatarMovementToClient(
+			void* context,
+			std::uint64_t clientSessionId,
+			std::uint32_t messageId,
 			const std::uint8_t* payload,
 			std::int32_t payloadSizeBytes
 		);
@@ -175,8 +192,10 @@ namespace de::server::engine
 		managed::ManagedHandleCreateAvatarReqFn handleCreateAvatarReqFn_ = nullptr;
 		managed::ManagedHandleCreateAvatarRspFn handleCreateAvatarRspFn_ = nullptr;
 		managed::ManagedHandleClientAvatarRpcFn handleClientAvatarRpcFn_ = nullptr;
+		managed::ManagedHandleClientAvatarMovementFn handleClientAvatarMovementFn_ = nullptr;
 		managed::ManagedHandleClientDisconnectFn handleClientDisconnectFn_ = nullptr;
 		managed::ManagedHandleServerAvatarRpcFn handleServerAvatarRpcFn_ = nullptr;
+		managed::ManagedHandleServerAvatarMovementFn handleServerAvatarMovementFn_ = nullptr;
 		managed::ManagedHandleServerRpcFn handleServerRpcFn_ = nullptr;
 		managed::ManagedHandleSystemCommandFn handleSystemCommandFn_ = nullptr;
 		managed::ManagedBeginGmTotalEntityCountCommandFn beginGmTotalEntityCountCommandFn_ = nullptr;
@@ -191,7 +210,9 @@ namespace de::server::engine
 		std::function<bool(std::uint64_t, const network::LoginRspMessage&)> avatarLoginRspSender_;
 		std::function<bool(std::uint64_t)> activeDisconnectClientSender_;
 		std::function<bool(const std::string&, const std::vector<std::byte>&)> avatarRpcToServerSender_;
+		std::function<bool(const std::string&, const std::vector<std::byte>&)> avatarMovementToServerSender_;
 		std::function<bool(std::uint64_t, const std::vector<std::byte>&)> avatarRpcToClientSender_;
+		std::function<bool(std::uint64_t, std::uint32_t, const std::vector<std::byte>&)> avatarMovementToClientSender_;
 		std::function<bool(const std::string&, const std::vector<std::byte>&)> serverRpcToServerSender_;
 		std::function<bool(const std::string&, const std::vector<std::byte>&)> systemCommandToServerSender_;
 		std::uint64_t nextGateAuthRequestId_ = 1;

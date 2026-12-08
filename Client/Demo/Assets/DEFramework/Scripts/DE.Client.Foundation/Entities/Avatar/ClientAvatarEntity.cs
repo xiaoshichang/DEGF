@@ -27,11 +27,14 @@ namespace DE.Client.Entities
         [EntityComponent]
         public ClientAvatarTransformComponent TransformCmpt { get; private set; }
 
-        /// <summary>网络属性包完整应用后同步实体根节点姿态，模型组件只负责资源加载。</summary>
+        /// <summary>快照恢复时重建根节点姿态；普通属性 Patch 不再驱动连续移动表现。</summary>
         protected override void OnPropertiesApplied(EntityPropertyApplyContext context)
         {
             base.OnPropertiesApplied(context);
-            TransformCmpt?.SynchronizeTransform();
+            if (context.Mode == EntitySerializationMode.Snapshot)
+            {
+                TransformCmpt?.SynchronizeTransform();
+            }
         }
 
         public bool CallServer(string methodName, params object[] args)

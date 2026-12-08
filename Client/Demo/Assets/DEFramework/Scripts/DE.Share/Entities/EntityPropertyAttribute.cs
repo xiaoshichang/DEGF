@@ -11,6 +11,8 @@ namespace DE.Share.Entities
         ClientServer = 1 << 2,
         AllClients = 1 << 3,
         Persistent = 1 << 4,
+        /// <summary>保留快照、持久化与本地回调，禁止生成或接受常规属性 Patch。</summary>
+        SnapshotOnly = 1 << 5,
     }
 
     /// <summary>

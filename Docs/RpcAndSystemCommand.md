@@ -3,6 +3,66 @@
 RPC addresses entity methods. SystemCommand addresses framework operations dispatched by Game or Gate RuntimeState.
 They have separate message IDs, envelopes, native send APIs and managed receive entry points.
 
+## Avatar movement
+
+Continuous Avatar movement uses a third, dedicated channel. It does not call entity RPC dispatch or generate property patches.
+`Position` and `Rotation` keep their existing attribute names, callbacks, persistence flags and snapshot profiles.
+The additional `EntityPropertyFlag.SnapshotOnly` prevents dirty tracking, single-property Patch serialization and Patch application;
+Owner, Observer and Migration snapshots still include both values. The PropertySG analyzer DLL in Unity must match the generator.
+
+The protocol follows KBEngine 2.5.12's separation of pose updates from ordinary properties. CS payloads have no timestamp,
+sequence, velocity, method ID or client-provided identity. There is no ground flag until the client has a ground-aware motor.
+Positions are absolute in the entity's logical Space coordinate system (mapped to Root.localPosition), not camera coordinates.
+Rotation is encoded as pitch/yaw/roll radians, composed as Y * X * Z by shared Quaternion.CreateFromYawPitchRoll.
+Float fields are big-endian IEEE 754 and Guid fields use the existing Guid.ToByteArray representation.
+
+| Message | ID | Payload, excluding the existing frame header |
+| --- | --- | --- |
+| CS AvatarMovementReportNtf | 0x00010007 | SpaceId (16), XYZ (12), pitch/yaw/roll (12): 40 bytes |
+| CS AvatarMovementNtf | 0x00010008 | SpaceId (16), EntityId (16), XYZ (12), pitch/yaw/roll (12): 56 bytes |
+| CS AvatarMovementCorrectionNtf | 0x00010009 | Same 40-byte pose as Report; applies to the connection's own Avatar |
+| SS AvatarMovementNtf | 0x00020011 | Kind (1), authenticated Avatar/recipient Guid (16), ClientSessionId (8), CS payload |
+
+The internal Kind is Report=1, State=2 or Correction=3. Gate assigns the reporting Avatar and session from the connection.
+Game validates the OwnerGate and current Ready session before processing input. Output identifies the recipient session,
+and Gate validates its current associated Game before delivering the CS payload. NativeApiTable appends
+SendAvatarMovementToServer and SendAvatarMovementToClient, so Engine and Framework must be rebuilt together.
+These entry points are separate from the RPC and SystemCommand APIs.
+
+The local player moves immediately and checks for meaningful pose differences on the 100 ms reporting cadence.
+The presentation pose is compared with TransformCmpt's data pose: report only when position error exceeds 0.01 Space units
+or rotation error exceeds 1 degree. The two thresholds are client parameters, not synchronized entity properties.
+After a successful report send, the owner's data pose advances to that reported pose without moving Root or firing correction callbacks.
+This is a local reporting baseline, not a server acknowledgement; the next entry snapshot or authoritative correction overrides it.
+There is no independent last-reported-pose copy. Stationary poses and differences within the thresholds do not send reports.
+Client reports, server property synchronization and server pose broadcasts use the shared
+AvatarMovementProtocol.SynchronizationIntervalMilliseconds constant (100 ms).
+MoveSpeed and TurnSpeed are regular AllClients entity properties on TransformCmpt, included in Owner, Observer and Migration snapshots.
+Their defaults are 5 Space units/second and 720 degrees/second. Server setters reject negative and nonfinite values.
+These properties broadcast changes through ordinary property patches; they are not repeated in movement packets.
+Both local-player movement and remote-avatar chasing read the current synchronized values, without separate Demo speed settings.
+Game accepts finite poses for the current Space only. A server-clock distance budget enforces MoveSpeed,
+with at most 300 ms of accumulated movement allowance; sending more packets does not grant more distance.
+This checks three-dimensional distance, without server collision or navigation checks. Rejected movement sends a correction
+without changing the accepted pose. Server-authored pose changes also correct the owner through the dedicated channel.
+
+The Space's existing 100 ms scheduling tick broadcasts the latest changed pose to AOI observers, independently of AutoSyncProperty.
+Normal accepted movement is not echoed to its owner. Observers update logical pose immediately and chase the latest Root
+position with MoveTowards at MoveSpeed and rotation with RotateTowards at TurnSpeed, using deltaTime for each frame.
+New packets replace the target without restarting an interpolation timer or changing the chasing speed.
+If a remote presentation differs from the data pose by more than 5 Space units or 120 degrees, it immediately snaps the full pose
+instead of chasing. These client thresholds are checked both when receiving a target and on every remote update, including while idle.
+The local player also uses TurnSpeed to approach the requested movement-facing direction, continuing the turn after releasing movement input.
+Both position and rotation stop at their respective targets without overshooting or extrapolation.
+Snapshots establish poses immediately. A correction also resets the local player's saved movement pose and report baseline.
+Model components keep their existing resource-only responsibility.
+
+Movement is replaceable state: Gate discards both input and output while the recipient Avatar is migrating;
+Game discards input for Ghost or Teleporting entities. Movement never enters migration RPC FIFOs or Ghost forwarding routes.
+Enter Space snapshots establish the initial poses. MigrationOver only completes the migration role handoff;
+it does not refresh or resend movement. Normal reporting and broadcasts resume after migration. SpaceId rejects reports from the departed Space.
+No same-Space teleport generation, movement replay, retry, acknowledgement or rollback protocol is introduced.
+
 ## Client session takeover
 
 ServerRpcPayload v4 adds ClientSessionId (uint64) and DeliveryKind (uint16) to its 42-byte fixed header.
@@ -201,7 +261,7 @@ Arrays, List, Dictionary and other container EntityProperty values are rejected 
 
 ServerEntity.AutoSyncProperty controls dirty tracking and automatic synchronization, and defaults to false.
 ServerAvatarEntity overrides it to true; ServerSpaceEntity leaves it disabled. The dirty set, capacity limits and recipient selection
-live in ServerEntity.AutoSyncProperties.cs. ServerSpaceEntity.AutoSyncProperties.cs owns each Space's 50 ms member synchronization timer,
+live in ServerEntity.AutoSyncProperties.cs. ServerSpaceEntity.AutoSyncProperties.cs owns each Space's 100 ms member synchronization timer,
 started in PostInitialize and stopped in PreUnInitialize. GameRuntimeState has no global property synchronization timer.
 Generated component setters pass their component instance to OwnerEntity; the generated reference route supplies the component path hash.
 Entities with the flag disabled do not mark properties dirty. Clients have no dirty set or Patch encoder.
@@ -224,7 +284,7 @@ OnPropertiesApplied runs after commit with this packet's recognized state values
 Snapshots report an empty change list. Locally serialized client snapshots have sequence zero.
 RPCs and property synchronization do not guarantee mutual ordering; ordinary RPC sends do not flush pending properties.
 
-Each Space scans its current Avatar members every 50 ms, synchronizing only members with AutoSyncProperty enabled and eligible migration state.
+Each Space scans its current Avatar members every 100 ms, synchronizing only members with AutoSyncProperty enabled and eligible migration state.
 Avatar changes go to the Owner and actual AOI observers. Avatars outside a Space have no periodic synchronization.
 Space properties are delivered through snapshots, without dirty tracking or automatic Patch sends.
 Npc entities keep the flag disabled by default; global entities and Stubs are not scanned.

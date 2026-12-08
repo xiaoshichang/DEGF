@@ -3,6 +3,7 @@
 #include <boost/json.hpp>
 
 #include "core/Logger.h"
+#include "network/protocal/MessageID.h"
 
 #include <coreclr_delegates.h>
 #include <hostfxr.h>
@@ -47,8 +48,10 @@ namespace de::server::engine
 		constexpr const char_t* kHandleCreateAvatarReqMethodName = DE_HOST_CHAR_LITERAL("HandleCreateAvatarReqNative");
 		constexpr const char_t* kHandleCreateAvatarRspMethodName = DE_HOST_CHAR_LITERAL("HandleCreateAvatarRspNative");
 		constexpr const char_t* kHandleClientAvatarRpcMethodName = DE_HOST_CHAR_LITERAL("HandleClientAvatarRpcNative");
+		constexpr const char_t* kHandleClientAvatarMovementMethodName = DE_HOST_CHAR_LITERAL("HandleClientAvatarMovementNative");
 		constexpr const char_t* kHandleClientDisconnectMethodName = DE_HOST_CHAR_LITERAL("HandleClientDisconnectNative");
 		constexpr const char_t* kHandleServerAvatarRpcMethodName = DE_HOST_CHAR_LITERAL("HandleServerAvatarRpcNative");
+		constexpr const char_t* kHandleServerAvatarMovementMethodName = DE_HOST_CHAR_LITERAL("HandleServerAvatarMovementNative");
 		constexpr const char_t* kHandleServerRpcMethodName = DE_HOST_CHAR_LITERAL("HandleServerRpcNative");
 		constexpr const char_t* kHandleSystemCommandMethodName = DE_HOST_CHAR_LITERAL("HandleSystemCommandNative");
 		constexpr const char_t* kBeginGmTotalEntityCountCommandMethodName = DE_HOST_CHAR_LITERAL("BeginGmTotalEntityCountCommandNative");
@@ -480,6 +483,47 @@ namespace de::server::engine
 		}
 	}
 
+	std::int32_t DE_MANAGED_CALLTYPE ManagedRuntimeService::NativeSendAvatarMovementToServer(
+		void* context,
+		const char* targetServerId,
+		const std::uint8_t* payload,
+		std::int32_t payloadSizeBytes
+	)
+	{
+		auto* service = static_cast<ManagedRuntimeService*>(context);
+		if (service == nullptr || targetServerId == nullptr || payloadSizeBytes < 0 || !service->avatarMovementToServerSender_)
+		{
+			return 0;
+		}
+
+		try
+		{
+			std::vector<std::byte> bytes;
+			if (payloadSizeBytes > 0)
+			{
+				if (payload == nullptr)
+				{
+					return 0;
+				}
+
+				const auto* begin = reinterpret_cast<const std::byte*>(payload);
+				bytes.assign(begin, begin + payloadSizeBytes);
+			}
+
+			return service->avatarMovementToServerSender_(targetServerId, bytes) ? 1 : 0;
+		}
+		catch (const std::exception& exception)
+		{
+			Logger::Error("ManagedRuntimeService", "NativeSendAvatarMovementToServer failed: " + std::string(exception.what()));
+			return 0;
+		}
+		catch (...)
+		{
+			Logger::Error("ManagedRuntimeService", "NativeSendAvatarMovementToServer failed with unknown exception.");
+			return 0;
+		}
+	}
+
 	std::int32_t DE_MANAGED_CALLTYPE ManagedRuntimeService::NativeSendAvatarRpcToClient(
 		void* context,
 		std::uint64_t clientSessionId,
@@ -517,6 +561,50 @@ namespace de::server::engine
 		catch (...)
 		{
 			Logger::Error("ManagedRuntimeService", "NativeSendAvatarRpcToClient failed with unknown exception.");
+			return 0;
+		}
+	}
+
+	std::int32_t DE_MANAGED_CALLTYPE ManagedRuntimeService::NativeSendAvatarMovementToClient(
+		void* context,
+		std::uint64_t clientSessionId,
+		std::uint32_t messageId,
+		const std::uint8_t* payload,
+		std::int32_t payloadSizeBytes
+	)
+	{
+		auto* service = static_cast<ManagedRuntimeService*>(context);
+		if (service == nullptr || clientSessionId == 0 || payloadSizeBytes < 0 || !service->avatarMovementToClientSender_
+			|| (messageId != static_cast<std::uint32_t>(network::MessageID::CS::AvatarMovementNtf)
+				&& messageId != static_cast<std::uint32_t>(network::MessageID::CS::AvatarMovementCorrectionNtf)))
+		{
+			return 0;
+		}
+
+		try
+		{
+			std::vector<std::byte> bytes;
+			if (payloadSizeBytes > 0)
+			{
+				if (payload == nullptr)
+				{
+					return 0;
+				}
+
+				const auto* begin = reinterpret_cast<const std::byte*>(payload);
+				bytes.assign(begin, begin + payloadSizeBytes);
+			}
+
+			return service->avatarMovementToClientSender_(clientSessionId, messageId, bytes) ? 1 : 0;
+		}
+		catch (const std::exception& exception)
+		{
+			Logger::Error("ManagedRuntimeService", "NativeSendAvatarMovementToClient failed: " + std::string(exception.what()));
+			return 0;
+		}
+		catch (...)
+		{
+			Logger::Error("ManagedRuntimeService", "NativeSendAvatarMovementToClient failed with unknown exception.");
 			return 0;
 		}
 	}
@@ -815,7 +903,9 @@ namespace de::server::engine
 				&ManagedRuntimeService::NativeCancelTimer,
 				&ManagedRuntimeService::NativePostToIoContext,
 				&ManagedRuntimeService::NativeCompleteGateAuthValidation,
-				&ManagedRuntimeService::NativeSendSystemCommandToServer
+				&ManagedRuntimeService::NativeSendSystemCommandToServer,
+				&ManagedRuntimeService::NativeSendAvatarMovementToServer,
+				&ManagedRuntimeService::NativeSendAvatarMovementToClient
 			}
 		};
 
@@ -1066,6 +1156,27 @@ namespace de::server::engine
 		return true;
 	}
 
+	bool ManagedRuntimeService::HandleClientAvatarMovement(std::uint64_t clientSessionId, const std::vector<std::byte>& payload)
+	{
+		if (!running_ || handleClientAvatarMovementFn_ == nullptr)
+		{
+			return false;
+		}
+
+		const int result = handleClientAvatarMovementFn_(
+			clientSessionId,
+			payload.empty() ? nullptr : payload.data(),
+			static_cast<std::int32_t>(payload.size())
+		);
+		if (result != 0)
+		{
+			Logger::Warn("ManagedRuntimeService", "HandleClientAvatarMovementNative failed with code: " + std::to_string(result));
+			return false;
+		}
+
+		return true;
+	}
+
 	bool ManagedRuntimeService::HandleClientDisconnect(std::uint64_t clientSessionId)
 	{
 		if (!running_ || handleClientDisconnectFn_ == nullptr)
@@ -1098,6 +1209,27 @@ namespace de::server::engine
 		if (result != 0)
 		{
 			Logger::Warn("ManagedRuntimeService", "HandleServerAvatarRpcNative failed with code: " + std::to_string(result));
+			return false;
+		}
+
+		return true;
+	}
+
+	bool ManagedRuntimeService::HandleServerAvatarMovement(const std::string& sourceServerId, const std::vector<std::byte>& payload)
+	{
+		if (!running_ || handleServerAvatarMovementFn_ == nullptr)
+		{
+			return false;
+		}
+
+		const int result = handleServerAvatarMovementFn_(
+			sourceServerId.c_str(),
+			payload.empty() ? nullptr : payload.data(),
+			static_cast<std::int32_t>(payload.size())
+		);
+		if (result != 0)
+		{
+			Logger::Warn("ManagedRuntimeService", "HandleServerAvatarMovementNative failed with code: " + std::to_string(result));
 			return false;
 		}
 
@@ -1322,9 +1454,21 @@ namespace de::server::engine
 		avatarRpcToServerSender_ = std::move(sender);
 	}
 
+	void ManagedRuntimeService::SetAvatarMovementToServerSender(std::function<bool(const std::string&, const std::vector<std::byte>&)> sender)
+	{
+		avatarMovementToServerSender_ = std::move(sender);
+	}
+
 	void ManagedRuntimeService::SetAvatarRpcToClientSender(std::function<bool(std::uint64_t, const std::vector<std::byte>&)> sender)
 	{
 		avatarRpcToClientSender_ = std::move(sender);
+	}
+
+	void ManagedRuntimeService::SetAvatarMovementToClientSender(
+		std::function<bool(std::uint64_t, std::uint32_t, const std::vector<std::byte>&)> sender
+	)
+	{
+		avatarMovementToClientSender_ = std::move(sender);
 	}
 
 	void ManagedRuntimeService::SetServerRpcToServerSender(std::function<bool(const std::string&, const std::vector<std::byte>&)> sender)
@@ -1552,6 +1696,12 @@ namespace de::server::engine
 		bindMethod(kHandleClientAvatarRpcMethodName, &handleClientAvatarRpcPointer);
 		handleClientAvatarRpcFn_ = reinterpret_cast<managed::ManagedHandleClientAvatarRpcFn>(handleClientAvatarRpcPointer);
 
+		void* handleClientAvatarMovementPointer = nullptr;
+		bindMethod(kHandleClientAvatarMovementMethodName, &handleClientAvatarMovementPointer);
+		handleClientAvatarMovementFn_ = reinterpret_cast<managed::ManagedHandleClientAvatarMovementFn>(
+			handleClientAvatarMovementPointer
+		);
+
 		void* handleClientDisconnectPointer = nullptr;
 		bindMethod(kHandleClientDisconnectMethodName, &handleClientDisconnectPointer);
 		handleClientDisconnectFn_ = reinterpret_cast<managed::ManagedHandleClientDisconnectFn>(handleClientDisconnectPointer);
@@ -1559,6 +1709,12 @@ namespace de::server::engine
 		void* handleServerAvatarRpcPointer = nullptr;
 		bindMethod(kHandleServerAvatarRpcMethodName, &handleServerAvatarRpcPointer);
 		handleServerAvatarRpcFn_ = reinterpret_cast<managed::ManagedHandleServerAvatarRpcFn>(handleServerAvatarRpcPointer);
+
+		void* handleServerAvatarMovementPointer = nullptr;
+		bindMethod(kHandleServerAvatarMovementMethodName, &handleServerAvatarMovementPointer);
+		handleServerAvatarMovementFn_ = reinterpret_cast<managed::ManagedHandleServerAvatarMovementFn>(
+			handleServerAvatarMovementPointer
+		);
 
 		void* handleServerRpcPointer = nullptr;
 		bindMethod(kHandleServerRpcMethodName, &handleServerRpcPointer);
@@ -1610,8 +1766,10 @@ namespace de::server::engine
 			|| handleCreateAvatarReqFn_ == nullptr
 			|| handleCreateAvatarRspFn_ == nullptr
 			|| handleClientAvatarRpcFn_ == nullptr
+			|| handleClientAvatarMovementFn_ == nullptr
 			|| handleClientDisconnectFn_ == nullptr
 			|| handleServerAvatarRpcFn_ == nullptr
+			|| handleServerAvatarMovementFn_ == nullptr
 			|| handleServerRpcFn_ == nullptr
 			|| handleSystemCommandFn_ == nullptr
 			|| beginGmTotalEntityCountCommandFn_ == nullptr
@@ -1645,8 +1803,10 @@ namespace de::server::engine
 		handleCreateAvatarReqFn_ = nullptr;
 		handleCreateAvatarRspFn_ = nullptr;
 		handleClientAvatarRpcFn_ = nullptr;
+		handleClientAvatarMovementFn_ = nullptr;
 		handleClientDisconnectFn_ = nullptr;
 		handleServerAvatarRpcFn_ = nullptr;
+		handleServerAvatarMovementFn_ = nullptr;
 		handleServerRpcFn_ = nullptr;
 		handleSystemCommandFn_ = nullptr;
 		beginGmTotalEntityCountCommandFn_ = nullptr;
@@ -1661,7 +1821,9 @@ namespace de::server::engine
 		avatarLoginRspSender_ = {};
 		activeDisconnectClientSender_ = {};
 		avatarRpcToServerSender_ = {};
+		avatarMovementToServerSender_ = {};
 		avatarRpcToClientSender_ = {};
+		avatarMovementToClientSender_ = {};
 		serverRpcToServerSender_ = {};
 		systemCommandToServerSender_ = {};
 		gateAuthValidationCallbacks_.clear();

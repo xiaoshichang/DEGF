@@ -103,6 +103,16 @@ namespace de::server::engine
 					);
 				}
 			);
+			managedRuntimeService->SetAvatarMovementToServerSender(
+				[this](const std::string& targetServerId, const std::vector<std::byte>& payload)
+				{
+					return GetInnerNetwork().Send(
+						targetServerId,
+						static_cast<std::uint32_t>(network::MessageID::SS::AvatarMovementNtf),
+						payload
+					);
+				}
+			);
 			managedRuntimeService->SetServerRpcToServerSender(
 				[this](const std::string& targetServerId, const std::vector<std::byte>& payload)
 				{
@@ -139,6 +149,22 @@ namespace de::server::engine
 					);
 				}
 			);
+			managedRuntimeService->SetAvatarMovementToClientSender(
+				[this](std::uint64_t clientSessionId, std::uint32_t messageId, const std::vector<std::byte>& payload)
+				{
+					if (clientNetwork_ == nullptr)
+					{
+						Logger::Warn("GateServer", "Cannot send avatar movement because client network is not available.");
+						return false;
+					}
+
+					return clientNetwork_->Send(
+						static_cast<network::ClientNetworkSession::SessionId>(clientSessionId),
+						messageId,
+						payload
+					);
+				}
+			);
 		}
 
 		InitHttp();
@@ -164,7 +190,9 @@ namespace de::server::engine
 			managedRuntimeService->SetAvatarLoginRspSender({});
 			managedRuntimeService->SetActiveDisconnectClientSender({});
 			managedRuntimeService->SetAvatarRpcToServerSender({});
+			managedRuntimeService->SetAvatarMovementToServerSender({});
 			managedRuntimeService->SetAvatarRpcToClientSender({});
+			managedRuntimeService->SetAvatarMovementToClientSender({});
 			managedRuntimeService->SetServerRpcToServerSender({});
 			managedRuntimeService->SetSystemCommandToServerSender({});
 		}
@@ -234,6 +262,14 @@ namespace de::server::engine
 				managedRuntimeService == nullptr || !managedRuntimeService->HandleServerAvatarRpc(serverId, data))
 			{
 				Logger::Warn("GateServer", "Failed to handle AvatarRpcNtf in managed runtime.");
+			}
+			return;
+
+		case network::MessageID::SS::AvatarMovementNtf:
+			if (auto* managedRuntimeService = GetManagedRuntimeService();
+				managedRuntimeService == nullptr || !managedRuntimeService->HandleServerAvatarMovement(serverId, data))
+			{
+				Logger::Warn("GateServer", "Failed to handle AvatarMovementNtf in managed runtime.");
 			}
 			return;
 
@@ -385,13 +421,6 @@ namespace de::server::engine
 
 	void GateServer::OnClientReceive(network::ClientNetworkSession::SessionId sessionId, std::uint32_t messageId, const std::vector<std::byte>& data)
 	{
-		Logger::Info(
-			"GateServer",
-			"Client session received message, sessionId=" + std::to_string(sessionId)
-			+ ", messageId=" + std::to_string(messageId)
-			+ ", payload=" + std::to_string(data.size())
-		);
-
 		if (messageId == static_cast<std::uint32_t>(network::MessageID::CS::HeartBeatNtf))
 		{
 			if (!data.empty())
@@ -410,6 +439,17 @@ namespace de::server::engine
 			if (managedRuntimeService == nullptr || !managedRuntimeService->HandleClientAvatarRpc(sessionId, data))
 			{
 				Logger::Warn("GateServer", "Failed to handle client avatar RPC in managed runtime.");
+			}
+
+			return;
+		}
+
+		if (messageId == static_cast<std::uint32_t>(network::MessageID::CS::AvatarMovementReportNtf))
+		{
+			auto* managedRuntimeService = GetManagedRuntimeService();
+			if (managedRuntimeService == nullptr || !managedRuntimeService->HandleClientAvatarMovement(sessionId, data))
+			{
+				Logger::Warn("GateServer", "Failed to handle client avatar movement in managed runtime.");
 			}
 
 			return;

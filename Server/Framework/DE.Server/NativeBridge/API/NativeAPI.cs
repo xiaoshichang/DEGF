@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using Assets.Scripts.DE.Share;
 
 namespace DE.Server.NativeBridge
 {
@@ -24,6 +25,8 @@ namespace DE.Server.NativeBridge
         public IntPtr PostToIoContext;
         public IntPtr CompleteGateAuthValidation;
         public IntPtr SendSystemCommandToServer;
+        public IntPtr SendAvatarMovementToServer;
+        public IntPtr SendAvatarMovementToClient;
     }
 
 
@@ -78,9 +81,26 @@ namespace DE.Server.NativeBridge
         );
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int NativeSendAvatarMovementToServerDelegate(
+            IntPtr context,
+            IntPtr targetServerId,
+            IntPtr payload,
+            int payloadSizeBytes
+        );
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate int NativeSendAvatarRpcToClientDelegate(
             IntPtr context,
             ulong clientSessionId,
+            IntPtr payload,
+            int payloadSizeBytes
+        );
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int NativeSendAvatarMovementToClientDelegate(
+            IntPtr context,
+            ulong clientSessionId,
+            uint messageId,
             IntPtr payload,
             int payloadSizeBytes
         );
@@ -134,7 +154,9 @@ namespace DE.Server.NativeBridge
         private static NativeSendAvatarLoginRspDelegate s_sendAvatarLoginRsp;
         private static NativeActiveDisconnectClientDelegate s_activeDisconnectClient;
         private static NativeSendAvatarRpcToServerDelegate s_sendAvatarRpcToServer;
+        private static NativeSendAvatarMovementToServerDelegate s_sendAvatarMovementToServer;
         private static NativeSendAvatarRpcToClientDelegate s_sendAvatarRpcToClient;
+        private static NativeSendAvatarMovementToClientDelegate s_sendAvatarMovementToClient;
         private static NativeSendServerRpcToServerDelegate s_sendServerRpcToServer;
         private static NativeSendSystemCommandToServerDelegate s_sendSystemCommandToServer;
         private static NativeAddTimerDelegate s_addTimer;
@@ -232,6 +254,17 @@ namespace DE.Server.NativeBridge
                 );
             }
 
+            if (nativeApi.SendAvatarMovementToServer == IntPtr.Zero)
+            {
+                s_sendAvatarMovementToServer = null;
+            }
+            else
+            {
+                s_sendAvatarMovementToServer = Marshal.GetDelegateForFunctionPointer<NativeSendAvatarMovementToServerDelegate>(
+                    nativeApi.SendAvatarMovementToServer
+                );
+            }
+
             if (nativeApi.SendAvatarRpcToClient == IntPtr.Zero)
             {
                 s_sendAvatarRpcToClient = null;
@@ -240,6 +273,17 @@ namespace DE.Server.NativeBridge
             {
                 s_sendAvatarRpcToClient = Marshal.GetDelegateForFunctionPointer<NativeSendAvatarRpcToClientDelegate>(
                     nativeApi.SendAvatarRpcToClient
+                );
+            }
+
+            if (nativeApi.SendAvatarMovementToClient == IntPtr.Zero)
+            {
+                s_sendAvatarMovementToClient = null;
+            }
+            else
+            {
+                s_sendAvatarMovementToClient = Marshal.GetDelegateForFunctionPointer<NativeSendAvatarMovementToClientDelegate>(
+                    nativeApi.SendAvatarMovementToClient
                 );
             }
 
@@ -298,7 +342,9 @@ namespace DE.Server.NativeBridge
             s_sendAvatarLoginRsp = null;
             s_activeDisconnectClient = null;
             s_sendAvatarRpcToServer = null;
+            s_sendAvatarMovementToServer = null;
             s_sendAvatarRpcToClient = null;
+            s_sendAvatarMovementToClient = null;
             s_sendServerRpcToServer = null;
             s_sendSystemCommandToServer = null;
             s_addTimer = null;
@@ -449,6 +495,33 @@ namespace DE.Server.NativeBridge
             }
         }
 
+        public static bool SendAvatarMovementToServer(string targetServerId, byte[] payload)
+        {
+            if (s_sendAvatarMovementToServer == null || string.IsNullOrWhiteSpace(targetServerId))
+            {
+                return false;
+            }
+
+            IntPtr targetServerIdPtr = IntPtr.Zero;
+            IntPtr payloadPtr = IntPtr.Zero;
+            try
+            {
+                targetServerIdPtr = Marshal.StringToCoTaskMemUTF8(targetServerId);
+                payloadPtr = CopyPayloadToNative(payload);
+                return s_sendAvatarMovementToServer(
+                    s_context,
+                    targetServerIdPtr,
+                    payloadPtr,
+                    payload == null ? 0 : payload.Length
+                ) != 0;
+            }
+            finally
+            {
+                FreeNative(targetServerIdPtr);
+                FreeNative(payloadPtr);
+            }
+        }
+
         public static bool SendAvatarRpcToClient(ulong clientSessionId, byte[] payload)
         {
             if (s_sendAvatarRpcToClient == null)
@@ -463,6 +536,33 @@ namespace DE.Server.NativeBridge
                 return s_sendAvatarRpcToClient(
                     s_context,
                     clientSessionId,
+                    payloadPtr,
+                    payload == null ? 0 : payload.Length
+                ) != 0;
+            }
+            finally
+            {
+                FreeNative(payloadPtr);
+            }
+        }
+
+        public static bool SendAvatarMovementToClient(ulong clientSessionId, uint messageId, byte[] payload)
+        {
+            if (s_sendAvatarMovementToClient == null || clientSessionId == 0
+                || (messageId != (uint)MessageDef.MessageID.CS.AvatarMovementNtf
+                    && messageId != (uint)MessageDef.MessageID.CS.AvatarMovementCorrectionNtf))
+            {
+                return false;
+            }
+
+            IntPtr payloadPtr = IntPtr.Zero;
+            try
+            {
+                payloadPtr = CopyPayloadToNative(payload);
+                return s_sendAvatarMovementToClient(
+                    s_context,
+                    clientSessionId,
+                    messageId,
                     payloadPtr,
                     payload == null ? 0 : payload.Length
                 ) != 0;

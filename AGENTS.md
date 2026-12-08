@@ -87,7 +87,7 @@ GM 等全部 Game 网络就绪、全部 Gate 确认分配表后，发送 `AllNod
   暂不支持数组、List、Dictionary 等容器 EntityProperty；不支持的字段类型在编译期报错。
   服务器以 `AutoSyncProperty` 控制是否记录脏属性并自动同步，默认关闭；ServerAvatarEntity 开启，ServerSpaceEntity 关闭。
   自动同步标记、脏属性集合、写入检查和发送目标封装在 `ServerEntity.AutoSyncProperties.cs`；脏集合按需创建。
-  `ServerSpaceEntity.AutoSyncProperties.cs` 维护每个空间的 50 ms 定时器，只驱动本空间成员 Avatar 的自动同步。
+  `ServerSpaceEntity.AutoSyncProperties.cs` 维护每个空间的 100 ms 定时器，只驱动本空间成员 Avatar 的自动同步。
   定时器在空间 PostInitialize 启动、PreUnInitialize 停止；未入空间的实体不参与周期同步，Space 自身仍可生成快照。
   服务端编解码哈希、读写器、上下文、协议入口及应用通知位于 `DE.Server/Entities/Serialization`，保持 `DE.Server.Entities` 命名空间。
   共享标记不绑定双端运行时；SG 根据声明类型的继承关系选择对应运行时生成代码。
@@ -113,6 +113,17 @@ GM 等全部 Game 网络就绪、全部 Gate 确认分配表后，发送 `AllNod
 - 组件只允许在实体 `PreInitialize` 中添加，添加时立即执行组件 `PreInitialize`。组件后续五个阶段由 `ServerEntity` / `ClientEntity` 对应生命周期函数逐阶段调用；派生类调用对应的 base 方法。
 - `ServerEntity`、`ClientEntity` 分别管理 `ServerEntityComponent`、`ClientEntityComponent`，组件集合分别在双方模块内实现。
 - `ServerAvatarTransformComponent`、`ClientAvatarTransformComponent` 直接操作 `Position` 和 `Rotation` 属性，使用共享数学类型。
+  两个属性标记 SnapshotOnly，保留 Owner / Observer / Migration 快照和持久化，不记录脏标记或生成、接收常规 Patch。
+  连续移动使用独立 AvatarMovement 协议，不经过实体 RPC：上报为 Space Guid、XYZ、三轴弧度（40 字节），广播增加实体 Guid（56 字节）。
+  本人按 100 ms 间隔上报变化，服务端校验 Gate / 会话 / Space、有限数值及服务器时钟距离预算，空间按 100 ms 调度广播到 AOI 观察者。
+  TransformCmpt 的 MoveSpeed / TurnSpeed 为常规 AllClients 属性，默认 5 空间单位/秒和 720 度/秒，随属性广播及迁移快照同步。
+  本人和观察者均按对应线速度与角速度逐帧移动、转向；新目标不重置插值计时，本人只接受专用纠正。
+  普通属性 Patch 不刷新 Root 姿态，模型组件不负责坐标；服务端位移校验直接使用 MoveSpeed，不维护独立速度配置。
+  本人每 100 ms 比较表现与 TransformCmpt 数据姿态，默认位置误差超过 0.01 空间单位或旋转误差超过 1 度才上报。
+  上报发送后直接推进本人数据姿态作为比较基准，不额外保存上次上报姿态；入场快照和服务端纠正覆盖该基准。
+  观察者表现偏离数据姿态超过 5 空间单位或 120 度时直接对齐完整姿态，否则按广播速度追赶；阈值均为客户端参数。
+  迁移期间 Gate 丢弃移动输入输出、Game 丢弃非 Real 上报，不缓存或经 Ghost 转发；入场快照建立初始姿态，MigrationOver 不补发移动。
+  移动消息不带时间戳、序号、速度或未实现的落地标志；协议与限制见 Docs/RpcAndSystemCommand.md。
 - 普通远端实体通过 `EntityMailBox` 固定寻址；Avatar 通过绑定 OwnerGate 的 `EntityProxy` 动态寻址。
 - 实体 RPC 由 `[ServerRpc]`、`[ClientRpc]` 显式暴露，调用和分发代码由 `DE.Share.EntityRpcSG` 生成。
 - `SystemCommand` 用于迁移、远程实体创建等框架操作，与实体 RPC 使用独立的消息和分发入口。

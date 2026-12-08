@@ -7,11 +7,32 @@ namespace DE.Client.Entities
     public partial class ClientAvatarTransformComponent : ClientEntityComponent
     {
         public event Action TransformChanged;
+        private bool _chasingTarget;
 
-        [EntityProperty(EntityPropertyFlag.ClientServer | EntityPropertyFlag.AllClients | EntityPropertyFlag.Persistent)]
+        /// <summary>本人表现相对数据姿态的位置上报阈值，单位为空间坐标距离。</summary>
+        public float ReportPositionThreshold { get; set; } = 0.01f;
+
+        /// <summary>本人表现相对数据姿态的旋转上报阈值，单位为度。</summary>
+        public float ReportRotationThreshold { get; set; } = 1;
+
+        /// <summary>观察者超过该位置偏差时直接对齐完整姿态，单位为空间坐标距离。</summary>
+        public float SnapPositionThreshold { get; set; } = 5;
+
+        /// <summary>观察者超过该旋转偏差时直接对齐完整姿态，单位为度。</summary>
+        public float SnapRotationThreshold { get; set; } = 120;
+
+        /// <summary>服务端广播的移动速度，单位为空间坐标距离/秒。</summary>
+        [EntityProperty(EntityPropertyFlag.AllClients)]
+        private float __MoveSpeed;
+
+        /// <summary>服务端广播的转向速度，单位为度/秒。</summary>
+        [EntityProperty(EntityPropertyFlag.AllClients)]
+        private float __TurnSpeed;
+
+        [EntityProperty( EntityPropertyFlag.AllClients | EntityPropertyFlag.SnapshotOnly)]
         private Vector3 __Position;
 
-        [EntityProperty(EntityPropertyFlag.ClientServer | EntityPropertyFlag.AllClients | EntityPropertyFlag.Persistent)]
+        [EntityProperty( EntityPropertyFlag.AllClients |  EntityPropertyFlag.SnapshotOnly)]
         private Quaternion __Rotation;
 
         /// <summary>初始化空间内的位置和旋转，默认属性随后可由快照覆盖。</summary>
@@ -20,6 +41,9 @@ namespace DE.Client.Entities
             base.PreInitialize();
             __Position = default;
             __Rotation = Quaternion.Identity;
+            __MoveSpeed = 5;
+            __TurnSpeed = 720;
+            _chasingTarget = false;
         }
 
         /// <summary>属性快照恢复后，将逻辑姿态应用到实体根节点，不依赖模型资源是否加载。</summary>
@@ -37,24 +61,86 @@ namespace DE.Client.Entities
             }
             OwnerEntity.Root.transform.localPosition = new UnityEngine.Vector3(Position.X, Position.Y, Position.Z);
             OwnerEntity.Root.transform.localRotation = new UnityEngine.Quaternion(Rotation.X, Rotation.Y, Rotation.Z, Rotation.W);
+            _chasingTarget = false;
+            TransformChanged?.Invoke();
+        }
+
+        /// <summary>只比较本人表现与数据姿态；任一误差超过阈值才需要下一次定频上报。</summary>
+        public bool NeedsMovementReport(UnityEngine.Vector3 position, UnityEngine.Quaternion rotation)
+        {
+            return ExceedsPoseThreshold(position, rotation, ReportPositionThreshold, ReportRotationThreshold);
+        }
+
+        /// <summary>发出本人报告后推进本地数据基准，不改变 Root、触发纠正或等待服务端回显。</summary>
+        internal void RecordReportedMovement(Vector3 position, Quaternion rotation)
+        {
+            __Position = position;
+            __Rotation = rotation;
+        }
+
+        private bool ExceedsPoseThreshold(
+            UnityEngine.Vector3 position, UnityEngine.Quaternion rotation, float positionThreshold, float rotationThreshold)
+        {
+            var dataPosition = new UnityEngine.Vector3(Position.X, Position.Y, Position.Z);
+            var dataRotation = new UnityEngine.Quaternion(Rotation.X, Rotation.Y, Rotation.Z, Rotation.W);
+            return (position - dataPosition).sqrMagnitude > positionThreshold * positionThreshold
+                || UnityEngine.Quaternion.Angle(rotation, dataRotation) > rotationThreshold;
+        }
+
+        /// <summary>专用姿态消息直接更新逻辑属性；观察者平滑追赶，本人的强制纠正立即重置本地移动基线。</summary>
+        internal void ApplyMovement(Vector3 position, Quaternion rotation, bool snap)
+        {
+            __Position = position;
+            __Rotation = rotation;
+            var root = OwnerEntity.Root.transform;
+            if (snap || ExceedsPoseThreshold(root.localPosition, root.localRotation, SnapPositionThreshold, SnapRotationThreshold))
+            {
+                SynchronizeTransform();
+                return;
+            }
+            _chasingTarget = true;
+        }
+
+        /// <summary>按广播的线速度与角速度逐帧追赶最新目标；到达目标后停止，不进行外推。</summary>
+        internal void UpdateMovement(float deltaTime)
+        {
+            if (OwnerEntity?.Root == null)
+            {
+                return;
+            }
+            var root = OwnerEntity.Root.transform;
+            if (ExceedsPoseThreshold(root.localPosition, root.localRotation, SnapPositionThreshold, SnapRotationThreshold))
+            {
+                SynchronizeTransform();
+                return;
+            }
+            if (!_chasingTarget)
+            {
+                return;
+            }
+            var position = new UnityEngine.Vector3(Position.X, Position.Y, Position.Z);
+            var rotation = new UnityEngine.Quaternion(Rotation.X, Rotation.Y, Rotation.Z, Rotation.W);
+            var nextPosition = UnityEngine.Vector3.MoveTowards(root.localPosition, position, MoveSpeed * deltaTime);
+            var nextRotation = UnityEngine.Quaternion.RotateTowards(root.localRotation, rotation, TurnSpeed * deltaTime);
+            root.SetLocalPositionAndRotation(nextPosition, nextRotation);
+            _chasingTarget = !nextPosition.Equals(position) || UnityEngine.Quaternion.Angle(nextRotation, rotation) > 0.001f;
         }
 
         partial void OnAfterPositionChange(Vector3 value)
         {
             SynchronizeTransform();
-            TransformChanged?.Invoke();
         }
 
         partial void OnAfterRotationChange(Quaternion value)
         {
             SynchronizeTransform();
-            TransformChanged?.Invoke();
         }
 
         /// <summary>清理本地坐标变化订阅，再结束组件字段清理。</summary>
         protected override void PostUnInitialize()
         {
             TransformChanged = null;
+            _chasingTarget = false;
             base.PostUnInitialize();
         }
 

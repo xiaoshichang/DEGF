@@ -68,7 +68,7 @@ namespace Assets.Scripts.DE.Client.Framework
         public string error;
     }
 
-    public class AuthSystem
+    public partial class AuthSystem
     {
         private const string LogTag = "AuthSystem";
         private const string AuthPath = "/auth";
@@ -426,6 +426,13 @@ namespace Assets.Scripts.DE.Client.Framework
             if (header.MessageId == (uint)MessageDef.MessageID.CS.RpcNtf)
             {
                 _HandleRpcNtf(payload);
+                return;
+            }
+
+            if (header.MessageId == (uint)MessageDef.MessageID.CS.AvatarMovementNtf
+                || header.MessageId == (uint)MessageDef.MessageID.CS.AvatarMovementCorrectionNtf)
+            {
+                _HandleAvatarMovement(header.MessageId, payload);
                 return;
             }
 

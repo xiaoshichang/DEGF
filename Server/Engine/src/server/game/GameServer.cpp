@@ -93,6 +93,16 @@ namespace de::server::engine
 					);
 				}
 			);
+			managedRuntimeService->SetAvatarMovementToServerSender(
+				[this](const std::string& targetServerId, const std::vector<std::byte>& payload)
+				{
+					return GetInnerNetwork().Send(
+						targetServerId,
+						static_cast<std::uint32_t>(network::MessageID::SS::AvatarMovementNtf),
+						payload
+					);
+				}
+			);
 			managedRuntimeService->SetServerRpcToServerSender(
 				[this](const std::string& targetServerId, const std::vector<std::byte>& payload)
 				{
@@ -133,6 +143,7 @@ namespace de::server::engine
 			managedRuntimeService->SetCreateAvatarReqSender({});
 			managedRuntimeService->SetCreateAvatarRspSender({});
 			managedRuntimeService->SetAvatarRpcToServerSender({});
+			managedRuntimeService->SetAvatarMovementToServerSender({});
 			managedRuntimeService->SetServerRpcToServerSender({});
 			managedRuntimeService->SetSystemCommandToServerSender({});
 		}
@@ -205,6 +216,14 @@ namespace de::server::engine
 				managedRuntimeService == nullptr || !managedRuntimeService->HandleServerAvatarRpc(serverId, data))
 			{
 				Logger::Warn("GameServer", "Failed to handle AvatarRpcNtf in managed runtime.");
+			}
+			return;
+
+		case network::MessageID::SS::AvatarMovementNtf:
+			if (auto* managedRuntimeService = GetManagedRuntimeService();
+				managedRuntimeService == nullptr || !managedRuntimeService->HandleServerAvatarMovement(serverId, data))
+			{
+				Logger::Warn("GameServer", "Failed to handle AvatarMovementNtf in managed runtime.");
 			}
 			return;
 

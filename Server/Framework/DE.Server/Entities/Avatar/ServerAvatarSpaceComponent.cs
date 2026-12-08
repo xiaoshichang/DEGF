@@ -34,6 +34,7 @@ namespace DE.Server.Entities
                 }
                 _currentSpace = value;
                 IsSpaceEntryNotified = false;
+                Avatar.TransformCmpt.ResetMovementValidation();
             }
         }
 

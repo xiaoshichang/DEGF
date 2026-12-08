@@ -31,7 +31,8 @@ GM 等全部 Game 网络就绪、全部 Gate 确认分配表后，发送 `AllNod
   Space 使用 `DemoServerSpaceEntity`、`DemoClientSpaceEntity` 对应；反射创建的客户端业务实体需添加 Preserve。
   客户端 Entity 的同步属性代表服务器映射的逻辑状态；Transform 处理坐标，Space 组件保存 SpaceId / SpaceNo / Space 引用。
   每个非 Space 实体在基础 PreInitialize 装配 ClientModelComponent；组件只负责异步加载、模型替换及资源释放，不引用 Space 或 Transform。
-  LoadAsync 返回并通过 LoadHandle 公开 AssetLoadHandle，调用方用 RegisterCompleted 订阅结果；新实例默认隐藏，显示由调用方控制。
+  LoadAsync 返回并通过 LoadHandle 公开 AssetLoadHandle，调用方用 RegisterCompleted 订阅结果；模型初始状态由组件加载完成回调决定，根节点默认启用。
+  IsLoaded 表示当前有可用模型，连续加载期间保留旧模型的可用状态；ModelHandle 表示当前模型句柄，Loading 比较它与最新 LoadHandle 判断模型是否就绪。
   每个非 Space 实体只装配一个 ModelCmpt，由其维护唯一当前模型；不在 Loading 中维护另一份模型或句柄集合。
   Demo Avatar / Npc 的 BasicInfo 只计算并提供当前 PrefabPath，不发起模型加载；Loading 等上层流程读取路径并调用 ModelCmpt.LoadAsync。
   新模型实例化成功后才释放旧模型；再次加载会取消未完成的旧请求，失败保留旧模型，组件清理统一释放全部模型及句柄。
@@ -59,7 +60,7 @@ GM 等全部 Game 网络就绪、全部 Gate 确认分配表后，发送 `AllNod
   子系统提供 Initialize / Update / UnInitialize，按注册顺序初始化和更新、逆序清理；子系统不在 GameInstance 中独立注册。
   SpaceLoadingSubSystem 和 SpaceStaticSceneStreamingSubSystem 均为 GameSubsystem；LoadingInstance 是前者持有的单次切图流程。
   子模块当前整张加载场景 Prefab，管理 Space.Root/StaticScene 及场景句柄；成员模型由各自 ModelCmpt 管理，挂在 Entity.Root/Model 下。
-  LoadingInstance.Entities 直接读取各实体 ModelCmpt.LoadHandle 判断完成，编排显示和成员就绪，空间检查放在调用方，不持有模型资源所有权。
+  LoadingInstance.Entities 发起成员模型加载，检查 LoadHandle 成功及其与 ModelHandle 一致后判定就绪，不控制模型显隐；空间检查放在调用方，不持有模型资源所有权。
   Loading 中断仅停止调度并使旧回调失效；旧实体销毁通过生命周期清理模型和句柄，不在 Loading 中重复释放组件资源。
   坐标同步由 ClientAvatarTransformComponent 驱动实体 Root，场景系统不逐帧扫描成员模型；模型组件不提供空间相关接口。
   GameInstance 退出先清理实体及系统，最后销毁 Root。

@@ -44,7 +44,6 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
                 return;
             }
             LoadedSpaceEntity = null;
-            transition.PlayerAvatar.ModelCmpt?.Root?.SetActive(false);
             UIManager.Instance.SetPlayerInputEnabled((uint)PlayerInputSource.SpaceLoading, false);
         }
 
@@ -119,7 +118,7 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
         {
             var owner = Owner;
             if (!loading.IsCurrent || !loading.AreEntitiesReady() || !owner.StaticSceneStreamingSubSystem.Show(loading.NewSpace)
-                || !loading.ShowEntities() || !loading.IsCurrent || !loading.AreEntitiesReady())
+                || !loading.IsCurrent || !loading.AreEntitiesReady())
             {
                 return false;
             }

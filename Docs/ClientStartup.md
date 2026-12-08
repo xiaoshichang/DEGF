@@ -143,12 +143,15 @@ SpaceSceneGameSystem 通过 AddGameSubsystem 先注册 SpaceStaticSceneStreaming
 SpaceStaticSceneStreamingSubSystem 仅管理静态场景的流式加载策略；当前 Prepare 请求整张 Prefab，Load 等待资源并实例化，Show 激活，Release 释放。
 后续分块、距离或优先级策略在子模块内部扩展，不将成员模型、Loading UI 或输入许可纳入静态场景模块。
 SpaceSceneGameSystem 只保留空间级子系统和静态场景操作，不维护成员模型集合。
-ClientModelComponent 只提供 LoadAsync(path)、LoadHandle、Root、IsLoaded 和无参数 Release，不引用空间或坐标组件，不维护 ModelLoad 及双请求状态对象。
-LoadAsync 返回组件持有的 AssetLoadHandle，内部先完成模型实例替换，再执行调用方 RegisterCompleted 注册的回调；新实例默认隐藏，由调用方决定显示。
+ClientModelComponent 只提供 LoadAsync(path)、LoadHandle、ModelHandle、Root、IsLoaded 和无参数 Release，不引用空间或坐标组件，不维护 ModelLoad 及双请求状态对象。
+IsLoaded 表示当前有已实例化并挂接到实体 Root 的可用模型；发起新请求时保留旧模型及其可用状态，释放模型后为 false。
+LoadHandle 是最新请求句柄，ModelHandle 是当前模型句柄；Loading 检查最新请求成功、IsLoaded 为 true 且两个句柄引用一致后，才认为最新模型就绪。
+LoadAsync 返回组件持有的 AssetLoadHandle，内部先完成模型实例替换，再执行调用方 RegisterCompleted 注册的回调；模型初始状态由组件完成回调决定。
+模型根节点默认启用，Prefab 保留自身初始状态；Loading 不控制成员模型显隐。
 新模型实例化成功后才销毁上一次模型并释放资源；再次加载会取消尚未完成的旧请求，失败保留旧模型。调用方不能释放被已加载模型使用的句柄。
 每个非 Space 实体只装配一个 ModelCmpt，由该组件维护唯一当前模型及句柄；Loading 不维护额外模型或请求集合。
 BasicInfo 只计算并提供当前 PrefabPath，不发起模型加载；Loading 等上层流程读取该路径后直接调用 ModelCmpt.LoadAsync。
-LoadingInstance.Entities.cs 通过 ModelCmpt.LoadHandle 判断当前加载是否完成，订阅 AOI 新增成员并汇总就绪；Loading 不查角色配置表，也不持有模型资源所有权。
+LoadingInstance.Entities.cs 检查 ModelCmpt.LoadHandle 成功并与当前 ModelHandle 一致，确认模型可用后汇总就绪，同时订阅 AOI 新增成员；Loading 不查角色配置表，也不持有模型资源所有权。
 坐标同步由 ClientAvatarTransformComponent 在初始化、本地 setter 和完整属性包应用后更新实体 Root；不依赖模型加载，也不由场景系统逐帧扫描。
 模型组件 PreUnInitialize 使回调失效并释放模型及句柄；纯客户端组件不增加实体生命周期阶段。
 
@@ -167,6 +170,8 @@ SpaceLoadingSubSystem 是跨多次切图持有的 GameSubsystem；LoadingInstanc
 每个节点的开始动作只执行一次；异步节点在完成条件满足后推进后继，同一时刻可以有多个成员资源请求等待完成。
 
 _BuildGraph 先按业务阶段声明节点，再集中声明主干依赖；成员并发节点及汇合关系由 _BuildEntityLoadingStage 构建。
+按创建 Loading 时的当前成员分别建立加载节点，各节点在 OnPrepare 发起自身模型加载，正式执行时检查自身就绪；汇合节点只检查所有当前成员是否就绪。
+Loading 启动后的新增成员由 EntityAdded 直接调用 LoadEntity 发起加载，模型初始状态统一由模型组件处理。
 每个节点通过 LoadingStage 标记所属业务阶段，未标记的自定义节点归入 Unspecified。
 
 ### Loading 计时数据
@@ -228,7 +233,7 @@ PreviousSpaces 仍保留全部旧空间，覆盖尚未启动就被合并的 pend
 SpaceStaticSceneStreamingSubSystem 为目标空间创建 StaticScene 节点，挂在 Space.Root 下，准备期间保持不激活。
 静态场景子模块只保存场景对象及资源句柄；各实体 ModelCmpt 保存自己的模型及句柄，模型在 Entity.Root/Model 下。
 本人跨空间复用时，组件在新加载完成前保留旧模型；下一次加载由组件接管未完成请求，旧 DAG 不取消请求或按空间释放模型。
-场景和初始成员在 OnPrepare 同时请求资源；成员资源完成后组件生成隐藏实例，正式成员阶段仍依赖场景就绪，期间 AOI 新成员也请求资源并加入就绪检查。
+场景和初始成员在 OnPrepare 同时请求资源；成员资源完成后组件生成模型并设置初始状态，正式成员阶段仍依赖场景就绪，期间 AOI 新成员也请求资源并加入就绪检查。
 移出的成员通过实体生命周期取消加载并清理模型。
 模型加载完成先保持隐藏，最终节点检查当前目标和全部成员就绪后呈现；Show/Close 回调返回后再次检查，才允许交还控制权。
 完成后的静态场景由流式子系统持有，成员模型由各自组件持有，下一次 DAG 或实体生命周期负责释放。

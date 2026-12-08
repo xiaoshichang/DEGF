@@ -174,9 +174,11 @@ SpaceLoadingSubSystem 和 SpaceStaticSceneStreamingSubSystem 均继承 GameSubsy
 后者整张加载 ScenePrefabPath 指定的 Prefab，实例化到 Space.Root/StaticScene 下；后续流式策略在此模块扩展。
 实体模型通过 ModelCmpt.LoadAsync(path) 异步加载，返回并通过 LoadHandle 公开 AssetLoadHandle；调用方使用 RegisterCompleted 订阅完成。
 组件只管理加载、实例替换和资源释放，不引用 ClientSpaceEntity，不提供空间相关的 Prepare / Load / IsReady / Show / Release 重载。
-Root 位于对应 Entity.Root/Model 下，IsLoaded 表示最新请求已生成模型；不再维护 ModelLoad 或 Prepared / Loading 等状态枚举。
+Root 位于对应 Entity.Root/Model 下，IsLoaded 表示当前有已实例化并挂接的可用模型；连续加载时保留旧模型，IsLoaded 继续为 true，释放模型后为 false。
+LoadHandle 表示最新请求，ModelHandle 表示当前模型所持有的资源句柄；最新模型就绪要求 IsLoaded 为 true 且两个句柄引用一致。
+不再维护 ModelLoad 或 Prepared / Loading 等状态枚举。
 新模型实例化成功后才销毁上一次模型并释放其资源，尚未完成的旧请求在再次加载时取消；加载失败保留旧模型。
-新实例默认隐藏，调用方在完成回调或业务依赖满足后通过 Root.SetActive(true) 显示；组件清理统一释放模型和句柄。
+新实例的初始状态由 ClientModelComponent._OnLoadCompleted 决定：模型根节点默认启用，Prefab 保留自身初始状态；组件清理统一释放模型和句柄。
 每个非 Space Entity 只装配一个 ModelCmpt，并由该组件维护唯一当前模型；组件集合会拒绝重复装配同一组件类型。
 加载句柄和模型的资源所有权均归组件；Loading 中断只使旧回调失效并停止调度，不直接释放模型或请求句柄。
 旧图实体销毁通过 UnInitializeEntity 驱动组件清理；复用的本人实体由组件下一次加载接管请求，并在替换成功后释放旧模型。
@@ -184,7 +186,7 @@ ClientModelComponent 显式不参与属性树，不标记 EntityComponent；组�
 Avatar 的 ClientAvatarBasicInfoComponent 按 CharacterID 计算 PrefabPath；Npc 的纯客户端 ClientNpcBasicInfoComponent 当前提供 Merchant 的 PrefabPath。
 BasicInfo 只提供路径，不在生命周期中发起模型加载；Loading 等上层流程读取路径并直接调用 ModelCmpt.LoadAsync，不再定义模型加载接口。
 LoadingInstance 位于 Demo.Client/GameSystems/SpaceSceneGameSystem/Loading，代表一次完整的切换空间流程，保存旧新空间及其全部成员的引用快照。
-SpaceLoadingSubSystem 是常驻子系统，LoadingInstance 是其中的一次切图实例；LoadingInstance.Entities.cs 直接读取 ModelCmpt.LoadHandle 判断就绪，不维护模型或句柄集合。
+SpaceLoadingSubSystem 是常驻子系统，LoadingInstance 是其中的一次切图实例；LoadingInstance.Entities.cs 检查最新 LoadHandle 成功、模型可用且 ModelHandle 与其一致后判定就绪，不维护模型或句柄集合。
 模型对象和资源归组件持有；本人切图时先隐藏旧模型，直到新模型加载成功再替换，旧空间清理不提前释放本人的模型。
 RPC 先建立新逻辑并更新 CurrentSpaceEntity；旧空间和观察者的完整逻辑销毁由业务 DAG 执行，本人逻辑对象保留。
 DAG 节点通过 DependsOn 声明依赖，Kahn 算法计算拓扑顺序；主线程执行节点，成员 Prefab 可以同时发起异步加载，不引入多线程。

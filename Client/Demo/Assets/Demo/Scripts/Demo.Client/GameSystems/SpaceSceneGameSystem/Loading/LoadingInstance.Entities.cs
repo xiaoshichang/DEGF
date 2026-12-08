@@ -8,27 +8,26 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
     public sealed partial class LoadingInstance
     {
         private bool _subscribed;
-        private bool _showModels;
 
         private LoadingNode _BuildEntityLoadingStage(LoadingNode loadScene)
         {
             var allEntitiesReady = Graph.Add(
                 name: "LoadNewEntities",
                 stage: LoadingStage.LoadEntities,
-                start: EnsureEntities,
-                isComplete: AreEntitiesReady,
-                onPrepare: PrepareEntities);
+                start: null,
+                isComplete: AreEntitiesReady);
 
             int index = 0;
-            foreach (var entity in NewEntities)
+            // 包括逻辑入场后、Loading 创建前新增的成员；之后的新增成员由 EntityAdded 发起加载。
+            foreach (var entity in new List<ClientEntity>(NewSpace.Entities.Values))
             {
                 var captured = entity;
                 var loadEntity = Graph.Add(
                     name: "LoadEntity_" + index++ + "_" + entity.Guid,
                     stage: LoadingStage.LoadEntities,
-                    start: () => EnsureEntity(captured),
+                    start: null,
                     isComplete: () => IsEntityReady(captured),
-                    onPrepare: () => PrepareEntity(captured));
+                    onPrepare: () => LoadEntity(captured));
                 loadEntity.DependsOn(loadScene);
                 allEntitiesReady.DependsOn(loadEntity);
             }
@@ -37,7 +36,7 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
 
         private void _SubscribeSpace()
         {
-            NewSpace.EntityAdded += _OnEntityAdded;
+            NewSpace.EntityAdded += LoadEntity;
             _subscribed = true;
         }
 
@@ -48,7 +47,7 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
                 return;
             }
             _subscribed = false;
-            NewSpace.EntityAdded -= _OnEntityAdded;
+            NewSpace.EntityAdded -= LoadEntity;
         }
 
         private bool _IsMember(ClientEntity entity)
@@ -56,27 +55,7 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
             return entity.IsInitialized && NewSpace.Entities.TryGetValue(entity.Guid, out var current) && ReferenceEquals(current, entity);
         }
 
-        private void _OnEntityAdded(ClientEntity entity)
-        {
-            PrepareEntity(entity);
-            var model = entity.ModelCmpt;
-            var handle = model?.LoadHandle;
-            if (!IsCurrent || !_IsMember(entity) || handle == null)
-            {
-                return;
-            }
-            // 只订阅当前组件句柄，不在 Loading 中维护另一份模型或请求集合。
-            handle.RegisterCompleted(completed =>
-            {
-                if (IsCurrent && _showModels && _IsMember(entity) && ReferenceEquals(model.LoadHandle, completed)
-                    && IsEntityReady(entity))
-                {
-                    model.Root?.SetActive(true);
-                }
-            });
-        }
-
-        private void PrepareEntity(ClientEntity entity)
+        private void LoadEntity(ClientEntity entity)
         {
             var model = entity.ModelCmpt;
             if (!IsCurrent || !_IsMember(entity) || model == null || model.LoadHandle != null)
@@ -91,30 +70,14 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
             }
         }
 
-        private void PrepareEntities()
-        {
-            foreach (var entity in new List<ClientEntity>(NewSpace.Entities.Values))
-            {
-                PrepareEntity(entity);
-            }
-        }
-
-        private void EnsureEntity(ClientEntity entity)
-        {
-            if (IsCurrent && _showModels && _IsMember(entity) && _system.StaticSceneStreamingSubSystem.IsReady(NewSpace)
-                && IsEntityReady(entity))
-            {
-                entity.ModelCmpt?.Root?.SetActive(true);
-            }
-        }
-
         private bool IsEntityReady(ClientEntity entity)
         {
             if (!_IsMember(entity))
             {
                 return true;
             }
-            var handle = entity.ModelCmpt?.LoadHandle;
+            var model = entity.ModelCmpt;
+            var handle = model?.LoadHandle;
             if (handle == null)
             {
                 return true;
@@ -127,15 +90,7 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
             {
                 throw new InvalidOperationException("Entity model asset must load successfully: " + handle.Error);
             }
-            return entity.ModelCmpt.IsLoaded;
-        }
-
-        private void EnsureEntities()
-        {
-            foreach (var entity in new List<ClientEntity>(NewSpace.Entities.Values))
-            {
-                EnsureEntity(entity);
-            }
+            return model.IsLoaded && ReferenceEquals(model.ModelHandle, handle);
         }
 
         internal bool AreEntitiesReady()
@@ -152,20 +107,6 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
                 }
             }
             return true;
-        }
-
-        internal bool ShowEntities()
-        {
-            _showModels = true;
-            foreach (var entity in new List<ClientEntity>(NewSpace.Entities.Values))
-            {
-                if (!IsCurrent || !IsEntityReady(entity))
-                {
-                    return false;
-                }
-                entity.ModelCmpt?.Root?.SetActive(true);
-            }
-            return IsCurrent && AreEntitiesReady();
         }
     }
 }

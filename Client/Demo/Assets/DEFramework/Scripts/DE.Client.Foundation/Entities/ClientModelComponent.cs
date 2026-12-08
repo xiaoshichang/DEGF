@@ -1,5 +1,5 @@
-using System;
 using Assets.Scripts.DE.Client.Asset;
+using Assets.Scripts.DE.Client.Core;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -11,9 +11,12 @@ namespace DE.Client.Entities
         private AssetLoadHandle _modelAsset;
 
         public GameObject Root { get; private set; }
+        /// <summary>最新一次加载请求的句柄，可能尚未生成模型。</summary>
         public AssetLoadHandle LoadHandle { get; private set; }
-        public bool IsLoaded => Root != null && ReferenceEquals(_modelAsset, LoadHandle)
-            && LoadHandle != null && LoadHandle.IsSuccess && !LoadHandle.IsReleased;
+        /// <summary>当前已实例化并挂接的模型所持有的资源句柄。</summary>
+        public AssetLoadHandle ModelHandle => _modelAsset;
+        /// <summary>当前有已实例化并挂接到实体 Root 的模型；新请求加载期间继续保留旧模型的可用状态。</summary>
+        public bool IsLoaded => Root != null;
         public override bool ParticipatesInPropertyTree => false;
 
         /// <summary>发起模型加载并返回组件持有的句柄；调用方通过 RegisterCompleted 订阅结果，不负责释放已加载模型的句柄。</summary>
@@ -21,7 +24,8 @@ namespace DE.Client.Entities
         {
             if (OwnerEntity == null || !OwnerEntity.IsInitialized || OwnerEntity.Root == null)
             {
-                throw new InvalidOperationException("Model loading requires an initialized entity.");
+                DELogger.Error(nameof(ClientModelComponent), $"Cannot load model '{prefabPath}': entity is not initialized or has no Root.");
+                return null;
             }
             var handle = AssetManager.Instance.LoadAssetAsync<GameObject>(prefabPath);
             var previous = LoadHandle;
@@ -37,16 +41,22 @@ namespace DE.Client.Entities
 
         private void _OnLoadCompleted(AssetLoadHandle handle)
         {
-            if (!_CanApply(handle) || !handle.IsSuccess)
+            // 被后续请求替换或已随实体清理的句柄不再应用。
+            if (!ReferenceEquals(LoadHandle, handle))
             {
                 return;
             }
+            if (!handle.IsSuccess)
+            {
+                DELogger.Error(nameof(ClientModelComponent), $"Failed to load model '{handle.AssetPath}': {handle.Error}");
+                return;
+            }
+            // 模型根节点默认启用，Prefab 保留自身的初始状态。
             var root = new GameObject("Model");
-            root.SetActive(false);
             root.transform.SetParent(OwnerEntity.Root.transform, false);
             Object.Instantiate(handle.GetAsset<GameObject>(), root.transform, false);
             // Prefab Awake 可以同步触发下一次加载或实体清理。
-            if (!_CanApply(handle))
+            if (!ReferenceEquals(LoadHandle, handle))
             {
                 Object.Destroy(root);
                 return;
@@ -56,13 +66,6 @@ namespace DE.Client.Entities
             Root = root;
             _modelAsset = handle;
             _DestroyModel(previousRoot, previousAsset);
-            // 新模型保持隐藏，调用方在完成回调或业务依赖满足后决定显示时机。
-        }
-
-        private bool _CanApply(AssetLoadHandle handle)
-        {
-            return ReferenceEquals(LoadHandle, handle) && !handle.IsReleased
-                && OwnerEntity != null && OwnerEntity.IsInitialized && OwnerEntity.Root != null;
         }
 
         /// <summary>取消尚未完成的请求，销毁当前模型并释放组件持有的资源；重复调用无效。</summary>

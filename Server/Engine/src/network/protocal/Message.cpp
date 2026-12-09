@@ -155,11 +155,41 @@ namespace de::server::engine::network
 		parsed.version = ReadUInt16BigEndian(bytes);
 		parsed.reserved = ReadUInt16BigEndian(bytes + 2);
 		parsed.sessionId = ReadUInt64BigEndian(bytes + 4);
-		if (parsed.version != kCurrentVersion || parsed.sessionId == 0)
+		if (parsed.version != kCurrentVersion || parsed.reserved != 0 || parsed.sessionId == 0)
 		{
 			return false;
 		}
 
+		message = parsed;
+		return true;
+	}
+
+	std::array<std::uint8_t, ClientHandShakeRequest::kWireSize> ClientHandShakeRequest::Serialize() const
+	{
+		std::array<std::uint8_t, kWireSize> bytes{};
+		WriteUInt16BigEndian(bytes.data(), version);
+		WriteUInt16BigEndian(bytes.data() + 2, reserved);
+		WriteUInt64BigEndian(bytes.data() + 4, sessionId);
+		std::memcpy(bytes.data() + 12, admissionToken.data(), admissionToken.size());
+		return bytes;
+	}
+
+	bool ClientHandShakeRequest::TryDeserialize(const void* data, std::size_t size, ClientHandShakeRequest& message)
+	{
+		if (data == nullptr || size != kWireSize)
+		{
+			return false;
+		}
+		const auto* bytes = static_cast<const std::uint8_t*>(data);
+		ClientHandShakeRequest parsed;
+		parsed.version = ReadUInt16BigEndian(bytes);
+		parsed.reserved = ReadUInt16BigEndian(bytes + 2);
+		parsed.sessionId = ReadUInt64BigEndian(bytes + 4);
+		if (parsed.version != kCurrentVersion || parsed.reserved != 0 || parsed.sessionId == 0)
+		{
+			return false;
+		}
+		std::memcpy(parsed.admissionToken.data(), bytes + 12, parsed.admissionToken.size());
 		message = parsed;
 		return true;
 	}
@@ -178,23 +208,19 @@ namespace de::server::engine::network
 
 	bool LoginReqMessage::TryDeserialize(const void* data, std::size_t size, LoginReqMessage& message)
 	{
-		if (data == nullptr || size < kFixedWireSize)
+		if (data == nullptr || size != kFixedWireSize)
 		{
 			return false;
 		}
-
 		const auto* bytes = static_cast<const std::uint8_t*>(data);
 		LoginReqMessage parsed;
 		parsed.version = ReadUInt16BigEndian(bytes);
 		parsed.reserved = ReadUInt16BigEndian(bytes + 2);
-		const auto accountLength = static_cast<std::size_t>(ReadUInt16BigEndian(bytes + 4));
-		if (parsed.version != kCurrentVersion || size != kFixedWireSize + accountLength)
+		if (parsed.version != kCurrentVersion || parsed.reserved != 0)
 		{
 			return false;
 		}
-
-		parsed.account.assign(reinterpret_cast<const char*>(bytes + kFixedWireSize), accountLength);
-		message = std::move(parsed);
+		message = parsed;
 		return true;
 	}
 

@@ -19,7 +19,7 @@ target_link_libraries(DEServer
 )
 
 if (WIN32)
-    target_link_libraries(DEServer PUBLIC Psapi)
+    target_link_libraries(DEServer PUBLIC Psapi Bcrypt)
 endif()
 
 target_compile_features(DEServer PUBLIC cxx_std_17)

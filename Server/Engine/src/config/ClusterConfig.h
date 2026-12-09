@@ -77,9 +77,28 @@ namespace de::server::engine::config
 	struct GateConfig
 	{
 		NetworkConfig innerNetwork;
-		NetworkConfig authNetwork;
-		NetworkConfig clientNetwork;
+		struct ClientNetworkConfig
+		{
+			EndpointConfig listenEndpoint;
+			EndpointConfig publicEndpoint;
+		} clientNetwork;
 		TelnetConfig telnet;
+	};
+
+	struct LoginConfig
+	{
+		NetworkConfig innerNetwork;
+		HttpConfig http;
+		TelnetConfig telnet;
+		std::string gateSelection = "Random";
+		int requestTimeoutMs = 3000;
+	};
+
+	struct ClientAdmissionConfig
+	{
+		int reservationTtlMs = 15000;
+		int loginTimeoutMs = 10000;
+		int maxPendingPerGate = 10000;
 	};
 
 	struct GameConfig
@@ -95,6 +114,8 @@ namespace de::server::engine::config
 		KcpConfig kcp;
 		ManagedConfig managed;
 		GMConfig gm;
+		LoginConfig login;
+		ClientAdmissionConfig clientAdmission;
 		std::map<std::string, GateConfig> gate;
 		std::map<std::string, GameConfig> game;
 	};
@@ -102,6 +123,8 @@ namespace de::server::engine::config
 	ClusterConfig LoadClusterConfig(const std::string& configPath);
 	std::string_view GetCanonicalGmServerId();
 	bool IsGmServerId(std::string_view serverId);
+	std::string_view GetCanonicalLoginServerId();
+	bool IsLoginServerId(std::string_view serverId);
 	const GateConfig* FindGateConfig(const ClusterConfig& clusterConfig, std::string_view serverId);
 	const GameConfig* FindGameConfig(const ClusterConfig& clusterConfig, std::string_view serverId);
 }

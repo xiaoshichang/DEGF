@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Net;
 using Assets.Scripts.DE.Client.Core;
 using DE.Client.Entities;
 using Assets.Scripts.DE.Client.Network;
 using Assets.Scripts.DE.Share;
 using DE.Share.Rpc;
-using DE.Share.Utils;
 using UnityEngine;
 
 namespace Assets.Scripts.DE.Client.Framework
@@ -43,17 +43,11 @@ namespace Assets.Scripts.DE.Client.Framework
         Authenticated = 5,
     }
 
-    internal sealed class GateEndpointConfig
-    {
-        public string ServerId;
-        public string AuthHost;
-        public int AuthPort;
-        public string ClientHost;
-    }
-
     [Serializable]
     public sealed class AuthHttpRequestDto
     {
+        public int version;
+        public string requestID;
         public string account;
         public string password;
     }
@@ -61,17 +55,23 @@ namespace Assets.Scripts.DE.Client.Framework
     [Serializable]
     public sealed class AuthHttpResponseDto
     {
-        public string serverId;
-        public long sessionId;
-        public int conv;
+        public int version;
+        public string requestID;
+        public string account;
+        public string gateServerId;
+        public string clientHost;
+        public string sessionId;
+        public uint conv;
         public int clientPort;
+        public string admissionToken;
+        public string expiresAtUtc;
         public string error;
+        public string code;
     }
 
     public partial class AuthSystem
     {
         private const string LogTag = "AuthSystem";
-        private const string AuthPath = "/auth";
 
         public static AuthSystem Instance;
 
@@ -80,6 +80,7 @@ namespace Assets.Scripts.DE.Client.Framework
         public bool IsAuthenticated => _State == AuthState.Authenticated;
         public AuthAccountInfo CurrentAccountInfo => _CurrentAccountInfo;
         public Type AvatarType => ClientEntityFactory.PlayerAvatarType;
+        public string LoginUrl { get; set; } = "http://127.0.0.1:4100/api/auth";
         public event Action<AuthAccountInfo> AvatarUpdated;
 
         public void Init()
@@ -93,17 +94,20 @@ namespace Assets.Scripts.DE.Client.Framework
         public void UnInit()
         {
             _IsInitialized = false;
+            _PendingRequestId = Guid.Empty;
             _ReceiveBuffer.Clear();
-            _PendingGateConfig = null;
+            _AdmissionToken = null;
             _PendingAccount = string.Empty;
             GameInstance.Instance?.ClearPlayerAvatar();
             _CurrentAccountInfo = null;
-            _SetState(AuthState.Idle);
-            _ClearLoginCallbacks();
-
             if (NetworkManager.Instance != null)
             {
                 NetworkManager.Instance.Disconnect();
+            }
+            _SetState(AuthState.Idle);
+            if (_PendingRequestId == Guid.Empty)
+            {
+                _ClearLoginCallbacks();
             }
             DELogger.Info(LogTag, "AuthSystem uninitialized.");
         }
@@ -141,44 +145,58 @@ namespace Assets.Scripts.DE.Client.Framework
                 return;
             }
 
-            _PendingStateChangedCallback = onStateChanged;
-            _PendingSucceededCallback = onSucceeded;
-            _PendingFailedCallback = onFailed;
-
+            _PendingRequestId = Guid.Empty;
             NetworkManager.Instance.Disconnect();
 
             _ReceiveBuffer.Clear();
             GameInstance.Instance?.ClearPlayerAvatar();
             _CurrentAccountInfo = null;
             _PendingAccount = normalizedAccount;
-            _PendingGateConfig = _SelectGateConfig(normalizedAccount);
-            if (_PendingGateConfig == null)
+            _AdmissionToken = null;
+            _PendingStateChangedCallback = onStateChanged;
+            _PendingSucceededCallback = onSucceeded;
+            _PendingFailedCallback = onFailed;
+            var requestId = Guid.NewGuid();
+            _PendingRequestId = requestId;
+            if (!Uri.TryCreate(LoginUrl, UriKind.Absolute, out var loginUri)
+                || (loginUri.Scheme != Uri.UriSchemeHttp && loginUri.Scheme != Uri.UriSchemeHttps))
             {
-                _FailAuth("Login failed because no gate config is available.");
+                _FailAuth("Login failed because LoginUrl must be an absolute HTTP or HTTPS URL.");
                 return;
             }
 
             _SetState(AuthState.HttpAuthenticating);
+            if (!_IsCurrentRequest(requestId) || _State != AuthState.HttpAuthenticating)
+            {
+                return;
+            }
 
             var requestBody = JsonUtility.ToJson(new AuthHttpRequestDto
             {
+                version = 1,
+                requestID = requestId.ToString("D"),
                 account = normalizedAccount,
                 password = normalizedPassword,
             });
 
             DELogger.Info(
                 LogTag,
-                "Begin HTTP auth, account=" + normalizedAccount + ", gate=" + _PendingGateConfig.ServerId + ", endpoint=" + _PendingGateConfig.AuthHost + ":" + _PendingGateConfig.AuthPort + ".");
+                "Begin HTTP auth, account=" + normalizedAccount + ", endpoint=" + loginUri + ".");
 
             HttpRequest.PostAsync(
-                _BuildAuthUrl(_PendingGateConfig),
+                loginUri.AbsoluteUri,
                 requestBody,
-                _HandleAuthHttpResponse);
+                response => _HandleAuthHttpResponse(requestId, loginUri, response));
         }
 
-        private void _HandleAuthHttpResponse(HttpResponse response)
+        private bool _IsCurrentRequest(Guid requestId)
         {
-            if (!_IsInitialized || _State != AuthState.HttpAuthenticating)
+            return _IsInitialized && requestId != Guid.Empty && requestId == _PendingRequestId;
+        }
+
+        private void _HandleAuthHttpResponse(Guid requestId, Uri loginUri, HttpResponse response)
+        {
+            if (!_IsCurrentRequest(requestId) || _State != AuthState.HttpAuthenticating)
             {
                 return;
             }
@@ -202,12 +220,19 @@ namespace Assets.Scripts.DE.Client.Framework
                 }
             }
 
+            if (responseDto != null && (responseDto.version != 1
+                || !string.Equals(responseDto.requestID, requestId.ToString("D"), StringComparison.Ordinal)))
+            {
+                _FailAuth("HTTP auth failed because response version or requestID mismatched.");
+                return;
+            }
+
             if (!response.IsSuccess)
             {
                 var errorMessage = responseDto == null || string.IsNullOrWhiteSpace(responseDto.error)
                     ? (string.IsNullOrWhiteSpace(response.Error) ? "HTTP auth request failed." : response.Error)
                     : responseDto.error;
-                _FailAuth("HTTP auth failed, statusCode=" + response.StatusCode + ", error=" + errorMessage + ".");
+                _FailAuth("HTTP auth failed, statusCode=" + response.StatusCode + ", code=" + responseDto?.code + ", error=" + errorMessage + ".");
                 return;
             }
 
@@ -217,45 +242,33 @@ namespace Assets.Scripts.DE.Client.Framework
                 return;
             }
 
-            if (responseDto.sessionId <= 0 || responseDto.conv <= 0 || responseDto.clientPort <= 0 || string.IsNullOrWhiteSpace(responseDto.serverId))
+            if (!string.Equals(responseDto.account, _PendingAccount, StringComparison.Ordinal))
+            {
+                _FailAuth("HTTP auth failed because response account mismatched.");
+                return;
+            }
+
+            if (!ulong.TryParse(responseDto.sessionId, NumberStyles.None, CultureInfo.InvariantCulture, out var sessionId)
+                || sessionId == 0 || responseDto.conv == 0 || responseDto.clientPort <= 0 || responseDto.clientPort > ushort.MaxValue
+                || string.IsNullOrWhiteSpace(responseDto.gateServerId) || string.IsNullOrWhiteSpace(responseDto.clientHost)
+                || !_TryParseAdmissionToken(responseDto.admissionToken, out var admissionToken)
+                || !DateTimeOffset.TryParse(responseDto.expiresAtUtc, CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out _))
             {
                 _FailAuth("HTTP auth failed because response fields are invalid.");
                 return;
             }
 
-            if (_PendingGateConfig == null)
-            {
-                _FailAuth("HTTP auth failed because pending gate config is missing.");
-                return;
-            }
-
-            if (!string.Equals(responseDto.serverId, _PendingGateConfig.ServerId, StringComparison.Ordinal))
-            {
-                _FailAuth(
-                    "HTTP auth failed because gate routing mismatched, expected="
-                    + _PendingGateConfig.ServerId
-                    + ", actual="
-                    + responseDto.serverId
-                    + ".");
-                return;
-            }
-
-            var gateConfig = _FindGateConfig(responseDto.serverId);
-            if (gateConfig == null)
-            {
-                _FailAuth("HTTP auth failed because gate serverId is unknown: " + responseDto.serverId + ".");
-                return;
-            }
-
+            _AdmissionToken = admissionToken;
             _CurrentAccountInfo = new AuthAccountInfo
             {
                 Account = _PendingAccount,
-                ServerId = responseDto.serverId,
-                SessionId = (ulong)responseDto.sessionId,
-                Conv = (uint)responseDto.conv,
-                AuthHost = gateConfig.AuthHost,
-                AuthPort = gateConfig.AuthPort,
-                ClientHost = gateConfig.ClientHost,
+                ServerId = responseDto.gateServerId,
+                SessionId = sessionId,
+                Conv = responseDto.conv,
+                AuthHost = loginUri.Host,
+                AuthPort = loginUri.Port,
+                ClientHost = responseDto.clientHost,
                 ClientPort = responseDto.clientPort,
             };
 
@@ -264,11 +277,33 @@ namespace Assets.Scripts.DE.Client.Framework
                 "HTTP auth succeeded, account=" + _CurrentAccountInfo.Account + ", gate=" + _CurrentAccountInfo.ServerId + ", sessionId=" + _CurrentAccountInfo.SessionId + ", conv=" + _CurrentAccountInfo.Conv + ", clientPort=" + _CurrentAccountInfo.ClientPort + ".");
 
             _SetState(AuthState.KcpConnecting);
+            if (!_IsCurrentRequest(requestId) || _State != AuthState.KcpConnecting)
+            {
+                return;
+            }
 
             KcpSessionCallback sessionCallback = new KcpSessionCallback();
-            sessionCallback.OnRegistered = _OnKcpSessionRegistered;
-            sessionCallback.OnReceive = _OnKcpReceive;
-            sessionCallback.OnDisconnected = _OnKcpSessionDisconnected;
+            sessionCallback.OnRegistered = () =>
+            {
+                if (_IsCurrentRequest(requestId))
+                {
+                    _OnKcpSessionRegistered();
+                }
+            };
+            sessionCallback.OnReceive = data =>
+            {
+                if (_IsCurrentRequest(requestId))
+                {
+                    _OnKcpReceive(data);
+                }
+            };
+            sessionCallback.OnDisconnected = () =>
+            {
+                if (_IsCurrentRequest(requestId))
+                {
+                    _OnKcpSessionDisconnected();
+                }
+            };
 
             NetworkManager.Instance.KcpConnectTo(
                 new DnsEndPoint(_CurrentAccountInfo.ClientHost, _CurrentAccountInfo.ClientPort),
@@ -313,9 +348,14 @@ namespace Assets.Scripts.DE.Client.Framework
                 return;
             }
 
+            var requestId = _PendingRequestId;
             _SetState(AuthState.HandShaking);
+            if (!_IsCurrentRequest(requestId) || _State != AuthState.HandShaking)
+            {
+                return;
+            }
 
-            byte[] handShakeFrame = _BuildClientHandShakeFrame(_CurrentAccountInfo.SessionId);
+            byte[] handShakeFrame = _BuildClientHandShakeFrame(_CurrentAccountInfo.SessionId, _AdmissionToken);
             DELogger.Info(
                 LogTag,
                 "KCP connected, sending handshake, account=" + _CurrentAccountInfo.Account + ", gate=" + _CurrentAccountInfo.ServerId + ", sessionId=" + _CurrentAccountInfo.SessionId + ".");
@@ -330,7 +370,7 @@ namespace Assets.Scripts.DE.Client.Framework
             }
 
             _ReceiveBuffer.AddRange(data);
-            _TryHandleReceivedFrames();
+            _TryHandleReceivedFrames(_PendingRequestId);
         }
 
         private void _OnKcpSessionDisconnected()
@@ -349,16 +389,21 @@ namespace Assets.Scripts.DE.Client.Framework
                 DELogger.Warn(LogTag, "KCP session disconnected before auth flow completed.");
             }
 
+            _PendingRequestId = Guid.Empty;
             _ReceiveBuffer.Clear();
-            _PendingGateConfig = null;
+            _AdmissionToken = null;
             _PendingAccount = string.Empty;
             GameInstance.Instance?.ClearPlayerAvatar();
             _CurrentAccountInfo = null;
 
             _SetState(AuthState.Idle);
+            if (_PendingRequestId == Guid.Empty)
+            {
+                _ClearLoginCallbacks();
+            }
         }
 
-        private void _TryHandleReceivedFrames()
+        private void _TryHandleReceivedFrames(Guid requestId)
         {
             while (_ReceiveBuffer.Count >= MessageDef.Header.WireSize)
             {
@@ -391,7 +436,7 @@ namespace Assets.Scripts.DE.Client.Framework
 
                 _ReceiveBuffer.RemoveRange(0, frameLength);
                 _HandleReceivedFrame(header, payload);
-                if (!_IsInitialized || _State == AuthState.Idle)
+                if (!_IsCurrentRequest(requestId) || _State == AuthState.Idle)
                 {
                     return;
                 }
@@ -504,11 +549,17 @@ namespace Assets.Scripts.DE.Client.Framework
                 return;
             }
 
+            var requestId = _PendingRequestId;
+            _AdmissionToken = null;
             _SetState(AuthState.LoggingIn);
+            if (!_IsCurrentRequest(requestId) || _State != AuthState.LoggingIn)
+            {
+                return;
+            }
             DELogger.Info(
                 LogTag,
                 "Auth handshake succeeded, sending LoginReq, account=" + _CurrentAccountInfo.Account + ", gate=" + _CurrentAccountInfo.ServerId + ", sessionId=" + _CurrentAccountInfo.SessionId + ", conv=" + _CurrentAccountInfo.Conv + ".");
-            NetworkManager.Instance.Send(_BuildLoginReqFrame(_CurrentAccountInfo.Account));
+            NetworkManager.Instance.Send(_BuildLoginReqFrame());
         }
 
         private void _HandleLoginRsp(byte[] payload)
@@ -670,12 +721,13 @@ namespace Assets.Scripts.DE.Client.Framework
             return false;
         }
 
-        private byte[] _BuildClientHandShakeFrame(ulong sessionId)
+        private byte[] _BuildClientHandShakeFrame(ulong sessionId, byte[] admissionToken)
         {
-            MessageDef.ClientHandShakeMessage handShakeMessage = new MessageDef.ClientHandShakeMessage();
-            handShakeMessage.Version = MessageDef.ClientHandShakeMessage.CurrentVersion;
+            MessageDef.ClientHandShakeRequest handShakeMessage = new MessageDef.ClientHandShakeRequest();
+            handShakeMessage.Version = MessageDef.ClientHandShakeRequest.CurrentVersion;
             handShakeMessage.Reserved = 0;
             handShakeMessage.SessionId = sessionId;
+            handShakeMessage.AdmissionToken = admissionToken;
 
             byte[] payload = handShakeMessage.Serialize();
             byte[] header = MessageDef.Header.CreateClient((uint)MessageDef.MessageID.CS.HandShakeReq, (uint)payload.Length).Serialize();
@@ -685,12 +737,11 @@ namespace Assets.Scripts.DE.Client.Framework
             return frame;
         }
 
-        private byte[] _BuildLoginReqFrame(string account)
+        private byte[] _BuildLoginReqFrame()
         {
             MessageDef.LoginReq loginReq = new MessageDef.LoginReq();
             loginReq.Version = MessageDef.LoginReq.CurrentVersion;
             loginReq.Reserved = 0;
-            loginReq.Account = account ?? string.Empty;
 
             byte[] payload = loginReq.Serialize();
             byte[] header = MessageDef.Header.CreateClient((uint)MessageDef.MessageID.CS.LoginReq, (uint)payload.Length).Serialize();
@@ -700,68 +751,48 @@ namespace Assets.Scripts.DE.Client.Framework
             return frame;
         }
 
-        private GateEndpointConfig _SelectGateConfig(string account)
+        private static bool _TryParseAdmissionToken(string value, out byte[] token)
         {
-            if (string.IsNullOrEmpty(account) || s_DefaultGateConfigs.Length == 0)
+            token = null;
+            if (value == null || value.Length != MessageDef.ClientHandShakeRequest.TokenSize * 2)
             {
-                return null;
+                return false;
             }
 
-            string[] gateServerIds = new string[s_DefaultGateConfigs.Length];
-            for (int index = 0; index < s_DefaultGateConfigs.Length; index++)
+            var parsed = new byte[MessageDef.ClientHandShakeRequest.TokenSize];
+            for (int index = 0; index < parsed.Length; index++)
             {
-                gateServerIds[index] = s_DefaultGateConfigs[index].ServerId;
-            }
-
-            string targetGateServerId = GateSelector.SelectTargetGateServerId(account, gateServerIds);
-            if (string.IsNullOrEmpty(targetGateServerId))
-            {
-                return null;
-            }
-
-            return _FindGateConfig(targetGateServerId);
-        }
-
-        private GateEndpointConfig _FindGateConfig(string serverId)
-        {
-            if (string.IsNullOrWhiteSpace(serverId))
-            {
-                return null;
-            }
-
-            for (int index = 0; index < s_DefaultGateConfigs.Length; index++)
-            {
-                GateEndpointConfig gateConfig = s_DefaultGateConfigs[index];
-                if (string.Equals(gateConfig.ServerId, serverId, StringComparison.Ordinal))
+                if (!byte.TryParse(value.Substring(index * 2, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out parsed[index]))
                 {
-                    return gateConfig;
+                    return false;
                 }
             }
 
-            return null;
-        }
-
-        private string _BuildAuthUrl(GateEndpointConfig gateConfig)
-        {
-            return "http://" + gateConfig.AuthHost + ":" + gateConfig.AuthPort + AuthPath;
+            token = parsed;
+            return true;
         }
 
         private void _FailAuth(string message)
         {
             DELogger.Error(LogTag, message);
+            var failedCallback = _PendingFailedCallback;
+            _PendingRequestId = Guid.Empty;
             _ReceiveBuffer.Clear();
-            _PendingGateConfig = null;
+            _AdmissionToken = null;
             _PendingAccount = string.Empty;
             GameInstance.Instance?.ClearPlayerAvatar();
             _CurrentAccountInfo = null;
-            _SetState(AuthState.Idle);
-
             if (NetworkManager.Instance != null)
             {
                 NetworkManager.Instance.Disconnect();
             }
 
-            _NotifyLoginFailed(message);
+            _SetState(AuthState.Idle);
+            if (_PendingRequestId == Guid.Empty)
+            {
+                _ClearLoginCallbacks();
+            }
+            _NotifyLoginFailed(failedCallback, message);
         }
 
         private void _SetState(AuthState state)
@@ -825,10 +856,8 @@ namespace Assets.Scripts.DE.Client.Framework
             }
         }
 
-        private void _NotifyLoginFailed(string message)
+        private void _NotifyLoginFailed(Action<string> callback, string message)
         {
-            var callback = _PendingFailedCallback;
-            _ClearLoginCallbacks();
             if (callback == null)
             {
                 return;
@@ -869,28 +898,11 @@ namespace Assets.Scripts.DE.Client.Framework
             _PendingFailedCallback = null;
         }
 
-        private static readonly GateEndpointConfig[] s_DefaultGateConfigs =
-        {
-            new GateEndpointConfig
-            {
-                ServerId = "Gate0",
-                AuthHost = "127.0.0.1",
-                AuthPort = 4100,
-                ClientHost = "127.0.0.1",
-            },
-            new GateEndpointConfig
-            {
-                ServerId = "Gate1",
-                AuthHost = "127.0.0.1",
-                AuthPort = 4101,
-                ClientHost = "127.0.0.1",
-            },
-        };
-
         private bool _IsInitialized;
         private AuthState _State = AuthState.Idle;
         private string _PendingAccount = string.Empty;
-        private GateEndpointConfig _PendingGateConfig;
+        private Guid _PendingRequestId;
+        private byte[] _AdmissionToken;
         private AuthAccountInfo _CurrentAccountInfo;
         private AuthAccountInfo _CreatingAvatarAccountInfo;
         private Action<AuthState> _PendingStateChangedCallback;

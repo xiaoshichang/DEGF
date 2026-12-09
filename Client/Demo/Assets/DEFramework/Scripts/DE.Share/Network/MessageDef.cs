@@ -43,6 +43,12 @@ namespace Assets.Scripts.DE.Share
                 SystemCommandNtf = 0x0002000Fu,
                 GameNetworkReadyNtf = 0x00020010u,
                 AvatarMovementNtf = 0x00020011u,
+                PrepareClientLoginReq = 0x00020012u,
+                PrepareClientLoginRsp = 0x00020013u,
+                GateClientReadyNtf = 0x00020014u,
+                LoginReadyNtf = 0x00020015u,
+                OpenLoginNtf = 0x00020016u,
+                LoginOpenedNtf = 0x00020017u,
             }
 
             public static bool IsCS(uint messageId)
@@ -145,7 +151,7 @@ namespace Assets.Scripts.DE.Share
 
         public struct ClientHandShakeMessage
         {
-            public const ushort CurrentVersion = 1;
+            public const ushort CurrentVersion = 2;
             public const int WireSize = 12;
 
             public ushort Version;
@@ -173,7 +179,7 @@ namespace Assets.Scripts.DE.Share
                 parsed.Version = ReadUInt16BigEndian(data, offset);
                 parsed.Reserved = ReadUInt16BigEndian(data, offset + 2);
                 parsed.SessionId = ReadUInt64BigEndian(data, offset + 4);
-                if (parsed.Version != CurrentVersion || parsed.SessionId == 0)
+                if (parsed.Version != CurrentVersion || parsed.Reserved != 0 || parsed.SessionId == 0)
                 {
                     return false;
                 }
@@ -183,39 +189,76 @@ namespace Assets.Scripts.DE.Share
             }
         }
 
-        public struct LoginReq
+        public struct ClientHandShakeRequest
         {
-            public const ushort CurrentVersion = 1;
-            public const int FixedWireSize = 6;
+            public const ushort CurrentVersion = 2;
+            public const int TokenSize = 32;
+            public const int WireSize = ClientHandShakeMessage.WireSize + TokenSize;
 
             public ushort Version;
             public ushort Reserved;
-            public string Account;
+            public ulong SessionId;
+            public byte[] AdmissionToken;
 
             public byte[] Serialize()
             {
-                byte[] accountBytes = string.IsNullOrEmpty(Account) ? Array.Empty<byte>() : Encoding.UTF8.GetBytes(Account);
-                if (accountBytes.Length > ushort.MaxValue)
+                if (AdmissionToken == null || AdmissionToken.Length != TokenSize)
                 {
-                    throw new InvalidOperationException("LoginReq account is too long.");
+                    throw new InvalidOperationException("Client handshake admission token must contain exactly 32 bytes.");
                 }
 
-                byte[] bytes = new byte[FixedWireSize + accountBytes.Length];
+                byte[] bytes = new byte[WireSize];
                 WriteUInt16BigEndian(bytes, 0, Version);
                 WriteUInt16BigEndian(bytes, 2, Reserved);
-                WriteUInt16BigEndian(bytes, 4, (ushort)accountBytes.Length);
-                if (accountBytes.Length > 0)
+                WriteUInt64BigEndian(bytes, 4, SessionId);
+                Buffer.BlockCopy(AdmissionToken, 0, bytes, ClientHandShakeMessage.WireSize, TokenSize);
+                return bytes;
+            }
+
+            public static bool TryDeserialize(byte[] data, int offset, int dataSize, out ClientHandShakeRequest message)
+            {
+                message = default(ClientHandShakeRequest);
+                if (data == null || offset < 0 || dataSize != WireSize || data.Length - offset < WireSize)
                 {
-                    Buffer.BlockCopy(accountBytes, 0, bytes, FixedWireSize, accountBytes.Length);
+                    return false;
                 }
 
+                ClientHandShakeRequest parsed = default(ClientHandShakeRequest);
+                parsed.Version = ReadUInt16BigEndian(data, offset);
+                parsed.Reserved = ReadUInt16BigEndian(data, offset + 2);
+                parsed.SessionId = ReadUInt64BigEndian(data, offset + 4);
+                if (parsed.Version != CurrentVersion || parsed.Reserved != 0 || parsed.SessionId == 0)
+                {
+                    return false;
+                }
+
+                parsed.AdmissionToken = new byte[TokenSize];
+                Buffer.BlockCopy(data, offset + ClientHandShakeMessage.WireSize, parsed.AdmissionToken, 0, TokenSize);
+                message = parsed;
+                return true;
+            }
+        }
+
+        public struct LoginReq
+        {
+            public const ushort CurrentVersion = 2;
+            public const int FixedWireSize = 4;
+
+            public ushort Version;
+            public ushort Reserved;
+
+            public byte[] Serialize()
+            {
+                byte[] bytes = new byte[FixedWireSize];
+                WriteUInt16BigEndian(bytes, 0, Version);
+                WriteUInt16BigEndian(bytes, 2, Reserved);
                 return bytes;
             }
 
             public static bool TryDeserialize(byte[] data, int offset, int dataSize, out LoginReq message)
             {
                 message = default(LoginReq);
-                if (data == null || offset < 0 || dataSize < FixedWireSize || data.Length - offset < dataSize)
+                if (data == null || offset < 0 || dataSize != FixedWireSize || data.Length - offset < FixedWireSize)
                 {
                     return false;
                 }
@@ -223,15 +266,11 @@ namespace Assets.Scripts.DE.Share
                 LoginReq parsed = default(LoginReq);
                 parsed.Version = ReadUInt16BigEndian(data, offset);
                 parsed.Reserved = ReadUInt16BigEndian(data, offset + 2);
-                int accountLength = ReadUInt16BigEndian(data, offset + 4);
-                if (parsed.Version != CurrentVersion || dataSize != FixedWireSize + accountLength)
+                if (parsed.Version != CurrentVersion || parsed.Reserved != 0)
                 {
                     return false;
                 }
 
-                parsed.Account = accountLength == 0
-                    ? string.Empty
-                    : Encoding.UTF8.GetString(data, offset + FixedWireSize, accountLength);
                 message = parsed;
                 return true;
             }

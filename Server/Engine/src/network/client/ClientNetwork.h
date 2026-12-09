@@ -31,6 +31,7 @@ namespace de::server::engine::network
 		OnClientNetworkConnectCallback OnConnect;
 		OnClientNetworkReceiveCallback OnReceive;
 		OnClientNetworkDisconnectCallback OnDisconnect;
+		std::function<bool(ClientNetworkSession::SessionId, const std::array<std::uint8_t, 32>&)> OnValidateHandshake;
 	};
 
 	class ClientNetwork

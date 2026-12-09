@@ -25,7 +25,7 @@ namespace de::server::engine::network
 
 	struct ClientHandShakeMessage
 	{
-		static constexpr std::uint16_t kCurrentVersion = 1;
+		static constexpr std::uint16_t kCurrentVersion = 2;
 		static constexpr std::size_t kWireSize = 12;
 
 		std::uint16_t version = kCurrentVersion;
@@ -34,6 +34,19 @@ namespace de::server::engine::network
 
 		std::array<std::uint8_t, kWireSize> Serialize() const;
 		static bool TryDeserialize(const void* data, std::size_t size, ClientHandShakeMessage& message);
+	};
+
+	struct ClientHandShakeRequest
+	{
+		static constexpr std::uint16_t kCurrentVersion = 2;
+		static constexpr std::size_t kWireSize = 44;
+		std::uint16_t version = kCurrentVersion;
+		std::uint16_t reserved = 0;
+		std::uint64_t sessionId = 0;
+		std::array<std::uint8_t, 32> admissionToken{};
+
+		std::array<std::uint8_t, kWireSize> Serialize() const;
+		static bool TryDeserialize(const void* data, std::size_t size, ClientHandShakeRequest& message);
 	};
 
 	struct GuidBytes
@@ -47,12 +60,11 @@ namespace de::server::engine::network
 
 	struct LoginReqMessage
 	{
-		static constexpr std::uint16_t kCurrentVersion = 1;
-		static constexpr std::size_t kFixedWireSize = 6;
+		static constexpr std::uint16_t kCurrentVersion = 2;
+		static constexpr std::size_t kFixedWireSize = 4;
 
 		std::uint16_t version = kCurrentVersion;
 		std::uint16_t reserved = 0;
-		std::string account;
 
 		static bool TryDeserialize(const void* data, std::size_t size, LoginReqMessage& message);
 	};

@@ -78,6 +78,10 @@ namespace de::server::engine
 		boost::json::object nodes;
 
 		nodes.emplace(serverId_, BuildSnapshotJson(serverId_, CollectProcessPerformanceSnapshot()));
+		const std::string loginServerId(config::GetCanonicalLoginServerId());
+		const auto loginSnapshot = latestNodePerformanceSnapshots_.find(loginServerId);
+		nodes.emplace(loginServerId, loginSnapshot == latestNodePerformanceSnapshots_.end()
+			? BuildMissingSnapshotJson(loginServerId) : BuildSnapshotJson(loginServerId, loginSnapshot->second));
 
 		for (const auto& [nodeServerId, gateConfig] : clusterConfig_.gate)
 		{

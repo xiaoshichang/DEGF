@@ -39,6 +39,7 @@ namespace de::server::engine
 		void TryDistributeStubs();
 		void TryNotifyAllNodeReady();
 		void TryNotifyOpenGate();
+		void TryNotifyOpenLogin();
 		TelnetCommandResult BeginTotalEntityCountCommand(std::uint64_t sessionId);
 		void CompleteTotalEntityCountCommand(std::uint64_t requestId, std::string response);
 		void FailTotalEntityCountCommand(std::uint64_t requestId, std::string response);
@@ -58,10 +59,14 @@ namespace de::server::engine
 		std::unordered_set<std::string> readyGameServerIds_;
 		std::unordered_set<std::string> networkReadyGameServerIds_;
 		std::unordered_set<std::string> stubDistributeReadyGateServerIds_;
+		std::unordered_set<std::string> clientReadyGateServerIds_;
 		std::unordered_map<std::uint64_t, PendingGmCommand> pendingGmCommands_;
 		std::uint64_t nextGmCommandRequestId_ = 1;
 		bool allNodeReadyNotified_ = false;
 		bool stubDistributeNotified_ = false;
 		bool openGateNotified_ = false;
+		bool loginReady_ = false;
+		bool openLoginNotified_ = false;
+		bool loginOpened_ = false;
 	};
 }

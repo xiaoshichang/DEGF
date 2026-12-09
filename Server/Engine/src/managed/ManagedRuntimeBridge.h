@@ -103,7 +103,7 @@ namespace de::server::engine::managed
 		NativePostManagedCallbackFn callback,
 		void* state
 	);
-	using NativeCompleteGateAuthValidationFn = std::int32_t (DE_MANAGED_CALLTYPE*)(
+	using NativeCompleteLoginAuthValidationFn = std::int32_t (DE_MANAGED_CALLTYPE*)(
 		void* context,
 		std::uint64_t requestId,
 		const void* payload,
@@ -125,7 +125,7 @@ namespace de::server::engine::managed
 		NativeAddTimerFn AddTimer = nullptr;
 		NativeCancelTimerFn CancelTimer = nullptr;
 		NativePostToIoContextFn PostToIoContext = nullptr;
-		NativeCompleteGateAuthValidationFn CompleteGateAuthValidation = nullptr;
+		NativeCompleteLoginAuthValidationFn CompleteLoginAuthValidation = nullptr;
 		NativeSendSystemCommandToServerFn SendSystemCommandToServer = nullptr;
 		NativeSendAvatarMovementToServerFn SendAvatarMovementToServer = nullptr;
 		NativeSendAvatarMovementToClientFn SendAvatarMovementToClient = nullptr;
@@ -149,10 +149,16 @@ namespace de::server::engine::managed
 	);
 	using ManagedHandleAllNodeReadyFn = int (DE_MANAGED_CALLTYPE*)(const void* payload, std::int32_t sizeBytes);
 	using ManagedHandleStubDistributeFn = int (DE_MANAGED_CALLTYPE*)(const void* payload, std::int32_t sizeBytes);
-	using ManagedBeginValidateGateAuthFn = int (DE_MANAGED_CALLTYPE*)(
+	using ManagedBeginValidateLoginAuthFn = int (DE_MANAGED_CALLTYPE*)(
 		std::uint64_t requestId,
 		const void* inputPayload,
 		std::int32_t inputSizeBytes
+	);
+	using ManagedSelectLoginGateFn = int (DE_MANAGED_CALLTYPE*)(
+		const void* inputPayload,
+		std::int32_t inputSizeBytes,
+		void* outputBuffer,
+		std::int32_t outputBufferSizeBytes
 	);
 	using ManagedHandleAvatarLoginReqFn = int (DE_MANAGED_CALLTYPE*)(
 		std::uint64_t clientSessionId,

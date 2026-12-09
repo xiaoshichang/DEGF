@@ -78,6 +78,9 @@ namespace DE.Server.NativeBridge
         [JsonPropertyName("managed")]
         public ManagedAssemblyConfig Managed { get; set; }
 
+        [JsonPropertyName("login")]
+        public JsonElement Login { get; set; }
+
         [JsonPropertyName("gate")]
         public Dictionary<string, JsonElement> Gate { get; set; } = new(StringComparer.Ordinal);
 
@@ -128,6 +131,11 @@ namespace DE.Server.NativeBridge
             }
 
             config.Database.Validate();
+            if (config.Login.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidOperationException("Managed cluster config section 'login' must be a singleton object.");
+            }
+
             if (config.Gate == null)
             {
                 config.Gate = new Dictionary<string, JsonElement>(StringComparer.Ordinal);

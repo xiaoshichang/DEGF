@@ -23,6 +23,37 @@ DemoServerAvatarEntity 映射到普通 DemoClientAvatarEntity；本人 DemoClien
 Space 使用 DemoServerSpaceEntity / DemoClientSpaceEntity 对应；工厂将客户端类名中的 Client 替换为 Server，PlayerAvatar 分支不参与观察者映射。
 反射发现的实体必须有公共无参构造函数；类型名映射冲突会在启动时报错。会话重置和鉴权清理会恢复框架默认类型。
 
+## Login 鉴权与 Gate 接入
+
+集群使用唯一 `Login` 进程和根节点 `login` 单例配置。客户端 AuthSystem.LoginUrl 默认为
+`http://127.0.0.1:4100/api/auth`，不再访问各 Gate 的 HTTP 鉴权端口，也不在客户端选择 Gate。
+每次登录生成一个非空 GUID RequestID，HTTP version 1 JSON 使用 `version`、`requestID`、`account`、`password` 字段。
+Login 返回的 `requestID` 和规范化 `account` 必须与本次尝试一致；客户端拒绝旧尝试的异步回调。
+
+Login 先检查账号／密码非空，启用数据库时再查询账号存在；当前不增加密码比对或其他账号安全功能。
+异步数据库查询结束后，托管完成回调通过 DEThreadDispatcher 回到 I/O 线程，只返回鉴权结果。
+原生回调在鉴权成功后重新收集当前可用 Gate，再同步调用 SelectLoginGateNative 查询规范化 Account → Gate 固定映射。
+没有映射时从这份最新列表中随机选择并立即记录，然后才请求该 Gate 预留会话；不使用异步查询开始前的 Gate 可用性快照。
+映射在本次 Login 进程内永久保留，预留失败、断线及 Avatar 销毁都不删除；已有 Gate 不可用时返回 503，不改派。
+当前不实现映射释放、Login 重启恢复或跨 Gate 接管。
+
+Gate 为预留分配 SessionId、KCP conv 和随机 32 字节 admissionToken；Login 在预留成功后返回
+`gateServerId`、`clientHost`、`clientPort`、十进制字符串 `sessionId`、`conv`、64 个十六进制字符组成的 `admissionToken` 和 `expiresAtUtc`。
+公开地址来自 Gate 的 `clientNetwork.publicEndpoint`，旧 `authNetwork` 配置已移除。
+AuthSystem 使用返回的端点和会话连接 KCP，并在 v2 握手请求中发送令牌。
+握手请求严格为 44 字节，响应仍为 12 字节；随后 v2 LoginReq 只有版本和保留字段共 4 字节，不携带账号。
+Gate 仅使用预留记录中的账号进入既有 Avatar 登录流程，LoginRsp 格式、Avatar 创建、同账号接管及迁移逻辑保持现有契约。
+
+Gate 验证对应会话未过期且令牌匹配后消费令牌，开始等待 LoginRsp 成功发出。
+根节点 `clientAdmission` 默认预留有效期 `reservationTtlMs=15000`、握手后登录完成期限 `loginTimeoutMs=10000`、
+每 Gate 待接入上限 `maxPendingPerGate=10000`；超时回收临时接入资源，不删除 Login 的固定 Account → Gate 映射。
+Login 的 HTTP 鉴权和预留流程另受 `login.requestTimeoutMs` 约束，本地配置为 3000 ms。
+
+GM 先完成分配表、Game 网络和 Stub 就绪，再发送 OpenGateNtf。
+每个 Gate 实际监听成功后回复 GateClientReadyNtf；Login 的鉴权运行时、HTTP 监听及全部 Gate 内网连接就绪后回复 LoginReadyNtf。
+GM 收齐上述确认才发送 OpenLoginNtf，Login 开放 `/api/auth` 并回复 LoginOpenedNtf；开放前请求返回未就绪。
+Login 和 Game 在 `database.enabled=true` 时初始化数据库服务，GM 和 Gate 不创建数据库服务。
+
 ## GameObject 层级
 
 GameInstance.Init 创建持久化的 Root（名称为 GameInstance），其下创建 EntityRoot 容器。

@@ -20,6 +20,7 @@ namespace DE.Server.NativeBridge
         Gm,
         Gate,
         Game,
+        Login,
     }
 
     /// <summary>
@@ -47,6 +48,7 @@ namespace DE.Server.NativeBridge
         public List<Type> StubTypes { get; private set; } = new();
         public ManagedRuntimeServerType ServerType { get; private set; }
         public GmCommandRuntimeState GmCommandRuntimeState { get; private set; }
+        public LoginServerRuntimeState LoginServerRuntimeState { get; private set; }
         public GateServerRuntimeState GateServerRuntimeState { get; private set; }
         public GameServerRuntimeState GameServerRuntimeState { get; private set; }
         public DatabaseService DatabaseService { get; private set; }
@@ -108,6 +110,17 @@ namespace DE.Server.NativeBridge
             return Current;
         }
 
+        public static LoginServerRuntimeState RequireCurrentLoginServerRuntimeState()
+        {
+            var runtimeState = RequireCurrent();
+            if (runtimeState.LoginServerRuntimeState == null)
+            {
+                throw new InvalidOperationException($"Managed runtime for server {runtimeState.ServerId} does not own login server runtime state.");
+            }
+
+            return runtimeState.LoginServerRuntimeState;
+        }
+
         public static GateServerRuntimeState RequireCurrentGateServerRuntimeState()
         {
             var runtimeState = RequireCurrent();
@@ -151,6 +164,11 @@ namespace DE.Server.NativeBridge
             if (string.Equals(serverId, "GM", StringComparison.OrdinalIgnoreCase))
             {
                 return ManagedRuntimeServerType.Gm;
+            }
+
+            if (string.Equals(serverId, "Login", StringComparison.Ordinal))
+            {
+                return ManagedRuntimeServerType.Login;
             }
 
             if (serverId.StartsWith("Gate", StringComparison.OrdinalIgnoreCase))
@@ -628,11 +646,12 @@ namespace DE.Server.NativeBridge
             _RegisterUnhandledExceptionHandlers();
             ClusterConfig = ManagedClusterConfig.Load(ConfigPath);
             _LoadManagedAssemblies();
-            if (ClusterConfig.Database.Enabled)
+            var usesDatabase = ServerType == ManagedRuntimeServerType.Login || ServerType == ManagedRuntimeServerType.Game;
+            if (usesDatabase && ClusterConfig.Database.Enabled)
             {
                 DatabaseService = new DatabaseService(ClusterConfig.Database);
             }
-            else
+            else if (usesDatabase)
             {
                 DELogger.Warn(
                     nameof(ManagedRuntimeState),
@@ -658,6 +677,10 @@ namespace DE.Server.NativeBridge
             {
                 GmCommandRuntimeState = new GmCommandRuntimeState(this);
             }
+            else if (ServerType == ManagedRuntimeServerType.Login)
+            {
+                LoginServerRuntimeState = new LoginServerRuntimeState(this);
+            }
             else if (ServerType == ManagedRuntimeServerType.Gate)
             {
                 GateServerRuntimeState = new GateServerRuntimeState(this);
@@ -673,9 +696,11 @@ namespace DE.Server.NativeBridge
         private void UninitializeCore()
         {
             GmCommandRuntimeState?.Uninitialize();
+            LoginServerRuntimeState?.Uninitialize();
             GateServerRuntimeState?.Uninitialize();
             GameServerRuntimeState?.Uninitialize();
             GmCommandRuntimeState = null;
+            LoginServerRuntimeState = null;
             GateServerRuntimeState = null;
             GameServerRuntimeState = null;
 

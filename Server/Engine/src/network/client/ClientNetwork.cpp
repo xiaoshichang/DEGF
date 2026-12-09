@@ -476,15 +476,17 @@ namespace de::server::engine::network
 
 	void ClientNetwork::HandleHandShakeReq(ClientNetworkSession& session, const std::vector<std::byte>& data)
 	{
-		network::ClientHandShakeMessage message;
-		if (!network::ClientHandShakeMessage::TryDeserialize(data.data(), data.size(), message))
+		network::ClientHandShakeRequest message;
+		if (!network::ClientHandShakeRequest::TryDeserialize(data.data(), data.size(), message))
 		{
 			Logger::Warn("ClientNetwork", "Received invalid client handshake payload.");
 			DestroySession(session.GetSessionId());
 			return;
 		}
 
-		if (message.sessionId != session.GetSessionId())
+		if (message.sessionId != session.GetSessionId()
+			|| !callbacks_.OnValidateHandshake
+			|| !callbacks_.OnValidateHandshake(message.sessionId, message.admissionToken))
 		{
 			Logger::Warn("ClientNetwork", "Received client handshake with mismatched session id.");
 			DestroySession(session.GetSessionId());
@@ -492,7 +494,11 @@ namespace de::server::engine::network
 		}
 
 		const auto sessionId = session.GetSessionId();
-		if (!SendFrame(session, static_cast<std::uint32_t>(MessageID::CS::HandShakeRsp), data, false))
+		network::ClientHandShakeMessage response;
+		response.sessionId = sessionId;
+		const auto responseBytes = response.Serialize();
+		if (!SendFrame(session, static_cast<std::uint32_t>(MessageID::CS::HandShakeRsp),
+			ToByteVector(responseBytes.data(), responseBytes.size()), false))
 		{
 			Logger::Warn("ClientNetwork", "Failed to send client handshake response.");
 			DestroySession(sessionId);
@@ -502,7 +508,11 @@ namespace de::server::engine::network
 		session.OnConnected();
 		if (!shuttingDown_ && callbacks_.OnConnect != nullptr)
 		{
-			callbacks_.OnConnect(session.GetSessionId());
+			callbacks_.OnConnect(sessionId);
+			if (FindSession(sessionId) == nullptr)
+			{
+				return;
+			}
 		}
 
 		Logger::Info(
@@ -560,6 +570,11 @@ namespace de::server::engine::network
 		}
 
 		ikcp_update(kcp, GetCurrentMs());
+		if (messageId == static_cast<std::uint32_t>(MessageID::CS::LoginRsp))
+		{
+			// A rejected login may disconnect after this dispatch; emit its response before releasing KCP.
+			ikcp_flush(kcp);
+		}
 		return true;
 	}
 

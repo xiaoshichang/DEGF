@@ -247,7 +247,7 @@ namespace DE.Server.NativeBridge
         }
 
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-        public static int BeginValidateGateAuthNative(ulong requestId, IntPtr inputPayload, int inputSizeBytes)
+        public static int BeginValidateLoginAuthNative(ulong requestId, IntPtr inputPayload, int inputSizeBytes)
         {
             try
             {
@@ -257,52 +257,83 @@ namespace DE.Server.NativeBridge
                 }
 
                 var requestPayload = _CopyPayloadFromNative(inputPayload, inputSizeBytes);
-                var request = JsonSerializer.Deserialize<GateAuthValidationRequest>(requestPayload, s_jsonSerializerOptions);
+                var request = JsonSerializer.Deserialize<LoginAuthValidationRequest>(requestPayload, s_jsonSerializerOptions);
                 if (request == null)
                 {
                     return -3;
                 }
 
-                _ = CompleteGateAuthValidationAsync(requestId, request);
+                _ = CompleteLoginAuthValidationAsync(requestId, request);
                 return 0;
             }
             catch (Exception exception)
             {
-                _LogManagedEntryException(nameof(BeginValidateGateAuthNative), exception);
+                _LogManagedEntryException(nameof(BeginValidateLoginAuthNative), exception);
                 return -2;
             }
         }
 
-        private static async Task CompleteGateAuthValidationAsync(ulong requestId, GateAuthValidationRequest request)
+        private static async Task CompleteLoginAuthValidationAsync(ulong requestId, LoginAuthValidationRequest request)
         {
-            GateAuthValidationResult result;
+            LoginAuthValidationResult result;
             try
             {
-                result = await ManagedRuntimeState.RequireCurrentGateServerRuntimeState().ValidateAuthAsync(request);
+                result = await ManagedRuntimeState.RequireCurrentLoginServerRuntimeState().ValidateAuthAsync(request);
             }
             catch (Exception exception)
             {
-                DELogger.Error(nameof(ManagedAPI), $"Async gate auth validation failed: {exception}");
-                result = new GateAuthValidationResult
+                DELogger.Error(nameof(ManagedAPI), $"Async login auth validation failed: {exception}");
+                result = new LoginAuthValidationResult
                 {
                     StatusCode = 503,
                     Error = "auth validator unavailable",
                 };
             }
 
-            var responsePayload = JsonSerializer.SerializeToUtf8Bytes(result, s_jsonSerializerOptions);
             var posted = DEThreadDispatcher.Post(
                 () =>
                 {
-                    if (!NativeAPI.CompleteGateAuthValidation(requestId, responsePayload))
+                    var responsePayload = JsonSerializer.SerializeToUtf8Bytes(result, s_jsonSerializerOptions);
+                    if (!NativeAPI.CompleteLoginAuthValidation(requestId, responsePayload))
                     {
-                        DELogger.Warn(nameof(ManagedAPI), $"Failed to complete gate auth validation request {requestId}.");
+                        DELogger.Warn(nameof(ManagedAPI), $"Failed to complete login auth validation request {requestId}.");
                     }
                 }
             );
             if (!posted)
             {
-                DELogger.Warn(nameof(ManagedAPI), $"Failed to post gate auth validation completion {requestId} to io_context.");
+                DELogger.Warn(nameof(ManagedAPI), $"Failed to post login auth validation completion {requestId} to io_context.");
+            }
+        }
+
+        /// <summary>
+        /// Selects the permanent route on the native I/O thread using Gate availability refreshed after authentication.
+        /// </summary>
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+        public static int SelectLoginGateNative(IntPtr inputPayload, int inputSizeBytes, IntPtr outputBuffer, int outputBufferSizeBytes)
+        {
+            try
+            {
+                if (!ManagedRuntimeState.IsInitialized)
+                {
+                    return -1;
+                }
+
+                var requestPayload = _CopyPayloadFromNative(inputPayload, inputSizeBytes);
+                var request = JsonSerializer.Deserialize<LoginAuthValidationRequest>(requestPayload, s_jsonSerializerOptions);
+                if (request == null)
+                {
+                    return -3;
+                }
+
+                var result = ManagedRuntimeState.RequireCurrentLoginServerRuntimeState().SelectGate(request.Account, request.GateServerIds);
+                var responsePayload = JsonSerializer.SerializeToUtf8Bytes(result, s_jsonSerializerOptions);
+                return _WritePayloadToNative(responsePayload, outputBuffer, outputBufferSizeBytes);
+            }
+            catch (Exception exception)
+            {
+                _LogManagedEntryException(nameof(SelectLoginGateNative), exception);
+                return -2;
             }
         }
 

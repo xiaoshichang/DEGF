@@ -51,7 +51,12 @@ namespace de::server::engine::config
 
 		std::uint16_t GetUInt16(const json::object& object, std::string_view key)
 		{
-			return static_cast<std::uint16_t>(json::value_to<std::uint64_t>(object.at(key)));
+			const auto value = json::value_to<std::uint64_t>(object.at(key));
+			if (value > 65535)
+			{
+				throw std::invalid_argument("Config port is out of range: " + std::string(key));
+			}
+			return static_cast<std::uint16_t>(value);
 		}
 
 		std::uint16_t GetUInt16OrDefault(const json::object& object, std::string_view key, std::uint16_t defaultValue)
@@ -106,12 +111,34 @@ namespace de::server::engine::config
 
 		GateConfig ParseGateConfig(const json::object& object)
 		{
+			const auto& clientNetwork = object.at("clientNetwork").as_object();
+			const auto publicEndpoint = ParseEndpointConfig(clientNetwork.at("publicEndpoint").as_object());
+			if (publicEndpoint.host.empty() || publicEndpoint.host == "0.0.0.0" || publicEndpoint.host == "::" || publicEndpoint.port == 0)
+			{
+				throw std::invalid_argument("Gate clientNetwork.publicEndpoint must be a client-reachable address.");
+			}
 			return GateConfig{
 				ParseNetworkConfig(object.at("innerNetwork").as_object()),
-				ParseNetworkConfig(object.at("authNetwork").as_object()),
-				ParseNetworkConfig(object.at("clientNetwork").as_object()),
+				{ ParseEndpointConfig(clientNetwork.at("listenEndpoint").as_object()), publicEndpoint },
 				object.if_contains("telnet") != nullptr ? ParseTelnetConfig(object.at("telnet").as_object()) : TelnetConfig{}
 			};
+		}
+
+		LoginConfig ParseLoginConfig(const json::object& object)
+		{
+			LoginConfig result{
+				ParseNetworkConfig(object.at("innerNetwork").as_object()),
+				ParseHttpConfig(object.at("http").as_object()),
+				object.if_contains("telnet") != nullptr ? ParseTelnetConfig(object.at("telnet").as_object()) : TelnetConfig{},
+				GetString(object, "gateSelection"),
+				GetInt(object, "requestTimeoutMs")
+			};
+			if (result.gateSelection != "Random" || result.requestTimeoutMs <= 0
+				|| result.innerNetwork.listenEndpoint.port == 0 || result.http.listenEndpoint.port == 0)
+			{
+				throw std::invalid_argument("Invalid Login configuration: Random selection and positive timeout/ports are required.");
+			}
+			return result;
 		}
 
 		GameConfig ParseGameConfig(const json::object& object)
@@ -167,6 +194,16 @@ namespace de::server::engine::config
 			GetString(root.at("managed").as_object(), "gameplayDll")
 		};
 		clusterConfig.gm = ParseGMConfig(root.at("gm").as_object());
+		clusterConfig.login = ParseLoginConfig(root.at("login").as_object());
+		const auto& admission = root.at("clientAdmission").as_object();
+		clusterConfig.clientAdmission = ClientAdmissionConfig{
+			GetInt(admission, "reservationTtlMs"), GetInt(admission, "loginTimeoutMs"), GetInt(admission, "maxPendingPerGate")
+		};
+		if (clusterConfig.clientAdmission.reservationTtlMs <= 0 || clusterConfig.clientAdmission.loginTimeoutMs <= 0
+			|| clusterConfig.clientAdmission.maxPendingPerGate <= 0)
+		{
+			throw std::invalid_argument("Client admission timeouts and capacity must be positive.");
+		}
 
 		for (const auto& [serverId, gateConfig] : root.at("gate").as_object())
 		{
@@ -176,6 +213,26 @@ namespace de::server::engine::config
 		for (const auto& [serverId, gameConfig] : root.at("game").as_object())
 		{
 			clusterConfig.game.emplace(std::string(serverId), ParseGameConfig(gameConfig.as_object()));
+		}
+		if (clusterConfig.gate.empty() || clusterConfig.game.empty())
+		{
+			throw std::invalid_argument("At least one Gate and one Game are required.");
+		}
+		for (const auto& [serverId, gateConfig] : clusterConfig.gate)
+		{
+			(void)gateConfig;
+			if (IsGmServerId(serverId) || IsLoginServerId(serverId) || clusterConfig.game.count(serverId) != 0)
+			{
+				throw std::invalid_argument("Duplicate or reserved server ID: " + serverId);
+			}
+		}
+		for (const auto& [serverId, gameConfig] : clusterConfig.game)
+		{
+			(void)gameConfig;
+			if (IsGmServerId(serverId) || IsLoginServerId(serverId))
+			{
+				throw std::invalid_argument("Reserved server ID: " + serverId);
+			}
 		}
 
 		return clusterConfig;
@@ -189,6 +246,16 @@ namespace de::server::engine::config
 	bool IsGmServerId(std::string_view serverId)
 	{
 		return serverId == "gm" || serverId == kCanonicalGmServerId;
+	}
+
+	std::string_view GetCanonicalLoginServerId()
+	{
+		return "Login";
+	}
+
+	bool IsLoginServerId(std::string_view serverId)
+	{
+		return serverId == GetCanonicalLoginServerId();
 	}
 
 	const GateConfig* FindGateConfig(const ClusterConfig& clusterConfig, std::string_view serverId)

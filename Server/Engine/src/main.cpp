@@ -2,6 +2,7 @@
 #include "core/Logger.h"
 #include "server/game/GameServer.h"
 #include "server/gate/GateServer.h"
+#include "server/login/LoginServer.h"
 #include "server/gm/GMServer.h"
 
 #include <exception>
@@ -36,6 +37,10 @@ namespace
 		if (config::IsGmServerId(serverId))
 		{
 			return std::make_unique<GMServer>(serverId, configPath, clusterConfig);
+		}
+		if (config::IsLoginServerId(serverId))
+		{
+			return std::make_unique<LoginServer>(serverId, configPath, clusterConfig);
 		}
 
 		if (const auto* gateConfig = config::FindGateConfig(clusterConfig, serverId))

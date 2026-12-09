@@ -4,11 +4,12 @@
 
 namespace de::server::engine
 {
-	struct GateAuthValidationResult
+	struct LoginAuthValidationResult
 	{
 		bool IsSuccess = false;
 		int StatusCode = 503;
 		std::string Error;
-		std::string ExpectedServerId;
+		std::string GateServerId;
+		std::string Account;
 	};
 }

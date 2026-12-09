@@ -9,15 +9,27 @@
 
 ### 服务器集群
 
-每个集群包含一个 GM 节点、若干 Game 节点和若干 Gate 节点，均运行同一个 `DEServer` 程序，通过配置和节点 ID 区分职责。
+每个集群包含一个 GM、一个 Login、若干 Game 和若干 Gate 节点，均运行同一个 `DEServer` 程序，通过配置和节点 ID 区分职责。
+Login 的唯一进程名为 `Login`，配置为根节点 `login` 单例对象，不使用 `Login0` 或按 ID 索引的 Login 字典。
 
 1. GM 控制集群启动、关闭、节点状态、统计、Stub 分配和 GM 指令分发。
 2. Game 承载 C# 实体和业务逻辑。Game 之间不直连，跨 Game 通信必须经过 Gate 转发。
-3. Gate 负责账号鉴权、客户端连接管理、消息转发，以及 Avatar 动态路由、迁移期间的客户端输入缓存和 Start / End 逆序时的客户端输出缓存。
+3. Login 提供 HTTP 账号鉴权并永久保存规范化 Account → Gate 映射；首次鉴权成功后随机选择当前可用 Gate，在发起预留前记录映射。
+   失败、断线和 Avatar 销毁均不删除该映射；已分配 Gate 不可用时返回 503，不改派，也不实现重启恢复或映射释放。
+4. Gate 接受 Login 的客户端预留，生成带过期时间的随机令牌，管理客户端连接、消息转发和 Avatar 动态路由，
+   并负责迁移期间的客户端输入缓存和 Start / End 逆序时的客户端输出缓存。
 
 集群启动先由 GM 向全部 Game / Gate 下发 Stub 分配表；Game 收到后连接全部 Gate，完成内网注册后上报 `GameNetworkReadyNtf`。
 GM 等全部 Game 网络就绪、全部 Gate 确认分配表后，发送 `AllNodeReadyNtf` 启动 Stub 初始化，保证跨 Game 创建空间时路由已可用。
-全部 Game 的 Stub 就绪并上报 `GameReadyNtf` 后，GM 才发送 `OpenGateNtf` 开放客户端连接。
+全部 Game 的 Stub 就绪并上报 `GameReadyNtf` 后，GM 发送 `OpenGateNtf`；Gate 实际开始监听客户端端口后返回 `GateClientReadyNtf`。
+Login 在鉴权运行时、HTTP 监听及到全部 Gate 的内网连接就绪后上报 `LoginReadyNtf`。
+GM 等全部 Gate 的实际监听确认和 Login 就绪后发送 `OpenLoginNtf`，Login 开放鉴权并返回 `LoginOpenedNtf`，集群才完成启动。
+客户端默认向 `http://127.0.0.1:4100/api/auth` 提交 version 1 JSON，携带本次登录的 GUID `requestID`、account 和 password。
+鉴权仍仅检查账号／密码非空及启用 DB 时账号存在，不增加密码校验机制；托管异步查询结束后回到 I/O 线程。
+原生完成回调重新收集当前可用 Gate，通过同步 `SelectLoginGateNative` 查询或分配固定路由，再发起预留，不使用鉴权前的可用性快照。
+Login 通过 `PrepareClientLoginReq/Rsp`（SS `0x00020012/13`，version 1 JSON）向 Gate 预留会话，再返回公开端点、会话、KCP conv 和令牌。
+客户端 v2 握手请求为 44 字节（包含 32 字节令牌），响应为 12 字节；v2 LoginReq 严格为 4 字节，不再携带账号，LoginRsp 保持原格式。
+Gate 从预留记录取得账号；令牌只能用于对应会话的首次握手，预留过期和握手后的登录超时均清理临时接入资源，不影响 Login 的固定映射。
 
 ### 分布式实体与通信
 
@@ -204,10 +216,13 @@ Unity 工程包含框架、Demo 业务和双端共享源码。框架源码根目
 - 数据工程可依赖 DataFramework，不依赖实体或业务逻辑层；共享代码需兼容 Unity，不引入服务端专用 API 或 Unity 引擎依赖。
 - `DataRuntime` 按单线程使用；后台预热必须完成后再访问数据或关闭运行时，每张表的 Provider 由工厂独立创建。
 - `Server/Config/local-dev.json` 为本地集群配置，包含节点、日志、KCP、托管程序集、预加载程序集、数据目录和 MongoDB 设置。
+  `login` 为单例对象；Gate 的 `clientNetwork.publicEndpoint` 定义返回客户端的公开 KCP 端点，替代旧的 Gate `authNetwork`。
+  根节点 `clientAdmission` 默认 reservationTtlMs=15000、loginTimeoutMs=10000、maxPendingPerGate=10000。
 - 配置中的托管 DLL 和 `dataRoot` 相对路径以配置文件所在目录为基准。默认托管 DLL 指向 Debug/net10.0 输出。
-- `database.enabled` 默认 `true`，托管运行时启动时连接并检查 MongoDB，可用 `DEGF_MONGODB_URI` 覆盖连接字符串。
+- `database.enabled` 默认 `true`，仅 Login 和 Game 的托管运行时启动时连接并检查 MongoDB，GM / Gate 不创建数据库服务。
+  可用 `DEGF_MONGODB_URI` 覆盖连接字符串。
   本地配置暂设为 `false`，用于无 DB 联调：跳过数据库参数校验、初始化和账号存在性查询，仍保留账号、密码非空检查与 Gate 路由校验。
-  关闭时 `DatabaseService` 为 null，各节点启动日志明确提示无 DB 开发模式；不能验证数据库读写或账号存在性，恢复 DB 时将其设回 `true`。
+  关闭时 `DatabaseService` 为 null，Login / Game 启动日志明确提示无 DB 开发模式；不能验证数据库读写或账号存在性，恢复 DB 时将其设回 `true`。
 - `Server/Scripts/start_server_cluster.py`、`kill_server_cluster.py` 实现集群启动与强杀，当前提供 `.bat` 包装入口。
 - 启动脚本支持 `--config` 和 `--exe`，默认使用本地配置和 Debug 引擎产物；集群日志默认写入 `Server/Scripts/logs`。
 

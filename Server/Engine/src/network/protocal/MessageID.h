@@ -42,6 +42,12 @@ namespace de::server::engine::network
 			SystemCommandNtf = 0x0002000Fu,
 			GameNetworkReadyNtf = 0x00020010u,
 			AvatarMovementNtf = 0x00020011u,
+			PrepareClientLoginReq = 0x00020012u,
+			PrepareClientLoginRsp = 0x00020013u,
+			GateClientReadyNtf = 0x00020014u,
+			LoginReadyNtf = 0x00020015u,
+			OpenLoginNtf = 0x00020016u,
+			LoginOpenedNtf = 0x00020017u,
 		};
 
 		constexpr bool IsCS(std::uint32_t messageId)

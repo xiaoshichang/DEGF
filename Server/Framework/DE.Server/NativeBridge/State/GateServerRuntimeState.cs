@@ -3,9 +3,6 @@ using System.Collections.Generic;
 using Assets.Scripts.DE.Share;
 using System.Security.Cryptography;
 using System.Text;
-using System.Threading.Tasks;
-using DE.Server.Auth;
-using DE.Server.Database;
 using DE.Server.Entities;
 
 namespace DE.Server.NativeBridge
@@ -38,56 +35,6 @@ namespace DE.Server.NativeBridge
         public Dictionary<Guid, AvatarAccount> AvatarIdToAccount { get; } = new();
         public Dictionary<ulong, Guid> ClientSessionIdToAvatarId { get; } = new();
         public Dictionary<string, Guid> AccountToAvatarId { get; } = new(StringComparer.Ordinal);
-
-        public GateAuthValidationResult ValidateAuth(GateAuthValidationRequest request)
-        {
-            if (request == null)
-            {
-                throw new ArgumentNullException(nameof(request));
-            }
-
-            IReadOnlyList<string> gateServerIds = request.GateServerIds;
-            if (gateServerIds == null)
-            {
-                gateServerIds = Array.Empty<string>();
-            }
-
-            return GateAuthValidator.Validate(
-                _managedRuntimeState.ServerId,
-                request.Account,
-                request.Password,
-                gateServerIds
-            );
-        }
-
-        public async Task<GateAuthValidationResult> ValidateAuthAsync(GateAuthValidationRequest request)
-        {
-            var routeResult = ValidateAuth(request);
-            if (!routeResult.IsSuccess)
-            {
-                return routeResult;
-            }
-
-            if (!_managedRuntimeState.ClusterConfig.Database.Enabled)
-            {
-                return routeResult;
-            }
-
-            var databaseService = _managedRuntimeState.DatabaseService;
-            using (var cancellation = databaseService.CreateOperationCancellation())
-            {
-                if (await AccountCollection.ExistsAsync(databaseService, request.Account, cancellation.Token))
-                {
-                    return routeResult;
-                }
-            }
-
-            return new GateAuthValidationResult
-            {
-                StatusCode = 401,
-                Error = "account not found",
-            };
-        }
 
         public bool HandleAvatarLoginReq(ulong clientSessionId, string account)
         {

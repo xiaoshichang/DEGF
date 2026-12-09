@@ -3,6 +3,71 @@
 RPC addresses entity methods. SystemCommand addresses framework operations dispatched by Game or Gate RuntimeState.
 They have separate message IDs, envelopes, native send APIs and managed receive entry points.
 
+## Login admission
+
+The cluster has one canonical `Login` process and one root `login` configuration object, with no `Login0` or ID-indexed Login map.
+Login owns HTTP authentication at `/api/auth` (default port 4100); Gate owns KCP client admission and the existing Avatar login flow.
+The client sends a version-1 JSON POST with `version`, `requestID`, `account` and `password`.
+`requestID` is a client-generated nonempty GUID in hyphenated form, normalized to lowercase; it identifies this login attempt.
+It is independent of the native/managed numeric authentication callback request ID.
+
+Authentication currently checks nonempty account/password and, when the database is enabled, account existence only.
+Login and Game initialize the enabled database service; GM and Gate do not create it.
+After the asynchronous account query, managed completion posts only the authentication result to the I/O thread through DEThreadDispatcher.
+After authentication succeeds, native Login collects the currently available Gates again and calls synchronous `SelectLoginGateNative`.
+On that thread managed Login looks up the normalized Account-to-Gate mapping, or randomly selects from this fresh list and records the mapping
+before issuing the native reservation request. The pre-authentication availability snapshot is not used for selection.
+The mapping remains for the entire Login process lifetime, including reservation failures,
+disconnects and Avatar destruction. An unavailable assigned Gate returns 503 without reassignment.
+Mapping release, persistence, Login restart recovery and cross-Gate takeover are not implemented.
+
+The asynchronous native/managed authentication bridge uses `BeginValidateLoginAuthNative` and `CompleteLoginAuthValidation`.
+`SelectLoginGateNative` is a separate synchronous managed export with input/output buffer arguments; it adds no NativeApiTable slot.
+The completion pointer retains the former authentication slot in NativeApiTable; the rename does not change table layout.
+Authentication request JSON contains `account`, `password`; gate-selection request JSON contains `account`, `gateServerIds`.
+Both use result JSON fields `isSuccess`, `statusCode`, `error`, `gateServerId`, `account` (normalized);
+the authentication result has no assigned Gate until the separate selection call completes.
+
+| SS message | ID | Sender → recipient | Payload |
+| --- | --- | --- | --- |
+| PrepareClientLoginReq | 0x00020012 | Login → Gate | Version-1 UTF-8 JSON |
+| PrepareClientLoginRsp | 0x00020013 | Gate → Login | Version-1 UTF-8 JSON |
+| GateClientReadyNtf | 0x00020014 | Gate → GM | Empty; client listener is actually listening |
+| LoginReadyNtf | 0x00020015 | Login → GM | Empty; authentication, HTTP and all Gate links are ready |
+| OpenLoginNtf | 0x00020016 | GM → Login | Empty; allow public authentication |
+| LoginOpenedNtf | 0x00020017 | Login → GM | Empty; public login has opened |
+
+PrepareClientLoginReq contains `version=1`, `requestID`, `account`.
+PrepareClientLoginRsp contains `version=1`, `requestID`, `account`, `success`, `statusCode`, `code`, `error`,
+`sessionId`, `conv`, `admissionToken`, `expiresAtUtc`. JSON field names use lower camel case, including the exact spelling `requestID`.
+`sessionId` is a decimal string, `conv` is a uint32 JSON number, `admissionToken` is 64 lowercase hex characters encoding 32 random bytes,
+and `expiresAtUtc` is a UTC timestamp. Gate accepts prepare requests only from the registered canonical Login connection.
+The HTTP success body returns `version`, `requestID`, `account`, `gateServerId`, `clientHost`, `clientPort`, `sessionId`, `conv`,
+`admissionToken`, `expiresAtUtc`; the public endpoint comes from that Gate's `clientNetwork.publicEndpoint`, replacing `authNetwork`.
+HTTP failures carry `version`, `requestID`, `code`, `error` with the corresponding HTTP status.
+
+| CS message | ID | Payload excluding the existing frame header |
+| --- | --- | --- |
+| HandShakeReq | 0x00010001 | Version 2 uint16, reserved uint16, SessionId uint64, token 32 bytes: exactly 44 bytes |
+| HandShakeRsp | 0x00010002 | Version 2 uint16, reserved uint16, SessionId uint64: exactly 12 bytes |
+| LoginReq | 0x00010004 | Version 2 uint16, reserved uint16: exactly 4 bytes; no account |
+| LoginRsp | 0x00010005 | Existing version-1 response format remains unchanged |
+
+Integer fields in these binary payloads use big-endian encoding. Gate checks the reservation, expiry and matching token before
+accepting the initial handshake, then consumes the token. LoginReq obtains the account solely from the corresponding reservation.
+Root `clientAdmission` defaults are `reservationTtlMs=15000`, `loginTimeoutMs=10000`, `maxPendingPerGate=10000`.
+The reservation expires before handshake; a separate deadline bounds login completion after handshake.
+Expired or disconnected admissions release temporary session resources without removing the permanent Login account mapping.
+`login.requestTimeoutMs` bounds the HTTP authentication/reservation exchange (3000 ms in the local configuration).
+Login retains each RequestID's original account and retry-window deadline for its process lifetime, without retaining credentials or tokens.
+Retries within that window reach Gate's reservation deduplication; expired RequestIDs require a new login attempt and cannot allocate another session.
+The window is fixed at first receipt, and each pending request deadline is capped by that window.
+
+GM preserves the existing Stub-distribution, Game-network and Game-Stub readiness barriers, then sends OpenGateNtf.
+It waits for every GateClientReadyNtf and LoginReadyNtf before OpenLoginNtf, and considers startup complete only after LoginOpenedNtf.
+Binding the HTTP listener alone does not open login; requests before the GM grant fail with LoginNotReady.
+Avatar creation, same-account session takeover, world initialization and migration continue through their existing Gate/Game paths.
+
 ## Avatar movement
 
 Continuous Avatar movement uses a third, dedicated channel. It does not call entity RPC dispatch or generate property patches.
@@ -93,7 +158,7 @@ Avatar migration protocol v4 transfers the current and last accepted session and
 
 `ServerStubCaller`, `ServerMailboxCaller`, `AvatarRpcCaller.CallAvatarProxy` and `ServerAvatarEntity.CallClient` provide these paths.
 Game-to-Game calls pass through a Gate. ServerMailbox is a fixed address; Avatar proxies follow the OwnerGate's dynamic route.
-The Gate converts ClientAvatarProxy calls to the existing client Avatar RPC wire format, so the login/client protocol remains unchanged.
+The Gate converts ClientAvatarProxy calls to the existing client Avatar RPC wire format; Login admission does not change that RPC format.
 Client-originated Avatar RPCs are assigned the authenticated Avatar ID at the Gate and forwarded as ServerAvatarProxy calls.
 
 The server RPC envelope version is 3. The target enum is independent of framework command categories.
@@ -102,7 +167,7 @@ The server RPC envelope version is 3. The target enum is independent of framewor
 
 `SystemCommandNtf` is SS message ID `0x0002000F`, alongside `ServerRpcNtf` (`0x0002000B`).
 `NativeAPI.SendSystemCommandToServer` and `ManagedAPI.HandleSystemCommandNative` form its native/managed boundary.
-The native API table appends the new send pointer after CompleteGateAuthValidation; Engine and Framework must be rebuilt together.
+The native API table appends the new send pointer after CompleteLoginAuthValidation; Engine and Framework must be rebuilt together.
 
 The version-2 envelope uses big-endian integer fields, the existing Guid byte representation, and UTF-8 server IDs:
 

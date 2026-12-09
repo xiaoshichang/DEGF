@@ -43,7 +43,8 @@ namespace de::server::engine
 		constexpr const char_t* kBuildStubDistributePayloadMethodName = DE_HOST_CHAR_LITERAL("BuildStubDistributePayloadNative");
 		constexpr const char_t* kHandleAllNodeReadyMethodName = DE_HOST_CHAR_LITERAL("HandleAllNodeReadyNative");
 		constexpr const char_t* kHandleStubDistributeMethodName = DE_HOST_CHAR_LITERAL("HandleStubDistributeNative");
-		constexpr const char_t* kBeginValidateGateAuthMethodName = DE_HOST_CHAR_LITERAL("BeginValidateGateAuthNative");
+		constexpr const char_t* kBeginValidateLoginAuthMethodName = DE_HOST_CHAR_LITERAL("BeginValidateLoginAuthNative");
+		constexpr const char_t* kSelectLoginGateMethodName = DE_HOST_CHAR_LITERAL("SelectLoginGateNative");
 		constexpr const char_t* kHandleAvatarLoginReqMethodName = DE_HOST_CHAR_LITERAL("HandleAvatarLoginReqNative");
 		constexpr const char_t* kHandleCreateAvatarReqMethodName = DE_HOST_CHAR_LITERAL("HandleCreateAvatarReqNative");
 		constexpr const char_t* kHandleCreateAvatarRspMethodName = DE_HOST_CHAR_LITERAL("HandleCreateAvatarRspNative");
@@ -150,7 +151,7 @@ namespace de::server::engine
 			return payload;
 		}
 
-		std::string SerializeGateAuthRequest(
+		std::string SerializeLoginAuthRequest(
 			const std::string& account,
 			const std::string& password,
 			const std::vector<std::string>& gateServerIds
@@ -171,9 +172,9 @@ namespace de::server::engine
 			);
 		}
 
-		bool TryParseGateAuthValidationResultPayload(std::string_view payload, GateAuthValidationResult& result)
+		bool TryParseLoginAuthValidationResultPayload(std::string_view payload, LoginAuthValidationResult& result)
 		{
-			result = GateAuthValidationResult{};
+			result = LoginAuthValidationResult{};
 			if (payload.empty())
 			{
 				return false;
@@ -212,10 +213,14 @@ namespace de::server::engine
 				result.Error = boost::json::value_to<std::string>(*errorValue);
 			}
 
-			if (const auto* expectedServerIdValue = object.if_contains("expectedServerId");
-				expectedServerIdValue != nullptr && expectedServerIdValue->is_string())
+			if (const auto* gateServerIdValue = object.if_contains("gateServerId");
+				gateServerIdValue != nullptr && gateServerIdValue->is_string())
 			{
-				result.ExpectedServerId = boost::json::value_to<std::string>(*expectedServerIdValue);
+				result.GateServerId = boost::json::value_to<std::string>(*gateServerIdValue);
+			}
+			if (const auto* accountValue = object.if_contains("account"); accountValue != nullptr && accountValue->is_string())
+			{
+				result.Account = boost::json::value_to<std::string>(*accountValue);
 			}
 
 			if (result.IsSuccess && result.StatusCode == 0)
@@ -790,7 +795,7 @@ namespace de::server::engine
 		}
 	}
 
-	std::int32_t DE_MANAGED_CALLTYPE ManagedRuntimeService::NativeCompleteGateAuthValidation(
+	std::int32_t DE_MANAGED_CALLTYPE ManagedRuntimeService::NativeCompleteLoginAuthValidation(
 		void* context,
 		std::uint64_t requestId,
 		const void* payload,
@@ -805,23 +810,23 @@ namespace de::server::engine
 
 		try
 		{
-			std::function<void(GateAuthValidationResult)> callback;
-			const auto iterator = service->gateAuthValidationCallbacks_.find(requestId);
-			if (iterator == service->gateAuthValidationCallbacks_.end())
+			std::function<void(LoginAuthValidationResult)> callback;
+			const auto iterator = service->loginAuthValidationCallbacks_.find(requestId);
+			if (iterator == service->loginAuthValidationCallbacks_.end())
 			{
-				Logger::Warn("ManagedRuntimeService", "Received unknown gate auth validation completion: " + std::to_string(requestId));
+				Logger::Warn("ManagedRuntimeService", "Received unknown login auth validation completion: " + std::to_string(requestId));
 				return 0;
 			}
 
 			callback = std::move(iterator->second);
-			service->gateAuthValidationCallbacks_.erase(iterator);
+			service->loginAuthValidationCallbacks_.erase(iterator);
 
 			const auto* data = static_cast<const char*>(payload);
 			const std::string responsePayload = payloadSizeBytes == 0 || data == nullptr
 				? std::string{}
 				: std::string(data, static_cast<std::size_t>(payloadSizeBytes));
-			GateAuthValidationResult result;
-			if (!TryParseGateAuthValidationResultPayload(responsePayload, result))
+			LoginAuthValidationResult result;
+			if (!TryParseLoginAuthValidationResultPayload(responsePayload, result))
 			{
 				result.StatusCode = 503;
 				result.Error = "auth validator returned invalid payload";
@@ -836,12 +841,12 @@ namespace de::server::engine
 		}
 		catch (const std::exception& exception)
 		{
-			Logger::Error("ManagedRuntimeService", "NativeCompleteGateAuthValidation failed: " + std::string(exception.what()));
+			Logger::Error("ManagedRuntimeService", "NativeCompleteLoginAuthValidation failed: " + std::string(exception.what()));
 			return 0;
 		}
 		catch (...)
 		{
-			Logger::Error("ManagedRuntimeService", "NativeCompleteGateAuthValidation failed with unknown exception.");
+			Logger::Error("ManagedRuntimeService", "NativeCompleteLoginAuthValidation failed with unknown exception.");
 			return 0;
 		}
 	}
@@ -902,7 +907,7 @@ namespace de::server::engine
 				&ManagedRuntimeService::NativeAddTimer,
 				&ManagedRuntimeService::NativeCancelTimer,
 				&ManagedRuntimeService::NativePostToIoContext,
-				&ManagedRuntimeService::NativeCompleteGateAuthValidation,
+				&ManagedRuntimeService::NativeCompleteLoginAuthValidation,
 				&ManagedRuntimeService::NativeSendSystemCommandToServer,
 				&ManagedRuntimeService::NativeSendAvatarMovementToServer,
 				&ManagedRuntimeService::NativeSendAvatarMovementToClient
@@ -1014,33 +1019,52 @@ namespace de::server::engine
 		return true;
 	}
 
-	bool ManagedRuntimeService::BeginValidateGateAuth(
+	bool ManagedRuntimeService::BeginValidateLoginAuth(
 		const std::string& account,
 		const std::string& password,
 		const std::vector<std::string>& gateServerIds,
-		std::function<void(GateAuthValidationResult)> callback
+		std::function<void(LoginAuthValidationResult)> callback
 	)
 	{
-		if (!running_ || beginValidateGateAuthFn_ == nullptr || !callback)
+		if (!running_ || beginValidateLoginAuthFn_ == nullptr || !callback)
 		{
 			return false;
 		}
 
-		const auto requestPayload = SerializeGateAuthRequest(account, password, gateServerIds);
+		const auto requestPayload = SerializeLoginAuthRequest(account, password, gateServerIds);
 		const auto* requestPayloadData = requestPayload.empty() ? nullptr : requestPayload.data();
 		const auto requestPayloadSize = static_cast<std::int32_t>(requestPayload.size());
-		const auto requestId = nextGateAuthRequestId_++;
-		gateAuthValidationCallbacks_[requestId] = std::move(callback);
+		const auto requestId = nextLoginAuthRequestId_++;
+		loginAuthValidationCallbacks_[requestId] = std::move(callback);
 
-		const int result = beginValidateGateAuthFn_(requestId, requestPayloadData, requestPayloadSize);
+		const int result = beginValidateLoginAuthFn_(requestId, requestPayloadData, requestPayloadSize);
 		if (result != 0)
 		{
-			gateAuthValidationCallbacks_.erase(requestId);
-			Logger::Warn("ManagedRuntimeService", "BeginValidateGateAuthNative failed with code: " + std::to_string(result));
+			loginAuthValidationCallbacks_.erase(requestId);
+			Logger::Warn("ManagedRuntimeService", "BeginValidateLoginAuthNative failed with code: " + std::to_string(result));
 			return false;
 		}
 
 		return true;
+	}
+
+	bool ManagedRuntimeService::SelectLoginGate(const std::string& account,
+		const std::vector<std::string>& gateServerIds, LoginAuthValidationResult& result)
+	{
+		if (!running_ || selectLoginGateFn_ == nullptr)
+		{
+			return false;
+		}
+		const auto input = SerializeLoginAuthRequest(account, "", gateServerIds);
+		const auto size = static_cast<std::int32_t>(input.size());
+		const int required = selectLoginGateFn_(input.data(), size, nullptr, 0);
+		if (required <= 0)
+		{
+			return false;
+		}
+		std::string output(static_cast<std::size_t>(required), '\0');
+		const int written = selectLoginGateFn_(input.data(), size, output.data(), required);
+		return written == required && TryParseLoginAuthValidationResultPayload(output, result);
 	}
 
 	bool ManagedRuntimeService::HandleStubDistribute(const std::vector<std::byte>& payload)
@@ -1676,9 +1700,12 @@ namespace de::server::engine
 		bindMethod(kHandleStubDistributeMethodName, &handleStubDistributePointer);
 		handleStubDistributeFn_ = reinterpret_cast<managed::ManagedHandleStubDistributeFn>(handleStubDistributePointer);
 
-		void* beginValidateGateAuthPointer = nullptr;
-		bindMethod(kBeginValidateGateAuthMethodName, &beginValidateGateAuthPointer);
-		beginValidateGateAuthFn_ = reinterpret_cast<managed::ManagedBeginValidateGateAuthFn>(beginValidateGateAuthPointer);
+		void* beginValidateLoginAuthPointer = nullptr;
+		bindMethod(kBeginValidateLoginAuthMethodName, &beginValidateLoginAuthPointer);
+		beginValidateLoginAuthFn_ = reinterpret_cast<managed::ManagedBeginValidateLoginAuthFn>(beginValidateLoginAuthPointer);
+		void* selectLoginGatePointer = nullptr;
+		bindMethod(kSelectLoginGateMethodName, &selectLoginGatePointer);
+		selectLoginGateFn_ = reinterpret_cast<managed::ManagedSelectLoginGateFn>(selectLoginGatePointer);
 
 		void* handleAvatarLoginReqPointer = nullptr;
 		bindMethod(kHandleAvatarLoginReqMethodName, &handleAvatarLoginReqPointer);
@@ -1761,7 +1788,8 @@ namespace de::server::engine
 			|| buildStubDistributePayloadFn_ == nullptr
 			|| handleAllNodeReadyFn_ == nullptr
 			|| handleStubDistributeFn_ == nullptr
-			|| beginValidateGateAuthFn_ == nullptr
+			|| beginValidateLoginAuthFn_ == nullptr
+			|| selectLoginGateFn_ == nullptr
 			|| handleAvatarLoginReqFn_ == nullptr
 			|| handleCreateAvatarReqFn_ == nullptr
 			|| handleCreateAvatarRspFn_ == nullptr
@@ -1798,7 +1826,8 @@ namespace de::server::engine
 		buildStubDistributePayloadFn_ = nullptr;
 		handleAllNodeReadyFn_ = nullptr;
 		handleStubDistributeFn_ = nullptr;
-		beginValidateGateAuthFn_ = nullptr;
+		beginValidateLoginAuthFn_ = nullptr;
+		selectLoginGateFn_ = nullptr;
 		handleAvatarLoginReqFn_ = nullptr;
 		handleCreateAvatarReqFn_ = nullptr;
 		handleCreateAvatarRspFn_ = nullptr;
@@ -1826,8 +1855,8 @@ namespace de::server::engine
 		avatarMovementToClientSender_ = {};
 		serverRpcToServerSender_ = {};
 		systemCommandToServerSender_ = {};
-		gateAuthValidationCallbacks_.clear();
-		nextGateAuthRequestId_ = 1;
+		loginAuthValidationCallbacks_.clear();
+		nextLoginAuthRequestId_ = 1;
 		managedTimerIds_.clear();
 		CloseDynamicLibrary(hostfxrLibraryHandle_);
 		hostfxrLibraryHandle_ = nullptr;

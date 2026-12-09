@@ -23,7 +23,7 @@ namespace DE.Server.NativeBridge
         public IntPtr AddTimer;
         public IntPtr CancelTimer;
         public IntPtr PostToIoContext;
-        public IntPtr CompleteGateAuthValidation;
+        public IntPtr CompleteLoginAuthValidation;
         public IntPtr SendSystemCommandToServer;
         public IntPtr SendAvatarMovementToServer;
         public IntPtr SendAvatarMovementToClient;
@@ -140,7 +140,7 @@ namespace DE.Server.NativeBridge
         private delegate int NativePostToIoContextDelegate(IntPtr context, IntPtr callback, IntPtr state);
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int NativeCompleteGateAuthValidationDelegate(
+        private delegate int NativeCompleteLoginAuthValidationDelegate(
             IntPtr context,
             ulong requestId,
             IntPtr payload,
@@ -162,7 +162,7 @@ namespace DE.Server.NativeBridge
         private static NativeAddTimerDelegate s_addTimer;
         private static NativeCancelTimerDelegate s_cancelTimer;
         private static NativePostToIoContextDelegate s_postToIoContext;
-        private static NativeCompleteGateAuthValidationDelegate s_completeGateAuthValidation;
+        private static NativeCompleteLoginAuthValidationDelegate s_completeLoginAuthValidation;
 
         public static void Initialize(NativeApiTable nativeApi)
         {
@@ -320,14 +320,14 @@ namespace DE.Server.NativeBridge
                 );
             }
 
-            if (nativeApi.CompleteGateAuthValidation == IntPtr.Zero)
+            if (nativeApi.CompleteLoginAuthValidation == IntPtr.Zero)
             {
-                s_completeGateAuthValidation = null;
+                s_completeLoginAuthValidation = null;
             }
             else
             {
-                s_completeGateAuthValidation = Marshal.GetDelegateForFunctionPointer<NativeCompleteGateAuthValidationDelegate>(
-                    nativeApi.CompleteGateAuthValidation
+                s_completeLoginAuthValidation = Marshal.GetDelegateForFunctionPointer<NativeCompleteLoginAuthValidationDelegate>(
+                    nativeApi.CompleteLoginAuthValidation
                 );
             }
         }
@@ -350,7 +350,7 @@ namespace DE.Server.NativeBridge
             s_addTimer = null;
             s_cancelTimer = null;
             s_postToIoContext = null;
-            s_completeGateAuthValidation = null;
+            s_completeLoginAuthValidation = null;
             DELogger.Reset();
         }
 
@@ -685,9 +685,9 @@ namespace DE.Server.NativeBridge
             return s_postToIoContext(s_context, callback, state) != 0;
         }
 
-        public static bool CompleteGateAuthValidation(ulong requestId, byte[] payload)
+        public static bool CompleteLoginAuthValidation(ulong requestId, byte[] payload)
         {
-            if (requestId == 0 || s_completeGateAuthValidation == null)
+            if (requestId == 0 || s_completeLoginAuthValidation == null)
             {
                 return false;
             }
@@ -696,7 +696,7 @@ namespace DE.Server.NativeBridge
             try
             {
                 payloadPtr = CopyPayloadToNative(payload);
-                return s_completeGateAuthValidation(
+                return s_completeLoginAuthValidation(
                     s_context,
                     requestId,
                     payloadPtr,

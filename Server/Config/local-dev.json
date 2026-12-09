@@ -76,15 +76,13 @@
           "port": 7000
         }
       },
-      "authNetwork": {
-        "listenEndpoint": {
-          "host": "0.0.0.0",
-          "port": 4100
-        }
-      },
       "clientNetwork": {
         "listenEndpoint": {
           "host": "0.0.0.0",
+          "port": 4000
+        },
+        "publicEndpoint": {
+          "host": "127.0.0.1",
           "port": 4000
         }
       },
@@ -99,15 +97,13 @@
           "port": 7001
         }
       },
-      "authNetwork": {
-        "listenEndpoint": {
-          "host": "0.0.0.0",
-          "port": 4101
-        }
-      },
       "clientNetwork": {
         "listenEndpoint": {
           "host": "0.0.0.0",
+          "port": 4001
+        },
+        "publicEndpoint": {
+          "host": "127.0.0.1",
           "port": 4001
         }
       },
@@ -139,5 +135,29 @@
         "port": 5301
       }
     }
+  },
+  "login": {
+    "innerNetwork": {
+      "listenEndpoint": {
+        "host": "127.0.0.1",
+        "port": 7200
+      }
+    },
+    "http": {
+      "listenEndpoint": {
+        "host": "0.0.0.0",
+        "port": 4100
+      }
+    },
+    "telnet": {
+      "port": 5400
+    },
+    "gateSelection": "Random",
+    "requestTimeoutMs": 3000
+  },
+  "clientAdmission": {
+    "reservationTtlMs": 15000,
+    "loginTimeoutMs": 10000,
+    "maxPendingPerGate": 10000
   }
 }

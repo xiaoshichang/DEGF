@@ -148,6 +148,32 @@ namespace de::server::engine
 			HandleStubDistributeGateAck(serverId);
 			return;
 
+		case network::MessageID::SS::GateClientReadyNtf:
+			if (data.empty() && openGateNotified_ && config::FindGateConfig(GetClusterConfig(), serverId) != nullptr)
+			{
+				clientReadyGateServerIds_.insert(serverId);
+				Logger::Info("GMServer", "Gate client listener ready: " + serverId);
+				TryNotifyOpenLogin();
+			}
+			return;
+
+		case network::MessageID::SS::LoginReadyNtf:
+			if (data.empty() && config::IsLoginServerId(serverId))
+			{
+				loginReady_ = true;
+				Logger::Info("GMServer", "Login authentication and Gate links ready.");
+				TryNotifyOpenLogin();
+			}
+			return;
+
+		case network::MessageID::SS::LoginOpenedNtf:
+			if (data.empty() && config::IsLoginServerId(serverId) && openLoginNotified_)
+			{
+				loginOpened_ = true;
+				Logger::Info("GMServer", "Cluster startup completed: Login confirmed public login is open.");
+			}
+			return;
+
 		case network::MessageID::SS::GmTotalEntityCountRsp:
 			HandleGmTotalEntityCountRsp(serverId, data);
 			return;
@@ -180,6 +206,10 @@ namespace de::server::engine
 
 	void GMServer::HandleGameReadyNtf(const std::string& serverId)
 	{
+		if (!allNodeReadyNotified_ || config::FindGameConfig(GetClusterConfig(), serverId) == nullptr)
+		{
+			return;
+		}
 		readyGameServerIds_.insert(serverId);
 		TryNotifyOpenGate();
 	}
@@ -246,17 +276,34 @@ namespace de::server::engine
 	void GMServer::OnInnerDisconnect(const std::string& serverId)
 	{
 		registeredNodeServerIds_.erase(serverId);
-		readyGameServerIds_.erase(serverId);
-		networkReadyGameServerIds_.clear();
-		stubDistributeReadyGateServerIds_.clear();
 		if (httpHandler_ != nullptr)
 		{
 			httpHandler_->ClearNodePerformanceSnapshot(serverId);
 		}
+		if (config::IsLoginServerId(serverId))
+		{
+			loginReady_ = false;
+			openLoginNotified_ = false;
+			loginOpened_ = false;
+			ServerBase::OnInnerDisconnect(serverId);
+			return;
+		}
+		if (config::FindGateConfig(GetClusterConfig(), serverId) == nullptr
+			&& config::FindGameConfig(GetClusterConfig(), serverId) == nullptr)
+		{
+			ServerBase::OnInnerDisconnect(serverId);
+			return;
+		}
+		readyGameServerIds_.erase(serverId);
+		networkReadyGameServerIds_.clear();
+		stubDistributeReadyGateServerIds_.clear();
+		clientReadyGateServerIds_.clear();
 
 		allNodeReadyNotified_ = false;
 		stubDistributeNotified_ = false;
 		openGateNotified_ = false;
+		openLoginNotified_ = false;
+		loginOpened_ = false;
 		ServerBase::OnInnerDisconnect(serverId);
 	}
 
@@ -595,6 +642,30 @@ namespace de::server::engine
 
 		openGateNotified_ = true;
 		Logger::Info("GMServer", "Sent OpenGateNtf to all gate nodes after all games ready and all gates acknowledged stub distribute table.");
+		TryNotifyOpenLogin();
+	}
+
+	void GMServer::TryNotifyOpenLogin()
+	{
+		if (openLoginNotified_ || !loginReady_ || !openGateNotified_)
+		{
+			return;
+		}
+		for (const auto& [serverId, gate] : GetClusterConfig().gate)
+		{
+			(void)gate;
+			if (clientReadyGateServerIds_.count(serverId) == 0 || !GetInnerNetwork().HasRegisteredSession(serverId))
+			{
+				return;
+			}
+		}
+		const std::string login(config::GetCanonicalLoginServerId());
+		if (GetInnerNetwork().HasRegisteredSession(login)
+			&& GetInnerNetwork().Send(login, static_cast<std::uint32_t>(network::MessageID::SS::OpenLoginNtf), {}))
+		{
+			openLoginNotified_ = true;
+			Logger::Info("GMServer", "All Gate listeners ready; sent OpenLoginNtf.");
+		}
 	}
 
 }

@@ -90,6 +90,9 @@ def parse_args() -> argparse.Namespace:
 def load_server_ids(config_path: Path) -> list[str]:
     data = json.loads(config_path.read_text(encoding="utf-8"))
     server_ids: list[str] = [GM_SERVER_ID]
+    if not isinstance(data.get("login"), dict):
+        raise ValueError("A singleton login configuration is required.")
+    server_ids.append("Login")
     server_ids.extend(data.get("gate", {}).keys())
     server_ids.extend(data.get("game", {}).keys())
     return server_ids

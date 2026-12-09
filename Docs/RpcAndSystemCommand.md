@@ -94,17 +94,14 @@ and Gate validates its current associated Game before delivering the CS payload.
 SendAvatarMovementToServer and SendAvatarMovementToClient, so Engine and Framework must be rebuilt together.
 These entry points are separate from the RPC and SystemCommand APIs.
 
-The local player moves immediately and normally checks for meaningful pose differences on the 100 ms reporting cadence.
-When movement starts after a frame without position change, or rotation starts after a frame without rotation,
-the first changed pose is reported in the same frame, bypassing both the reporting timer and ordinary pose thresholds.
-Starting either motion triggers this even while the other is already active; both starting together send one combined pose.
-Entry readiness and Space checks still apply. If sending fails, the immediate request remains pending until a report is sent
-successfully; that send resets the ordinary 100 ms timer.
-For ordinary periodic reports, the presentation pose is compared with TransformCmpt's data pose: report only when position error exceeds 0.01 Space units
-or rotation error exceeds 1 degree. The two thresholds are client parameters, not synchronized entity properties.
+The local player moves immediately and reports meaningful pose differences with a minimum interval of 100 ms between successful sends.
+Starting movement or rotation follows the same reporting timer and pose thresholds; neither forces an immediate report.
+Once the timer is full, it remains eligible until a meaningful change is sent successfully; entry readiness and Space checks still apply.
+The presentation pose is compared with TransformCmpt's data pose: report only when position error exceeds 0.5 Space units
+or rotation error exceeds 5 degrees. The two thresholds are client parameters, not synchronized entity properties.
 After a successful report send, the owner's data pose advances to that reported pose without moving Root or firing correction callbacks.
 This is a local reporting baseline, not a server acknowledgement; the next entry snapshot or authoritative correction overrides it.
-There is no independent last-reported-pose copy. Ordinary periodic reports skip stationary poses and differences within the thresholds.
+There is no independent last-reported-pose copy. Stationary poses and differences within the thresholds do not send reports.
 Client reports use AvatarMovementProtocol.ReportIntervalMilliseconds (100 ms), while server pose broadcasts use
 AvatarMovementProtocol.BroadcastIntervalMilliseconds (100 ms). Server property synchronization has its own 100 ms timer.
 MoveSpeed and TurnSpeed are regular AllClients entity properties on TransformCmpt, included in Owner, Observer and Migration snapshots.

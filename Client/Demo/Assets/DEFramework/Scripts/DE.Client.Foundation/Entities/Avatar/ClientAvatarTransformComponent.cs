@@ -13,10 +13,10 @@ namespace DE.Client.Entities
         private bool _chasingTarget;
 
         /// <summary>本人表现相对数据姿态的位置上报阈值，单位为空间坐标距离。</summary>
-        public float ReportPositionThreshold { get; set; } = 0.01f;
+        public float ReportPositionThreshold { get; set; } = 0.5f;
 
         /// <summary>本人表现相对数据姿态的旋转上报阈值，单位为度。</summary>
-        public float ReportRotationThreshold { get; set; } = 1;
+        public float ReportRotationThreshold { get; set; } = 5;
 
         /// <summary>观察者超过该位置偏差时直接对齐完整姿态，单位为空间坐标距离。</summary>
         public float SnapPositionThreshold { get; set; } = 5;

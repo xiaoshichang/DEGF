@@ -18,9 +18,6 @@ namespace Assets.Scripts.Demo.Client.Entities
         private Quaternion _rotation;
         private Quaternion _targetRotation;
         private float _reportElapsed;
-        private bool _wasMoving;
-        private bool _wasRotating;
-        private bool _immediateReportPending;
 
         public override bool ParticipatesInPropertyTree => false;
 
@@ -32,9 +29,6 @@ namespace Assets.Scripts.Demo.Client.Entities
             _rotation = Quaternion.identity;
             _targetRotation = Quaternion.identity;
             _reportElapsed = 0;
-            _wasMoving = false;
-            _wasRotating = false;
-            _immediateReportPending = false;
         }
 
         /// <summary>绑定本人、输入和镜头系统，订阅入场及服务器强制纠正以重置本地姿态。</summary>
@@ -62,43 +56,25 @@ namespace Assets.Scripts.Demo.Client.Entities
             _rotation = root.localRotation;
             _targetRotation = _rotation;
             _reportElapsed = 0;
-            _wasMoving = false;
-            _wasRotating = false;
-            _immediateReportPending = false;
         }
 
         /// <summary>由 DemoGameInstance 在系统更新后推进，输入许可决定是否执行移动。</summary>
         public void UpdateMovement(float deltaTime)
         {
             var root = _player.Root.transform;
-            var previousPosition = _position;
-            var previousRotation = _rotation;
             if (_input?.CanReadInput == true)
             {
                 _UpdatePosition(root.parent, deltaTime);
             }
             root.SetLocalPositionAndRotation(_position, _rotation);
-            bool moving = !_position.Equals(previousPosition);
-            bool rotating = !_rotation.Equals(previousRotation);
-            if ((moving && !_wasMoving) || (rotating && !_wasRotating))
-            {
-                _immediateReportPending = true;
-            }
-            _wasMoving = moving;
-            _wasRotating = rotating;
             _ReportMovement(deltaTime);
         }
 
         private void _ReportMovement(float deltaTime)
         {
             _reportElapsed = Mathf.Min(_reportElapsed + deltaTime, AvatarMovementProtocol.ReportIntervalSeconds);
-            if (!_player.IsSpaceEntryComplete || _player.SpaceCmpt.Space == null)
-            {
-                return;
-            }
-            // 起步和起转均跳过计时及普通姿态阈值；发送失败时保留请求，成功后恢复普通节奏。
-            if (!_immediateReportPending && (_reportElapsed < AvatarMovementProtocol.ReportIntervalSeconds
-                || !_player.TransformCmpt.NeedsMovementReport(_position, _rotation)))
+            if (_reportElapsed < AvatarMovementProtocol.ReportIntervalSeconds || !_player.IsSpaceEntryComplete
+                || _player.SpaceCmpt.Space == null || !_player.TransformCmpt.NeedsMovementReport(_position, _rotation))
             {
                 return;
             }
@@ -108,7 +84,6 @@ namespace Assets.Scripts.Demo.Client.Entities
             if (AuthSystem.Instance?.SendAvatarMovement(state) == true)
             {
                 _reportElapsed = 0;
-                _immediateReportPending = false;
             }
         }
 
@@ -157,9 +132,6 @@ namespace Assets.Scripts.Demo.Client.Entities
             _input = null;
             _camera = null;
             _reportElapsed = 0;
-            _wasMoving = false;
-            _wasRotating = false;
-            _immediateReportPending = false;
             base.UnInitialize();
         }
     }

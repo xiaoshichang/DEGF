@@ -94,33 +94,46 @@ and Gate validates its current associated Game before delivering the CS payload.
 SendAvatarMovementToServer and SendAvatarMovementToClient, so Engine and Framework must be rebuilt together.
 These entry points are separate from the RPC and SystemCommand APIs.
 
-The local player moves immediately and checks for meaningful pose differences on the 100 ms reporting cadence.
-The presentation pose is compared with TransformCmpt's data pose: report only when position error exceeds 0.01 Space units
+The local player moves immediately and normally checks for meaningful pose differences on the 100 ms reporting cadence.
+When movement starts after a frame without position change, or rotation starts after a frame without rotation,
+the first changed pose is reported in the same frame, bypassing both the reporting timer and ordinary pose thresholds.
+Starting either motion triggers this even while the other is already active; both starting together send one combined pose.
+Entry readiness and Space checks still apply. If sending fails, the immediate request remains pending until a report is sent
+successfully; that send resets the ordinary 100 ms timer.
+For ordinary periodic reports, the presentation pose is compared with TransformCmpt's data pose: report only when position error exceeds 0.01 Space units
 or rotation error exceeds 1 degree. The two thresholds are client parameters, not synchronized entity properties.
 After a successful report send, the owner's data pose advances to that reported pose without moving Root or firing correction callbacks.
 This is a local reporting baseline, not a server acknowledgement; the next entry snapshot or authoritative correction overrides it.
-There is no independent last-reported-pose copy. Stationary poses and differences within the thresholds do not send reports.
-Client reports, server property synchronization and server pose broadcasts use the shared
-AvatarMovementProtocol.SynchronizationIntervalMilliseconds constant (100 ms).
+There is no independent last-reported-pose copy. Ordinary periodic reports skip stationary poses and differences within the thresholds.
+Client reports use AvatarMovementProtocol.ReportIntervalMilliseconds (100 ms), while server pose broadcasts use
+AvatarMovementProtocol.BroadcastIntervalMilliseconds (100 ms). Server property synchronization has its own 100 ms timer.
 MoveSpeed and TurnSpeed are regular AllClients entity properties on TransformCmpt, included in Owner, Observer and Migration snapshots.
 Their defaults are 5 Space units/second and 720 degrees/second. Server setters reject negative and nonfinite values.
 These properties broadcast changes through ordinary property patches; they are not repeated in movement packets.
-Both local-player movement and remote-avatar chasing read the current synchronized values, without separate Demo speed settings.
+Local-player movement reads both synchronized speeds; remote-avatar position chasing reads MoveSpeed.
+Remote rotation uses client-side Slerp damping rather than TurnSpeed.
 Game accepts finite poses for the current Space only. A server-clock distance budget enforces MoveSpeed,
 with at most 300 ms of accumulated movement allowance; sending more packets does not grant more distance.
 This checks three-dimensional distance, without server collision or navigation checks. Rejected movement sends a correction
 without changing the accepted pose. Server-authored pose changes also correct the owner through the dedicated channel.
 
-The Space's existing 100 ms scheduling tick broadcasts the latest changed pose to AOI observers, independently of AutoSyncProperty.
+Each Space uses a dedicated 100 ms scheduling timer to broadcast the latest changed pose to AOI observers, independently of AutoSyncProperty.
+The movement timer starts in PostInitialize and stops in PreUnInitialize, alongside the separate property timer.
+Unchanged poses do not broadcast; multiple reports received before one movement tick still coalesce to the latest pose.
 Normal accepted movement is not echoed to its owner. Observers update logical pose immediately and chase the latest Root
-position with MoveTowards at MoveSpeed and rotation with RotateTowards at TurnSpeed, using deltaTime for each frame.
-New packets replace the target without restarting an interpolation timer or changing the chasing speed.
-If a remote presentation differs from the data pose by more than 5 Space units or 120 degrees, it immediately snaps the full pose
-instead of chasing. These client thresholds are checked both when receiving a target and on every remote update, including while idle.
+position with MoveTowards at MoveSpeed. Rotation uses Quaternion.Slerp(current, target, 8f * deltaTime),
+following the [KBEngine Unity Demo GameEntity.Update implementation][kbe-rotation].
+The damping coefficient is a client constant, not degrees/second or a synchronized property; angular speed decreases near the target.
+New packets replace the target without restarting an interpolation timer or resetting the presentation pose.
+If a remote presentation differs from the data position by more than 5 Space units, it immediately snaps the full pose
+instead of chasing. This client position threshold is checked both when receiving a target and on every remote update, including while idle.
+Rotation error alone never triggers a snap; even large turns continue through Slerp damping.
 The local player also uses TurnSpeed to approach the requested movement-facing direction, continuing the turn after releasing movement input.
 Both position and rotation stop at their respective targets without overshooting or extrapolation.
 Snapshots establish poses immediately. A correction also resets the local player's saved movement pose and report baseline.
 Model components keep their existing resource-only responsibility.
+
+[kbe-rotation]: https://github.com/kbengine/kbengine_unity3d_demo/blob/6db595e5094c2bdb9e80e9749a2f17b8390be48f/Assets/Scripts/u3d_scripts/GameEntity.cs
 
 Movement is replaceable state: Gate discards both input and output while the recipient Avatar is migrating;
 Game discards input for Ghost or Teleporting entities. Movement never enters migration RPC FIFOs or Ghost forwarding routes.

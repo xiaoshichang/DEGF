@@ -28,8 +28,9 @@ namespace DE.Share.Network
     {
         public const int ReportWireSize = 40;
         public const int StateWireSize = 56;
-        public const int SynchronizationIntervalMilliseconds = 100;
-        public const float ReportIntervalSeconds = SynchronizationIntervalMilliseconds / 1000f;
+        public const int ReportIntervalMilliseconds = 100;
+        public const float ReportIntervalSeconds = ReportIntervalMilliseconds / 1000f;
+        public const int BroadcastIntervalMilliseconds = 100;
 
         public static byte[] SerializeReport(AvatarMovementState state)
         {

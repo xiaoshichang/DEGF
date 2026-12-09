@@ -43,16 +43,18 @@ namespace DE.Server.Entities
             base.Initialize();
         }
 
-        /// <summary>组件依赖准备完成后，启动本空间成员的周期属性同步。</summary>
+        /// <summary>组件依赖准备完成后，分别启动本空间成员的周期属性同步和移动广播。</summary>
         protected override void PostInitialize()
         {
             base.PostInitialize();
             StartPropertySynchronization();
+            StartMovementSynchronization();
         }
 
-        /// <summary>在成员和组件开始清理前停止周期属性同步。</summary>
+        /// <summary>在成员和组件开始清理前停止移动广播和周期属性同步。</summary>
         protected override void PreUnInitialize()
         {
+            StopMovementSynchronization();
             StopPropertySynchronization();
             base.PreUnInitialize();
         }

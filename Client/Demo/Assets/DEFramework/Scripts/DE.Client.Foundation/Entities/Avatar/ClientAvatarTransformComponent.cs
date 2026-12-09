@@ -6,6 +6,9 @@ namespace DE.Client.Entities
 {
     public partial class ClientAvatarTransformComponent : ClientEntityComponent
     {
+        // 与 KBEngine Unity Demo 一致；该阻尼系数不是以度/秒计量的 TurnSpeed。
+        private const float RotationDamping = 8f;
+
         public event Action TransformChanged;
         private bool _chasingTarget;
 
@@ -18,14 +21,11 @@ namespace DE.Client.Entities
         /// <summary>观察者超过该位置偏差时直接对齐完整姿态，单位为空间坐标距离。</summary>
         public float SnapPositionThreshold { get; set; } = 5;
 
-        /// <summary>观察者超过该旋转偏差时直接对齐完整姿态，单位为度。</summary>
-        public float SnapRotationThreshold { get; set; } = 120;
-
         /// <summary>服务端广播的移动速度，单位为空间坐标距离/秒。</summary>
         [EntityProperty(EntityPropertyFlag.AllClients)]
         private float __MoveSpeed;
 
-        /// <summary>服务端广播的转向速度，单位为度/秒。</summary>
+        /// <summary>服务端广播的本人转向速度，单位为度/秒；观察者旋转使用 Slerp 阻尼。</summary>
         [EntityProperty(EntityPropertyFlag.AllClients)]
         private float __TurnSpeed;
 
@@ -81,10 +81,15 @@ namespace DE.Client.Entities
         private bool ExceedsPoseThreshold(
             UnityEngine.Vector3 position, UnityEngine.Quaternion rotation, float positionThreshold, float rotationThreshold)
         {
-            var dataPosition = new UnityEngine.Vector3(Position.X, Position.Y, Position.Z);
             var dataRotation = new UnityEngine.Quaternion(Rotation.X, Rotation.Y, Rotation.Z, Rotation.W);
-            return (position - dataPosition).sqrMagnitude > positionThreshold * positionThreshold
+            return ExceedsPositionThreshold(position, positionThreshold)
                 || UnityEngine.Quaternion.Angle(rotation, dataRotation) > rotationThreshold;
+        }
+
+        private bool ExceedsPositionThreshold(UnityEngine.Vector3 position, float threshold)
+        {
+            var dataPosition = new UnityEngine.Vector3(Position.X, Position.Y, Position.Z);
+            return (position - dataPosition).sqrMagnitude > threshold * threshold;
         }
 
         /// <summary>专用姿态消息直接更新逻辑属性；观察者平滑追赶，本人的强制纠正立即重置本地移动基线。</summary>
@@ -93,7 +98,7 @@ namespace DE.Client.Entities
             __Position = position;
             __Rotation = rotation;
             var root = OwnerEntity.Root.transform;
-            if (snap || ExceedsPoseThreshold(root.localPosition, root.localRotation, SnapPositionThreshold, SnapRotationThreshold))
+            if (snap || ExceedsPositionThreshold(root.localPosition, SnapPositionThreshold))
             {
                 SynchronizeTransform();
                 return;
@@ -101,7 +106,7 @@ namespace DE.Client.Entities
             _chasingTarget = true;
         }
 
-        /// <summary>按广播的线速度与角速度逐帧追赶最新目标；到达目标后停止，不进行外推。</summary>
+        /// <summary>位置按广播线速度追赶，旋转按 KBE Slerp 阻尼接近目标；到达目标后停止，不进行外推。</summary>
         internal void UpdateMovement(float deltaTime)
         {
             if (OwnerEntity?.Root == null)
@@ -109,7 +114,7 @@ namespace DE.Client.Entities
                 return;
             }
             var root = OwnerEntity.Root.transform;
-            if (ExceedsPoseThreshold(root.localPosition, root.localRotation, SnapPositionThreshold, SnapRotationThreshold))
+            if (ExceedsPositionThreshold(root.localPosition, SnapPositionThreshold))
             {
                 SynchronizeTransform();
                 return;
@@ -121,7 +126,7 @@ namespace DE.Client.Entities
             var position = new UnityEngine.Vector3(Position.X, Position.Y, Position.Z);
             var rotation = new UnityEngine.Quaternion(Rotation.X, Rotation.Y, Rotation.Z, Rotation.W);
             var nextPosition = UnityEngine.Vector3.MoveTowards(root.localPosition, position, MoveSpeed * deltaTime);
-            var nextRotation = UnityEngine.Quaternion.RotateTowards(root.localRotation, rotation, TurnSpeed * deltaTime);
+            var nextRotation = UnityEngine.Quaternion.Slerp(root.localRotation, rotation, RotationDamping * deltaTime);
             root.SetLocalPositionAndRotation(nextPosition, nextRotation);
             _chasingTarget = !nextPosition.Equals(position) || UnityEngine.Quaternion.Angle(nextRotation, rotation) > 0.001f;
         }

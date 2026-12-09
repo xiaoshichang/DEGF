@@ -127,13 +127,16 @@ Gate 从预留记录取得账号；令牌只能用于对应会话的首次握手
 - `ServerAvatarTransformComponent`、`ClientAvatarTransformComponent` 直接操作 `Position` 和 `Rotation` 属性，使用共享数学类型。
   两个属性标记 SnapshotOnly，保留 Owner / Observer / Migration 快照和持久化，不记录脏标记或生成、接收常规 Patch。
   连续移动使用独立 AvatarMovement 协议，不经过实体 RPC：上报为 Space Guid、XYZ、三轴弧度（40 字节），广播增加实体 Guid（56 字节）。
-  本人按 100 ms 间隔上报变化，服务端校验 Gate / 会话 / Space、有限数值及服务器时钟距离预算，空间按 100 ms 调度广播到 AOI 观察者。
+  本人通常按 100 ms 间隔上报变化；从上一帧未移动转为移动、或未旋转转为旋转时，当帧上报并跳过普通计时和姿态阈值，两者同时开始只发一包。
+  立即上报仍校验逻辑入场和当前空间，发送失败保留请求，发送成功后恢复普通节奏；入场、纠正和清理重置起步、起转及待报状态。
+  服务端校验 Gate / 会话 / Space、有限数值及服务器时钟距离预算，空间用独立 100 ms 定时器广播到 AOI 观察者，不改变属性同步的 100 ms 定时器。
   TransformCmpt 的 MoveSpeed / TurnSpeed 为常规 AllClients 属性，默认 5 空间单位/秒和 720 度/秒，随属性广播及迁移快照同步。
-  本人和观察者均按对应线速度与角速度逐帧移动、转向；新目标不重置插值计时，本人只接受专用纠正。
+  本人按 MoveSpeed / TurnSpeed 逐帧移动、转向；观察者位置按 MoveSpeed 追赶，旋转参考 KBE 使用 Slerp(current, target, 8f * deltaTime) 阻尼。
+  旋转阻尼系数为客户端常量，不使用 TurnSpeed；新目标不重置插值计时，本人只接受专用纠正。
   普通属性 Patch 不刷新 Root 姿态，模型组件不负责坐标；服务端位移校验直接使用 MoveSpeed，不维护独立速度配置。
-  本人每 100 ms 比较表现与 TransformCmpt 数据姿态，默认位置误差超过 0.01 空间单位或旋转误差超过 1 度才上报。
+  本人普通定频上报每 100 ms 比较表现与 TransformCmpt 数据姿态；默认位置误差超过 0.01 空间单位或旋转误差超过 1 度才上报，起步、起转首报不受该阈值限制。
   上报发送后直接推进本人数据姿态作为比较基准，不额外保存上次上报姿态；入场快照和服务端纠正覆盖该基准。
-  观察者表现偏离数据姿态超过 5 空间单位或 120 度时直接对齐完整姿态，否则按广播速度追赶；阈值均为客户端参数。
+  观察者表现偏离数据位置超过 5 空间单位时直接对齐完整姿态，否则按上述位置追赶和旋转阻尼处理；位置阈值为客户端参数，旋转误差不触发直接对齐。
   迁移期间 Gate 丢弃移动输入输出、Game 丢弃非 Real 上报，不缓存或经 Ghost 转发；入场快照建立初始姿态，MigrationOver 不补发移动。
   移动消息不带时间戳、序号、速度或未实现的落地标志；协议与限制见 Docs/RpcAndSystemCommand.md。
 - 普通远端实体通过 `EntityMailBox` 固定寻址；Avatar 通过绑定 OwnerGate 的 `EntityProxy` 动态寻址。

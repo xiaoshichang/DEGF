@@ -1,17 +1,17 @@
 using System.Linq;
 using DE.Server.NativeBridge;
-using DE.Share.Network;
 
 namespace DE.Server.Entities
 {
     public partial class ServerSpaceEntity
     {
+        private const int PropertySynchronizationIntervalMilliseconds = 100;
         private ulong _propertySynchronizationTimer;
 
         private void StartPropertySynchronization()
         {
             _propertySynchronizationTimer = DETimer.AddTimer(
-                AvatarMovementProtocol.SynchronizationIntervalMilliseconds, SynchronizeMemberProperties, true);
+                PropertySynchronizationIntervalMilliseconds, SynchronizeMemberProperties, true);
         }
 
         private void StopPropertySynchronization()
@@ -32,13 +32,9 @@ namespace DE.Server.Entities
             var runtime = ManagedRuntimeState.RequireCurrentGameServerRuntimeState();
             foreach (var avatar in AvatarManageCmpt.Avatars.Values.ToArray())
             {
-                if (CanSynchronizeAvatar(avatar))
+                if (CanSynchronizeAvatar(avatar) && avatar.AutoSyncProperty)
                 {
-                    avatar.TransformCmpt.SynchronizeMovement(runtime);
-                    if (avatar.AutoSyncProperty)
-                    {
-                        avatar.SynchronizeProperties(runtime);
-                    }
+                    avatar.SynchronizeProperties(runtime);
                 }
             }
         }

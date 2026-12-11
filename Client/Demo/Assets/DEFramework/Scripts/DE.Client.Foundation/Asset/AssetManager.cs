@@ -20,10 +20,10 @@ namespace Assets.Scripts.DE.Client.Asset
             Action<AssetLoadHandle> completedCallback)
         {
             HandleValue = handleValue;
-            AssetPath = AssetPathUtility.NormalizeLogicalAssetPath(assetPath);
-            AssetType = assetType ?? typeof(UnityEngine.Object);
-            _assetManager = assetManager ?? throw new ArgumentNullException(nameof(assetManager));
-            _provider = provider ?? throw new ArgumentNullException(nameof(provider));
+            AssetPath = assetPath;
+            AssetType = assetType;
+            _assetManager = assetManager;
+            _provider = provider;
             _completedCallback = completedCallback;
         }
 

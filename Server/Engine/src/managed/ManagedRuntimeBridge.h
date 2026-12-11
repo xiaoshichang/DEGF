@@ -164,6 +164,12 @@ namespace de::server::engine::managed
 		std::uint64_t clientSessionId,
 		const char* account
 	);
+	using ManagedCheckClientLoginAllowedFn = int (DE_MANAGED_CALLTYPE*)(const char* account);
+	using ManagedHandleClientLogoutFn = int (DE_MANAGED_CALLTYPE*)(
+		std::uint64_t clientSessionId,
+		const void* payload,
+		std::int32_t payloadSizeBytes
+	);
 	using ManagedHandleCreateAvatarReqFn = int (DE_MANAGED_CALLTYPE*)(
 		const char* sourceServerId,
 		const std::uint8_t* avatarId,

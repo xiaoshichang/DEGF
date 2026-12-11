@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Assets.Scripts.DE.Client.Core;
 
 namespace Demo.Client.GameSystems.SpaceScene.Loading
 {
@@ -18,6 +19,7 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
         public bool IsRunning { get; private set; }
         public bool IsCompleted { get; private set; }
         public bool IsInterrupted { get; private set; }
+        public bool CleanupFailed { get; private set; }
         public LoadingGraphStatistics Statistics { get; } = new LoadingGraphStatistics();
         public IReadOnlyList<LoadingNode> TopologicalOrder => _ordered.AsReadOnly();
         public float Progress
@@ -111,7 +113,8 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
         {
             if (_started || IsInterrupted)
             {
-                throw new InvalidOperationException("A loading graph can only start once and cannot restart after interruption.");
+                DELogger.Error(nameof(LoadingGraph), "A loading graph can only start once and cannot restart after interruption.");
+                return;
             }
             Statistics.Total.Start();
             try
@@ -131,17 +134,19 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
                     node.OnPrepare();
                 }
             }
-            catch
+            catch (Exception exception)
             {
+                DELogger.Error(nameof(LoadingGraph), "Loading preparation failed: " + exception);
                 if (IsCompiled)
                 {
                     Interrupt();
                 }
                 else
                 {
+                    IsInterrupted = true;
+                    Statistics.Interrupted = true;
                     Statistics.Total.Stop();
                 }
-                throw;
             }
             finally
             {
@@ -194,11 +199,11 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
                     Statistics.Total.Stop();
                 }
             }
-            catch
+            catch (Exception exception)
             {
-                // 调度边界停止推进并保留异常，不能在下一帧将抛异常的节点视作正常完成。
+                // 调度边界记录错误并停止推进，不能在下一帧将出错节点视作正常完成。
+                DELogger.Error(nameof(LoadingGraph), "Loading execution failed: " + exception);
                 Interrupt();
-                throw;
             }
             finally
             {
@@ -218,10 +223,14 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
             {
                 _Compile();
             }
-            catch
+            catch (Exception exception)
             {
+                DELogger.Error(nameof(LoadingGraph), "Loading interruption could not compile the graph: " + exception);
+                IsInterrupted = true;
+                Statistics.Interrupted = true;
+                IsRunning = false;
                 Statistics.Total.Stop();
-                throw;
+                return;
             }
             IsInterrupted = true;
             Statistics.Interrupted = true;
@@ -231,7 +240,7 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
 
         private void _RunInterruptHooks()
         {
-            if (!IsInterrupted || _interruptHooksHandled || _ticking || _preparing)
+            if (!IsInterrupted || !IsCompiled || _interruptHooksHandled || _ticking || _preparing)
             {
                 return;
             }
@@ -246,6 +255,12 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
                 {
                     node.OnInterrupt();
                 }
+            }
+            catch (Exception exception)
+            {
+                CleanupFailed = true;
+                DELogger.Error(nameof(LoadingGraph), "Loading interruption cleanup failed: " + exception);
+                return;
             }
             finally
             {

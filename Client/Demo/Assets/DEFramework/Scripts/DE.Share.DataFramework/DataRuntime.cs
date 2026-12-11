@@ -81,7 +81,6 @@ namespace DE.Share.DataFramework
         /// </summary>
         public static TTable Prewarm<TTable>() where TTable : class, IDataTable
         {
-            ThrowIfNotInitialized();
             var describe = DataTableFactory<TTable>.Describe;
             if (describe.Load != DataLoadPolicy.Full || describe.Cache != DataCachePolicy.KeepAlive)
             {

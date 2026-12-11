@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Assets.Scripts.DE.Client.Core;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -152,7 +153,8 @@ namespace Assets.Scripts.DE.Client.Network
                     Headers = new Dictionary<string, string>(),
                 };
 
-                responseTaskSource.TrySetException(exception);
+                DELogger.Error(nameof(HttpRequest), "HTTP request failed: " + exception);
+                responseTaskSource.TrySetResult(response);
                 if (callback != null)
                 {
                     try

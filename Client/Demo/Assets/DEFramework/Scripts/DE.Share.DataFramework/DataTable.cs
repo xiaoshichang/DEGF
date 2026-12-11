@@ -17,13 +17,9 @@ namespace DE.Share.DataFramework
 
         protected DataTable(DataTableDescribe describe, Func<IDataProvider> providerFactory, string rootDirectory, Func<IDataTableReader, TRow> materialize)
         {
-            Describe = describe ?? throw new ArgumentNullException(nameof(describe));
-            if (providerFactory == null)
-            {
-                throw new ArgumentNullException(nameof(providerFactory));
-            }
-            _RootDirectory = rootDirectory ?? throw new ArgumentNullException(nameof(rootDirectory));
-            _Materialize = materialize ?? throw new ArgumentNullException(nameof(materialize));
+            Describe = describe;
+            _RootDirectory = rootDirectory;
+            _Materialize = materialize;
             _Rows = new DataRowCache<TRow>(describe.Cache, describe.CacheCapacity);
             _Provider = providerFactory() ?? throw new InvalidOperationException("The data provider factory returned null.");
             if (describe.Load == DataLoadPolicy.Full)
@@ -114,8 +110,9 @@ namespace DE.Share.DataFramework
         /// <param name="materialize">Whether matching source rows should be converted into <typeparamref name="TRow"/> objects.</param>
         /// <param name="count">Receives the total number of unique source rows.</param>
         /// <returns>The materialized rows. The dictionary is empty for a count-only scan or when the requested key does not exist.</returns>
-        /// <exception cref="DataLoadException">The source cannot be read, contains duplicate keys, or produces an invalid row.</exception>
+        /// <exception cref="DataLoadException">The source contains duplicate keys or invalid worksheet structure.</exception>
         /// <exception cref="InvalidOperationException">The data provider returns a null reader.</exception>
+        /// <remarks>Reader, I/O and value conversion errors propagate directly to the caller's operation boundary.</remarks>
         private Dictionary<DataTableKey, TRow> ScanRows(DataTableKey? key, bool materialize, out int count)
         {
             if (_Reader == null)
@@ -129,79 +126,66 @@ namespace DE.Share.DataFramework
             var rowCapacity = isPointLookup ? 1 : knownCount.GetValueOrDefault();
             var rows = new Dictionary<DataTableKey, TRow>(rowCapacity);
             var positions = canStopWhenFound ? null : new Dictionary<DataTableKey, long>(knownCount.GetValueOrDefault());
-            try
+            // The provider owns and reuses the reader, so every independent scan must reset its cursor.
+            _Reader.Reset();
+            while (_Reader.Read())
             {
-                // The provider owns and reuses the reader, so every independent scan must reset its cursor.
-                _Reader.Reset();
-                while (_Reader.Read())
+                var sourceKey = DataTableKey.FromInt32(_Reader.GetInt32(0));
+                if (positions != null)
                 {
-                    var sourceKey = DataTableKey.FromInt32(_Reader.GetInt32(0));
-                    if (positions != null)
+                    if (positions.TryGetValue(sourceKey, out long previousRow))
                     {
-                        if (positions.TryGetValue(sourceKey, out long previousRow))
-                        {
-                            throw new DataLoadException(
-                                $"Duplicate key '{sourceKey}' in table '{Describe.TableName}'; first seen at row {previousRow}.",
-                                _Reader.SourcePath,
-                                _Reader.SheetName,
-                                _Reader.RowNumber,
-                                Describe.Columns[0].ColumnName
-                            );
-                        }
-
-                        positions.Add(sourceKey, _Reader.RowNumber);
+                        throw new DataLoadException(
+                            $"Duplicate key '{sourceKey}' in table '{Describe.TableName}'; first seen at row {previousRow}.",
+                            _Reader.SourcePath,
+                            _Reader.SheetName,
+                            _Reader.RowNumber,
+                            Describe.Columns[0].ColumnName
+                        );
                     }
 
-                    if (!materialize)
-                    {
-                        continue;
-                    }
-
-                    if (key.HasValue && key.Value != sourceKey)
-                    {
-                        continue;
-                    }
-
-                    var row = _Materialize(_Reader);
-                    if (row == null)
-                    {
-                        throw new InvalidOperationException("The row factory returned null.");
-                    }
-
-                    if (row.Id != sourceKey)
-                    {
-                        throw new InvalidOperationException("The row factory returned a row whose key does not match the source key.");
-                    }
-
-                    rows.Add(sourceKey, row);
-                    if (canStopWhenFound)
-                    {
-                        count = knownCount.Value;
-                        return rows;
-                    }
+                    positions.Add(sourceKey, _Reader.RowNumber);
                 }
 
-                if (knownCount.HasValue)
+                if (!materialize)
+                {
+                    continue;
+                }
+
+                if (key.HasValue && key.Value != sourceKey)
+                {
+                    continue;
+                }
+
+                var row = _Materialize(_Reader);
+                if (row == null)
+                {
+                    throw new InvalidOperationException("The row factory returned null.");
+                }
+
+                if (row.Id != sourceKey)
+                {
+                    throw new InvalidOperationException("The row factory returned a row whose key does not match the source key.");
+                }
+
+                rows.Add(sourceKey, row);
+                if (canStopWhenFound)
                 {
                     count = knownCount.Value;
+                    return rows;
                 }
-                else
-                {
-                    count = positions.Count;
-                }
+            }
 
-                return rows;
-            }
-            catch (Exception error) when (!(error is DataLoadException))
+            if (knownCount.HasValue)
             {
-                throw new DataLoadException(
-                    $"Could not load table '{Describe.TableName}': {error.Message}",
-                    _Reader.SourcePath,
-                    _Reader.SheetName,
-                    _Reader.RowNumber,
-                    innerException: error
-                );
+                count = knownCount.Value;
             }
+            else
+            {
+                count = positions.Count;
+            }
+
+            return rows;
         }
 
     }

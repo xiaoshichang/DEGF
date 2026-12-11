@@ -550,7 +550,8 @@ namespace DE.Server.NativeBridge
         {
             if (s_sendAvatarMovementToClient == null || clientSessionId == 0
                 || (messageId != (uint)MessageDef.MessageID.CS.AvatarMovementNtf
-                    && messageId != (uint)MessageDef.MessageID.CS.AvatarMovementCorrectionNtf))
+                    && messageId != (uint)MessageDef.MessageID.CS.AvatarMovementCorrectionNtf
+                    && messageId != (uint)MessageDef.MessageID.CS.LogoutRsp))
             {
                 return false;
             }

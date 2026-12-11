@@ -125,11 +125,6 @@ namespace de::server::engine
 
 	void TimerManager::OnTimerFired(const std::shared_ptr<TimerEntry>& timerEntry, const boost::system::error_code& errorCode)
 	{
-		if (errorCode == asio::error::operation_aborted)
-		{
-			return;
-		}
-
 		if (errorCode)
 		{
 			return;

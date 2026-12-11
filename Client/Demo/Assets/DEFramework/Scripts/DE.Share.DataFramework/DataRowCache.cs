@@ -41,11 +41,10 @@ namespace DE.Share.DataFramework
             foreach (var pair in rows)
             {
                 // Keep the identity and access history of rows that are already cached.
-                if (_Rows.ContainsKey(pair.Key))
+                if (!_Rows.TryAdd(pair.Key, pair.Value))
                 {
                     continue;
                 }
-                _Rows.Add(pair.Key, pair.Value);
                 if (_Recency != null)
                 {
                     _Nodes.Add(pair.Key, _Recency.AddLast(pair.Key));

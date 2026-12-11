@@ -1,5 +1,3 @@
-using System;
-
 namespace Assets.Scripts.DE.Client.Framework
 {
     /// <summary>由 GameSystem 持有的职责明确的子模块；只由所属系统驱动生命周期。</summary>
@@ -10,10 +8,6 @@ namespace Assets.Scripts.DE.Client.Framework
 
         internal void InitializeSubsystem(GameSystem gameSystem)
         {
-            if (GameSystem != null)
-            {
-                throw new InvalidOperationException("GameSubsystem is already attached.");
-            }
             GameSystem = gameSystem;
             Initialize();
         }

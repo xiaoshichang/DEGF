@@ -3,6 +3,7 @@
 #include "core/Logger.h"
 
 #include <cctype>
+#include <charconv>
 #include <deque>
 #include <optional>
 #include <sstream>
@@ -145,7 +146,18 @@ namespace de::server::engine
 					const auto value = Trim(headerLine.substr(separator + 1));
 					if (name == "content-length")
 					{
-						contentLength = static_cast<std::size_t>(std::stoull(value));
+						const auto result = std::from_chars(value.data(), value.data() + value.size(), contentLength);
+						if (result.ec != std::errc{} || result.ptr != value.data() + value.size())
+						{
+							Logger::Error("HttpSession", "Invalid Content-Length header.");
+							EnqueueWrite(service_.BuildHttpResponseText(HttpResponse{
+								400,
+								"Bad Request",
+								"application/json; charset=utf-8",
+								R"({"error":"invalid content length"})"
+							}));
+							return;
+						}
 					}
 				}
 
@@ -319,10 +331,7 @@ namespace de::server::engine
 		for (auto& [sessionId, session] : sessions)
 		{
 			(void)sessionId;
-			if (session != nullptr)
-			{
-				session->Close();
-			}
+			session->Close();
 		}
 	}
 

@@ -73,7 +73,7 @@ namespace DE.Share.EntityPropertySG
             {
                 Line(builder, indent + 1, "case " + IdLiteral(field.PropertyName) + ":");
                 Line(builder, indent + 1, "{");
-                byte mask = GetProfileMask(field.Flags);
+                byte mask = (byte)(GetProfileMask(field.Flags) & 7);
                 if (mask != 0 && (field.Flags & 32) == 0)
                 {
                     Line(builder, indent + 2, "if (!(" + ProfilePredicate(mask, module) + "))");
@@ -134,6 +134,12 @@ namespace DE.Share.EntityPropertySG
                 Line(builder, indent + 2, "var child = this.@" + node.Name + ";");
                 Line(builder, indent + 2, "if (wireTag != 0 || child == null)");
                 ReturnFalse(builder, indent + 2);
+                if (IsServerModule(module))
+                {
+                    Line(builder, indent + 2, "if (context.Profile == " + module + ".EntitySerializationProfile.Persistent");
+                    Line(builder, indent + 3, "&& !((" + module + ".IEntityPropertyNode)child).HasSnapshotProperties(context.Profile))");
+                    ReturnFalse(builder, indent + 2);
+                }
                 Line(builder, indent + 2, "return " + module + ".EntitySerializer.ReadNodeBody(");
                 Line(builder, indent + 3, "(" + module + ".IEntityPropertyNode)child, ref reader, context);");
                 Line(builder, indent + 1, "}");
@@ -142,7 +148,7 @@ namespace DE.Share.EntityPropertySG
             Line(builder, indent + 1, "default:");
             if (root)
             {
-                Line(builder, indent + 2, "if (context.Profile == " + module + ".EntitySerializationProfile.Migration)");
+                Line(builder, indent + 2, "if (" + StrictSnapshotPredicate(module, "context.Profile") + ")");
                 ReturnFalse(builder, indent + 2);
                 Line(builder, indent + 2, "reader.SkipRemaining();");
                 Line(builder, indent + 2, "return true;");
@@ -223,7 +229,7 @@ namespace DE.Share.EntityPropertySG
             foreach (var node in nodes)
             {
                 Line(builder, indent + 1, "if (this.@" + node.Name + " == null");
-                Line(builder, indent + 2, "|| (profile == " + module + ".EntitySerializationProfile.Migration");
+                Line(builder, indent + 2, "|| ((" + StrictSnapshotPredicate(module, "profile") + ")");
                 Line(builder, indent + 3, "&& " + NodeValue(node, module) + ".HasSnapshotProperties(profile)");
                 Line(builder, indent + 3, "&& !global::System.Linq.Enumerable.Contains(seen, " + IdLiteral(node.Name) + ")))");
                 ReturnFalse(builder, indent + 1);
@@ -328,7 +334,7 @@ namespace DE.Share.EntityPropertySG
         private static byte GetRequiredMask(INamedTypeSymbol type, FieldGenerationInfo field)
         {
             byte mask = GetProfileMask(field.Flags);
-            return IsIdentityField(type, field) ? mask : (byte)(mask & 4);
+            return IsIdentityField(type, field) ? mask : (byte)(mask & 12);
         }
 
         private static bool IsIdentityField(INamedTypeSymbol type, FieldGenerationInfo field)

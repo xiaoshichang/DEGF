@@ -17,14 +17,6 @@ namespace de::server::engine
 				{ "workingSetBytes", snapshot.workingSetBytes }
 			};
 		}
-
-		boost::json::object BuildMissingSnapshotJson(std::string_view serverId)
-		{
-			return boost::json::object{
-				{ "serverId", std::string(serverId) },
-				{ "workingSetBytes", static_cast<std::uint64_t>(0) }
-			};
-		}
 	}
 
 	GMHttpHandler::GMHttpHandler(std::string serverId, const config::ClusterConfig& clusterConfig)
@@ -81,7 +73,7 @@ namespace de::server::engine
 		const std::string loginServerId(config::GetCanonicalLoginServerId());
 		const auto loginSnapshot = latestNodePerformanceSnapshots_.find(loginServerId);
 		nodes.emplace(loginServerId, loginSnapshot == latestNodePerformanceSnapshots_.end()
-			? BuildMissingSnapshotJson(loginServerId) : BuildSnapshotJson(loginServerId, loginSnapshot->second));
+			? BuildSnapshotJson(loginServerId, {}) : BuildSnapshotJson(loginServerId, loginSnapshot->second));
 
 		for (const auto& [nodeServerId, gateConfig] : clusterConfig_.gate)
 		{
@@ -90,7 +82,7 @@ namespace de::server::engine
 			const auto snapshotIterator = latestNodePerformanceSnapshots_.find(nodeServerId);
 			if (snapshotIterator == latestNodePerformanceSnapshots_.end())
 			{
-				nodes.emplace(nodeServerId, BuildMissingSnapshotJson(nodeServerId));
+				nodes.emplace(nodeServerId, BuildSnapshotJson(nodeServerId, {}));
 				continue;
 			}
 
@@ -104,7 +96,7 @@ namespace de::server::engine
 			const auto snapshotIterator = latestNodePerformanceSnapshots_.find(nodeServerId);
 			if (snapshotIterator == latestNodePerformanceSnapshots_.end())
 			{
-				nodes.emplace(nodeServerId, BuildMissingSnapshotJson(nodeServerId));
+				nodes.emplace(nodeServerId, BuildSnapshotJson(nodeServerId, {}));
 				continue;
 			}
 

@@ -79,8 +79,9 @@ namespace DE.Server.Entities
                     && request.ParameterTypes.Length == request.ConstructorArguments.Length
                     && request.ParameterTypes.All(type => !string.IsNullOrWhiteSpace(type));
             }
-            catch (JsonException)
+            catch (JsonException exception)
             {
+                DELogger.Error(nameof(RemoteEntityCaller), $"Invalid remote entity creation command: {exception}");
                 return false;
             }
         }

@@ -42,11 +42,6 @@ namespace DE.Server.NativeBridge
 
         private static void _LogManagedEntryException(string operation, Exception exception)
         {
-            if (exception == null)
-            {
-                return;
-            }
-
             Console.Error.WriteLine(exception);
             DELogger.Error("ManagedAPI", $"{operation} failed: {exception}");
         }
@@ -147,7 +142,10 @@ namespace DE.Server.NativeBridge
 
                 NativeAPI.Initialize(info.NativeApi);
                 
-                ManagedRuntimeState.Initialize(info);
+                if (!ManagedRuntimeState.Initialize(info))
+                {
+                    return -2;
+                }
                 DELogger.Info("ManagedAPI", $"Managed runtime initialized for {ManagedRuntimeState.RequireCurrent().ServerId}");
                 return 0;
             }
@@ -333,6 +331,51 @@ namespace DE.Server.NativeBridge
             catch (Exception exception)
             {
                 _LogManagedEntryException(nameof(SelectLoginGateNative), exception);
+                return -2;
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+        public static int CheckClientLoginAllowedNative(IntPtr account)
+        {
+            try
+            {
+                if (!ManagedRuntimeState.IsInitialized || account == IntPtr.Zero)
+                {
+                    return -1;
+                }
+
+                string accountText = Marshal.PtrToStringUTF8(account) ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(accountText))
+                {
+                    return -1;
+                }
+
+                return ManagedRuntimeState.RequireCurrentGateServerRuntimeState().IsAccountLoggingOut(accountText) ? 1 : 0;
+            }
+            catch (Exception exception)
+            {
+                _LogManagedEntryException(nameof(CheckClientLoginAllowedNative), exception);
+                return -1;
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+        public static int HandleClientLogoutNative(ulong clientSessionId, IntPtr payload, int payloadSizeBytes)
+        {
+            try
+            {
+                if (!ManagedRuntimeState.IsInitialized || clientSessionId == 0)
+                {
+                    return -1;
+                }
+
+                byte[] managedPayload = _CopyPayloadFromNative(payload, payloadSizeBytes);
+                return ManagedRuntimeState.RequireCurrentGateServerRuntimeState().HandleClientLogout(clientSessionId, managedPayload) ? 0 : -3;
+            }
+            catch (Exception exception)
+            {
+                _LogManagedEntryException(nameof(HandleClientLogoutNative), exception);
                 return -2;
             }
         }

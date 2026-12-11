@@ -51,7 +51,7 @@ namespace Assets.Scripts.DE.Client.Network
             }
         }
 
-        public void Connect()
+        public bool Connect()
         {
             Thread workerThread = null;
 
@@ -60,18 +60,13 @@ namespace Assets.Scripts.DE.Client.Network
                 if (_State != KcpSessionState.Created)
                 {
                     DELogger.Error(LogTag, "Connect ignored because session is not in Created state.");
-                    return;
+                    return false;
                 }
             }
 
             try
             {
                 _RemoteEndPoint = _ResolveRemoteEndPoint(_EndPoint);
-                if (_RemoteEndPoint == null)
-                {
-                    throw new InvalidOperationException("Resolve remote endpoint failed.");
-                }
-
                 _Socket = new Socket(_RemoteEndPoint.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
                 _Socket.Blocking = false;
                 Common.ConfigureSocketBuffers(_Socket, SocketBufferSize, SocketBufferSize);
@@ -103,6 +98,7 @@ namespace Assets.Scripts.DE.Client.Network
                     LogTag,
                     "Session registered, remoteEndPoint=" + _RemoteEndPoint + ", conv=" + _Conv + ".");
                 _EnqueueSessionEvent(SessionEventType.Registered, null);
+                return true;
             }
             catch (Exception exception)
             {
@@ -117,7 +113,7 @@ namespace Assets.Scripts.DE.Client.Network
                 DELogger.Error(
                     LogTag,
                     "Connect failed, remoteEndPoint=" + _EndPoint + ", conv=" + _Conv + ", error=" + exception + ".");
-                throw;
+                return false;
             }
         }
 

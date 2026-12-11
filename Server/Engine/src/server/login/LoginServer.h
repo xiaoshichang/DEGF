@@ -27,7 +27,7 @@ namespace de::server::engine
 			std::string account;
 			std::string gateServerId;
 			std::chrono::steady_clock::time_point deadline;
-			std::vector<HttpService::ResponseCallback> callbacks;
+			HttpService::ResponseCallback callback;
 		};
 		struct RequestHistory
 		{

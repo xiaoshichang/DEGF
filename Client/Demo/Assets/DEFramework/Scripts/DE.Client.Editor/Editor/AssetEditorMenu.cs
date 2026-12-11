@@ -90,7 +90,8 @@ namespace Assets.Scripts.DE.Client.Editor.Asset
 
                 if (manifest == null)
                 {
-                    throw new InvalidOperationException("BuildPipeline.BuildAssetBundles returned null.");
+                    Debug.LogError("BuildPipeline.BuildAssetBundles returned null.");
+                    return;
                 }
 
                 AssetDatabase.Refresh();

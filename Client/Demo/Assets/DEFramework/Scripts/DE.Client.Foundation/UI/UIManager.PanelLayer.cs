@@ -109,6 +109,18 @@ namespace Assets.Scripts.DE.Client.UI
 
         private void _UninitPanelLayer()
         {
+            ClearPanels();
+            foreach (var handle in _PanelPrefabHandleByType.Values)
+            {
+                handle?.Release();
+            }
+            _PanelPrefabHandleByType.Clear();
+            _PanelMetadataByType.Clear();
+        }
+
+        /// <summary>结束游戏会话时关闭全部面板且不重新显示旧栈项，保留应用级面板元数据和资源缓存。</summary>
+        public void ClearPanels()
+        {
             while (_PanelStack.Count > 0)
             {
                 var entry = _PanelStack.Pop();
@@ -118,17 +130,6 @@ namespace Assets.Scripts.DE.Client.UI
                     UnityEngine.Object.Destroy(entry.Panel.gameObject);
                 }
             }
-
-            foreach (var handle in _PanelPrefabHandleByType.Values)
-            {
-                if (handle != null)
-                {
-                    handle.Release();
-                }
-            }
-
-            _PanelPrefabHandleByType.Clear();
-            _PanelMetadataByType.Clear();
         }
 
         private void _CollectPanelMetadata()
@@ -175,11 +176,6 @@ namespace Assets.Scripts.DE.Client.UI
 
         private IEnumerable<Type> _GetAssemblyTypes(Assembly assembly)
         {
-            if (assembly == null)
-            {
-                yield break;
-            }
-
             Type[] types = null;
             try
             {
@@ -189,11 +185,6 @@ namespace Assets.Scripts.DE.Client.UI
             {
                 types = exception.Types;
                 DELogger.Warn("UIManager", "Load types from assembly '" + assembly.FullName + "' partially failed: " + exception.Message);
-            }
-
-            if (types == null)
-            {
-                yield break;
             }
 
             foreach (var type in types)
@@ -218,11 +209,6 @@ namespace Assets.Scripts.DE.Client.UI
 
         private PanelBase _CreatePanelInstance(PanelMetadata metadata)
         {
-            if (metadata == null)
-            {
-                return null;
-            }
-
             if (_PanelLayerNode == null)
             {
                 DELogger.Error("UIManager", "PanelLayerNode is not initialized.");

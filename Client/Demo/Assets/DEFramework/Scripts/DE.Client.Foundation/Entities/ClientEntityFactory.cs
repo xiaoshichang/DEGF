@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Assets.Scripts.DE.Client.Core;
 using UnityEngine;
 
 namespace DE.Client.Entities
@@ -88,15 +89,18 @@ namespace DE.Client.Entities
             EntityTypes.Add("ServerNpcEntity", NpcType);
         }
 
+        /// <summary>创建观察者实体；类型或初始化失败时记录错误并返回 null。</summary>
         public static ClientEntity Create(string serverTypeName, byte[] data)
         {
-            if (!EntityTypes.TryGetValue(serverTypeName, out var entityType))
+            if (serverTypeName == null || !EntityTypes.TryGetValue(serverTypeName, out var entityType))
             {
-                throw new InvalidOperationException("Unregistered server entity type: " + serverTypeName);
+                DELogger.Error(nameof(ClientEntityFactory), "Unregistered server entity type: " + serverTypeName);
+                return null;
             }
             return CreateEntity(entityType, data, EntitySerializationProfile.Observer);
         }
 
+        /// <summary>创建本人实体；初始化失败时记录错误并返回 null。</summary>
         public static ClientPlayerAvatarEntity CreatePlayerAvatar(byte[] data, Guid entityId)
         {
             return (ClientPlayerAvatarEntity)CreateEntity(PlayerAvatarType, data, EntitySerializationProfile.Owner, entityId);
@@ -106,19 +110,29 @@ namespace DE.Client.Entities
         {
             if (_EntityRoot == null)
             {
-                throw new InvalidOperationException("ClientEntityFactory requires an initialized entity root.");
+                DELogger.Error(nameof(ClientEntityFactory), "ClientEntityFactory requires an initialized entity root.");
+                return null;
             }
-            var entity = (ClientEntity)Activator.CreateInstance(entityType);
+            ClientEntity entity = null;
             try
             {
+                entity = (ClientEntity)Activator.CreateInstance(entityType);
                 entity.InitializeEntity(_EntityRoot, data, profile, entityId);
                 return entity;
             }
-            catch
+            catch (Exception exception)
             {
+                DELogger.Error(nameof(ClientEntityFactory), "Entity initialization failed: " + exception);
                 // 工厂负责回收部分初始化的组件和已创建的根节点，不留下孤立实体。
-                entity.UnInitializeEntity();
-                throw;
+                try
+                {
+                    entity?.UnInitializeEntity();
+                }
+                catch (Exception cleanupException)
+                {
+                    DELogger.Error(nameof(ClientEntityFactory), "Partial entity cleanup failed: " + cleanupException);
+                }
+                return null;
             }
         }
 

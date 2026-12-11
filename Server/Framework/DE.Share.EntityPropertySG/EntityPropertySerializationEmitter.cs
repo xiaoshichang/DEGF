@@ -145,7 +145,7 @@ namespace DE.Share.EntityPropertySG
             string ownerArgument = component ? ", this" : string.Empty;
             string trackingCondition = component
                 ? "OwnerEntity != null && OwnerEntity.IsPropertyChangeTrackingEnabled" : "IsPropertyChangeTrackingEnabled";
-            byte mask = (field.Flags & 32) != 0 ? (byte)0 : GetProfileMask(field.Flags);
+            byte mask = (field.Flags & 32) != 0 ? (byte)0 : (byte)(GetProfileMask(field.Flags) & 7);
             AppendUnchangedReturn(builder, field, indent);
             AppendSetterWriteValidation(builder, server, identity, target, id, ownerArgument, indent);
             Line(builder, indent, "OnBefore" + field.PropertyName + "Change(value);");
@@ -202,7 +202,7 @@ namespace DE.Share.EntityPropertySG
         private static byte GetProfileMask(byte flags)
         {
             return (byte)(((flags & (4 | 8)) != 0 ? 1 : 0) | ((flags & 8) != 0 ? 2 : 0)
-                | ((flags & 2) == 0 && (flags & (1 | 4 | 8 | 16)) != 0 ? 4 : 0));
+                | ((flags & 2) == 0 && (flags & (1 | 4 | 8 | 16)) != 0 ? 4 : 0) | ((flags & 16) != 0 ? 8 : 0));
         }
 
         private static string ProfilePredicate(byte mask, string module, string value = "profile")
@@ -223,7 +223,19 @@ namespace DE.Share.EntityPropertySG
                 profiles.Add(value + " == " + module + ".EntitySerializationProfile.Migration");
             }
 
+            if ((mask & 8) != 0 && IsServerModule(module))
+            {
+                profiles.Add(value + " == " + module + ".EntitySerializationProfile.Persistent");
+            }
+
             return profiles.Count == 0 ? "false" : string.Join(" || ", profiles);
+        }
+
+        private static bool IsServerModule(string module) => module == "global::" + EntityPropertySymbols.ServerModule;
+
+        private static string StrictSnapshotPredicate(string module, string value)
+        {
+            return ProfilePredicate(IsServerModule(module) ? (byte)12 : (byte)4, module, value);
         }
 
         private static void ReturnFalse(StringBuilder builder, int indent)

@@ -46,6 +46,8 @@ namespace de::server::engine
 		constexpr const char_t* kBeginValidateLoginAuthMethodName = DE_HOST_CHAR_LITERAL("BeginValidateLoginAuthNative");
 		constexpr const char_t* kSelectLoginGateMethodName = DE_HOST_CHAR_LITERAL("SelectLoginGateNative");
 		constexpr const char_t* kHandleAvatarLoginReqMethodName = DE_HOST_CHAR_LITERAL("HandleAvatarLoginReqNative");
+		constexpr const char_t* kCheckClientLoginAllowedMethodName = DE_HOST_CHAR_LITERAL("CheckClientLoginAllowedNative");
+		constexpr const char_t* kHandleClientLogoutMethodName = DE_HOST_CHAR_LITERAL("HandleClientLogoutNative");
 		constexpr const char_t* kHandleCreateAvatarReqMethodName = DE_HOST_CHAR_LITERAL("HandleCreateAvatarReqNative");
 		constexpr const char_t* kHandleCreateAvatarRspMethodName = DE_HOST_CHAR_LITERAL("HandleCreateAvatarRspNative");
 		constexpr const char_t* kHandleClientAvatarRpcMethodName = DE_HOST_CHAR_LITERAL("HandleClientAvatarRpcNative");
@@ -581,7 +583,8 @@ namespace de::server::engine
 		auto* service = static_cast<ManagedRuntimeService*>(context);
 		if (service == nullptr || clientSessionId == 0 || payloadSizeBytes < 0 || !service->avatarMovementToClientSender_
 			|| (messageId != static_cast<std::uint32_t>(network::MessageID::CS::AvatarMovementNtf)
-				&& messageId != static_cast<std::uint32_t>(network::MessageID::CS::AvatarMovementCorrectionNtf)))
+				&& messageId != static_cast<std::uint32_t>(network::MessageID::CS::AvatarMovementCorrectionNtf)
+				&& messageId != static_cast<std::uint32_t>(network::MessageID::CS::LogoutRsp)))
 		{
 			return 0;
 		}
@@ -762,7 +765,7 @@ namespace de::server::engine
 	)
 	{
 		auto* service = static_cast<ManagedRuntimeService*>(context);
-		if (service == nullptr || service->ioContext_ == nullptr || callback == nullptr)
+		if (service == nullptr || callback == nullptr)
 		{
 			return 0;
 		}
@@ -886,7 +889,6 @@ namespace de::server::engine
 
 		LoadHostFxr();
 		InitializeHostContext();
-		BindManagedEntrypoints();
 
 		const managed::ManagedRuntimeInitInfo initInfo{
 			serverId_.c_str(),
@@ -934,12 +936,12 @@ namespace de::server::engine
 
 		CancelAllManagedTimers();
 
-		if (running_ && uninitializeFn_ != nullptr)
+		if (running_)
 		{
 			const int result = uninitializeFn_(nullptr, 0);
 			if (result != 0)
 			{
-				Logger::Warn("ManagedRuntimeService", "Managed runtime uninitialize returned code: " + std::to_string(result));
+				Logger::Error("ManagedRuntimeService", "Managed runtime uninitialize returned code: " + std::to_string(result));
 			}
 		}
 
@@ -954,7 +956,7 @@ namespace de::server::engine
 	bool ManagedRuntimeService::TryBuildStubDistributePayload(const std::vector<std::string>& gameServerIds, std::vector<std::byte>& payload)
 	{
 		payload.clear();
-		if (!running_ || buildStubDistributePayloadFn_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1000,7 +1002,7 @@ namespace de::server::engine
 
 	bool ManagedRuntimeService::HandleAllNodeReady(const std::vector<std::byte>& payload)
 	{
-		if (!running_ || handleAllNodeReadyFn_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1026,7 +1028,7 @@ namespace de::server::engine
 		std::function<void(LoginAuthValidationResult)> callback
 	)
 	{
-		if (!running_ || beginValidateLoginAuthFn_ == nullptr || !callback)
+		if (!running_ || !callback)
 		{
 			return false;
 		}
@@ -1051,7 +1053,7 @@ namespace de::server::engine
 	bool ManagedRuntimeService::SelectLoginGate(const std::string& account,
 		const std::vector<std::string>& gateServerIds, LoginAuthValidationResult& result)
 	{
-		if (!running_ || selectLoginGateFn_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1069,7 +1071,7 @@ namespace de::server::engine
 
 	bool ManagedRuntimeService::HandleStubDistribute(const std::vector<std::byte>& payload)
 	{
-		if (!running_ || handleStubDistributeFn_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1087,9 +1089,41 @@ namespace de::server::engine
 		return true;
 	}
 
+	int ManagedRuntimeService::CheckClientLoginAllowed(const std::string& account)
+	{
+		if (!running_ || account.empty())
+		{
+			return -1;
+		}
+
+		const int result = checkClientLoginAllowedFn_(account.c_str());
+		return result == 0 || result == 1 ? result : -1;
+	}
+
+	bool ManagedRuntimeService::HandleClientLogout(std::uint64_t clientSessionId, const std::vector<std::byte>& payload)
+	{
+		if (!running_)
+		{
+			return false;
+		}
+
+		const int result = handleClientLogoutFn_(
+			clientSessionId,
+			payload.empty() ? nullptr : payload.data(),
+			static_cast<std::int32_t>(payload.size())
+		);
+		if (result != 0)
+		{
+			Logger::Warn("ManagedRuntimeService", "HandleClientLogoutNative failed with code: " + std::to_string(result));
+			return false;
+		}
+
+		return true;
+	}
+
 	bool ManagedRuntimeService::HandleAvatarLoginReq(std::uint64_t clientSessionId, const std::string& account)
 	{
-		if (!running_ || handleAvatarLoginReqFn_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1106,7 +1140,7 @@ namespace de::server::engine
 
 	bool ManagedRuntimeService::HandleCreateAvatarReq(const std::string& sourceServerId, const network::GuidBytes& avatarId, std::uint64_t clientSessionId)
 	{
-		if (!running_ || handleCreateAvatarReqFn_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1135,7 +1169,7 @@ namespace de::server::engine
 		const std::vector<std::byte>& avatarData
 	)
 	{
-		if (!running_ || handleCreateAvatarRspFn_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1161,7 +1195,7 @@ namespace de::server::engine
 
 	bool ManagedRuntimeService::HandleClientAvatarRpc(std::uint64_t clientSessionId, const std::vector<std::byte>& payload)
 	{
-		if (!running_ || handleClientAvatarRpcFn_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1182,7 +1216,7 @@ namespace de::server::engine
 
 	bool ManagedRuntimeService::HandleClientAvatarMovement(std::uint64_t clientSessionId, const std::vector<std::byte>& payload)
 	{
-		if (!running_ || handleClientAvatarMovementFn_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1203,7 +1237,7 @@ namespace de::server::engine
 
 	bool ManagedRuntimeService::HandleClientDisconnect(std::uint64_t clientSessionId)
 	{
-		if (!running_ || handleClientDisconnectFn_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1220,7 +1254,7 @@ namespace de::server::engine
 
 	bool ManagedRuntimeService::HandleServerAvatarRpc(const std::string& sourceServerId, const std::vector<std::byte>& payload)
 	{
-		if (!running_ || handleServerAvatarRpcFn_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1241,7 +1275,7 @@ namespace de::server::engine
 
 	bool ManagedRuntimeService::HandleServerAvatarMovement(const std::string& sourceServerId, const std::vector<std::byte>& payload)
 	{
-		if (!running_ || handleServerAvatarMovementFn_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1262,7 +1296,7 @@ namespace de::server::engine
 
 	bool ManagedRuntimeService::HandleServerRpc(const std::string& sourceServerId, const std::vector<std::byte>& payload)
 	{
-		if (!running_ || handleServerRpcFn_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1283,7 +1317,7 @@ namespace de::server::engine
 
 	bool ManagedRuntimeService::HandleSystemCommand(const std::string& sourceServerId, const std::vector<std::byte>& payload)
 	{
-		if (!running_ || handleSystemCommandFn_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1304,7 +1338,7 @@ namespace de::server::engine
 
 	bool ManagedRuntimeService::BeginGmTotalEntityCountCommand(std::uint64_t requestId, const std::vector<std::string>& gameServerIds)
 	{
-		if (!running_ || beginGmTotalEntityCountCommandFn_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1326,7 +1360,7 @@ namespace de::server::engine
 
 	bool ManagedRuntimeService::CancelGmCommand(std::uint64_t requestId)
 	{
-		if (!running_ || cancelGmCommandFn_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1344,7 +1378,7 @@ namespace de::server::engine
 	bool ManagedRuntimeService::BuildGmTotalEntityCountRsp(std::uint64_t requestId, std::vector<std::byte>& payload)
 	{
 		payload.clear();
-		if (!running_ || buildGmTotalEntityCountRspFn_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1380,7 +1414,7 @@ namespace de::server::engine
 	)
 	{
 		telnetResponse.clear();
-		if (!running_ || handleGmTotalEntityCountRspFn_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1417,7 +1451,7 @@ namespace de::server::engine
 	bool ManagedRuntimeService::ExecuteTelnetCSharp(const std::string& code, std::string& response)
 	{
 		response.clear();
-		if (!running_ || executeTelnetCSharpFn_ == nullptr || code.empty())
+		if (!running_ || code.empty())
 		{
 			return false;
 		}
@@ -1517,11 +1551,6 @@ namespace de::server::engine
 			throw std::runtime_error("Managed runtime is not running.");
 		}
 
-		if (timerManager_ == nullptr)
-		{
-			throw std::runtime_error("TimerManager is not available.");
-		}
-
 		if (callback == nullptr)
 		{
 			throw std::invalid_argument("Managed timer callback must not be null.");
@@ -1552,7 +1581,7 @@ namespace de::server::engine
 
 	bool ManagedRuntimeService::CancelManagedTimer(std::uint64_t timerId)
 	{
-		if (!running_ || timerManager_ == nullptr)
+		if (!running_)
 		{
 			return false;
 		}
@@ -1569,7 +1598,7 @@ namespace de::server::engine
 
 	void ManagedRuntimeService::CancelAllManagedTimers()
 	{
-		if (timerManager_ == nullptr || managedTimerIds_.empty())
+		if (managedTimerIds_.empty())
 		{
 			return;
 		}
@@ -1660,11 +1689,6 @@ namespace de::server::engine
 		}
 
 		const auto loadAssemblyAndGetFunctionPointer = reinterpret_cast<LoadAssemblyAndGetFunctionPointerFn>(delegate);
-		if (loadAssemblyAndGetFunctionPointer == nullptr)
-		{
-			throw std::runtime_error("Failed to acquire load_assembly_and_get_function_pointer delegate.");
-		}
-
 		auto bindMethod = [&](const char_t* methodName, void** functionPointer)
 		{
 			const auto frameworkDllPathWide = ToHostString(frameworkDllPath_);
@@ -1710,6 +1734,14 @@ namespace de::server::engine
 		void* handleAvatarLoginReqPointer = nullptr;
 		bindMethod(kHandleAvatarLoginReqMethodName, &handleAvatarLoginReqPointer);
 		handleAvatarLoginReqFn_ = reinterpret_cast<managed::ManagedHandleAvatarLoginReqFn>(handleAvatarLoginReqPointer);
+
+		void* checkClientLoginAllowedPointer = nullptr;
+		bindMethod(kCheckClientLoginAllowedMethodName, &checkClientLoginAllowedPointer);
+		checkClientLoginAllowedFn_ = reinterpret_cast<managed::ManagedCheckClientLoginAllowedFn>(checkClientLoginAllowedPointer);
+
+		void* handleClientLogoutPointer = nullptr;
+		bindMethod(kHandleClientLogoutMethodName, &handleClientLogoutPointer);
+		handleClientLogoutFn_ = reinterpret_cast<managed::ManagedHandleClientLogoutFn>(handleClientLogoutPointer);
 
 		void* handleCreateAvatarReqPointer = nullptr;
 		bindMethod(kHandleCreateAvatarReqMethodName, &handleCreateAvatarReqPointer);
@@ -1782,35 +1814,6 @@ namespace de::server::engine
 		uninitializeFn_ = reinterpret_cast<managed::ManagedUninitializeFn>(uninitializePointer);
 	}
 
-	void ManagedRuntimeService::BindManagedEntrypoints()
-	{
-		if (initializeFn_ == nullptr
-			|| buildStubDistributePayloadFn_ == nullptr
-			|| handleAllNodeReadyFn_ == nullptr
-			|| handleStubDistributeFn_ == nullptr
-			|| beginValidateLoginAuthFn_ == nullptr
-			|| selectLoginGateFn_ == nullptr
-			|| handleAvatarLoginReqFn_ == nullptr
-			|| handleCreateAvatarReqFn_ == nullptr
-			|| handleCreateAvatarRspFn_ == nullptr
-			|| handleClientAvatarRpcFn_ == nullptr
-			|| handleClientAvatarMovementFn_ == nullptr
-			|| handleClientDisconnectFn_ == nullptr
-			|| handleServerAvatarRpcFn_ == nullptr
-			|| handleServerAvatarMovementFn_ == nullptr
-			|| handleServerRpcFn_ == nullptr
-			|| handleSystemCommandFn_ == nullptr
-			|| beginGmTotalEntityCountCommandFn_ == nullptr
-			|| cancelGmCommandFn_ == nullptr
-			|| buildGmTotalEntityCountRspFn_ == nullptr
-			|| handleGmTotalEntityCountRspFn_ == nullptr
-			|| executeTelnetCSharpFn_ == nullptr
-			|| uninitializeFn_ == nullptr)
-		{
-			throw std::runtime_error("Managed runtime entrypoints are not bound.");
-		}
-	}
-
 	void ManagedRuntimeService::OnManagedGameServerReady()
 	{
 		if (gameServerReadyCallback_)
@@ -1829,6 +1832,8 @@ namespace de::server::engine
 		beginValidateLoginAuthFn_ = nullptr;
 		selectLoginGateFn_ = nullptr;
 		handleAvatarLoginReqFn_ = nullptr;
+		checkClientLoginAllowedFn_ = nullptr;
+		handleClientLogoutFn_ = nullptr;
 		handleCreateAvatarReqFn_ = nullptr;
 		handleCreateAvatarRspFn_ = nullptr;
 		handleClientAvatarRpcFn_ = nullptr;

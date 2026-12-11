@@ -1,3 +1,4 @@
+using System;
 using Assets.Scripts.DE.Client.Framework;
 using Assets.Scripts.DE.Client.UI;
 using DE.Client.Entities;
@@ -27,6 +28,17 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
             _stopping = false;
             GameInstance.SpaceEntered += _OnSpaceEntered;
             GameInstance.CurrentSpaceChanged += _OnCurrentSpaceChanged;
+            GameInstance.SessionEnding += _OnSessionEnding;
+        }
+
+        private void _OnSessionEnding()
+        {
+            // 先撤销回调许可；Dispose 和中断销毁钩子在应用主循环的完整清理中执行。
+            _stopping = true;
+            var view = _loadingView;
+            _loadingView = null;
+            UIManager.Instance?.CloseLoading(view);
+            UIManager.Instance?.SetPlayerInputEnabled((uint)PlayerInputSource.SpaceLoading, true);
         }
 
         private void _OnSpaceEntered(ClientSpaceTransition transition)
@@ -37,6 +49,11 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
             }
             _pending = transition;
             ActiveLoading?.Interrupt();
+            if (ActiveLoading?.CleanupFailed == true)
+            {
+                _stopping = true;
+                return;
+            }
             if (_stopping || !ReferenceEquals(_pending, transition)
                 || !ReferenceEquals(GameInstance.PlayerAvatar, transition.PlayerAvatar)
                 || !ReferenceEquals(GameInstance.CurrentSpaceEntity, transition.NewSpace.Space))
@@ -50,6 +67,10 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
         /// <summary>在所属系统的 Update 中启动最新目标、推进 DAG 并更新 Loading 进度。</summary>
         public override void Update()
         {
+            if (ActiveLoading?.CleanupFailed == true)
+            {
+                _stopping = true;
+            }
             if (_stopping)
             {
                 return;
@@ -61,6 +82,13 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
                 var previous = ActiveLoading;
                 ActiveLoading = null;
                 previous?.Dispose();
+                if (previous?.CleanupFailed == true)
+                {
+                    _stopping = true;
+                    ActiveLoading = previous;
+                    _pending ??= pending;
+                    return;
+                }
                 if (_stopping || _pending != null || GameInstance == null
                     || !ReferenceEquals(GameInstance.PlayerAvatar, pending.PlayerAvatar)
                     || !ReferenceEquals(GameInstance.CurrentSpaceEntity, pending.NewSpace.Space))
@@ -73,6 +101,11 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
             }
             var active = ActiveLoading;
             active?.Tick();
+            if (active?.CleanupFailed == true)
+            {
+                _stopping = true;
+                return;
+            }
             if (active != null && active.IsCurrent)
             {
                 _loadingView?.SetProgress(active.Progress);
@@ -100,6 +133,11 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
             if (_loadingView == null)
             {
                 var view = ui.ShowLoading(new LoadingRequest("Demo/Asb/UI/Loading/Loading.prefab", loading.NewSpace.SpaceNo));
+                if (view == null)
+                {
+                    loading.Interrupt();
+                    return;
+                }
                 if (!loading.IsCurrent)
                 {
                     ui.CloseLoading(view);
@@ -149,10 +187,18 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
         private void _Clear()
         {
             var owner = Owner;
+            var pending = _pending;
             _pending = null;
             var active = ActiveLoading;
             ActiveLoading = null;
             active?.Dispose();
+            if (active?.CleanupFailed == true)
+            {
+                _stopping = true;
+                ActiveLoading = active;
+                _pending ??= pending;
+                throw new InvalidOperationException("Cannot finish space cleanup after loading interruption cleanup failed.");
+            }
             LoadedSpaceEntity = null;
             owner?.ClearSpaceScenes();
             var view = _loadingView;
@@ -176,6 +222,7 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
             {
                 GameInstance.SpaceEntered -= _OnSpaceEntered;
                 GameInstance.CurrentSpaceChanged -= _OnCurrentSpaceChanged;
+                GameInstance.SessionEnding -= _OnSessionEnding;
             }
             _Clear();
             base.UnInitialize();

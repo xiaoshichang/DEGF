@@ -38,6 +38,8 @@ namespace de::server::engine
 		);
 		bool SelectLoginGate(const std::string& account, const std::vector<std::string>& gateServerIds, LoginAuthValidationResult& result);
 		bool HandleAvatarLoginReq(std::uint64_t clientSessionId, const std::string& account);
+		int CheckClientLoginAllowed(const std::string& account);
+		bool HandleClientLogout(std::uint64_t clientSessionId, const std::vector<std::byte>& payload);
 		bool HandleCreateAvatarReq(const std::string& sourceServerId, const network::GuidBytes& avatarId, std::uint64_t clientSessionId);
 		bool HandleCreateAvatarRsp(
 			const std::string& sourceServerId,
@@ -171,7 +173,6 @@ namespace de::server::engine
 		void CancelAllManagedTimers();
 		void LoadHostFxr();
 		void InitializeHostContext();
-		void BindManagedEntrypoints();
 		void OnManagedGameServerReady();
 		void Reset();
 
@@ -191,6 +192,8 @@ namespace de::server::engine
 		managed::ManagedBeginValidateLoginAuthFn beginValidateLoginAuthFn_ = nullptr;
 		managed::ManagedSelectLoginGateFn selectLoginGateFn_ = nullptr;
 		managed::ManagedHandleAvatarLoginReqFn handleAvatarLoginReqFn_ = nullptr;
+		managed::ManagedCheckClientLoginAllowedFn checkClientLoginAllowedFn_ = nullptr;
+		managed::ManagedHandleClientLogoutFn handleClientLogoutFn_ = nullptr;
 		managed::ManagedHandleCreateAvatarReqFn handleCreateAvatarReqFn_ = nullptr;
 		managed::ManagedHandleCreateAvatarRspFn handleCreateAvatarRspFn_ = nullptr;
 		managed::ManagedHandleClientAvatarRpcFn handleClientAvatarRpcFn_ = nullptr;

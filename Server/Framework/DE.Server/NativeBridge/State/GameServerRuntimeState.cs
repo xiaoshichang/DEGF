@@ -14,7 +14,7 @@ namespace DE.Server.NativeBridge
 
         public GameServerRuntimeState(ManagedRuntimeState managedRuntimeState)
         {
-            _managedRuntimeState = managedRuntimeState ?? throw new ArgumentNullException(nameof(managedRuntimeState));
+            _managedRuntimeState = managedRuntimeState;
             SearchImportEntityTypeFromGameplayDll();
         }
 
@@ -32,8 +32,6 @@ namespace DE.Server.NativeBridge
         {
             var assignedStubTypeKeys = _managedRuntimeState.StubDistributeTable
                 .GetAssignedStubTypeKeys(_managedRuntimeState.ServerId)
-                .Where(stubTypeKey => !string.IsNullOrWhiteSpace(stubTypeKey))
-                .Distinct(StringComparer.Ordinal)
                 .OrderBy(stubTypeKey => stubTypeKey, StringComparer.Ordinal)
                 .ToList();
 
@@ -77,6 +75,16 @@ namespace DE.Server.NativeBridge
 
         public void Uninitialize()
         {
+            _stopping = true;
+            foreach (var context in _avatarLogouts.Values)
+            {
+                if (context.RetryTimer != 0)
+                {
+                    DETimer.CancelTimer(context.RetryTimer);
+                }
+            }
+            _avatarLogouts.Clear();
+            _pendingAvatarLoads.Clear();
             var entities = StubInstances.Values.Cast<ServerEntity>()
                 .Concat(Entities.Values)
                 .Concat(Avatars.Values)
@@ -84,18 +92,9 @@ namespace DE.Server.NativeBridge
                 .Concat(_targetAvatarMigrations.Values.Select(context => context.Avatar))
                 .Distinct<ServerEntity>(ReferenceEqualityComparer.Instance)
                 .ToArray();
-            List<Exception> errors = null;
             foreach (var entity in entities)
             {
-                try
-                {
-                    entity.UnInitializeEntity();
-                }
-                catch (Exception exception)
-                {
-                    errors ??= new List<Exception>();
-                    errors.Add(exception);
-                }
+                entity.UnInitializeEntity();
             }
             ClearAvatarImmigrations();
             _remoteEntityCreations.Clear();
@@ -107,10 +106,6 @@ namespace DE.Server.NativeBridge
             AvatarType = null;
             NpcType = null;
             SpaceType = null;
-            if (errors != null)
-            {
-                throw new AggregateException("Game runtime entity cleanup failed.", errors);
-            }
         }
 
         public bool HandleCreateAvatarReq(string sourceServerId, Guid avatarId, ulong clientSessionId)
@@ -222,6 +217,15 @@ namespace DE.Server.NativeBridge
 
         private bool HandleServerRpcPayload(string sourceServerId, ServerRpcPayload rpc)
         {
+            if (TryDetachPendingAvatarLoad(sourceServerId, rpc))
+            {
+                return true;
+            }
+            if (Entities.TryGetValue(rpc.EntityId, out var stoppingEntity)
+                && stoppingEntity is ServerAvatarEntity stoppingAvatar && stoppingAvatar.IsLoggingOut)
+            {
+                return true;
+            }
             if ((rpc.TargetKind == RpcTargetKind.ServerStub || rpc.TargetKind == RpcTargetKind.ServerMailbox)
                 && rpc.TargetServerId != _managedRuntimeState.ServerId)
             {
@@ -319,11 +323,6 @@ namespace DE.Server.NativeBridge
             foreach (var pair in StubInstances)
             {
                 var stubType = pair.Key;
-                if (stubType == null)
-                {
-                    continue;
-                }
-
                 if (string.Equals(stubType.Name, stubName, StringComparison.Ordinal)
                     || string.Equals(stubType.FullName, stubName, StringComparison.Ordinal)
                     || string.Equals(ManagedRuntimeState.GetStubTypeKey(stubType), stubName, StringComparison.Ordinal))
@@ -360,7 +359,7 @@ namespace DE.Server.NativeBridge
             stubEntity.InitStub();
         }
 
-        private CreateAvatarResult CreateAvatarLocal(Guid avatarId, string gateServerId)
+        private CreateAvatarResult CreateAvatarLocal(Guid avatarId, string gateServerId, byte[] storedSnapshot = null)
         {
             if (Avatars.ContainsKey(avatarId))
             {
@@ -391,11 +390,13 @@ namespace DE.Server.NativeBridge
 
             try
             {
-                avatar.InitializeEntity(entityId: avatarId);
+                avatar.InitializeEntity(storedSnapshot,
+                    storedSnapshot == null ? EntitySerializationProfile.Owner : EntitySerializationProfile.Persistent, avatarId);
             }
             catch (Exception error)
             {
                 DELogger.Error(nameof(GameServerRuntimeState), $"Avatar initialization failed, avatarId={avatarId}: {error}");
+                avatar.UnInitializeEntity();
                 return new CreateAvatarResult(false, 500, "failed to initialize avatar entity", Array.Empty<byte>());
             }
             RegisterLocalEntity(avatar);
@@ -549,11 +550,6 @@ namespace DE.Server.NativeBridge
 
         private Type SearchSingleImportEntityType(Type baseEntityType)
         {
-            if (baseEntityType == null)
-            {
-                throw new ArgumentNullException(nameof(baseEntityType));
-            }
-
             var gameplayAssembly = _managedRuntimeState.GameplayAssembly;
             if (gameplayAssembly == null)
             {
@@ -564,27 +560,9 @@ namespace DE.Server.NativeBridge
                 return baseEntityType;
             }
 
-            Type[] allTypes;
-            try
-            {
-                allTypes = gameplayAssembly.GetTypes();
-            }
-            catch (ReflectionTypeLoadException exception)
-            {
-                var loaderExceptions = string.Join(
-                    Environment.NewLine,
-                    exception.LoaderExceptions
-                        .Where(loaderException => loaderException != null)
-                        .Select(loaderException => loaderException.ToString())
-                );
-                throw new InvalidOperationException(
-                    $"Failed to enumerate gameplay assembly types from {gameplayAssembly.FullName}.{Environment.NewLine}{loaderExceptions}",
-                    exception
-                );
-            }
-
+            var allTypes = gameplayAssembly.GetTypes();
             var candidateTypes = allTypes
-                .Where(type => type != null && !type.IsAbstract && baseEntityType.IsAssignableFrom(type))
+                .Where(type => !type.IsAbstract && baseEntityType.IsAssignableFrom(type))
                 .OrderBy(type => type.FullName, StringComparer.Ordinal)
                 .ToList();
 

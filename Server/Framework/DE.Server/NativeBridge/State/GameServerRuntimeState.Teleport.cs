@@ -37,6 +37,10 @@ namespace DE.Server.NativeBridge
             {
                 return TeleportErrorCode.AvatarIsNull;
             }
+            if (avatar.IsLoggingOut)
+            {
+                return TeleportErrorCode.ImmigrationInProgress;
+            }
 
             if (avatar.Guid == Guid.Empty)
             {
@@ -474,7 +478,7 @@ namespace DE.Server.NativeBridge
                 && left.GateServerId == right.GateServerId;
         }
 
-        internal bool UnregisterLocalEntity(ServerEntity entity)
+        internal bool UnregisterLocalEntity(ServerEntity entity, bool notifyGate = true)
         {
             if (entity == null)
             {
@@ -514,7 +518,7 @@ namespace DE.Server.NativeBridge
                 }
                 else
                 {
-                    if (avatar.ImmigateCmpt.ImmigrationState == AvatarImmigrationState.Real && avatar.Proxy.IsValid)
+                    if (notifyGate && avatar.ImmigateCmpt.ImmigrationState == AvatarImmigrationState.Real && avatar.Proxy.IsValid)
                     {
                         var routeSession = new byte[8];
                         System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(routeSession, avatar.SessionCmpt.LastAcceptedClientSessionId);

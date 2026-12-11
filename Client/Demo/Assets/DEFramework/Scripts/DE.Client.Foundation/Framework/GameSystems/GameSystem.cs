@@ -23,11 +23,11 @@ namespace Assets.Scripts.DE.Client.Framework
 
         internal void InitializeSystem(GameInstance gameInstance)
         {
-            if (GameInstance != null || (State != GameSystemState.Created && State != GameSystemState.Stopped))
+            if (State != GameSystemState.Created && State != GameSystemState.Stopped)
             {
                 throw new InvalidOperationException("GameSystem is already attached.");
             }
-            GameInstance = gameInstance ?? throw new ArgumentNullException(nameof(gameInstance));
+            GameInstance = gameInstance;
             State = GameSystemState.Initializing;
             Initialize();
             if (State != GameSystemState.Initializing || !ReferenceEquals(GameInstance, gameInstance))

@@ -41,6 +41,7 @@ namespace Assets.Scripts.DE.Client.Framework
         HandShaking = 3,
         LoggingIn = 4,
         Authenticated = 5,
+        LoggingOut = 6,
     }
 
     [Serializable]
@@ -76,7 +77,7 @@ namespace Assets.Scripts.DE.Client.Framework
         public static AuthSystem Instance;
 
         public AuthState State => _State;
-        public bool IsBusy => _State == AuthState.HttpAuthenticating || _State == AuthState.KcpConnecting || _State == AuthState.HandShaking || _State == AuthState.LoggingIn;
+        public bool IsBusy => _State != AuthState.Idle && _State != AuthState.Authenticated;
         public bool IsAuthenticated => _State == AuthState.Authenticated;
         public AuthAccountInfo CurrentAccountInfo => _CurrentAccountInfo;
         public Type AvatarType => ClientEntityFactory.PlayerAvatarType;
@@ -131,7 +132,7 @@ namespace Assets.Scripts.DE.Client.Framework
                 return;
             }
 
-            if (IsBusy)
+            if (IsBusy || IsAuthenticated || _ReturningToLogin)
             {
                 _NotifyLoginFailedImmediately(onFailed, "Login ignored because auth flow is already in progress.");
                 return;
@@ -380,9 +381,11 @@ namespace Assets.Scripts.DE.Client.Framework
                 return;
             }
 
-            if (_State == AuthState.Authenticated)
+            if (_State == AuthState.Authenticated || _State == AuthState.LoggingOut)
             {
                 DELogger.Warn(LogTag, "KCP session disconnected after auth success.");
+                _RequestReturnToLogin(false, "Connection lost; server logout completion is unconfirmed.");
+                return;
             }
             else if (_State != AuthState.Idle)
             {
@@ -393,14 +396,7 @@ namespace Assets.Scripts.DE.Client.Framework
             _ReceiveBuffer.Clear();
             _AdmissionToken = null;
             _PendingAccount = string.Empty;
-            GameInstance.Instance?.ClearPlayerAvatar();
-            _CurrentAccountInfo = null;
-
-            _SetState(AuthState.Idle);
-            if (_PendingRequestId == Guid.Empty)
-            {
-                _ClearLoginCallbacks();
-            }
+            _RequestReturnToLogin(false, "Connection lost during login.");
         }
 
         private void _TryHandleReceivedFrames(Guid requestId)
@@ -453,6 +449,16 @@ namespace Assets.Scripts.DE.Client.Framework
             if (!MessageDef.MessageID.IsCS(header.MessageId))
             {
                 DELogger.Warn(LogTag, "Received non-CS message, messageId=" + header.MessageId + ".");
+                return;
+            }
+
+            if (header.MessageId == (uint)MessageDef.MessageID.CS.LogoutRsp)
+            {
+                _HandleLogoutRsp(payload);
+                return;
+            }
+            if (_State == AuthState.LoggingOut || _ReturningToLogin)
+            {
                 return;
             }
 
@@ -518,11 +524,6 @@ namespace Assets.Scripts.DE.Client.Framework
 
         private void _HandleHandShakeRsp(byte[] payload)
         {
-            if (_CurrentAccountInfo == null)
-            {
-                return;
-            }
-
             if (_State != AuthState.HandShaking)
             {
                 DELogger.Warn(
@@ -564,11 +565,6 @@ namespace Assets.Scripts.DE.Client.Framework
 
         private void _HandleLoginRsp(byte[] payload)
         {
-            if (_CurrentAccountInfo == null)
-            {
-                return;
-            }
-
             if (_State != AuthState.LoggingIn && _State != AuthState.Authenticated)
             {
                 DELogger.Warn(LogTag, "Ignore login response because auth system is not logging in, state=" + _State + ".");
@@ -614,14 +610,6 @@ namespace Assets.Scripts.DE.Client.Framework
             {
                 avatar = ClientEntityFactory.CreatePlayerAvatar(loginRsp.AvatarData, loginRsp.AvatarId);
             }
-            catch (Exception error)
-            {
-                if (_IsLoginResponseCurrent(accountInfo, game))
-                {
-                    _FailAuth("Login failed because avatar initialization failed: " + error.Message);
-                }
-                return;
-            }
             finally
             {
                 if (ReferenceEquals(_CreatingAvatarAccountInfo, accountInfo))
@@ -630,6 +618,14 @@ namespace Assets.Scripts.DE.Client.Framework
                 }
             }
 
+            if (avatar == null)
+            {
+                if (_IsLoginResponseCurrent(accountInfo, game))
+                {
+                    _FailAuth("Login failed because avatar initialization failed.");
+                }
+                return;
+            }
             if (!_IsLoginResponseCurrent(accountInfo, game))
             {
                 avatar.UnInitializeEntity();
@@ -675,11 +671,6 @@ namespace Assets.Scripts.DE.Client.Framework
 
         private bool _InvokeGeneratedClientRpc(ClientAvatarEntity avatar, uint methodId, byte[] argsPayload)
         {
-            if (avatar == null)
-            {
-                return false;
-            }
-
             if (_InvokeGeneratedClientRpcOnTarget(avatar, methodId, argsPayload))
             {
                 return true;
@@ -776,22 +767,7 @@ namespace Assets.Scripts.DE.Client.Framework
         {
             DELogger.Error(LogTag, message);
             var failedCallback = _PendingFailedCallback;
-            _PendingRequestId = Guid.Empty;
-            _ReceiveBuffer.Clear();
-            _AdmissionToken = null;
-            _PendingAccount = string.Empty;
-            GameInstance.Instance?.ClearPlayerAvatar();
-            _CurrentAccountInfo = null;
-            if (NetworkManager.Instance != null)
-            {
-                NetworkManager.Instance.Disconnect();
-            }
-
-            _SetState(AuthState.Idle);
-            if (_PendingRequestId == Guid.Empty)
-            {
-                _ClearLoginCallbacks();
-            }
+            _RequestReturnToLogin(false, message);
             _NotifyLoginFailed(failedCallback, message);
         }
 
@@ -876,19 +852,7 @@ namespace Assets.Scripts.DE.Client.Framework
         private void _NotifyLoginFailedImmediately(Action<string> callback, string message)
         {
             DELogger.Error(LogTag, message);
-            if (callback == null)
-            {
-                return;
-            }
-
-            try
-            {
-                callback(message);
-            }
-            catch (Exception exception)
-            {
-                Debug.LogException(exception);
-            }
+            _NotifyLoginFailed(callback, message);
         }
 
         private void _ClearLoginCallbacks()
@@ -910,5 +874,143 @@ namespace Assets.Scripts.DE.Client.Framework
         private Action<string> _PendingFailedCallback;
         private readonly List<byte> _ReceiveBuffer = new List<byte>();
         private readonly byte[] _ReceiveHeaderBuffer = new byte[MessageDef.Header.WireSize];
+    }
+}
+namespace Assets.Scripts.DE.Client.Framework
+{
+    /// <summary>主动退出或连接结束后的返回登录结果；Confirmed 只在收到服务器保存成功响应时成立。</summary>
+    public sealed class LogoutResult
+    {
+        public Guid LogoutId { get; }
+        public uint StatusCode { get; }
+        public bool Confirmed { get; }
+        public string Reason { get; }
+
+        internal LogoutResult(Guid logoutId, uint statusCode, bool confirmed, string reason)
+        {
+            LogoutId = logoutId;
+            StatusCode = statusCode;
+            Confirmed = confirmed;
+            Reason = reason;
+        }
+    }
+
+    public partial class AuthSystem
+    {
+        private const float LogoutTimeoutSeconds = 30f;
+        private Guid _LogoutId;
+        private float _LogoutDeadline;
+        private bool _ReturningToLogin;
+
+        public LogoutResult LastLogoutResult { get; private set; }
+        public event Action<LogoutResult> LogoutUpdated;
+        internal event Action ReturnToLoginRequested;
+
+        /// <summary>首次退出生成操作标识；等待或保存失败时重试始终复用同一标识。</summary>
+        public bool Logout()
+        {
+            if (!_IsInitialized || _ReturningToLogin || (_State != AuthState.Authenticated && _State != AuthState.LoggingOut))
+            {
+                return false;
+            }
+            if (_LogoutId == Guid.Empty)
+            {
+                _LogoutId = Guid.NewGuid();
+            }
+            _SetState(AuthState.LoggingOut);
+            GameInstance.Instance?.SuspendSession();
+            if (NetworkManager.Instance?.IsConnected != true)
+            {
+                _RequestReturnToLogin(false, "Connection lost; server logout completion is unconfirmed.");
+                return false;
+            }
+            _LogoutDeadline = Time.realtimeSinceStartup + LogoutTimeoutSeconds;
+            var request = new MessageDef.LogoutReq
+            {
+                Version = MessageDef.LogoutReq.CurrentVersion,
+                Reserved = 0,
+                LogoutId = _LogoutId,
+            };
+            byte[] payload = request.Serialize();
+            byte[] header = MessageDef.Header.CreateClient((uint)MessageDef.MessageID.CS.LogoutReq, (uint)payload.Length).Serialize();
+            var frame = new byte[header.Length + payload.Length];
+            Buffer.BlockCopy(header, 0, frame, 0, header.Length);
+            Buffer.BlockCopy(payload, 0, frame, header.Length, payload.Length);
+            NetworkManager.Instance.Send(frame);
+            _PublishLogoutResult(202, false, "Saving character and logging out...");
+            return true;
+        }
+
+        /// <summary>由应用主循环驱动本地等待上限；超时只结束本地会话，不取消服务端退出。</summary>
+        public void Tick()
+        {
+            if (_State == AuthState.LoggingOut && !_ReturningToLogin && Time.realtimeSinceStartup >= _LogoutDeadline)
+            {
+                _RequestReturnToLogin(false, "Logout timed out; server completion is unconfirmed.");
+            }
+        }
+
+        private void _HandleLogoutRsp(byte[] payload)
+        {
+            if (_State != AuthState.LoggingOut || _ReturningToLogin
+                || !MessageDef.LogoutRsp.TryDeserialize(payload, 0, payload.Length, out var response)
+                || response.LogoutId != _LogoutId)
+            {
+                return;
+            }
+            if (response.StatusCode == 200)
+            {
+                _RequestReturnToLogin(true, "Character saved. Logged out.");
+            }
+            else if (response.StatusCode == 503)
+            {
+                _PublishLogoutResult(503, false, "Character save failed. Retry logout to save the same character snapshot.");
+            }
+            else if (response.StatusCode == 409)
+            {
+                _RequestReturnToLogin(false, "This session is no longer current; logout completion is unconfirmed.", 409);
+            }
+            else if (response.StatusCode == 202)
+            {
+                _PublishLogoutResult(202, false, "Server is still completing logout...");
+            }
+        }
+
+        private void _PublishLogoutResult(uint statusCode, bool confirmed, string reason)
+        {
+            LastLogoutResult = new LogoutResult(_LogoutId, statusCode, confirmed, reason);
+            DELogger.Info(LogTag, reason);
+            LogoutUpdated?.Invoke(LastLogoutResult);
+        }
+
+        private void _RequestReturnToLogin(bool confirmed, string reason, uint statusCode = 0)
+        {
+            if (_ReturningToLogin)
+            {
+                return;
+            }
+            _ReturningToLogin = true;
+            _PendingRequestId = Guid.Empty;
+            _ReceiveBuffer.Clear();
+            _AdmissionToken = null;
+            _PendingAccount = string.Empty;
+            _ClearLoginCallbacks();
+            _SetState(AuthState.LoggingOut);
+            GameInstance.Instance?.SuspendSession();
+            // 只排队；网络回调退栈后由 ApplicationRoot 清理世界和断开旧连接。
+            ReturnToLoginRequested?.Invoke();
+            _PublishLogoutResult(confirmed ? 200u : statusCode, confirmed, reason);
+        }
+
+        internal void CompleteReturnToLogin()
+        {
+            NetworkManager.Instance?.Disconnect();
+            _CurrentAccountInfo = null;
+            _CreatingAvatarAccountInfo = null;
+            _LogoutId = Guid.Empty;
+            _LogoutDeadline = 0;
+            _ReturningToLogin = false;
+            _SetState(AuthState.Idle);
+        }
     }
 }

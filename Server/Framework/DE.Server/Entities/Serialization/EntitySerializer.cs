@@ -21,16 +21,17 @@ namespace DE.Server.Entities
             {
                 throw new InvalidOperationException("Entity properties changed while serializing the snapshot.");
             }
-            return WritePacket(profile, EntitySerializationMode.Snapshot, sequence, sequence, body);
+            ulong snapshotSequence = profile == EntitySerializationProfile.Persistent ? 0 : sequence;
+            return WritePacket(profile, EntitySerializationMode.Snapshot, snapshotSequence, snapshotSequence, body);
         }
 
         public static byte[] SerializePatch(ServerEntity entity, EntitySerializationProfile profile)
         {
             RequireInitialized(entity);
             ValidateProfile(profile);
-            if (profile == EntitySerializationProfile.Migration)
+            if (profile == EntitySerializationProfile.Migration || profile == EntitySerializationProfile.Persistent)
             {
-                throw new ArgumentException("Migration requires a complete snapshot.", nameof(profile));
+                throw new ArgumentException("Migration and persistence require a complete snapshot.", nameof(profile));
             }
             ValidateTree(entity);
             var changes = entity.PendingDirtyProperties;
@@ -333,7 +334,7 @@ namespace DE.Server.Entities
         private static bool IsValidProfile(EntitySerializationProfile profile)
         {
             return profile == EntitySerializationProfile.Owner || profile == EntitySerializationProfile.Observer
-                || profile == EntitySerializationProfile.Migration;
+                || profile == EntitySerializationProfile.Migration || profile == EntitySerializationProfile.Persistent;
         }
 
         private static void ValidateProfile(EntitySerializationProfile profile)

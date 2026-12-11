@@ -16,6 +16,8 @@ namespace DE.Server.NativeBridge
             {
                 switch (command.Kind)
                 {
+                case SystemCommandKind.AvatarLogoutResult:
+                    return HandleAvatarLogoutResult(sourceServerId, command);
                 case SystemCommandKind.AvatarMigration:
                     return HandleAvatarMigrationGateMessage(sourceServerId, command);
                 case SystemCommandKind.CreateAvatarResponse:
@@ -25,7 +27,7 @@ namespace DE.Server.NativeBridge
                             response.Success, response.StatusCode, response.Error, response.AvatarData);
                 case SystemCommandKind.AvatarRouteRemoved:
                     if (AvatarIdToAccount.TryGetValue(command.EntityId, out var account)
-                        && account.GameServerId == sourceServerId && !IsAvatarMigrating(command.EntityId)
+                        && account.GameServerId == sourceServerId && !IsAvatarMigrating(command.EntityId) && !IsAvatarLoggingOut(command.EntityId)
                         && command.Data?.Length == 8
                         && account.LastClientSessionId <= System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(command.Data))
                     {

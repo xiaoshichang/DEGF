@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Assets.Scripts.DE.Client.Asset;
 using Assets.Scripts.DE.Client.Framework;
+using Assets.Scripts.DE.Client.Core;
 using DE.Client.Entities;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -58,7 +59,7 @@ namespace Demo.Client.GameSystems.SpaceScene
         }
 
         /// <summary>依赖满足后，将已请求的整个 Prefab 实例化到空间根节点下，先保持隐藏。</summary>
-        public void Load(ClientSpaceEntity space)
+        public void Load(ClientSpaceEntity space, Action onFailed)
         {
             if (!_scenes.TryGetValue(space, out var scene))
             {
@@ -77,15 +78,25 @@ namespace Demo.Client.GameSystems.SpaceScene
                 }
                 if (!handle.IsSuccess)
                 {
-                    throw new InvalidOperationException("Static scene asset must load successfully: " + handle.Error);
-                }
-                var map = Object.Instantiate(handle.GetAsset<GameObject>(), scene.Root.transform, false);
-                if (!CanUse(scene))
-                {
-                    Object.Destroy(map);
+                    DELogger.Error(nameof(SpaceStaticSceneStreamingSubSystem), "Static scene asset failed to load: " + handle.Error);
+                    onFailed();
                     return;
                 }
-                scene.Ready = true;
+                try
+                {
+                    var map = Object.Instantiate(handle.GetAsset<GameObject>(), scene.Root.transform, false);
+                    if (!CanUse(scene))
+                    {
+                        Object.Destroy(map);
+                        return;
+                    }
+                    scene.Ready = true;
+                }
+                catch (Exception exception)
+                {
+                    DELogger.Error(nameof(SpaceStaticSceneStreamingSubSystem), "Static scene creation failed: " + exception);
+                    onFailed();
+                }
             });
         }
 

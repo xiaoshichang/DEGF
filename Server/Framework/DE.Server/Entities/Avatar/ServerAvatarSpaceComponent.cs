@@ -126,7 +126,7 @@ namespace DE.Server.Entities
 
         private bool BeginSpaceRequest(int spaceNo, Guid spaceId)
         {
-            if (_spaceRequest != null || !Proxy.IsValid
+            if (Avatar.IsLoggingOut || _spaceRequest != null || !Proxy.IsValid
                 || Avatar.ImmigateCmpt.ImmigrationState != AvatarImmigrationState.Real)
             {
                 return false;

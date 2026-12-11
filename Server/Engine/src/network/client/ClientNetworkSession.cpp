@@ -116,11 +116,6 @@ namespace de::server::engine::network
 			return;
 		}
 
-		if (SessionState_ != ClientNetworkSessionState::Allocated)
-		{
-			throw std::logic_error("Only allocated ClientNetworkSession can become connected.");
-		}
-
 		SessionState_ = ClientNetworkSessionState::Connected;
 	}
 }

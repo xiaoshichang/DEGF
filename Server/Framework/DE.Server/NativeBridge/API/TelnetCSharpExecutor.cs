@@ -29,6 +29,7 @@ namespace DE.Server.NativeBridge
             }
             catch (Exception exception)
             {
+                DELogger.Error(nameof(TelnetCSharpExecutor), $"C# command execution failed: {exception}");
                 return exception.ToString();
             }
         }

@@ -143,7 +143,6 @@ namespace Assets.Scripts.DE.Client.Framework
 
         public void DestroyCamera(CameraRig camera)
         {
-            RequireOwned(camera);
             DeactivateCamera(camera);
             _cameras.Remove(camera);
             if (camera.VirtualCamera != null)

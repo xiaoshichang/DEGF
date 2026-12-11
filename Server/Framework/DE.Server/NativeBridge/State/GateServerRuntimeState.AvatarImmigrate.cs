@@ -277,7 +277,7 @@ namespace DE.Server.NativeBridge
             _completedGateAvatarMigrations.Add(request.MigrationId, request);
             _gateAvatarClientForwarders.Remove(request.AvatarId);
             _gateAvatarMigrations.Remove(request.AvatarId);
-            return true;
+            return DispatchPendingLogout(account);
         }
     }
 }

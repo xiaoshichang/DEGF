@@ -12,7 +12,7 @@ namespace DE.Server.NativeBridge
 
         public LoginServerRuntimeState(ManagedRuntimeState managedRuntimeState)
         {
-            _managedRuntimeState = managedRuntimeState ?? throw new ArgumentNullException(nameof(managedRuntimeState));
+            _managedRuntimeState = managedRuntimeState;
         }
 
         /// <summary>

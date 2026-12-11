@@ -53,7 +53,7 @@ namespace DE.Server.Entities
         {
             if (IsInitialized && _propertyWritesFrozen)
             {
-                throw new InvalidOperationException("Entity property writes are frozen for migration.");
+                throw new InvalidOperationException("Entity property writes are frozen for migration or logout.");
             }
         }
 
@@ -105,7 +105,7 @@ namespace DE.Server.Entities
 
         internal static bool CanSynchronizeAvatar(ServerAvatarEntity avatar)
         {
-            if (avatar == null || !avatar.IsInitialized || !avatar.Proxy.IsValid)
+            if (avatar == null || !avatar.IsInitialized || !avatar.Proxy.IsValid || avatar.IsLoggingOut)
             {
                 return false;
             }

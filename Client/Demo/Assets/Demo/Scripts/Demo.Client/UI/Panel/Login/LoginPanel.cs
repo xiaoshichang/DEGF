@@ -23,12 +23,23 @@ namespace Assets.Scripts.Demo.Client.UI
             }
 
             _LoginButton.onClick.AddListener(_OnLoginButtonClicked);
+            var statusNode = new GameObject("LoginStatus", typeof(RectTransform), typeof(TextMeshProUGUI));
+            statusNode.transform.SetParent(transform, false);
+            _StatusText = statusNode.GetComponent<TextMeshProUGUI>();
+            _StatusText.fontSize = 20;
+            _StatusText.alignment = TextAlignmentOptions.Bottom;
+            _StatusText.raycastTarget = false;
+            var statusRect = _StatusText.rectTransform;
+            statusRect.anchorMin = new Vector2(0.1f, 0.02f);
+            statusRect.anchorMax = new Vector2(0.9f, 0.16f);
+            statusRect.offsetMin = statusRect.offsetMax = Vector2.zero;
         }
 
         protected override void OnShow(object arg)
         {
             _AccountInputField.text = "xiao";
             _PasswordInputField.text = "pass";
+            _StatusText.text = AuthSystem.Instance?.LastLogoutResult?.Reason ?? string.Empty;
             _RefreshLoginButton();
 
         }
@@ -47,6 +58,7 @@ namespace Assets.Scripts.Demo.Client.UI
 
             var account = _AccountInputField == null ? string.Empty : _AccountInputField.text;
             var password = _PasswordInputField == null ? string.Empty : _PasswordInputField.text;
+            _StatusText.text = string.Empty;
             AuthSystem.Instance.Login(account, password, _OnLoginStateChanged, _OnLoginSucceeded, _OnLoginFailed);
         }
 
@@ -74,6 +86,7 @@ namespace Assets.Scripts.Demo.Client.UI
         private void _OnLoginFailed(string message)
         {
             _RefreshLoginButton();
+            _StatusText.text = message;
             DELogger.Error("LoginPanel", message);
         }
 
@@ -81,5 +94,6 @@ namespace Assets.Scripts.Demo.Client.UI
         private TMP_InputField _AccountInputField;
         private TMP_InputField _PasswordInputField;
         private Button _LoginButton;
+        private TMP_Text _StatusText;
     }
 }

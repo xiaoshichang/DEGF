@@ -61,7 +61,7 @@ namespace DE.Server.Entities
             }
         }
 
-        /// <summary>在实体 PreUnInitialize 中逆序撤销组件收尾逻辑，单个组件失败不阻断其他组件。</summary>
+        /// <summary>在实体 PreUnInitialize 中逆序撤销组件收尾逻辑，失败由所属实体操作的边界处理。</summary>
         public void PreUnInitialize()
         {
             RunCleanup(static component => component.PreUnInitializeComponent());
@@ -76,35 +76,16 @@ namespace DE.Server.Entities
         /// <summary>在实体 PostUnInitialize 中逆序清理组件字段并解除挂载，最终清空组件集合。</summary>
         public void PostUnInitialize()
         {
-            try
-            {
-                RunCleanup(static component => component.PostUnInitializeComponent());
-            }
-            finally
-            {
-                _components.Clear();
-                _componentsByType.Clear();
-            }
+            RunCleanup(static component => component.PostUnInitializeComponent());
+            _components.Clear();
+            _componentsByType.Clear();
         }
 
         private void RunCleanup(Action<TComponent> cleanup)
         {
-            List<Exception> errors = null;
             for (int index = _components.Count - 1; index >= 0; index--)
             {
-                try
-                {
-                    cleanup(_components[index]);
-                }
-                catch (Exception exception)
-                {
-                    errors ??= new List<Exception>();
-                    errors.Add(exception);
-                }
-            }
-            if (errors != null)
-            {
-                throw new AggregateException("ServerEntity component cleanup failed.", errors);
+                cleanup(_components[index]);
             }
         }
     }

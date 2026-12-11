@@ -459,6 +459,16 @@ namespace de::server::engine
 		}
 		const auto now = std::chrono::steady_clock::now();
 		const auto key = request.account + '\0' + request.requestID;
+		auto* managedRuntimeService = GetManagedRuntimeService();
+		const int loginAllowed = managedRuntimeService == nullptr ? -1 : managedRuntimeService->CheckClientLoginAllowed(request.account);
+		if (loginAllowed != 0)
+		{
+			response.statusCode = loginAllowed == 1 ? 409 : 503;
+			response.code = loginAllowed == 1 ? "logout_in_progress" : "gate_unavailable";
+			response.error = loginAllowed == 1 ? "Account logout is in progress" : "Gate managed runtime is unavailable";
+			sendResponse(response);
+			return;
+		}
 		const auto existing = admissionRequests_.find(key);
 		if (existing != admissionRequests_.end())
 		{
@@ -605,6 +615,17 @@ namespace de::server::engine
 			&& admissionIterator->second.state != AdmissionState::Established)
 		{
 			clientNetwork_->ActiveDisconnect(sessionId);
+			return;
+		}
+
+		if (messageId == static_cast<std::uint32_t>(network::MessageID::CS::LogoutReq))
+		{
+			auto* managedRuntimeService = GetManagedRuntimeService();
+			if (managedRuntimeService == nullptr || !managedRuntimeService->HandleClientLogout(sessionId, data))
+			{
+				Logger::Warn("GateServer", "Failed to handle client logout in managed runtime.");
+			}
+
 			return;
 		}
 

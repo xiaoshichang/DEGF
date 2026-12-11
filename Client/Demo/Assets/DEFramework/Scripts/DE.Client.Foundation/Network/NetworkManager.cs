@@ -48,22 +48,42 @@ namespace Assets.Scripts.DE.Client.Network
 
             _Callback = callback;
 
+            KcpSession session = null;
             KcpSessionCallback innerCallback = new KcpSessionCallback();
-            innerCallback.OnRegistered = _OnKcpSessionRegistered;
-            innerCallback.OnReceive = _OnKcpReceive;
-            innerCallback.OnDisconnected = _OnKcpSessionDisconnected;
-
-            try
+            innerCallback.OnRegistered = () =>
             {
-                _Session = new KcpSession(endPoint, conv, innerCallback);
-                _Session.Connect();
+                if (ReferenceEquals(_Session, session))
+                {
+                    _OnKcpSessionRegistered();
+                }
+            };
+            innerCallback.OnReceive = data =>
+            {
+                if (ReferenceEquals(_Session, session))
+                {
+                    _OnKcpReceive(data);
+                }
+            };
+            innerCallback.OnDisconnected = () =>
+            {
+                if (ReferenceEquals(_Session, session))
+                {
+                    _OnKcpSessionDisconnected();
+                }
+            };
+
+            session = new KcpSession(endPoint, conv, innerCallback);
+            _Session = session;
+            if (session.Connect())
+            {
                 _NextHeartbeatRealtime = Time.realtimeSinceStartup + HeartbeatIntervalSeconds;
             }
-            catch
+            else
             {
+                var failedCallback = _Callback;
                 _Session = null;
-                _Callback?.OnDisconnected?.Invoke();
                 _Callback = null;
+                failedCallback?.OnDisconnected?.Invoke();
             }
         }
 
@@ -103,21 +123,21 @@ namespace Assets.Scripts.DE.Client.Network
 
         private void _OnKcpSessionDisconnected()
         {
-            if (_Callback?.OnDisconnected != null)
+            var callback = _Callback;
+            _Session = null;
+            _Callback = null;
+            _NextHeartbeatRealtime = 0.0f;
+            if (callback?.OnDisconnected != null)
             {
                 try
                 {
-                    _Callback.OnDisconnected.Invoke();
+                    callback.OnDisconnected.Invoke();
                 }
                 catch (System.Exception exception)
                 {
                     DELogger.Error(LogTag, "OnDisconnected callback failed: " + exception);
                 }
             }
-
-            _Session = null;
-            _Callback = null;
-            _NextHeartbeatRealtime = 0.0f;
         }
 
         public void TickIncoming()
@@ -138,7 +158,13 @@ namespace Assets.Scripts.DE.Client.Network
                 return;
             }
 
-            _Session.Disconnect();
+            var session = _Session;
+            var callback = _Callback;
+            _Session = null;
+            _Callback = null;
+            _NextHeartbeatRealtime = 0.0f;
+            session.Disconnect();
+            callback?.OnDisconnected?.Invoke();
         }
 
         public void Send(byte[] data)

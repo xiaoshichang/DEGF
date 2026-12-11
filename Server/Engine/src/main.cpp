@@ -96,7 +96,7 @@ int main(int argc, char* argv[])
 	}
 	catch (const std::exception& exception)
 	{
-		std::cerr << "Failed to start DEServer: " << exception.what() << std::endl;
+		std::cerr << "DEServer failed: " << exception.what() << std::endl;
 		return 1;
 	}
 }

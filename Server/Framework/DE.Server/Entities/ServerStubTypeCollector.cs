@@ -27,7 +27,7 @@ namespace DE.Server.Entities
 
                 foreach (var type in assembly.GetTypes())
                 {
-                    if (type == null || type.IsAbstract || !stubBaseType.IsAssignableFrom(type))
+                    if (type.IsAbstract || !stubBaseType.IsAssignableFrom(type))
                     {
                         continue;
                     }

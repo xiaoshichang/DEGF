@@ -28,6 +28,8 @@ namespace DE.Server.NativeBridge
             }
             switch (command.Kind)
             {
+            case SystemCommandKind.AvatarLogout:
+                return HandleAvatarLogout(sourceServerId, command);
             case SystemCommandKind.AvatarMigration:
                 return HandleAvatarMigrationGameMessage(sourceServerId, command);
             case SystemCommandKind.CreateEntity:
@@ -54,8 +56,9 @@ namespace DE.Server.NativeBridge
                 data = JsonSerializer.Deserialize<CreateAvatarCommand>(command.Data);
                 return data != null;
             }
-            catch (JsonException)
+            catch (JsonException exception)
             {
+                DELogger.Error(nameof(GameServerRuntimeState), $"Invalid Avatar creation command: {exception}");
                 return false;
             }
         }
@@ -70,8 +73,17 @@ namespace DE.Server.NativeBridge
             {
                 return false;
             }
+            if (_managedRuntimeState.ClusterConfig.Database.Enabled && !Entities.ContainsKey(command.EntityId))
+            {
+                return BeginAvatarLoad(command.EntityId, request);
+            }
             var result = ValidateAvatarClientAttach(command.EntityId, request)
                 ?? CreateAvatarLocal(command.EntityId, request.OwnerGateId);
+            return CompleteCreateAvatar(command.EntityId, request, result);
+        }
+
+        private bool CompleteCreateAvatar(Guid avatarId, CreateAvatarCommand request, CreateAvatarResult result)
+        {
             request.Success = result.IsSuccess;
             request.StatusCode = result.StatusCode;
             request.Error = result.Error;
@@ -80,7 +92,7 @@ namespace DE.Server.NativeBridge
             {
                 Version = SystemCommandPayload.CurrentVersion,
                 Kind = SystemCommandKind.CreateAvatarResponse,
-                EntityId = command.EntityId,
+                EntityId = avatarId,
                 TargetServerId = request.OriginServerId,
                 Data = JsonSerializer.SerializeToUtf8Bytes(request),
             });
@@ -91,7 +103,7 @@ namespace DE.Server.NativeBridge
             if (result.IsSuccess)
             {
                 // The response and subsequent client RPCs share the same ordered Game-to-Gate connection.
-                NotifyAvatarClientAttached(Avatars[command.EntityId], request.ClientSessionId);
+                NotifyAvatarClientAttached(Avatars[avatarId], request.ClientSessionId);
             }
             return true;
         }
@@ -102,7 +114,7 @@ namespace DE.Server.NativeBridge
             {
                 return null;
             }
-            if (avatar.ImmigateCmpt.ImmigrationState != AvatarImmigrationState.Real
+            if (avatar.IsLoggingOut || avatar.ImmigateCmpt.ImmigrationState != AvatarImmigrationState.Real
                 || request.ClientSessionId < avatar.SessionCmpt.LastAcceptedClientSessionId
                 || (avatar.Proxy.IsValid && avatar.Proxy.BindingGate != request.OwnerGateId))
             {

@@ -22,6 +22,7 @@ namespace Assets.Scripts.DE.Client.Framework
 
         private bool _DataRuntimeInitialized;
         private bool _ShuttingDown;
+        private bool _ReturnToLoginPending;
 
         public static void RegisterGameplay(Assembly assembly, Func<GameInstance> factory)
         {
@@ -143,6 +144,7 @@ namespace Assets.Scripts.DE.Client.Framework
             ClientEntityFactory.DiscoverEntityTypes(_RegisteredGameplayAssembly);
             _AuthSystem = new AuthSystem();
             _AuthSystem.Init();
+            _AuthSystem.ReturnToLoginRequested += _QueueReturnToLogin;
             AuthSystem.Instance = _AuthSystem;
         }
 
@@ -245,8 +247,35 @@ namespace Assets.Scripts.DE.Client.Framework
         void Update()
         {
             _NetworkManager?.TickIncoming();
-            _GameInstance?.Update();
+            _AuthSystem?.Tick();
+            if (_ReturnToLoginPending && !_ShuttingDown)
+            {
+                _ReturnToLoginPending = false;
+                try
+                {
+                    _UninitGameInstance();
+                    _UIManager.ClearPanels();
+                    _AuthSystem.CompleteReturnToLogin();
+                    _InitGameInstance();
+                }
+                catch (Exception exception)
+                {
+                    // 保留失败阶段的状态，不再更新部分清理或部分初始化的世界，也不自动重试。
+                    enabled = false;
+                    DELogger.Error(nameof(ApplicationRoot), "Return to login failed: " + exception);
+                    return;
+                }
+            }
+            if (_GameInstance?.IsSessionEnding == false)
+            {
+                _GameInstance.Update();
+            }
             _NetworkManager?.TickOutgoing();
+        }
+
+        private void _QueueReturnToLogin()
+        {
+            _ReturnToLoginPending = true;
         }
 
         private void LateUpdate()
@@ -273,17 +302,23 @@ namespace Assets.Scripts.DE.Client.Framework
                 return;
             }
             _ShuttingDown = true;
-            _UninitGameInstance();
-            _UninitCameraSystem();
-            _UninitGMSystem();
-            _UninitAuthSystem();
-            _UninitNetworkManager();
-            _UninitUIManager();
-            _UninitAssetManager();
-            _UninitDataRuntime();
-            
-            DELogger.Info("ApplicationRoot uninitialized");
-            _UninitLogger();
+            try
+            {
+                _UninitGameInstance();
+                _UninitCameraSystem();
+                _UninitGMSystem();
+                _UninitAuthSystem();
+                _UninitNetworkManager();
+                _UninitUIManager();
+                _UninitAssetManager();
+                _UninitDataRuntime();
+                _UninitLogger();
+            }
+            catch (Exception exception)
+            {
+                DELogger.Error(nameof(ApplicationRoot), "Application cleanup failed: " + exception);
+                return;
+            }
         }
 
 

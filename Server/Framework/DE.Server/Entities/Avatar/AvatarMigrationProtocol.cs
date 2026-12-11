@@ -89,8 +89,9 @@ namespace DE.Server.NativeBridge
             {
                 message = JsonSerializer.Deserialize<AvatarMigrationMessage>(envelope.Data, s_jsonOptions);
             }
-            catch (JsonException)
+            catch (JsonException exception)
             {
+                DELogger.Error(nameof(AvatarMigrationProtocol), $"Invalid Avatar migration command: {exception}");
                 return false;
             }
             return message != null && message.Version == AvatarMigrationMessage.CurrentVersion

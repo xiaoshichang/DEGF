@@ -45,7 +45,8 @@ namespace Demo.Client.GameSystems.PlayerInput
         private readonly List<KeyCallback> _dispatchCallbacks = new List<KeyCallback>();
         private UIManager _uiManager;
 
-        public bool CanReadInput => State == GameSystemState.Running && _uiManager?.CanReadPlayerInput == true;
+        public bool CanReadInput => State == GameSystemState.Running && GameInstance?.IsSessionEnding == false
+            && AuthSystem.Instance?.IsAuthenticated == true && _uiManager?.CanReadPlayerInput == true;
         public bool IsMouseLookEnabled => CanReadInput && _uiManager.IsPlayerMouseLookEnabled;
 
         /// <summary>绑定先于 GameInstance 初始化的 UIManager，不在业务层直接访问引擎 Input。</summary>

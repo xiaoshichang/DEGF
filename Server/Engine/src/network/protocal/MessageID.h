@@ -21,6 +21,8 @@ namespace de::server::engine::network
 			AvatarMovementReportNtf = 0x00010007u,
 			AvatarMovementNtf = 0x00010008u,
 			AvatarMovementCorrectionNtf = 0x00010009u,
+			LogoutReq = 0x0001000Au,
+			LogoutRsp = 0x0001000Bu,
 		};
 
 		enum class SS : std::uint32_t

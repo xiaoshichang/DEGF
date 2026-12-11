@@ -65,12 +65,6 @@ namespace DE.Server.Stubs
             {
                 return;
             }
-            if (State == SpaceStubState.UnInitialized)
-            {
-                DELogger.Error(nameof(SpaceStub), $"Space allocation rejected because the Stub is stopped, requestId={requestId}.");
-                SendResolution(requestId, avatarMailbox, null, "Space service is not ready");
-                return;
-            }
             if (State != SpaceStubState.Ready)
             {
                 DELogger.Error(nameof(SpaceStub), $"Space allocation rejected because the Stub is not ready, requestId={requestId}, state={State}.");

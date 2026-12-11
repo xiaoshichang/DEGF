@@ -8,6 +8,7 @@ namespace DE.Server.Entities
         Owner = 1,
         Observer = 2,
         Migration = 3,
+        Persistent = 4,
     }
 
     public enum EntitySerializationMode : byte
@@ -23,6 +24,7 @@ namespace DE.Server.Entities
         Owner = 1,
         Observer = 2,
         Migration = 4,
+        Persistent = 8,
     }
 
     /// <summary>一次属性树读取的上下文；验证和应用使用独立实例，识别标记按 Patch 记录重置。</summary>
@@ -31,6 +33,10 @@ namespace DE.Server.Entities
         public EntityPropertyReadContext(
             EntitySerializationProfile profile, EntitySerializationMode mode, bool apply, Guid? expectedEntityId = null)
         {
+            if (profile == EntitySerializationProfile.Persistent && mode != EntitySerializationMode.Snapshot)
+            {
+                throw new ArgumentException("Persistence requires a complete snapshot.", nameof(mode));
+            }
             Profile = profile;
             Mode = mode;
             Apply = apply;

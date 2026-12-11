@@ -449,10 +449,7 @@ namespace de::server::engine
 		for (auto& [sessionId, session] : sessions)
 		{
 			(void)sessionId;
-			if (session != nullptr)
-			{
-				session->Close();
-			}
+			session->Close();
 		}
 	}
 
@@ -474,7 +471,7 @@ namespace de::server::engine
 	bool TelnetService::ReplyToSession(std::uint64_t sessionId, std::string response, bool closeSession)
 	{
 		const auto sessionIterator = sessions_.find(sessionId);
-		if (sessionIterator == sessions_.end() || sessionIterator->second == nullptr)
+		if (sessionIterator == sessions_.end())
 		{
 			return false;
 		}

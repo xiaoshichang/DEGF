@@ -7,6 +7,8 @@
 
 namespace de::server::engine::network
 {
+	bool TryNormalizeRequestID(const std::string& value, std::string& result);
+
 	struct PrepareClientLoginReqMessage
 	{
 		std::string requestID;

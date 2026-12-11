@@ -3,7 +3,7 @@ namespace Assets.Scripts.DE.Share
     using System;
     using System.Text;
 
-    public static class MessageDef
+    public static partial class MessageDef
     {
         public static class MessageID
         {
@@ -22,6 +22,8 @@ namespace Assets.Scripts.DE.Share
                 AvatarMovementReportNtf = 0x00010007u,
                 AvatarMovementNtf = 0x00010008u,
                 AvatarMovementCorrectionNtf = 0x00010009u,
+                LogoutReq = 0x0001000Au,
+                LogoutRsp = 0x0001000Bu,
             }
 
             public enum SS : uint
@@ -598,6 +600,120 @@ namespace Assets.Scripts.DE.Share
                 | ((ulong)buffer[offset + 5] << 16)
                 | ((ulong)buffer[offset + 6] << 8)
                 | buffer[offset + 7];
+        }
+    }
+}
+namespace Assets.Scripts.DE.Share
+{
+    using System;
+
+    public static partial class MessageDef
+    {
+        public struct LogoutReq
+        {
+            public const ushort CurrentVersion = 1;
+            public const int WireSize = 20;
+
+            public ushort Version;
+            public ushort Reserved;
+            public Guid LogoutId;
+
+            public byte[] Serialize()
+            {
+                if (Version != CurrentVersion || Reserved != 0 || LogoutId == Guid.Empty)
+                {
+                    throw new InvalidOperationException("Invalid LogoutReq fields.");
+                }
+
+                byte[] bytes = new byte[WireSize];
+                WriteUInt16BigEndian(bytes, 0, Version);
+                WriteUInt16BigEndian(bytes, 2, Reserved);
+                Buffer.BlockCopy(LogoutId.ToByteArray(), 0, bytes, 4, 16);
+                return bytes;
+            }
+
+            public static bool TryDeserialize(byte[] data, int offset, int dataSize, out LogoutReq message)
+            {
+                message = default(LogoutReq);
+                if (data == null || offset < 0 || dataSize != WireSize || data.Length - offset < WireSize)
+                {
+                    return false;
+                }
+
+                var parsed = new LogoutReq
+                {
+                    Version = ReadUInt16BigEndian(data, offset),
+                    Reserved = ReadUInt16BigEndian(data, offset + 2),
+                };
+                byte[] logoutIdBytes = new byte[16];
+                Buffer.BlockCopy(data, offset + 4, logoutIdBytes, 0, 16);
+                parsed.LogoutId = new Guid(logoutIdBytes);
+                if (parsed.Version != CurrentVersion || parsed.Reserved != 0 || parsed.LogoutId == Guid.Empty)
+                {
+                    return false;
+                }
+
+                message = parsed;
+                return true;
+            }
+        }
+
+        public struct LogoutRsp
+        {
+            public const ushort CurrentVersion = 1;
+            public const int WireSize = 24;
+
+            public ushort Version;
+            public ushort Reserved;
+            public Guid LogoutId;
+            public int StatusCode;
+
+            public byte[] Serialize()
+            {
+                if (Version != CurrentVersion || Reserved != 0 || LogoutId == Guid.Empty || !IsValidStatusCode(StatusCode))
+                {
+                    throw new InvalidOperationException("Invalid LogoutRsp fields.");
+                }
+
+                byte[] bytes = new byte[WireSize];
+                WriteUInt16BigEndian(bytes, 0, Version);
+                WriteUInt16BigEndian(bytes, 2, Reserved);
+                Buffer.BlockCopy(LogoutId.ToByteArray(), 0, bytes, 4, 16);
+                WriteUInt32BigEndian(bytes, 20, unchecked((uint)StatusCode));
+                return bytes;
+            }
+
+            public static bool TryDeserialize(byte[] data, int offset, int dataSize, out LogoutRsp message)
+            {
+                message = default(LogoutRsp);
+                if (data == null || offset < 0 || dataSize != WireSize || data.Length - offset < WireSize)
+                {
+                    return false;
+                }
+
+                var parsed = new LogoutRsp
+                {
+                    Version = ReadUInt16BigEndian(data, offset),
+                    Reserved = ReadUInt16BigEndian(data, offset + 2),
+                    StatusCode = unchecked((int)ReadUInt32BigEndian(data, offset + 20)),
+                };
+                byte[] logoutIdBytes = new byte[16];
+                Buffer.BlockCopy(data, offset + 4, logoutIdBytes, 0, 16);
+                parsed.LogoutId = new Guid(logoutIdBytes);
+                if (parsed.Version != CurrentVersion || parsed.Reserved != 0 || parsed.LogoutId == Guid.Empty
+                    || !IsValidStatusCode(parsed.StatusCode))
+                {
+                    return false;
+                }
+
+                message = parsed;
+                return true;
+            }
+
+            private static bool IsValidStatusCode(int statusCode)
+            {
+                return statusCode == 200 || statusCode == 202 || statusCode == 409 || statusCode == 503;
+            }
         }
     }
 }

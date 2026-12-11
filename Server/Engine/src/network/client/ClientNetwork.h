@@ -66,7 +66,7 @@ namespace de::server::engine::network
 		void HandleKcpReceive(ClientNetworkSession& session);
 		void HandleDecodedFrames(ClientNetworkSession& session);
 		void HandleHandShakeReq(ClientNetworkSession& session, const std::vector<std::byte>& data);
-		bool SendFrame(ClientNetworkSession& session, std::uint32_t messageId, const std::vector<std::byte>& data, bool requireConnected);
+		bool SendFrame(ClientNetworkSession& session, std::uint32_t messageId, const std::vector<std::byte>& data);
 		void StartUpdateTimer();
 		void HandleUpdateTimer(const boost::system::error_code& error);
 		void UpdateSessions();

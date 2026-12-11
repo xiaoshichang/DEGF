@@ -13,6 +13,21 @@ namespace Assets.Scripts.DE.Client.Framework
         public ClientPlayerAvatarEntity PlayerAvatar { get; private set; }
         /// <summary>最新的逻辑空间；入场 RPC 中立即更新，不等待资源和表现加载。</summary>
         public ClientSpaceEntity CurrentSpaceEntity { get; private set; }
+        public bool IsSessionEnding { get; private set; }
+        private bool _CleanupFailed;
+        public event Action SessionEnding;
+
+        /// <summary>立即使旧会话表现回调和后续系统调度失效，实体销毁留给回调退栈后的完整清理。</summary>
+        internal void SuspendSession()
+        {
+            if (IsSessionEnding)
+            {
+                return;
+            }
+            IsSessionEnding = true;
+            Assets.Scripts.DE.Client.UI.UIManager.Instance?.SetPlayerMouseLookEnabled(false);
+            SessionEnding?.Invoke();
+        }
         public event Action<ClientSpaceEntity> CurrentSpaceChanged;
         public event Action<ClientSpaceTransition> SpaceEntered;
 
@@ -53,29 +68,53 @@ namespace Assets.Scripts.DE.Client.Framework
         public virtual void Init()
         {
             _Uninitializing = false;
+            _CleanupFailed = false;
+            IsSessionEnding = false;
             _InitializeRoot();
             ClientEntityFactory.Initialize(EntityRoot.transform);
         }
 
         public virtual void Update()
         {
+            if (IsSessionEnding)
+            {
+                return;
+            }
             _UpdateGameSystems();
-            _UpdateAvatarMovement();
+            if (!IsSessionEnding)
+            {
+                _UpdateAvatarMovement();
+            }
         }
 
         public virtual void UnInit()
         {
+            if (_CleanupFailed)
+            {
+                throw new InvalidOperationException("GameInstance cleanup previously failed and cannot be treated as complete.");
+            }
             if (_Uninitializing)
             {
                 return;
             }
             _Uninitializing = true;
-            ClientEntityFactory.UnInitialize();
-            ClearPlayerAvatar();
-            _UninitGameSystems();
-            CurrentSpaceChanged = null;
-            SpaceEntered = null;
-            _UninitRoot();
+            bool completed = false;
+            try
+            {
+                SuspendSession();
+                ClientEntityFactory.UnInitialize();
+                _UninitGameSystems();
+                ClearPlayerAvatar();
+                CurrentSpaceChanged = null;
+                SpaceEntered = null;
+                SessionEnding = null;
+                _UninitRoot();
+                completed = true;
+            }
+            finally
+            {
+                _CleanupFailed = !completed;
+            }
         }
 
 

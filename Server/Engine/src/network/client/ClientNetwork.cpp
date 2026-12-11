@@ -10,7 +10,6 @@
 #include <chrono>
 #include <cstring>
 #include <limits>
-#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -148,11 +147,6 @@ namespace de::server::engine::network
 		}
 
 		auto* session = CreateSession(conv);
-		if (session == nullptr)
-		{
-			return std::nullopt;
-		}
-
 		return AllocatedClientSession{
 			session->GetSessionId(),
 			session->GetConv()
@@ -180,7 +174,7 @@ namespace de::server::engine::network
 			return false;
 		}
 
-		return SendFrame(*session, messageId, data, true);
+		return SendFrame(*session, messageId, data);
 	}
 
 	bool ClientNetwork::ActiveDisconnect(SessionId sessionId)
@@ -350,14 +344,6 @@ namespace de::server::engine::network
 		}
 
 		auto* kcp = session->GetKcp();
-		if (kcp == nullptr)
-		{
-			Logger::Warn("ClientNetwork", "Client session has no KCP control block.");
-			DestroySession(session->GetSessionId());
-			StartReceive();
-			return;
-		}
-
 		const int inputResult = ikcp_input(kcp, receiveBuffer_.data(), static_cast<long>(bytesTransferred));
 		if (inputResult < 0)
 		{
@@ -376,11 +362,6 @@ namespace de::server::engine::network
 	{
 		const auto sessionId = session.GetSessionId();
 		auto* kcp = session.GetKcp();
-		if (kcp == nullptr)
-		{
-			return;
-		}
-
 		for (;;)
 		{
 			const int peekSize = ikcp_peeksize(kcp);
@@ -498,7 +479,7 @@ namespace de::server::engine::network
 		response.sessionId = sessionId;
 		const auto responseBytes = response.Serialize();
 		if (!SendFrame(session, static_cast<std::uint32_t>(MessageID::CS::HandShakeRsp),
-			ToByteVector(responseBytes.data(), responseBytes.size()), false))
+			ToByteVector(responseBytes.data(), responseBytes.size())))
 		{
 			Logger::Warn("ClientNetwork", "Failed to send client handshake response.");
 			DestroySession(sessionId);
@@ -521,19 +502,8 @@ namespace de::server::engine::network
 		);
 	}
 
-	bool ClientNetwork::SendFrame(ClientNetworkSession& session, std::uint32_t messageId, const std::vector<std::byte>& data, bool requireConnected)
+	bool ClientNetwork::SendFrame(ClientNetworkSession& session, std::uint32_t messageId, const std::vector<std::byte>& data)
 	{
-		if (!MessageID::IsCS(messageId))
-		{
-			Logger::Warn("ClientNetwork", "SendFrame rejected because messageId is not a CS message.");
-			return false;
-		}
-
-		if (requireConnected && session.GetSessionState() != ClientNetworkSessionState::Connected)
-		{
-			return false;
-		}
-
 		if (!session.HasRemoteEndpoint())
 		{
 			Logger::Warn("ClientNetwork", "Send target session has no bound remote endpoint.");
@@ -547,12 +517,6 @@ namespace de::server::engine::network
 		}
 		auto frame = BuildClientFrame(messageId, data);
 		auto* kcp = session.GetKcp();
-		if (kcp == nullptr)
-		{
-			Logger::Warn("ClientNetwork", "Send target session has no KCP control block.");
-			return false;
-		}
-
 		// One owner-thread call queues the entire frame without interleaving. Each KCP message has frg=0;
 		// the existing length-prefixed application parser restores frames from these ordered chunks.
 		for (std::size_t offset = 0; offset < frame.size();)
@@ -612,21 +576,13 @@ namespace de::server::engine::network
 		for (const auto& [sessionId, session] : sessions_)
 		{
 			(void)sessionId;
-			if (session != nullptr && session->GetKcp() != nullptr)
-			{
-				ikcp_update(session->GetKcp(), current);
-			}
+			ikcp_update(session->GetKcp(), current);
 		}
 	}
 
 	void ClientNetwork::ConfigureSession(ClientNetworkSession& session)
 	{
 		auto* kcp = session.GetKcp();
-		if (kcp == nullptr)
-		{
-			throw std::runtime_error("ConfigureSession requires a valid KCP control block.");
-		}
-
 		const int mtu = kcpConfig_.mtu > 0 ? kcpConfig_.mtu : 1400;
 		const int sndwnd = kcpConfig_.sndwnd > 0 ? kcpConfig_.sndwnd : 32;
 		const int rcvwnd = kcpConfig_.rcvwnd > 0 ? kcpConfig_.rcvwnd : 32;

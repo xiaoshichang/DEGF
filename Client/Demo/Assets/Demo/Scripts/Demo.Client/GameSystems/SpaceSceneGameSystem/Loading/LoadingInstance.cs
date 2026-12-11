@@ -37,6 +37,7 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
         public IReadOnlyList<ClientEntity> NewEntities => Transition.NewSpace.Entities;
         public LoadingGraph Graph { get; } = new LoadingGraph();
         public LoadingState State { get; private set; }
+        public bool CleanupFailed => Graph.CleanupFailed;
         public bool IsCurrent => !_disposed && State != LoadingState.Interrupted && _loadingSubSystem.IsCurrent(this);
         public float Progress => State == LoadingState.Completed ? 1 : Graph.Progress;
 
@@ -63,7 +64,7 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
             var loadScene = Graph.Add(
                 name: "LoadNewScene",
                 stage: LoadingStage.LoadScene,
-                start: () => _system.StaticSceneStreamingSubSystem.Load(NewSpace),
+                start: () => _system.StaticSceneStreamingSubSystem.Load(NewSpace, Interrupt),
                 isComplete: () => _system.StaticSceneStreamingSubSystem.IsReady(NewSpace),
                 onPrepare: _PrepareScene,
                 onInterrupt: _ReleaseTargetScene);
@@ -222,6 +223,10 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
                 return;
             }
             Interrupt();
+            if (CleanupFailed)
+            {
+                return;
+            }
             _UnsubscribeSpace();
             _disposed = true;
         }

@@ -20,7 +20,7 @@ namespace DE.Server.NativeBridge
             {
                 return true;
             }
-            if (IsAvatarMigrating(avatarId))
+            if (IsAvatarMigrating(avatarId) || IsAvatarLoggingOut(avatarId))
             {
                 return true;
             }
@@ -48,7 +48,8 @@ namespace DE.Server.NativeBridge
         private bool DeliverClientMovement(string sourceServerId, AvatarMovementEnvelope message)
         {
             if (!AvatarIdToAccount.TryGetValue(message.AvatarId, out var account)
-                || account.ClientSessionId == 0 || account.ClientSessionId != message.ClientSessionId || IsAvatarMigrating(message.AvatarId))
+                || account.ClientSessionId == 0 || account.ClientSessionId != message.ClientSessionId
+                || IsAvatarMigrating(message.AvatarId) || IsAvatarLoggingOut(message.AvatarId))
             {
                 return true;
             }

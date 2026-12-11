@@ -50,34 +50,49 @@ namespace de::server::engine::network
 		bool ReadIdentity(const boost::json::object& object, std::string& requestID, std::string& account)
 		{
 			if (!ReadString(object, "requestID", requestID) || !ReadString(object, "account", account)
-				|| requestID.size() != 36 || account.empty() || account.size() > 1024)
+				|| account.empty() || account.size() > 1024)
 			{
 				return false;
 			}
-			bool nonzero = false;
-			for (std::size_t index = 0; index < requestID.size(); ++index)
+			return TryNormalizeRequestID(requestID, requestID);
+		}
+	}
+
+	bool TryNormalizeRequestID(const std::string& value, std::string& result)
+	{
+		if (value.size() != 36)
+		{
+			return false;
+		}
+		std::string normalized(value);
+		bool nonzero = false;
+		for (std::size_t index = 0; index < normalized.size(); ++index)
+		{
+			auto& character = normalized[index];
+			if (index == 8 || index == 13 || index == 18 || index == 23)
 			{
-				auto& character = requestID[index];
-				if (index == 8 || index == 13 || index == 18 || index == 23)
-				{
-					if (character != '-')
-					{
-						return false;
-					}
-					continue;
-				}
-				if (character >= 'A' && character <= 'F')
-				{
-					character = static_cast<char>(character - 'A' + 'a');
-				}
-				if (!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f')))
+				if (character != '-')
 				{
 					return false;
 				}
-				nonzero = nonzero || character != '0';
+				continue;
 			}
-			return nonzero;
+			if (character >= 'A' && character <= 'F')
+			{
+				character = static_cast<char>(character - 'A' + 'a');
+			}
+			if (!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f')))
+			{
+				return false;
+			}
+			nonzero = nonzero || character != '0';
 		}
+		if (!nonzero)
+		{
+			return false;
+		}
+		result = std::move(normalized);
+		return true;
 	}
 
 	std::vector<std::byte> PrepareClientLoginReqMessage::Serialize() const

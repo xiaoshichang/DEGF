@@ -449,10 +449,6 @@ namespace Assets.Scripts.DE.Client.UI
         private void _InitDebugInfoLayer()
         {
             var canvasGroup = _DebugInfoLayerNode.GetComponent<CanvasGroup>();
-            if (canvasGroup == null)
-            {
-                canvasGroup = _DebugInfoLayerNode.AddComponent<CanvasGroup>();
-            }
 
             canvasGroup.alpha = DebugInfoLayerAlpha;
             InitPerformanceDataPanel();
@@ -461,13 +457,9 @@ namespace Assets.Scripts.DE.Client.UI
 
         private void InitPerformanceDataPanel()
         {
-            var performanceDataPanelNode = new GameObject("PerformanceDataPanel", typeof(RectTransform), typeof(Text));
+            var performanceDataPanelNode = new GameObject("PerformanceDataPanel", typeof(RectTransform), typeof(Text), typeof(CanvasGroup));
             performanceDataPanelNode.transform.SetParent(_DebugInfoLayerNode.transform, false);
             var canvasGroup = performanceDataPanelNode.GetComponent<CanvasGroup>();
-            if (canvasGroup == null)
-            {
-                canvasGroup = performanceDataPanelNode.AddComponent<CanvasGroup>();
-            }
             canvasGroup.interactable = false;
             canvasGroup.blocksRaycasts = false;
 

@@ -39,7 +39,6 @@ namespace DE.Share.DataFramework
 
         internal static TTable Load(Func<IDataProvider> providerFactory, string rootDirectory)
         {
-            EnsureInitialized();
             return _Loader(providerFactory, rootDirectory);
         }
 

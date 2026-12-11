@@ -35,7 +35,7 @@ namespace DE.Server.NativeBridge
 
         public GmCommandRuntimeState(ManagedRuntimeState managedRuntimeState)
         {
-            _managedRuntimeState = managedRuntimeState ?? throw new ArgumentNullException(nameof(managedRuntimeState));
+            _managedRuntimeState = managedRuntimeState;
         }
 
         public void BeginTotalEntityCountCommand(ulong requestId, IReadOnlyCollection<string> gameServerIds)

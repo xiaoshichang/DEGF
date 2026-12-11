@@ -74,67 +74,53 @@ namespace DE.Share.DataFramework.DataProvider
             ThrowIfDisposed();
             hasCurrentRow = false;
             RowNumber = 0;
-            try
+            reader.Reset();
+            SelectWorksheet();
+            if (!reader.Read())
             {
-                reader.Reset();
-                SelectWorksheet();
-                if (!reader.Read())
-                {
-                    throw Error("The worksheet has no header row.");
-                }
-                RowNumber = reader.Depth + 1L;
+                throw Error("The worksheet has no header row.");
             }
-            catch (Exception exception) when (!(exception is DataLoadException))
-            {
-                throw Error("Could not reset the worksheet.", innerException: exception);
-            }
+            RowNumber = reader.Depth + 1L;
         }
 
         public bool Read()
         {
             ThrowIfDisposed();
             hasCurrentRow = false;
-            try
+            while (reader.Read())
             {
-                while (reader.Read())
+                RowNumber = reader.Depth + 1L;
+                bool nonempty = false;
+                for (int index = 0; index < reader.FieldCount; index++)
                 {
-                    RowNumber = reader.Depth + 1L;
-                    bool nonempty = false;
-                    for (int index = 0; index < reader.FieldCount; index++)
+                    string header = index < headers.Length ? headers[index] : null;
+                    if (reader.GetCellError(index).HasValue)
                     {
-                        string header = index < headers.Length ? headers[index] : null;
-                        if (reader.GetCellError(index).HasValue)
+                        if (header == null || boundColumns[index])
                         {
-                            if (header == null || boundColumns[index])
-                            {
-                                CheckCellError(index, header);
-                            }
-                            nonempty = true;
-                            continue;
-                        }
-                        object value = reader.GetValue(index);
-                        if (value == null || value is string text && text.Length == 0)
-                        {
-                            continue;
+                            CheckCellError(index, header);
                         }
                         nonempty = true;
-                        if (header == null)
-                        {
-                            throw Error($"Column {index + 1} contains data but has no header.");
-                        }
+                        continue;
                     }
-                    if (nonempty)
+                    object value = reader.GetValue(index);
+                    if (value == null || value is string text && text.Length == 0)
                     {
-                        hasCurrentRow = true;
-                        return true;
+                        continue;
+                    }
+                    nonempty = true;
+                    if (header == null)
+                    {
+                        throw Error($"Column {index + 1} contains data but has no header.");
                     }
                 }
-                return false;
+                if (nonempty)
+                {
+                    hasCurrentRow = true;
+                    return true;
+                }
             }
-            catch (Exception exception) when (!(exception is DataLoadException))
-            {
-                throw Error("Could not read the worksheet row.", innerException: exception);
-            }
+            return false;
         }
 
         public bool IsNull(int columnIndex)
@@ -145,47 +131,47 @@ namespace DE.Share.DataFramework.DataProvider
 
         public int GetInt32(int columnIndex)
         {
-            return ConvertValue(columnIndex, "Int32", value => (int)ExcelValueConverter.GetInteger(value, typeof(int)));
+            return (int)ExcelValueConverter.GetInteger(GetValue(columnIndex), typeof(int));
         }
 
         public uint GetUInt32(int columnIndex)
         {
-            return ConvertValue(columnIndex, "UInt32", value => (uint)ExcelValueConverter.GetInteger(value, typeof(uint)));
+            return (uint)ExcelValueConverter.GetInteger(GetValue(columnIndex), typeof(uint));
         }
 
         public long GetInt64(int columnIndex)
         {
-            return ConvertValue(columnIndex, "Int64", value => (long)ExcelValueConverter.GetInteger(value, typeof(long)));
+            return (long)ExcelValueConverter.GetInteger(GetValue(columnIndex), typeof(long));
         }
 
         public ulong GetUInt64(int columnIndex)
         {
-            return ConvertValue(columnIndex, "UInt64", value => (ulong)ExcelValueConverter.GetInteger(value, typeof(ulong)));
+            return (ulong)ExcelValueConverter.GetInteger(GetValue(columnIndex), typeof(ulong));
         }
 
         public float GetSingle(int columnIndex)
         {
-            return ConvertValue(columnIndex, "Single", ExcelValueConverter.GetSingle);
+            return ExcelValueConverter.GetSingle(GetValue(columnIndex));
         }
 
         public double GetDouble(int columnIndex)
         {
-            return ConvertValue(columnIndex, "Double", ExcelValueConverter.GetDouble);
+            return ExcelValueConverter.GetDouble(GetValue(columnIndex));
         }
 
         public bool GetBoolean(int columnIndex)
         {
-            return ConvertValue(columnIndex, "Boolean", ExcelValueConverter.GetBoolean);
+            return ExcelValueConverter.GetBoolean(GetValue(columnIndex));
         }
 
         public string GetString(int columnIndex)
         {
-            return ConvertValue(columnIndex, "String", ExcelValueConverter.GetString);
+            return ExcelValueConverter.GetString(GetValue(columnIndex));
         }
 
         public TEnum GetEnum<TEnum>(int columnIndex) where TEnum : struct, Enum
         {
-            return ConvertValue(columnIndex, typeof(TEnum).FullName, ExcelValueConverter.GetEnum<TEnum>);
+            return ExcelValueConverter.GetEnum<TEnum>(GetValue(columnIndex));
         }
 
         public void Dispose()
@@ -209,19 +195,6 @@ namespace DE.Share.DataFramework.DataProvider
                 {
                     throw Error("The specified worksheet does not exist.");
                 }
-            }
-        }
-
-        private T ConvertValue<T>(int index, string targetType, Func<object, T> convert)
-        {
-            object value = GetValue(index);
-            try
-            {
-                return convert(value);
-            }
-            catch (Exception exception) when (exception is FormatException || exception is OverflowException || exception is ArgumentException || exception is InvalidCastException)
-            {
-                throw Error($"Cannot convert the cell to {targetType}: {exception.Message}", describe.Columns[index].ColumnName, exception);
             }
         }
 

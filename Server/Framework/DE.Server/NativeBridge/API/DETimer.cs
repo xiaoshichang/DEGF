@@ -10,7 +10,7 @@ namespace DE.Server.NativeBridge
         {
             public TimerRegistration(Action callback, bool repeat)
             {
-                Callback = callback ?? throw new ArgumentNullException(nameof(callback));
+                Callback = callback;
                 Repeat = repeat;
             }
 
@@ -104,7 +104,7 @@ namespace DE.Server.NativeBridge
             var registration = new TimerRegistration(callback, repeat);
             registration.Handle = GCHandle.Alloc(registration);
             var state = GCHandle.ToIntPtr(registration.Handle);
-
+            bool registered = false;
             try
             {
                 var timerId = NativeAPI.AddTimer(delayMilliseconds, repeat, s_nativeTimerFiredPtr, state);
@@ -118,13 +118,15 @@ namespace DE.Server.NativeBridge
                 {
                     s_registrations[timerId] = registration;
                 }
-
+                registered = true;
                 return new DETimer(timerId, repeat);
             }
-            catch
+            finally
             {
-                ReleaseRegistration(registration);
-                throw;
+                if (!registered)
+                {
+                    ReleaseRegistration(registration);
+                }
             }
         }
 

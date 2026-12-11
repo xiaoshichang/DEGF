@@ -58,11 +58,11 @@ namespace DE.Server.NativeBridge
         {
         }
 
-        public static void Initialize(ManagedRuntimeInitInfo info)
+        public static bool Initialize(ManagedRuntimeInitInfo info)
         {
             if (Current != null)
             {
-                return;
+                return true;
             }
             var runtimeState = new ManagedRuntimeState();
             try
@@ -71,17 +71,19 @@ namespace DE.Server.NativeBridge
             }
             catch (Exception error)
             {
+                DELogger.Error(nameof(ManagedRuntimeState), $"Managed runtime initialization failed: {error}");
                 try
                 {
                     runtimeState.UninitializeCore();
                 }
                 catch (Exception cleanupError)
                 {
-                    error.Data["ManagedRuntimeState.UninitializeException"] = cleanupError;
+                    DELogger.Error(nameof(ManagedRuntimeState), $"Managed runtime initialization cleanup failed: {cleanupError}");
                 }
-                throw;
+                return false;
             }
             Current = runtimeState;
+            return true;
         }
 
         public static void Uninitialize()

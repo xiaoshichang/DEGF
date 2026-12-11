@@ -8,7 +8,6 @@
 #include "timer/TimerManager.h"
 
 #include <chrono>
-#include <algorithm>
 #include <cctype>
 #include <stdexcept>
 #include <string>
@@ -34,21 +33,6 @@ namespace de::server::engine
 			}
 
 			return std::string(value.substr(begin, end - begin));
-		}
-
-		std::string ToLowerTelnetCommand(std::string_view value)
-		{
-			std::string result(value);
-			std::transform(
-				result.begin(),
-				result.end(),
-				result.begin(),
-				[](unsigned char character)
-				{
-					return static_cast<char>(std::tolower(character));
-				}
-			);
-			return result;
 		}
 
 		std::string BuildInnerNetworkEndpoint(const config::EndpointConfig& endpointConfig)
@@ -228,7 +212,6 @@ namespace de::server::engine
 			return {};
 		}
 
-		const auto normalizedCommand = ToLowerTelnetCommand(trimmedCommand);
 		if (trimmedCommand.front() == '$')
 		{
 			return telnetService_->HandleCommand(std::string_view(trimmedCommand).substr(1));

@@ -154,6 +154,13 @@ Gate 从预留记录取得账号；令牌只能用于对应会话的首次握手
   ServerRpcPayload v4 携带 ClientSessionId / DeliveryKind，普通客户端输入输出、Ghost 转发和迁移队列均隔离旧会话；普通 Server→Avatar RPC 保持原行为。
   Gate 普通断线保留当前 Game 路由，真实 Avatar 销毁才清除，迁移源 Ghost 删除不清路由；当前不实现自动重连、离线过期或 Gate 重启恢复。
 - 不等待客户端就绪 RPC；客户端仅在加载器设置前保留待加载场景和 AOI 变化，不缓存 Avatar 创建前的 RPC。
+- 客户端主动 logout 由 AuthSystem 发起、Gate 持有同账号登录屏障、最终 Game 执行；普通断线仍保留 Avatar。
+  等待现有迁移完成后，角色停止活动并生成 Persistent 快照；启用 DB 时收到 MongoDB 写确认后才离场、销毁并回复成功。
+  保存失败保留冻结角色和快照，按同一 LogoutId 串行重试；客户端断线不取消已受理的退出，Login 固定路由不释放。
+  Persistent 为服务端专用存档 Profile，严格选择 Persistent 标记，包含 SnapshotOnly 姿态，不包含会话和迁移运行时状态。
+  存档以内部 PersistenceToken / lastLogoutId 条件更新隔离延迟旧写入；登录异步读取并在 Initialize 前恢复快照。
+  客户端在网络回调退栈后完整清理并重建 GameInstance 返回登录界面；超时或断线只表示本地退出，服务端结果未确认。
+  协议、迁移、落库和失败语义见 `Docs/ActiveLogoutDesign.md`。
 - 服务器 Avatar 使用 `OnBeforeEnterSpace` / `OnAfterEnterSpace`、`OnBeforeLeaveSpace` / `OnAfterLeaveSpace` 回调。
   普通及迁移入场均在设置空间属性、加入成员表和 AOI 后，调用 `OnAfterEnterSpace` 前强制同步脏属性到 Owner 和 AOI 观察者。
   `OnAfterEnterSpace` 检查没有待同步的脏属性，非空时抛出异常；检查通过后生成快照并发送一次入场通知，不额外同步或清空脏属性。
@@ -274,7 +281,9 @@ cmd /d /c "call Server\Engine\build_test.bat Debug <nul"
 5. Entity 和 Component 的 `PreInitialize`、`Initialize`、`PostInitialize`、`PreUnInitialize`、`UnInitialize`、`PostUnInitialize` 六个核心生命周期函数必须放在类型主文件中。
    不能放在功能拆分的 partial 文件中；功能逻辑可按现有目录结构拆分。
 6. 初始化和清理遵循依赖顺序：先清理实体和节点，再关闭数据服务，最后注销程序集解析与异常处理、重置身份信息。
-7. 异常处理放在需要恢复、补充上下文或跨语言边界的位置，避免给普通顺序逻辑添加冗余的 try 保护。
+7. 异常只在操作入口、异步回调和跨语言边界统一记录 Error 并返回失败，不聚合、包装重抛或用默认成功结果掩盖错误。
+   底层失败直接传递到所属操作边界；需要返回失败的接口由调用方检查后中止，不把日志后返回当作初始化、入场或落库成功。
+   参数、协议和状态约束在负责其输入的入口检查一次；删除内部重复检查，不删除会话隔离、重入控制和资源所有权检查。
 
 ## 工作文档约定
 
@@ -289,5 +298,6 @@ cmd /d /c "call Server\Engine\build_test.bat Debug <nul"
 - `Docs/RpcDesign.md`、`Docs/RpcAndSystemCommand.md`：RPC 与框架命令通道。
 - `Docs/AvatarEntityImmigrationDesign.md`：Avatar 传送与跨 Game 迁移。
 - `Docs/SharedMathematics.md`：共享数学类型与运算约定。
+- `Docs/ErrorHandling.md`：必要校验、重复保护和异常返回边界。
 
 设计文档和历史计划可能保留旧命名或旧目录；涉及当前行为时结合源码、`.csproj` 和 `.asmdef` 核实。

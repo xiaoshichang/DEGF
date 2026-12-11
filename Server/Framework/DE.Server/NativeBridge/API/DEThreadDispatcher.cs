@@ -9,7 +9,7 @@ namespace DE.Server.NativeBridge
         {
             public PostRegistration(Action action)
             {
-                Action = action ?? throw new ArgumentNullException(nameof(action));
+                Action = action;
             }
 
             public readonly Action Action;

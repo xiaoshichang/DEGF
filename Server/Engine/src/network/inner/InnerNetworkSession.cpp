@@ -56,11 +56,6 @@ namespace de::server::engine::network
 			return;
 		}
 
-		if (SessionState_ != InnerNetworkSessionState::BeforeRegistered)
-		{
-			throw std::logic_error("Only before-registered InnerNetworkSession can be registered.");
-		}
-
 		SessionState_ = InnerNetworkSessionState::Registered;
 	}
 
@@ -79,11 +74,6 @@ namespace de::server::engine::network
 			}
 
 			return;
-		}
-
-		if (SessionState_ != InnerNetworkSessionState::BeforeRegistered)
-		{
-			throw std::logic_error("Only before-registered InnerNetworkSession can be registered.");
 		}
 
 		RoutingId_ = std::move(routingId);

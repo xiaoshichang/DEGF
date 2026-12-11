@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Assets.Scripts.DE.Client.Asset;
+using Assets.Scripts.DE.Client.Core;
 using UnityEngine;
 
 namespace Assets.Scripts.DE.Client.UI
@@ -15,23 +16,26 @@ namespace Assets.Scripts.DE.Client.UI
 
         private readonly Dictionary<ILoadingView, LoadingViewInstance> _LoadingInstances = new Dictionary<ILoadingView, LoadingViewInstance>();
 
-        /// <summary>同步创建独立的 Loading 实例；不互斥、不自动关闭，也不修改玩家输入许可。</summary>
+        /// <summary>同步创建独立的 Loading 实例，失败时释放创建资源并返回 null；不修改玩家输入许可。</summary>
         public ILoadingView ShowLoading(LoadingRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.ResourcePath))
             {
-                throw new ArgumentException("Loading resource path is required.", nameof(request));
+                DELogger.Error(nameof(UIManager), "Loading resource path is required.");
+                return null;
             }
             if (_LoadingLayerNode == null || AssetManager.Instance == null)
             {
-                throw new InvalidOperationException("Loading requires initialized UIManager and AssetManager.");
+                DELogger.Error(nameof(UIManager), "Loading requires initialized UIManager and AssetManager.");
+                return null;
             }
 
-            var handle = AssetManager.Instance.LoadAssetAsync<GameObject>(request.ResourcePath);
+            AssetLoadHandle handle = null;
             GameObject node = null;
             ILoadingView view = null;
             try
             {
+                handle = AssetManager.Instance.LoadAssetAsync<GameObject>(request.ResourcePath);
                 handle.WaitForCompletion();
                 if (!handle.IsSuccess)
                 {
@@ -68,8 +72,9 @@ namespace Assets.Scripts.DE.Client.UI
                 view.Show(request.Args);
                 return view;
             }
-            catch
+            catch (Exception exception)
             {
+                DELogger.Error(nameof(UIManager), "ShowLoading failed: " + exception);
                 if (view != null)
                 {
                     _LoadingInstances.Remove(view);
@@ -79,8 +84,8 @@ namespace Assets.Scripts.DE.Client.UI
                     node.SetActive(false);
                     UnityEngine.Object.Destroy(node);
                 }
-                handle.Release();
-                throw;
+                handle?.Release();
+                return null;
             }
         }
 

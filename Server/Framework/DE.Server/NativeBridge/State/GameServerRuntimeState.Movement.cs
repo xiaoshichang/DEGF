@@ -15,7 +15,8 @@ namespace DE.Server.NativeBridge
             }
             Avatars.TryGetValue(message.AvatarId, out var avatar);
             // 移动是可替代的状态；Ghost、Teleporting 和已删除的源对象直接丢弃报告。
-            if (avatar == null || !avatar.IsInitialized || avatar.ImmigateCmpt.ImmigrationState != AvatarImmigrationState.Real)
+            if (avatar == null || !avatar.IsInitialized || avatar.IsLoggingOut
+                || avatar.ImmigateCmpt.ImmigrationState != AvatarImmigrationState.Real)
             {
                 return true;
             }

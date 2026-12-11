@@ -38,7 +38,7 @@ namespace Assets.Scripts.DE.Client.Framework
 
         private void _UpdateGameSystems()
         {
-            for (int index = 0; !_Uninitializing && index < _GameSystems.Count; index++)
+            for (int index = 0; !_Uninitializing && !IsSessionEnding && index < _GameSystems.Count; index++)
             {
                 var system = _GameSystems[index];
                 if (system.State == GameSystemState.Running)

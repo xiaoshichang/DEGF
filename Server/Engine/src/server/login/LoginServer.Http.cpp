@@ -5,8 +5,6 @@
 #include "network/protocal/MessageID.h"
 
 #include <boost/json.hpp>
-#include <boost/uuid/string_generator.hpp>
-#include <boost/uuid/uuid_io.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -23,28 +21,6 @@ namespace de::server::engine
 			const auto end = std::find_if_not(value.rbegin(), value.rend(),
 				[](unsigned char character) { return std::isspace(character) != 0; }).base();
 			return begin < end ? std::string(begin, end) : std::string{};
-		}
-
-		bool TryNormalizeRequestID(const std::string& value, std::string& result)
-		{
-			if (value.size() != 36 || value[8] != '-' || value[13] != '-' || value[18] != '-' || value[23] != '-')
-			{
-				return false;
-			}
-			try
-			{
-				const auto uuid = boost::uuids::string_generator{}(value);
-				if (uuid.is_nil())
-				{
-					return false;
-				}
-				result = boost::uuids::to_string(uuid);
-				return true;
-			}
-			catch (const std::runtime_error&)
-			{
-				return false;
-			}
 		}
 	}
 
@@ -97,7 +73,7 @@ namespace de::server::engine
 		std::string requestID;
 		if (version == nullptr || !version->is_int64() || version->as_int64() != 1
 			|| requestIDValue == nullptr || !requestIDValue->is_string()
-			|| !TryNormalizeRequestID(boost::json::value_to<std::string>(*requestIDValue), requestID)
+			|| !network::TryNormalizeRequestID(boost::json::value_to<std::string>(*requestIDValue), requestID)
 			|| accountValue == nullptr || !accountValue->is_string() || passwordValue == nullptr || !passwordValue->is_string())
 		{
 			callback(BuildFailure(400, "InvalidRequest", "version, nonempty GUID requestID, account and password are required", requestID));
@@ -152,7 +128,7 @@ namespace de::server::engine
 		pending->requestID = requestID;
 		pending->account = account;
 		pending->deadline = std::min(now + std::chrono::milliseconds(config_.requestTimeoutMs), requestHistory_.at(requestID).retryUntil);
-		pending->callbacks.push_back(std::move(callback));
+		pending->callback = std::move(callback);
 		pendingRequests_.emplace(requestID, pending);
 		pendingAccounts_.emplace(account, requestID);
 		auto* runtime = GetManagedRuntimeService();
@@ -289,10 +265,7 @@ namespace de::server::engine
 		}
 		pendingAccounts_.erase(request->account);
 		pendingRequests_.erase(request->requestID);
-		const auto callbacks = std::move(request->callbacks);
-		for (const auto& callback : callbacks)
-		{
-			callback(response);
-		}
+		const auto callback = std::move(request->callback);
+		callback(std::move(response));
 	}
 }

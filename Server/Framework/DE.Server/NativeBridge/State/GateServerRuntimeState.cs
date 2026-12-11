@@ -29,7 +29,7 @@ namespace DE.Server.NativeBridge
 
         public GateServerRuntimeState(ManagedRuntimeState managedRuntimeState)
         {
-            _managedRuntimeState = managedRuntimeState ?? throw new ArgumentNullException(nameof(managedRuntimeState));
+            _managedRuntimeState = managedRuntimeState;
         }
 
         public Dictionary<Guid, AvatarAccount> AvatarIdToAccount { get; } = new();
@@ -42,6 +42,11 @@ namespace DE.Server.NativeBridge
                 ? "account-" + Guid.NewGuid().ToString("N")
                 : account.Trim();
             var avatarId = GenerateStableAvatarId(accountName);
+
+            if (IsAccountLoggingOut(accountName))
+            {
+                return NativeAPI.SendAvatarLoginRsp(clientSessionId, avatarId, false, 409, "LogoutInProgress", Array.Empty<byte>());
+            }
 
             if (AvatarIdToAccount.TryGetValue(avatarId, out var currentAccount)
                 && clientSessionId <= currentAccount.LastClientSessionId)
@@ -235,6 +240,12 @@ namespace DE.Server.NativeBridge
             }
 
             ClientSessionIdToAvatarId.Remove(clientSessionId);
+            if (_avatarLogouts.TryGetValue(avatarId, out var logout) && logout.Command.ClientSessionId == clientSessionId)
+            {
+                // Preserve the accepted identity and migration session until save/destruction finish.
+                logout.Connected = false;
+                return true;
+            }
             if (!AvatarIdToAccount.TryGetValue(avatarId, out var avatarAccount)
                 || avatarAccount.ClientSessionId != clientSessionId)
             {
@@ -266,6 +277,11 @@ namespace DE.Server.NativeBridge
             }
 
             if (avatarAccount.ClientSessionId != clientSessionId || !avatarAccount.ClientWorldReady)
+            {
+                return true;
+            }
+
+            if (IsAvatarLoggingOut(avatarId))
             {
                 return true;
             }
@@ -317,6 +333,14 @@ namespace DE.Server.NativeBridge
 
         public void Uninitialize()
         {
+            foreach (var context in _avatarLogouts.Values)
+            {
+                if (context.RetryTimer != 0)
+                {
+                    DETimer.CancelTimer(context.RetryTimer);
+                }
+            }
+            _avatarLogouts.Clear();
             ClearGateAvatarImmigrations();
             AvatarIdToAccount.Clear();
             ClientSessionIdToAvatarId.Clear();

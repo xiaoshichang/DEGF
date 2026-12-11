@@ -88,7 +88,9 @@ namespace Demo.Client.GameSystems.SpaceScene.Loading
             }
             if (!handle.IsSuccess)
             {
-                throw new InvalidOperationException("Entity model asset must load successfully: " + handle.Error);
+                // 模型组件已记录加载错误；此处只停止本次切图，避免逐帧重复报错。
+                Interrupt();
+                return false;
             }
             return model.IsLoaded && ReferenceEquals(model.ModelHandle, handle);
         }

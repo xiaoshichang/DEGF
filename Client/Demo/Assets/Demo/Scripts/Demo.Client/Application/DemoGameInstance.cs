@@ -33,10 +33,13 @@ namespace Demo.Client.Application
         public override void Update()
         {
             base.Update();
-            (PlayerAvatar as DemoClientPlayerAvatarEntity)?.MovementCmpt?.UpdateMovement(Time.deltaTime);
+            if (!IsSessionEnding)
+            {
+                (PlayerAvatar as DemoClientPlayerAvatarEntity)?.MovementCmpt?.UpdateMovement(Time.deltaTime);
+            }
         }
     
-        /// <summary>由框架先清理实体并逆序停止系统，最后解除业务系统引用。</summary>
+        /// <summary>由框架先停止系统和切图，再清理全部实体，最后解除业务系统引用。</summary>
         public override void UnInit()
         {
             base.UnInit();

@@ -48,6 +48,10 @@ namespace DE.Client.Entities
                 }
             }
             var space = (ClientSpaceEntity)ClientEntityFactory.Create(spaceType, spaceData);
+            if (space == null)
+            {
+                return;
+            }
             if (!IsCurrentPlayer())
             {
                 space.UnInitializeEntity();
@@ -69,6 +73,10 @@ namespace DE.Client.Entities
             for (int index = 0; index < entityTypes.Length; index++)
             {
                 var entity = ClientEntityFactory.Create(entityTypes[index], entityData[index]);
+                if (entity == null)
+                {
+                    return;
+                }
                 if (!IsCurrentPlayer())
                 {
                     entity.UnInitializeEntity();
@@ -92,7 +100,8 @@ namespace DE.Client.Entities
 
         private bool IsCurrentPlayer()
         {
-            return IsInitialized && !_resettingSpace && ReferenceEquals(GameInstance.Instance?.PlayerAvatar, this);
+            return IsInitialized && !_resettingSpace && GameInstance.Instance?.IsSessionEnding == false
+                && ReferenceEquals(GameInstance.Instance.PlayerAvatar, this);
         }
 
         [ClientRpc]
@@ -102,6 +111,10 @@ namespace DE.Client.Entities
             if (space != null && space.Guid == spaceId && IsCurrentPlayer())
             {
                 var entity = ClientEntityFactory.Create(entityType, entityData);
+                if (entity == null)
+                {
+                    return;
+                }
                 if (!IsCurrentPlayer() || !space.IsInitialized || !ReferenceEquals(SpaceCmpt.Space, space))
                 {
                     entity.UnInitializeEntity();

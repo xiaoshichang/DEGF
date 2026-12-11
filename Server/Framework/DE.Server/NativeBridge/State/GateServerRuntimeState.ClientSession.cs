@@ -11,6 +11,10 @@ namespace DE.Server.NativeBridge
             {
                 return true;
             }
+            if (IsAvatarLoggingOut(rpc.EntityId))
+            {
+                return true;
+            }
             bool validSource = account.GameServerId == sourceServerId;
             if (_gateAvatarMigrations.TryGetValue(rpc.EntityId, out var migration))
             {

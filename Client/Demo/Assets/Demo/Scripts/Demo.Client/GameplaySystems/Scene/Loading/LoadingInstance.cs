@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Assets.Scripts.DE.Client.Framework;
 using DE.Client.Entities;
 using DE.Share.Data;
 using DE.Share.DataFramework;
@@ -87,9 +88,8 @@ namespace Demo.Client.GameplaySystems.SpaceScene.Loading
             var prepareCamera = Graph.Add(
                 name: "PrepareSpaceCamera",
                 stage: LoadingStage.FinishLoading,
-                start: () => cameraSystem.PrepareSpaceCamera(Transition.PlayerAvatar),
-                isComplete: () => IsCurrent && cameraSystem.IsPlayerCameraReady,
-                onInterrupt: cameraSystem.ReleaseSpaceCamera);
+                start: () => cameraSystem.Push(new PlayerFirstPersonCamera(Transition.PlayerAvatar.Root.transform), BlendParam.Cut),
+                onInterrupt: cameraSystem.Clear);
 
             // 主干依赖：打开界面 → 旧成员 → 旧空间 → 场景 → 成员 → 连续切图检查 → 镜头就绪 → 交还控制权。
             destroyOldEntities.DependsOn(openLoading);

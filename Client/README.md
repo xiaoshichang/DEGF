@@ -116,7 +116,7 @@ GameInstance 不再包含 Movement 更新分支，DemoGameInstance 也不直接�
 角色朝向始终与本帧的实际移动方向一致，包括后退、侧移和斜向移动；不移动时保留最后朝向。
 按住鼠标右键后锁定并隐藏指针，左右拖动调整 Yaw，上下拖动调整 Pitch；鼠标向上移动时视线抬高，松开右键或按 Escape 恢复指针。
 俯仰角限制为 -20°～80°，水平角可连续环绕；镜头转角独立于角色朝向，角色在后续移动时按本帧镜头控制角转向。
-CameraSystem.MouseSensitivity 控制每像素鼠标位移对应的角度，默认 0.3；相对鼠标位移不乘 deltaTime，静止鼠标不会因镜头变化而继续自转。
+PlayerFirstPersonCamera.MouseSensitivity 控制每像素鼠标位移对应的角度，默认 0.3；相对鼠标位移不乘 deltaTime，静止鼠标不会因镜头变化而继续自转。
 右摇杆无需按住鼠标右键，按 StickLookSpeed（默认 180 度／秒）乘摇杆幅度和 deltaTime 旋转镜头。
 滚轮向前拉近、向后拉远，无需按住右键；ZoomSensitivity 默认为原始滚轮单位的 2/120，Windows 常见的一格 120 单位对应 2 个距离单位。
 本人镜头初始距离为 10，最小 2、最大 15；缩放由 CameraRig 统一限制，不改变移动方向和高度。
@@ -145,7 +145,7 @@ Brain 完全由 CameraModule 创建、管理和销毁，输出相机不预挂 Ci
 
 通用能力由 CameraModule、CameraRig 和 CameraSettings 提供：
 
-- CreateCamera / DestroyCamera 管理镜头；ActivateCamera 通过 Cinemachine 优先级和平滑混合切换，时长为 0 时重置镜头。
+- CreateCamera / DestroyCamera 管理镜头；ActivateCamera 接收 BlendParam，通过 Cinemachine 优先级和指定曲线切换；Cut 清除旧混合和阻尼。
 - CameraRig.SetTargets 分别设置跟随和观察目标，省略观察目标时观察跟随目标；SetPose 清除目标并设置固定机位。
 - CameraSettings 配置视野角、位置及旋转阻尼、初始偏航／俯仰、距离和限制；Rotate / Zoom / SetFieldOfView 提供调整入口。
 - 跟随使用 CinemachineOrbitalFollow 的球形轨道，观察使用 CinemachineRotationComposer；RotationDamping 分别控制水平和垂直旋转的平滑响应。
@@ -156,9 +156,13 @@ Brain 完全由 CameraModule 创建、管理和销毁，输出相机不预挂 Ci
 - DeactivateCamera 停止控制并冻结当前画面；CameraRig.VirtualCamera 可供特殊玩法添加 Cinemachine 扩展。
 
 通用模块不读取设备输入；后续鼠标、手柄等输入应通过统一输入入口并遵守 UIModule.CanPlayerInput，再调用镜头调整接口。
-Demo 的 CameraSystem 位于独立业务目录，持有镜头输入灵敏度，处理旋转、缩放及鼠标捕获，并负责入场、退出与连续切图的目标交接。
-镜头系统通过 InputSystem.CanReadInput 控制输入消费，输入禁用、切图及清理时释放鼠标捕获；Movement 依赖镜头提供的控制角计算移动方向。
-本人镜头通过 RotatePlayerCamera 改变独立的轨道 Yaw / Pitch，通过 ZoomPlayerCamera 调整距离，并继续通过 RotationComposer 观察角色。
+Demo 的 CameraSystem 位于独立业务目录，通过 Stack<CameraStackItem> 管理镜头模式，仅提供 Push、Pop、Clear 和栈顶查询，不订阅业务事件或创建默认模式。
+CameraStackItem 提供初始化、激活、停用、更新和清理通知；只有栈顶模式消费输入。
+Push / Pop 接收 BlendParam：Cut 不使用时长；Linear、EaseInOut、EaseIn、EaseOut 必须指定有限的正数 Duration（秒）。
+覆盖保留模式状态，弹出的镜头保留到混合结束后销毁；Clear 立即销毁全部模式，空栈冻结当前输出。
+当前唯一实现 PlayerFirstPersonCamera 由业务通过构造参数传入 Transform 目标，保留现有玩家轨道镜头表现，持有输入灵敏度并处理旋转、缩放及鼠标捕获。
+玩家模式通过 InputSystem.CanReadInput 控制输入消费，输入禁用、失去控制及清理时释放鼠标捕获；Movement 依赖栈顶镜头提供的控制角计算移动方向。
+玩家模式通过 RotateCamera 改变独立的轨道 Yaw / Pitch，通过 ZoomCamera 调整距离，并继续通过 RotationComposer 观察角色。
 玩家镜头将 RotationDamping 设为 0，使观察目标即时回到构图位置；保留 PositionDamping 平滑跟随目标移动，避免观察层再次滞后追赶。
 每次入场先按恢复后的角色朝向初始化镜头 Yaw，此后角色转身不会带动镜头。
 
@@ -166,9 +170,10 @@ Demo 的 CameraSystem 位于独立业务目录，持有镜头输入灵敏度，�
 [ThirdPersonWithAimMode](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/ThirdPersonCameras.html) 演示另一种过肩瞄准方式：
 旋转独立的瞄准目标，由 ThirdPersonFollow 同时控制位置和朝向，不能将两种方式的输入与朝向控制混用。
 DemoGameInstance 依次注册 InputSystem、CameraSystem、SpaceSceneSystem、EntityUpdateSystem，保证镜头先消费本帧输入，再更新实体。
-Loading DAG 在成员加载和连续切图检查后执行 PrepareSpaceCamera，绑定本人的实体 Root，并等待输出就绪后关闭 Loading、恢复输入。
-本人 Root 跨空间保留，镜头绑定实体 Root；CameraSystem 不保存切图流程引用，镜头准备和释放顺序由 Loading DAG 保证。
-PrepareSpaceCamera 在节点开始时执行一次，随后轮询 IsPlayerCameraReady，避免重复绑定和重置镜头。
+SpaceLoadingSubSystem 在新入场和离开当前空间时调用 CameraSystem.Clear；Loading DAG 在成员加载和连续切图检查后创建玩家模式，传入本人 Root.transform，调用 Push(item, BlendParam.Cut)。
+随后关闭 Loading、恢复输入；本帧 LateUpdate 在渲染前写入镜头输出。
+本人 Root 跨空间保留，镜头绑定实体 Root；目标选择和切图时机均由上层业务控制，CameraSystem 和 CameraStackItem 不依赖空间或实体。
+PrepareSpaceCamera 是业务 DAG 节点名，开始时只压栈一次，中断时调用 Clear；镜头输入在下一次 CameraSystem.Update 消费。
 
 `Assets/Demo/Asb` 下的资源按以下目录组织，Unity 中 1 单位对应 1 米，Y 向上、Z 为角色前方：
 

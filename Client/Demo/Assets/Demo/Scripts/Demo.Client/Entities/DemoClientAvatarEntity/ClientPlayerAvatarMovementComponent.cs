@@ -90,7 +90,7 @@ namespace Assets.Scripts.Demo.Client.Entities
         /// <summary>按本帧镜头控制角移动，与轨道共用水平朝向，避免读取上一帧输出镜头形成延迟反馈。</summary>
         private void _UpdatePosition(Transform parent, float deltaTime)
         {
-            var camera = _camera?.PlayerCamera;
+            var camera = _camera?.ActiveItem?.Camera;
             if (camera == null)
             {
                 return;

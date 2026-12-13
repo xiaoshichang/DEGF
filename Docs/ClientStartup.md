@@ -158,7 +158,9 @@ GameplaySystems/
 ├─ Input/
 │  └─ InputSystem.cs
 ├─ Camera/
-│  └─ CameraSystem.cs
+│  ├─ CameraSystem.cs
+│  ├─ CameraStackItem.cs
+│  └─ PlayerFirstPersonCamera.cs
 └─ Scene/
    ├─ SpaceSceneSystem.cs
    ├─ Streaming/
@@ -188,7 +190,7 @@ LoadingInstance.Entities.cs 检查 ModelCmpt.LoadHandle 成功并与当前 Model
 坐标同步由 ClientAvatarTransformComponent 在初始化、本地 setter 和完整属性包应用后更新实体 Root；不依赖模型加载，也不由场景系统逐帧扫描。
 模型组件 PreUnInitialize 使回调失效并释放模型及句柄；纯客户端组件不增加实体生命周期阶段。
 
-DemoGameInstance 依次注册 InputSystem、CameraSystem、SpaceSceneSystem、EntityUpdateSystem；镜头系统先订阅 SpaceEntered，在旧模型清理前解除镜头目标。
+DemoGameInstance 依次注册 InputSystem、CameraSystem、SpaceSceneSystem、EntityUpdateSystem；镜头系统只管理通用模式栈；空间切图子系统在旧模型清理前调用 Clear 停止镜头并释放目标。
 空间系统的 SpaceLoadingSubSystem 订阅 SpaceEntered，立即中断旧资源加载，保存最新 pending 并持续限制输入，
 在子系统 Update 中为最新完整逻辑入场创建业务 LoadingInstance，推进 DAG 并更新 UI 进度。被跳过的空间交给最新实例统一清理。
 切图子系统管理 Loading UI、输入 source、ActiveLoading 和 LoadedSpaceEntity；系统不回写 CurrentSpaceEntity。
@@ -197,9 +199,12 @@ LoadedSpaceEntity 仅记录本系统已呈现的空间，不可作为游戏逻�
 LoadingInstance 位于 Demo.Client/GameplaySystems/Scene/Loading，代表一次完整切图，直接保存旧新空间、旧新成员和全部待清理旧空间。
 SpaceLoadingSubSystem 是跨多次切图持有的 GameSubsystem；LoadingInstance 是它持有的单次流程对象，LoadingGraph 和 LoadingNode 是该流程的组成部分。
 状态为 Created、Running、Completed、Interrupted；其 LoadingGraph 及 LoadingNode 也只属于业务层。
-成员表现加载和连续切图检查后，PrepareSpaceCamera 节点调用 CameraSystem 绑定本人实体 Root，清除旧混合与阻尼。
-该节点开始时调用一次 PrepareSpaceCamera，随后轮询 IsPlayerCameraReady，等待 LateUpdate 实际更新输出后再关闭 Loading 和恢复输入。
-CameraSystem 不保存切图流程引用；输入消费由 InputSystem.CanReadInput 控制，镜头准备、释放及中断的调用顺序由 Loading DAG 保证。
+成员表现加载和连续切图检查后，业务 PrepareSpaceCamera 节点创建 PlayerFirstPersonCamera，构造参数为本人 Root.transform，并调用 CameraSystem.Push(item, BlendParam.Cut)。
+该节点开始时压栈一次，随后关闭 Loading 和恢复输入；本帧 LateUpdate 在渲染前写入输出，无需轮询就绪标记，中断时调用 Clear。
+CameraSystem 通过 CameraStackItem 栈通知模式初始化、激活、停用、更新及清理，不依赖空间或实体，也不订阅业务事件或创建默认模式。
+Push / Pop 接收 BlendParam：Cut 不使用时长，Linear、EaseInOut、EaseIn、EaseOut 指定有限的正数 Duration（秒）。
+只有栈顶消费输入；出栈镜头保留到过渡完成，Clear 立即清空栈并冻结输出。切图业务负责清栈与重新压入玩家模式。
+空间切图子系统负责响应入场和当前空间变化；镜头目标、压栈及清栈时机由上层业务决定，玩家模式按 InputSystem.CanReadInput 消费输入。
 节点通过 DependsOn 声明依赖，启动前用 Kahn 算法生成拓扑顺序，拒绝环、跨图依赖和重复节点名。
 每个节点的开始动作只执行一次；异步节点在完成条件满足后推进后继，同一时刻可以有多个成员资源请求等待完成。
 
@@ -277,13 +282,13 @@ Demo Npc 装配不参与属性树的 ClientNpcBasicInfoComponent，当前提供 
 
 Demo 本人类型装配与普通 Avatar 相同的 BasicInfo 逻辑组件，并继承基础实体自动装配的模型组件。
 本人另外装配纯客户端 ClientPlayerAvatarMovementComponent，消费 InputSystem 暴露的 Move 等动作；应用输入许可和鼠标捕获由 InputModule 统一管理。
-CameraSystem.Update 先通过 InputSystem 读取鼠标和滚轮，处理镜头控制角、缩放及鼠标捕获。
+CameraSystem.Update 先通知栈顶 PlayerFirstPersonCamera，通过 InputSystem 读取鼠标和滚轮，处理镜头控制角、缩放及鼠标捕获。
 EntityUpdateSystem 在输入、镜头和场景系统之后驱动 ClientEntity.Update：本人实体再推进 Movement，观察者实体推进 Transform 插值。本人移动读取已更新的镜头控制 Yaw，定义 WASD 的水平前后左右，只处理位移和角色朝向。
-MouseSensitivity / StickLookSpeed / ZoomSensitivity 归 CameraSystem 持有；镜头系统在输入禁用、切图及清理时释放鼠标捕获。
+MouseSensitivity / StickLookSpeed / ZoomSensitivity 归 PlayerFirstPersonCamera 持有；模式在输入禁用、被覆盖、切图及清理时释放鼠标捕获。
 角色始终朝向实际移动方向，停止时保留最后朝向；不读取上一帧输出相机方向，避免阻尼输出反向参与本帧移动形成延迟反馈。
 镜头俯仰不影响水平移动，斜向不加速，摇杆保留模拟幅度；保持高度、不处理碰撞，沿用 AvatarMovement 协议上报姿态。
-按住鼠标右键通过相对位移调用 CameraSystem.RotatePlayerCamera，左右调整轨道 Yaw，上下调整 Pitch；俯仰限制为 -20°～80°。
-滚轮通过 InputSystem 的 Scroll 动作查询，向前拉近、向后拉远，无需按住右键；ZoomPlayerCamera 将距离限制在 2～15，初始距离为 10。
+玩家模式按住鼠标右键通过相对位移调用 RotateCamera，左右调整轨道 Yaw，上下调整 Pitch；俯仰限制为 -20°～80°。
+滚轮通过 InputSystem 的 Scroll 动作查询，向前拉近、向后拉远，无需按住右键；ZoomCamera 将距离限制在 2～15，初始距离为 10。
 鼠标与滚轮输入均不乘 deltaTime；本帧镜头输入先于移动计算，俯仰和缩放不影响水平移动方向、速度和高度。
 右摇杆通过 StickLook 动作控制视角，按每秒角速度乘 deltaTime，不要求按住鼠标右键。
 CameraRig 使用 CinemachineOrbitalFollow 的球形轨道，直接设置水平／垂直轴和半径，关闭自动回中，不接入 Cinemachine 的设备输入控制器。

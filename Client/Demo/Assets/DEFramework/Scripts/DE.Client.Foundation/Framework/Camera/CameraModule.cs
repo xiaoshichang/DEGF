@@ -17,6 +17,8 @@ namespace Assets.Scripts.DE.Client.Framework
         public Camera OutputCamera { get; private set; }
         public CinemachineBrain Brain { get; private set; }
         public CameraRig ActiveCamera { get; private set; }
+        /// <summary>当前输出是否仍在镜头间混合，供上层延迟释放出场镜头资源。</summary>
+        public bool IsBlending => Brain != null && Brain.IsBlending;
         public IReadOnlyList<CameraRig> Cameras => _cameras.AsReadOnly();
 
         /// <summary>为应用输出相机创建并配置唯一的 Brain；GameInstance 创建前由 ApplicationRoot 调用。</summary>
@@ -60,13 +62,19 @@ namespace Assets.Scripts.DE.Client.Framework
             return camera;
         }
 
-        /// <summary>切换镜头并设置过渡时长；零时长在 LateUpdate 直接切换，其他时长由 Cinemachine 混合。</summary>
-        public void ActivateCamera(CameraRig camera, float blendDuration = 0.3f)
+        /// <summary>按指定方式切换镜头；Cut 在 LateUpdate 直接切换，其他类型按指定时长混合。</summary>
+        public void ActivateCamera(CameraRig camera, BlendParam blendParam)
         {
             RequireLiveCamera(camera);
-            if (!CameraSettings.IsFinite(blendDuration) || blendDuration < 0)
+            CinemachineBlendDefinition.Styles style;
+            switch (blendParam.BlendType)
             {
-                throw new ArgumentOutOfRangeException(nameof(blendDuration));
+                case BlendType.Cut: style = CinemachineBlendDefinition.Styles.Cut; break;
+                case BlendType.Linear: style = CinemachineBlendDefinition.Styles.Linear; break;
+                case BlendType.EaseInOut: style = CinemachineBlendDefinition.Styles.EaseInOut; break;
+                case BlendType.EaseIn: style = CinemachineBlendDefinition.Styles.EaseIn; break;
+                case BlendType.EaseOut: style = CinemachineBlendDefinition.Styles.EaseOut; break;
+                default: throw new ArgumentOutOfRangeException(nameof(blendParam));
             }
             if (ActiveCamera != null)
             {
@@ -74,11 +82,11 @@ namespace Assets.Scripts.DE.Client.Framework
             }
             ActiveCamera = camera;
             _snapPending = false;
-            Brain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, blendDuration);
+            Brain.DefaultBlend = new CinemachineBlendDefinition(style, blendParam.Duration);
             camera.VirtualCamera.Priority = 100;
             camera.VirtualCamera.gameObject.SetActive(true);
             Brain.enabled = true;
-            if (blendDuration == 0)
+            if (blendParam.BlendType == BlendType.Cut)
             {
                 SnapToTarget(camera);
             }

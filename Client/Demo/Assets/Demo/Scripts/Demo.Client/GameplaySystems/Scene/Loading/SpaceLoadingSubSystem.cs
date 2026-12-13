@@ -2,6 +2,7 @@ using System;
 using Assets.Scripts.DE.Client.Framework;
 using Assets.Scripts.DE.Client.UI;
 using DE.Client.Entities;
+using Demo.Client.GameplaySystems.Camera;
 
 namespace Demo.Client.GameplaySystems.SpaceScene.Loading
 {
@@ -16,6 +17,7 @@ namespace Demo.Client.GameplaySystems.SpaceScene.Loading
         private ClientSpaceTransition _pending;
         private ILoadingView _loadingView;
         private bool _stopping;
+        private CameraSystem _cameraSystem;
 
         public SpaceSceneSystem Owner => (SpaceSceneSystem)GameplaySystem;
         public LoadingInstance ActiveLoading { get; private set; }
@@ -25,6 +27,8 @@ namespace Demo.Client.GameplaySystems.SpaceScene.Loading
         public override void Initialize()
         {
             base.Initialize();
+            _cameraSystem = GameInstance.GetGameSystem<CameraSystem>()
+                ?? throw new InvalidOperationException("CameraSystem must be registered before SpaceSceneSystem.");
             _stopping = false;
             GameInstance.SpaceEntered += _OnSpaceEntered;
             GameInstance.CurrentSpaceChanged += _OnCurrentSpaceChanged;
@@ -37,6 +41,7 @@ namespace Demo.Client.GameplaySystems.SpaceScene.Loading
                 return;
             }
             _pending = transition;
+            _cameraSystem.Clear();
             ActiveLoading?.Interrupt();
             if (ActiveLoading?.CleanupFailed == true)
             {
@@ -175,6 +180,7 @@ namespace Demo.Client.GameplaySystems.SpaceScene.Loading
 
         private void _Clear()
         {
+            _cameraSystem?.Clear();
             var owner = Owner;
             var pending = _pending;
             _pending = null;
@@ -213,6 +219,7 @@ namespace Demo.Client.GameplaySystems.SpaceScene.Loading
                 GameInstance.CurrentSpaceChanged -= _OnCurrentSpaceChanged;
             }
             _Clear();
+            _cameraSystem = null;
             base.UnInitialize();
         }
     }

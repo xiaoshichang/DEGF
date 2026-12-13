@@ -21,8 +21,6 @@ namespace Assets.Scripts.DE.Client.Framework
         private string _DataRoot = "../../../Data/Excel";
 
         private bool _DataRuntimeInitialized;
-        private bool _ShuttingDown;
-        private bool _ReturnToLoginPending;
 
         public static void RegisterGameplay(Assembly assembly, Func<GameInstance> factory)
         {
@@ -101,18 +99,34 @@ namespace Assets.Scripts.DE.Client.Framework
             _GameInstance.Init();
         }
 
-        private void _InitCameraSystem()
+        private void _InitCameraModule()
         {
-            _CameraSystem = new CameraSystem();
-            _CameraSystem.Init(Camera.main);
-            CameraSystem.Instance = _CameraSystem;
+            _CameraModule = new CameraModule();
+            _CameraModule.Init(Camera.main);
+            CameraModule.Instance = _CameraModule;
         }
 
-        private void _UninitCameraSystem()
+        /// <summary>UI 就绪后初始化应用级输入，供后续玩法系统申请动作实例。</summary>
+        private void _InitInputModule()
         {
-            _CameraSystem?.UnInit();
-            _CameraSystem = null;
-            CameraSystem.Instance = null;
+            _InputModule = new InputModule();
+            _InputModule.Init(_UIModule);
+            InputModule.Instance = _InputModule;
+        }
+
+        /// <summary>玩法系统清理后释放应用输入资源，随后才能关闭 UIModule。</summary>
+        private void _UninitInputModule()
+        {
+            _InputModule?.UnInit();
+            _InputModule = null;
+            InputModule.Instance = null;
+        }
+
+        private void _UninitCameraModule()
+        {
+            _CameraModule?.UnInit();
+            _CameraModule = null;
+            CameraModule.Instance = null;
         }
 
         private void _InitDataRuntime()
@@ -132,20 +146,20 @@ namespace Assets.Scripts.DE.Client.Framework
             _DataRuntimeInitialized = false;
         }
 
-        private void _InitNetworkManager()
+        private void _InitNetworkModule()
         {
-            _NetworkManager = new NetworkManager();
-            _NetworkManager.Init();
-            NetworkManager.Instance = _NetworkManager;
+            _NetworkModule = new NetworkModule();
+            _NetworkModule.Init();
+            NetworkModule.Instance = _NetworkModule;
         }
 
-        private void _InitAuthSystem()
+        private void _InitAuthModule()
         {
             ClientEntityFactory.DiscoverEntityTypes(_RegisteredGameplayAssembly);
-            _AuthSystem = new AuthSystem();
-            _AuthSystem.Init();
-            _AuthSystem.ReturnToLoginRequested += _QueueReturnToLogin;
-            AuthSystem.Instance = _AuthSystem;
+            _AuthModule = new AuthModule();
+            _AuthModule.Init();
+            _AuthModule.ReturnToLoginRequested += _ReturnToLogin;
+            AuthModule.Instance = _AuthModule;
         }
 
         private void _UninitGameInstance()
@@ -155,86 +169,87 @@ namespace Assets.Scripts.DE.Client.Framework
             GameInstance.Instance = null;
         }
 
-        private void _UninitNetworkManager()
+        private void _UninitNetworkModule()
         {
-            if (_NetworkManager == null)
+            if (_NetworkModule == null)
             {
                 return;
             }
 
-            _NetworkManager.UnInit();
-            _NetworkManager = null;
-            NetworkManager.Instance = null;
+            _NetworkModule.UnInit();
+            _NetworkModule = null;
+            NetworkModule.Instance = null;
         }
 
-        private void _UninitAuthSystem()
+        private void _UninitAuthModule()
         {
-            if (_AuthSystem == null)
+            if (_AuthModule == null)
             {
                 return;
             }
 
-            _AuthSystem.UnInit();
-            _AuthSystem = null;
-            AuthSystem.Instance = null;
+            _AuthModule.ReturnToLoginRequested -= _ReturnToLogin;
+            _AuthModule.UnInit();
+            _AuthModule = null;
+            AuthModule.Instance = null;
             ClientEntityFactory.Reset();
         }
 
-        private void _InitUIManager()
+        private void _InitUIModule()
         {
-            _UIManager = new UIManager();
-            _UIManager.Init();
-            UIManager.Instance = _UIManager;
+            _UIModule = new UIModule();
+            _UIModule.Init();
+            UIModule.Instance = _UIModule;
         }
 
-        private void _UninitUIManager()
+        private void _UninitUIModule()
         {
-            _UIManager?.UnInit();
-            _UIManager = null;
-            UIManager.Instance = null;
+            _UIModule?.UnInit();
+            _UIModule = null;
+            UIModule.Instance = null;
         }
 
-        private void _InitAssetManager()
+        private void _InitAssetModule()
         {
-            _AssetManager = new AssetManager();
-            _AssetManager.Init();
-            AssetManager.Instance = _AssetManager;
+            _AssetModule = new AssetModule();
+            _AssetModule.Init();
+            AssetModule.Instance = _AssetModule;
         }
 
-        private void _UninitAssetManager()
+        private void _UninitAssetModule()
         {
-            _AssetManager?.UnInit();
-            _AssetManager = null;
-            AssetManager.Instance = null;
+            _AssetModule?.UnInit();
+            _AssetModule = null;
+            AssetModule.Instance = null;
         }
 
-        private void _InitGMSystem()
+        private void _InitGMModule()
         {
-            _GMSystem = new GMSystem();
-            _GMSystem.Init(_Assemblies);
-            GMSystem.Instance = _GMSystem;
+            _GMModule = new GMModule();
+            _GMModule.Init(_Assemblies);
+            GMModule.Instance = _GMModule;
         }
 
-        private void _UninitGMSystem()
+        private void _UninitGMModule()
         {
-            _GMSystem?.UnInit();
-            _GMSystem = null;
+            _GMModule?.UnInit();
+            _GMModule = null;
         }
 
         void Awake()
         {
-            _ShuttingDown = false;
             _InitLogger();
             DELogger.Info("ApplicationRoot Awake");
 
             _CollectAssemblies();
             _InitDataRuntime();
-            _InitAssetManager();
-            _InitUIManager();
-            _InitNetworkManager();
-            _InitAuthSystem();
-            _InitGMSystem();
-            _InitCameraSystem();
+            _InitAssetModule();
+            _InitUIModule();
+            _InitInputModule();
+            _InitNetworkModule();
+            _InitAuthModule();
+            _InitGMModule();
+            _InitCameraModule();
             _InitGameInstance();
         }
 
@@ -246,41 +261,35 @@ namespace Assets.Scripts.DE.Client.Framework
         // Update is called once per frame
         void Update()
         {
-            _NetworkManager?.TickIncoming();
-            _AuthSystem?.Tick();
-            if (_ReturnToLoginPending && !_ShuttingDown)
+            _NetworkModule?.TickIncoming();
+            try
             {
-                _ReturnToLoginPending = false;
-                try
-                {
-                    _UninitGameInstance();
-                    _UIManager.ClearPanels();
-                    _AuthSystem.CompleteReturnToLogin();
-                    _InitGameInstance();
-                }
-                catch (Exception exception)
-                {
-                    // 保留失败阶段的状态，不再更新部分清理或部分初始化的世界，也不自动重试。
-                    enabled = false;
-                    DELogger.Error(nameof(ApplicationRoot), "Return to login failed: " + exception);
-                    return;
-                }
+                _AuthModule?.Tick();
             }
-            if (_GameInstance?.IsSessionEnding == false)
+            catch (Exception exception)
             {
-                _GameInstance.Update();
+                // 业务流程失败后停止应用更新，避免推进部分清理或部分初始化的世界。
+                enabled = false;
+                DELogger.Error(nameof(ApplicationRoot), "Auth update failed: " + exception);
+                return;
             }
-            _NetworkManager?.TickOutgoing();
+            _InputModule?.Update();
+            _GameInstance?.Update();
+            _NetworkModule?.TickOutgoing();
         }
 
-        private void _QueueReturnToLogin()
+        /// <summary>业务在网络回调退栈后通知返回登录；应用只执行世界清理和重建，不维护流程状态。</summary>
+        private void _ReturnToLogin()
         {
-            _ReturnToLoginPending = true;
+            _UninitGameInstance();
+            _UIModule.ClearPanels();
+            _AuthModule.CompleteReturnToLogin();
+            _InitGameInstance();
         }
 
         private void LateUpdate()
         {
-            _CameraSystem?.LateUpdate();
+            _CameraModule?.LateUpdate();
         }
 
         /// <summary>退出应用或 Play 时，在 Unity 销毁各资源根节点前按依赖顺序清理应用。</summary>
@@ -289,7 +298,7 @@ namespace Assets.Scripts.DE.Client.Framework
             _UninitApplication();
         }
 
-        /// <summary>场景对象被独立销毁时同样清理；退出流程已执行则不重复清理。</summary>
+        /// <summary>场景对象被独立销毁时同样释放持有资源；正常释放后的模块引用已置空。</summary>
         private void OnDestroy()
         {
             _UninitApplication();
@@ -297,20 +306,16 @@ namespace Assets.Scripts.DE.Client.Framework
 
         private void _UninitApplication()
         {
-            if (_ShuttingDown)
-            {
-                return;
-            }
-            _ShuttingDown = true;
             try
             {
                 _UninitGameInstance();
-                _UninitCameraSystem();
-                _UninitGMSystem();
-                _UninitAuthSystem();
-                _UninitNetworkManager();
-                _UninitUIManager();
-                _UninitAssetManager();
+                _UninitCameraModule();
+                _UninitGMModule();
+                _UninitAuthModule();
+                _UninitNetworkModule();
+                _UninitInputModule();
+                _UninitUIModule();
+                _UninitAssetModule();
                 _UninitDataRuntime();
                 _UninitLogger();
             }
@@ -325,12 +330,13 @@ namespace Assets.Scripts.DE.Client.Framework
         private static Assembly _RegisteredGameplayAssembly;
         private static Func<GameInstance> _GameInstanceFactory;
         private List<Assembly> _Assemblies = new List<Assembly>();
-        private UIManager _UIManager;
-        private AssetManager _AssetManager;
-        private NetworkManager _NetworkManager;
-        private AuthSystem _AuthSystem;
+        private UIModule _UIModule;
+        private AssetModule _AssetModule;
+        private NetworkModule _NetworkModule;
+        private AuthModule _AuthModule;
         private GameInstance _GameInstance;
-        private GMSystem _GMSystem;
-        private CameraSystem _CameraSystem;
+        private GMModule _GMModule;
+        private CameraModule _CameraModule;
+        private InputModule _InputModule;
     }
 }

@@ -4,7 +4,7 @@ Unity 工程位于 `Demo`，框架源码位于 `Demo/Assets/DEFramework/Scripts`
 
 | 程序集 | 职责 | 依赖方向 |
 | --- | --- | --- |
-| `DE.Client.Foundation` | 与游戏类型无关的核心功能：应用架构、资源、日志、网络、UI、Entity、鉴权、GM 和摄像机 | 依赖共享程序集和 Cinemachine，不依赖 Features 或 Demo |
+| `DE.Client.Foundation` | 与游戏类型无关的核心功能：应用架构、资源、日志、网络、UI、输入、Entity、鉴权、GM 和摄像机 | 依赖共享程序集、Cinemachine 和 Input System，不依赖 Features 或 Demo |
 | `DE.Client.Features` | 某一类游戏可以复用的功能，例如移动控制、特定类型的镜头策略 | 依赖 Foundation 和双端共享程序集 |
 | `DE.Client.Editor` | 框架的 Unity 编辑器工具 | 依赖 Foundation，仅在 Editor 编译 |
 | `Demo.Client` | Demo 业务逻辑及启动注册 | 依赖 Foundation、Features 和共享程序集 |
@@ -16,6 +16,11 @@ Unity 工程位于 `Demo`，框架源码位于 `Demo/Assets/DEFramework/Scripts`
 迁移保留现有类型命名空间和脚本 `.meta` GUID。程序集边界由目录下的 `.asmdef` 决定。
 Foundation 保留原程序集 GUID，Features 沿用原 Client 的程序集 GUID；引用核心类型的程序集需要直接引用 Foundation。
 
+Application 层常驻子模块统一使用 Module 命名：UIModule、AssetModule、NetworkModule、AuthModule、GMModule、CameraModule、InputModule。
+System 表示 GameInstance 下的玩法模块，例如 Demo 的 CameraSystem、InputSystem、SpaceSceneSystem 和框架的 EntityUpdateSystem。
+Foundation 的 `Gameplay` 目录集中保存 GameInstance 及其 partial 文件；`Gameplay/Systems` 保存 GameplaySystem、GameSubsystem 和通用玩法系统。
+ApplicationRoot 及应用 Module 保留在 `Framework` 或其原有模块目录，GameInstance 的重新登录重建不会重建这些应用 Module。
+
 Demo 通过 `ApplicationRoot.RegisterGameplay` 注册业务程序集和 `GameInstance` 工厂，Foundation 不引用 Demo 类型。
 新增游戏类型相关的通用功能放入 Features，具体游戏业务放入对应游戏的程序集。
 
@@ -24,36 +29,36 @@ Demo 通过 `ApplicationRoot.RegisterGameplay` 注册业务程序集和 `GameIns
 
 ## Login 接入
 
-AuthSystem 默认向 `http://127.0.0.1:4100/api/auth` 提交带 GUID `requestID` 的鉴权请求。
+AuthModule 默认向 `http://127.0.0.1:4100/api/auth` 提交带 GUID `requestID` 的鉴权请求。
 唯一 Login 进程完成鉴权、固定 Account → Gate 路由和 Gate 会话预留，返回公开 KCP 地址、SessionId、conv 及一次性 admissionToken。
 客户端携带 32 字节令牌执行 v2 握手，随后发送不含账号的 4 字节 v2 LoginReq；Gate 从预留中取得账号，继续既有 Avatar 登录及接管流程。
 LoginUrl 可配置，客户端不再枚举 Gate 或访问 Gate 的 HTTP 鉴权端口。协议、超时和集群开放顺序见 [客户端启动注册](../Docs/ClientStartup.md)。
 
 ## Loading 与玩家输入
 
-`UIManager.Loading.cs` 管理 Loading 实例。`LoadingLayer` 的排序为 350，位于 NotificationLayer（300）上方、ScreenTransferLayer（400）下方；
+`UIModule.Loading.cs` 管理 Loading 实例。`LoadingLayer` 的排序为 350，位于 NotificationLayer（300）上方、ScreenTransferLayer（400）下方；
 转场遮罩可以覆盖 Loading。每次打开的视图直接挂在 LoadingLayer 下，不增加 LoadingRoot 或 InputBlocker，不参与 Panel 栈。
 
 `ShowLoading(LoadingRequest request)` 同步取得 Prefab 并创建实例，返回 `ILoadingView`。
-请求包含 `ResourcePath` 和可选的 `object Args`；资源路径沿用 AssetManager 的逻辑路径，业务可为 Args 定义专用类型。
+请求包含 `ResourcePath` 和可选的 `object Args`；资源路径沿用 AssetModule 的逻辑路径，业务可为 Args 定义专用类型。
 Prefab 的根节点必须有 RectTransform，且恰好有一个实现 ILoadingView 的 MonoBehaviour。
 
 ```csharp
 // 先在此路径制作业务 Prefab，并在根节点挂载 LoadingViewBase 或业务派生视图。
 var request = new LoadingRequest("Demo/Asb/UI/Loading/Loading.prefab");
-ILoadingView view = UIManager.Instance.ShowLoading(request);
+ILoadingView view = UIModule.Instance.ShowLoading(request);
 view.SetProgress(0.5f);
 view.SetProgress(1.0f);
-UIManager.Instance.CloseLoading(view);
+UIModule.Instance.CloseLoading(view);
 ```
 
 `ILoadingView` 只定义 Show(args)、SetProgress(progress)、Hide()，没有 Loading 过程事件。
 `LoadingViewBase` 提供可复写的默认实现：显示时重置进度，更新可选的 Slider 和百分比 Text，隐藏时停用节点。
 自定义视图可覆写 Show 解析 Args，覆写 SetProgress 更新自己的文本、图片或动画；调用基类行为时使用对应的 base 方法。
-进度限制在 0～1，到达 100% 不自动关闭。实例、资源句柄及退出时的清理由 UIManager 管理，业务统一通过 CloseLoading 结束实例。
+进度限制在 0～1，到达 100% 不自动关闭。实例、资源句柄及退出时的清理由 UIModule 管理，业务统一通过 CloseLoading 结束实例。
 多个视图可以同时打开，同一路径也可创建多个实例；不互斥、不排队、不自动替换，显示关系由业务保证。
 
-玩家输入许可独立放在 `UIManager.PlayerInput.cs`，不与 Loading、转场或进度绑定。
+玩家输入许可独立放在 `UIModule.PlayerInput.cs`，不与 Loading、转场或进度绑定。
 `SetPlayerInputEnabled(uint source, bool enabled)` 的 source 为 0～63 的位索引，通常由业务层的 uint 枚举转换得到；
 不同业务枚举需避免数值重叠，不使用 Flags 位值作为 source。
 内部用一个 ulong 记录禁止输入的 source，默认全允许；任意一个 source 为 false 时 CanPlayerInput 为 false，
@@ -62,47 +67,61 @@ UIManager.Instance.CloseLoading(view);
 ```csharp
 // source 由业务枚举提供；一个业务来源只解除自己设置的限制。
 uint source = 0;
-UIManager.Instance.SetPlayerInputEnabled(source, false);
+UIModule.Instance.SetPlayerInputEnabled(source, false);
 try
 {
     // 业务组织加载、转场以及 Loading 的打开、进度更新和关闭。
 }
 finally
 {
-    UIManager.Instance.SetPlayerInputEnabled(source, true);
+    UIModule.Instance.SetPlayerInputEnabled(source, true);
 }
 ```
 
-UIManager 在项目的 EventSystem 上安装 PlayerInputModule，并保留原 StandaloneInputModule 的输入配置；清理时恢复原来启用的模块。
+UIModule 在项目的 EventSystem 上安装 PlayerInputModule，并保留原 StandaloneInputModule 的输入配置；清理时恢复原来启用的模块。
 Awake 阶段只记录旧模块，接管延后到 PlayerInputModule.Start，确保场景模块已完成 OnEnable 并缓存 EventSystem。
 只有 EventSystem 已激活的旧模块才执行 DeactivateModule，清理时仅恢复实际由本次接管禁用的模块。
 该模块约束触屏、鼠标和键盘／手柄导航，禁止输入时清理按下、拖动、悬停和选中状态，不补发点击或提交。
 禁用期间的输入不排队，尚未抬起的触屏输入需先释放再接受新触摸。
 输入许可由底层输入模块统一检查，业务消费经过筛选的输入，不在各个按钮、GM 命令或游戏逻辑中独立判断。
 其他底层输入模块可订阅 PlayerInputEnabledChanged 清理持续输入状态。
-UIManager 提供按键状态、鼠标位置、相对位移和滚轮增量查询，统一检查输入许可、UI 存活和窗口焦点。
-一般业务通过 `PlayerInputGameSystem → UIManager → UnityEngine.Input` 查询输入，不直接读取引擎 Input。
-PlayerInputGameSystem 位于 Demo.Client/GameSystems/PlayerInputGameSystem，提供 GetKey / GetKeyDown / GetKeyUp、
-TryGetMousePosition / TryGetMouseDelta / TryGetMouseScrollDelta，
-以及 RegisterKeyCallback(KeyCode, PlayerInputKeyState, Action)。Held 每帧触发，Down / Up 分别对应按下和松开帧。
-注册返回 IDisposable，业务在清理时 Dispose 注销；系统退出时统一注销剩余回调。回调按注册顺序执行，新注册项下帧生效，注销和禁用立即生效。
-禁用或失焦期间不分发回调，也不补发期间的按键事件；恢复后按实际设备状态查询，仍按住的键可继续触发 Held。
+InputModule 由 ApplicationRoot 在 UIModule 之后初始化，封装 UI 输入许可、窗口焦点及鼠标捕获；Demo 不引用 UIModule 的读取许可。
+玩法动作通过 `InputSystem → InputModule / PlayerInputActions → Unity Input System` 查询，不直接读取设备。
+Input System 使用 1.11.2，以兼容当前 Cinemachine 3.1.8 使用的输入 API；Active Input Handling 设为 Both，保留旧 UI 模块和 GM 输入。
+安装或修改 Active Input Handling 后需要重启 Unity 编辑器；刷新资源并重新生成 IDE 工程后再执行客户端编译。
+`DE.Client.Foundation/Framework/PlayerInput` 与 Camera 同级；InputModule 管理动作实例集合和应用级输入状态，PlayerInputActions 复制业务模板并消费应用输入许可。
+禁用或失焦立即停用动作，恢复后连续轴按当前设备状态读取，不回放禁用期间的事件；InputSystem 不依赖鉴权状态。
+Demo 动作配置位于 `Assets/Demo/Asb/Input/DemoInputActions.inputactions`，可在 Unity Input Actions 编辑器中修改；沿用 AssetModule 加载和句柄释放。
+Move 绑定 WASD 和手柄左摇杆，MouseLook 绑定鼠标位移，StickLook 绑定右摇杆，Scroll 绑定滚轮，LookHold 绑定鼠标右键，Cancel 绑定 Escape。
+通用 HID 手柄可能被 Input System 识别为 Joystick，而不是 Gamepad；Move 同时绑定 `<Joystick>/stick`。
+当前北通 `HID::BETOP CONTROLLER` 的右摇杆采用 Z / Rz 双轴，使用模拟 2DVector 组合（Right=Z、Down=Rz）及摇杆死区。
+该双轴映射只匹配这一设备布局，不将其他 Joystick 的附加轴假定为右摇杆；其他型号需按 Input Debugger 暴露的控件补充绑定。
+摇杆使用 Input System 的默认死区，移动保留模拟幅度；同时输入时由 Move 动作选择幅度较大的绑定，不将两种设备输入相加。
+这一阶段 UI 仍由现有 PlayerInputModule 驱动，未迁移到 InputSystemUIInputModule，也未提供改键界面。
+
+InputSystem 位于 Demo.Client/GameplaySystems/Input，只提供 Move、MouseLook、StickLook 等动作查询。
+InputSystem 初始化时启用动作，动作查询直接使用 PlayerInputActions 的统一许可；UI 限制和焦点由 InputModule 管理。
+系统清理时释放动作和鼠标捕获，登录及退出状态不参与动作启用判断。
+初始化及调用顺序由所属玩法流程保证，资源加载失败和部分初始化清理仍保留必要处理。
 UnityEngine.Input 的直接查询不会被引擎停用，GM 原有的直接键盘读取保留原行为。网络、加载、UI 动画及已开始的业务流程继续运行。
 
-Demo 本人的 MovementCmpt 为纯客户端组件，只处理 WASD 位移和角色朝向，不参与属性树，也不处理镜头输入或鼠标捕获。
-CameraGameSystem.Update 通过 PlayerInputGameSystem 处理本帧右键拖动和滚轮缩放；DemoGameInstance 在系统更新后推进本人移动。
-移动默认速度为每秒 5 单位，可通过 MovementCmpt.MoveSpeed 调整；使用镜头控制 Yaw 定义 W/S 前后、A/D 左右，Y 保持不变。
-镜头输入先于移动执行，轨道和移动共用同一份本帧朝向。
+Demo 本人的 MovementCmpt 为纯客户端组件，消费 Move 动作处理位移和角色朝向，不参与属性树，也不处理镜头输入或鼠标捕获。
+CameraSystem.Update 消费 InputSystem 的镜头动作；最后注册的 EntityUpdateSystem 通过实体自身 Update 驱动移动。
+移动满幅默认速度为每秒 5 单位，由 TransformCmpt.MoveSpeed 控制；使用镜头控制 Yaw 定义前后左右，Y 保持不变。
+EntityUpdateSystem 对当前空间、观察者和本人建立帧快照，跳过已移除或已清理实体，回调中新增成员下帧生效；不更新待销毁的旧空间。
+ClientEntity.UpdateEntity 只进入已初始化实体的 Update；ClientAvatarEntity 驱动观察者插值，DemoClientPlayerAvatarEntity 驱动本人移动组件。
+GameInstance 不再包含 Movement 更新分支，DemoGameInstance 也不直接调用移动组件。镜头输入先于移动执行，轨道和移动共用同一份本帧朝向。
 不将上一帧输出相机的阻尼结果反馈给移动，避免转镜头时角色朝向落后一帧；镜头俯仰不参与水平移动。
-镜头转动后移动方向随之改变；相反方向抵消，斜向归一化，镜头俯仰不改变移动速度。
+镜头转动后移动方向随之改变；键盘相反方向抵消，斜向限制为单位长度，摇杆轻推按幅度减速，镜头俯仰不改变移动速度。
 角色朝向始终与本帧的实际移动方向一致，包括后退、侧移和斜向移动；不移动时保留最后朝向。
 按住鼠标右键后锁定并隐藏指针，左右拖动调整 Yaw，上下拖动调整 Pitch；鼠标向上移动时视线抬高，松开右键或按 Escape 恢复指针。
 俯仰角限制为 -20°～80°，水平角可连续环绕；镜头转角独立于角色朝向，角色在后续移动时按本帧镜头控制角转向。
-CameraGameSystem.MouseSensitivity 控制每单位 Mouse X / Y 输入对应的角度，默认 3；相对鼠标位移不乘 deltaTime，静止鼠标不会因镜头变化而继续自转。
-滚轮向前拉近、向后拉远，无需按住右键；CameraGameSystem.ZoomSensitivity 默认为每单位滚轮输入改变 2 个距离单位。
+CameraSystem.MouseSensitivity 控制每像素鼠标位移对应的角度，默认 0.3；相对鼠标位移不乘 deltaTime，静止鼠标不会因镜头变化而继续自转。
+右摇杆无需按住鼠标右键，按 StickLookSpeed（默认 180 度／秒）乘摇杆幅度和 deltaTime 旋转镜头。
+滚轮向前拉近、向后拉远，无需按住右键；ZoomSensitivity 默认为原始滚轮单位的 2/120，Windows 常见的一格 120 单位对应 2 个距离单位。
 本人镜头初始距离为 10，最小 2、最大 15；缩放由 CameraRig 统一限制，不改变移动方向和高度。
-锁定和相对位移同样经过 PlayerInputGameSystem / UIManager；禁用输入、失焦、切图或退出时释放指针，恢复后重新按下右键才开始转向。
-移动只更新本人 Root 的本地表现姿态，不修改 TransformCmpt 的服务器同步属性，也不发送 RPC。其他客户端和服务器不会看到这次移动。
+鼠标捕获由 InputModule 管理，动作读取经过 InputSystem / PlayerInputActions；禁用输入、失焦、切图或退出时释放指针，恢复后重新按下右键才开始转向。
+移动更新本人 Root 的本地表现姿态，沿用 AvatarMovement 协议及既有 100 ms 最小上报间隔和姿态阈值，由服务器校验并广播给观察者。
 组件仅在当前空间加载完成且本人模型就绪后工作；切图暂停，每次入场重新采用恢复的 Root 姿态，不处理地形、碰撞或动画。
 
 ## 3D URP 与 Demo 资源
@@ -114,15 +133,17 @@ Runtime 场景使用透视相机和有阴影的方向光；新场景模板为 `L
 ### 摄像机
 
 底层采用 Cinemachine 3.1.8（最低 Unity 2022.3），依赖通过 Package Manager 解析。
-`DE.Client.Foundation/Framework/Camera` 中的 CameraSystem 是 Application 级模块，生命周期由 ApplicationRoot 驱动。
+`DE.Client.Foundation/Framework/Camera` 中的 CameraModule 是 Application 级模块，生命周期由 ApplicationRoot 驱动。
 ApplicationRoot 默认通过 Camera.main 获取输出相机；场景必须存在启用且标记为 MainCamera 的相机，原有 URP 和 AudioListener 继续由场景配置。
-CameraSystem 在 GameInstance 前初始化，在玩法和实体清理后释放；镜头位于持久化的 CameraSystem 根节点下。
-退出时 ApplicationRoot 在 OnApplicationQuit 提前执行统一清理，OnDestroy 作为兜底，同一实例不会重复或重入清理。
+CameraModule 在 GameInstance 前初始化，在玩法和实体清理后释放；镜头位于持久化的 CameraModule 根节点下。
+退出时 ApplicationRoot 在 OnApplicationQuit 执行统一清理，OnDestroy 同样释放剩余持有资源；正常释放后的模块引用置空。
+ApplicationRoot 不维护关闭或待返回登录标记，流程正确性由业务保证；AuthModule 使用既有退出状态，在网络回调退栈后的 Tick 通知应用重建 GameInstance。
+GameInstance 不维护退出、清理中或清理失败等保护状态，不发布会话结束通知；logout 和清理顺序暂由业务保证，清理异常直接外抛。
 CameraRig 的归属与底层 Unity 组件存活分别检查；停用、解除目标和销毁可处理退出时已被 Unity 销毁的组件。
-Brain 完全由 CameraSystem 创建、管理和销毁，输出相机不预挂 CinemachineBrain；初始化发现已有 Brain 时直接报错。
+Brain 完全由 CameraModule 创建、管理和销毁，输出相机不预挂 CinemachineBrain；初始化发现已有 Brain 时直接报错。
 模块在 ApplicationRoot.LateUpdate 手动更新一次 Brain，晚于网络和游戏逻辑。
 
-通用能力由 CameraSystem、CameraRig 和 CameraSettings 提供：
+通用能力由 CameraModule、CameraRig 和 CameraSettings 提供：
 
 - CreateCamera / DestroyCamera 管理镜头；ActivateCamera 通过 Cinemachine 优先级和平滑混合切换，时长为 0 时重置镜头。
 - CameraRig.SetTargets 分别设置跟随和观察目标，省略观察目标时观察跟随目标；SetPose 清除目标并设置固定机位。
@@ -134,9 +155,9 @@ Brain 完全由 CameraSystem 创建、管理和销毁，输出相机不预挂 Ci
 - NotifyTargetWarped 用于同空间瞬移；SnapToTarget 清除旧混合和阻尼，在下一次 LateUpdate 更新输出，IsReady 用于等待镜头就绪。
 - DeactivateCamera 停止控制并冻结当前画面；CameraRig.VirtualCamera 可供特殊玩法添加 Cinemachine 扩展。
 
-通用模块不读取设备输入；后续鼠标、手柄等输入应通过统一输入入口并遵守 UIManager.CanPlayerInput，再调用镜头调整接口。
-Demo 的 CameraGameSystem 位于独立业务目录，持有镜头输入灵敏度，处理旋转、缩放及鼠标捕获，并负责入场、退出与连续切图的目标交接。
-输入不可用、本人或镜头未就绪、切图及退出时，由镜头系统释放鼠标捕获；Movement 仅依赖镜头提供的控制角计算移动方向。
+通用模块不读取设备输入；后续鼠标、手柄等输入应通过统一输入入口并遵守 UIModule.CanPlayerInput，再调用镜头调整接口。
+Demo 的 CameraSystem 位于独立业务目录，持有镜头输入灵敏度，处理旋转、缩放及鼠标捕获，并负责入场、退出与连续切图的目标交接。
+镜头系统通过 InputSystem.CanReadInput 控制输入消费，输入禁用、切图及清理时释放鼠标捕获；Movement 依赖镜头提供的控制角计算移动方向。
 本人镜头通过 RotatePlayerCamera 改变独立的轨道 Yaw / Pitch，通过 ZoomPlayerCamera 调整距离，并继续通过 RotationComposer 观察角色。
 玩家镜头将 RotationDamping 设为 0，使观察目标即时回到构图位置；保留 PositionDamping 平滑跟随目标移动，避免观察层再次滞后追赶。
 每次入场先按恢复后的角色朝向初始化镜头 Yaw，此后角色转身不会带动镜头。
@@ -144,9 +165,10 @@ Demo 的 CameraGameSystem 位于独立业务目录，持有镜头输入灵敏度
 该组合遵循 Cinemachine 3.1 的 [FreeLook 示例](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/FreeLookCameras.html)。
 [ThirdPersonWithAimMode](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/ThirdPersonCameras.html) 演示另一种过肩瞄准方式：
 旋转独立的瞄准目标，由 ThirdPersonFollow 同时控制位置和朝向，不能将两种方式的输入与朝向控制混用。
-DemoGameInstance 依次注册 PlayerInputGameSystem、CameraGameSystem、SpaceSceneGameSystem，保证旧镜头在旧模型释放前解除绑定。
+DemoGameInstance 依次注册 InputSystem、CameraSystem、SpaceSceneSystem、EntityUpdateSystem，保证镜头先消费本帧输入，再更新实体。
 Loading DAG 在成员加载和连续切图检查后执行 PrepareSpaceCamera，绑定本人的实体 Root，并等待输出就绪后关闭 Loading、恢复输入。
-本人 Root 跨空间保留，镜头不会绑定到会被重新创建的 Model；过期 DAG 的中断只能解除自身 ClientSpaceTransition 绑定的镜头。
+本人 Root 跨空间保留，镜头绑定实体 Root；CameraSystem 不保存切图流程引用，镜头准备和释放顺序由 Loading DAG 保证。
+PrepareSpaceCamera 在节点开始时执行一次，随后轮询 IsPlayerCameraReady，避免重复绑定和重置镜头。
 
 `Assets/Demo/Asb` 下的资源按以下目录组织，Unity 中 1 单位对应 1 米，Y 向上、Z 为角色前方：
 
@@ -167,17 +189,17 @@ Loading DAG 在成员加载和连续切图检查后执行 PrepareSpaceCamera，�
 | 1002 | Arena | `Demo/Asb/Scene/Scene1002_01/Scene1002_01.prefab` |
 
 Arena 当前复用 Outskirts 静态地图。资源路径相对于 Assets，使用 `/` 并包含 `.prefab` 扩展名。
-SpaceSceneGameSystem 按 SpaceNo 查表并异步加载 ScenePrefabPath；新增空间只需配置对应行，不再修改编号分支。
+SpaceSceneSystem 按 SpaceNo 查表并异步加载 ScenePrefabPath；新增空间只需配置对应行，不再修改编号分支。
 ApplicationRoot 负责初始化和关闭 DataRuntime；Inspector 中的 Data Root 默认为 `../../../Data/Excel`，相对 Application.dataPath 解析，
 也支持绝对路径。独立客户端需部署配置表并设置对应目录，当前不会自动把仓库 Excel 打入客户端资源包。
 Space 的表现资源以地图 Prefab 提供，不生成对应的 `.unity` 文件，也不使用 Unity SceneManager 管理空间切换。
-SpaceSceneGameSystem 只管理空间切换和静态场景子模块；每个非 Space 实体自动装配 ClientModelComponent，独立持有自己的模型资源和加载状态。
+SpaceSceneSystem 只管理空间切换和静态场景子模块；每个非 Space 实体自动装配 ClientModelComponent，独立持有自己的模型资源和加载状态。
 GameSystem 基类统一维护 GameSystemState（Created / Initializing / Running / Stopping / Stopped），派生系统通过 State 读取生命周期状态。
 GameInstance 仅更新 Running 系统，初始化和清理入口负责状态转换，派生系统不再保存额外的停止标记。
 GameSystem 下边界明确的常驻模块统一称为 GameSubsystem，使用 AddGameSubsystem / GetGameSubsystem<T> 挂载和查询，
 由所属系统驱动 Initialize / Update / UnInitialize，按注册顺序初始化和更新、逆序清理。
-业务系统位于 Demo.Client/GameSystems，每个系统一个目录；SpaceSceneGameSystem 下包含主文件、Loading 和 Streaming 子目录。
-SpaceLoadingSubSystem 和 SpaceStaticSceneStreamingSubSystem 均继承 GameSubsystem，由 SpaceSceneGameSystem 持有；前者管理切图流程、UI 和输入。
+业务系统位于 Demo.Client/GameSystems，每个系统一个目录；SpaceSceneSystem 下包含主文件、Loading 和 Streaming 子目录。
+SpaceLoadingSubSystem 和 SpaceStaticSceneStreamingSubSystem 均继承 GameSubsystem，由 SpaceSceneSystem 持有；前者管理切图流程、UI 和输入。
 后者整张加载 ScenePrefabPath 指定的 Prefab，实例化到 Space.Root/StaticScene 下；后续流式策略在此模块扩展。
 实体模型通过 ModelCmpt.LoadAsync(path) 异步加载，返回并通过 LoadHandle 公开 AssetLoadHandle；调用方使用 RegisterCompleted 订阅完成。
 组件只管理加载、实例替换和资源释放，不引用 ClientSpaceEntity，不提供空间相关的 Prepare / Load / IsReady / Show / Release 重载。
@@ -192,7 +214,7 @@ LoadHandle 表示最新请求，ModelHandle 表示当前模型所持有的资源
 ClientModelComponent 显式不参与属性树，不标记 EntityComponent；组件的本地状态不会写入同步协议。
 Avatar 的 ClientAvatarBasicInfoComponent 按 CharacterID 计算 PrefabPath；Npc 的纯客户端 ClientNpcBasicInfoComponent 当前提供 Merchant 的 PrefabPath。
 BasicInfo 只提供路径，不在生命周期中发起模型加载；Loading 等上层流程读取路径并直接调用 ModelCmpt.LoadAsync，不再定义模型加载接口。
-LoadingInstance 位于 Demo.Client/GameSystems/SpaceSceneGameSystem/Loading，代表一次完整的切换空间流程，保存旧新空间及其全部成员的引用快照。
+LoadingInstance 位于 Demo.Client/GameSystems/SpaceSceneSystem/Loading，代表一次完整的切换空间流程，保存旧新空间及其全部成员的引用快照。
 SpaceLoadingSubSystem 是常驻子系统，LoadingInstance 是其中的一次切图实例；LoadingInstance.Entities.cs 检查最新 LoadHandle 成功、模型可用且 ModelHandle 与其一致后判定就绪，不维护模型或句柄集合。
 模型对象和资源归组件持有；本人切图时先隐藏旧模型，直到新模型加载成功再替换，旧空间清理不提前释放本人的模型。
 RPC 先建立新逻辑并更新 CurrentSpaceEntity；旧空间和观察者的完整逻辑销毁由业务 DAG 执行，本人逻辑对象保留。

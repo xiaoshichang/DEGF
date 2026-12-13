@@ -34,14 +34,14 @@ namespace Assets.Scripts.Demo.Client.UI
         protected override void OnShow(object arg)
         {
             _visible = true;
-            if (AuthSystem.Instance != null)
+            if (AuthModule.Instance != null)
             {
-                AuthSystem.Instance.AvatarUpdated -= _OnAvatarUpdated;
-                AuthSystem.Instance.AvatarUpdated += _OnAvatarUpdated;
-                AuthSystem.Instance.LogoutUpdated -= _OnLogoutUpdated;
-                AuthSystem.Instance.LogoutUpdated += _OnLogoutUpdated;
+                AuthModule.Instance.AvatarUpdated -= _OnAvatarUpdated;
+                AuthModule.Instance.AvatarUpdated += _OnAvatarUpdated;
+                AuthModule.Instance.LogoutUpdated -= _OnLogoutUpdated;
+                AuthModule.Instance.LogoutUpdated += _OnLogoutUpdated;
             }
-            _RefreshPlayerIdentity(arg as AuthAccountInfo ?? AuthSystem.Instance?.CurrentAccountInfo);
+            _RefreshPlayerIdentity(arg as AuthAccountInfo ?? AuthModule.Instance?.CurrentAccountInfo);
             _OnLogoutUpdated(null);
         }
 
@@ -56,7 +56,7 @@ namespace Assets.Scripts.Demo.Client.UI
             rect.sizeDelta = new Vector2(180, 44);
             node.GetComponent<Image>().color = new Color(0.15f, 0.2f, 0.28f, 0.95f);
             _logoutButton = node.GetComponent<Button>();
-            _logoutButton.onClick.AddListener(() => AuthSystem.Instance?.Logout());
+            _logoutButton.onClick.AddListener(() => AuthModule.Instance?.Logout());
             _logoutCaption = _CreateLogoutText("Caption", node.transform, 20);
             _logoutCaption.alignment = TextAlignmentOptions.Center;
             var captionRect = _logoutCaption.rectTransform;
@@ -89,10 +89,10 @@ namespace Assets.Scripts.Demo.Client.UI
             {
                 return;
             }
-            bool loggingOut = AuthSystem.Instance?.State == AuthState.LoggingOut;
+            bool loggingOut = AuthModule.Instance?.State == AuthState.LoggingOut;
             _logoutCaption.text = loggingOut ? "Retry logout" : "Logout";
             _logoutStatus.text = result?.Reason ?? string.Empty;
-            _logoutButton.interactable = AuthSystem.Instance?.IsAuthenticated == true || loggingOut;
+            _logoutButton.interactable = AuthModule.Instance?.IsAuthenticated == true || loggingOut;
         }
 
         protected override void OnHide()
@@ -125,7 +125,7 @@ namespace Assets.Scripts.Demo.Client.UI
 
             // 身份信息在本阶段固定，显示面板或本人重新绑定时读取一次配置。
             var character = DataRuntime.GetTable<CharacterDataTable>().GetRow(DataTableKey.FromInt32(basicInfo.CharacterID));
-            _iconHandle = AssetManager.Instance.LoadAssetAsync<UnityEngine.Sprite>(character.IconPath);
+            _iconHandle = AssetModule.Instance.LoadAssetAsync<UnityEngine.Sprite>(character.IconPath);
             _iconHandle.RegisterCompleted(handle =>
             {
                 if (this == null || !_visible || !ReferenceEquals(_iconHandle, handle))
@@ -156,10 +156,10 @@ namespace Assets.Scripts.Demo.Client.UI
 
         private void _Unsubscribe()
         {
-            if (AuthSystem.Instance != null)
+            if (AuthModule.Instance != null)
             {
-                AuthSystem.Instance.AvatarUpdated -= _OnAvatarUpdated;
-                AuthSystem.Instance.LogoutUpdated -= _OnLogoutUpdated;
+                AuthModule.Instance.AvatarUpdated -= _OnAvatarUpdated;
+                AuthModule.Instance.LogoutUpdated -= _OnLogoutUpdated;
             }
         }
 

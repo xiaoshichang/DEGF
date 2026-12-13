@@ -291,7 +291,7 @@ Visibility deltas use the entity type name and serialized state directly. There 
 Game sends the creation response before accepting the session and choosing normal entry or current-world initialization, without a client-ready RPC.
 Gate sends LoginRsp when handling the creation response, then waits for world initialization before forwarding ordinary client RPCs.
 Old-session traffic is discarded by session identity; there is no automatic reconnect or login-stage RPC queue.
-AuthSystem constructs the Avatar and completes login callbacks while processing LoginRsp before dispatching later RPCs.
+AuthModule constructs the Avatar and completes login callbacks while processing LoginRsp before dispatching later RPCs.
 An RPC before Avatar creation is a protocol-order error. ClientPlayerAvatarEntity applies the complete world snapshot immediately.
 Both world notifications publish ClientSpaceTransition; the business Loading DAG loads scenes, models and camera presentation.
 AOI deltas continue updating the current logical Space while resources load; Owner state is restored before later patches arrive.

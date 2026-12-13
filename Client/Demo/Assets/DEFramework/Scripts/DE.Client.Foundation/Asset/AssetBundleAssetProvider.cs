@@ -25,7 +25,7 @@ namespace Assets.Scripts.DE.Client.Asset
             if (!File.Exists(bundlePath))
             {
                 _bundleLoadError = "AssetBundle file does not exist: " + bundlePath + ".";
-                DELogger.Error("AssetManager", _bundleLoadError);
+                DELogger.Error("AssetModule", _bundleLoadError);
                 return;
             }
 
@@ -33,7 +33,7 @@ namespace Assets.Scripts.DE.Client.Asset
             if (_assetBundle == null)
             {
                 _bundleLoadError = "AssetBundle load failed: " + bundlePath + ".";
-                DELogger.Error("AssetManager", _bundleLoadError);
+                DELogger.Error("AssetModule", _bundleLoadError);
                 return;
             }
 

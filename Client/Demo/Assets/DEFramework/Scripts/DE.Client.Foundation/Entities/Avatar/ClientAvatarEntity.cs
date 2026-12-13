@@ -14,6 +14,16 @@ namespace DE.Client.Entities
         {
         }
 
+        /// <summary>观察者逐帧追赶服务器姿态；本人由业务实体驱动本地移动，不执行观察者插值。</summary>
+        protected override void Update(float deltaTime)
+        {
+            base.Update(deltaTime);
+            if (IsInitialized && !(this is ClientPlayerAvatarEntity))
+            {
+                TransformCmpt.UpdateMovement(deltaTime);
+            }
+        }
+
         /// <summary>初始化 Avatar 字段，并构造组件及其默认属性；此阶段不处理组件依赖。</summary>
         protected override void PreInitialize()
         {
@@ -41,7 +51,7 @@ namespace DE.Client.Entities
         {
             uint methodId = RpcMethodId.Compute(methodName, args);
             byte[] argsPayload = RpcBinaryWriter.SerializeArguments(args);
-            return AuthSystem.Instance.SendAvatarServerRpc(methodId, argsPayload);
+            return AuthModule.Instance.SendAvatarServerRpc(methodId, argsPayload);
         }
     }
 }

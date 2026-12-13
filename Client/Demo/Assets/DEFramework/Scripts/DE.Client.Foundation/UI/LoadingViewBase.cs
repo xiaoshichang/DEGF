@@ -18,7 +18,7 @@ namespace Assets.Scripts.DE.Client.UI
             gameObject.SetActive(true);
         }
 
-        /// <summary>更新显示进度；达到 100% 后仍等待业务通过 UIManager 关闭。</summary>
+        /// <summary>更新显示进度；达到 100% 后仍等待业务通过 UIModule 关闭。</summary>
         public virtual void SetProgress(float progress)
         {
             Progress = float.IsNaN(progress) ? 0.0f : Mathf.Clamp01(progress);

@@ -50,6 +50,20 @@ namespace DE.Client.Entities
         public bool IsInitialized => LifecycleState == EntityLifecycleState.Initialized;
         internal bool IsPreInitializing { get; private set; }
 
+        /// <summary>由实体更新系统调度；仅完整初始化且尚未开始清理的实体参与本帧更新。</summary>
+        internal void UpdateEntity(float deltaTime)
+        {
+            if (IsInitialized)
+            {
+                Update(deltaTime);
+            }
+        }
+
+        /// <summary>实体自身的逐帧逻辑，由派生实体组织组件更新；重写时调用 base。</summary>
+        protected virtual void Update(float deltaTime)
+        {
+        }
+
         /// <summary>
         /// 唯一初始化入口：在指定容器下创建根节点，再执行 PreInitialize → 恢复身份和属性 → Initialize → PostInitialize。
         /// 只执行一次；阶段失败时中断初始化，调用方通过 UnInitializeEntity 清理部分初始化的资源。

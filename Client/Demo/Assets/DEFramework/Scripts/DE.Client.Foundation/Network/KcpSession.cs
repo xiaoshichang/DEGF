@@ -298,7 +298,7 @@ namespace Assets.Scripts.DE.Client.Network
 
                 didWork = true;
                 // Only this worker queues KCP sends. Queue all chunks of a frame before taking the next frame.
-                // Single-segment KCP messages avoid its fragment-count limit; AuthSystem restores application frames.
+                // Single-segment KCP messages avoid its fragment-count limit; AuthModule restores application frames.
                 for (int offset = 0; offset < payload.Length;)
                 {
                     int count = Math.Min((int)_Kcp.mss, payload.Length - offset);

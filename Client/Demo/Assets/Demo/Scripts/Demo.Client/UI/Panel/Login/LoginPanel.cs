@@ -39,7 +39,7 @@ namespace Assets.Scripts.Demo.Client.UI
         {
             _AccountInputField.text = "xiao";
             _PasswordInputField.text = "pass";
-            _StatusText.text = AuthSystem.Instance?.LastLogoutResult?.Reason ?? string.Empty;
+            _StatusText.text = AuthModule.Instance?.LastLogoutResult?.Reason ?? string.Empty;
             _RefreshLoginButton();
 
         }
@@ -50,26 +50,26 @@ namespace Assets.Scripts.Demo.Client.UI
 
         private void _OnLoginButtonClicked()
         {
-            if (AuthSystem.Instance == null)
+            if (AuthModule.Instance == null)
             {
-                DELogger.Error("LoginPanel", "Login failed because AuthSystem is not initialized.");
+                DELogger.Error("LoginPanel", "Login failed because AuthModule is not initialized.");
                 return;
             }
 
             var account = _AccountInputField == null ? string.Empty : _AccountInputField.text;
             var password = _PasswordInputField == null ? string.Empty : _PasswordInputField.text;
             _StatusText.text = string.Empty;
-            AuthSystem.Instance.Login(account, password, _OnLoginStateChanged, _OnLoginSucceeded, _OnLoginFailed);
+            AuthModule.Instance.Login(account, password, _OnLoginStateChanged, _OnLoginSucceeded, _OnLoginFailed);
         }
 
         private void _RefreshLoginButton()
         {
-            if (_LoginButton == null || AuthSystem.Instance == null)
+            if (_LoginButton == null || AuthModule.Instance == null)
             {
                 return;
             }
 
-            _LoginButton.interactable = !AuthSystem.Instance.IsBusy;
+            _LoginButton.interactable = !AuthModule.Instance.IsBusy;
         }
 
         private void _OnLoginStateChanged(AuthState state)
@@ -80,7 +80,7 @@ namespace Assets.Scripts.Demo.Client.UI
         private void _OnLoginSucceeded(AuthAccountInfo accountInfo)
         {
             _RefreshLoginButton();
-            UIManager.Instance.PushPanel<MainPanel>(accountInfo);
+            UIModule.Instance.PushPanel<MainPanel>(accountInfo);
         }
 
         private void _OnLoginFailed(string message)

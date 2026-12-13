@@ -4,39 +4,29 @@ using Assets.Scripts.DE.Client.Core;
 using Assets.Scripts.DE.Client.Framework;
 using Assets.Scripts.DE.Client.UI;
 using Assets.Scripts.Demo.Client.UI;
-using Demo.Client.GameSystems.SpaceScene;
-using Demo.Client.GameSystems.Camera;
-using Demo.Client.GameSystems.PlayerInput;
-using Assets.Scripts.Demo.Client.Entities;
-using UnityEngine;
+using Demo.Client.GameplaySystems.SpaceScene;
+using Demo.Client.GameplaySystems.Camera;
+using Demo.Client.GameplaySystems.Input;
 
 namespace Demo.Client.Application
 {
     public class DemoGameInstance : GameInstance
     {
-        public SpaceSceneGameSystem SpaceSceneSystem { get; private set; }
-        public CameraGameSystem CameraGameSystem { get; private set; }
-        public PlayerInputGameSystem PlayerInputGameSystem { get; private set; }
+        public SpaceSceneSystem SpaceSceneSystem { get; private set; }
+        public CameraSystem CameraSystem { get; private set; }
+        public InputSystem InputSystem { get; private set; }
+        public EntityUpdateSystem EntityUpdateSystem { get; private set; }
 
-        /// <summary>按输入、镜头、场景的顺序初始化业务系统，再打开登录界面。</summary>
+        /// <summary>按输入、镜头、场景、实体更新的顺序注册系统，再打开登录界面。</summary>
         public override void Init()
         {
             base.Init();
-            PlayerInputGameSystem = AddGameSystem(new PlayerInputGameSystem());
-            CameraGameSystem = AddGameSystem(new CameraGameSystem());
-            SpaceSceneSystem = AddGameSystem(new SpaceSceneGameSystem());
+            InputSystem = AddGameSystem(new InputSystem());
+            CameraSystem = AddGameSystem(new CameraSystem());
+            SpaceSceneSystem = AddGameSystem(new SpaceSceneSystem());
+            EntityUpdateSystem = AddGameSystem(new EntityUpdateSystem());
             DELogger.Info("DemoGameInstance initialized");
-            UIManager.Instance.PushPanel<LoginPanel>();
-        }
-    
-        /// <summary>系统更新先处理镜头输入和切图，再推进本人移动；镜头在 Application 的 LateUpdate 输出。</summary>
-        public override void Update()
-        {
-            base.Update();
-            if (!IsSessionEnding)
-            {
-                (PlayerAvatar as DemoClientPlayerAvatarEntity)?.MovementCmpt?.UpdateMovement(Time.deltaTime);
-            }
+            UIModule.Instance.PushPanel<LoginPanel>();
         }
     
         /// <summary>由框架先停止系统和切图，再清理全部实体，最后解除业务系统引用。</summary>
@@ -44,8 +34,9 @@ namespace Demo.Client.Application
         {
             base.UnInit();
             SpaceSceneSystem = null;
-            CameraGameSystem = null;
-            PlayerInputGameSystem = null;
+            CameraSystem = null;
+            InputSystem = null;
+            EntityUpdateSystem = null;
             DELogger.Info("DemoGameInstance uninitialized");
         }
     }

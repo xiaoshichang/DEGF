@@ -29,10 +29,10 @@ namespace Assets.Scripts.DE.Client.Editor.Asset
         [MenuItem(UseAssetDatabaseMenu)]
         public static void UseAssetDatabaseProvider()
         {
-            AssetManager.SetConfiguredProviderMode(AssetProviderMode.AssetDatabase);
-            if (AssetManager.Instance != null)
+            AssetModule.SetConfiguredProviderMode(AssetProviderMode.AssetDatabase);
+            if (AssetModule.Instance != null)
             {
-                AssetManager.Instance.SetProviderMode(AssetProviderMode.AssetDatabase);
+                AssetModule.Instance.SetProviderMode(AssetProviderMode.AssetDatabase);
             }
 
             _RefreshProviderMenuState();
@@ -41,10 +41,10 @@ namespace Assets.Scripts.DE.Client.Editor.Asset
         [MenuItem(UseAssetBundleMenu)]
         public static void UseAssetBundleProvider()
         {
-            AssetManager.SetConfiguredProviderMode(AssetProviderMode.AssetBundle);
-            if (AssetManager.Instance != null)
+            AssetModule.SetConfiguredProviderMode(AssetProviderMode.AssetBundle);
+            if (AssetModule.Instance != null)
             {
-                AssetManager.Instance.SetProviderMode(AssetProviderMode.AssetBundle);
+                AssetModule.Instance.SetProviderMode(AssetProviderMode.AssetBundle);
             }
 
             _RefreshProviderMenuState();
@@ -66,7 +66,7 @@ namespace Assets.Scripts.DE.Client.Editor.Asset
 
         private static void _RefreshProviderMenuState()
         {
-            var providerMode = AssetManager.GetConfiguredProviderMode();
+            var providerMode = AssetModule.GetConfiguredProviderMode();
             Menu.SetChecked(UseAssetDatabaseMenu, providerMode == AssetProviderMode.AssetDatabase);
             Menu.SetChecked(UseAssetBundleMenu, providerMode == AssetProviderMode.AssetBundle);
         }

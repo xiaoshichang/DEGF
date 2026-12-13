@@ -6,8 +6,8 @@ Demo.Client 引用 DE.Client.Foundation，通过 ApplicationRoot.RegisterGamepla
 
 1. SubsystemRegistration：ApplicationRoot 清空业务入口及实体类型注册，支持关闭 Domain Reload 后重复进入 Play Mode。
 2. BeforeSceneLoad：DemoBootstrap 注册 typeof(DemoGameInstance).Assembly 和 () => new DemoGameInstance()。此时只保存工厂，不创建或初始化实例。
-3. ApplicationRoot.Awake：确认注册完成，收集框架和业务程序集，初始化配置表运行时、资源、UI、网络；
-   扫描业务实体后初始化鉴权、GM 和 CameraSystem，最后创建 GameInstance 并执行 Init。
+3. ApplicationRoot.Awake：确认注册完成，收集框架和业务程序集，初始化配置表运行时、资源、UI、InputModule、网络；
+   扫描业务实体后初始化鉴权、GM 和 CameraModule，最后创建 GameInstance 并执行 Init。
 
 DemoBootstrap 不需要挂在 GameObject 上。场景保留 ApplicationRoot 组件，不再配置 AssemblyNameList。
 
@@ -25,7 +25,7 @@ Space 使用 DemoServerSpaceEntity / DemoClientSpaceEntity 对应；工厂将客
 
 ## Login 鉴权与 Gate 接入
 
-集群使用唯一 `Login` 进程和根节点 `login` 单例配置。客户端 AuthSystem.LoginUrl 默认为
+集群使用唯一 `Login` 进程和根节点 `login` 单例配置。客户端 AuthModule.LoginUrl 默认为
 `http://127.0.0.1:4100/api/auth`，不再访问各 Gate 的 HTTP 鉴权端口，也不在客户端选择 Gate。
 每次登录生成一个非空 GUID RequestID，HTTP version 1 JSON 使用 `version`、`requestID`、`account`、`password` 字段。
 Login 返回的 `requestID` 和规范化 `account` 必须与本次尝试一致；客户端拒绝旧尝试的异步回调。
@@ -40,7 +40,7 @@ Login 先检查账号／密码非空，启用数据库时再查询账号存在�
 Gate 为预留分配 SessionId、KCP conv 和随机 32 字节 admissionToken；Login 在预留成功后返回
 `gateServerId`、`clientHost`、`clientPort`、十进制字符串 `sessionId`、`conv`、64 个十六进制字符组成的 `admissionToken` 和 `expiresAtUtc`。
 公开地址来自 Gate 的 `clientNetwork.publicEndpoint`，旧 `authNetwork` 配置已移除。
-AuthSystem 使用返回的端点和会话连接 KCP，并在 v2 握手请求中发送令牌。
+AuthModule 使用返回的端点和会话连接 KCP，并在 v2 握手请求中发送令牌。
 握手请求严格为 44 字节，响应仍为 12 字节；随后 v2 LoginReq 只有版本和保留字段共 4 字节，不携带账号。
 Gate 仅使用预留记录中的账号进入既有 Avatar 登录流程，LoginRsp 格式、Avatar 创建、同账号接管及迁移逻辑保持现有契约。
 
@@ -89,7 +89,7 @@ Entity 的同步属性表示服务器映射的逻辑状态，并提供用于组�
 组件不标记 EntityComponent，ParticipatesInPropertyTree 显式为 false，不加入属性树协议；同步组件仍必须通过原有声明和挂载校验。
 切图实例、静态场景流式策略及 Loading UI 由 GameSystem 下的子系统管理。
 
-GameInstance 持有 PlayerAvatar 和 CurrentSpaceEntity。AuthSystem 创建本人并交给 GameInstance 管理，账号信息仅按 AvatarId 读取该引用。
+GameInstance 持有 PlayerAvatar 和 CurrentSpaceEntity。AuthModule 创建本人并交给 GameInstance 管理，账号信息仅按 AvatarId 读取该引用。
 CurrentSpaceEntity 始终表示最新逻辑空间：入场 RPC 创建空间后立即更新，加载期间也不会变为 null 或退回旧空间。
 本人 SpaceCmpt.Space 随入场建立关系；退出或重新登录时先撤销本人及当前空间引用，再清理本人和所持逻辑空间。
 
@@ -133,15 +133,17 @@ GameSystem 公开可重写的 Initialize()、Update()、UnInitialize() 生命周
 GameSystem.State 统一使用 GameSystemState：Created → Initializing → Running → Stopping → Stopped。
 框架入口在调用派生初始化和清理钩子前切换状态，全部钩子正常返回后才进入 Running 或 Stopped；初始化中被清理不得重新进入 Running。
 只有 Running 系统参与更新；子系统仅能在 Initializing 或 Running 状态注册，重复清理无效，清理异常保留 Stopping 并外抛。
-SpaceSceneGameSystem 不再维护独立的停止标记。
+SpaceSceneSystem 不再维护独立的停止标记。
 系统按注册顺序 Initialize 和 Update，按逆序 UnInitialize；系统持有空间级资源，实体模型由各自 ClientModelComponent 持有。
 ApplicationRoot 先处理网络输入，再执行 GameInstance.Update 推进系统，最后处理网络输出。
 退出 Play 或应用时，ApplicationRoot.OnApplicationQuit 在 Unity 销毁资源根节点前统一清理；OnDestroy 使用同一入口兜底。
-清理入口在开始时标记退出，重复或重入无效，保持先实体和玩法、再摄像机及其他服务、最后数据和日志的顺序。
-CameraSystem 属于 Application 级模块，封装 Cinemachine Brain、通用镜头创建、切换、跟随、旋转缩放和瞬移重置。
-ApplicationRoot.LateUpdate 统一驱动镜头输出；基础模块不依赖实体或游戏规则，具体镜头策略交给玩法 CameraGameSystem。
-GameInstance 退出时先清理逻辑实体，再逆序释放系统；此时 UIManager、AssetManager 等基础服务仍有效。
-Brain 完全由 CameraSystem 创建、管理和销毁，输出相机不预挂 Brain；玩法释放后 ApplicationRoot 清理镜头并销毁 Brain。
+Application 不维护关闭或待返回登录标记，由业务保证调用流程；资源清理保持先实体和玩法、再摄像机及其他服务、最后数据和日志的顺序。
+GameInstance 不维护退出、清理中或清理失败等保护状态，也不发布会话结束通知；logout 和清理调用顺序暂由业务保证。
+UnInit 依次解除实体工厂容器、逆序清理系统、清理本人及空间、撤销事件并销毁根节点；异常直接外抛。
+CameraModule 属于 Application 级模块，封装 Cinemachine Brain、通用镜头创建、切换、跟随、旋转缩放和瞬移重置。
+ApplicationRoot.LateUpdate 统一驱动镜头输出；基础模块不依赖实体或游戏规则，具体镜头策略交给玩法 CameraSystem。
+GameInstance 退出时先清理逻辑实体，再逆序释放系统；此时 UIModule、AssetModule 等基础服务仍有效。
+Brain 完全由 CameraModule 创建、管理和销毁，输出相机不预挂 Brain；玩法释放后 ApplicationRoot 清理镜头并销毁 Brain。
 
 GameSystem 下职责边界明确的常驻模块统称 GameSubsystem，统一继承框架基类。
 子系统通过 AddGameSubsystem 挂载到唯一所属系统，通过 GetGameSubsystem<T> 在该系统内按具体类型取得。
@@ -149,16 +151,16 @@ GameSubsystem 提供 Initialize()、Update()、UnInitialize()，并保存 GameSy
 挂载时初始化，GameSystem.Update 按注册顺序更新，GameSystem.UnInitialize 逆序清理；派生系统按依赖顺序调用 base。
 GameSubsystem 依附所属 GameSystem，不在 GameInstance 中独立注册。
 
-业务系统目录统一为 Demo.Client/GameSystems，每个系统有一个独立目录：
+业务系统目录统一为 Demo.Client/GameplaySystems，每个系统有一个独立目录；通用 EntityUpdateSystem 位于 Foundation/Gameplay/Systems：
 
 ```text
-GameSystems/
-├─ PlayerInputGameSystem/
-│  └─ PlayerInputGameSystem.cs
-├─ CameraGameSystem/
-│  └─ CameraGameSystem.cs
-└─ SpaceSceneGameSystem/
-   ├─ SpaceSceneGameSystem.cs
+GameplaySystems/
+├─ Input/
+│  └─ InputSystem.cs
+├─ Camera/
+│  └─ CameraSystem.cs
+└─ Scene/
+   ├─ SpaceSceneSystem.cs
    ├─ Streaming/
    │  └─ SpaceStaticSceneStreamingSubSystem.cs
    └─ Loading/
@@ -169,11 +171,11 @@ GameSystems/
       └─ LoadingNode.cs
 ```
 
-SpaceSceneGameSystem 通过 AddGameSubsystem 先注册 SpaceStaticSceneStreamingSubSystem，再注册依赖它的 SpaceLoadingSubSystem。
+SpaceSceneSystem 通过 AddGameSubsystem 先注册 SpaceStaticSceneStreamingSubSystem，再注册依赖它的 SpaceLoadingSubSystem。
 两者均为 GameSubsystem，分别通过 StaticSceneStreamingSubSystem 和 LoadingSubSystem 属性访问；清理时先停止 Loading，再释放 Streaming。
 SpaceStaticSceneStreamingSubSystem 仅管理静态场景的流式加载策略；当前 Prepare 请求整张 Prefab，Load 等待资源并实例化，Show 激活，Release 释放。
 后续分块、距离或优先级策略在子模块内部扩展，不将成员模型、Loading UI 或输入许可纳入静态场景模块。
-SpaceSceneGameSystem 只保留空间级子系统和静态场景操作，不维护成员模型集合。
+SpaceSceneSystem 只保留空间级子系统和静态场景操作，不维护成员模型集合。
 ClientModelComponent 只提供 LoadAsync(path)、LoadHandle、ModelHandle、Root、IsLoaded 和无参数 Release，不引用空间或坐标组件，不维护 ModelLoad 及双请求状态对象。
 IsLoaded 表示当前有已实例化并挂接到实体 Root 的可用模型；发起新请求时保留旧模型及其可用状态，释放模型后为 false。
 LoadHandle 是最新请求句柄，ModelHandle 是当前模型句柄；Loading 检查最新请求成功、IsLoaded 为 true 且两个句柄引用一致后，才认为最新模型就绪。
@@ -186,17 +188,18 @@ LoadingInstance.Entities.cs 检查 ModelCmpt.LoadHandle 成功并与当前 Model
 坐标同步由 ClientAvatarTransformComponent 在初始化、本地 setter 和完整属性包应用后更新实体 Root；不依赖模型加载，也不由场景系统逐帧扫描。
 模型组件 PreUnInitialize 使回调失效并释放模型及句柄；纯客户端组件不增加实体生命周期阶段。
 
-DemoGameInstance 依次注册 PlayerInputGameSystem、CameraGameSystem、SpaceSceneGameSystem；镜头系统先订阅 SpaceEntered，在旧模型清理前解除镜头目标。
+DemoGameInstance 依次注册 InputSystem、CameraSystem、SpaceSceneSystem、EntityUpdateSystem；镜头系统先订阅 SpaceEntered，在旧模型清理前解除镜头目标。
 空间系统的 SpaceLoadingSubSystem 订阅 SpaceEntered，立即中断旧资源加载，保存最新 pending 并持续限制输入，
 在子系统 Update 中为最新完整逻辑入场创建业务 LoadingInstance，推进 DAG 并更新 UI 进度。被跳过的空间交给最新实例统一清理。
 切图子系统管理 Loading UI、输入 source、ActiveLoading 和 LoadedSpaceEntity；系统不回写 CurrentSpaceEntity。
 LoadedSpaceEntity 仅记录本系统已呈现的空间，不可作为游戏逻辑的当前空间来源。
 
-LoadingInstance 位于 Demo.Client/GameSystems/SpaceSceneGameSystem/Loading，代表一次完整切图，直接保存旧新空间、旧新成员和全部待清理旧空间。
+LoadingInstance 位于 Demo.Client/GameplaySystems/Scene/Loading，代表一次完整切图，直接保存旧新空间、旧新成员和全部待清理旧空间。
 SpaceLoadingSubSystem 是跨多次切图持有的 GameSubsystem；LoadingInstance 是它持有的单次流程对象，LoadingGraph 和 LoadingNode 是该流程的组成部分。
 状态为 Created、Running、Completed、Interrupted；其 LoadingGraph 及 LoadingNode 也只属于业务层。
-成员表现加载和连续切图检查后，PrepareSpaceCamera 节点调用 CameraGameSystem 绑定本人实体 Root，清除旧混合与阻尼。
-该节点等待 CameraSystem 在 LateUpdate 实际更新输出，再允许关闭 Loading 和恢复输入；中断仅释放当前流程自己绑定的镜头。
+成员表现加载和连续切图检查后，PrepareSpaceCamera 节点调用 CameraSystem 绑定本人实体 Root，清除旧混合与阻尼。
+该节点开始时调用一次 PrepareSpaceCamera，随后轮询 IsPlayerCameraReady，等待 LateUpdate 实际更新输出后再关闭 Loading 和恢复输入。
+CameraSystem 不保存切图流程引用；输入消费由 InputSystem.CanReadInput 控制，镜头准备、释放及中断的调用顺序由 Loading DAG 保证。
 节点通过 DependsOn 声明依赖，启动前用 Kahn 算法生成拓扑顺序，拒绝环、跨图依赖和重复节点名。
 每个节点的开始动作只执行一次；异步节点在完成条件满足后推进后继，同一时刻可以有多个成员资源请求等待完成。
 
@@ -273,27 +276,28 @@ Demo Avatar 的 ClientAvatarBasicInfoComponent 按 CharacterID 查询并提供 C
 Demo Npc 装配不参与属性树的 ClientNpcBasicInfoComponent，当前提供 Merchant 配置的路径；两者只提供 PrefabPath，由 Loading 发起模型加载。
 
 Demo 本人类型装配与普通 Avatar 相同的 BasicInfo 逻辑组件，并继承基础实体自动装配的模型组件。
-本人另外装配纯客户端 ClientPlayerAvatarMovementComponent，通过 PlayerInputGameSystem → UIManager → 引擎 Input 获取输入。
-CameraGameSystem.Update 先通过 PlayerInputGameSystem 读取鼠标和滚轮，处理镜头控制角、缩放及鼠标捕获。
-DemoGameInstance 在全部系统更新后推进本人 Movement：读取已更新的镜头控制 Yaw，定义 WASD 的水平前后左右，只处理位移和角色朝向。
-MouseSensitivity / ZoomSensitivity 归 CameraGameSystem 持有；镜头系统在输入禁用、本人或镜头未就绪、切图及清理时释放鼠标捕获。
+本人另外装配纯客户端 ClientPlayerAvatarMovementComponent，消费 InputSystem 暴露的 Move 等动作；应用输入许可和鼠标捕获由 InputModule 统一管理。
+CameraSystem.Update 先通过 InputSystem 读取鼠标和滚轮，处理镜头控制角、缩放及鼠标捕获。
+EntityUpdateSystem 在输入、镜头和场景系统之后驱动 ClientEntity.Update：本人实体再推进 Movement，观察者实体推进 Transform 插值。本人移动读取已更新的镜头控制 Yaw，定义 WASD 的水平前后左右，只处理位移和角色朝向。
+MouseSensitivity / StickLookSpeed / ZoomSensitivity 归 CameraSystem 持有；镜头系统在输入禁用、切图及清理时释放鼠标捕获。
 角色始终朝向实际移动方向，停止时保留最后朝向；不读取上一帧输出相机方向，避免阻尼输出反向参与本帧移动形成延迟反馈。
-镜头俯仰不影响水平移动，斜向不加速；保持高度、不处理碰撞、不发送移动 RPC。
-按住鼠标右键通过相对位移调用 CameraGameSystem.RotatePlayerCamera，左右调整轨道 Yaw，上下调整 Pitch；俯仰限制为 -20°～80°。
-滚轮通过 PlayerInputGameSystem / UIManager 查询，向前拉近、向后拉远，无需按住右键；ZoomPlayerCamera 将距离限制在 2～15，初始距离为 10。
+镜头俯仰不影响水平移动，斜向不加速，摇杆保留模拟幅度；保持高度、不处理碰撞，沿用 AvatarMovement 协议上报姿态。
+按住鼠标右键通过相对位移调用 CameraSystem.RotatePlayerCamera，左右调整轨道 Yaw，上下调整 Pitch；俯仰限制为 -20°～80°。
+滚轮通过 InputSystem 的 Scroll 动作查询，向前拉近、向后拉远，无需按住右键；ZoomPlayerCamera 将距离限制在 2～15，初始距离为 10。
 鼠标与滚轮输入均不乘 deltaTime；本帧镜头输入先于移动计算，俯仰和缩放不影响水平移动方向、速度和高度。
+右摇杆通过 StickLook 动作控制视角，按每秒角速度乘 deltaTime，不要求按住鼠标右键。
 CameraRig 使用 CinemachineOrbitalFollow 的球形轨道，直接设置水平／垂直轴和半径，关闭自动回中，不接入 Cinemachine 的设备输入控制器。
 主动绕转由轨道组件提供 RotationDampingBypass 补偿，目标移动仍保留阻尼；不通过逐帧改写 CinemachineFollow.FollowOffset 模拟轨道。
 本人镜头另外将 RotationDamping 设为 0，观察目标即时回到构图位置；只保留位置跟随阻尼，避免观察层再次产生屏幕滞后。
 镜头使用世界偏移，不跟随角色朝向旋转，避免侧移或后退时角色转身改变下一帧的移动基准；每次入场以恢复后的角色朝向初始化镜头 Yaw。
 使用相对鼠标位移避免屏幕指针与旋转镜头相互驱动；鼠标静止时不继续旋转镜头。
-右键旋转镜头期间由 UIManager 锁定并隐藏指针，松开右键、按 Escape、禁用输入、失焦、切图及退出时恢复指针；恢复后需重新按下右键。
+右键旋转镜头期间由 InputModule 锁定并隐藏指针，松开右键、按 Escape、禁用输入、失焦、切图及退出时恢复指针；恢复后需重新按下右键。
 MovementCmpt 不参与属性树，不修改服务器映射的 Position / Rotation；保留独立的本地姿态，在 SpaceEntered 通知中从恢复后的 Root 重新开始。
-Movement 不检查入场序号或场景加载状态，移动由 PlayerInputGameSystem 的输入许可控制。
-输入许可关闭或窗口失焦时停止控制；切图完成且模型就绪后才恢复移动。按键回调可通过 RegisterKeyCallback 注册并用返回的 IDisposable 注销。
+Movement 不检查入场序号或场景加载状态，移动由 InputSystem 的输入许可控制。
+输入许可关闭或窗口失焦时停止控制；切图完成且模型就绪后才恢复移动。Demo 层只提供动作查询，不再暴露 GetKey、GetKeyDown 或按物理按键注册回调。
 Avatar BasicInfo 的同步属性仅包含广播的 Name、CharacterID，暂按初始化后固定处理；新角色默认 Warrior，名字缺省时使用 Player- 加 Guid 前六位。
 MainPanel 显示或更换本人对象时读取名字，并按 CharacterData.IconPath 异步加载左上角头像；普通属性同步和 RPC 不重新加载头像。
-SpaceSceneGameSystem 按 SpaceNo 读取 SpaceData.ScenePrefabPath，异步加载指定的地图 Prefab，并使用 DemoLoadingView。
+SpaceSceneSystem 按 SpaceNo 读取 SpaceData.ScenePrefabPath，异步加载指定的地图 Prefab，并使用 DemoLoadingView。
 当前 1001 MainCity 使用 Scene1001_01/Scene1001_01.prefab，1002 Arena 使用 Scene1002_01/Scene1002_01.prefab；不再存在 SpaceNo 1 / 2 的硬编码映射。
 系统显式控制自己的输入 source，并在连续切图期间复用 Loading 视图。
 仅当前有效实例完成后关闭视图并解除输入限制，过期实例不能恢复输入或覆盖新目标的表现状态。

@@ -100,8 +100,8 @@ namespace DE.Client.Entities
 
         private bool IsCurrentPlayer()
         {
-            return IsInitialized && !_resettingSpace && GameInstance.Instance?.IsSessionEnding == false
-                && ReferenceEquals(GameInstance.Instance.PlayerAvatar, this);
+            return IsInitialized && !_resettingSpace
+                && ReferenceEquals(GameInstance.Instance?.PlayerAvatar, this);
         }
 
         [ClientRpc]

@@ -27,7 +27,7 @@ namespace DE.Client.Entities
                 DELogger.Error(nameof(ClientModelComponent), $"Cannot load model '{prefabPath}': entity is not initialized or has no Root.");
                 return null;
             }
-            var handle = AssetManager.Instance.LoadAssetAsync<GameObject>(prefabPath);
+            var handle = AssetModule.Instance.LoadAssetAsync<GameObject>(prefabPath);
             var previous = LoadHandle;
             LoadHandle = handle;
             if (!ReferenceEquals(previous, _modelAsset))

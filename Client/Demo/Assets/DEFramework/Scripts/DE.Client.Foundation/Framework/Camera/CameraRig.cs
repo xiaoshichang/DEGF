@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Assets.Scripts.DE.Client.Framework
 {
-    /// <summary>由 CameraSystem 持有的镜头；封装跟随、观察、轨道旋转、缩放和固定机位。</summary>
+    /// <summary>由 CameraModule 持有的镜头；封装跟随、观察、轨道旋转、缩放和固定机位。</summary>
     public sealed class CameraRig
     {
         private readonly CinemachineOrbitalFollow _follow;
@@ -21,7 +21,7 @@ namespace Assets.Scripts.DE.Client.Framework
             ApplySettings(settings);
         }
 
-        /// <summary>供特殊玩法添加 Cinemachine 扩展；镜头创建、激活和销毁仍由 CameraSystem 管理。</summary>
+        /// <summary>供特殊玩法添加 Cinemachine 扩展；镜头创建、激活和销毁仍由 CameraModule 管理。</summary>
         public CinemachineCamera VirtualCamera { get; }
         public CameraSettings Settings { get; private set; }
         public Transform FollowTarget => VirtualCamera != null ? VirtualCamera.Follow : null;
@@ -105,7 +105,7 @@ namespace Assets.Scripts.DE.Client.Framework
             VirtualCamera.ForceCameraPosition(position, rotation);
         }
 
-        /// <summary>同空间瞬移时保留镜头相对位置；跨空间重置通过 CameraSystem.SnapToTarget。</summary>
+        /// <summary>同空间瞬移时保留镜头相对位置；跨空间重置通过 CameraModule.SnapToTarget。</summary>
         public void NotifyTargetWarped(Transform target, Vector3 positionDelta)
         {
             EnsureAlive();

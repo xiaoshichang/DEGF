@@ -1,19 +1,19 @@
 using Assets.Scripts.DE.Client.Framework;
 using DE.Client.Entities;
-using Demo.Client.GameSystems.Camera;
-using Demo.Client.GameSystems.PlayerInput;
+using Demo.Client.GameplaySystems.Camera;
+using Demo.Client.GameplaySystems.Input;
 using UnityEngine;
 using DE.Share.Network;
 
 namespace Assets.Scripts.Demo.Client.Entities
 {
-    /// <summary>本人本地移动：相对镜头的 WASD，角色面向移动方向；不处理镜头输入或写入服务器同步属性。</summary>
+    /// <summary>本人本地移动：相对镜头的键盘／摇杆输入，角色面向移动方向；保留摇杆幅度。</summary>
     public sealed class ClientPlayerAvatarMovementComponent : ClientEntityComponent
     {
         private ClientPlayerAvatarEntity _player;
         private GameInstance _gameInstance;
-        private PlayerInputGameSystem _input;
-        private CameraGameSystem _camera;
+        private InputSystem _input;
+        private CameraSystem _camera;
         private Vector3 _position;
         private Quaternion _rotation;
         private Quaternion _targetRotation;
@@ -37,8 +37,8 @@ namespace Assets.Scripts.Demo.Client.Entities
             base.Initialize();
             _player = (ClientPlayerAvatarEntity)OwnerEntity;
             _gameInstance = GameInstance.Instance;
-            _input = _gameInstance.GetGameSystem<PlayerInputGameSystem>();
-            _camera = _gameInstance.GetGameSystem<CameraGameSystem>();
+            _input = _gameInstance.GetGameSystem<InputSystem>();
+            _camera = _gameInstance.GetGameSystem<CameraSystem>();
             _gameInstance.SpaceEntered += _OnSpaceEntered;
             _player.TransformCmpt.TransformChanged += _ResetPose;
             _ResetPose();
@@ -58,7 +58,7 @@ namespace Assets.Scripts.Demo.Client.Entities
             _reportElapsed = 0;
         }
 
-        /// <summary>由 DemoGameInstance 在系统更新后推进，输入许可决定是否执行移动。</summary>
+        /// <summary>由本人实体 Update 推进，输入许可决定是否执行移动。</summary>
         public void UpdateMovement(float deltaTime)
         {
             var root = _player.Root.transform;
@@ -81,7 +81,7 @@ namespace Assets.Scripts.Demo.Client.Entities
             var state = new AvatarMovementState(_player.SpaceCmpt.Space.Guid, System.Guid.Empty,
                 new global::DE.Share.Foundation.Mathematics.Vector3(_position.x, _position.y, _position.z),
                 new global::DE.Share.Foundation.Mathematics.Quaternion(_rotation.x, _rotation.y, _rotation.z, _rotation.w));
-            if (AuthSystem.Instance?.SendAvatarMovement(state) == true)
+            if (AuthModule.Instance?.SendAvatarMovement(state) == true)
             {
                 _reportElapsed = 0;
             }
@@ -97,9 +97,8 @@ namespace Assets.Scripts.Demo.Client.Entities
             }
             var forward = Quaternion.Euler(0, camera.Settings.Yaw, 0) * Vector3.forward;
             var right = Vector3.Cross(Vector3.up, forward);
-            float x = (_input.GetKey(KeyCode.D) ? 1 : 0) - (_input.GetKey(KeyCode.A) ? 1 : 0);
-            float z = (_input.GetKey(KeyCode.W) ? 1 : 0) - (_input.GetKey(KeyCode.S) ? 1 : 0);
-            var direction = right * x + forward * z;
+            var move = _input.Move;
+            var direction = right * move.x + forward * move.y;
             var transformCmpt = _player.TransformCmpt;
             var displacement = parent.InverseTransformDirection(Vector3.ClampMagnitude(direction, 1)) * (transformCmpt.MoveSpeed * deltaTime);
             _position += displacement;

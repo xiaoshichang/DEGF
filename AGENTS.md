@@ -154,7 +154,7 @@ Gate 从预留记录取得账号；令牌只能用于对应会话的首次握手
   ServerRpcPayload v4 携带 ClientSessionId / DeliveryKind，普通客户端输入输出、Ghost 转发和迁移队列均隔离旧会话；普通 Server→Avatar RPC 保持原行为。
   Gate 普通断线保留当前 Game 路由，真实 Avatar 销毁才清除，迁移源 Ghost 删除不清路由；当前不实现自动重连、离线过期或 Gate 重启恢复。
 - 不等待客户端就绪 RPC；客户端仅在加载器设置前保留待加载场景和 AOI 变化，不缓存 Avatar 创建前的 RPC。
-- 客户端主动 logout 由 AuthSystem 发起、Gate 持有同账号登录屏障、最终 Game 执行；普通断线仍保留 Avatar。
+- 客户端主动 logout 由 AuthModule 发起、Gate 持有同账号登录屏障、最终 Game 执行；普通断线仍保留 Avatar。
   等待现有迁移完成后，角色停止活动并生成 Persistent 快照；启用 DB 时收到 MongoDB 写确认后才离场、销毁并回复成功。
   保存失败保留冻结角色和快照，按同一 LogoutId 串行重试；客户端断线不取消已受理的退出，Login 固定路由不释放。
   Persistent 为服务端专用存档 Profile，严格选择 Persistent 标记，包含 SnapshotOnly 姿态，不包含会话和迁移运行时状态。
@@ -192,6 +192,10 @@ Unity 工程包含框架、Demo 业务和双端共享源码。框架源码根目
 - Demo 源码位于 `Client/Demo/Assets/Demo/Scripts`，包含 `Demo.Client` 和 `Demo.Share.Data`。
 - Foundation 不依赖 Features 或 Demo；Features 可依赖 Foundation；框架层不引用 Demo 业务或 Demo 数据类型。
 - Demo 通过 `ApplicationRoot.RegisterGameplay` 注册业务程序集和 `GameInstance` 工厂，框架不直接创建 Demo 类型。
+- 客户端 Application 层常驻子模块统一使用 Module 命名，如 UIModule、AssetModule、NetworkModule、CameraModule、GMModule、AuthModule、InputModule；
+  System 表示 GameInstance 下的玩法子模块。Foundation 的 GameInstance、GameplaySystem、GameSubsystem 及通用玩法系统位于 `Gameplay` 目录。
+- Application 不维护关闭或待返回登录流程标记，由业务保证流程正确性；返回登录通知由 AuthModule 在网络回调退栈后的 Tick 发出。
+- GameInstance 不维护退出、清理中或清理失败等保护状态，也不发布会话结束通知；logout 与清理的调用顺序暂由业务保证。
 - 程序集边界和引用由 `.asmdef` 管理。两个共享数据程序集关闭自动引用，使用方应显式添加引用。
 - `Assets/csc.rsp` 定义 `DE_CLIENT`；服务端通过 `Server/Framework/Directory.Build.props` 统一定义 `DE_SERVER`。
 - `Demo.sln` 和客户端 `.csproj` 由 Unity 生成，不纳入版本控制；调整程序集后先在 Unity 刷新资源并重新生成项目文件。

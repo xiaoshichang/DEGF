@@ -4,16 +4,16 @@ using UnityEngine.EventSystems;
 
 namespace Assets.Scripts.DE.Client.UI
 {
-    /// <summary>由 UIManager 安装的设备输入入口，统一约束鼠标、触屏和键盘／手柄导航。</summary>
+    /// <summary>由 UIModule 安装的设备输入入口，统一约束鼠标、触屏和键盘／手柄导航。</summary>
     public sealed class PlayerInputModule : StandaloneInputModule
     {
-        private UIManager _UIManager;
+        private UIModule _UIModule;
         private bool _IsProcessing;
         private bool _ResetPending;
         private bool _IsResetting;
         private bool _WaitForTouchRelease;
 
-        private bool CanProcessInput => _UIManager != null && eventSystem != null && _UIManager.CanPlayerInput && !_ResetPending;
+        private bool CanProcessInput => _UIModule != null && eventSystem != null && _UIModule.CanPlayerInput && !_ResetPending;
 
         private bool HasInputFocus
         {
@@ -27,16 +27,16 @@ namespace Assets.Scripts.DE.Client.UI
             }
         }
 
-        internal void Bind(UIManager manager)
+        internal void Bind(UIModule manager)
         {
-            _UIManager = manager;
+            _UIModule = manager;
         }
 
         protected override void Start()
         {
             base.Start();
             // 场景内模块已完成 OnEnable，此时再停用旧模块，避免访问尚未初始化的 EventSystem 缓存。
-            _UIManager?.TakeOverPlayerInput(this, eventSystem);
+            _UIModule?.TakeOverPlayerInput(this, eventSystem);
         }
 
         public override bool ShouldActivateModule()

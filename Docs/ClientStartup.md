@@ -302,6 +302,11 @@ Movement 不检查入场序号或场景加载状态，移动由 InputSystem 的�
 输入许可关闭或窗口失焦时停止控制；切图完成且模型就绪后才恢复移动。Demo 层只提供动作查询，不再暴露 GetKey、GetKeyDown 或按物理按键注册回调。
 Avatar BasicInfo 的同步属性仅包含广播的 Name、CharacterID，暂按初始化后固定处理；新角色默认 Warrior，名字缺省时使用 Player- 加 Guid 前六位。
 MainPanel 显示或更换本人对象时读取名字，并按 CharacterData.IconPath 异步加载左上角头像；普通属性同步和 RPC 不重新加载头像。
+MainPanel 在 Logout 左侧提供 Map 按钮，按 SpaceNo 排序列出 SpaceData 中全部编号和名称，标记并禁用当前空间。
+客户端传送统一调用 SpaceLoadingSubSystem.Teleport(spaceNo)，只有当前空间表现就绪且允许操作时才能发起，禁止重复请求和传送到当前 SpaceNo。
+入口发送 RequestTeleport RPC 后立即锁定玩家输入；服务端通过既有空间分配和 Teleport 流程处理请求。
+等待期间不启动 Loading；服务器入场 RPC 完成逻辑切图后由 SpaceEntered 驱动既有 DAG，沿用同一个输入锁，表现就绪后交还控制权。
+NotifySpaceEnterFailed 通过本人 SpaceEnterFailed 通知等待入口解除锁并由 MainPanel 显示原因；退出清理也解除等待订阅与输入锁。
 SpaceSceneSystem 按 SpaceNo 读取 SpaceData.ScenePrefabPath，异步加载指定的地图 Prefab，并使用 DemoLoadingView。
 当前 1001 MainCity 使用 Scene1001_01/Scene1001_01.prefab，1002 Arena 使用 Scene1002_01/Scene1002_01.prefab；不再存在 SpaceNo 1 / 2 的硬编码映射。
 系统显式控制自己的输入 source，并在连续切图期间复用 Loading 视图。

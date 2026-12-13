@@ -8,6 +8,8 @@ namespace DE.Client.Entities
 {
     public partial class ClientPlayerAvatarEntity
     {
+        public event Action<string> SpaceEnterFailed;
+
         [ClientRpc]
         public void InitializeClientWorld(
             ulong clientSessionId, string spaceType, byte[] spaceData, byte[] ownerData, string[] entityTypes, byte[][] entityData)
@@ -137,8 +139,13 @@ namespace DE.Client.Entities
         [ClientRpc]
         public void NotifySpaceEnterFailed(string error)
         {
+            if (!IsCurrentPlayer())
+            {
+                return;
+            }
             // 服务器拒绝新请求不改变已确认的逻辑空间，不定义本地加载失败流程。
             DELogger.Error(error);
+            SpaceEnterFailed?.Invoke(error);
         }
     }
 }

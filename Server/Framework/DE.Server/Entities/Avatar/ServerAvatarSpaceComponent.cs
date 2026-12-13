@@ -114,6 +114,18 @@ namespace DE.Server.Entities
         private ulong _spaceRequestTimer;
         private int _spaceRequestAttempts;
 
+        /// <summary>客户端统一传送请求；复用空间分配、预校验和本地／跨 Game 传送流程。</summary>
+        [ServerRpc]
+        public void RequestTeleport(int spaceNo)
+        {
+            if (spaceNo <= 0 || spaceNo == SpaceNo
+                || !DataRuntime.GetTable<SpaceDataTable>().GetRows().Any(row => row.Id.AsInt32() == spaceNo)
+                || !RequestEnterSpaceByNo(spaceNo))
+            {
+                NotifySpaceEnterFailed("Teleport request was rejected");
+            }
+        }
+
         public bool RequestEnterSpaceByNo(int spaceNo)
         {
             return spaceNo > 0 && BeginSpaceRequest(spaceNo, Guid.Empty);

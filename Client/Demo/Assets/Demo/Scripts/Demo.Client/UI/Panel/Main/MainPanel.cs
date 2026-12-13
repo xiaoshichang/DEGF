@@ -6,6 +6,9 @@ using Assets.Scripts.Demo.Client.Entities;
 using DE.Client.Entities;
 using DE.Share.DataFramework;
 using Demo.Share.Data;
+using DE.Share.Data;
+using System.Linq;
+using Demo.Client.GameplaySystems.SpaceScene;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -23,17 +26,25 @@ namespace Assets.Scripts.Demo.Client.UI
         private Button _logoutButton;
         private TMP_Text _logoutCaption;
         private TMP_Text _logoutStatus;
+        private Button _mapButton;
+        private GameObject _mapList;
+        private RectTransform _mapContent;
+        private GameInstance _game;
 
         protected override void Bind()
         {
             _playerName = UIUtils.FindChildComponent<TMP_Text>(transform, "PlayerName");
             _avatarIcon = UIUtils.FindChildComponent<Image>(transform, "AvatarIcon");
             _CreateLogoutControl();
+            _CreateMapControl();
         }
 
         protected override void OnShow(object arg)
         {
             _visible = true;
+            _game = GameInstance.Instance;
+            _game.CurrentSpaceChanged -= _OnCurrentSpaceChanged;
+            _game.CurrentSpaceChanged += _OnCurrentSpaceChanged;
             if (AuthModule.Instance != null)
             {
                 AuthModule.Instance.AvatarUpdated -= _OnAvatarUpdated;
@@ -93,11 +104,131 @@ namespace Assets.Scripts.Demo.Client.UI
             _logoutCaption.text = loggingOut ? "Retry logout" : "Logout";
             _logoutStatus.text = result?.Reason ?? string.Empty;
             _logoutButton.interactable = AuthModule.Instance?.IsAuthenticated == true || loggingOut;
+            _mapButton.interactable = !loggingOut && _game?.GetGameSystem<SpaceSceneSystem>()?.LoadingSubSystem?.CanTeleport == true;
+            if (loggingOut)
+            {
+                _mapList.SetActive(false);
+            }
+        }
+
+        private void _CreateMapControl()
+        {
+            _mapButton = _CreateMapButton("MapButton", transform, "Map");
+            var rect = (RectTransform)_mapButton.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+            rect.anchoredPosition = new Vector2(-216, -24);
+            rect.sizeDelta = new Vector2(180, 44);
+            _mapButton.onClick.AddListener(() =>
+            {
+                bool show = !_mapList.activeSelf;
+                if (show)
+                {
+                    _RefreshMap();
+                }
+                _mapList.SetActive(show);
+            });
+
+            _mapList = new GameObject("MapList", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
+            _mapList.transform.SetParent(transform, false);
+            rect = (RectTransform)_mapList.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+            rect.anchoredPosition = new Vector2(-216, -76);
+            rect.sizeDelta = new Vector2(480, 420);
+            _mapList.GetComponent<Image>().color = new Color(0.08f, 0.12f, 0.18f, 0.98f);
+            var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+            viewport.transform.SetParent(rect, false);
+            var viewportRect = (RectTransform)viewport.transform;
+            viewportRect.anchorMin = Vector2.zero;
+            viewportRect.anchorMax = Vector2.one;
+            viewportRect.offsetMin = new Vector2(8, 8);
+            viewportRect.offsetMax = new Vector2(-8, -8);
+            var content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            content.transform.SetParent(viewport.transform, false);
+            _mapContent = (RectTransform)content.transform;
+            _mapContent.anchorMin = new Vector2(0, 1);
+            _mapContent.anchorMax = Vector2.one;
+            _mapContent.pivot = new Vector2(0.5f, 1);
+            _mapContent.sizeDelta = Vector2.zero;
+            var layout = content.GetComponent<VerticalLayoutGroup>();
+            layout.spacing = 6;
+            layout.childControlHeight = true;
+            layout.childForceExpandHeight = false;
+            content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var scroll = _mapList.GetComponent<ScrollRect>();
+            scroll.viewport = viewportRect;
+            scroll.content = _mapContent;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            _mapList.SetActive(false);
+        }
+
+        private static Button _CreateMapButton(string name, Transform parent, string caption)
+        {
+            var node = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            node.transform.SetParent(parent, false);
+            node.GetComponent<Image>().color = new Color(0.15f, 0.2f, 0.28f, 0.95f);
+            var text = _CreateLogoutText("Caption", node.transform, 20);
+            text.text = caption;
+            text.alignment = TextAlignmentOptions.Center;
+            text.rectTransform.anchorMin = Vector2.zero;
+            text.rectTransform.anchorMax = Vector2.one;
+            text.rectTransform.offsetMin = text.rectTransform.offsetMax = Vector2.zero;
+            return node.GetComponent<Button>();
+        }
+
+        private void _RefreshMap()
+        {
+            foreach (Transform child in _mapContent)
+            {
+                child.gameObject.SetActive(false);
+                Destroy(child.gameObject);
+            }
+            int current = _game?.CurrentSpaceEntity?.SpaceNo ?? 0;
+            foreach (var space in DataRuntime.GetTable<SpaceDataTable>().GetRows().OrderBy(row => row.Id.AsInt32()))
+            {
+                int spaceNo = space.Id.AsInt32();
+                bool isCurrent = spaceNo == current;
+                var button = _CreateMapButton("Space" + spaceNo, _mapContent,
+                    $"{spaceNo}  {space.Name}" + (isCurrent ? "  [Current]" : string.Empty));
+                button.gameObject.AddComponent<LayoutElement>().preferredHeight = 48;
+                button.interactable = !isCurrent;
+                button.onClick.AddListener(() =>
+                {
+                    if (_game.GetGameSystem<SpaceSceneSystem>().LoadingSubSystem.Teleport(spaceNo))
+                    {
+                        _mapList.SetActive(false);
+                    }
+                    else
+                    {
+                        _logoutStatus.text = "Unable to request teleport.";
+                    }
+                });
+            }
+            _mapContent.anchoredPosition = Vector2.zero;
+        }
+
+        private void _OnCurrentSpaceChanged(ClientSpaceEntity space)
+        {
+            _mapList.SetActive(false);
+        }
+
+        private void Update()
+        {
+            if (_visible)
+            {
+                _mapButton.interactable = _game?.GetGameSystem<SpaceSceneSystem>()?.LoadingSubSystem?.CanTeleport == true;
+            }
+        }
+
+        private void _OnSpaceEnterFailed(string error)
+        {
+            _logoutStatus.text = error;
         }
 
         protected override void OnHide()
         {
             _visible = false;
+            _mapList.SetActive(false);
             _Unsubscribe();
             _ReleaseIcon();
             _boundAvatar = null;
@@ -115,7 +246,15 @@ namespace Assets.Scripts.Demo.Client.UI
         private void _RefreshPlayerIdentity(AuthAccountInfo accountInfo)
         {
             _ReleaseIcon();
+            if (_boundAvatar != null)
+            {
+                _boundAvatar.SpaceEnterFailed -= _OnSpaceEnterFailed;
+            }
             _boundAvatar = accountInfo?.Avatar;
+            if (_boundAvatar != null)
+            {
+                _boundAvatar.SpaceEnterFailed += _OnSpaceEnterFailed;
+            }
             var basicInfo = accountInfo?.Avatar?.GetComponent<ClientAvatarBasicInfoComponent>();
             _playerName.text = basicInfo == null ? "--" : basicInfo.Name;
             if (!_visible || basicInfo == null)
@@ -156,6 +295,15 @@ namespace Assets.Scripts.Demo.Client.UI
 
         private void _Unsubscribe()
         {
+            if (_game != null)
+            {
+                _game.CurrentSpaceChanged -= _OnCurrentSpaceChanged;
+                _game = null;
+            }
+            if (_boundAvatar != null)
+            {
+                _boundAvatar.SpaceEnterFailed -= _OnSpaceEnterFailed;
+            }
             if (AuthModule.Instance != null)
             {
                 AuthModule.Instance.AvatarUpdated -= _OnAvatarUpdated;

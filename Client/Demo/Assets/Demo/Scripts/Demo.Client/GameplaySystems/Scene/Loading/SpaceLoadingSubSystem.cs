@@ -1,7 +1,10 @@
 using System;
+using System.Linq;
 using Assets.Scripts.DE.Client.Framework;
 using Assets.Scripts.DE.Client.UI;
 using DE.Client.Entities;
+using DE.Share.Data;
+using DE.Share.DataFramework;
 using Demo.Client.GameplaySystems.Camera;
 
 namespace Demo.Client.GameplaySystems.SpaceScene.Loading
@@ -18,6 +21,47 @@ namespace Demo.Client.GameplaySystems.SpaceScene.Loading
         private ILoadingView _loadingView;
         private bool _stopping;
         private CameraSystem _cameraSystem;
+        private ClientPlayerAvatarEntity _teleportPlayer;
+
+        public bool IsWaitingForTeleport => _teleportPlayer != null;
+        public bool CanTeleport => !_stopping && !IsWaitingForTeleport && _pending == null
+            && GameInstance?.PlayerAvatar?.IsSpaceEntryComplete == true && LoadedSpaceEntity != null
+            && ReferenceEquals(LoadedSpaceEntity, GameInstance.CurrentSpaceEntity)
+            && AuthModule.Instance?.IsAuthenticated == true && UIModule.Instance.CanPlayerInput;
+
+        /// <summary>统一客户端传送入口；发出 RPC 后锁定操作，等待服务器入场通知再启动 Loading。</summary>
+        public bool Teleport(int spaceNo)
+        {
+            if (!CanTeleport || spaceNo == GameInstance.CurrentSpaceEntity.SpaceNo
+                || !DataRuntime.GetTable<SpaceDataTable>().GetRows().Any(row => row.Id.AsInt32() == spaceNo))
+            {
+                return false;
+            }
+            var player = GameInstance.PlayerAvatar;
+            if (!player.CallServer("RequestTeleport", spaceNo))
+            {
+                return false;
+            }
+            _teleportPlayer = player;
+            player.SpaceEnterFailed += _OnTeleportRejected;
+            UIModule.Instance.SetPlayerInputEnabled((uint)PlayerInputSource.SpaceLoading, false);
+            return true;
+        }
+
+        private void _StopWaitingForTeleport()
+        {
+            if (_teleportPlayer != null)
+            {
+                _teleportPlayer.SpaceEnterFailed -= _OnTeleportRejected;
+                _teleportPlayer = null;
+            }
+        }
+
+        private void _OnTeleportRejected(string error)
+        {
+            _StopWaitingForTeleport();
+            UIModule.Instance.SetPlayerInputEnabled((uint)PlayerInputSource.SpaceLoading, true);
+        }
 
         public SpaceSceneSystem Owner => (SpaceSceneSystem)GameplaySystem;
         public LoadingInstance ActiveLoading { get; private set; }
@@ -41,6 +85,8 @@ namespace Demo.Client.GameplaySystems.SpaceScene.Loading
                 return;
             }
             _pending = transition;
+            // 等待锁直接交给 Loading，直到场景、成员和镜头全部就绪才解除。
+            _StopWaitingForTeleport();
             _cameraSystem.Clear();
             ActiveLoading?.Interrupt();
             if (ActiveLoading?.CleanupFailed == true)
@@ -180,6 +226,7 @@ namespace Demo.Client.GameplaySystems.SpaceScene.Loading
 
         private void _Clear()
         {
+            _StopWaitingForTeleport();
             _cameraSystem?.Clear();
             var owner = Owner;
             var pending = _pending;

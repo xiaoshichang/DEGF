@@ -12,22 +12,26 @@ namespace Assets.Scripts.Demo.Client.Entities
 
         public ClientPlayerAvatarMovementComponent MovementCmpt { get; private set; }
 
-        /// <summary>通用实体更新系统调度本人逐帧逻辑，由本人实体驱动移动组件。</summary>
+        public ClientAvatarAnimationComponent AnimationCmpt { get; private set; }
+
+        /// <summary>先执行本人移动，再根据本帧位移驱动动画。</summary>
         protected override void Update(float deltaTime)
         {
             base.Update(deltaTime);
             if (IsInitialized)
             {
                 MovementCmpt.UpdateMovement(deltaTime);
+                AnimationCmpt.UpdateAnimation(deltaTime);
             }
         }
 
-        /// <summary>装配本人基础信息属性节点及纯客户端移动组件。</summary>
+        /// <summary>装配本人基础信息属性节点及纯客户端移动和动画组件。</summary>
         protected override void PreInitialize()
         {
             base.PreInitialize();
             BasicInfo = AddComponent(new ClientAvatarBasicInfoComponent());
             MovementCmpt = AddComponent(new ClientPlayerAvatarMovementComponent());
+            AnimationCmpt = AddComponent(new ClientAvatarAnimationComponent());
         }
 
         /// <summary>组件统一完成逆序清理后，解除本人业务组件引用。</summary>
@@ -36,6 +40,7 @@ namespace Assets.Scripts.Demo.Client.Entities
             base.PostUnInitialize();
             BasicInfo = null;
             MovementCmpt = null;
+            AnimationCmpt = null;
         }
     }
 }

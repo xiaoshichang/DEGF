@@ -8,7 +8,6 @@ Unity 工程位于 `Demo`，框架源码位于 `Demo/Assets/DEFramework/Scripts`
 | `DE.Client.Features` | 某一类游戏可以复用的功能，例如移动控制、特定类型的镜头策略 | 依赖 Foundation 和双端共享程序集 |
 | `DE.Client.Editor` | 框架的 Unity 编辑器工具 | 依赖 Foundation，仅在 Editor 编译 |
 | `Demo.Client` | Demo 业务逻辑及启动注册 | 依赖 Foundation、Features 和共享程序集 |
-| `Demo.Editor` | Demo 几何体资源生成工具 | 仅依赖 Unity Editor 和 URP，不依赖游戏运行时 |
 
 原 `DE.Client` 的实现已全部迁入 `DE.Client.Foundation`，并已移除空的 `NewBehaviourScript` 模板脚本。
 原 `DE.Client` 程序集改名为 `DE.Client.Features`，当前仅保留程序集说明，后续按需添加可复用功能。
@@ -179,12 +178,12 @@ PrepareSpaceCamera 是业务 DAG 节点名，开始时只压栈一次，中断�
 
 | 目录 | 内容 |
 | --- | --- |
-| `SceneItem` | 每个物件一个同名目录和 Prefab；`Common` 保存共享材质和网格。白盒场景仅复用 `WhiteboxCube`、`WhiteboxPlane` |
+| `SceneItem` | 每个物件一个同名目录和 Prefab，`Common/Kingdom` 保存角色与场景共享的材质、贴图及地形调色板 |
 | `Scene` | `Scene1001_01/Scene1001_01.prefab`、`Scene1002_01/Scene1002_01.prefab`，每个场景区域一个目录 |
-| `Character` | Warrior、Archer、Mage、Merchant 各占一个目录，分别包含自己的 Prefab、Controller、Animations、Materials、Meshes 和 Icon.png 头像 |
+| `Character` | Warrior、Archer、Mage、Merchant 各占一个目录，分别包含自己的 Prefab、Controller、Animations、Meshes 和 Icon.png 头像 |
 
-两张白盒地图均为 128 × 128 米，采用连续单块 Plane 地面与少量 Cube 占位，原点在地面中心，并提供 `SpawnPoint`。
-城镇仅保留主路、广场、建筑体块与边界；野外仅保留道路、河流和桥、农田、森林体块、瀑布与猎人营地。
+角色和场景直接维护 Unity 资源及其 `.meta`。两张地图均为 128 × 128 米，原点在地面中心，并提供 `SpawnPoint`。
+主城围绕十字街和喷泉广场布置建筑与摊位，郊外通过两座石桥连接河流两岸的环路。
 场景目录目前仅保存同名 Prefab 及其 meta，后续 NavMesh、流式加载后处理数据随区域扩展；物件的私有资源与 LOD 随物件目录扩展。
 空间编号以 `Data/Excel/SpaceData.xlsx` 的 Id 为准，`ScenePrefabPath` 明确指定客户端静态场景 Prefab：
 
@@ -238,17 +237,10 @@ Demo Avatar BasicInfo 的同步属性仅包含广播的 Name、CharacterID；新
 ClientAvatarTransformComponent 在初始化、坐标 setter 和完整属性包应用后更新 Avatar Root；模型组件不依赖坐标组件。
 当前 Npc 没有坐标属性，其模型使用默认坐标。
 地图 Prefab 仅包含静态场景内容，相机和光照由客户端统一管理。
-角色不预置在静态地图内，按需实例化。各角色以单个约 1.9 米高的胶囊同时表示头部与身体，不另设头部；胶囊正面有两个眼睛，顶部保留职业帽子。
-球形双手与胶囊保持少量距离，无腿脚和手臂模型，武器随对应手部锚点放置。
-
-角色之间不共用 Mesh、材质、动画或 Controller，也不引用 SceneItem 中的资源。
-每个角色分别保存 Idle、Run、Hit（受击）、Jump、Death、Attack 六个动画；职业以头盔与剑盾、猎人帽与弓、法师帽与法杖、便帽与交易木锤区分。六种动作已适配悬浮球形手，Controller 与参数保持兼容。
-动画统一绑定 `Visual/BodyPivot/LeftHandPivot`、`RightHandPivot`；双手和武器按同一手部枢轴运动，不再绑定腿脚。
+角色按需实例化，使用 `Visual/KingdomRig` 下的蒙皮骨骼。每个角色独立保存 Controller 和 Idle、Run、Hit、Jump、Death、Attack 六段动画。
+跑步采用原地循环，角色位移由实体移动逻辑控制。ClientAvatarAnimationComponent 按本人移动或观察者插值后的水平位移更新 `Speed`。
 Animator 的 `Speed` 大于 0.1 时跑步，小于 0.1 时待机；`Attack`、`Hit`、`Jump`、`Death` 为 Trigger。
 死亡状态没有出口；重生时由业务显式重置 Animator。动画不驱动实体根位移，Jump 只抬升 Visual，实际移动和碰撞由业务控制。
-
-现有编辑器菜单 `DEGF/Demo/Generate Geometry Assets` 属于旧版资源生成工具，会生成旧目录和完整四肢。
-当前白盒 Prefab 直接作为资源维护，不使用该工具覆盖。
 
 实体框架从 `DE.Client.Foundation/Entities/ClientEntity` 开始派生，组件从 `ClientEntityComponent` 派生。
 客户端独立维护生命周期、组件集合和 EntitySerializer。

@@ -13,10 +13,10 @@ TagManager:
   - UI
   - 
   - 
-  - 
-  - 
-  - 
-  - 
+  - Character
+  - SceneCollider
+  - AirwallCollider
+  - CameraCollider
   - 
   - 
   - 

@@ -1,5 +1,6 @@
 using Assets.Scripts.DE.Client.Framework;
 using Demo.Client.GameplaySystems.Input;
+using Unity.Cinemachine;
 using UnityEngine;
 
 namespace Demo.Client.GameplaySystems.Camera
@@ -43,6 +44,32 @@ namespace Demo.Client.GameplaySystems.Camera
             settings.RotationDamping = Vector2.zero;
             Camera = CameraModule.CreateCamera(nameof(PlayerFirstPersonCamera), settings);
             Camera.SetTargets(_target);
+            _ConfigureDeoccluder(settings.TargetOffset.y);
+        }
+
+        // 仅修正虚拟相机的输出位置，保留玩家的轨道角度和滚轮设定距离。
+        private void _ConfigureDeoccluder(float targetHeight)
+        {
+            var deoccluder = Camera.VirtualCamera.gameObject.AddComponent<CinemachineDeoccluder>();
+            deoccluder.CollideAgainst = LayerMask.GetMask("SceneCollider", "CameraCollider");
+            deoccluder.MinimumDistanceFromTarget = 0.5f;
+            deoccluder.AvoidObstacles = new CinemachineDeoccluder.ObstacleAvoidance
+            {
+                Enabled = true,
+                Strategy = CinemachineDeoccluder.ObstacleAvoidance.ResolutionStrategy.PullCameraForward,
+                UseFollowTarget = new CinemachineDeoccluder.ObstacleAvoidance.FollowTargetSettings
+                {
+                    Enabled = true,
+                    YOffset = targetHeight
+                },
+                CameraRadius = 0.3f,
+                DistanceLimit = 0,
+                MaximumEffort = 4,
+                MinimumOcclusionTime = 0,
+                SmoothingTime = 0.1f,
+                DampingWhenOccluded = 0,
+                Damping = 0.4f
+            };
         }
 
         /// <summary>先于本人 Movement 消费本帧镜头输入，供移动计算读取更新后的同一份控制角。</summary>

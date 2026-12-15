@@ -1129,7 +1129,7 @@ GameObject:
   - component: {fileID: 6719311033818122194}
   - component: {fileID: 1936813784771810522}
   - component: {fileID: 483477492691797540}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Merchant
   m_TagString: Untagged
   m_Icon: {fileID: 0}

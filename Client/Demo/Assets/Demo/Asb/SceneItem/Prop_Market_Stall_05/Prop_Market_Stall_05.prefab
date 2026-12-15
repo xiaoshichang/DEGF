@@ -178,7 +178,7 @@ GameObject:
   - component: {fileID: 5866226620477159478}
   - component: {fileID: 992838226082320382}
   - component: {fileID: 1120644938362907655}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: Prop_Market_Stall_05
   m_TagString: Untagged
   m_Icon: {fileID: 0}

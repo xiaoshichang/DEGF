@@ -19,6 +19,7 @@ namespace Assets.Scripts.Demo.Client.Entities
         private CameraSystem _camera;
         private SpaceSceneSystem _scene;
         private CharacterController _controller;
+        private LayerMask _movementLayers;
         private Collider[] _entryObstacles;
         private float _verticalSpeed;
         private Quaternion _targetRotation;
@@ -35,12 +36,15 @@ namespace Assets.Scripts.Demo.Client.Entities
             _input = _gameInstance.GetGameSystem<InputSystem>();
             _camera = _gameInstance.GetGameSystem<CameraSystem>();
             _scene = _gameInstance.GetGameSystem<SpaceSceneSystem>();
+            _player.Root.layer = LayerMask.NameToLayer("Character");
+            _movementLayers = LayerMask.GetMask("SceneCollider", "AirwallCollider");
             _controller = _player.Root.AddComponent<CharacterController>();
             _controller.enabled = false;
             _controller.height = 2f;
             _controller.radius = 0.4f;
-            _controller.center = Vector3.up;
             _controller.skinWidth = 0.04f;
+            // 落地时胶囊底部与地面保留 skinWidth，让实体原点对齐脚下地面。
+            _controller.center = Vector3.up * (_controller.height * 0.5f + _controller.skinWidth);
             _controller.stepOffset = 0.3f;
             _controller.slopeLimit = 45f;
             _controller.minMoveDistance = 0;
@@ -103,15 +107,22 @@ namespace Assets.Scripts.Demo.Client.Entities
         {
             Physics.SyncTransforms();
             var probe = _controller.transform.position + Vector3.up * (_controller.stepOffset + _controller.radius);
-            var obstacles = Physics.OverlapSphere(probe, _controller.skinWidth, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            var obstacles = Physics.OverlapSphere(probe, _controller.skinWidth, _movementLayers, QueryTriggerInteraction.Ignore);
             _controller.enabled = true;
             if (obstacles.Length == 0)
             {
                 return;
             }
             _entryObstacles = obstacles;
-            foreach (var obstacle in obstacles)
+            for (int i = 0; i < obstacles.Length; i++)
             {
+                var obstacle = obstacles[i];
+                // 非凸地面网格不能整片忽略，也不支持恢复碰撞时的 ClosestPoint 查询。
+                if (obstacle is MeshCollider { convex: false })
+                {
+                    obstacles[i] = null;
+                    continue;
+                }
                 Physics.IgnoreCollision(_controller, obstacle);
             }
         }

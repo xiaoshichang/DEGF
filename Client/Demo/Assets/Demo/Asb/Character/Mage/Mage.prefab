@@ -2150,7 +2150,7 @@ GameObject:
   - component: {fileID: 8412401940954291653}
   - component: {fileID: 8299670827736653169}
   - component: {fileID: 7854562905411466760}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Mage
   m_TagString: Untagged
   m_Icon: {fileID: 0}

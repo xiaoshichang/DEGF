@@ -96,7 +96,7 @@ GameObject:
   m_Component:
   - component: {fileID: 557732085962854886}
   - component: {fileID: 710385274610780223}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: Env_Fountain_01
   m_TagString: Untagged
   m_Icon: {fileID: 0}

@@ -43,7 +43,7 @@ GameObject:
   - component: {fileID: 2408254519909453748}
   - component: {fileID: 101660286620324862}
   - component: {fileID: 604904710351200310}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Archer
   m_TagString: Untagged
   m_Icon: {fileID: 0}

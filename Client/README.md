@@ -7,7 +7,7 @@ Unity 工程位于 `Demo`，框架源码位于 `Demo/Assets/DEFramework/Scripts`
 | `DE.Client.Foundation` | 与游戏类型无关的核心功能：应用架构、资源、日志、网络、UI、输入、Entity、鉴权、GM 和摄像机 | 依赖共享程序集、Cinemachine 和 Input System，不依赖 Features 或 Demo |
 | `DE.Client.Features` | 某一类游戏可以复用的功能，例如移动控制、特定类型的镜头策略 | 依赖 Foundation 和双端共享程序集 |
 | `DE.Client.Editor` | 框架的 Unity 编辑器工具 | 依赖 Foundation，仅在 Editor 编译 |
-| `Demo.Client` | Demo 业务逻辑及启动注册 | 依赖 Foundation、Features 和共享程序集 |
+| `Demo.Client` | Demo 业务逻辑及启动注册 | 依赖 Foundation、Features、共享程序集、Input System 和 Cinemachine |
 
 原 `DE.Client` 的实现已全部迁入 `DE.Client.Foundation`，并已移除空的 `NewBehaviourScript` 模板脚本。
 原 `DE.Client` 程序集改名为 `DE.Client.Features`，当前仅保留程序集说明，后续按需添加可复用功能。
@@ -121,10 +121,12 @@ PlayerFirstPersonCamera.MouseSensitivity 控制每像素鼠标位移对应的角
 本人镜头初始距离为 10，最小 2、最大 15；缩放由 CameraRig 统一限制，不改变移动方向和高度。
 鼠标捕获由 InputModule 管理，动作读取经过 InputSystem / PlayerInputActions；禁用输入、失焦、切图或退出时释放指针，恢复后重新按下右键才开始转向。
 本人移动组件在实体 Root 上创建 CharacterController，高 2 米、半径 0.4 米，坡度上限 45°，台阶高度上限 0.3 米。
+胶囊中心高度取半高加 `skinWidth`，当前为 1.04 米。平地落地时，4 厘米的碰撞余量位于胶囊底部与实体原点之间，实体原点与地面齐平。
 当前空间和模型就绪后，每帧合并镜头相对移动与重力，调用 Move 处理地面和障碍物。UI 限制输入时仍处理重力。
 移动上报和跑步动画读取碰撞后的实际姿态。沿用 AvatarMovement 协议及既有 100 ms 最小上报间隔和姿态阈值，服务器仍按距离预算校验。
 切图时停用控制器，入场快照和位置纠正重置下落速度。若新地图物件包住入场坐标，允许本人先走出该物件，脱离后恢复阻挡。
 四个角色的模型胶囊仅作触发器，角色之间不互相阻挡。观察者继续插值追赶服务器姿态。
+新增地面、建筑或空气墙时，参见 [Unity Layer 用途与碰撞配置](../Docs/ClientLayers.md)。
 
 ## 3D URP 与 Demo 资源
 
@@ -167,6 +169,11 @@ Push / Pop 接收 BlendParam：Cut 不使用时长；Linear、EaseInOut、EaseIn
 玩家模式通过 RotateCamera 改变独立的轨道 Yaw / Pitch，通过 ZoomCamera 调整距离，并继续通过 RotationComposer 观察角色。
 玩家镜头将 RotationDamping 设为 0，使观察目标即时回到构图位置；保留 PositionDamping 平滑跟随目标移动，避免观察层再次滞后追赶。
 每次入场先按恢复后的角色朝向初始化镜头 Yaw，此后角色转身不会带动镜头。
+
+PlayerFirstPersonCamera 在虚拟相机上添加 CinemachineDeoccluder，沿角色观察点到镜头的方向检测遮挡。
+遇到遮挡时，PullCameraForward 立即拉近镜头，遮挡解除后平滑退回。滚轮设定距离仍为 2 到 15 米，避障时实际距离可以小于 2 米。
+
+镜头检测 SceneCollider 和 CameraCollider，忽略角色、河道阻挡和地图边界。各层对移动、镜头和渲染的影响见 [Unity Layer 用途与碰撞配置](../Docs/ClientLayers.md)。
 
 该组合遵循 Cinemachine 3.1 的 [FreeLook 示例](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/FreeLookCameras.html)。
 [ThirdPersonWithAimMode](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/ThirdPersonCameras.html) 演示另一种过肩瞄准方式：
@@ -242,6 +249,7 @@ ClientAvatarTransformComponent 在初始化、坐标 setter 和完整属性包�
 当前 Npc 没有坐标属性，其模型使用默认坐标。
 地图 Prefab 仅包含静态场景内容，相机和光照由客户端统一管理。
 角色按需实例化，使用 `Visual/KingdomRig` 下的蒙皮骨骼。每个角色独立保存 Controller 和 Idle、Run、Hit、Jump、Death、Attack 六段动画。
+Idle 根据各角色的鞋底高度调整 Hips 局部 Y 曲线，在平地上保持双脚着地。替换模型或调整骨架缩放时需重新检查整个待机循环。
 跑步采用原地循环，角色位移由实体移动逻辑控制。ClientAvatarAnimationComponent 按本人移动或观察者插值后的水平位移更新 `Speed`。
 Animator 的 `Speed` 大于 0.1 时跑步，小于 0.1 时待机；`Attack`、`Hit`、`Jump`、`Death` 为 Trigger。
 死亡状态没有出口；重生时由业务显式重置 Animator。动画不驱动实体根位移，Jump 只抬升 Visual，实际移动和碰撞由业务控制。

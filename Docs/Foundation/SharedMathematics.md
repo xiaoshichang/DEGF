@@ -38,3 +38,30 @@ The same pure C# sources compile into the Unity and server foundation assemblies
 
 Verification: framework and client builds passed with zero warnings/errors; all 22 existing tests passed.
 Independent formula review completed, including the scaled-pivot and inverse-residual checks. No math-specific test cases were added.
+
+## Fixed-point encapsulation
+
+`FixedPoint` is currently a placeholder. **Keep its numeric representation private so the implementation can change without changing gameplay code.**
+The proposed `Int64` storage and scale of 10,000 are implementation choices.
+
+- Expose values through integer and ratio constructors, arithmetic, comparisons and explicit conversions.
+  Keep raw storage, scale and bit layout out of the public API. Gameplay code must not perform its own scaling, even when carrying movement remainders across ticks.
+- Define precision, rounding, overflow and division-by-zero behavior consistently across Unity and the server.
+  A change in observable results requires a compatibility review for prediction and replay.
+- Define units and quantization explicitly for network messages and saved data. Encode values through conversions so the format stays independent of in-memory storage.
+
+## 2D collision queries
+
+Start with a lightweight, in-house 2D query library using fixed-point geometry and a uniform grid for dynamic colliders.
+**Gameplay depends only on the DEGF collision API.** A faster spatial index or physics engine can replace the implementation behind that API.
+
+- Each space owns its collision world. Create it in one place. Use opaque, world-local collider IDs to register, move, enable and remove shapes.
+  Keep grid cells, engine handles, native resources and numeric conversions inside the implementation.
+- Expose overlap, ray and shape casts through DEGF shapes, layer masks and hit records. Use caller-owned buffers for multiple hits.
+  Return collider IDs for overlaps. Cast hits include the fraction of the requested displacement and, for a new contact, its point and normal.
+- Count touching as contact. Flag initial overlap at fraction zero so callers can distinguish it from a new impact. Return each collider once per query.
+  For gameplay that filters targets, collect all relevant hits before selecting the first valid one.
+  Resolve equal contact times by gameplay priority and stable unit ID, independently of index traversal or registration order.
+- Gameplay owns entity mapping, team and skill rules, blocking, piercing and movement response. Keep engine callbacks out of battle logic.
+- Before replacing the implementation, compare query cost, allocations and total tick time under the same workload, including dense groups of units.
+  Preserve client and server agreement on boundary contacts, initial overlaps and first-hit selection. A faster candidate search must not omit valid hits.

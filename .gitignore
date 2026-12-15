@@ -1,5 +1,25 @@
-Server/Scripts/logs/
-Server/Scripts/performance/
+/Server/*/Scripts/logs/
+/Server/*/Scripts/performance/
+/Server/*/Scripts/__pycache__/
+/Server/MMO/*/bin/
+/Server/MMO/*/obj/
+/Server/MOBA/*/bin/
+/Server/MOBA/*/obj/
+/Server/*/.idea/
+/Server/*/.vs/
+/Server/*/*.user
+
+# Local links to Client/Shared created by setup_links.py
+/Client/*/Assets/DEFramework/Scripts
+/Client/*/Assets/Plugins/Shared
 
 # ParrelSync cloned Unity projects
 /Client/Demo_clone_*/
+/Client/MMO_clone_*/
+/Client/MOBA_clone_*/
+/Client/.local/
+/Server/.local/
+
+# Editor caches left by an in-place upgrade from the single Unity project
+/Client/Demo/Library/
+/Client/Demo/.vs/

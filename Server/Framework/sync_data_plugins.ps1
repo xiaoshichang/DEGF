@@ -40,7 +40,7 @@ if ($null -eq $excelAssembly)
     throw 'Restored ExcelDataReader netstandard2.0 assembly was not found.'
 }
 
-$pluginsDirectory = Join-Path $repositoryRoot 'Client/Demo/Assets/Plugins'
+$pluginsDirectory = Join-Path $repositoryRoot 'Client/Shared/Plugins'
 $generatorAssembly = Join-Path $PSScriptRoot "DE.Share.DataTableSG/bin/$Configuration/netstandard2.0/DE.Share.DataTableSG.dll"
 Copy-Item -LiteralPath $generatorAssembly -Destination (Join-Path $pluginsDirectory 'DE.Share.DataTableSG.dll') -Force
 Copy-Item -LiteralPath $excelAssembly -Destination (Join-Path $pluginsDirectory 'ExcelDataReader.dll') -Force

@@ -166,7 +166,7 @@ MongoDB `avatars` 文档包含 Avatar Guid 的 D 格式 `_id`、`schemaVersion=1
 并阻止更早退出的延迟写覆盖后来退出已提交的状态。
 
 后续登录在 `PreInitialize` 和 `Initialize` 之间恢复 Persistent 快照。无文档时创建新角色；损坏文档导致登录失败，不覆盖原存档。
-当前 `Server/Config/local-dev.json` 的 `database.enabled=false`：退出仍销毁 Avatar，但不写库，重新登录也不读库，不能据此验证持久化连续性。
+当前 `Server/MMO/Config/local-dev.json` 的 `database.enabled=false`：退出仍销毁 Avatar，但不写库，重新登录也不读库，不能据此验证持久化连续性。
 因此 `200` 表示按当前数据库配置完成退出；只有 DB 开启时包含数据库保存确认。
 
 ## 协议与客户端清理

@@ -10,7 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\..\..\Client\Demo\Assets\DEFramework\Scripts\DE.Share.DataFramework\**\*.cs">
+    <Compile Include="..\..\..\Client\Shared\DEFramework\Scripts\DE.Share.DataFramework\**\*.cs">
       <Link>%(RecursiveDir)%(Filename)%(Extension)</Link>
     </Compile>
   </ItemGroup>

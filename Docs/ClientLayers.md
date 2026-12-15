@@ -1,6 +1,6 @@
 # Unity Layer 用途与碰撞配置
 
-适用于 `DEGF-MMO` 分支的 `Client/Demo`。这里的 Layer 指 Unity Inspector 顶部的 GameObject Layer。
+适用于 `Client/MMO`。这里的 Layer 指 Unity Inspector 顶部的 GameObject Layer。
 下表中的“角色”指本地玩家的 `CharacterController`，“镜头”指玩家虚拟相机的 `CinemachineDeoccluder`。
 这些配置只在客户端生效，服务器仍按既有移动协议校验位置。
 
@@ -79,12 +79,12 @@ Unity 在**挂载 Collider 的 GameObject** 上读取 Layer。同一对象上的
 | 低角度能避墙，高角度仍穿屋顶 | 检查碰撞体的顶部高度和屋檐覆盖范围，再决定是否补充 `CameraCollider`。 |
 | 新增层后角色移动和入场表现不一致 | 对照碰撞矩阵中 `Character` 一行和移动组件的 `_movementLayers`，确认包含相同的阻挡层。 |
 
-[tags]: ../Client/Demo/ProjectSettings/TagManager.asset
-[physics]: ../Client/Demo/ProjectSettings/DynamicsManager.asset
-[movement]: ../Client/Demo/Assets/Demo/Scripts/Demo.Client/Entities/DemoClientAvatarEntity/ClientPlayerAvatarMovementComponent.cs
-[camera]: ../Client/Demo/Assets/Demo/Scripts/Demo.Client/GameplaySystems/Camera/PlayerFirstPersonCamera.cs
-[runtime]: ../Client/Demo/Assets/Scenes/Runtime.unity
-[renderer]: ../Client/Demo/Assets/Settings/Renderer3D.asset
-[square]: ../Client/Demo/Assets/Demo/Asb/SceneItem/KingdomSquare/KingdomSquare.prefab
-[valley]: ../Client/Demo/Assets/Demo/Asb/SceneItem/MillValley/MillValley.prefab
-[mill]: ../Client/Demo/Assets/Demo/Asb/SceneItem/Bld_Preset_House_Windmill_01/Bld_Preset_House_Windmill_01.prefab
+[tags]: ../Client/MMO/ProjectSettings/TagManager.asset
+[physics]: ../Client/MMO/ProjectSettings/DynamicsManager.asset
+[movement]: ../Client/MMO/Assets/Demo/Scripts/Demo.Client/Entities/DemoClientAvatarEntity/ClientPlayerAvatarMovementComponent.cs
+[camera]: ../Client/MMO/Assets/Demo/Scripts/Demo.Client/GameplaySystems/Camera/PlayerFirstPersonCamera.cs
+[runtime]: ../Client/MMO/Assets/Scenes/Runtime.unity
+[renderer]: ../Client/MMO/Assets/Settings/Renderer3D.asset
+[square]: ../Client/MMO/Assets/Demo/Asb/SceneItem/KingdomSquare/KingdomSquare.prefab
+[valley]: ../Client/MMO/Assets/Demo/Asb/SceneItem/MillValley/MillValley.prefab
+[mill]: ../Client/MMO/Assets/Demo/Asb/SceneItem/Bld_Preset_House_Windmill_01/Bld_Preset_House_Windmill_01.prefab

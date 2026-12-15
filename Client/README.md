@@ -1,13 +1,18 @@
 # 客户端程序集
 
-Unity 工程位于 `Demo`，框架源码位于 `Demo/Assets/DEFramework/Scripts`。
+首次打开前从仓库根目录执行 `python Client/setup_links.py`，详见[双 Demo 使用说明](../README.md)。
+`MMO` 和 `MOBA` 分别用 Unity 打开。两个项目只链接 `Shared/DEFramework/Scripts` 与 `Shared/Plugins`。
+`Assets/DEFramework/Scripts` 和 `Assets/Plugins/Shared` 是本地链接，场景、渲染配置、UI 和业务资源则各自维护。
+
+`MOBA` 由 `MobaBootstrap` 注册 `MobaGameInstance`，只驱动实体更新和旧空间清理。以下 Demo 业务说明针对 MMO。
 
 | 程序集 | 职责 | 依赖方向 |
 | --- | --- | --- |
 | `DE.Client.Foundation` | 与游戏类型无关的核心功能：应用架构、资源、日志、网络、UI、输入、Entity、鉴权、GM 和摄像机 | 依赖共享程序集、Cinemachine 和 Input System，不依赖 Features 或 Demo |
 | `DE.Client.Features` | 某一类游戏可以复用的功能，例如移动控制、特定类型的镜头策略 | 依赖 Foundation 和双端共享程序集 |
 | `DE.Client.Editor` | 框架的 Unity 编辑器工具 | 依赖 Foundation，仅在 Editor 编译 |
-| `Demo.Client` | Demo 业务逻辑及启动注册 | 依赖 Foundation、Features、共享程序集、Input System 和 Cinemachine |
+| `Moba.Client` | MOBA 启动和基础实体 | 依赖 Foundation 和共享程序集 |
+| `Demo.Client` | MMO 业务逻辑及启动注册 | 依赖 Foundation、Features、共享程序集、Input System 和 Cinemachine |
 
 原 `DE.Client` 的实现已全部迁入 `DE.Client.Foundation`，并已移除空的 `NewBehaviourScript` 模板脚本。
 原 `DE.Client` 程序集改名为 `DE.Client.Features`，当前仅保留程序集说明，后续按需添加可复用功能。
@@ -23,7 +28,7 @@ ApplicationRoot 及应用 Module 保留在 `Framework` 或其原有模块目录�
 Demo 通过 `ApplicationRoot.RegisterGameplay` 注册业务程序集和 `GameInstance` 工厂，Foundation 不引用 Demo 类型。
 新增游戏类型相关的通用功能放入 Features，具体游戏业务放入对应游戏的程序集。
 
-在 Unity 中刷新资源并重新生成 IDE 项目文件后，可构建 `Demo/Demo.sln`。
+在 Unity 中刷新资源并重新生成 IDE 项目文件后，可分别构建 `MMO/MMO.sln` 和 `MOBA/MOBA.sln`。
 启动注册的回归验证位于 Unity Test Runner 的 EditMode 测试 `Demo.Client.Tests.GameplayRegistrationTests`。
 
 ## Login 接入
@@ -196,7 +201,7 @@ PrepareSpaceCamera 是业务 DAG 节点名，开始时只压栈一次，中断�
 主城围绕十字街和喷泉广场布置建筑与摊位，郊外通过两座石桥连接河流两岸的环路。
 场景物件的碰撞体随 SceneItem Prefab 维护，地形包含路面和地图边界。主城原点留作出生区域，郊外河道仅有两座桥可通行。
 场景目录目前仅保存同名 Prefab 及其 meta，后续 NavMesh、流式加载后处理数据随区域扩展；物件的私有资源与 LOD 随物件目录扩展。
-空间编号以 `Data/Excel/SpaceData.xlsx` 的 Id 为准，`ScenePrefabPath` 明确指定客户端静态场景 Prefab：
+空间编号以 `Data/MMO/Excel/SpaceData.xlsx` 的 Id 为准，`ScenePrefabPath` 明确指定客户端静态场景 Prefab：
 
 | SpaceNo | Name | ScenePrefabPath |
 | --- | --- | --- |
@@ -205,7 +210,7 @@ PrepareSpaceCamera 是业务 DAG 节点名，开始时只压栈一次，中断�
 
 Arena 当前复用 Outskirts 静态地图。资源路径相对于 Assets，使用 `/` 并包含 `.prefab` 扩展名。
 SpaceSceneSystem 按 SpaceNo 查表并异步加载 ScenePrefabPath；新增空间只需配置对应行，不再修改编号分支。
-ApplicationRoot 负责初始化和关闭 DataRuntime；Inspector 中的 Data Root 默认为 `../../../Data/Excel`，相对 Application.dataPath 解析，
+ApplicationRoot 负责初始化和关闭 DataRuntime；MMO 的 Runtime 场景将 Data Root 设为 `../../../Data/MMO/Excel`，相对 Application.dataPath 解析，
 也支持绝对路径。独立客户端需部署配置表并设置对应目录，当前不会自动把仓库 Excel 打入客户端资源包。
 Space 的表现资源以地图 Prefab 提供，不生成对应的 `.unity` 文件，也不使用 Unity SceneManager 管理空间切换。
 SpaceSceneSystem 只管理空间切换和静态场景子模块；每个非 Space 实体自动装配 ClientModelComponent，独立持有自己的模型资源和加载状态。
@@ -242,7 +247,7 @@ Graph.Statistics 保存整图、编译、准备、执行、中断清理和业务
 流程为打开 Loading 并锁输入、清理旧成员、清理旧空间、加载新场景、加载全部新成员表现、检查连续切图、准备镜头、关闭 Loading 并解锁输入。
 连续入场立即停止旧调度，由中断钩子完成必要清理；最新流程也持有完整旧空间快照，覆盖未启动的连续切图。过期回调失效，中途不归还控制权。
 模型路径由各自 BasicInfo 组件提供并由 Loading 传入模型组件；没有模型路径及加载句柄的实体只保留逻辑 Root。
-`Data/Excel/CharacterData.xlsx` 包含 CharacterID、PrefabPath、IconPath；1001～1004 分别对应 Warrior、Archer、Mage、Merchant。
+`Data/MMO/Excel/CharacterData.xlsx` 包含 CharacterID、PrefabPath、IconPath；1001～1004 分别对应 Warrior、Archer、Mage、Merchant。
 Demo Avatar BasicInfo 的同步属性仅包含广播的 Name、CharacterID；新建角色默认 Warrior，名称为 Player- 加 Guid 的前六位，迁移恢复已有身份。
 名字和角色编号暂按初始化后固定处理。MainPanel 在左上角显示本人的名字和配置头像，仅在显示或更换本人对象时读取，不监听身份属性变化。
 ClientAvatarTransformComponent 在初始化、坐标 setter 和完整属性包应用后更新 Avatar Root；模型组件不依赖坐标组件。

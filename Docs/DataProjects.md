@@ -6,10 +6,10 @@
 
 | 工程 | 源码目录 | 工程管理 |
 | --- | --- | --- |
-| DE.Share.Data | Client/Demo/Assets/DEFramework/Scripts/DE.Share.Data | Unity asmdef；Server/Framework/DE.Share.Data 链接同一份源码 |
-| Demo.Share.Data | Client/Demo/Assets/Demo/Scripts/Demo.Share.Data | Unity asmdef；Server/Framework/Demo.Share.Data 链接同一份源码 |
+| DE.Share.Data | Client/Shared/DEFramework/Scripts/DE.Share.Data | Unity asmdef；Server/Framework/DE.Share.Data 链接同一份源码 |
+| Demo.Share.Data | Client/MMO/Assets/Demo/Scripts/Demo.Share.Data | Unity asmdef；Server/MMO/Demo.Share.Data 链接同一份源码 |
 
-服务端解决方案包含以上两个共享数据工程。客户端工程由 Unity 根据 asmdef 生成，生成的 csproj 和 Demo.sln 不纳入版本控制。
+MMO.sln 包含以上两个工程，MOBA.sln 当前只使用 DE.Share.Data。客户端工程由 Unity 根据 asmdef 生成，生成的 csproj 和 sln 不纳入版本控制。
 
 ## 引用规则
 
@@ -78,7 +78,7 @@ namespace DE.Share.Data
 
 主键的源表列名默认是 `Id`，可通过 `DataTableAttribute.KeyColumn` 指定业务名称；生成的行仍使用继承的 `Id`，不重复声明主键属性。
 Demo 的 `Character/CharacterDataRow.cs` 使用 `[DataTable("CharacterData", KeyColumn = "CharacterID", ...)]`，采用 Full + KeepAlive。
-对应 `Data/Excel/CharacterData.xlsx` 的 `CharacterData` 工作表只有 `CharacterID`、`PrefabPath`、`IconPath` 三列。
+对应 `Data/MMO/Excel/CharacterData.xlsx` 的 `CharacterData` 工作表只有 `CharacterID`、`PrefabPath`、`IconPath` 三列。
 角色编号 1001 / 1002 / 1003 / 1004 分别对应 Warrior / Archer / Mage / Merchant，由 `CharacterIds` 定义。
 PrefabPath 和 IconPath 均相对于 Unity Assets，分别指向角色 Prefab 和 Sprite 头像；服务端可使用角色编号但不加载这些 Unity 资源。
 客户端通过 `GetRow(DataTableKey.FromInt32(characterID))` 查询角色配置，模型和头像共用同一行。
@@ -94,7 +94,7 @@ using DE.Share.Data.DataProvider;
 
 // 启动时初始化一次。
 DataRuntime.Initialize(() => new ExcelDataProvider());
-DataRuntime.SetRootDirectory(Path.GetFullPath("Data/Excel"));
+DataRuntime.SetRootDirectory(Path.GetFullPath("Data/MMO/Excel"));
 
 // 其他位置直接通过静态入口获取。
 SpaceDataTable spaces = DataRuntime.GetTable<SpaceDataTable>();
@@ -104,7 +104,7 @@ SpaceDataRow row = spaces.GetRow(key);
 
 Initialize 接收 Provider 工厂，每次调用必须返回新实例；每张表独立持有并释放自己的 Provider。Excel 文件在首次读取时打开，后续缓存未命中通过 Reset 复用同一 Reader 和文件句柄，直到加载失败或 Shutdown 时关闭。IDataTableReader 不再负责 Dispose，释放入口统一为 IDataProvider.Dispose。Shutdown 会尝试释放全部表，完成清理后再报告释放异常。
 
-仓库的 `Data/Excel/SpaceData.xlsx` 是可直接读取的示例，工作表名为 `SpaceData`。默认资源名和 Sheet 名均为 attribute 的表名；可以用 `[DataTable("SpaceData", Source = "World/SpaceData", Sheet = "SpaceData")]` 指定映射。Source 不含扩展名。第 1 行是列名，第 2 行开始是数据，列名默认匹配属性名，也可以用 `[DataColumn("DisplayName")]` 覆盖映射。
+仓库的 `Data/MMO/Excel/SpaceData.xlsx` 是可直接读取的示例，工作表名为 `SpaceData`。默认资源名和 Sheet 名均为 attribute 的表名；可以用 `[DataTable("SpaceData", Source = "World/SpaceData", Sheet = "SpaceData")]` 指定映射。Source 不含扩展名。第 1 行是列名，第 2 行开始是数据，列名默认匹配属性名，也可以用 `[DataColumn("DisplayName")]` 覆盖映射。
 
 SpaceData 的 Id 就是 SpaceNo，当前行保持 1001 / MainCity 和 1002 / Arena。
 ScenePrefabPath 指定客户端静态场景 Prefab 的逻辑资源路径，相对于 Unity Assets，包含 `.prefab` 扩展名。
@@ -150,10 +150,12 @@ SpaceDataTable warmed = await System.Threading.Tasks.Task.Run(
 
 ## 集群启动配置
 
-集群 JSON 顶层通过 `dataRoot` 指定数据目录。`Server/Config/local-dev.json` 已配置：
+MOBA 的 `Server/MOBA/Config/local-dev.json` 指向 `../../../Data/MOBA/Excel`，仅提供独立的 Space 和 Npc 表。
+
+MMO 集群 JSON 顶层通过 `dataRoot` 指定数据目录。`Server/MMO/Config/local-dev.json` 已配置：
 
 ```json
-"dataRoot": "../../Data/Excel"
+"dataRoot": "../../../Data/MMO/Excel"
 ```
 
 相对路径以集群配置文件所在目录为基准，也支持绝对路径。该字段必填，目录必须存在；ManagedClusterConfig.Load 将它规范化为绝对路径。现有启动脚本和 native bridge 已传递配置文件路径，无需再增加命令行参数。
@@ -170,22 +172,17 @@ ManagedRuntimeState 的 `_InitDataRuntime()` 使用该路径配置 ExcelDataProv
                   ReferenceOutputAssembly="false" />
 ```
 
-Unity 的 Plugins 目录包含匹配版本的 `DE.Share.DataTableSG.dll` 与 `ExcelDataReader.dll`。前者标记 RoslynAnalyzer 并禁用运行时平台加载；后者由 DE.Share.Data.asmdef 显式引用。ExcelDataReader 的许可证随 DLL 一同保存。服务端在打开 xlsx 前注册代码页支持，因为该库的配置构造函数会查询代码页 1252。
+`Client/Shared/Plugins`包含匹配版本的 `DE.Share.DataTableSG.dll` 与 `ExcelDataReader.dll`。前者标记 RoslynAnalyzer 并禁用运行时平台加载；后者由 DE.Share.Data.asmdef 显式引用。ExcelDataReader 的许可证随 DLL 一同保存。服务端在打开 xlsx 前注册代码页支持，因为该库的配置构造函数会查询代码页 1252。
 
 修改生成器或升级 ExcelDataReader 后，在仓库根目录执行：
 
 ```powershell
 ./Server/Framework/sync_data_plugins.ps1 -Configuration Debug
 dotnet build Server/Framework/Framework.sln
-dotnet test Server/Framework/Framework.sln --no-build --no-restore
+dotnet build Server/MMO/MMO.sln
+dotnet build Server/MOBA/MOBA.sln
 ```
 
 同步脚本从还原结果定位包目录，复制 netstandard2.0 的 Excel DLL，并保留已有 Unity meta。不要修改 Unity 自动生成的 csproj 或把生成的 C# 文件写回 Assets。
-
-Unity 菜单 `DEGF/Validate Data Tables` 会验证示例的真实读取。也可以使用项目对应的 Unity 编辑器执行：
-
-```text
-Unity.exe -batchmode -nographics -quit -projectPath <repository>/Client/Demo -executeMethod Demo.Data.Editor.DataFrameworkValidation.Validate -logFile <log-path>
-```
 
 详细契约见 [数据框架设计](DataFrameworkDesign.md)。

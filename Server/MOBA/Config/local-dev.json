@@ -1,0 +1,165 @@
+{
+  "env": {
+    "id": "moba-local-dev",
+    "environment": "dev"
+  },
+  "logging": {
+    "rootDir": "../Scripts/logs",
+    "minLevel": "Info",
+    "flushIntervalMs": 1000,
+    "EnableFile": true,
+    "rotateDaily": true,
+    "maxFileSizeMB": 64,
+    "maxRetainedFiles": 10
+  },
+  "performance": {
+    "enabled": true,
+    "outputDir": "../Scripts/performance"
+  },
+  "kcp": {
+    "mtu": 1200,
+    "sndwnd": 128,
+    "rcvwnd": 128,
+    "nodelay": true,
+    "intervalMs": 10,
+    "fastResend": 2,
+    "noCongestionWindow": false,
+    "minRtoMs": 30,
+    "deadLinkCount": 20,
+    "streamMode": false
+  },
+  "managed": {
+    "frameworkDll": "../../Framework/DE.Server/bin/Debug/net10.0/DE.Server.dll",
+    "gameplayDll": "../Moba.Server/bin/Debug/net10.0/Moba.Server.dll",
+    "preloadDlls": []
+  },
+  "dataRoot": "../../../Data/MOBA/Excel",
+  "database": {
+    "enabled": false,
+    "provider": "MongoDB",
+    "connectionString": "mongodb://127.0.0.1:27017",
+    "connectionStringEnv": "DEGF_MONGODB_URI",
+    "databaseName": "degf_moba_local_dev",
+    "minConnectionPoolSize": 0,
+    "maxConnectionPoolSize": 100,
+    "connectTimeoutMs": 10000,
+    "serverSelectionTimeoutMs": 10000,
+    "waitQueueTimeoutMs": 30000,
+    "operationTimeoutMs": 3000
+  },
+  "gm": {
+    "innerNetwork": {
+      "listenEndpoint": {
+        "host": "127.0.0.1",
+        "port": 15000
+      }
+    },
+    "controlNetwork": {
+      "listenEndpoint": {
+        "host": "127.0.0.1",
+        "port": 15100
+      }
+    },
+    "http": {
+      "listenEndpoint": {
+        "host": "127.0.0.1",
+        "port": 15101
+      }
+    },
+    "telnet": {
+      "port": 15200
+    }
+  },
+  "gate": {
+    "Gate0": {
+      "innerNetwork": {
+        "listenEndpoint": {
+          "host": "127.0.0.1",
+          "port": 17000
+        }
+      },
+      "clientNetwork": {
+        "listenEndpoint": {
+          "host": "0.0.0.0",
+          "port": 14000
+        },
+        "publicEndpoint": {
+          "host": "127.0.0.1",
+          "port": 14000
+        }
+      },
+      "telnet": {
+        "port": 15201
+      }
+    },
+    "Gate1": {
+      "innerNetwork": {
+        "listenEndpoint": {
+          "host": "127.0.0.1",
+          "port": 17001
+        }
+      },
+      "clientNetwork": {
+        "listenEndpoint": {
+          "host": "0.0.0.0",
+          "port": 14001
+        },
+        "publicEndpoint": {
+          "host": "127.0.0.1",
+          "port": 14001
+        }
+      },
+      "telnet": {
+        "port": 15202
+      }
+    }
+  },
+  "game": {
+    "Game0": {
+      "innerNetwork": {
+        "listenEndpoint": {
+          "host": "127.0.0.1",
+          "port": 17100
+        }
+      },
+      "telnet": {
+        "port": 15300
+      }
+    },
+    "Game1": {
+      "innerNetwork": {
+        "listenEndpoint": {
+          "host": "127.0.0.1",
+          "port": 17101
+        }
+      },
+      "telnet": {
+        "port": 15301
+      }
+    }
+  },
+  "login": {
+    "innerNetwork": {
+      "listenEndpoint": {
+        "host": "127.0.0.1",
+        "port": 17200
+      }
+    },
+    "http": {
+      "listenEndpoint": {
+        "host": "0.0.0.0",
+        "port": 14100
+      }
+    },
+    "telnet": {
+      "port": 15400
+    },
+    "gateSelection": "Random",
+    "requestTimeoutMs": 3000
+  },
+  "clientAdmission": {
+    "reservationTtlMs": 15000,
+    "loginTimeoutMs": 10000,
+    "maxPendingPerGate": 10000
+  }
+}

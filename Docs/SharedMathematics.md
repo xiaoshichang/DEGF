@@ -1,6 +1,6 @@
 # Shared mathematics
 
-Namespace: `DE.Share.Foundation.Mathematics`. Source: `Client/Demo/Assets/DEFramework/Scripts/DE.Share.Foundation/Mathematics`.
+Namespace: `DE.Share.Foundation.Mathematics`. Source: `Client/Shared/DEFramework/Scripts/DE.Share.Foundation/Mathematics`.
 The same pure C# sources compile into the Unity and server foundation assemblies.
 
 ## Conventions

@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <RootNamespace>Moba</RootNamespace>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\..\Framework\DE.Share.Data\DE.Share.Data.csproj" />
+      <ProjectReference Include="..\..\Framework\DE.Server.Foundation\DE.Server.Foundation.csproj" />
+      <ProjectReference Include="..\..\Framework\DE.Server\DE.Server.csproj" />
+      <ProjectReference Include="..\..\Framework\DE.Share.Foundation\DE.Share.Foundation.csproj" />
+      <ProjectReference Include="..\..\Framework\DE.Share\DE.Share.csproj" />
+      <ProjectReference Include="..\..\Framework\DE.Share.EntityPropertySG\DE.Share.EntityPropertySG.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+      <ProjectReference Include="..\..\Framework\DE.Share.EntityRpcSG\DE.Share.EntityRpcSG.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+</Project>

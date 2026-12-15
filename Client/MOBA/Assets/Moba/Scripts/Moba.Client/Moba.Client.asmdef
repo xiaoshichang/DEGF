@@ -1,0 +1,8 @@
+{
+    "name": "Moba.Client",
+    "references": [
+        "DE.Client.Foundation",
+        "DE.Share",
+        "DE.Share.Foundation"
+    ]
+}

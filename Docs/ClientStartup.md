@@ -1,5 +1,9 @@
 # 客户端启动注册
 
+两个工程各自维护 `Assets/Scenes/Runtime.unity` 的 Data Root 和 Login URL。
+MOBA 用 `MobaBootstrap` 注册基础实体和 `MobaGameInstance`，读取 `Data/MOBA/Excel`，登录端口为 14100。
+以下流程以 MMO 的 `Demo.Client` 为例。
+
 Demo.Client 引用 DE.Client.Foundation，通过 ApplicationRoot.RegisterGameplay 注册业务程序集和 GameInstance 工厂。框架不引用 Demo 类型。
 
 ## 启动顺序
@@ -13,7 +17,7 @@ DemoBootstrap 不需要挂在 GameObject 上。场景保留 ApplicationRoot 组�
 
 当前支持注册一个业务程序集和一个 GameInstance 工厂。参数不能为空，同一运行会话中重复注册会报错；未注册或工厂返回 null 也会明确报错。
 
-ApplicationRoot 用 ExcelDataProvider 初始化 DataRuntime。Data Root 在 Inspector 配置，默认 `../../../Data/Excel`，
+ApplicationRoot 用 ExcelDataProvider 初始化 DataRuntime。Data Root 在 MMO 场景中设为 `../../../Data/MMO/Excel`，
 相对 Application.dataPath 解析，也可指定绝对路径；退出时先结束实体、GameSystem 和其他服务，再关闭配置表运行时。
 SpaceData.ScenePrefabPath 是相对 Assets、包含 `.prefab` 扩展名的逻辑资源路径。
 

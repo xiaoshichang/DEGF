@@ -22,7 +22,7 @@
 
 ## 2. 模块与依赖
 
-共享运行时源码放在已有的 `Client/Demo/Assets/DEFramework/Scripts/DE.Share.Data`。服务端 `Server/Framework/DE.Share.Data` 链接同一份源码；不要只在服务端目录添加实现。
+共享运行时源码放在已有的 `Client/Shared/DEFramework/Scripts/DE.Share.Data`。服务端 `Server/Framework/DE.Share.Data` 链接同一份源码；不要只在服务端目录添加实现。
 
 ```text
 DE.Share.Data/
@@ -200,7 +200,7 @@ Provider.Dispose 统一释放资源且可重复调用。任何打开、重置或
 
 同一进程使用一套静态配置，当前不同时管理多个根目录。本接口不处理 URL、压缩包内部的 Unity StreamingAssets 或远程下载。各端启动代码负责准备可访问的本地目录，共享数据程序集不引用 Unity 路径 API。
 
-服务端从集群 JSON 顶层的 `dataRoot` 读取目录，例如 `Server/Config/local-dev.json` 配置为 `../../Data/Excel`。ManagedClusterConfig.Load 要求该字段非空、目录存在，并以配置文件所在目录为基准将相对路径转成绝对路径，再交给 `_InitDataRuntime()`。该方法仅初始化 ExcelDataProvider 和设置根目录；数据表在首次访问时按策略自动加载。启动失败或退出时清理本次启动创建的数据运行时。native bridge 沿用现有配置文件路径传递，不增加 ABI 字段。
+服务端从集群 JSON 顶层的 `dataRoot` 读取目录，例如 `Server/MMO/Config/local-dev.json` 配置为 `../../../Data/MMO/Excel`。ManagedClusterConfig.Load 要求该字段非空、目录存在，并以配置文件所在目录为基准将相对路径转成绝对路径，再交给 `_InitDataRuntime()`。该方法仅初始化 ExcelDataProvider 和设置根目录；数据表在首次访问时按策略自动加载。启动失败或退出时清理本次启动创建的数据运行时。native bridge 沿用现有配置文件路径传递，不增加 ABI 字段。
 
 ## 7. DataTableSG 与数据表
 

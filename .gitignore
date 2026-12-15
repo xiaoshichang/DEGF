@@ -1,3 +1,11 @@
+/ShareLibrary/FixedNumerics/bin/
+/ShareLibrary/FixedNumerics/obj/
+/ShareLibrary/Collision2D/bin/
+/ShareLibrary/Collision2D/obj/
+/ShareLibrary/DeterministicRandom/bin/
+/ShareLibrary/DeterministicRandom/obj/
+/ShareLibrary/FixedTick/bin/
+/ShareLibrary/FixedTick/obj/
 /Server/*/Scripts/logs/
 /Server/*/Scripts/performance/
 /Server/*/Scripts/__pycache__/

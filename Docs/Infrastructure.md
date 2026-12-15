@@ -15,6 +15,10 @@
 
 | 修改范围 | 验证范围 |
 | --- | --- |
+| `ShareLibrary/FixedNumerics` | 编译数学库。修改公开接口时，同时编译 Collision2D 和其他受影响的调用方。 |
+| `ShareLibrary/Collision2D` | 编译碰撞库，项目引用会构建匹配的 FixedNumerics。 |
+| `ShareLibrary/DeterministicRandom` | 单独编译确定性随机数库。 |
+| `ShareLibrary/FixedTick` | 单独编译固定逻辑帧时钟库。 |
 | 单个 Demo 业务 | 编译对应的 Unity 工程或服务端解决方案。双端业务数据改动需检查两端。 |
 | `Client/Shared` | 编译两个 Unity 工程及受影响的服务端解决方案。 |
 | 服务端框架 | 编译 Framework 和依赖改动接口的 Demo。 |
@@ -29,6 +33,57 @@
 ## 构建与验证
 
 以下命令均从仓库根目录执行。默认使用 Debug。C++ 构建需要 CMake、MSVC 和 Windows SDK，C# 构建需要 .NET 10 SDK。
+
+### 共享基础库
+
+[ShareLibrary.sln](../ShareLibrary/ShareLibrary.sln) 统一管理共享基础工程。各库的引用关系仍由各自的项目文件决定。
+
+```powershell
+dotnet build ShareLibrary/ShareLibrary.sln -c Release
+```
+
+### 独立定点数数学库
+
+使用 C# 9 和 .NET Standard 2.1，可单独构建，无需初始化 Unity 源码链接或构建 DEGF。
+
+```powershell
+dotnet build ShareLibrary/FixedNumerics/FixedNumerics.csproj -c Release
+```
+
+产物为 `ShareLibrary/FixedNumerics/bin/Release/netstandard2.1/FixedNumerics.dll`。
+公开类型及数值约定见[共享数学库](Foundation/SharedMathematics.md#fixed-point-encapsulation)。
+
+### 独立二维碰撞库
+
+`Collision2D` 同样使用 C# 9 和 .NET Standard 2.1。通过项目引用单向依赖 `FixedNumerics`，只使用数学库的公开接口。
+
+```powershell
+dotnet build ShareLibrary/Collision2D/Collision2D.csproj -c Release
+```
+
+部署[二维几何查询](Foundation/SharedMathematics.md#2d-geometry)时，一起使用
+`ShareLibrary/Collision2D/bin/Release/netstandard2.1/` 下的 `Collision2D.dll` 与 `FixedNumerics.dll`。
+仅使用定点数数学功能时，单独引用 `FixedNumerics.dll` 即可。
+
+### 独立确定性随机数库
+
+[DeterministicRandom](Foundation/DeterministicRandom.md) 使用 C# 9 和 .NET Standard 2.1，仅依赖标准类库。
+
+```powershell
+dotnet build ShareLibrary/DeterministicRandom/DeterministicRandom.csproj -c Release
+```
+
+产物为 `ShareLibrary/DeterministicRandom/bin/Release/netstandard2.1/DeterministicRandom.dll`。
+
+### 独立固定逻辑帧时钟
+
+[FixedTick](Foundation/FixedTick.md) 使用 C# 9 和 .NET Standard 2.1，仅依赖标准类库。
+
+```powershell
+dotnet build ShareLibrary/FixedTick/FixedTick.csproj -c Release
+```
+
+产物为 `ShareLibrary/FixedTick/bin/Release/netstandard2.1/FixedTick.dll`。
 
 ### C# 服务端
 

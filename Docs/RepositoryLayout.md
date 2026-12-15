@@ -4,6 +4,10 @@
 
 | 要修改的内容 | 维护位置 |
 | --- | --- |
+| 独立定点数数学库 | [ShareLibrary/FixedNumerics](../ShareLibrary/FixedNumerics)，仅依赖 .NET 标准类库 |
+| 独立二维碰撞库 | [ShareLibrary/Collision2D](../ShareLibrary/Collision2D)，仅通过公开接口引用 FixedNumerics，两个库都不依赖 DEGF 或 Unity |
+| 独立确定性随机数库 | [ShareLibrary/DeterministicRandom](../ShareLibrary/DeterministicRandom)，仅依赖 .NET 标准类库 |
+| 独立固定逻辑帧时钟 | [ShareLibrary/FixedTick](../ShareLibrary/FixedTick)，仅依赖 .NET 标准类库 |
 | 客户端框架和双端 C# 源码 | [Client/Shared/DEFramework/Scripts](../Client/Shared/DEFramework/Scripts) |
 | 原生引擎、网络节点和集群脚本公共实现 | [Server/Engine](../Server/Engine) |
 | .NET 服务端框架、双端源码链接工程和生成器 | [Server/Framework](../Server/Framework) |
@@ -22,7 +26,7 @@
 | `DE.Client.Foundation` | 应用架构、资源、日志、网络、UI、实体、鉴权和 GM 等客户端核心能力 |
 | `DE.Client.Features` | 可复用的游戏功能扩展层，当前保留程序集说明 |
 | `DE.Client.Editor/Editor` | 仅在 Unity Editor 编译的框架编辑器工具 |
-| `DE.Share.Foundation` | 双端共享的基础类型、定点数和纯 C# 数学类型 |
+| `DE.Share.Foundation` | 双端共享的基础类型和浮点数学类型 |
 | `DE.Share` | 双端共享的属性标记、消息和 RPC 定义 |
 | `DE.Share.DataFramework` | 配置表描述、加载、缓存、Provider 和 DataRuntime |
 | `DE.Share.Data` | 框架配置行定义，如 Space、Npc |

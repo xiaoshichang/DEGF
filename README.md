@@ -24,16 +24,15 @@ python Client/setup_links.py
 用 Unity Hub 分别添加 `Client/MMO` 和 `Client/MOBA`，使用 Unity `2022.3.62f3c1` 打开各自的 `Assets/Scenes/Runtime.unity`。
 旧工程 `Client/Demo` 已迁到 `Client/MMO`。首次导入需等待 Package Manager 解析依赖。
 
-| 两个 Unity 工程中的路径 | 实际维护位置 |
-| --- | --- |
-| `Assets/DEFramework/Scripts` | [Client/Shared/DEFramework/Scripts](Client/Shared/DEFramework/Scripts) |
-| `Assets/Plugins/Shared` | [Client/Shared/Plugins](Client/Shared/Plugins) |
+两个工程只共享 DEGF 自有源码。`Assets/DEFramework/Scripts` 链接到 [Client/Shared/DEFramework/Scripts](Client/Shared/DEFramework/Scripts)。
+从旧版升级时，关闭 Unity 并重新运行上面的命令，脚本会移除指向旧公共插件目录的联接。
 
-脚本优先建立相对目录符号链接。Windows 缺少符号链接权限时使用目录联接（Junction）。链接仅在本地创建，Git 跟踪公共源码、插件和 Unity 的 `.meta`。
+脚本优先建立相对目录符号链接。Windows 缺少符号链接权限时使用目录联接（Junction）。链接仅在本地创建。
 可重复执行，也可传入 `MMO` 或 `MOBA` 只处理一个工程。脚本遇到目标不同的已有目录会停止，避免覆盖文件。
 如果移动仓库导致联接失效，先确认它是旧联接，仅移除联接本身，再运行脚本。
 
-共享代码只在 `Client/Shared` 中修改。两个项目各自管理场景、角色、材质、UI、输入、Packages、ProjectSettings 和资源包。
+两个项目各自管理 `Assets/Plugins`、场景、角色、材质、UI、输入、Packages、ProjectSettings 和资源包。
+各自的插件目录包含生成器 DLL、ExcelDataReader、Kcp2k 源码和 ParrelSync 设置。更新数据插件时指定[目标工程](Docs/DataProjects.md#构建与-unity-接入)。
 服务端的共享 C# 工程直接引用源码，不依赖本地 Unity 链接。MMO 沿用 `Demo.*` 程序集名和资源路径。
 
 ## 构建服务器

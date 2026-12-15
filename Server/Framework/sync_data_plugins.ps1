@@ -1,6 +1,9 @@
 param(
     [ValidateSet('Debug', 'Release')]
-    [string]$Configuration = 'Debug'
+    [string]$Configuration = 'Debug',
+    [Parameter(Mandatory = $true)]
+    [ValidateSet('MMO', 'MOBA')]
+    [string]$Project
 )
 
 $ErrorActionPreference = 'Stop'
@@ -40,8 +43,8 @@ if ($null -eq $excelAssembly)
     throw 'Restored ExcelDataReader netstandard2.0 assembly was not found.'
 }
 
-$pluginsDirectory = Join-Path $repositoryRoot 'Client/Shared/Plugins'
 $generatorAssembly = Join-Path $PSScriptRoot "DE.Share.DataTableSG/bin/$Configuration/netstandard2.0/DE.Share.DataTableSG.dll"
+$pluginsDirectory = Join-Path $repositoryRoot "Client/$Project/Assets/Plugins"
 Copy-Item -LiteralPath $generatorAssembly -Destination (Join-Path $pluginsDirectory 'DE.Share.DataTableSG.dll') -Force
 Copy-Item -LiteralPath $excelAssembly -Destination (Join-Path $pluginsDirectory 'ExcelDataReader.dll') -Force
-Write-Output "Updated Unity data plugins from $($library[0].Name) and DataTableSG ($Configuration)."
+Write-Output "Updated $Project data plugins from $($library[0].Name) and DataTableSG ($Configuration)."

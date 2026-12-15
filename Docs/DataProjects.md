@@ -172,12 +172,14 @@ ManagedRuntimeState 的 `_InitDataRuntime()` 使用该路径配置 ExcelDataProv
                   ReferenceOutputAssembly="false" />
 ```
 
-`Client/Shared/Plugins`包含匹配版本的 `DE.Share.DataTableSG.dll` 与 `ExcelDataReader.dll`。前者标记 RoslynAnalyzer 并禁用运行时平台加载；后者由 DE.Share.Data.asmdef 显式引用。ExcelDataReader 的许可证随 DLL 一同保存。服务端在打开 xlsx 前注册代码页支持，因为该库的配置构造函数会查询代码页 1252。
+`Client/MMO/Assets/Plugins` 和 `Client/MOBA/Assets/Plugins` 各自保存 `DE.Share.DataTableSG.dll` 与 `ExcelDataReader.dll`。
+前者标记 RoslynAnalyzer 并禁用运行时平台加载，后者由 DE.Share.Data.asmdef 显式引用。ExcelDataReader 的许可证随 DLL 一同保存。
+服务端在打开 xlsx 前注册代码页支持，因为该库的配置构造函数会查询代码页 1252。
 
-修改生成器或升级 ExcelDataReader 后，在仓库根目录执行：
+修改生成器或升级 ExcelDataReader 后，从仓库根目录执行同步命令。以下示例只更新 MMO。更新 MOBA 时改用 `-Project MOBA`。
 
 ```powershell
-./Server/Framework/sync_data_plugins.ps1 -Configuration Debug
+./Server/Framework/sync_data_plugins.ps1 -Project MMO -Configuration Debug
 dotnet build Server/Framework/Framework.sln
 dotnet build Server/MMO/MMO.sln
 dotnet build Server/MOBA/MOBA.sln

@@ -1,8 +1,9 @@
 # 客户端程序集
 
 首次打开前从仓库根目录执行 `python Client/setup_links.py`，详见[双 Demo 使用说明](../README.md)。
-`MMO` 和 `MOBA` 分别用 Unity 打开。两个项目只链接 `Shared/DEFramework/Scripts` 与 `Shared/Plugins`。
-`Assets/DEFramework/Scripts` 和 `Assets/Plugins/Shared` 是本地链接，场景、渲染配置、UI 和业务资源则各自维护。
+`MMO` 和 `MOBA` 分别用 Unity 打开。唯一的目录链接是 `Assets/DEFramework/Scripts`，指向 `Shared/DEFramework/Scripts`。
+两个工程分别维护 `Assets/Plugins`、Packages、场景、渲染配置、UI 和业务资源。
+每个工程的 `Assets/Plugins/ThirdParty/Kcp2k` 通过本地 `.asmref` 编入 `DE.Client.Foundation`，以保留网络模块对 Kcp 内部成员的访问。
 
 `MOBA` 由 `MobaBootstrap` 注册 `MobaGameInstance`，只驱动实体更新和旧空间清理。以下 Demo 业务说明针对 MMO。
 

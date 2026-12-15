@@ -11,7 +11,6 @@
 
 # Local links to Client/Shared created by setup_links.py
 /Client/*/Assets/DEFramework/Scripts
-/Client/*/Assets/Plugins/Shared
 
 # ParrelSync cloned Unity projects
 /Client/Demo_clone_*/

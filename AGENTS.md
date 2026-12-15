@@ -9,7 +9,7 @@
 
 - 使用同一个 `main`。公共代码禁止反向依赖任一玩法，两个 Demo 不互相引用。启动和构建说明见 `README.md`。
 - `Client/MMO` 和 `Client/MOBA` 是独立 Unity 工程。首次打开前执行 `python Client/setup_links.py`。
-  框架源码及插件只维护 `Client/Shared`，两个工程的场景、模型、UI、输入、资源包和项目设置独立维护。
+  仅共享 `Client/Shared/DEFramework/Scripts` 中的自有代码。两个工程分别维护插件、第三方源码、场景、模型、UI、输入、资源包和项目设置。
 - `Server/Engine` 和 `Server/Framework` 是公共模块。业务、Config、Scripts 在 `Server/MMO` 和 `Server/MOBA` 各自目录。
   原有 Demo.* 命名属于 MMO。MOBA 使用 Moba.*，只保留启动、基础实体和独立配置。
 - `Data/MMO/Excel`、`Data/MOBA/Excel` 分别由对应客户端与服务器读取。下文的具体玩法和端口以 MMO 为例。
@@ -238,14 +238,14 @@ cmd /d /c "call Server\Engine\build_test.bat Debug <nul"
 
 - 客户端 C# 编译检查可使用 Unity 生成后的 `dotnet build Client/MMO/MMO.sln -c Debug`。
 - 启动注册验证在 Unity Test Runner 的 EditMode 中运行 `Demo.Client.Tests.GameplayRegistrationTests`。
-- 修改生成器时同步更新 `Client/Shared/Plugins` 中对应的分析器 DLL，保留现有 `.meta` 配置。
+- 修改生成器时更新目标工程 `Assets/Plugins` 中对应的分析器 DLL，保留现有 `.meta` 配置。MMO 和 MOBA 的插件独立维护。
 - 修改 DataTableSG 或升级 ExcelDataReader 后，可执行以下同步脚本：
 
 ```powershell
-./Server/Framework/sync_data_plugins.ps1 -Configuration Debug
+./Server/Framework/sync_data_plugins.ps1 -Project MMO -Configuration Debug
 ```
 
-该脚本只同步 `DE.Share.DataTableSG.dll` 和 `ExcelDataReader.dll`，其他生成器需单独同步。
+通过 `-Project MMO` 或 `-Project MOBA` 选择一个工程。脚本只同步 `DE.Share.DataTableSG.dll` 和 `ExcelDataReader.dll`，其他生成器需单独同步。
 不要手改生成的 C# 文件或 Unity 自动生成的工程文件。
 共享源码修改需验证两个 Unity 工程和服务端受影响的解决方案；NativeBridge API 表、结构布局或消息协议修改需同步检查 C++ 和 C# 两端，并重新构建。
 当前阶段仅按改动范围编译验证，不新增或运行测试；仅文档修改无需编译。

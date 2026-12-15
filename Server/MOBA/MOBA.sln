@@ -23,6 +23,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DE.Share.EntityRpcSG", "..\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DE.Share.EntityPropertySG", "..\Framework\DE.Share.EntityPropertySG\DE.Share.EntityPropertySG.csproj", "{991F3513-A670-43A1-BA2C-B9B684727D0B}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FixedTick", "..\..\ShareLibrary\FixedTick\FixedTick.csproj", "{2F960A43-F986-4D44-9135-FBC0CE7406BF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -153,6 +155,18 @@ Global
 		{991F3513-A670-43A1-BA2C-B9B684727D0B}.Release|x64.Build.0 = Release|Any CPU
 		{991F3513-A670-43A1-BA2C-B9B684727D0B}.Release|x86.ActiveCfg = Release|Any CPU
 		{991F3513-A670-43A1-BA2C-B9B684727D0B}.Release|x86.Build.0 = Release|Any CPU
+		{2F960A43-F986-4D44-9135-FBC0CE7406BF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2F960A43-F986-4D44-9135-FBC0CE7406BF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2F960A43-F986-4D44-9135-FBC0CE7406BF}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{2F960A43-F986-4D44-9135-FBC0CE7406BF}.Debug|x64.Build.0 = Debug|Any CPU
+		{2F960A43-F986-4D44-9135-FBC0CE7406BF}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{2F960A43-F986-4D44-9135-FBC0CE7406BF}.Debug|x86.Build.0 = Debug|Any CPU
+		{2F960A43-F986-4D44-9135-FBC0CE7406BF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2F960A43-F986-4D44-9135-FBC0CE7406BF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2F960A43-F986-4D44-9135-FBC0CE7406BF}.Release|x64.ActiveCfg = Release|Any CPU
+		{2F960A43-F986-4D44-9135-FBC0CE7406BF}.Release|x64.Build.0 = Release|Any CPU
+		{2F960A43-F986-4D44-9135-FBC0CE7406BF}.Release|x86.ActiveCfg = Release|Any CPU
+		{2F960A43-F986-4D44-9135-FBC0CE7406BF}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

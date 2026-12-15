@@ -8,6 +8,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+      <ProjectReference Include="..\..\..\ShareLibrary\FixedTick\FixedTick.csproj" />
       <ProjectReference Include="..\..\Framework\DE.Share.Data\DE.Share.Data.csproj" />
       <ProjectReference Include="..\..\Framework\DE.Server.Foundation\DE.Server.Foundation.csproj" />
       <ProjectReference Include="..\..\Framework\DE.Server\DE.Server.csproj" />

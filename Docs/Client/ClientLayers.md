@@ -79,12 +79,12 @@ Unity 在**挂载 Collider 的 GameObject** 上读取 Layer。同一对象上的
 | 低角度能避墙，高角度仍穿屋顶 | 检查碰撞体的顶部高度和屋檐覆盖范围，再决定是否补充 `CameraCollider`。 |
 | 新增层后角色移动和入场表现不一致 | 对照碰撞矩阵中 `Character` 一行和移动组件的 `_movementLayers`，确认包含相同的阻挡层。 |
 
-[tags]: ../Client/MMO/ProjectSettings/TagManager.asset
-[physics]: ../Client/MMO/ProjectSettings/DynamicsManager.asset
-[movement]: ../Client/MMO/Assets/Demo/Scripts/Demo.Client/Entities/DemoClientAvatarEntity/ClientPlayerAvatarMovementComponent.cs
-[camera]: ../Client/MMO/Assets/Demo/Scripts/Demo.Client/GameplaySystems/Camera/PlayerFirstPersonCamera.cs
-[runtime]: ../Client/MMO/Assets/Scenes/Runtime.unity
-[renderer]: ../Client/MMO/Assets/Settings/Renderer3D.asset
-[square]: ../Client/MMO/Assets/Demo/Asb/SceneItem/KingdomSquare/KingdomSquare.prefab
-[valley]: ../Client/MMO/Assets/Demo/Asb/SceneItem/MillValley/MillValley.prefab
-[mill]: ../Client/MMO/Assets/Demo/Asb/SceneItem/Bld_Preset_House_Windmill_01/Bld_Preset_House_Windmill_01.prefab
+[tags]: ../../Client/MMO/ProjectSettings/TagManager.asset
+[physics]: ../../Client/MMO/ProjectSettings/DynamicsManager.asset
+[movement]: ../../Client/MMO/Assets/Demo/Scripts/Demo.Client/Entities/DemoClientAvatarEntity/ClientPlayerAvatarMovementComponent.cs
+[camera]: ../../Client/MMO/Assets/Demo/Scripts/Demo.Client/GameplaySystems/Camera/PlayerFirstPersonCamera.cs
+[runtime]: ../../Client/MMO/Assets/Scenes/Runtime.unity
+[renderer]: ../../Client/MMO/Assets/Settings/Renderer3D.asset
+[square]: ../../Client/MMO/Assets/Demo/Asb/SceneItem/KingdomSquare/KingdomSquare.prefab
+[valley]: ../../Client/MMO/Assets/Demo/Asb/SceneItem/MillValley/MillValley.prefab
+[mill]: ../../Client/MMO/Assets/Demo/Asb/SceneItem/Bld_Preset_House_Windmill_01/Bld_Preset_House_Windmill_01.prefab

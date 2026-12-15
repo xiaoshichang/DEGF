@@ -1,11 +1,14 @@
-# 客户端程序集
+# 客户端架构与生命周期
 
 首次打开前从仓库根目录执行 `python Client/setup_links.py`，详见[双 Demo 使用说明](../README.md)。
 `MMO` 和 `MOBA` 分别用 Unity 打开。唯一的目录链接是 `Assets/DEFramework/Scripts`，指向 `Shared/DEFramework/Scripts`。
 两个工程分别维护 `Assets/Plugins`、Packages、场景、渲染配置、UI 和业务资源。
 每个工程的 `Assets/Plugins/ThirdParty/Kcp2k` 通过本地 `.asmref` 编入 `DE.Client.Foundation`，以保留网络模块对 Kcp 内部成员的访问。
 
-`MOBA` 由 `MobaBootstrap` 注册 `MobaGameInstance`，只驱动实体更新和旧空间清理。以下 Demo 业务说明针对 MMO。
+## 业务入口和程序集
+
+两个工程都由各自的 Bootstrap 注册业务程序集和 `GameInstance` 工厂。[MMO](../Docs/MmoDemo.md) 接入登录、输入和场景系统。
+[MOBA](../Docs/MobaDemo.md) 只驱动实体更新和旧空间清理。下文的 `Demo.*` 示例针对 MMO。
 
 | 程序集 | 职责 | 依赖方向 |
 | --- | --- | --- |
@@ -15,7 +18,11 @@
 | `Moba.Client` | MOBA 启动和基础实体 | 依赖 Foundation 和共享程序集 |
 | `Demo.Client` | MMO 业务逻辑及启动注册 | 依赖 Foundation、Features、共享程序集、Input System 和 Cinemachine |
 
-原 `DE.Client` 的实现已全部迁入 `DE.Client.Foundation`，并已移除空的 `NewBehaviourScript` 模板脚本。
+## 对象生命周期
+
+`GameInstance` 持有本人和当前逻辑空间。客户端按业务程序集发现实体，客户端类型名中的 `Client` 对应服务端的 `Server`。
+本人角色独立继承 `ClientPlayerAvatarEntity`。`ModelCmpt` 管理模型资源，`TransformCmpt` 驱动实体 Root，场景表现和旧空间清理由业务系统负责。
+修改实体、模型或切图前，先阅读[实体与空间切换约定](../Docs/Client/ClientEntities.md)和[客户端启动顺序](../Docs/Client/ClientStartup.md)。
 原 `DE.Client` 程序集改名为 `DE.Client.Features`，当前仅保留程序集说明，后续按需添加可复用功能。
 
 迁移保留现有类型命名空间和脚本 `.meta` GUID。程序集边界由目录下的 `.asmdef` 决定。
@@ -37,7 +44,7 @@ Demo 通过 `ApplicationRoot.RegisterGameplay` 注册业务程序集和 `GameIns
 AuthModule 默认向 `http://127.0.0.1:4100/api/auth` 提交带 GUID `requestID` 的鉴权请求。
 唯一 Login 进程完成鉴权、固定 Account → Gate 路由和 Gate 会话预留，返回公开 KCP 地址、SessionId、conv 及一次性 admissionToken。
 客户端携带 32 字节令牌执行 v2 握手，随后发送不含账号的 4 字节 v2 LoginReq；Gate 从预留中取得账号，继续既有 Avatar 登录及接管流程。
-LoginUrl 可配置，客户端不再枚举 Gate 或访问 Gate 的 HTTP 鉴权端口。协议、超时和集群开放顺序见 [客户端启动注册](../Docs/ClientStartup.md)。
+LoginUrl 可配置，客户端不再枚举 Gate 或访问 Gate 的 HTTP 鉴权端口。协议、超时和集群开放顺序见 [客户端启动注册](../Docs/Client/ClientStartup.md)。
 
 ## Loading 与玩家输入
 
@@ -132,7 +139,7 @@ PlayerFirstPersonCamera.MouseSensitivity 控制每像素鼠标位移对应的角
 移动上报和跑步动画读取碰撞后的实际姿态。沿用 AvatarMovement 协议及既有 100 ms 最小上报间隔和姿态阈值，服务器仍按距离预算校验。
 切图时停用控制器，入场快照和位置纠正重置下落速度。若新地图物件包住入场坐标，允许本人先走出该物件，脱离后恢复阻挡。
 四个角色的模型胶囊仅作触发器，角色之间不互相阻挡。观察者继续插值追赶服务器姿态。
-新增地面、建筑或空气墙时，参见 [Unity Layer 用途与碰撞配置](../Docs/ClientLayers.md)。
+新增地面、建筑或空气墙时，参见 [Unity Layer 用途与碰撞配置](../Docs/Client/ClientLayers.md)。
 
 ## 3D URP 与 Demo 资源
 
@@ -179,7 +186,7 @@ Push / Pop 接收 BlendParam：Cut 不使用时长；Linear、EaseInOut、EaseIn
 PlayerFirstPersonCamera 在虚拟相机上添加 CinemachineDeoccluder，沿角色观察点到镜头的方向检测遮挡。
 遇到遮挡时，PullCameraForward 立即拉近镜头，遮挡解除后平滑退回。滚轮设定距离仍为 2 到 15 米，避障时实际距离可以小于 2 米。
 
-镜头检测 SceneCollider 和 CameraCollider，忽略角色、河道阻挡和地图边界。各层对移动、镜头和渲染的影响见 [Unity Layer 用途与碰撞配置](../Docs/ClientLayers.md)。
+镜头检测 SceneCollider 和 CameraCollider，忽略角色、河道阻挡和地图边界。各层对移动、镜头和渲染的影响见 [Unity Layer 用途与碰撞配置](../Docs/Client/ClientLayers.md)。
 
 该组合遵循 Cinemachine 3.1 的 [FreeLook 示例](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/FreeLookCameras.html)。
 [ThirdPersonWithAimMode](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/ThirdPersonCameras.html) 演示另一种过肩瞄准方式：

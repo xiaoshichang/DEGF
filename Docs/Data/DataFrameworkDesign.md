@@ -1,6 +1,6 @@
 # 数据框架设计
 
-日期：2026-09-10。状态：已实现数据加载、缓存策略及预热；第 11 节描述后续二进制扩展，具体用法见 DataProjects.md。
+日期：2026-09-10。状态：已实现数据加载、缓存策略及预热；第 11 节描述后续二进制扩展，具体用法见 [DataProjects.md](DataProjects.md)。
 
 ## 1. 设计结论
 
@@ -389,4 +389,4 @@ SpaceDataTable warmed = await System.Threading.Tasks.Task.Run(
 | 服务端 | 构建实际 `Server/Framework/Framework.sln`；首版实现时已验证数据模块和 SG，按用户要求暂不保留新增的两个测试工程 |
 | Unity | 导入运行时依赖和 SG 后由 Unity 实际编译，并读取同一份示例 xlsx；有 IL2CPP 发布需求时在目标构建中验证，服务端通过不能替代该验收 |
 
-本次设计与已有 `Docs/DataProjects.md` 的共享源码和引用规则衔接。当前工作区已经存在的数据工程调整属于设计依据，本文不要求重置或覆盖这些改动。
+本次设计与已有 [DataProjects.md](DataProjects.md) 的共享源码和引用规则衔接。当前工作区已经存在的数据工程调整属于设计依据，本文不要求重置或覆盖这些改动。

@@ -1,0 +1,37 @@
+# MMO Demo
+
+MMO 保留 `Demo.*` 程序集名。客户端打开 [Runtime 场景](../Client/MMO/Assets/Scenes/Runtime.unity)，服务端构建 [MMO.sln](../Server/MMO/MMO.sln)。
+本地配置见 [local-dev.json](../Server/MMO/Config/local-dev.json)，登录端口为 4100，GM HTTP 端口为 5101。
+
+## 从登录到入场
+
+1. [DemoBootstrap](../Client/MMO/Assets/Demo/Scripts/Demo.Client/Application/DemoBootstrap.cs) 注册业务程序集和实例工厂。
+2. [DemoGameInstance](../Client/MMO/Assets/Demo/Scripts/Demo.Client/Application/DemoGameInstance.cs) 挂载输入、镜头、场景和实体更新系统，打开登录界面。
+3. 登录和会话建立后，服务端通过 Avatar 入场通知下发空间和可见实体。客户端先更新逻辑空间，再由场景系统加载表现。
+4. [LoadingInstance](../Client/MMO/Assets/Demo/Scripts/Demo.Client/GameplaySystems/Scene/Loading/LoadingInstance.cs) 按依赖组织切图。
+   切图中断时，旧回调失效，资源仍由所属组件释放。详细规则见[实体与空间切换](Client/ClientEntities.md)。
+
+## 修改入口
+
+| 改动 | 对应位置 |
+| --- | --- |
+| 角色身份、名称和职业编号 | [服务端 Avatar][server-avatar] 和 [客户端 Avatar][client-avatar] |
+| 角色、物品配置行 | [Demo.Share.Data](../Client/MMO/Assets/Demo/Scripts/Demo.Share.Data) 由两端编译，表格放在 [Data/MMO/Excel](../Data/MMO/Excel) |
+| 本人移动与动画 | `ClientPlayerAvatarMovementComponent` 处理移动，`ClientAvatarAnimationComponent` 根据实际水平位移更新动画 |
+| 玩家镜头 | [PlayerFirstPersonCamera](../Client/MMO/Assets/Demo/Scripts/Demo.Client/GameplaySystems/Camera/PlayerFirstPersonCamera.cs) 负责输入和避障 |
+| 场景和碰撞 | [Scene](../Client/MMO/Assets/Demo/Asb/Scene) 引用 [SceneItem](../Client/MMO/Assets/Demo/Asb/SceneItem) 中的物件，分层见 [Unity Layer](Client/ClientLayers.md) |
+
+## 角色与场景资源
+
+角色表 `CharacterData.xlsx` 中的 1001～1004 分别对应 Warrior、Archer、Mage、Merchant。角色跑步使用原地动画，位移由移动逻辑控制。
+调整骨架或模型缩放时检查整个 Idle 循环的脚底高度。角色控制器、镜头和动画参数见[客户端说明](../Client/README.md)。
+
+空间编号与角色编号各自独立。`SpaceData.xlsx` 的 `ScenePrefabPath` 指定场景，1001 为主城，1002 为使用郊外资源的 Arena。
+路径以 `Assets` 为根，包含 `.prefab` 扩展名。
+
+- `Assets/Demo/Asb/Scene` 下每个区域一个目录，按 `Scene[场景ID]_[区域]/Scene[场景ID]_[区域].prefab` 命名，当前区域均为 `01`。
+- `Assets/Demo/Asb/SceneItem` 下物件按 `[物件名]/[物件名].prefab` 组织。私有纹理、网格、材质和 LOD 随物件保存。
+  MMO 物件间共用的资源放在该目录的 `Common` 中，仅供 MMO 使用。
+
+[server-avatar]: ../Server/MMO/Demo.Server/DemoServerAvatarEntity
+[client-avatar]: ../Client/MMO/Assets/Demo/Scripts/Demo.Client/Entities/DemoClientAvatarEntity

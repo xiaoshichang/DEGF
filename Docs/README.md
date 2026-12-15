@@ -1,0 +1,19 @@
+# DEGF 文档索引
+
+首次使用项目请先看[启动说明](../README.md)。目录根部保留架构和 Demo 总览，单项功能与流程按主题归档。
+
+## 总览
+
+- [目录与依赖边界](RepositoryLayout.md) · [基建、编码与验证](Infrastructure.md)
+- [服务端架构](ServerArchitecture.md) · [客户端架构](../Client/README.md)
+- [MMO Demo](MmoDemo.md) · [MOBA Demo](MobaDemo.md)
+
+## 专题
+
+| 目录 | 文档 |
+| --- | --- |
+| Avatar | [跨 Game 迁移](Avatar/AvatarEntityImmigrationDesign.md) · [主动退出与会话边界](Avatar/ActiveLogoutDesign.md) |
+| Client | [启动与入场](Client/ClientStartup.md) · [实体与切图](Client/ClientEntities.md) · [MMO 碰撞层](Client/ClientLayers.md) |
+| Data | [配置表接入](Data/DataProjects.md) · [数据框架设计](Data/DataFrameworkDesign.md) |
+| Foundation | [异常处理](Foundation/ErrorHandling.md) · [共享数学库](Foundation/SharedMathematics.md) |
+| Protocol | [RPC 与系统命令](Protocol/RpcAndSystemCommand.md) · [RPC 初版方案（历史参考）](Protocol/RpcDesign.md) |

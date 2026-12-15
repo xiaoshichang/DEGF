@@ -32,7 +32,7 @@ python Client/setup_links.py
 如果移动仓库导致联接失效，先确认它是旧联接，仅移除联接本身，再运行脚本。
 
 两个项目各自管理 `Assets/Plugins`、场景、角色、材质、UI、输入、Packages、ProjectSettings 和资源包。
-各自的插件目录包含生成器 DLL、ExcelDataReader、Kcp2k 源码和 ParrelSync 设置。更新数据插件时指定[目标工程](Docs/DataProjects.md#构建与-unity-接入)。
+各自的插件目录包含生成器 DLL、ExcelDataReader、Kcp2k 源码和 ParrelSync 设置。更新数据插件时指定[目标工程](Docs/Data/DataProjects.md#构建与-unity-接入)。
 服务端的共享 C# 工程直接引用源码，不依赖本地 Unity 链接。MMO 沿用 `Demo.*` 程序集名和资源路径。
 
 ## 构建服务器
@@ -64,4 +64,4 @@ python Server/MOBA/Scripts/kill_server_cluster.py
 启动和停止均支持 `--config`、`--exe`。使用自定义路径时，停止命令传入相同参数。停止脚本按程序与配置路径匹配并强制结束节点。
 默认配置关闭数据库。启用时两套配置使用不同数据库名。
 
-更多说明见[客户端](Client/README.md)、[启动注册](Docs/ClientStartup.md)、[数据表](Docs/DataProjects.md)和 [MMO 物理层](Docs/ClientLayers.md)。
+完整目录见[文档索引](Docs/README.md)。常用入口包括[启动注册](Docs/Client/ClientStartup.md)、[配置表接入](Docs/Data/DataProjects.md)和 [MMO 物理层](Docs/Client/ClientLayers.md)。

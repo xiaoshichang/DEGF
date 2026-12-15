@@ -4,28 +4,17 @@ Unity 工程位于 `Demo`，框架源码位于 `Demo/Assets/DEFramework/Scripts`
 
 | 程序集 | 职责 | 依赖方向 |
 | --- | --- | --- |
-| `DE.Client.Foundation` | 与游戏类型无关的核心功能：应用架构、资源、日志、网络、UI、输入、Entity、鉴权、GM 和摄像机 | 依赖共享程序集、Cinemachine 和 Input System，不依赖 Features 或 Demo |
+| `DE.Client.Foundation` | 与游戏类型无关的核心功能：应用架构、资源、日志、网络、UI、输入、Entity、鉴权、GM 和摄像机 | 依赖共享程序集、Cinemachine 和 Input System，不依赖 Features 或项目业务 |
 | `DE.Client.Features` | 某一类游戏可以复用的功能，例如移动控制、特定类型的镜头策略 | 依赖 Foundation 和双端共享程序集 |
 | `DE.Client.Editor` | 框架的 Unity 编辑器工具 | 依赖 Foundation，仅在 Editor 编译 |
-| `Demo.Client` | Demo 业务逻辑及启动注册 | 依赖 Foundation、Features 和共享程序集 |
-| `Demo.Editor` | Demo 几何体资源生成工具 | 仅依赖 Unity Editor 和 URP，不依赖游戏运行时 |
 
-原 `DE.Client` 的实现已全部迁入 `DE.Client.Foundation`，并已移除空的 `NewBehaviourScript` 模板脚本。
-原 `DE.Client` 程序集改名为 `DE.Client.Features`，当前仅保留程序集说明，后续按需添加可复用功能。
+`Demo` 是保留的 Unity 工程目录名。`Assets/Scenes/Runtime.unity` 只放置框架入口、相机、光照和 EventSystem。
+默认 `FrameworkGameInstance` 注册 `EntityUpdateSystem`，不打开业务界面，不发起登录，不加载具体的模型或场景。
 
-迁移保留现有类型命名空间和脚本 `.meta` GUID。程序集边界由目录下的 `.asmdef` 决定。
-Foundation 保留原程序集 GUID，Features 沿用原 Client 的程序集 GUID；引用核心类型的程序集需要直接引用 Foundation。
-
-Application 层常驻子模块统一使用 Module 命名：UIModule、AssetModule、NetworkModule、AuthModule、GMModule、CameraModule、InputModule。
-System 表示 GameInstance 下的玩法模块，例如 Demo 的 CameraSystem、InputSystem、SpaceSceneSystem 和框架的 EntityUpdateSystem。
-Foundation 的 `Gameplay` 目录集中保存 GameInstance 及其 partial 文件；`Gameplay/Systems` 保存 GameplaySystem、GameSubsystem 和通用玩法系统。
-ApplicationRoot 及应用 Module 保留在 `Framework` 或其原有模块目录，GameInstance 的重新登录重建不会重建这些应用 Module。
-
-Demo 通过 `ApplicationRoot.RegisterGameplay` 注册业务程序集和 `GameInstance` 工厂，Foundation 不引用 Demo 类型。
-新增游戏类型相关的通用功能放入 Features，具体游戏业务放入对应游戏的程序集。
-
-在 Unity 中刷新资源并重新生成 IDE 项目文件后，可构建 `Demo/Demo.sln`。
-启动注册的回归验证位于 Unity Test Runner 的 EditMode 测试 `Demo.Client.Tests.GameplayRegistrationTests`。
+项目可在 `BeforeSceneLoad` 时调用 `ApplicationRoot.RegisterGameplay`，提供自己的程序集和 `GameInstance` 工厂。
+自定义实例负责注册所需系统和处理旧空间清理，详见[客户端启动](../Docs/ClientStartup.md)。
+业务资源和程序集应独立于 `Assets/DEFramework`，保留框架依赖方向和脚本 GUID。
+修改程序集后在 Unity 刷新资源并重新生成 IDE 工程，再构建 `Demo/Demo.sln`。
 
 ## Login 接入
 
@@ -45,7 +34,7 @@ Prefab 的根节点必须有 RectTransform，且恰好有一个实现 ILoadingVi
 
 ```csharp
 // 先在此路径制作业务 Prefab，并在根节点挂载 LoadingViewBase 或业务派生视图。
-var request = new LoadingRequest("Demo/Asb/UI/Loading/Loading.prefab");
+var request = new LoadingRequest("Project/Asb/UI/Loading/Loading.prefab");
 ILoadingView view = UIModule.Instance.ShowLoading(request);
 view.SetProgress(0.5f);
 view.SetProgress(1.0f);
@@ -85,52 +74,16 @@ Awake 阶段只记录旧模块，接管延后到 PlayerInputModule.Start，确�
 禁用期间的输入不排队，尚未抬起的触屏输入需先释放再接受新触摸。
 输入许可由底层输入模块统一检查，业务消费经过筛选的输入，不在各个按钮、GM 命令或游戏逻辑中独立判断。
 其他底层输入模块可订阅 PlayerInputEnabledChanged 清理持续输入状态。
-InputModule 由 ApplicationRoot 在 UIModule 之后初始化，封装 UI 输入许可、窗口焦点及鼠标捕获；Demo 不引用 UIModule 的读取许可。
-玩法动作通过 `InputSystem → InputModule / PlayerInputActions → Unity Input System` 查询，不直接读取设备。
+InputModule 由 ApplicationRoot 在 UIModule 之后初始化，封装 UI 输入许可、窗口焦点及鼠标捕获。
+玩法动作通过 `InputModule / PlayerInputActions → Unity Input System` 查询，不直接读取设备。
 Input System 使用 1.11.2，以兼容当前 Cinemachine 3.1.8 使用的输入 API；Active Input Handling 设为 Both，保留旧 UI 模块和 GM 输入。
 安装或修改 Active Input Handling 后需要重启 Unity 编辑器；刷新资源并重新生成 IDE 工程后再执行客户端编译。
 `DE.Client.Foundation/Framework/PlayerInput` 与 Camera 同级；InputModule 管理动作实例集合和应用级输入状态，PlayerInputActions 复制业务模板并消费应用输入许可。
-禁用或失焦立即停用动作，恢复后连续轴按当前设备状态读取，不回放禁用期间的事件；InputSystem 不依赖鉴权状态。
-Demo 动作配置位于 `Assets/Demo/Asb/Input/DemoInputActions.inputactions`，可在 Unity Input Actions 编辑器中修改；沿用 AssetModule 加载和句柄释放。
-Move 绑定 WASD 和手柄左摇杆，MouseLook 绑定鼠标位移，StickLook 绑定右摇杆，Scroll 绑定滚轮，LookHold 绑定鼠标右键，Cancel 绑定 Escape。
-通用 HID 手柄可能被 Input System 识别为 Joystick，而不是 Gamepad；Move 同时绑定 `<Joystick>/stick`。
-当前北通 `HID::BETOP CONTROLLER` 的右摇杆采用 Z / Rz 双轴，使用模拟 2DVector 组合（Right=Z、Down=Rz）及摇杆死区。
-该双轴映射只匹配这一设备布局，不将其他 Joystick 的附加轴假定为右摇杆；其他型号需按 Input Debugger 暴露的控件补充绑定。
-摇杆使用 Input System 的默认死区，移动保留模拟幅度；同时输入时由 Move 动作选择幅度较大的绑定，不将两种设备输入相加。
-这一阶段 UI 仍由现有 PlayerInputModule 驱动，未迁移到 InputSystemUIInputModule，也未提供改键界面。
+禁用或失焦立即停用动作，恢复后连续轴按当前设备状态读取，不回放禁用期间的事件。
 
-InputSystem 位于 Demo.Client/GameplaySystems/Input，只提供 Move、MouseLook、StickLook 等动作查询。
-InputSystem 初始化时启用动作，动作查询直接使用 PlayerInputActions 的统一许可；UI 限制和焦点由 InputModule 管理。
-系统清理时释放动作和鼠标捕获，登录及退出状态不参与动作启用判断。
-初始化及调用顺序由所属玩法流程保证，资源加载失败和部分初始化清理仍保留必要处理。
-UnityEngine.Input 的直接查询不会被引擎停用，GM 原有的直接键盘读取保留原行为。网络、加载、UI 动画及已开始的业务流程继续运行。
+具体动作和绑定由业务层提供。创建的 `PlayerInputActions` 应在所属系统清理时释放。
 
-Demo 本人的 MovementCmpt 为纯客户端组件，消费 Move 动作处理位移和角色朝向，不参与属性树，也不处理镜头输入或鼠标捕获。
-CameraSystem.Update 消费 InputSystem 的镜头动作；最后注册的 EntityUpdateSystem 通过实体自身 Update 驱动移动。
-移动满幅默认速度为每秒 5 单位，由 TransformCmpt.MoveSpeed 控制；使用镜头控制 Yaw 定义前后左右，Y 保持不变。
-EntityUpdateSystem 对当前空间、观察者和本人建立帧快照，跳过已移除或已清理实体，回调中新增成员下帧生效；不更新待销毁的旧空间。
-ClientEntity.UpdateEntity 只进入已初始化实体的 Update；ClientAvatarEntity 驱动观察者插值，DemoClientPlayerAvatarEntity 驱动本人移动组件。
-GameInstance 不再包含 Movement 更新分支，DemoGameInstance 也不直接调用移动组件。镜头输入先于移动执行，轨道和移动共用同一份本帧朝向。
-不将上一帧输出相机的阻尼结果反馈给移动，避免转镜头时角色朝向落后一帧；镜头俯仰不参与水平移动。
-镜头转动后移动方向随之改变；键盘相反方向抵消，斜向限制为单位长度，摇杆轻推按幅度减速，镜头俯仰不改变移动速度。
-角色朝向始终与本帧的实际移动方向一致，包括后退、侧移和斜向移动；不移动时保留最后朝向。
-按住鼠标右键后锁定并隐藏指针，左右拖动调整 Yaw，上下拖动调整 Pitch；鼠标向上移动时视线抬高，松开右键或按 Escape 恢复指针。
-俯仰角限制为 -20°～80°，水平角可连续环绕；镜头转角独立于角色朝向，角色在后续移动时按本帧镜头控制角转向。
-PlayerFirstPersonCamera.MouseSensitivity 控制每像素鼠标位移对应的角度，默认 0.3；相对鼠标位移不乘 deltaTime，静止鼠标不会因镜头变化而继续自转。
-右摇杆无需按住鼠标右键，按 StickLookSpeed（默认 180 度／秒）乘摇杆幅度和 deltaTime 旋转镜头。
-滚轮向前拉近、向后拉远，无需按住右键；ZoomSensitivity 默认为原始滚轮单位的 2/120，Windows 常见的一格 120 单位对应 2 个距离单位。
-本人镜头初始距离为 10，最小 2、最大 15；缩放由 CameraRig 统一限制，不改变移动方向和高度。
-鼠标捕获由 InputModule 管理，动作读取经过 InputSystem / PlayerInputActions；禁用输入、失焦、切图或退出时释放指针，恢复后重新按下右键才开始转向。
-移动更新本人 Root 的本地表现姿态，沿用 AvatarMovement 协议及既有 100 ms 最小上报间隔和姿态阈值，由服务器校验并广播给观察者。
-组件仅在当前空间加载完成且本人模型就绪后工作；切图暂停，每次入场重新采用恢复的 Root 姿态，不处理地形、碰撞或动画。
-
-## 3D URP 与 Demo 资源
-
-项目默认使用 3D 模式和 `Assets/Settings/Renderer3D.asset`，由现有 `UniversalRP.asset` 引用。
-Runtime 场景使用透视相机和有阴影的方向光；新场景模板为 `Lit 3D (URP)`。
-原有 Renderer2D 保留为可选 Renderer，项目不再依赖 2D Feature 包。
-
-### 摄像机
+## 摄像机
 
 底层采用 Cinemachine 3.1.8（最低 Unity 2022.3），依赖通过 Package Manager 解析。
 `DE.Client.Foundation/Framework/Camera` 中的 CameraModule 是 Application 级模块，生命周期由 ApplicationRoot 驱动。
@@ -156,127 +109,3 @@ Brain 完全由 CameraModule 创建、管理和销毁，输出相机不预挂 Ci
 - DeactivateCamera 停止控制并冻结当前画面；CameraRig.VirtualCamera 可供特殊玩法添加 Cinemachine 扩展。
 
 通用模块不读取设备输入；后续鼠标、手柄等输入应通过统一输入入口并遵守 UIModule.CanPlayerInput，再调用镜头调整接口。
-Demo 的 CameraSystem 位于独立业务目录，通过 Stack<CameraStackItem> 管理镜头模式，仅提供 Push、Pop、Clear 和栈顶查询，不订阅业务事件或创建默认模式。
-CameraStackItem 提供初始化、激活、停用、更新和清理通知；只有栈顶模式消费输入。
-Push / Pop 接收 BlendParam：Cut 不使用时长；Linear、EaseInOut、EaseIn、EaseOut 必须指定有限的正数 Duration（秒）。
-覆盖保留模式状态，弹出的镜头保留到混合结束后销毁；Clear 立即销毁全部模式，空栈冻结当前输出。
-当前唯一实现 PlayerFirstPersonCamera 由业务通过构造参数传入 Transform 目标，保留现有玩家轨道镜头表现，持有输入灵敏度并处理旋转、缩放及鼠标捕获。
-玩家模式通过 InputSystem.CanReadInput 控制输入消费，输入禁用、失去控制及清理时释放鼠标捕获；Movement 依赖栈顶镜头提供的控制角计算移动方向。
-玩家模式通过 RotateCamera 改变独立的轨道 Yaw / Pitch，通过 ZoomCamera 调整距离，并继续通过 RotationComposer 观察角色。
-玩家镜头将 RotationDamping 设为 0，使观察目标即时回到构图位置；保留 PositionDamping 平滑跟随目标移动，避免观察层再次滞后追赶。
-每次入场先按恢复后的角色朝向初始化镜头 Yaw，此后角色转身不会带动镜头。
-
-该组合遵循 Cinemachine 3.1 的 [FreeLook 示例](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/FreeLookCameras.html)。
-[ThirdPersonWithAimMode](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/ThirdPersonCameras.html) 演示另一种过肩瞄准方式：
-旋转独立的瞄准目标，由 ThirdPersonFollow 同时控制位置和朝向，不能将两种方式的输入与朝向控制混用。
-DemoGameInstance 依次注册 InputSystem、CameraSystem、SpaceSceneSystem、EntityUpdateSystem，保证镜头先消费本帧输入，再更新实体。
-SpaceLoadingSubSystem 在新入场和离开当前空间时调用 CameraSystem.Clear；Loading DAG 在成员加载和连续切图检查后创建玩家模式，传入本人 Root.transform，调用 Push(item, BlendParam.Cut)。
-随后关闭 Loading、恢复输入；本帧 LateUpdate 在渲染前写入镜头输出。
-本人 Root 跨空间保留，镜头绑定实体 Root；目标选择和切图时机均由上层业务控制，CameraSystem 和 CameraStackItem 不依赖空间或实体。
-PrepareSpaceCamera 是业务 DAG 节点名，开始时只压栈一次，中断时调用 Clear；镜头输入在下一次 CameraSystem.Update 消费。
-
-`Assets/Demo/Asb` 下的资源按以下目录组织，Unity 中 1 单位对应 1 米，Y 向上、Z 为角色前方：
-
-| 目录 | 内容 |
-| --- | --- |
-| `SceneItem` | 每个物件一个同名目录和 Prefab；`Common` 保存共享材质和网格。白盒场景仅复用 `WhiteboxCube`、`WhiteboxPlane` |
-| `Scene` | `Scene1001_01/Scene1001_01.prefab`、`Scene1002_01/Scene1002_01.prefab`，每个场景区域一个目录 |
-| `Character` | Warrior、Archer、Mage、Merchant 各占一个目录，分别包含自己的 Prefab、Controller、Animations、Materials、Meshes 和 Icon.png 头像 |
-
-两张白盒地图均为 128 × 128 米，采用连续单块 Plane 地面与少量 Cube 占位，原点在地面中心，并提供 `SpawnPoint`。
-城镇仅保留主路、广场、建筑体块与边界；野外仅保留道路、河流和桥、农田、森林体块、瀑布与猎人营地。
-场景目录目前仅保存同名 Prefab 及其 meta，后续 NavMesh、流式加载后处理数据随区域扩展；物件的私有资源与 LOD 随物件目录扩展。
-空间编号以 `Data/Excel/SpaceData.xlsx` 的 Id 为准，`ScenePrefabPath` 明确指定客户端静态场景 Prefab：
-
-| SpaceNo | Name | ScenePrefabPath |
-| --- | --- | --- |
-| 1001 | MainCity | `Demo/Asb/Scene/Scene1001_01/Scene1001_01.prefab` |
-| 1002 | Arena | `Demo/Asb/Scene/Scene1002_01/Scene1002_01.prefab` |
-
-Arena 当前复用 Outskirts 静态地图。资源路径相对于 Assets，使用 `/` 并包含 `.prefab` 扩展名。
-SpaceSceneSystem 按 SpaceNo 查表并异步加载 ScenePrefabPath；新增空间只需配置对应行，不再修改编号分支。
-ApplicationRoot 负责初始化和关闭 DataRuntime；Inspector 中的 Data Root 默认为 `../../../Data/Excel`，相对 Application.dataPath 解析，
-也支持绝对路径。独立客户端需部署配置表并设置对应目录，当前不会自动把仓库 Excel 打入客户端资源包。
-Space 的表现资源以地图 Prefab 提供，不生成对应的 `.unity` 文件，也不使用 Unity SceneManager 管理空间切换。
-SpaceSceneSystem 只管理空间切换和静态场景子模块；每个非 Space 实体自动装配 ClientModelComponent，独立持有自己的模型资源和加载状态。
-GameSystem 基类统一维护 GameSystemState（Created / Initializing / Running / Stopping / Stopped），派生系统通过 State 读取生命周期状态。
-GameInstance 仅更新 Running 系统，初始化和清理入口负责状态转换，派生系统不再保存额外的停止标记。
-GameSystem 下边界明确的常驻模块统一称为 GameSubsystem，使用 AddGameSubsystem / GetGameSubsystem<T> 挂载和查询，
-由所属系统驱动 Initialize / Update / UnInitialize，按注册顺序初始化和更新、逆序清理。
-业务系统位于 Demo.Client/GameSystems，每个系统一个目录；SpaceSceneSystem 下包含主文件、Loading 和 Streaming 子目录。
-SpaceLoadingSubSystem 和 SpaceStaticSceneStreamingSubSystem 均继承 GameSubsystem，由 SpaceSceneSystem 持有；前者管理切图流程、UI 和输入。
-后者整张加载 ScenePrefabPath 指定的 Prefab，实例化到 Space.Root/StaticScene 下；后续流式策略在此模块扩展。
-实体模型通过 ModelCmpt.LoadAsync(path) 异步加载，返回并通过 LoadHandle 公开 AssetLoadHandle；调用方使用 RegisterCompleted 订阅完成。
-组件只管理加载、实例替换和资源释放，不引用 ClientSpaceEntity，不提供空间相关的 Prepare / Load / IsReady / Show / Release 重载。
-Root 位于对应 Entity.Root/Model 下，IsLoaded 表示当前有已实例化并挂接的可用模型；连续加载时保留旧模型，IsLoaded 继续为 true，释放模型后为 false。
-LoadHandle 表示最新请求，ModelHandle 表示当前模型所持有的资源句柄；最新模型就绪要求 IsLoaded 为 true 且两个句柄引用一致。
-不再维护 ModelLoad 或 Prepared / Loading 等状态枚举。
-新模型实例化成功后才销毁上一次模型并释放其资源，尚未完成的旧请求在再次加载时取消；加载失败保留旧模型。
-新实例的初始状态由 ClientModelComponent._OnLoadCompleted 决定：模型根节点默认启用，Prefab 保留自身初始状态；组件清理统一释放模型和句柄。
-每个非 Space Entity 只装配一个 ModelCmpt，并由该组件维护唯一当前模型；组件集合会拒绝重复装配同一组件类型。
-加载句柄和模型的资源所有权均归组件；Loading 中断只使旧回调失效并停止调度，不直接释放模型或请求句柄。
-旧图实体销毁通过 UnInitializeEntity 驱动组件清理；复用的本人实体由组件下一次加载接管请求，并在替换成功后释放旧模型。
-ClientModelComponent 显式不参与属性树，不标记 EntityComponent；组件的本地状态不会写入同步协议。
-Avatar 的 ClientAvatarBasicInfoComponent 按 CharacterID 计算 PrefabPath；Npc 的纯客户端 ClientNpcBasicInfoComponent 当前提供 Merchant 的 PrefabPath。
-BasicInfo 只提供路径，不在生命周期中发起模型加载；Loading 等上层流程读取路径并直接调用 ModelCmpt.LoadAsync，不再定义模型加载接口。
-LoadingInstance 位于 Demo.Client/GameSystems/SpaceSceneSystem/Loading，代表一次完整的切换空间流程，保存旧新空间及其全部成员的引用快照。
-SpaceLoadingSubSystem 是常驻子系统，LoadingInstance 是其中的一次切图实例；LoadingInstance.Entities.cs 检查最新 LoadHandle 成功、模型可用且 ModelHandle 与其一致后判定就绪，不维护模型或句柄集合。
-模型对象和资源归组件持有；本人切图时先隐藏旧模型，直到新模型加载成功再替换，旧空间清理不提前释放本人的模型。
-RPC 先建立新逻辑并更新 CurrentSpaceEntity；旧空间和观察者的完整逻辑销毁由业务 DAG 执行，本人逻辑对象保留。
-DAG 节点通过 DependsOn 声明依赖，Kahn 算法计算拓扑顺序；主线程执行节点，成员 Prefab 可以同时发起异步加载，不引入多线程。
-_BuildGraph 将阶段声明与主干依赖分开，成员并行加载在独立方法中组织。
-Graph.Statistics 保存整图、编译、准备、执行、中断清理和业务阶段的计时，以及所有节点的开始、结束和耗时。
-计时使用 UTC 时间戳和 Stopwatch 耗时；并行阶段按实际时间跨度统计，中断清理单独记录，默认不自动打印日志。
-节点 OnPrepare 在正式调度前无视依赖发起资源请求，正式执行仍等待依赖；OnInterrupt 按正向拓扑顺序覆盖所有节点且只执行一次。
-旧成员、旧空间节点在 OnInterrupt 完成必要销毁，由实体生命周期清理成员模型和请求；场景资源节点释放自己持有的句柄。
-流程为打开 Loading 并锁输入、清理旧成员、清理旧空间、加载新场景、加载全部新成员表现、检查连续切图、准备镜头、关闭 Loading 并解锁输入。
-连续入场立即停止旧调度，由中断钩子完成必要清理；最新流程也持有完整旧空间快照，覆盖未启动的连续切图。过期回调失效，中途不归还控制权。
-模型路径由各自 BasicInfo 组件提供并由 Loading 传入模型组件；没有模型路径及加载句柄的实体只保留逻辑 Root。
-`Data/Excel/CharacterData.xlsx` 包含 CharacterID、PrefabPath、IconPath；1001～1004 分别对应 Warrior、Archer、Mage、Merchant。
-Demo Avatar BasicInfo 的同步属性仅包含广播的 Name、CharacterID；新建角色默认 Warrior，名称为 Player- 加 Guid 的前六位，迁移恢复已有身份。
-名字和角色编号暂按初始化后固定处理。MainPanel 在左上角显示本人的名字和配置头像，仅在显示或更换本人对象时读取，不监听身份属性变化。
-ClientAvatarTransformComponent 在初始化、坐标 setter 和完整属性包应用后更新 Avatar Root；模型组件不依赖坐标组件。
-当前 Npc 没有坐标属性，其模型使用默认坐标。
-地图 Prefab 仅包含静态场景内容，相机和光照由客户端统一管理。
-角色不预置在静态地图内，按需实例化。各角色以单个约 1.9 米高的胶囊同时表示头部与身体，不另设头部；胶囊正面有两个眼睛，顶部保留职业帽子。
-球形双手与胶囊保持少量距离，无腿脚和手臂模型，武器随对应手部锚点放置。
-
-角色之间不共用 Mesh、材质、动画或 Controller，也不引用 SceneItem 中的资源。
-每个角色分别保存 Idle、Run、Hit（受击）、Jump、Death、Attack 六个动画；职业以头盔与剑盾、猎人帽与弓、法师帽与法杖、便帽与交易木锤区分。六种动作已适配悬浮球形手，Controller 与参数保持兼容。
-动画统一绑定 `Visual/BodyPivot/LeftHandPivot`、`RightHandPivot`；双手和武器按同一手部枢轴运动，不再绑定腿脚。
-Animator 的 `Speed` 大于 0.1 时跑步，小于 0.1 时待机；`Attack`、`Hit`、`Jump`、`Death` 为 Trigger。
-死亡状态没有出口；重生时由业务显式重置 Animator。动画不驱动实体根位移，Jump 只抬升 Visual，实际移动和碰撞由业务控制。
-
-现有编辑器菜单 `DEGF/Demo/Generate Geometry Assets` 属于旧版资源生成工具，会生成旧目录和完整四肢。
-当前白盒 Prefab 直接作为资源维护，不使用该工具覆盖。
-
-实体框架从 `DE.Client.Foundation/Entities/ClientEntity` 开始派生，组件从 `ClientEntityComponent` 派生。
-客户端独立维护生命周期、组件集合和 EntitySerializer。
-GameInstance.Root 下建立 EntityRoot，所有实体 Root 按 `[实体实际类型名][Guid]` 命名并平铺挂载，身份恢复后刷新名称。
-ClientEntityFactory 初始化时接收 EntityRoot.transform，并在创建本人和观察者时传入实体；实体自行创建和销毁 Root，GameInstance 不维护根节点实体集合。
-空间成员关系不改变实体根节点父级；地图表现由 GameSystem 挂在对应 Space.Root 下，资源仍由系统管理。
-框架在鉴权初始化前反射扫描 `ApplicationRoot.RegisterGameplay` 注册的业务程序集，自动发现 Avatar、PlayerAvatar、Space 和 Npc。
-`DemoClientAvatarEntity : ClientAvatarEntity` 对应 `DemoServerAvatarEntity`，用于观察者实体。
-`DemoClientPlayerAvatarEntity : ClientPlayerAvatarEntity` 仅由登录流程创建本人，两个业务分支通过相同的 BasicInfo 组件属性复用协议。
-Space 对应 `DemoClientSpaceEntity` / `DemoServerSpaceEntity`；本人直接处理逻辑入场，表现加载由 GameInstance 下的 GameSystem 负责。
-普通 Avatar 与 PlayerAvatar 分别从 ClientAvatarEntity、ClientPlayerAvatarEntity 发现，普通分支排除本人类型；没有业务类型时回退到对应框架类型。
-`ClientEntityFactory` 按客户端类名中的 `Client` → `Server` 建立服务器名称映射，排除 PlayerAvatar 分支。
-Npc 使用 `DemoClientNpcEntity` / `DemoServerNpcEntity` 对应。
-DemoGameInstance 不再手动注册实体，反射构造的业务类型使用 Preserve 保留；会话重置及鉴权清理时清空类型注册。
-EntityPropertyAttribute、EntityComponentAttribute 和 EntityPropertyFlag 统一定义在 `DE.Share/Entities`，双端通过 `DE.Share.Entities` 使用。
-服务器在 DE.Server.Entities 内实现对应类型，双端使用版本 4 的属性树协议。
-实体是根节点，`Guid` 是根叶属性；`[EntityComponent]` 标记实体持有组件的属性，如 `TransformCmpt`，组件内再声明 `[EntityProperty]`。
-节点路径使用各级属性名的 UTF-8 FNV-1a 64 位哈希；组件类名、装配顺序和继承层级不参与协议标识，继承属性平铺在所在节点。
-组件通过 `AddComponent(component)` 装配；SG 生成组件引用到持有属性名哈希的路由，并串接基类路由，不在组件保存名称。
-业务在 partial 类内的私有 `__` 字段上声明 `[EntityProperty]`，生命周期和回调保留在手写文件；SG 在 `.g.cs` 中生成访问器、强类型编解码和服务端脏标记。
-客户端不维护脏属性集合或生成 Patch，setter 只负责赋值和业务回调。
-服务器由 `AutoSyncProperty` 控制追踪及自动同步，默认关闭，仅 ServerAvatarEntity 开启；脏集合由 `ServerEntity.AutoSyncProperties.cs` 按需创建。
-各 ServerSpaceEntity 每 50 ms 驱动本空间成员 Avatar 同步；空间清理时停止定时器，Space 自身不自动同步，仍通过入场快照传递状态。
-不创建运行时属性 metadata、反射或读写委托；暂不支持数组、List、Dictionary 等容器属性，不支持的字段类型在编译期报错。
-Profile 区分 Owner、Observer、Migration；Mode 区分 Snapshot、Patch。Owner 同时接收 ClientServer 和 AllClients，Observer 接收 AllClients。
-Snapshot 恢复状态；服务器 setter 仅按属性路径标脏，发送时由 SG 读取当前字段，每个属性只发送最新值，发送后清空脏集合，暂不处理发送失败或重试。
-不记录中间值，不保证跨属性变化顺序；本地回调仍逐次执行。RPC 与属性同步不保证相互顺序，服务器没有接收 Patch 的入口。
-客户端依赖有序传输按包和记录的接收顺序应用，不维护同步基线，不去重或检查序号缺口；Owner 快照在入场 RPC 中建立空间引用后应用。
-接收端先完整校验，再重新解析并直接赋值后备字段，不触发属性回调；业务通过 `OnPropertiesApplied` 读取本次属性状态更新，不将其作为逐次变化事件。
-Owner / Observer 跳过未知节点；`Guid` 必须存在，Migration 严格要求完整且兼容的服务端状态。
-双端 Transform 组件直接操作 `Position` 和 `Rotation` 属性，使用共享数学类型，属性访问器由 SG 生成。

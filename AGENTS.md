@@ -36,44 +36,30 @@ Gate 从预留记录取得账号；令牌只能用于对应会话的首次握手
 - `ServerEntity`、`ClientEntity` 分别作为双端实体继承根，以 `Guid` 唯一标识，各自实现生命周期、组件管理、属性描述和序列化。
 - 实体统一通过 `UnInitializeEntity()` 结束生命周期，依次执行 `PreUnInitialize()`、`UnInitialize()`、`PostUnInitialize()`；组件清理由对应的 base 阶段逐阶段逆序执行，重复或重入清理无效。
 - Avatar 分为 `ServerAvatarEntity`、`ClientAvatarEntity`，Npc 分为 `ServerNpcEntity`、`ClientNpcEntity`。同一角色的双端 Avatar 通过属性同步和 RPC 通信。
-  Demo 双端分别使用 `DemoServerAvatarEntity`、`DemoClientAvatarEntity`；本人 `DemoClientPlayerAvatarEntity` 单独继承框架 `ClientPlayerAvatarEntity`。
-  服务器从业务程序集反射发现服务端实体；客户端在鉴权初始化前扫描已注册的业务程序集，不再由 GameInstance 手动注册实体。
-  客户端分别从 `ClientAvatarEntity` 的非本人分支、`ClientPlayerAvatarEntity` 分支发现业务类型；无业务类型时回退到各自框架类型。
+  未配置业务程序集时，双端使用框架的 Avatar、Npc 和 Space，本人使用 ClientPlayerAvatarEntity。
+  项目可通过独立程序集提供派生类型，客户端在鉴权初始化前扫描已注册的程序集。
   服务器类型名通过将客户端类名中的 `Client` 替换为 `Server` 建立对应，PlayerAvatar 分支不注册为观察者实体。
-  Space 使用 `DemoServerSpaceEntity`、`DemoClientSpaceEntity` 对应；反射创建的客户端业务实体需添加 Preserve。
+  反射创建的客户端业务实体需添加 Preserve。
   客户端 Entity 的同步属性代表服务器映射的逻辑状态；Transform 处理坐标，Space 组件保存 SpaceId / SpaceNo / Space 引用。
   每个非 Space 实体在基础 PreInitialize 装配 ClientModelComponent；组件只负责异步加载、模型替换及资源释放，不引用 Space 或 Transform。
   LoadAsync 返回并通过 LoadHandle 公开 AssetLoadHandle，调用方用 RegisterCompleted 订阅结果；模型初始状态由组件加载完成回调决定，根节点默认启用。
-  IsLoaded 表示当前有可用模型，连续加载期间保留旧模型的可用状态；ModelHandle 表示当前模型句柄，Loading 比较它与最新 LoadHandle 判断模型是否就绪。
-  每个非 Space 实体只装配一个 ModelCmpt，由其维护唯一当前模型；不在 Loading 中维护另一份模型或句柄集合。
-  Demo Avatar / Npc 的 BasicInfo 只计算并提供当前 PrefabPath，不发起模型加载；Loading 等上层流程读取路径并调用 ModelCmpt.LoadAsync。
+  IsLoaded 表示当前有可用模型，连续加载期间保留旧模型的可用状态；ModelHandle 表示当前模型句柄，调用方比较它与最新 LoadHandle 判断模型是否就绪。
+  每个非 Space 实体只装配一个 ModelCmpt，由其维护唯一当前模型；不在上层流程中维护另一份模型或句柄集合。
   新模型实例化成功后才释放旧模型；再次加载会取消未完成的旧请求，失败保留旧模型，组件清理统一释放全部模型及句柄。
   模型组件是纯客户端组件，不标记 EntityComponent，ParticipatesInPropertyTree 显式为 false；同步组件仍保留严格声明和挂载校验。
   本人直接处理入场、AOI 和属性 RPC，不保留 ClientSpaceManager、SpaceLoadingComponent 或 Entity 持有的 Loading 资源。
-  入场 RPC 创建空间后立即更新 GameInstance.CurrentSpaceEntity，让本人进入并恢复快照，重建新观察者；旧空间及成员保留到业务 Loading DAG 销毁。
+  入场 RPC 创建空间后立即更新 GameInstance.CurrentSpaceEntity，让本人进入并恢复快照，重建新观察者；旧空间及成员由 SpaceEntered 订阅者清理。
   逻辑入场完成后通知 GameSystem；GameInstance 按注册顺序更新、逆序清理系统，先保证逻辑正确，再使表现最终一致。
   GameSystem 基类维护 GameSystemState（Created / Initializing / Running / Stopping / Stopped），框架入口转换状态，仅 Running 系统更新。
   初始化中发生清理不得恢复 Running；重复或重入清理无效，异常保留 Stopping 并外抛，派生系统不额外保存停止标记。
-  SpaceSceneGameSystem 只处理空间级子系统和场景资源；Loading 子系统管理切图、UI 和输入，LoadingInstance 代表一次完整切换空间流程。
   ClientSpaceTransition 保存旧新空间及成员引用快照，PreviousSpaces 包含全部尚未销毁的旧空间，连续切图替换 pending 不丢失清理责任。
-  业务 LoadingGraph 通过依赖声明和 Kahn 拓扑排序组织 UI、旧成员销毁、旧空间销毁、场景加载、成员表现加载、连续切图检查及控制权交还。
-  _BuildGraph 分开声明业务阶段与主干依赖，成员并发节点独立构建；Graph.Statistics 记录整图、调度阶段、业务阶段及各节点的开始、结束和耗时。
-  时间戳使用 UTC，耗时使用 Stopwatch；并行阶段取实际时间跨度，中断清理单独计时，未执行节点不伪造执行时间，默认不打印统计日志。
-  节点 OnPrepare 无视依赖提前请求异步资源，正式执行仍遵守依赖；OnInterrupt 按正向拓扑覆盖所有节点且只执行一次，完成必要销毁和资源释放。
-  中断立即停止后续调度；若发生在节点回调中，等回调退栈后再执行中断钩子，避免重入实体生命周期。
-  旧实体在 DAG 中通过既有 UnInitializeEntity 结束完整生命周期，不新增实体生命周期阶段；本人逻辑实例跨空间复用，隐藏旧模型并在新模型加载完成后替换。
-  新入场立即使旧表现回调失效，系统中断和清理旧加载；不定义 Loading 失败、重试或回滚，不引入多线程。
+  默认 FrameworkGameInstance 在逻辑入场后立即释放旧空间。自定义实例负责调用 DestroyRetiredSpace，本人逻辑实例跨空间复用。
   GameInstance 持有本人和最新逻辑 CurrentSpaceEntity，加载期间仍指向新空间；表现是否就绪仅由 GameSystem 记录。
   GameInstance.Root 下的 EntityRoot 平铺所有 ClientEntity.Root，根节点命名为 `[实体实际类型名][Guid]`，身份恢复后刷新名称。
   ClientEntityFactory 初始化时接收 EntityRoot.transform，创建实体时传入容器；实体自行创建和销毁 Root，GameInstance 不维护根节点实体集合。
   Entity 根节点仅作为生命周期和层级锚点，完整清理后销毁；Space 成员关系不改变 Avatar 根节点父级。
-  业务 GameSystems 目录下每个系统一个目录；场景系统为 SpaceSceneGameSystem，持有 SpaceStaticSceneStreamingSubSystem 静态场景流式子模块。
   GameSystem 下边界明确的常驻模块统一称 GameSubsystem，通过 AddGameSubsystem 挂载、GetGameSubsystem 查询；生命周期由所属系统驱动。
   子系统提供 Initialize / Update / UnInitialize，按注册顺序初始化和更新、逆序清理；子系统不在 GameInstance 中独立注册。
-  SpaceLoadingSubSystem 和 SpaceStaticSceneStreamingSubSystem 均为 GameSubsystem；LoadingInstance 是前者持有的单次切图流程。
-  子模块当前整张加载场景 Prefab，管理 Space.Root/StaticScene 及场景句柄；成员模型由各自 ModelCmpt 管理，挂在 Entity.Root/Model 下。
-  LoadingInstance.Entities 发起成员模型加载，检查 LoadHandle 成功及其与 ModelHandle 一致后判定就绪，不控制模型显隐；空间检查放在调用方，不持有模型资源所有权。
-  Loading 中断仅停止调度并使旧回调失效；旧实体销毁通过生命周期清理模型和句柄，不在 Loading 中重复释放组件资源。
   坐标同步由 ClientAvatarTransformComponent 驱动实体 Root，场景系统不逐帧扫描成员模型；模型组件不提供空间相关接口。
   GameInstance 退出先清理实体及系统，最后销毁 Root。
 - `ServerAvatarImmigateComponent` 封装 Avatar 的 `Real` / `Ghost` / `Teleporting` 迁移角色，依据 KBEngine 2.5.12；
@@ -177,7 +163,7 @@ Gate 从预留记录取得账号；令牌只能用于对应会话的首次握手
 
 ### Client/Demo
 
-Unity 工程包含框架、Demo 业务和双端共享源码。框架源码根目录为 `Client/Demo/Assets/DEFramework/Scripts`：
+保留原 Unity 工程目录名，工程只包含框架、基础场景和双端共享源码。框架源码根目录为 `Client/Demo/Assets/DEFramework/Scripts`：
 
 | 目录/程序集 | 职责 |
 | --- | --- |
@@ -189,9 +175,8 @@ Unity 工程包含框架、Demo 业务和双端共享源码。框架源码根目
 | `DE.Share.DataFramework` | 配置表描述、加载、缓存、Provider 和 DataRuntime |
 | `DE.Share.Data` | 框架配置行定义，如 Space、Npc |
 
-- Demo 源码位于 `Client/Demo/Assets/Demo/Scripts`，包含 `Demo.Client` 和 `Demo.Share.Data`。
-- Foundation 不依赖 Features 或 Demo；Features 可依赖 Foundation；框架层不引用 Demo 业务或 Demo 数据类型。
-- Demo 通过 `ApplicationRoot.RegisterGameplay` 注册业务程序集和 `GameInstance` 工厂，框架不直接创建 Demo 类型。
+- Foundation 不依赖 Features 或业务程序集。Features 可依赖 Foundation。
+- 项目通过 `ApplicationRoot.RegisterGameplay` 注册业务程序集和 `GameInstance` 工厂。无注册时由框架实例驱动 EntityUpdateSystem。
 - 客户端 Application 层常驻子模块统一使用 Module 命名，如 UIModule、AssetModule、NetworkModule、CameraModule、GMModule、AuthModule、InputModule；
   System 表示 GameInstance 下的玩法子模块。Foundation 的 GameInstance、GameplaySystem、GameSubsystem 及通用玩法系统位于 `Gameplay` 目录。
 - Application 不维护关闭或待返回登录流程标记，由业务保证流程正确性；返回登录通知由 AuthModule 在网络回调退栈后的 Tick 发出。
@@ -200,10 +185,6 @@ Unity 工程包含框架、Demo 业务和双端共享源码。框架源码根目
 - `Assets/csc.rsp` 定义 `DE_CLIENT`；服务端通过 `Server/Framework/Directory.Build.props` 统一定义 `DE_SERVER`。
 - `Demo.sln` 和客户端 `.csproj` 由 Unity 生成，不纳入版本控制；调整程序集后先在 Unity 刷新资源并重新生成项目文件。
 - 移动资源时保留 `.meta` GUID；新增资源需包含相应 `.meta`，避免破坏场景、脚本和程序集引用。
-- `Assets/Demo/Asb/Scene` 按 `Scene[场景ID]_[区域]/Scene[场景ID]_[区域].prefab` 组织，当前区域均为 `01`。
-  场景目录目前仅放同名 Prefab，后续 NavMesh 和流式加载后处理数据随区域扩展。
-- `Assets/Demo/Asb/SceneItem` 每个物件按 `[物件名]/[物件名].prefab` 组织；私有纹理、网格、材质和后续 LOD 随物件保存。
-  共享资源统一放在 `Common`。
 
 ### Server/Engine
 
@@ -215,23 +196,23 @@ Unity 工程包含框架、Demo 业务和双端共享源码。框架源码根目
 
 ### Server/Framework
 
-- `Framework.sln` 包含服务端框架、Demo、共享源码链接工程、生成器和测试工程。
-- `DE.Server.Foundation` 为服务端基础层；`DE.Server` 实现实体框架、数据库、鉴权和 NativeBridge；`Demo.Server` 实现 Demo 业务。
+- `Framework.sln` 包含服务端框架、共享源码链接工程、生成器和测试工程。
+- `DE.Server.Foundation` 为服务端基础层；`DE.Server` 实现实体框架、数据库、鉴权和 NativeBridge。
 - `DE.Share.Foundation`、`DE.Share`、`DE.Share.DataFramework`、`DE.Share.Data` 链接 Unity 框架目录中的共享源码。
-- `Demo.Share.Data` 链接 Unity Demo 目录中的共享数据源码。修改共享类型时直接修改这些源文件，不维护服务端副本。
+- 修改共享类型时直接修改 Unity 侧源文件，不维护服务端副本。
 - `DE.Share.EntityPropertySG`、`DE.Share.EntityRpcSG`、`DE.Share.DataTableSG` 分别生成实体属性访问及回调、RPC 和配置表代码。
   属性生成器同时生成双端各类的强类型序列化和反序列化方法，不进行跨组件属性重名检查。
 - `DE.Share.Tests` 保留共享层测试工程；当前阶段仅做编译验证，不新增或运行测试。
 
 ### 数据、配置与启动脚本
 
-- `Data/Excel` 存放双端配置表。加载与缓存机制属于 `DE.Share.DataFramework`，框架与 Demo 的行定义分别放在各自数据工程中。
+- `Data/Excel` 存放双端配置表。加载与缓存机制属于 `DE.Share.DataFramework`，框架表定义位于 `DE.Share.Data`，默认只配置一个无场景资源的逻辑空间。
 - 数据工程可依赖 DataFramework，不依赖实体或业务逻辑层；共享代码需兼容 Unity，不引入服务端专用 API 或 Unity 引擎依赖。
 - `DataRuntime` 按单线程使用；后台预热必须完成后再访问数据或关闭运行时，每张表的 Provider 由工厂独立创建。
 - `Server/Config/local-dev.json` 为本地集群配置，包含节点、日志、KCP、托管程序集、预加载程序集、数据目录和 MongoDB 设置。
   `login` 为单例对象；Gate 的 `clientNetwork.publicEndpoint` 定义返回客户端的公开 KCP 端点，替代旧的 Gate `authNetwork`。
   根节点 `clientAdmission` 默认 reservationTtlMs=15000、loginTimeoutMs=10000、maxPendingPerGate=10000。
-- 配置中的托管 DLL 和 `dataRoot` 相对路径以配置文件所在目录为基准。默认托管 DLL 指向 Debug/net10.0 输出。
+- 配置中的托管 DLL 和 `dataRoot` 相对路径以配置文件所在目录为基准。默认托管 DLL 指向 Debug/net10.0 输出。`managed.gameplayDll` 可省略，按需配置业务程序集。
 - `database.enabled` 默认 `true`，仅 Login 和 Game 的托管运行时启动时连接并检查 MongoDB，GM / Gate 不创建数据库服务。
   可用 `DEGF_MONGODB_URI` 覆盖连接字符串。
   本地配置暂设为 `false`，用于无 DB 联调：跳过数据库参数校验、初始化和账号存在性查询，仍保留账号、密码非空检查与 Gate 路由校验。
@@ -263,7 +244,6 @@ cmd /d /c "call Server\Engine\build_test.bat Debug <nul"
 ### Unity 与生成器
 
 - 客户端 C# 编译检查可使用 Unity 生成后的 `dotnet build Client/Demo/Demo.sln -c Debug`。
-- 启动注册验证在 Unity Test Runner 的 EditMode 中运行 `Demo.Client.Tests.GameplayRegistrationTests`。
 - 修改生成器时同步更新 `Client/Demo/Assets/Plugins` 中对应的分析器 DLL，保留现有 `.meta` 配置。
 - 修改 DataTableSG 或升级 ExcelDataReader 后，可执行以下同步脚本：
 

@@ -573,23 +573,18 @@ namespace DE.Server.NativeBridge
 
         private void _LoadManagedAssemblies()
         {
-            var gameplayDllPath = Path.GetFullPath(GameplayDllPath);
             var managedDllPaths = new List<string>();
-            if (!File.Exists(gameplayDllPath))
+            if (GameplayDllPath.Length != 0)
             {
-                DELogger.Warn(nameof(ManagedRuntimeState), $"Gameplay dll not found: {gameplayDllPath}");
-            }
-            else
-            {
-                managedDllPaths.Add(gameplayDllPath);
+                managedDllPaths.Add(GameplayDllPath);
             }
 
             managedDllPaths.AddRange(ClusterConfig.Managed.PreloadDlls);
             _RegisterManagedAssemblyResolver(managedDllPaths);
 
-            if (File.Exists(gameplayDllPath))
+            if (GameplayDllPath.Length != 0)
             {
-                GameplayAssembly = _LoadManagedAssembly(gameplayDllPath);
+                GameplayAssembly = _LoadManagedAssembly(GameplayDllPath);
             }
 
             foreach (var preloadDllPath in ClusterConfig.Managed.PreloadDlls)
@@ -642,7 +637,7 @@ namespace DE.Server.NativeBridge
             ServerId = _RequireNonEmpty(info.ServerId, nameof(info.ServerId));
             ConfigPath = _RequireNonEmpty(info.ConfigPath, nameof(info.ConfigPath));
             FrameworkDllPath = _RequireNonEmpty(info.FrameworkDllPath, nameof(info.FrameworkDllPath));
-            GameplayDllPath = _RequireNonEmpty(info.GameplayDllPath, nameof(info.GameplayDllPath));
+            GameplayDllPath = string.IsNullOrEmpty(info.GameplayDllPath) ? string.Empty : Path.GetFullPath(info.GameplayDllPath);
             ServerType = ResolveServerType(ServerId);
 
             _RegisterUnhandledExceptionHandlers();

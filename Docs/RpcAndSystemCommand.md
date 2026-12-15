@@ -353,7 +353,8 @@ Gate sends LoginRsp when handling the creation response, then waits for world in
 Old-session traffic is discarded by session identity; there is no automatic reconnect or login-stage RPC queue.
 AuthModule constructs the Avatar and completes login callbacks while processing LoginRsp before dispatching later RPCs.
 An RPC before Avatar creation is a protocol-order error. ClientPlayerAvatarEntity applies the complete world snapshot immediately.
-Both world notifications publish ClientSpaceTransition; the business Loading DAG loads scenes, models and camera presentation.
+Both world notifications publish ClientSpaceTransition. The default client releases retired spaces immediately.
+A registered game can defer that cleanup while preparing its own presentation.
 AOI deltas continue updating the current logical Space while resources load; Owner state is restored before later patches arrive.
 
 ## Entity property-tree encoding

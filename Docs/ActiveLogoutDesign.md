@@ -17,7 +17,7 @@
 ## 正常流程与两个受理时点
 
 1. 客户端 `AuthModule.Logout()` 生成非空 `LogoutId`，进入 `LoggingOut`，按鉴权状态停止世界消息分发，再向当前 Gate 发送 `LogoutReq`。
-   InputSystem 不依赖鉴权状态，动作和鼠标捕获在系统清理时释放；重试复用同一 `LogoutId`。
+   业务层在系统清理时释放动作和鼠标捕获；重试复用同一 `LogoutId`。
 2. Gate 从实际连接确定 Avatar 和 `ClientSessionId`，要求该连接仍是当前会话、Avatar 创建请求已结束、成功 LoginRsp 已发送。
    校验通过后创建 `GateLogoutContext`，从这一刻起阻止该账号的新登录和新的客户端业务输入。
 3. 若 Gate 已知 Avatar 正在迁移，保留请求等迁移完成；否则向当前路由的 Game 发送 `AvatarLogout`。
@@ -182,9 +182,9 @@ Game 的迁移等待 `202` 在 Gate 内处理，不保证逐次转发给客户�
 Gate / Game 使用 SystemCommand kind 6 / 7、版本 1 JSON，携带 LogoutId、ClientSessionId、StatusCode。
 本机桥接动态绑定相关入口，不改变 NativeApiTable 布局。
 
-客户端完成、断线或本地超时后，由 AuthModule 保留返回登录状态，在网络回调退栈后的 Tick 通知 ApplicationRoot 停止系统与 Loading 调度，
+客户端完成、断线或本地超时后，由 AuthModule 保留返回登录状态，在网络回调退栈后的 Tick 通知 ApplicationRoot 停止玩法系统，
 清理本人、全部旧空间与观察者、场景和模型资源、面板和旧连接，再创建新的 GameInstance。
-应用级资源、UI、数据、日志服务和已发现的实体映射保留。MainPanel 提供 Logout / Retry logout，LoginPanel 展示退出未确认原因。
+应用级资源、UI、数据、日志服务和已发现的实体映射保留。业务界面可按需提供退出和重试入口，并显示退出未确认原因。
 
 ## 源码入口与验证范围
 

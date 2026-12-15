@@ -53,16 +53,10 @@ namespace Assets.Scripts.DE.Client.Framework
 
         private void _CollectAssemblies()
         {
-            if (_RegisteredGameplayAssembly == null || _GameInstanceFactory == null)
-            {
-                throw new InvalidOperationException(
-                    "Gameplay has not been registered. Call ApplicationRoot.RegisterGameplay before Awake.");
-            }
-
             _Assemblies.Clear();
             _Assemblies.Add(typeof(ApplicationRoot).Assembly);
 
-            if (!_Assemblies.Contains(_RegisteredGameplayAssembly))
+            if (_RegisteredGameplayAssembly != null && !_Assemblies.Contains(_RegisteredGameplayAssembly))
             {
                 _Assemblies.Add(_RegisteredGameplayAssembly);
             }
@@ -89,7 +83,7 @@ namespace Assets.Scripts.DE.Client.Framework
 
         private void _InitGameInstance()
         {
-            _GameInstance = _GameInstanceFactory();
+            _GameInstance = _GameInstanceFactory == null ? new FrameworkGameInstance() : _GameInstanceFactory();
             if (_GameInstance == null)
             {
                 throw new InvalidOperationException("GameInstance factory returned null.");
@@ -155,7 +149,10 @@ namespace Assets.Scripts.DE.Client.Framework
 
         private void _InitAuthModule()
         {
-            ClientEntityFactory.DiscoverEntityTypes(_RegisteredGameplayAssembly);
+            if (_RegisteredGameplayAssembly != null)
+            {
+                ClientEntityFactory.DiscoverEntityTypes(_RegisteredGameplayAssembly);
+            }
             _AuthModule = new AuthModule();
             _AuthModule.Init();
             _AuthModule.ReturnToLoginRequested += _ReturnToLogin;

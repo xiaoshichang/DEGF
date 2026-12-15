@@ -22,51 +22,10 @@
 
 ## 2. 模块与依赖
 
-共享运行时源码放在已有的 `Client/Demo/Assets/DEFramework/Scripts/DE.Share.Data`。服务端 `Server/Framework/DE.Share.Data` 链接同一份源码；不要只在服务端目录添加实现。
-
-```text
-DE.Share.Data/
-    DataDescribe/
-        DataTableKey.cs
-        DataRow.cs
-        DataTableDescribe.cs
-        DataColumnDescribe.cs
-        DataValueKind.cs
-        DataTableAttribute.cs
-        DataLoadPolicy.cs
-        DataCachePolicy.cs
-        DataColumnAttribute.cs
-    DataProvider/
-        IDataProvider.cs
-        IDataTableReader.cs
-        ExcelDataProvider.cs
-        ExcelDataTableReader.cs
-        ExcelValueConverter.cs
-    Space/
-        SpaceDataRow.cs
-    DataTable.cs
-    DataTableFactory.cs
-    DataRowCache.cs
-    IDataTableState.cs
-    IDataTable.cs
-    DataRuntime.cs
-    DataLoadException.cs
-
-Demo.Share.Data/
-    Item/
-        ItemDataRow.cs
-
-Server/Framework/
-    DE.Share.DataTableSG/
-        DE.Share.DataTableSG.csproj
-        DataTableGenerator.cs
-```
-
-公共入口 `DataTableKey`、`DataRow`、`DataTable<TRow>`、`IDataTable`、`DataRuntime`、策略枚举和 attributes 使用 `DE.Share.Data` 命名空间。描述类型使用 `DE.Share.Data.DataDescribe`；Provider 类型使用 `DE.Share.Data.DataProvider`。目录与命名空间可以有不同粒度。数据源契约命名为 `IDataProvider`，避免类型名与 `DataProvider` 子命名空间冲突。
-
-`Demo.Share.Data` 引用 `DE.Share.Data`；两个数据程序集不依赖 Foundation、Entity、客户端或服务端业务逻辑。Excel 解析库是底层第三方依赖，不改变项目之间的依赖方向。SG 是编译期 analyzer，不作为运行时程序集引用。
-
-`SpaceDataRow` 是框架空间配置，位于 `DE.Share.Data/Space`，命名空间为 `DE.Share.Data`；生成的 `SpaceDataTable` 也编入框架数据程序集，框架逻辑可以直接读取。项目示例另定义 `Demo.Share.Data.ItemDataRow`，生成 `ItemDataTable`，框架层仍不引用 `Demo.Share.Data`。
+共享源码位于 `Client/Demo/Assets/DEFramework/Scripts`，服务端通过同名工程链接同一份源码。
+`DE.Share.DataFramework` 提供 DataRuntime、表描述、加载与缓存，`DE.Share.DataFramework.DataProvider` 提供数据源接口和 Excel 实现。
+`DE.Share.Data` 引用 DataFramework，定义 Space 和 Npc 行类型。`DE.Share.DataTableSG` 在编译期生成表类型。
+详见[数据配置工程](DataProjects.md)。
 
 ## 3. 数据描述模型
 

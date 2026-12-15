@@ -150,7 +150,7 @@ void TestClusterConfigTelnet() {
   },
   "managed": {
     "frameworkDll": "../Framework/DE.Server/bin/Debug/net10.0/DE.Server.dll",
-    "gameplayDll": "../Framework/Demo.Server/bin/Debug/net10.0/Demo.Server.dll"
+    "gameplayDll": "../Framework/Gameplay/bin/Debug/net10.0/Gameplay.dll"
   },
   "gm": {
     "innerNetwork": {
@@ -239,7 +239,7 @@ void TestClusterConfigTelnet() {
         "Expected managed framework dll to parse."
     );
     Require(
-        clusterConfig.managed.gameplayDll == "../Framework/Demo.Server/bin/Debug/net10.0/Demo.Server.dll",
+        clusterConfig.managed.gameplayDll == "../Framework/Gameplay/bin/Debug/net10.0/Gameplay.dll",
         "Expected managed gameplay dll to parse."
     );
     Require(clusterConfig.gm.telnet.port == 5200, "Expected gm telnet port to parse.");

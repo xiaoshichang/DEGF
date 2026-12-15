@@ -866,7 +866,7 @@ namespace de::server::engine
 		serverId_ = std::move(serverId);
 		configPath_ = std::move(configPath);
 		frameworkDllPath_ = ResolvePathFromConfig(configPath_, managedConfig.frameworkDll).string();
-		gameplayDllPath_ = ResolvePathFromConfig(configPath_, managedConfig.gameplayDll).string();
+		gameplayDllPath_ = managedConfig.gameplayDll.empty() ? std::string{} : ResolvePathFromConfig(configPath_, managedConfig.gameplayDll).string();
 		runtimeConfigPath_ = BuildRuntimeConfigPath(frameworkDllPath_).string();
 
 		if (frameworkDllPath_.empty())

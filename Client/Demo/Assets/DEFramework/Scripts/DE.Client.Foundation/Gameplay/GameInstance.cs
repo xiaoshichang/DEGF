@@ -1,7 +1,5 @@
-using Assets.Scripts.DE.Client.Core;
 using DE.Client.Entities;
 using System;
-using UnityEngine.Scripting;
 
 namespace Assets.Scripts.DE.Client.Framework
 {
@@ -85,26 +83,25 @@ namespace Assets.Scripts.DE.Client.Framework
             SpaceEntered = null;
             _UninitRoot();
         }
+    }
 
-        /// <summary>用于验证 GM 命令的参数解析和调用。</summary>
-        /// <param name="a">待记录的整数参数。</param>
-        /// <param name="b">待记录的浮点参数。</param>
-        /// <param name="c">待记录的字符串参数。</param>
-        [Preserve]
-        [GMCommand("Test GM command")]
-        public static void TestGM(int a, float b, string c)
+    /// <summary>没有业务注册时，仅维护逻辑世界，不加载界面或场景资源。</summary>
+    internal sealed class FrameworkGameInstance : GameInstance
+    {
+        /// <summary>驱动框架实体更新，并在逻辑入场完成后直接释放旧空间。</summary>
+        public override void Init()
         {
-            DELogger.Info($"TestGM executed. a: {a}, b: {b}, c: {c}");
+            base.Init();
+            AddGameSystem(new EntityUpdateSystem());
+            SpaceEntered += ReleasePreviousSpaces;
         }
 
-        /// <summary>用于验证不含字符串参数的 GM 命令调用。</summary>
-        /// <param name="a">待记录的整数参数。</param>
-        /// <param name="b">待记录的浮点参数。</param>
-        [Preserve]
-        [GMCommand("Test GM command 2")]
-        public static void TestGM2(int a, float b)
+        private static void ReleasePreviousSpaces(ClientSpaceTransition transition)
         {
-            DELogger.Info($"TestGM2 executed. a: {a}, b: {b}");
+            foreach (var previous in transition.PreviousSpaces)
+            {
+                transition.PlayerAvatar.DestroyRetiredSpace(previous.Space);
+            }
         }
     }
 }

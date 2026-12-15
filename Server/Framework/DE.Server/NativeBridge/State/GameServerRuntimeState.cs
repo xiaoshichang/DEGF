@@ -559,10 +559,6 @@ namespace DE.Server.NativeBridge
             var gameplayAssembly = _managedRuntimeState.GameplayAssembly;
             if (gameplayAssembly == null)
             {
-                DELogger.Warn(
-                    nameof(GameServerRuntimeState),
-                    $"Gameplay assembly is not loaded. Fallback to framework entity type {baseEntityType.FullName}."
-                );
                 return baseEntityType;
             }
 

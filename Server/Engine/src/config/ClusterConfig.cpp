@@ -202,10 +202,12 @@ namespace de::server::engine::config
 			GetInt(root.at("kcp").as_object(), "deadLinkCount"),
 			GetBool(root.at("kcp").as_object(), "streamMode")
 		};
-		clusterConfig.managed = ManagedConfig{
-			GetString(root.at("managed").as_object(), "frameworkDll"),
-			GetString(root.at("managed").as_object(), "gameplayDll")
-		};
+		const auto& managed = root.at("managed").as_object();
+		clusterConfig.managed.frameworkDll = GetString(managed, "frameworkDll");
+		if (managed.if_contains("gameplayDll"))
+		{
+			clusterConfig.managed.gameplayDll = GetString(managed, "gameplayDll");
+		}
 		clusterConfig.gm = ParseGMConfig(root.at("gm").as_object());
 		clusterConfig.login = ParseLoginConfig(root.at("login").as_object());
 		const auto& admission = root.at("clientAdmission").as_object();

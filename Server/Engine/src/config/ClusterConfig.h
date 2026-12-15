@@ -46,6 +46,12 @@ namespace de::server::engine::config
 		int maxRetainedFiles = 0;
 	};
 
+	struct PerformanceConfig
+	{
+		bool enabled = true;
+		std::string outputDir = "../Scripts/performance";
+	};
+
 	struct KcpConfig
 	{
 		int mtu = 0;
@@ -111,6 +117,7 @@ namespace de::server::engine::config
 	{
 		EnvConfig env;
 		LoggingConfig logging;
+		PerformanceConfig performance;
 		KcpConfig kcp;
 		ManagedConfig managed;
 		GMConfig gm;

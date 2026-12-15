@@ -3,6 +3,7 @@
 #include "core/Logger.h"
 #include "managed/ManagedRuntimeService.h"
 #include "network/inner/InnerNetwork.h"
+#include "network/protocal/Message.h"
 #include "network/protocal/MessageID.h"
 #include "telnet/TelnetService.h"
 #include "timer/TimerManager.h"
@@ -112,10 +113,34 @@ namespace de::server::engine
 
 	void ServerBase::Uninit()
 	{
+		if (performanceTimerId_)
+		{
+			GetTimerManager().CancelTimer(*performanceTimerId_);
+			performanceTimerId_.reset();
+		}
 		UninitManagedRuntimeService();
 		UninitTelnet();
 		UninitInnerNetwork();
 		UninitTimerManager();
+	}
+
+	void ServerBase::OnPerformanceSample(const ProcessPerformanceSnapshot& snapshot)
+	{
+		const std::string gm(config::GetCanonicalGmServerId());
+		if (!GetInnerNetwork().HasRegisteredSession(gm))
+		{
+			return;
+		}
+
+		network::HeartBeatWithDataNtfMessage heartbeat;
+		heartbeat.performance = snapshot;
+		const auto bytes = heartbeat.Serialize();
+		const auto* begin = reinterpret_cast<const std::byte*>(bytes.data());
+		if (!GetInnerNetwork().Send(gm, static_cast<std::uint32_t>(network::MessageID::SS::HeartBeatWithDataNtf),
+			std::vector<std::byte>(begin, begin + bytes.size())))
+		{
+			Logger::Warn("ServerBase", "Failed to send performance heartbeat to GM.");
+		}
 	}
 
 	void ServerBase::InitInnerNetwork()
@@ -327,6 +352,13 @@ namespace de::server::engine
 
 	void ServerBase::Run()
 	{
+		// Establish the CPU baseline after node initialization and before the first reporting interval.
+		if (clusterConfig_.performance.enabled)
+		{
+			OnPerformanceSample(performanceSampler_.Collect());
+			performanceTimerId_ = GetTimerManager().AddTimer(std::chrono::seconds(5),
+				[this](TimerManager::TimerID) { OnPerformanceSample(performanceSampler_.Collect()); }, true);
+		}
 		Logger::Info("ServerBase", "Starting io_context.");
 		ioContext_.run();
 		Logger::Info("ServerBase", "io_context stopped.");

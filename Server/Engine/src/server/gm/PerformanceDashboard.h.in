@@ -1,0 +1,8 @@
+#pragma once
+
+namespace de::server::engine::dashboard
+{
+	constexpr char html[] = R"DEGF(@dashboard_html@)DEGF";
+	constexpr char script[] = R"DEGF(@charts_js@)DEGF"
+		R"DEGF(@dashboard_js@)DEGF";
+}

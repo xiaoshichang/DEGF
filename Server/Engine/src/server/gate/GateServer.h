@@ -29,6 +29,7 @@ public:
 	private:
 		const config::TelnetConfig& GetTelnetConfig() const override;
 		const config::NetworkConfig& GetInnerNetworkConfig() const override;
+		void OnPerformanceSample(const ProcessPerformanceSnapshot& snapshot) override;
 		void OnInnerMessage(const std::string& serverId, std::uint32_t messageId, const std::vector<std::byte>& data) override;
 		void OnInnerDisconnect(const std::string& serverId) override;
 		void InitClientNetwork();
@@ -42,9 +43,6 @@ public:
 		void HandleCreateAvatarRsp(const std::string& serverId, const std::vector<std::byte>& data);
 		bool SendLoginRspToClient(network::ClientNetworkSession::SessionId sessionId, const std::vector<std::byte>& payload);
 		void ConnectToGm();
-		void StartHeartbeatTimer();
-		void StopHeartbeatTimer();
-		void OnHeartbeatTimer(TimerManager::TimerID timerId);
 		void StartClientSessionTimeoutTimer();
 		void StopClientSessionTimeoutTimer();
 		void OnClientSessionTimeoutTimer(TimerManager::TimerID timerId);
@@ -75,7 +73,6 @@ public:
 		std::unordered_map<std::string, AdmissionRequest> admissionRequests_;
 		std::unique_ptr<network::ClientNetwork> clientNetwork_;
 		std::optional<network::InnerNetwork::SessionId> gmSessionId_;
-		std::optional<TimerManager::TimerID> heartbeatTimerId_;
 		std::optional<TimerManager::TimerID> clientSessionTimeoutTimerId_;
 		std::unordered_map<network::ClientNetworkSession::SessionId, std::chrono::steady_clock::time_point> clientSessionHeartbeats_;
 		bool openGateReceived_ = false;

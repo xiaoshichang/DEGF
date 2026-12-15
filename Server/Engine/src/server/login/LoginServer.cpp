@@ -4,7 +4,6 @@
 #include "network/protocal/Message.h"
 #include "network/protocal/MessageID.h"
 
-#include <cstring>
 #include <stdexcept>
 #include <utility>
 
@@ -33,7 +32,6 @@ namespace de::server::engine
 			throw std::runtime_error("Login HTTP listener failed to start.");
 		}
 		ConnectToCluster();
-		nextHeartbeat_ = std::chrono::steady_clock::now();
 		maintenanceTimerId_ = GetTimerManager().AddTimer(std::chrono::milliseconds(250),
 			[this](TimerManager::TimerID timerId) { OnMaintenanceTimer(timerId); }, true);
 		Logger::Info("LoginServer", "Initialized; waiting for cluster login permission.");
@@ -42,6 +40,7 @@ namespace de::server::engine
 	void LoginServer::Uninit()
 	{
 		// Stop accepting logins and release callbacks before shutting down the managed runtime and network.
+		onlineSample_.reset();
 		loginOpen_ = false;
 		openLoginGranted_ = false;
 		if (maintenanceTimerId_)
@@ -131,6 +130,10 @@ namespace de::server::engine
 			openLoginGranted_ = false;
 			readyNotified_ = false;
 		}
+		if (onlineSample_ && onlineSample_->pendingGates.count(serverId))
+		{
+			FinishPerformanceSample();
+		}
 		std::vector<std::shared_ptr<PendingLogin>> failed;
 		for (const auto& [requestID, request] : pendingRequests_)
 		{
@@ -147,8 +150,66 @@ namespace de::server::engine
 		ServerBase::OnInnerDisconnect(serverId);
 	}
 
+	void LoginServer::OnPerformanceSample(const ProcessPerformanceSnapshot& snapshot)
+	{
+		FinishPerformanceSample();
+		if (!AreAllGateSessionsRegistered() || !GetInnerNetwork().HasRegisteredSession(std::string(config::GetCanonicalGmServerId())))
+		{
+			ServerBase::OnPerformanceSample(snapshot);
+			return;
+		}
+
+		// An account is permanently assigned to one Gate. Only combine replies from this sample.
+		auto& sample = onlineSample_.emplace();
+		sample.snapshot = snapshot;
+		sample.deadline = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+		for (const auto& entry : GetClusterConfig().gate)
+		{
+			sample.pendingGates.insert(entry.first);
+		}
+		const auto request = network::GateOnlineCountMessage{ snapshot.timestampMs, std::nullopt }.Serialize();
+		for (const auto& entry : GetClusterConfig().gate)
+		{
+			if (!GetInnerNetwork().Send(entry.first, static_cast<std::uint32_t>(network::MessageID::SS::GateOnlineCountReq), request))
+			{
+				FinishPerformanceSample();
+				return;
+			}
+		}
+	}
+
+	void LoginServer::FinishPerformanceSample()
+	{
+		if (!onlineSample_)
+		{
+			return;
+		}
+		auto snapshot = onlineSample_->snapshot;
+		if (onlineSample_->pendingGates.empty() && onlineSample_->total < network::HeartBeatWithDataNtfMessage::kCountUnavailable)
+		{
+			snapshot.onlineCount = static_cast<std::uint32_t>(onlineSample_->total);
+		}
+		onlineSample_.reset();
+		ServerBase::OnPerformanceSample(snapshot);
+	}
+
 	void LoginServer::OnInnerMessage(const std::string& serverId, std::uint32_t messageId, const std::vector<std::byte>& data)
 	{
+		if (messageId == static_cast<std::uint32_t>(network::MessageID::SS::GateOnlineCountRsp))
+		{
+			network::GateOnlineCountMessage response;
+			if (!onlineSample_ || !network::GateOnlineCountMessage::TryDeserialize(data, response) || !response.count
+				|| response.sampleId != onlineSample_->snapshot.timestampMs || !onlineSample_->pendingGates.erase(serverId))
+			{
+				return;
+			}
+			onlineSample_->total += *response.count;
+			if (onlineSample_->pendingGates.empty())
+			{
+				FinishPerformanceSample();
+			}
+			return;
+		}
 		if (messageId == static_cast<std::uint32_t>(network::MessageID::SS::OpenLoginNtf))
 		{
 			if (!config::IsGmServerId(serverId) || !data.empty())
@@ -190,6 +251,10 @@ namespace de::server::engine
 			return;
 		}
 		const auto now = std::chrono::steady_clock::now();
+		if (onlineSample_ && onlineSample_->deadline <= now)
+		{
+			FinishPerformanceSample();
+		}
 		std::vector<std::shared_ptr<PendingLogin>> expired;
 		for (const auto& [requestID, request] : pendingRequests_)
 		{
@@ -204,22 +269,5 @@ namespace de::server::engine
 			FailRequest(request, 504, "LoginTimeout", "login request timed out; account Gate assignment is retained");
 		}
 		TryNotifyReady();
-		if (now >= nextHeartbeat_)
-		{
-			nextHeartbeat_ = now + std::chrono::seconds(5);
-			SendHeartbeat();
-		}
-	}
-
-	void LoginServer::SendHeartbeat()
-	{
-		const network::HeartBeatWithDataNtfMessage heartbeat{
-			network::HeartBeatWithDataNtfMessage::kCurrentVersion, 0, CollectProcessPerformanceSnapshot()
-		};
-		const auto bytes = heartbeat.Serialize();
-		std::vector<std::byte> payload(bytes.size());
-		std::memcpy(payload.data(), bytes.data(), bytes.size());
-		GetInnerNetwork().Send(std::string(config::GetCanonicalGmServerId()),
-			static_cast<std::uint32_t>(network::MessageID::SS::HeartBeatWithDataNtf), payload);
 	}
 }

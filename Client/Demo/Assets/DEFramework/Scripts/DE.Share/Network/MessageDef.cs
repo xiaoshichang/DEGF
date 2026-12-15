@@ -51,6 +51,8 @@ namespace Assets.Scripts.DE.Share
                 LoginReadyNtf = 0x00020015u,
                 OpenLoginNtf = 0x00020016u,
                 LoginOpenedNtf = 0x00020017u,
+                GateOnlineCountReq = 0x00020018u,
+                GateOnlineCountRsp = 0x00020019u,
             }
 
             public static bool IsCS(uint messageId)

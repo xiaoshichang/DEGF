@@ -34,6 +34,22 @@ namespace DE.Server.NativeBridge
 
         public Dictionary<Guid, AvatarAccount> AvatarIdToAccount { get; } = new();
         public Dictionary<ulong, Guid> ClientSessionIdToAvatarId { get; } = new();
+
+        public int GetOnlineCount()
+        {
+            // Disconnected avatars can keep their route, including while a logout save is pending.
+            var count = 0;
+            foreach (var session in ClientSessionIdToAvatarId)
+            {
+                if (AvatarIdToAccount.TryGetValue(session.Value, out var account)
+                    && account.ClientSessionId == session.Key && account.LoginResponseSent)
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+
         public Dictionary<string, Guid> AccountToAvatarId { get; } = new(StringComparer.Ordinal);
 
         public bool HandleAvatarLoginReq(ulong clientSessionId, string account)

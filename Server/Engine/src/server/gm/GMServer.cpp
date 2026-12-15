@@ -5,6 +5,7 @@
 #include "network/protocal/Message.h"
 #include "network/protocal/MessageID.h"
 #include "server/gm/GMHttpHandler.h"
+#include "server/gm/PerformanceHistory.h"
 
 #include <algorithm>
 #include <boost/json.hpp>
@@ -100,6 +101,15 @@ namespace de::server::engine
 	void GMServer::Init()
 	{
 		ServerBase::Init();
+		// Archive samples even when the HTTP listener is not configured.
+		const auto& performance = GetClusterConfig().performance;
+		const auto output = std::filesystem::path(GetConfigPath()).parent_path() / std::filesystem::u8path(performance.outputDir);
+		history_ = std::make_unique<PerformanceHistory>(GetIoContext(), output.lexically_normal());
+		if (performance.enabled)
+		{
+			flushTimerId_ = GetTimerManager().AddTimer(std::chrono::minutes(1),
+				[this](TimerManager::TimerID) { history_->Flush(); }, true);
+		}
 		InitHttp();
 		Logger::Info("GMServer", "Init");
 	}
@@ -108,6 +118,14 @@ namespace de::server::engine
 	{
 		Logger::Info("GMServer", "Uninit");
 		UninitHttp();
+		// Write the last partial minute and drain file work before releasing the I/O services.
+		if (flushTimerId_)
+		{
+			GetTimerManager().CancelTimer(*flushTimerId_);
+			flushTimerId_.reset();
+			history_->Flush();
+		}
+		history_.reset();
 		ServerBase::Uninit();
 	}
 
@@ -184,8 +202,28 @@ namespace de::server::engine
 		}
 	}
 
+	void GMServer::OnPerformanceSample(const ProcessPerformanceSnapshot& snapshot)
+	{
+		RecordPerformance(GetServerId(), snapshot);
+	}
+
+	void GMServer::RecordPerformance(const std::string& serverId, const ProcessPerformanceSnapshot& snapshot)
+	{
+		history_->Record(serverId, snapshot);
+		if (httpHandler_)
+		{
+			httpHandler_->UpdateNodePerformanceSnapshot(serverId, snapshot);
+		}
+	}
+
 	void GMServer::HandleHeartBeatWithDataNtf(const std::string& serverId, const std::vector<std::byte>& data)
 	{
+		const auto& cluster = GetClusterConfig();
+		if (!cluster.performance.enabled || (!config::IsLoginServerId(serverId)
+			&& !config::FindGameConfig(cluster, serverId) && !config::FindGateConfig(cluster, serverId)))
+		{
+			return;
+		}
 		network::HeartBeatWithDataNtfMessage heartBeatMessage;
 		if (!network::HeartBeatWithDataNtfMessage::TryDeserialize(data.data(), data.size(), heartBeatMessage))
 		{
@@ -193,10 +231,7 @@ namespace de::server::engine
 			return;
 		}
 
-		if (httpHandler_ != nullptr)
-		{
-			httpHandler_->UpdateNodePerformanceSnapshot(serverId, heartBeatMessage.performance);
-		}
+		RecordPerformance(serverId, heartBeatMessage.performance);
 
 		Logger::Debug(
 			"GMServer",
@@ -331,13 +366,13 @@ namespace de::server::engine
 			return;
 		}
 
-		httpHandler_ = std::make_unique<GMHttpHandler>(GetServerId(), GetClusterConfig());
+		httpHandler_ = std::make_unique<GMHttpHandler>(GetServerId(), GetClusterConfig(), *history_);
 		httpService_ = std::make_unique<HttpService>(
 			GetIoContext(),
 			GetServerId(),
 			[this](const HttpRequest& request, HttpService::ResponseCallback responseCallback)
 			{
-				responseCallback(httpHandler_->HandleRequest(request));
+				httpHandler_->HandleRequest(request, std::move(responseCallback));
 			}
 		);
 		httpService_->Start(config_.http);

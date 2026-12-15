@@ -2,6 +2,7 @@
 
 #include "config/ClusterConfig.h"
 #include "core/BoostAsio.h"
+#include "core/ProcessPerformance.h"
 #include "managed/ManagedRuntimeService.h"
 #include "network/inner/InnerNetwork.h"
 #include "telnet/TelnetService.h"
@@ -9,6 +10,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -38,6 +40,7 @@ namespace de::server::engine
 		const std::string& GetConfigPath() const;
 		virtual const config::TelnetConfig& GetTelnetConfig() const = 0;
 		virtual const config::NetworkConfig& GetInnerNetworkConfig() const = 0;
+		virtual void OnPerformanceSample(const ProcessPerformanceSnapshot& snapshot);
 		virtual void OnInnerRegistered(const std::string& serverId);
 		virtual void OnInnerMessage(const std::string& serverId, std::uint32_t messageId, const std::vector<std::byte>& data);
 		virtual void OnInnerDisconnect(const std::string& serverId);
@@ -67,5 +70,7 @@ namespace de::server::engine
 		std::unique_ptr<TelnetService> telnetService_;
 		std::unique_ptr<ManagedRuntimeService> managedRuntimeService_;
 		std::unique_ptr<TimerManager> timerManager_;
+		ProcessPerformanceSampler performanceSampler_;
+		std::optional<TimerManager::TimerID> performanceTimerId_;
 	};
 }

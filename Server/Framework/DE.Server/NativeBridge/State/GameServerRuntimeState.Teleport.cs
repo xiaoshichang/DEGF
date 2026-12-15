@@ -501,6 +501,10 @@ namespace DE.Server.NativeBridge
             else
             {
                 Entities.Remove(entity.Guid);
+                if (entity is ServerSpaceEntity)
+                {
+                    SpaceCount--;
+                }
                 _remoteEntityCreations.Remove(entity.Guid);
                 removed = true;
             }

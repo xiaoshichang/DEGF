@@ -59,6 +59,8 @@ namespace de::server::engine
 		bool HandleSystemCommand(const std::string& sourceServerId, const std::vector<std::byte>& payload);
 		bool BeginGmTotalEntityCountCommand(std::uint64_t requestId, const std::vector<std::string>& gameServerIds);
 		bool CancelGmCommand(std::uint64_t requestId);
+		bool GetGamePerformanceCounts(ProcessPerformanceSnapshot& snapshot);
+		int GetGateOnlineCount();
 		bool BuildGmTotalEntityCountRsp(std::uint64_t requestId, std::vector<std::byte>& payload);
 		bool HandleGmTotalEntityCountRsp(const std::string& sourceServerId, const std::vector<std::byte>& payload, std::string& telnetResponse);
 		bool ExecuteTelnetCSharp(const std::string& code, std::string& response);
@@ -205,6 +207,8 @@ namespace de::server::engine
 		managed::ManagedHandleSystemCommandFn handleSystemCommandFn_ = nullptr;
 		managed::ManagedBeginGmTotalEntityCountCommandFn beginGmTotalEntityCountCommandFn_ = nullptr;
 		managed::ManagedCancelGmCommandFn cancelGmCommandFn_ = nullptr;
+		managed::ManagedGetGamePerformanceCountsFn getGamePerformanceCountsFn_ = nullptr;
+		managed::ManagedGetGateOnlineCountFn getGateOnlineCountFn_ = nullptr;
 		managed::ManagedBuildGmTotalEntityCountRspFn buildGmTotalEntityCountRspFn_ = nullptr;
 		managed::ManagedHandleGmTotalEntityCountRspFn handleGmTotalEntityCountRspFn_ = nullptr;
 		managed::ManagedExecuteTelnetCSharpFn executeTelnetCSharpFn_ = nullptr;

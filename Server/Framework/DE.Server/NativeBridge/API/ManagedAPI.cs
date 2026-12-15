@@ -741,6 +741,43 @@ namespace DE.Server.NativeBridge
         }
 
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+        public static int GetGateOnlineCountNative()
+        {
+            try
+            {
+                return ManagedRuntimeState.RequireCurrentGateServerRuntimeState().GetOnlineCount();
+            }
+            catch (Exception exception)
+            {
+                _LogManagedEntryException(nameof(GetGateOnlineCountNative), exception);
+                return -2;
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+        public static int GetGamePerformanceCountsNative(IntPtr counts, int sizeBytes)
+        {
+            try
+            {
+                if (!ManagedRuntimeState.IsInitialized || counts == IntPtr.Zero || sizeBytes != 3 * sizeof(int))
+                {
+                    return -1;
+                }
+
+                var game = ManagedRuntimeState.RequireCurrentGameServerRuntimeState();
+                Marshal.WriteInt32(counts, 0, game.Entities.Count);
+                Marshal.WriteInt32(counts, sizeof(int), game.Avatars.Count);
+                Marshal.WriteInt32(counts, 2 * sizeof(int), game.SpaceCount);
+                return 0;
+            }
+            catch (Exception exception)
+            {
+                _LogManagedEntryException(nameof(GetGamePerformanceCountsNative), exception);
+                return -2;
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
         public static int BuildGmTotalEntityCountRspNative(ulong requestId, IntPtr outputBuffer, int outputBufferSizeBytes)
         {
             try

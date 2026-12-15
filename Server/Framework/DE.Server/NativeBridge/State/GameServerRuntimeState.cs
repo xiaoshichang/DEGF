@@ -22,6 +22,7 @@ namespace DE.Server.NativeBridge
         public Dictionary<Type, ServerStubEntity> StubInstances { get; } = new();
         public Dictionary<Guid, ServerAvatarEntity> Avatars { get; } = new();
         public Dictionary<Guid, ServerEntity> Entities { get; } = new();
+        public int SpaceCount { get; private set; }
         public Dictionary<Guid, ulong> AvatarClientSessionIds { get; } = new();
 
         public Type AvatarType { get; private set; }
@@ -102,6 +103,7 @@ namespace DE.Server.NativeBridge
             StubInstances.Clear();
             Avatars.Clear();
             Entities.Clear();
+            SpaceCount = 0;
             AvatarClientSessionIds.Clear();
             AvatarType = null;
             NpcType = null;
@@ -185,6 +187,10 @@ namespace DE.Server.NativeBridge
 
             entity.AttachToGameServer(_managedRuntimeState.ServerId);
             Entities[entity.Guid] = entity;
+            if (existingEntity == null && entity is ServerSpaceEntity)
+            {
+                SpaceCount++;
+            }
             if (entity is ServerAvatarEntity avatar)
             {
                 _avatarForwardingRoutes.Remove(entity.Guid);

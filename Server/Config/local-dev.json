@@ -12,6 +12,10 @@
     "maxFileSizeMB": 64,
     "maxRetainedFiles": 10
   },
+  "performance": {
+    "enabled": true,
+    "outputDir": "../Scripts/performance"
+  },
   "kcp": {
     "mtu": 1200,
     "sndwnd": 128,

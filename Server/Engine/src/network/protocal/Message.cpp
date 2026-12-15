@@ -110,6 +110,13 @@ namespace de::server::engine::network
 		WriteUInt16BigEndian(bytes.data(), version);
 		WriteUInt16BigEndian(bytes.data() + 2, reserved);
 		WriteUInt64BigEndian(bytes.data() + 4, performance.workingSetBytes);
+		WriteUInt64BigEndian(bytes.data() + 12, performance.timestampMs);
+		WriteUInt16BigEndian(bytes.data() + 20, performance.cpuBasisPoints.value_or(kCpuUnavailable));
+		WriteUInt32BigEndian(bytes.data() + 22, performance.sessionCount.value_or(kCountUnavailable));
+		WriteUInt32BigEndian(bytes.data() + 26, performance.entityCount.value_or(kCountUnavailable));
+		WriteUInt32BigEndian(bytes.data() + 30, performance.avatarCount.value_or(kCountUnavailable));
+		WriteUInt32BigEndian(bytes.data() + 34, performance.spaceCount.value_or(kCountUnavailable));
+		WriteUInt32BigEndian(bytes.data() + 38, performance.onlineCount.value_or(kCountUnavailable));
 		return bytes;
 	}
 
@@ -125,7 +132,34 @@ namespace de::server::engine::network
 		parsed.version = ReadUInt16BigEndian(bytes);
 		parsed.reserved = ReadUInt16BigEndian(bytes + 2);
 		parsed.performance.workingSetBytes = ReadUInt64BigEndian(bytes + 4);
-		if (parsed.version != kCurrentVersion)
+		parsed.performance.timestampMs = ReadUInt64BigEndian(bytes + 12);
+		const auto cpu = ReadUInt16BigEndian(bytes + 20);
+		if (cpu != kCpuUnavailable)
+		{
+			if (cpu > 10000)
+			{
+				return false;
+			}
+			parsed.performance.cpuBasisPoints = cpu;
+		}
+		const auto readCount = [bytes](std::size_t offset) -> std::optional<std::uint32_t>
+		{
+			const auto count = ReadUInt32BigEndian(bytes + offset);
+			if (count == kCountUnavailable)
+			{
+				return std::nullopt;
+			}
+			return count;
+		};
+		parsed.performance.sessionCount = readCount(22);
+		parsed.performance.entityCount = readCount(26);
+		parsed.performance.avatarCount = readCount(30);
+		parsed.performance.spaceCount = readCount(34);
+		parsed.performance.onlineCount = readCount(38);
+		// The Windows UTC calendar conversion used for minute archives supports dates through year 3000.
+		constexpr std::uint64_t kMaxTimestampMs = 32535215999999ULL;
+		if (parsed.version != kCurrentVersion || parsed.reserved != 0
+			|| parsed.performance.timestampMs == 0 || parsed.performance.timestampMs > kMaxTimestampMs)
 		{
 			return false;
 		}
@@ -314,6 +348,34 @@ namespace de::server::engine::network
 
 		message = std::move(parsed);
 		return true;
+	}
+
+	std::vector<std::byte> GateOnlineCountMessage::Serialize() const
+	{
+		std::vector<std::byte> data(count ? 12 : 8);
+		auto* bytes = reinterpret_cast<std::uint8_t*>(data.data());
+		WriteUInt64BigEndian(bytes, sampleId);
+		if (count)
+		{
+			WriteUInt32BigEndian(bytes + 8, *count);
+		}
+		return data;
+	}
+
+	bool GateOnlineCountMessage::TryDeserialize(const std::vector<std::byte>& data, GateOnlineCountMessage& message)
+	{
+		if (data.size() != 8 && data.size() != 12)
+		{
+			return false;
+		}
+		const auto* bytes = reinterpret_cast<const std::uint8_t*>(data.data());
+		message.sampleId = ReadUInt64BigEndian(bytes);
+		message.count.reset();
+		if (data.size() == 12)
+		{
+			message.count = ReadUInt32BigEndian(bytes + 8);
+		}
+		return message.sampleId != 0;
 	}
 
 	std::vector<std::byte> GmTotalEntityCountReqMessage::Serialize() const

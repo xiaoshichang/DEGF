@@ -12,8 +12,10 @@ namespace de::server::engine::network
 {
 	struct HeartBeatWithDataNtfMessage
 	{
-		static constexpr std::uint16_t kCurrentVersion = 1;
-		static constexpr std::size_t kWireSize = 12;
+		static constexpr std::uint16_t kCurrentVersion = 4;
+		static constexpr std::size_t kWireSize = 42;
+		static constexpr std::uint32_t kCountUnavailable = 0xffffffffu;
+		static constexpr std::uint16_t kCpuUnavailable = 0xffff;
 
 		std::uint16_t version = kCurrentVersion;
 		std::uint16_t reserved = 0;
@@ -21,6 +23,15 @@ namespace de::server::engine::network
 
 		std::array<std::uint8_t, kWireSize> Serialize() const;
 		static bool TryDeserialize(const void* data, std::size_t size, HeartBeatWithDataNtfMessage& message);
+	};
+
+	struct GateOnlineCountMessage
+	{
+		std::uint64_t sampleId = 0;
+		std::optional<std::uint32_t> count;
+
+		std::vector<std::byte> Serialize() const;
+		static bool TryDeserialize(const std::vector<std::byte>& data, GateOnlineCountMessage& message);
 	};
 
 	struct ClientHandShakeMessage

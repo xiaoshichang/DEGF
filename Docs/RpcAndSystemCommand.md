@@ -3,6 +3,66 @@
 RPC addresses entity methods. SystemCommand addresses framework operations dispatched by Game or Gate RuntimeState.
 They have separate message IDs, envelopes, native send APIs and managed receive entry points.
 
+## Process performance
+
+The root `performance` object in the cluster JSON config applies to all nodes at startup.
+`enabled` defaults to true. `outputDir` defaults to `../Scripts/performance` relative to the configuration file.
+With collection disabled, no process samples, reports, or flushes performance data. Existing archives remain readable.
+The client heartbeat, Login maintenance timer, and Space statistics operate independently.
+
+Every five seconds Login, Game and Gate send `SS::HeartBeatWithDataNtf` (0x00020003) to GM on the registered inner session.
+The native payload uses 42 bytes in big-endian order. Deploy all nodes together because only v4 is accepted.
+
+| Offset | Type | Field |
+| --- | --- | --- |
+| 0 | uint16 | version = 4 |
+| 2 | uint16 | reserved = 0 |
+| 4 | uint64 | workingSetBytes |
+| 12 | uint64 | timestampMs, Unix milliseconds from the reporting process |
+| 20 | uint16 | cpuBasisPoints, 0 to 10000 in 0.01% units, 65535 if unavailable |
+| 22 | uint32 | sessionCount, connected Gate client sessions after handshake, including sessions still logging in |
+| 26 | uint32 | entityCount, local registered Game entities including avatars and spaces, excluding stubs |
+| 30 | uint32 | avatarCount, local registered avatars including retained disconnected avatars |
+| 34 | uint32 | spaceCount, local registered spaces |
+| 38 | uint32 | onlineCount, current logged-in accounts across the cluster, reported by Login |
+
+Counts use 0xffffffff for unavailable or inapplicable fields. JSON omits these fields and preserves measured zeros.
+Each Login sample sends GateOnlineCountReq (0x00020018) with the sample timestamp as a big-endian uint64 to every Gate.
+GateOnlineCountRsp (0x00020019) echoes it and appends a big-endian uint32 count. Only current sessions with a successful LoginRsp count.
+The permanent account-to-Gate assignment and current session per account make the Gate totals disjoint.
+Login ignores duplicate or stale replies. If a Gate is disconnected or a reply is missing at the one-second timeout check,
+Login still reports CPU and memory but omits onlineCount. The dashboard leaves gaps for missing values and older archives.
+
+GM records its own samples locally. The server ID comes from the registered session.
+GM writes pending rows every minute and during orderly shutdown, even without an HTTP listener.
+Each UTC sample minute has a `yyyyMMddHHmm.jsonl` file.
+Rows contain `serverId`, `timestampMs`, `workingSetBytes` and `cpuUsagePercent`, plus the applicable counts.
+A serial worker merges pending rows with existing files, replaces them via temporary files, and releases each successful batch.
+Failed writes stay queued for the next flush. Forced termination loses any rows still pending.
+The 24-hour limit applies per query. There is no automatic archive deletion.
+
+With local-dev settings, open [the dashboard](http://127.0.0.1:5101/performance/dashboard).
+The dashboard displays local times, supports a rolling or fixed range, and polls every minute.
+Each node has one chart with CPU on the left, memory and a separate integer count scale on the right.
+All Game counts share one axis. Charts share the time window and the scale for each metric. Every metric has its own switch per node.
+Both the snapshot endpoint and the archive use the same periodic samples, including GM. HTTP reads do not advance the CPU baseline.
+On Windows, CPU usage is the change in process kernel plus user time divided by the elapsed monotonic time and active logical processor count.
+The percentage ranges from 0 to 100 for the entire host. The first reading establishes the baseline.
+CPU is null without a baseline, on collection failure or on unsupported platforms. Missing CPU fields in older archives are also gaps.
+The dashboard excludes gaps from statistics. Working set memory displays in MiB and falls back to zero if unavailable.
+
+| GM HTTP GET | Result |
+| --- | --- |
+| `/performance/dashboard` or `/api/performance/dashboard` | Embedded HTML dashboard |
+| `/performance` or `/api/performance` | `enabled` and latest `nodes` by server ID. Missing samples have timestamp 0. |
+| `/api/performance/history?minutes=60` | Samples from disk and pending memory within the requested range, inclusive |
+
+History accepts `minutes` from 1 to 1440 (default 60), optional `end` in past Unix milliseconds (default now),
+and an optional `since` cursor from the previous response's `revision`. Reset the cursor when changing the range.
+Responses contain `start`, `end`, `revision`, `incremental` and `samples`. A full response replaces the local view.
+Incremental responses include the contents of changed minutes, including late reports.
+Merge by server ID and timestamp and discard samples outside the response range.
+
 ## Login admission
 
 The cluster has one canonical `Login` process and one root `login` configuration object, with no `Login0` or ID-indexed Login map.

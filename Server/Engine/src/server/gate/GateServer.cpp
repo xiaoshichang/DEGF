@@ -2,7 +2,6 @@
 
 #include "core/Logger.h"
 #include "network/client/ClientNetwork.h"
-#include "core/ProcessPerformance.h"
 #include "network/protocal/Message.h"
 #include "network/protocal/MessageID.h"
 
@@ -24,7 +23,6 @@ namespace de::server::engine
 {
 	namespace
 	{
-		constexpr auto kHeartBeatInterval = std::chrono::seconds(5);
 		constexpr auto kClientHeartbeatTimeout = std::chrono::minutes(2);
 		constexpr auto kClientHeartbeatCheckInterval = std::chrono::seconds(1);
 
@@ -236,14 +234,12 @@ namespace de::server::engine
 		}
 
 		ConnectToGm();
-		StartHeartbeatTimer();
 		Logger::Info("GateServer", "Init");
 	}
 
 	void GateServer::Uninit()
 	{
 		Logger::Info("GateServer", "Uninit");
-		StopHeartbeatTimer();
 		StopClientSessionTimeoutTimer();
 		gmSessionId_.reset();
 		openGateReceived_ = false;
@@ -290,6 +286,13 @@ namespace de::server::engine
 		ServerBase::OnInnerDisconnect(serverId);
 	}
 
+	void GateServer::OnPerformanceSample(const ProcessPerformanceSnapshot& snapshot)
+	{
+		auto sample = snapshot;
+		sample.sessionCount = static_cast<std::uint32_t>(clientSessionHeartbeats_.size());
+		ServerBase::OnPerformanceSample(sample);
+	}
+
 	void GateServer::OnInnerMessage(const std::string& serverId, std::uint32_t messageId, const std::vector<std::byte>& data)
 	{
 		switch (static_cast<network::MessageID::SS>(messageId))
@@ -308,6 +311,29 @@ namespace de::server::engine
 				Logger::Info("GateServer", "Client network listening; sent GateClientReadyNtf.");
 			}
 			return;
+
+		case network::MessageID::SS::GateOnlineCountReq:
+		{
+			network::GateOnlineCountMessage request;
+			if (!GetClusterConfig().performance.enabled || !config::IsLoginServerId(serverId)
+				|| !network::GateOnlineCountMessage::TryDeserialize(data, request) || request.count)
+			{
+				return;
+			}
+			auto* runtime = GetManagedRuntimeService();
+			const auto count = runtime ? runtime->GetGateOnlineCount() : -1;
+			if (count < 0)
+			{
+				Logger::Warn("GateServer", "Unable to sample online accounts.");
+				return;
+			}
+			request.count = static_cast<std::uint32_t>(count);
+			if (!GetInnerNetwork().Send(serverId, static_cast<std::uint32_t>(network::MessageID::SS::GateOnlineCountRsp), request.Serialize()))
+			{
+				Logger::Warn("GateServer", "Failed to return online count to Login.");
+			}
+			return;
+		}
 
 		case network::MessageID::SS::PrepareClientLoginReq:
 			HandlePrepareClientLogin(serverId, data);
@@ -839,73 +865,5 @@ namespace de::server::engine
 
 		gmSessionId_ = session->GetSessionId();
 		Logger::Info("GateServer", "Connecting inner network to GM at " + gmEndpoint);
-	}
-
-	void GateServer::StartHeartbeatTimer()
-	{
-		if (heartbeatTimerId_.has_value())
-		{
-			return;
-		}
-
-		heartbeatTimerId_ = GetTimerManager().AddTimer(
-			std::chrono::duration_cast<std::chrono::milliseconds>(kHeartBeatInterval),
-			[this](TimerManager::TimerID timerId)
-			{
-				OnHeartbeatTimer(timerId);
-			},
-			true
-		);
-	}
-
-	void GateServer::StopHeartbeatTimer()
-	{
-		if (!heartbeatTimerId_.has_value())
-		{
-			return;
-		}
-
-		GetTimerManager().CancelTimer(*heartbeatTimerId_);
-		heartbeatTimerId_.reset();
-	}
-
-	void GateServer::OnHeartbeatTimer(TimerManager::TimerID timerId)
-	{
-		if (!heartbeatTimerId_.has_value() || *heartbeatTimerId_ != timerId)
-		{
-			return;
-		}
-
-		auto& innerNetwork = GetInnerNetwork();
-		const std::string gmServerId(config::GetCanonicalGmServerId());
-		if (!innerNetwork.HasRegisteredSession(gmServerId))
-		{
-			Logger::Warn("Gate", "OnHeartbeatTimer gm not registered.");
-			return;
-		}
-
-		if (!innerNetwork.Send(
-			gmServerId,
-			static_cast<std::uint32_t>(network::MessageID::SS::HeartBeatWithDataNtf),
-			[&]()
-			{
-				const network::HeartBeatWithDataNtfMessage heartBeatMessage
-				{
-					network::HeartBeatWithDataNtfMessage::kCurrentVersion,
-					0,
-					CollectProcessPerformanceSnapshot()
-				};
-				const auto bytes = heartBeatMessage.Serialize();
-				std::vector<std::byte> payload(bytes.size());
-				for (std::size_t index = 0; index < bytes.size(); ++index)
-				{
-					payload[index] = static_cast<std::byte>(bytes[index]);
-				}
-				return payload;
-			}()
-		))
-		{
-			Logger::Warn("GateServer", "Failed to send heartbeat to GM.");
-		}
 	}
 }

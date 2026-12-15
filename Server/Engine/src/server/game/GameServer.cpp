@@ -1,11 +1,9 @@
 #include "server/game/GameServer.h"
 
 #include "core/Logger.h"
-#include "core/ProcessPerformance.h"
 #include "network/protocal/Message.h"
 #include "network/protocal/MessageID.h"
 
-#include <chrono>
 #include <stdexcept>
 #include <utility>
 
@@ -13,8 +11,6 @@ namespace de::server::engine
 {
 	namespace
 	{
-		constexpr auto kHeartBeatInterval = std::chrono::seconds(5);
-
 		std::string BuildInnerNetworkEndpoint(const config::EndpointConfig& endpointConfig)
 		{
 			if (endpointConfig.host.empty() || endpointConfig.port == 0)
@@ -126,14 +122,12 @@ namespace de::server::engine
 		}
 
 		ConnectToGm();
-		StartHeartbeatTimer();
 		Logger::Info("GameServer", "Init");
 	}
 
 	void GameServer::Uninit()
 	{
 		Logger::Info("GameServer", "Uninit");
-		StopHeartbeatTimer();
 		gmSessionId_.reset();
 
 		auto* managedRuntimeService = GetManagedRuntimeService();
@@ -159,6 +153,17 @@ namespace de::server::engine
 	const config::NetworkConfig& GameServer::GetInnerNetworkConfig() const
 	{
 		return config_.innerNetwork;
+	}
+
+	void GameServer::OnPerformanceSample(const ProcessPerformanceSnapshot& snapshot)
+	{
+		auto sample = snapshot;
+		auto* runtime = GetManagedRuntimeService();
+		if (!runtime || !runtime->GetGamePerformanceCounts(sample))
+		{
+			Logger::Warn("GameServer", "Unable to sample entity counts.");
+		}
+		ServerBase::OnPerformanceSample(sample);
 	}
 
 	void GameServer::OnInnerRegistered(const std::string& serverId)
@@ -435,73 +440,6 @@ namespace de::server::engine
 		{
 			Logger::Warn("GameServer", "Failed to handle CreateAvatarReq in managed runtime.");
 			return;
-		}
-	}
-
-	void GameServer::StartHeartbeatTimer()
-	{
-		if (heartbeatTimerId_.has_value())
-		{
-			return;
-		}
-
-		heartbeatTimerId_ = GetTimerManager().AddTimer(
-			std::chrono::duration_cast<std::chrono::milliseconds>(kHeartBeatInterval),
-			[this](TimerManager::TimerID timerId)
-			{
-				OnHeartbeatTimer(timerId);
-			},
-			true
-		);
-	}
-
-	void GameServer::StopHeartbeatTimer()
-	{
-		if (!heartbeatTimerId_.has_value())
-		{
-			return;
-		}
-
-		GetTimerManager().CancelTimer(*heartbeatTimerId_);
-		heartbeatTimerId_.reset();
-	}
-
-	void GameServer::OnHeartbeatTimer(TimerManager::TimerID timerId)
-	{
-		if (!heartbeatTimerId_.has_value() || *heartbeatTimerId_ != timerId)
-		{
-			return;
-		}
-
-		auto& innerNetwork = GetInnerNetwork();
-		const std::string gmServerId(config::GetCanonicalGmServerId());
-		if (!innerNetwork.HasRegisteredSession(gmServerId))
-		{
-			Logger::Warn("GameServer", "OnHeartbeatTimer gm not registered.");
-			return;
-		}
-
-		if (!innerNetwork.Send(
-			gmServerId,
-			static_cast<std::uint32_t>(network::MessageID::SS::HeartBeatWithDataNtf),
-			[&]()
-			{
-				const network::HeartBeatWithDataNtfMessage heartBeatMessage{
-					network::HeartBeatWithDataNtfMessage::kCurrentVersion,
-					0,
-					CollectProcessPerformanceSnapshot()
-				};
-				const auto bytes = heartBeatMessage.Serialize();
-				std::vector<std::byte> payload(bytes.size());
-				for (std::size_t index = 0; index < bytes.size(); ++index)
-				{
-					payload[index] = static_cast<std::byte>(bytes[index]);
-				}
-				return payload;
-			}()
-		))
-		{
-			Logger::Warn("GameServer", "Failed to send heartbeat to GM.");
 		}
 	}
 }

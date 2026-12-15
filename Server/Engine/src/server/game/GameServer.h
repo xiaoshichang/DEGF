@@ -19,6 +19,7 @@ namespace de::server::engine
 		const config::TelnetConfig& GetTelnetConfig() const override;
 		const config::NetworkConfig& GetInnerNetworkConfig() const override;
 		void OnInnerRegistered(const std::string& serverId) override;
+		void OnPerformanceSample(const ProcessPerformanceSnapshot& snapshot) override;
 		void OnInnerMessage(const std::string& serverId, std::uint32_t messageId, const std::vector<std::byte>& data) override;
 		void OnInnerDisconnect(const std::string& serverId) override;
 		void OnManagedGameServerReady();
@@ -29,13 +30,9 @@ namespace de::server::engine
 		void TryNotifyGameNetworkReady();
 		void TryNotifyGameReady();
 		bool AreAllGateSessionsRegistered();
-		void StartHeartbeatTimer();
-		void StopHeartbeatTimer();
-		void OnHeartbeatTimer(TimerManager::TimerID timerId);
 
 		config::GameConfig config_;
 		std::optional<network::InnerNetwork::SessionId> gmSessionId_;
-		std::optional<TimerManager::TimerID> heartbeatTimerId_;
 		bool allNodeReadyReceived_ = false;
 		bool stubDistributeReceived_ = false;
 		bool gameNetworkReadyNotified_ = false;

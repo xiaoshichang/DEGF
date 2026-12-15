@@ -9,12 +9,14 @@
 
 namespace de::server::engine
 {
+	class PerformanceHistory;
+
 	class GMHttpHandler
 	{
 	public:
-		GMHttpHandler(std::string serverId, const config::ClusterConfig& clusterConfig);
+		GMHttpHandler(std::string serverId, const config::ClusterConfig& clusterConfig, PerformanceHistory& history);
 
-		HttpResponse HandleRequest(const HttpRequest& request) const;
+		void HandleRequest(const HttpRequest& request, HttpService::ResponseCallback callback) const;
 		void UpdateNodePerformanceSnapshot(const std::string& serverId, const ProcessPerformanceSnapshot& snapshot);
 		void ClearNodePerformanceSnapshot(const std::string& serverId);
 
@@ -23,6 +25,7 @@ namespace de::server::engine
 
 		std::string serverId_;
 		const config::ClusterConfig& clusterConfig_;
+		PerformanceHistory& history_;
 		std::unordered_map<std::string, ProcessPerformanceSnapshot> latestNodePerformanceSnapshots_;
 	};
 }

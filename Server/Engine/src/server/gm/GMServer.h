@@ -13,6 +13,7 @@ namespace de::server::engine
 {
 	class GMHttpHandler;
 	class HttpService;
+	class PerformanceHistory;
 
 	class GMServer : public ServerBase
 	{
@@ -25,6 +26,8 @@ namespace de::server::engine
 	private:
 		const config::TelnetConfig& GetTelnetConfig() const override;
 		const config::NetworkConfig& GetInnerNetworkConfig() const override;
+		void OnPerformanceSample(const ProcessPerformanceSnapshot& snapshot) override;
+		void RecordPerformance(const std::string& serverId, const ProcessPerformanceSnapshot& snapshot);
 		void OnInnerRegistered(const std::string& serverId) override;
 		void OnInnerMessage(const std::string& serverId, std::uint32_t messageId, const std::vector<std::byte>& data) override;
 		void OnInnerDisconnect(const std::string& serverId) override;
@@ -53,6 +56,8 @@ namespace de::server::engine
 		};
 
 		config::GMConfig config_;
+		std::unique_ptr<PerformanceHistory> history_;
+		std::optional<TimerManager::TimerID> flushTimerId_;
 		std::unique_ptr<GMHttpHandler> httpHandler_;
 		std::unique_ptr<HttpService> httpService_;
 		std::unordered_set<std::string> registeredNodeServerIds_;

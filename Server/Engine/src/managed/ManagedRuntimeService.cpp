@@ -59,6 +59,8 @@ namespace de::server::engine
 		constexpr const char_t* kHandleSystemCommandMethodName = DE_HOST_CHAR_LITERAL("HandleSystemCommandNative");
 		constexpr const char_t* kBeginGmTotalEntityCountCommandMethodName = DE_HOST_CHAR_LITERAL("BeginGmTotalEntityCountCommandNative");
 		constexpr const char_t* kCancelGmCommandMethodName = DE_HOST_CHAR_LITERAL("CancelGmCommandNative");
+		constexpr const char_t* kGetGamePerformanceCountsMethodName = DE_HOST_CHAR_LITERAL("GetGamePerformanceCountsNative");
+		constexpr const char_t* kGetGateOnlineCountMethodName = DE_HOST_CHAR_LITERAL("GetGateOnlineCountNative");
 		constexpr const char_t* kBuildGmTotalEntityCountRspMethodName = DE_HOST_CHAR_LITERAL("BuildGmTotalEntityCountRspNative");
 		constexpr const char_t* kHandleGmTotalEntityCountRspMethodName = DE_HOST_CHAR_LITERAL("HandleGmTotalEntityCountRspNative");
 		constexpr const char_t* kExecuteTelnetCSharpMethodName = DE_HOST_CHAR_LITERAL("ExecuteTelnetCSharpNative");
@@ -1375,6 +1377,24 @@ namespace de::server::engine
 		return true;
 	}
 
+	bool ManagedRuntimeService::GetGamePerformanceCounts(ProcessPerformanceSnapshot& snapshot)
+	{
+		std::int32_t counts[3]{};
+		if (!running_ || getGamePerformanceCountsFn_(counts, sizeof(counts)) != 0)
+		{
+			return false;
+		}
+		snapshot.entityCount = counts[0];
+		snapshot.avatarCount = counts[1];
+		snapshot.spaceCount = counts[2];
+		return true;
+	}
+
+	int ManagedRuntimeService::GetGateOnlineCount()
+	{
+		return running_ ? getGateOnlineCountFn_() : -1;
+	}
+
 	bool ManagedRuntimeService::BuildGmTotalEntityCountRsp(std::uint64_t requestId, std::vector<std::byte>& payload)
 	{
 		payload.clear();
@@ -1793,6 +1813,14 @@ namespace de::server::engine
 		bindMethod(kCancelGmCommandMethodName, &cancelGmCommandPointer);
 		cancelGmCommandFn_ = reinterpret_cast<managed::ManagedCancelGmCommandFn>(cancelGmCommandPointer);
 
+		void* getGamePerformanceCountsPointer = nullptr;
+		bindMethod(kGetGamePerformanceCountsMethodName, &getGamePerformanceCountsPointer);
+		getGamePerformanceCountsFn_ = reinterpret_cast<managed::ManagedGetGamePerformanceCountsFn>(getGamePerformanceCountsPointer);
+
+		void* getGateOnlineCountPointer = nullptr;
+		bindMethod(kGetGateOnlineCountMethodName, &getGateOnlineCountPointer);
+		getGateOnlineCountFn_ = reinterpret_cast<managed::ManagedGetGateOnlineCountFn>(getGateOnlineCountPointer);
+
 		void* buildGmTotalEntityCountRspPointer = nullptr;
 		bindMethod(kBuildGmTotalEntityCountRspMethodName, &buildGmTotalEntityCountRspPointer);
 		buildGmTotalEntityCountRspFn_ = reinterpret_cast<managed::ManagedBuildGmTotalEntityCountRspFn>(
@@ -1845,6 +1873,8 @@ namespace de::server::engine
 		handleSystemCommandFn_ = nullptr;
 		beginGmTotalEntityCountCommandFn_ = nullptr;
 		cancelGmCommandFn_ = nullptr;
+		getGamePerformanceCountsFn_ = nullptr;
+		getGateOnlineCountFn_ = nullptr;
 		buildGmTotalEntityCountRspFn_ = nullptr;
 		handleGmTotalEntityCountRspFn_ = nullptr;
 		executeTelnetCSharpFn_ = nullptr;

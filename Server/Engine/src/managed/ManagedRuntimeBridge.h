@@ -224,6 +224,9 @@ namespace de::server::engine::managed
 		std::int32_t gameServerIdsPayloadSizeBytes
 	);
 	using ManagedCancelGmCommandFn = int (DE_MANAGED_CALLTYPE*)(std::uint64_t requestId);
+	using ManagedGetGamePerformanceCountsFn = int (DE_MANAGED_CALLTYPE*)(std::int32_t* counts, std::int32_t sizeBytes);
+	using ManagedGetGateOnlineCountFn = int (DE_MANAGED_CALLTYPE*)();
+
 	using ManagedBuildGmTotalEntityCountRspFn = int (DE_MANAGED_CALLTYPE*)(
 		std::uint64_t requestId,
 		void* outputBuffer,

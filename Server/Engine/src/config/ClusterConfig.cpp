@@ -177,6 +177,19 @@ namespace de::server::engine::config
 			GetInt(root.at("logging").as_object(), "maxFileSizeMB"),
 			GetInt(root.at("logging").as_object(), "maxRetainedFiles")
 		};
+		if (const auto* performance = root.if_contains("performance"))
+		{
+			const auto& settings = performance->as_object();
+			clusterConfig.performance.enabled = GetBoolOrDefault(settings, "enabled", true);
+			if (settings.if_contains("outputDir"))
+			{
+				clusterConfig.performance.outputDir = GetString(settings, "outputDir");
+				if (clusterConfig.performance.outputDir.empty())
+				{
+					throw std::invalid_argument("performance.outputDir must not be empty.");
+				}
+			}
+		}
 		clusterConfig.kcp = KcpConfig{
 			GetInt(root.at("kcp").as_object(), "mtu"),
 			GetInt(root.at("kcp").as_object(), "sndwnd"),

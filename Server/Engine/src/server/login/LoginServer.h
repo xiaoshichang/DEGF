@@ -7,6 +7,7 @@
 #include <chrono>
 #include <memory>
 #include <optional>
+#include <unordered_set>
 #include <unordered_map>
 
 namespace de::server::engine
@@ -39,13 +40,14 @@ namespace de::server::engine
 		const config::NetworkConfig& GetInnerNetworkConfig() const override;
 		void OnInnerRegistered(const std::string& serverId) override;
 		void OnInnerDisconnect(const std::string& serverId) override;
+		void OnPerformanceSample(const ProcessPerformanceSnapshot& snapshot) override;
 		void OnInnerMessage(const std::string& serverId, std::uint32_t messageId, const std::vector<std::byte>& data) override;
+		void FinishPerformanceSample();
 		void ConnectToCluster();
 		void TryNotifyReady();
 		void TryOpenLogin();
 		bool AreAllGateSessionsRegistered();
 		void OnMaintenanceTimer(TimerManager::TimerID timerId);
-		void SendHeartbeat();
 		void HandleHttpRequest(const HttpRequest& request, HttpService::ResponseCallback callback);
 		void OnAuthValidated(const std::shared_ptr<PendingLogin>& request, const LoginAuthValidationResult& result);
 		void HandlePrepareResponse(const std::string& serverId, const std::vector<std::byte>& data);
@@ -54,6 +56,14 @@ namespace de::server::engine
 		void FailRequest(const std::shared_ptr<PendingLogin>& request, int statusCode, const std::string& code, const std::string& error);
 		static HttpResponse BuildFailure(int statusCode, const std::string& code, const std::string& error, const std::string& requestID);
 
+		struct OnlineSample
+		{
+			ProcessPerformanceSnapshot snapshot;
+			std::chrono::steady_clock::time_point deadline;
+			std::unordered_set<std::string> pendingGates;
+			std::uint64_t total = 0;
+		};
+		std::optional<OnlineSample> onlineSample_;
 		config::LoginConfig config_;
 		std::unique_ptr<HttpService> httpService_;
 		std::unordered_map<std::string, std::shared_ptr<PendingLogin>> pendingRequests_;
@@ -61,7 +71,6 @@ namespace de::server::engine
 		// Keep retired identities for this Login lifetime so an expired GUID cannot allocate another session.
 		std::unordered_map<std::string, RequestHistory> requestHistory_;
 		std::optional<TimerManager::TimerID> maintenanceTimerId_;
-		std::chrono::steady_clock::time_point nextHeartbeat_;
 		bool readyNotified_ = false;
 		bool openLoginGranted_ = false;
 		bool loginOpen_ = false;

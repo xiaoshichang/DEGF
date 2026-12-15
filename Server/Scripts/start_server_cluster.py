@@ -87,7 +87,23 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def load_server_ids(config_path: Path) -> list[str]:
+def make_dashboard_url(gm_config: dict) -> str | None:
+    endpoint = gm_config.get("http", {}).get("listenEndpoint", {})
+    host = endpoint.get("host")
+    port = endpoint.get("port")
+    if not host or not port:
+        return None
+
+    if host == "0.0.0.0":
+        host = "127.0.0.1"
+    elif host == "::":
+        host = "::1"
+    if ":" in host:
+        host = f"[{host}]"
+    return f"http://{host}:{port}/performance/dashboard"
+
+
+def load_cluster_config(config_path: Path) -> tuple[list[str], str | None]:
     data = json.loads(config_path.read_text(encoding="utf-8"))
     server_ids: list[str] = [GM_SERVER_ID]
     if not isinstance(data.get("login"), dict):
@@ -95,7 +111,7 @@ def load_server_ids(config_path: Path) -> list[str]:
     server_ids.append("Login")
     server_ids.extend(data.get("gate", {}).keys())
     server_ids.extend(data.get("game", {}).keys())
-    return server_ids
+    return server_ids, make_dashboard_url(data.get("gm", {}))
 
 
 def arrange_windows_with_powershell(server_ids: list[str]) -> None:
@@ -295,7 +311,7 @@ def start_cluster(config_path: Path, exe_path: Path) -> None:
         raise FileNotFoundError(f"DEServer executable not found: {exe_path}")
 
     ensure_no_running_cluster(DEFAULT_PROCESS_KEYWORD)
-    server_ids = load_server_ids(config_path)
+    server_ids, dashboard_url = load_cluster_config(config_path)
 
     started_processes: list[subprocess.Popen[str]] = []
     try:
@@ -345,6 +361,9 @@ def start_cluster(config_path: Path, exe_path: Path) -> None:
                 check=False,
             )
         raise
+
+    if dashboard_url:
+        print(f"Performance Dashboard: {dashboard_url}")
 
 
 def main() -> int:

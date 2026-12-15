@@ -1,4 +1,5 @@
 Server/Scripts/logs/
+Server/Scripts/performance/
 
 # ParrelSync cloned Unity projects
 /Client/Demo_clone_*/

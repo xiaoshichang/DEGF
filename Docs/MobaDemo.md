@@ -3,6 +3,8 @@
 MOBA 当前提供独立的 Unity 工程和服务端业务程序集，便于在已有实体框架上开发。尚未实现登录界面、地图加载、匹配或对局。
 打开 [Runtime 场景](../Client/MOBA/Assets/Scenes/Runtime.unity) 时，空场景符合当前实现。
 
+从公共框架到首版 1v1 对局的工作项和交付标准见[实时联机框架与 MOBA 开发计划](MobaDevelopmentPlan.md)。
+
 ## 已有流程
 
 1. [MobaBootstrap](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/MobaBootstrap.cs) 在场景加载前注册 `Moba.Client` 和游戏实例工厂。

@@ -6,7 +6,7 @@
 
 - [目录与依赖边界](RepositoryLayout.md) · [基建、编码与验证](Infrastructure.md)
 - [服务端架构](ServerArchitecture.md) · [客户端架构](../Client/README.md)
-- [MMO Demo](MmoDemo.md) · [MOBA Demo](MobaDemo.md)
+- [MMO Demo](MmoDemo.md) · [MOBA Demo](MobaDemo.md) · [实时联机框架与 MOBA 开发计划](MobaDevelopmentPlan.md)
 
 ## 专题
 
@@ -16,4 +16,5 @@
 | Client | [启动与入场](Client/ClientStartup.md) · [实体与切图](Client/ClientEntities.md) · [MMO 碰撞层](Client/ClientLayers.md) |
 | Data | [配置表接入](Data/DataProjects.md) · [数据框架设计](Data/DataFrameworkDesign.md) |
 | Foundation | [异常处理](Foundation/ErrorHandling.md) · [共享数学库](Foundation/SharedMathematics.md) |
+| Foundation | [确定性随机数](Foundation/DeterministicRandom.md) · [固定逻辑帧时钟](Foundation/FixedTick.md) |
 | Protocol | [RPC 与系统命令](Protocol/RpcAndSystemCommand.md) · [RPC 初版方案（历史参考）](Protocol/RpcDesign.md) |

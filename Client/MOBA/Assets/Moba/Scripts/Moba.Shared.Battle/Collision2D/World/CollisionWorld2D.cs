@@ -288,7 +288,7 @@ namespace Collision2D
         }
 
         /// <summary>仅由所属战斗在结束时调用。清空世界并阻止旧引用继续注册或查询。</summary>
-        internal void UnInit()
+        void ICollisionWorld2D.UnInit()
         {
             Clear();
             _grid = null;

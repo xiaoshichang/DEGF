@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Collision2D;
 using FixedTick;
 
 namespace Moba.Battle
@@ -9,28 +8,60 @@ namespace Moba.Battle
     public sealed class BattleInstance
     {
         public const int FrameRate = 30;
-        private CollisionWorld2D _collisionWorld;
 
-        public IReadOnlyList<BattleSeat> Lineup { get; private set; } = Array.Empty<BattleSeat>();
+        private readonly Dictionary<Type, BattleSystem> _systemMap = new();
+        private readonly List<BattleSystem> _systems = new();
+        private readonly List<IBattleFixedTick> _fixedTickSystems = new();
+        private int _initializedCount;
 
-        public bool IsInitialized => _collisionWorld != null;
-
-        /// <summary>每场战斗独占一个碰撞世界，局内系统在逻辑帧内显式更新和查询。</summary>
-        public ICollisionWorld2D CollisionWorld => _collisionWorld;
+        public bool IsInitialized { get; private set; }
 
         /// <summary>本局最近完成的逻辑帧，首帧执行前为零。</summary>
         public ulong CurrentFrameID { get; private set; }
 
-        /// <summary>由双端驱动在开局时调用，建立本局碰撞世界，首个逻辑步从第 1 帧开始。</summary>
-        public void Init(IReadOnlyList<BattleSeat> lineup = null)
+        public T GetSystem<T>() where T : BattleSystem => (T)_systemMap[typeof(T)];
+
+        private void RegisterSystem(BattleSystem system)
         {
-            if (IsInitialized)
+            _systemMap.Add(system.GetType(), system);
+            _systems.Add(system);
+            if (system is IBattleFixedTick tick)
+            {
+                _fixedTickSystems.Add(tick);
+            }
+        }
+
+        /// <summary>先注册并初始化全部系统，再创建开局实体。两个阶段都完成后才允许推进第 1 帧。</summary>
+        public void Init(BattleInitData initData)
+        {
+            if (_systems.Count != 0)
             {
                 throw new InvalidOperationException("The battle is already initialized.");
             }
-            _collisionWorld = new CollisionWorld2D();
-            Lineup = lineup ?? Array.Empty<BattleSeat>();
+
             CurrentFrameID = 0;
+            try
+            {
+                RegisterSystem(new BattleInitDataSystem(initData));
+                RegisterSystem(new BattleRandomSystem());
+                RegisterSystem(new BattleCollisionSystem());
+                RegisterSystem(new BattleEntitySystem());
+
+                foreach (var system in _systems)
+                {
+                    // 包括正在初始化的系统，失败时也要清理已申请的资源。
+                    ++_initializedCount;
+                    system.Init(this);
+                }
+
+                GetSystem<BattleEntitySystem>().CreateInitialEntities();
+                IsInitialized = true;
+            }
+            catch
+            {
+                UnInit();
+                throw;
+            }
         }
 
         public void FixedTick(in FixedFrameContext context)
@@ -45,16 +76,28 @@ namespace Moba.Battle
                     $"Cannot advance battle from frame {CurrentFrameID} at {FrameRate} Hz to frame {context.FrameID} at {context.FrameRate} Hz.");
             }
 
-            // 后续在此执行局内系统，全部完成后再提交本帧帧号。
+            foreach (var system in _fixedTickSystems)
+            {
+                system.FixedTick(context);
+            }
             CurrentFrameID = context.FrameID;
         }
 
-        /// <summary>结束本局，撤销碰撞世界并使旧句柄失效。允许重复清理，保留最终帧号供驱动层记录。</summary>
+        /// <summary>在所有系统可用时先销毁实体，再逆序关闭系统。允许重复清理，保留最终帧号。</summary>
         public void UnInit()
         {
-            _collisionWorld?.UnInit();
-            _collisionWorld = null;
-            Lineup = Array.Empty<BattleSeat>();
+            IsInitialized = false;
+            if (_initializedCount != 0 && _initializedCount == _systems.Count)
+            {
+                GetSystem<BattleEntitySystem>().DestroyAll();
+            }
+            while (_initializedCount > 0)
+            {
+                _systems[--_initializedCount].UnInit();
+            }
+            _fixedTickSystems.Clear();
+            _systems.Clear();
+            _systemMap.Clear();
         }
     }
 }

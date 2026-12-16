@@ -8,5 +8,6 @@ namespace Moba.Share.Data
         public string Name { get; private set; }
         public string PrefabPath { get; private set; }
         public string IconPath { get; private set; }
+        public double CollisionRadius { get; private set; }
     }
 }

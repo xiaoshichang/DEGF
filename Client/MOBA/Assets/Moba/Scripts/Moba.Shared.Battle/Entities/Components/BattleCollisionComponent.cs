@@ -1,0 +1,45 @@
+using Collision2D;
+using FixedNumerics;
+
+namespace Moba.Battle
+{
+    public sealed class BattleCollisionComponent : BattleComponent
+    {
+        private BattleCollisionSystem _collision;
+        private BattleTransformComponent _transform;
+
+        [BattleProperty(BattlePropertyFlag.Initial)]
+        public FixedPoint Radius { get; }
+
+        public ColliderId ColliderId { get; private set; }
+
+        internal BattleCollisionComponent(FixedPoint radius)
+        {
+            Radius = radius;
+        }
+
+        /// <summary>在本局单位层注册圆形碰撞体。</summary>
+        protected override void OnInit()
+        {
+            _collision = Owner.Battle.GetSystem<BattleCollisionSystem>();
+            _transform = Owner.GetComponent<BattleTransformComponent>();
+            ColliderId = _collision.AddCollider(Owner.Id, ColliderShape2D.CreateCircle(Radius), _transform.Position, BattleCollisionSystem.UnitLayer);
+            _transform.PositionChanging += SetPosition;
+        }
+
+        private void SetPosition(FixedVector2 position) => _collision.SetPosition(ColliderId, position);
+
+        /// <summary>释放碰撞体以及对应的实体映射。</summary>
+        protected override void OnUnInit()
+        {
+            if (_transform != null)
+            {
+                _transform.PositionChanging -= SetPosition;
+                _transform = null;
+            }
+            _collision?.RemoveCollider(ColliderId);
+            ColliderId = default;
+            _collision = null;
+        }
+    }
+}

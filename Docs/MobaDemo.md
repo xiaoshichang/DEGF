@@ -1,7 +1,7 @@
 # MOBA Demo
 
 MOBA 已接入登录、大厅和 5v5 自定义房间。房主开局时，服务器将空位补为 AI，所有客户端按同一个 `BattleId` 和十席阵容运行战斗驱动。
-当前可查看席位、英雄和对局 ID，地图、英雄实体和 AI 战斗行为尚未接入。
+双端已创建十名逻辑英雄和碰撞体，真人可查询主控单位。当前界面仍显示席位、英雄和对局 ID，地图、模型表现和 AI 战斗行为待接入。
 
 启动 [MOBA 集群](../README.md) 后，打开 [Runtime 场景](../Client/MOBA/Assets/Scenes/Runtime.unity) 登录。
 本地配置关闭数据库时，账号和密码都需非空。房主创建房间后，其他玩家可用不同账号登录、刷新列表并加入。
@@ -21,7 +21,7 @@ MOBA 已接入登录、大厅和 5v5 自定义房间。房主开局时，服务�
 ## 业务边界
 
 DEGF 的 Space 表示房间，Avatar 表示房间成员。进房建立成员关系，开局才创建独立的局内状态，结束对局后可以保留房间。
-局内英雄、小兵和建筑共用独立的实体身份。当前 `BattleEntity` 只保留只读 ID，实体管理、属性描述和组件留到 M3-03。
+局内实体使用独立的 `BattleEntityId`、属性描述和组件。[英雄创建](#局内系统与实体)只依赖共享战斗库，房间成员与局内英雄分别管理。
 下表为局外[客户端实体](../Client/MOBA/Assets/Moba/Scripts/Moba.Client) 与[服务端实体](../Server/MOBA/Moba.Server) 的类型配对。
 
 | 角色 | 客户端 | 服务端 |
@@ -43,7 +43,7 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 
 ## 大厅与动态房间设计
 
-[M3-02](MobaDevelopmentPlan.md#m3-02-登录大厅与动态房间) 复用通用属性同步与无空间登录。
+[M3-02](MobaDevelopmentPlan.md#m3-moba-基础工程与地图寻路) 复用通用属性同步与无空间登录。
 配置 `"architecture": "MOBA"` 后，`SpaceStub` 启动时不读取空间表或预建房间。无房间的玩家登录后只初始化本人。
 
 | 阶段 | 本人 Avatar | 当前 Space | CurrentBattle | 可执行的操作 |
@@ -86,7 +86,7 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 | 聊天 | `SendRoomChat(roomId, text)` | `ReceiveRoomChat(roomId, sender, text)`，发送者取自当前 Avatar |
 | 选座 | `ChooseSeat(roomId, seatId)` | 仅等待阶段可移到空位，换座取消就绪 |
 | 选角、就绪 | `SelectHero(roomId, heroId)`、`SetReady(roomId, 0或1)` | `HeroId`、`Ready` 的权威补丁 |
-| 开始战斗 | `RequestStartBattle(roomId)` | `OnBattleStarted(roomId, battleId, lineup)` 启动客户端，`OnBattleEnded(roomId, battleId)` 结束对应局 |
+| 开始战斗 | `RequestStartBattle(roomId)` | `OnBattleStarted(roomId, battleId, data)` 启动客户端，`OnBattleEnded(roomId, battleId)` 结束对应局 |
 
 每条目录摘要按 `Guid` 房间 ID、`string` 房名、`Guid` 房主 ID、`string` 房主显示名、`int` 人数、`int` 容量、`Guid` 对局 ID 的顺序使用框架 RPC 编解码。
 对局 ID 为空表示等待中。刷新只返回当前目录，进房以目标 Game 当时的准入结果为准。
@@ -107,7 +107,8 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 ### 英雄表与资源
 
 双端 [HeroDataRow](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/HeroDataRow.cs) 映射 [英雄表](../Data/MOBA/Excel/HeroData.xlsx)。
-工作表名为 `HeroData`，列为 `HeroID`、`Name`、`PrefabPath`、`IconPath`。主键为正整数，0 保留给未选角状态。
+工作表名为 `HeroData`，列为 `HeroID`、`Name`、`PrefabPath`、`IconPath`、`CollisionRadius`。主键为正整数，0 保留给未选角状态。
+MOBA 的配置、局内逻辑和表现统一以米为长度单位，字段名省略单位后缀。首版四个角色的碰撞半径均为 `0.5`。服务器读取后直接转为定点数，客户端使用下发值。
 选角按钮按表中 ID 排序，服务器检查 ID 是否存在，允许重复选角。更换英雄取消就绪。战斗中禁止换座、选角和修改就绪。
 
 | HeroID | 角色 | 本工程资源 |
@@ -126,10 +127,13 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 - 等待阶段只统计真人。开局时服务端校验房主、房间状态和每个真人的会话、英雄、就绪状态。无需满员或两队人数相等。
 - 服务器按席位号生成 [BattleSeat](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleSeat.cs) 阵容。真人保留所选英雄，
   AI 按席位顺序循环使用升序英雄 ID，`AvatarId` 为空。AI 不创建局外 Avatar、连接或输入队列，不参与房主转移和就绪校验。
-- 开局通知的 `lineup` 按席位顺序写入 10 组 `Guid AvatarId` 和 `int HeroId`，共 200 字节，使用框架 RPC 读写器。
-  双端把阵容交给 `BattleInstance.Lineup`。接管已有战斗的会话从空间快照取得对局 ID，再通过 `RequestBattleLineup` 取得同一份阵容。
+- 房间从本局分配器按席位取 ID，生成随机种子和出生姿态。原型阵型的蓝、红队分别在 X = −10、+10 处面向对方，队内 Y 依次为 −4、−2、0、2、4。
+  同队相邻中心间隔 2 米，此阵型要求 `0 < CollisionRadius < 1`，确保初始碰撞体互不接触。
+- 服务端一次编码[开局数据](Protocol/MobaBattleSerialization.md#开局数据)，同一局向各真人发送相同的 448 字节。客户端检查房间、本人席位和本地英雄表后才启动。
+  接管会话从空间快照取得对局 ID，通过 `RequestBattleLineup(roomId, battleId)` 取得原始开局包。发送成功后仅该成员下一份快照从全量开始。
+  开局包只描述第 0 帧，不能恢复进行中的动态玩法状态。
 - 结束对局清空阵容及真人就绪状态，保留仍在房间内的真人席位和选择。下次开局重新补位。
-  M3-03 根据阵容创建英雄和分配出生点，M5 接入 AI 的移动、索敌和攻击。
+  每个 AI 席位有独立的英雄和碰撞体，当前保持静止，M5 接入 AI 的移动、索敌和攻击。
 
 ## 双端共享战斗逻辑
 
@@ -161,8 +165,32 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 `BattleInstance.CurrentFrameID` 初始为 0，只接受 30 Hz 且帧号为上一帧加一的上下文。跳帧、重复帧或帧率不符会抛出异常。
 两端独立累计时间，不能直接把客户端本地帧号当作服务器权威帧号。
 
-共享入口目前负责单步校验、帧号推进和[碰撞世界](Foundation/CollisionWorld.md)的生命周期。后续局内实体、属性描述、组件、寻路与移动计算放在战斗库。
-服务端负责裁决和按可见范围下发状态，客户端负责本人预测、校正和显示。共享算法允许两端处理不同范围的对象。
+### 局内系统与实体
+
+`BattleInstance.Init(initData)` 先显式注册全部 [BattleSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems)，再按注册顺序逐个调用 `Init`。
+`OnInit` 只使用已完成初始化的依赖。**所有系统都初始化成功后，才调用 `BattleEntitySystem.CreateInitialEntities()`。**
+即使后续在实体系统之后注册新系统，英雄装配组件时也能访问它。实体创建完成才设置 `IsInitialized`。
+
+| 注册顺序 | 系统 | 单局职责 |
+| --- | --- | --- |
+| 1 | `BattleInitDataSystem` | 持有只读 `BattleInitData`，提供对局 ID、种子和按席位排序的英雄初始数据 |
+| 2 | `BattleRandomSystem` | 由种子建立一条[确定性随机流](Foundation/DeterministicRandom.md)，提供取值、概率判断、保存和恢复状态 |
+| 3 | `BattleCollisionSystem` | 创建[碰撞世界](Foundation/CollisionWorld.md)，管理碰撞体到实体 ID 的映射 |
+| 4 | `BattleEntitySystem` | 建立实体索引和有序集合，第二阶段才创建英雄 |
+
+系统通过 `Battle.GetSystem<T>()` 获取。仅实现 `IBattleFixedTick` 的系统按注册顺序参与每个逻辑步，全部执行完成后才提交帧号。
+当前四个系统均按需调用。相同种子还需要相同的取值顺序和参数才能复现结果，表现层不得消耗局内随机流。
+
+`BattleEntitySystem.Entities` 按创建顺序遍历，`GetEntity` 和 `TryGetEntity` 按 ID 查询。真人和 AI 均为
+[BattleHero](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleHero.cs)，阵营与英雄配置来自冻结的 `Seat`。
+每个实体依次初始化姿态和碰撞组件，支持通过 `GetComponent<T>()` 访问，组件不单独逐帧更新。
+
+- `BattleTransformComponent` 持有定点位置和朝向。调用 `SetPosition` 时，碰撞组件会同步移动圆形碰撞体。
+- `BattleCollisionComponent` 用出生点和半径注册单位层碰撞体，销毁时解除位置订阅并注销碰撞体。查询只提供几何结果，当前不处理推挤或伤害。
+- `BattleProperty` 独立于 DEGF 属性。席位和半径标为 `Initial`，位置和朝向标为 `Sync`。引用和碰撞句柄仅在本端有效。
+  标记只描述用途。当前开局显式编解码，尚未生成属性差异、自动同步或回放逻辑。
+
+结束时先按创建逆序销毁实体，每个实体逆序清理组件，再逆序关闭系统。初始化失败沿用相同的清理入口，包含部分初始化的系统或实体。
 
 ## 对局身份与玩家控制关系
 
@@ -176,11 +204,11 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | `BattleEntityId` | [局内实体 ID](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleEntityId.cs) 封装 `uint`，零无效。跨局引用需同时携带 `BattleId`。 |
 | `ColliderId` | 仅用于本局碰撞世界，独立于单位编号。 |
 
-服务端调用 `ServerBattle.AllocateEntityId()` 为所有单位分配编号。每局从 1 递增，解绑后不复用，溢出时抛出异常。
-[BattleEntity](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleEntity.cs) 只接收有效编号。分配编号和建立映射都不会生成英雄、视图或碰撞体。
+开局数据由房间使用 `ServerBattle.EntityIds` 分配十个非零编号。运行期的 `ServerBattle.AllocateEntityId()` 继续使用同一个分配器。
+每局从 1 递增，解绑后不复用，溢出时抛出异常。客户端只使用下发的编号。
 
-1. 服务端调用 `Players.BindPlayer(avatar, entityId)` 绑定本局房间成员与已分配的主控单位。每位玩家至多控制一个主单位，每个主单位只绑定一人。
-   无效 ID、重复绑定和双方任一方冲突都会抛出异常，保留已有关系。小兵和建筑不需要绑定玩家。
+1. 双端在英雄创建完成后遍历冻结的真人席位。服务端 `Players.Init` 直接从当前房间成员表取得 Avatar，建立一对一映射，为每个真人创建一个输入队列。
+   运行中的 `Players.BindPlayer` 还会校验当前对局归属和编号分配记录。重复绑定和双方任一方冲突都会抛出异常，保留已有关系。
 2. 客户端在确认数据属于当前对局后，以服务端给定的 ID 调用 `Players.BindPlayer(avatarId, entityId)`。`Players.TryGetLocalEntityId` 查询本人主控单位。
    两端都可以通过 `Players.TryGetAvatarId` 反查玩家，`Players.UnbindPlayer` 按玩家 ID 解除双向关系。
 3. 服务端处理输入时调用 `Players.TryGetControlledEntityId(battleId, avatar, out entityId)`。`avatar` 来自已认证的 RPC 所属对象。
@@ -207,7 +235,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 收包回调不推进 `BattleInstance` 或更新表现。双端共享[二进制编解码器](Protocol/MobaBattleSerialization.md)。
 输入发送、消费与累计确认见[有序输入与确认](Protocol/MobaBattleInput.md)。
-客户端根据开局通知或入房快照启动本局。状态帧不会触发开局，初始主控绑定留到 M3-03。
+客户端收到完整开局通知后建立主控绑定，单独的入房快照和状态帧均不会触发开局。
 
 ## 状态帧同步
 
@@ -226,16 +254,15 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 生命周期 | 客户端 | 服务端 |
 | --- | --- | --- |
 | 房间就绪 | `MobaGameInstance.CurrentBattle` 为空 | `ServerMOBASpace.CurrentBattle` 为空 |
-| 显式开局 | `game.StartBattle(battleId)` 返回 `ClientBattle` | `room.StartBattle()` 返回 `ServerBattle` |
+| 显式开局 | `game.StartBattle(initData)` 返回 `ClientBattle` | `room.StartBattle()` 返回 `ServerBattle` |
 | 本局结束 | `game.EndBattle()` 清空回调和视图绑定 | `room.EndBattle()` 停止本局调度与回调 |
 | 自动清理 | 离房、换房或退出游戏实例 | 房间开始清理前 |
 
 客户端要求本人已完整入房且空间已初始化，服务端要求空间已初始化。双方都拒绝重复开局。
-客户端可传入服务端下发的 `BattleId`，空标识会被拒绝。无参 `game.StartBattle()` 仅用于本地运行，会自行生成独立标识。
-联机开局在服务端完成校验和调度初始化后下发。接管已有房间时，客户端从入房快照读取 `BattleId`。玩家绑定数据留到 M3-03。
+联机对局必须有非空 `BattleId` 和完整十席数据。保留的客户端无参或只传 ID 的入口仅启动本地空局，不建立主控绑定，也不能编码为联机开局包。
 
-1. `StartBattle` 创建驱动并调用 `Init`。驱动先调用 `BattleInstance.Init()` 创建本局碰撞世界，然后客户端初始化表现绑定，服务端启动调度。
-   只有初始化成功后才设置 `CurrentBattle`。服务端调度启动失败时调用 `UnInit` 清理已初始化的状态。
+1. `StartBattle` 创建驱动并调用 `Init`。双端先调用 `BattleInstance.Init(initData)` 初始化系统并创建实体，再绑定真人。客户端初始化表现，服务端启动调度。
+   只有初始化成功后才设置 `CurrentBattle`。失败调用 `UnInit` 清理已初始化的状态。
 2. 服务端先消费到期输入，客户端先应用权威快照。各自推进 `BattleInstance.FixedTick`，服务端随后下发状态。
    两端最后执行可选的帧末回调。回调可以结束当前战斗，此时停止补帧和表现更新。开局由房间流程发起。
 3. `EndBattle` 先清空 `CurrentBattle`，再调用驱动的 `UnInit`。客户端解除视图绑定，服务端停止调度。两端清除主控关系，最后各自调用 `BattleInstance.UnInit()`。

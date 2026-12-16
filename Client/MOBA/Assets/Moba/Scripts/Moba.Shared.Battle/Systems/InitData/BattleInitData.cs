@@ -1,0 +1,50 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using FixedNumerics;
+
+namespace Moba.Battle
+{
+    /// <summary>开局条件在两端构建时校验一次，后续系统只读。英雄按席位从 1 到 10 排列。</summary>
+    public sealed class BattleInitData
+    {
+        public Guid BattleId { get; }
+        public ulong RandomSeed { get; }
+        public IReadOnlyList<HeroInitData> Heroes { get; }
+
+        /// <summary>保留本地空局驱动入口，不参与联机编码。</summary>
+        public BattleInitData(Guid battleId)
+        {
+            if (battleId == Guid.Empty)
+            {
+                throw new ArgumentException("A battle requires a non-empty ID.", nameof(battleId));
+            }
+            BattleId = battleId;
+            Heroes = Array.Empty<HeroInitData>();
+        }
+
+        public BattleInitData(Guid battleId, ulong randomSeed, HeroInitData[] heroes) : this(battleId)
+        {
+            if (heroes.Length != BattleSeat.Capacity)
+            {
+                throw new InvalidDataException("A match requires a full lineup.");
+            }
+
+            var players = new HashSet<Guid>();
+            var entities = new HashSet<BattleEntityId>();
+            for (int i = 0; i < heroes.Length; ++i)
+            {
+                var hero = heroes[i];
+                var seat = hero.Seat;
+                if (seat.SeatId != i + 1 || seat.HeroId <= 0 || (!seat.IsAI && !players.Add(seat.AvatarId))
+                    || !hero.EntityId.IsValid || !entities.Add(hero.EntityId)
+                    || hero.SpawnDirection == FixedVector2.Zero || hero.CollisionRadius <= FixedPoint.Zero)
+                {
+                    throw new InvalidDataException($"Invalid hero at seat {i + 1}.");
+                }
+            }
+            RandomSeed = randomSeed;
+            Heroes = Array.AsReadOnly((HeroInitData[])heroes.Clone());
+        }
+    }
+}

@@ -125,12 +125,13 @@ namespace Moba.Client
             }
             _battle = Game.CurrentBattle;
             bool waiting = _battle == null;
+            var heroes = _battle?.Battle.GetSystem<BattleInitDataSystem>().Heroes;
             var members = _room.Entities.Values.OfType<IRoomMember>().ToArray();
             for (int i = 0; i < _seats.Length; ++i)
             {
-                if (!waiting && _battle.Battle.Lineup.Count != 0)
+                if (heroes != null && heroes.Count != 0)
                 {
-                    var seat = _battle.Battle.Lineup[i];
+                    var seat = heroes[i].Seat;
                     var member = seat.IsAI ? null : members.FirstOrDefault(p => p.Guid == seat.AvatarId);
                     DrawSeat(_seats[i], member, seat.HeroId, false);
                 }

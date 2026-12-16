@@ -14,6 +14,7 @@ namespace Collision2D
         void SetEnabled(ColliderId id, bool enabled);
         void SetLayer(ColliderId id, uint layer);
         void Clear();
+        void UnInit();
 
         /// <summary>重叠结果无顺序保证。缓冲区不足时仍返回命中总数。</summary>
         QueryResult Overlap(in ColliderShape2D shape, FixedVector2 position, in CollisionFilter filter, Span<ColliderId> results);

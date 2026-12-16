@@ -20,18 +20,21 @@ public sealed class ServerBattle
     public ServerBattlePlayers Players { get; }
     public ServerBattleInput Input { get; } = new();
     public ServerBattleFrameStateSync FrameStateSync { get; } = new();
+    internal byte[] InitPayload { get; private set; } = Array.Empty<byte>();
     internal BattleEntityIdAllocator EntityIds { get; } = new();
     public ulong CurrentFrameID => Battle.CurrentFrameID;
     public long PendingFrames => _scheduler?.PendingFrames ?? 0;
 
     /// <summary>先初始化共享模拟，再启动本局定时调度。启动失败时撤销已完成的初始化。</summary>
-    internal void Init(ServerMOBASpace room, Guid battleId, IReadOnlyList<BattleSeat> lineup,
+    internal void Init(ServerMOBASpace room, BattleInitData initData,
         Action<FixedFrameContext>? onFixedTick, Action onFailure)
     {
-        BattleId = battleId;
-        Battle.Init(lineup);
+        InitPayload = BattleInitDataCodec.Encode(initData);
+        BattleId = initData.BattleId;
         try
         {
+            Battle.Init(initData);
+            Players.Init(room, initData.Heroes);
             _onFixedTick = onFixedTick;
             FrameStateSync.Init(room);
             _scheduler = new FixedTickScheduler(room.Guid, BattleInstance.FrameRate, OnFixedTick, onFailure);
@@ -91,6 +94,7 @@ public sealed class ServerBattle
             FrameStateSync.UnInit();
             Input.UnInit();
             Players.UnInit();
+            InitPayload = Array.Empty<byte>();
             BattleId = Guid.Empty;
             Battle.UnInit();
         }

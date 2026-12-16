@@ -84,12 +84,12 @@ VarUInt32 和 VarUInt64 最多分别占 5 和 10 字节。小编号、数量或�
 
 ## 定点数和二维向量
 
-每个字段独立约定正整数 `unitsPerWorldUnit`，表示每个世界单位内的刻度数 U。**U 不写入载荷**。
-例如 U = 100 表示最小间隔 0.01 世界单位。编码使用[定点数学库](../Foundation/SharedMathematics.md#fixed-point-encapsulation)的公开接口。
+每个字段独立约定正整数 `unitsPerWorldUnit`，表示每单位的刻度数 U。长度字段统一以米计，U 表示每米的刻度数。**U 不写入载荷**。
+例如 U = 100 表示最小间隔 0.01 米。编码使用[定点数学库](../Foundation/SharedMathematics.md#fixed-point-encapsulation)的公开接口。
 
 1. `BattleQuantization.Quantize(value, U)` 将 `value × U` 舍入到最近的整数，中点远离零，返回 `int`。
    U = 100 时，1.235 编为 124，−1.235 编为 −124。先舍入再检查目标位宽，越界时失败。
-2. `BattleQuantization.Dequantize(value, U)` 调用 `FixedPoint.FromRatio(value, U)` 还原世界单位。
+2. `BattleQuantization.Dequantize(value, U)` 调用 `FixedPoint.FromRatio(value, U)` 还原逻辑值。
    若刻度无法用当前定点精度精确表示，比例构造会向零截断。例如 U = 3 时，整数 1 还原为 0.3333。
 3. `FixedVector2` 的两个分量共用同一个 U，先写 X 再写 Y，无额外头部。
 
@@ -211,6 +211,44 @@ static bool TryReadTarget(Moba.Battle.BattleInput input, out FixedNumerics.Fixed
 | `FF FF FF FF 10` | `ReadVarUInt32()` | 第 5 字节超出 4 个有效位 |
 | `02 00 64 FF 9C` | `ReadCount(8, 4)` | 声明两个点，剩余字节仅够一个 |
 | `AC 02 01 30 39 E5 7B 00` | 上述 `TryReadTarget` | `RequireEnd()` 发现多余字节 |
+
+## 开局数据
+
+[BattleInitDataCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/InitData/BattleInitDataCodec.cs) 负责
+`OnBattleStarted(roomId, battleId, data)` 的 `data`。外层负责房间、非空对局 ID 和数组长度。开局包不使用实时输入或状态帧的头。
+本版替换原 200 字节阵容，双端需同时更新。固定长度为 448 字节，首 8 字节是大端 `UInt64 RandomSeed`，后接十条 44 字节记录。
+
+席位号依次为 1～10，前五席蓝队，后五席红队。下表偏移相对于单条记录起点。所有定点字段按每单位 10,000 刻度量化，向量先 X 后 Y。
+
+| 偏移 | 字段 | 编码 | 约束 |
+| ---: | --- | --- | --- |
+| 0 | AvatarId | 16 字节，按 .NET `Guid.ToByteArray()` 原样写入 | 全零表示 AI，非零 ID 不重复 |
+| 16 | HeroId | Int32 | 正数，允许多人选择相同英雄 |
+| 20 | EntityId | UInt32 | 本局非零且唯一 |
+| 24 | SpawnPosition | 2 × Int32 | 逻辑出生点，单位为米 |
+| 32 | SpawnDirection | 2 × Int32 | 非零朝向，原型阵型使用 (1, 0) 或 (−1, 0) |
+| 40 | CollisionRadius | Int32 | 正数，0.5 米编码为 5000 |
+
+除 Guid 字节串外，固定宽度整数均采用大端。长度不符、空对局 ID、重复身份或非法字段由 `TryDecode` 拒绝。
+客户端还会核对当前房间、本人真人席位与本地英雄表。只读开局数据不会随模拟修改，接管会话可取得原始开局包。
+对局后续状态由[权威快照](MobaBattleFrameSnapshot.md)单独承载。
+
+完整示例的种子为 42，第一席真人 ID 为 `00112233-4455-6677-8899-aabbccddeeff`，其余九席为 AI。
+英雄 ID 从 1001 到 1004 循环，实体 ID 从 1 到 10，半径均为 0.5 米。第一行为种子，随后每行一个席位，换行不占字节。
+
+```text
+00 00 00 00 00 00 00 2A
+33 22 11 00 55 44 77 66 88 99 AA BB CC DD EE FF 00 00 03 E9 00 00 00 01 FF FE 79 60 FF FF 63 C0 00 00 27 10 00 00 00 00 00 00 13 88
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EA 00 00 00 02 FF FE 79 60 FF FF B1 E0 00 00 27 10 00 00 00 00 00 00 13 88
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EB 00 00 00 03 FF FE 79 60 00 00 00 00 00 00 27 10 00 00 00 00 00 00 13 88
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EC 00 00 00 04 FF FE 79 60 00 00 4E 20 00 00 27 10 00 00 00 00 00 00 13 88
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 E9 00 00 00 05 FF FE 79 60 00 00 9C 40 00 00 27 10 00 00 00 00 00 00 13 88
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EA 00 00 00 06 00 01 86 A0 FF FF 63 C0 FF FF D8 F0 00 00 00 00 00 00 13 88
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EB 00 00 00 07 00 01 86 A0 FF FF B1 E0 FF FF D8 F0 00 00 00 00 00 00 13 88
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EC 00 00 00 08 00 01 86 A0 00 00 00 00 FF FF D8 F0 00 00 00 00 00 00 13 88
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 E9 00 00 00 09 00 01 86 A0 00 00 4E 20 FF FF D8 F0 00 00 00 00 00 00 13 88
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EA 00 00 00 0A 00 01 86 A0 00 00 9C 40 FF FF D8 F0 00 00 00 00 00 00 13 88
+```
 
 ## 后续消息的维护约定
 

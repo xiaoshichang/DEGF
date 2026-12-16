@@ -1,9 +1,9 @@
 using DE.Server.Entities;
 using DE.Server.NativeBridge;
-using DE.Share.Entities;
-using FixedTick;
 using DE.Share.DataFramework;
-using DE.Share.Rpc;
+using DE.Share.Entities;
+using FixedNumerics;
+using FixedTick;
 using Moba.Battle;
 using Moba.Share.Data;
 
@@ -124,18 +124,30 @@ public partial class ServerMOBASpace : ServerSpace
         player.Ready = false;
     }
 
-    private IReadOnlyList<BattleSeat> BuildLineup()
+    /// <summary>冻结十席并分配本局身份。地图接入前，两队在 X 轴两侧相向出生，队内间隔两米。</summary>
+    private BattleInitData BuildInitData(BattleEntityIdAllocator entityIds)
     {
         var players = AvatarManageCmpt.Avatars.Values.Cast<ServerMOBAAvatar>().ToDictionary(p => p.SeatId);
-        var seats = new BattleSeat[Capacity];
-        for (int i = 0; i < seats.Length; ++i)
+        var table = DataRuntime.GetTable<HeroDataTable>();
+        var heroes = new HeroInitData[Capacity];
+        for (int i = 0; i < heroes.Length; ++i)
         {
             int id = i + 1;
-            seats[i] = players.TryGetValue(id, out var player)
+            var seat = players.TryGetValue(id, out var player)
                 ? new BattleSeat(id, player.Guid, player.HeroId)
                 : new BattleSeat(id, Guid.Empty, _heroIds[i % _heroIds.Length]);
+            var radius = (FixedPoint)table.GetRow(DataTableKey.FromInt32(seat.HeroId)).CollisionRadius;
+            if (radius <= FixedPoint.Zero || radius >= FixedPoint.One)
+            {
+                throw new InvalidOperationException($"Hero {seat.HeroId} requires a collision radius greater than 0 and less than 1 for this formation.");
+            }
+
+            int facing = seat.TeamId == 1 ? 1 : -1;
+            int offset = (i % BattleSeat.TeamSize - BattleSeat.TeamSize / 2) * 2;
+            var position = new FixedVector2(-10 * facing, offset);
+            heroes[i] = new HeroInitData(seat, entityIds.Allocate(), position, new FixedVector2(facing, 0), radius);
         }
-        return Array.AsReadOnly(seats);
+        return new BattleInitData(Guid.NewGuid(), (ulong)Random.Shared.NextInt64(), heroes);
     }
 
     internal void RequestStart(ServerMOBAAvatar requester)
@@ -155,7 +167,7 @@ public partial class ServerMOBASpace : ServerSpace
         StartBattle();
     }
 
-    /// <summary>计时器启动后发布对局 ID，在首个状态帧前通知成员。英雄和主控绑定由 M3-03 补齐。</summary>
+    /// <summary>英雄、主控绑定和调度都就绪后才发布本局，在首个状态帧前通知房间成员。</summary>
     public ServerBattle StartBattle(Action<FixedFrameContext>? onFixedTick = null)
     {
         if (!IsInitialized || CurrentBattle != null)
@@ -163,7 +175,7 @@ public partial class ServerMOBASpace : ServerSpace
             throw new InvalidOperationException("An idle initialized room is required.");
         }
         var battle = new ServerBattle();
-        battle.Init(this, Guid.NewGuid(), BuildLineup(), onFixedTick, EndBattle);
+        battle.Init(this, BuildInitData(battle.EntityIds), onFixedTick, EndBattle);
         CurrentBattle = battle;
         BattleId = battle.BattleId;
         foreach (var member in AvatarManageCmpt.Avatars.Values)
@@ -176,13 +188,14 @@ public partial class ServerMOBASpace : ServerSpace
 
     internal void SendBattleStart(ServerAvatar member)
     {
-        var writer = new RpcBinaryWriter();
-        foreach (var seat in CurrentBattle!.Battle.Lineup)
+        var battle = CurrentBattle!;
+        if (!member.CallClient("OnBattleStarted", Guid, BattleId, battle.InitPayload))
         {
-            writer.WriteGuid(seat.AvatarId);
-            writer.WriteInt32(seat.HeroId);
+            DELogger.Error(nameof(ServerMOBASpace), $"Failed to send battle {BattleId} to player {member.Guid}.");
+            return;
         }
-        member.CallClient("OnBattleStarted", Guid, BattleId, writer.ToArray());
+        // 接管会话时可能已有状态帧先于开局数据到达，下一帧应从全量开始。
+        battle.FrameStateSync.RemovePlayer(member.Guid);
     }
 
     /// <summary>结束当前局，保留在房成员的选择，清除就绪状态。</summary>

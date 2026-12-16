@@ -1,6 +1,9 @@
 using System;
+using System.Linq;
 using Assets.Scripts.DE.Client.Framework;
+using DE.Share.DataFramework;
 using DE.Share.Rpc;
+using Moba.Share.Data;
 using Moba.Battle;
 
 namespace Moba.Client
@@ -64,13 +67,19 @@ namespace Moba.Client
             if (GameInstance.Instance is MobaGameInstance game && game.RoomPlayer == this
                 && SpaceCmpt.Space.Guid == roomId && game.CurrentBattle == null)
             {
-                var reader = new RpcBinaryReader(data);
-                var lineup = new BattleSeat[BattleSeat.Capacity];
-                for (int i = 0; i < lineup.Length; i++)
+                if (!BattleInitDataCodec.TryDecode(battleId, data, out var initData)
+                    || !initData.Heroes.Any(hero => hero.Seat.AvatarId == Guid))
                 {
-                    lineup[i] = new BattleSeat(i + 1, reader.ReadGuid(), reader.ReadInt32());
+                    RoomError = "开局数据无效或缺少本人席位";
+                    return;
                 }
-                game.StartBattle(battleId, lineup, null);
+                var rows = DataRuntime.GetTable<HeroDataTable>().GetRows();
+                if (initData.Heroes.Any(hero => !rows.Any(row => row.Id.AsInt32() == hero.Seat.HeroId)))
+                {
+                    RoomError = "本地英雄表缺少本局角色";
+                    return;
+                }
+                game.StartBattle(initData);
             }
         }
 

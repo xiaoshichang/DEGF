@@ -13,6 +13,18 @@ public sealed class ServerBattlePlayers
         _owner = owner;
     }
 
+    /// <summary>开局尚未发布 CurrentBattle，按冻结席位从本房间成员表取真人，AI 没有主控绑定。</summary>
+    internal void Init(ServerMOBASpace room, IReadOnlyList<HeroInitData> heroes)
+    {
+        foreach (var hero in heroes)
+        {
+            if (!hero.Seat.IsAI)
+            {
+                Bind((ServerMOBAAvatar)room.AvatarManageCmpt.Avatars[hero.Seat.AvatarId], hero.EntityId);
+            }
+        }
+    }
+
     /// <summary>只允许当前房间成员与本局已分配的实体编号建立主控关系。</summary>
     public void BindPlayer(ServerMOBAAvatar avatar, BattleEntityId entityId)
     {
@@ -24,6 +36,11 @@ public sealed class ServerBattlePlayers
         {
             throw new ArgumentOutOfRangeException(nameof(entityId), "The entity ID has not been allocated in this battle.");
         }
+        Bind(avatar, entityId);
+    }
+
+    private void Bind(ServerMOBAAvatar avatar, BattleEntityId entityId)
+    {
         _players.Bind(avatar.Guid, entityId);
         _owner.Input.AddPlayer(avatar, entityId);
     }

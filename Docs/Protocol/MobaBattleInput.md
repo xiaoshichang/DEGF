@@ -89,7 +89,8 @@ earliestFrameID = max(currentFrameID, elapsedFrames) + 1
 
 ## 生命周期
 
-- `Players.BindPlayer` 创建独立队列，主控单位取自服务端绑定。`Players.UnbindPlayer` 同时移除队列。离房由 `ServerMOBASpace.OnAvatarLeft` 自动解绑。
+- 开局时 `Players.Init` 按冻结席位绑定真人，每人一个队列。AI 没有队列。运行中 `Players.BindPlayer` 和 `Players.UnbindPlayer` 同步创建和移除队列。
+- 当前演示中，成员主动离房会结束本局，清空所有绑定和队列。
 - 断线保留主控关系。消费前检查会话是否仍然就绪并属于同一次连接，失效时清空旧输入。新会话首条有效输入到达时也会清空旧进度。
 - 同一局换会话后，即使尚未有新输入，旧会话也不能查询进度，新会话只能查询到零。
 - `EndBattle` 清空队列、回调、进度和绑定。同房重开使用新的 `BattleId`，旧局消息无法进入新局队列。

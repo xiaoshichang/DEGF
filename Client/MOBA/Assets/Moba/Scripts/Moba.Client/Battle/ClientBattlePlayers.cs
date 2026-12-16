@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Moba.Battle;
 
 namespace Moba.Client
@@ -13,7 +14,18 @@ namespace Moba.Client
         {
         }
 
-        internal void Init(Guid localAvatarId) => _localAvatarId = localAvatarId;
+        /// <summary>只为开局名单中的真人建立双向映射，AI 没有局外身份。</summary>
+        internal void Init(Guid localAvatarId, IReadOnlyList<HeroInitData> heroes)
+        {
+            _localAvatarId = localAvatarId;
+            foreach (var hero in heroes)
+            {
+                if (!hero.Seat.IsAI)
+                {
+                    BindPlayer(hero.Seat.AvatarId, hero.EntityId);
+                }
+            }
+        }
 
         /// <summary>应用已确认属于本局的权威映射，客户端不分配实体编号。</summary>
         public void BindPlayer(Guid avatarId, BattleEntityId entityId)

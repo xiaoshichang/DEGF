@@ -1,7 +1,7 @@
 # 对局碰撞世界
 
-[BattleInstance](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleInstance.cs) 持有本局的 `ICollisionWorld2D`。
-客户端和服务端分别维护一份，单线程使用。`BattleInstance.Init()` 创建碰撞世界，`BattleInstance.UnInit()` 清空数据并撤销引用。
+[BattleCollisionSystem](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Collision/BattleCollisionSystem.cs) 独占本局的 `ICollisionWorld2D`。
+客户端和服务端分别维护一份，单线程使用。全部系统就绪后才注册英雄碰撞体。结束时先销毁实体，再由碰撞系统清空映射并关闭世界。
 碰撞世界的生命周期跟随[单局战斗](../MobaDemo.md#房间与战斗生命周期)，保留房间时也会清理本局数据。
 碰撞世界不驱动逻辑帧。战斗系统先更新逻辑位置，再查询当前姿态下的接触结果。Unity 的插值姿态不参与计算。
 
@@ -11,11 +11,10 @@
 形状使用局部坐标，`position` 是平移量。可直接传入 `Circle2D`、`AABB2D`、`Capsule2D` 和 `Segment2D`。线段按零半径胶囊处理。
 
 ```csharp
-ICollisionWorld2D world = battle.CollisionWorld;
-const uint unit = 1u << 0;
-var body = ColliderShape2D.CreateCircle(FixedPoint.FromRatio(1, 2));
-ColliderId self = world.Add(body, spawn, unit);
-world.SetPosition(self, position);
+var world = battle.GetSystem<BattleCollisionSystem>();
+const uint unit = BattleCollisionSystem.UnitLayer;
+ColliderId self = hero.Collision.ColliderId;
+hero.Transform.SetPosition(position);
 
 var nearby = ColliderShape2D.CreateCircle(5);
 var filter = new CollisionFilter(unit, self);
@@ -28,6 +27,9 @@ if (result.IsTruncated)
     result = world.Overlap(nearby, position, filter, buffer);
 }
 ```
+
+局内组件通过 `AddCollider` 和 `RemoveCollider` 同时维护碰撞体和实体映射，使用 `TryGetEntityId` 反查命中对象。
+`BattleTransformComponent.SetPosition` 同步更新已绑定的碰撞体。业务侧不直接持有底层世界。以下为底层接口约定。
 
 - 每个碰撞体占一个非零单比特层。查询可组合多层，`CollisionFilter.All` 匹配全部层，默认掩码 0 不匹配任何层。
 - `SetPosition`、`SetShape`、`SetLayer`、`SetEnabled` 立即生效。禁用时仍计入 `Count`，位置与形状可更新，重新启用后按最新姿态查询。
@@ -54,7 +56,7 @@ if (result.IsTruncated)
 ## 空间索引和替换边界
 
 [默认实现](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Collision2D/World/CollisionWorld2D.cs) 使用
-[稀疏均匀网格](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Collision2D/Spatial/UniformGrid.cs)，默认格宽 4 个世界单位，构造时可调整。
+[稀疏均匀网格](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Collision2D/Spatial/UniformGrid.cs)，默认格宽 4 米，构造时可调整。
 索引覆盖闭包围盒跨越的所有格子，先去重和过滤，再调用 `Geometry2D` 精确检测。世界坐标、位移终点和包围盒边界须在定点数范围内。
 单个碰撞体覆盖超过 1024 格时单独保存，每次查询均纳入候选。查询范围超过该限制时扫描非空格子，避免枚举巨量空格。
 

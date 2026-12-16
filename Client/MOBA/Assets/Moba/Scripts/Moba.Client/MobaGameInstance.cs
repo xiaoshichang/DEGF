@@ -40,15 +40,12 @@ namespace Moba.Client
         /// <summary>仅用于独立的本地对局。联机开局应传入服务端分配的对局标识。</summary>
         public ClientBattle StartBattle(Action<FixedFrameContext> onFixedTick = null) => StartBattle(Guid.NewGuid(), onFixedTick);
 
-        /// <summary>房间就绪后，使用指定对局标识启动本局模拟和表现。</summary>
-        public ClientBattle StartBattle(Guid battleId, Action<FixedFrameContext> onFixedTick = null) => StartBattle(battleId, null, onFixedTick);
+        /// <summary>使用指定标识启动本地空局。联机入口必须使用服务器的完整开局数据。</summary>
+        public ClientBattle StartBattle(Guid battleId, Action<FixedFrameContext> onFixedTick = null)
+            => StartBattle(new BattleInitData(battleId), onFixedTick);
 
-        internal ClientBattle StartBattle(Guid battleId, BattleSeat[] lineup, Action<FixedFrameContext> onFixedTick)
+        internal ClientBattle StartBattle(BattleInitData initData, Action<FixedFrameContext> onFixedTick = null)
         {
-            if (battleId == Guid.Empty)
-            {
-                throw new ArgumentException("A battle requires a non-empty ID.", nameof(battleId));
-            }
             var player = RoomPlayer;
             if (player == null)
             {
@@ -59,7 +56,7 @@ namespace Moba.Client
                 throw new InvalidOperationException("A battle is already running.");
             }
             var battle = new ClientBattle();
-            battle.Init(battleId, player.Guid, lineup, onFixedTick);
+            battle.Init(initData, player.Guid, onFixedTick);
             CurrentBattle = battle;
             return battle;
         }

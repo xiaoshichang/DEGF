@@ -26,7 +26,7 @@ public partial class ServerMOBASpace : ServerSpace
         }
 
         var battle = new ServerBattle();
-        battle.Init(Guid, onFixedTick, EndBattle);
+        battle.Init(Guid, System.Guid.NewGuid(), onFixedTick, EndBattle);
         CurrentBattle = battle;
         return battle;
     }

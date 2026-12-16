@@ -14,7 +14,7 @@ MOBA 已接入房间实体、双端固定逻辑帧和客户端表现插值。开
 ## 业务边界
 
 DEGF 的 Space 表示房间，Avatar 表示房间成员。进房建立成员关系，开局才创建独立的局内状态，结束对局后可以保留房间。
-局内英雄、小兵和建筑将采用独立的实体、属性描述和组件体系，具体模型尚未实现。
+局内英雄、小兵和建筑共用独立的实体身份。当前 `BattleEntity` 只保留只读 ID，实体管理、属性描述和组件留到 M3-03。
 下表为局外[客户端实体](../Client/MOBA/Assets/Moba/Scripts/Moba.Client) 与[服务端实体](../Server/MOBA/Moba.Server) 的类型配对。
 
 | 角色 | 客户端 | 服务端 |
@@ -39,6 +39,9 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 ```text
 MobaGameInstance                         ServerMOBASpace
 └─ CurrentBattle · ClientBattle           └─ CurrentBattle · ServerBattle
+   ├─ BattleId                               ├─ BattleId
+   ├─ BattlePlayerBindings                   ├─ BattlePlayerBindings
+   │                                         ├─ BattleEntityIdAllocator
    ├─ FixedTickClock                         ├─ FixedTickScheduler
    ├─ Battle · BattleInstance                │  └─ FixedTickClock
    └─ Presentation · BattlePresentation      └─ Battle · BattleInstance
@@ -56,22 +59,48 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 共享入口目前负责单步校验、帧号推进和[碰撞世界](Foundation/CollisionWorld.md)的生命周期。后续局内实体、属性描述、组件、寻路与移动计算放在战斗库。
 服务端负责裁决和按可见范围下发状态，客户端负责本人预测、校正和显示。共享算法允许两端处理不同范围的对象。
 
+## 对局身份与玩家控制关系
+
+`ServerBattle` 和 `ClientBattle` 各自维护本局的 [BattlePlayerBindings](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattlePlayerBindings.cs)。
+映射只保存 ID。`BattleInstance` 不持有 Avatar、会话或房间成员表。
+
+| 标识 | 约定 |
+| --- | --- |
+| `Avatar.Guid` | 房间成员身份。同一成员可以连续参战，连接会话由框架单独管理。 |
+| `BattleId` | 服务端房间每次开局生成新的非空 `Guid`。同房重开时，即使成员和帧号都相同，也要区分两局。 |
+| `BattleEntityId` | [局内实体 ID](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleEntityId.cs) 封装 `uint`，零无效。跨局引用需同时携带 `BattleId`。 |
+| `ColliderId` | 仅用于本局碰撞世界，独立于单位编号。 |
+
+服务端调用 `ServerBattle.AllocateEntityId()` 为所有单位分配编号。每局从 1 递增，解绑后不复用，溢出时抛出异常。
+[BattleEntity](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleEntity.cs) 只接收有效编号。分配编号和建立映射都不会生成英雄、视图或碰撞体。
+
+1. 服务端调用 `BindPlayer(avatar, entityId)` 绑定本局房间成员与已分配的主控单位。每位玩家至多控制一个主单位，每个主单位只绑定一人。
+   无效 ID、重复绑定和双方任一方冲突都会抛出异常，保留已有关系。小兵和建筑不需要绑定玩家。
+2. 客户端在确认数据属于当前对局后，以服务端给定的 ID 调用 `BindPlayer(avatarId, entityId)`。`TryGetLocalEntityId` 查询本人主控单位。
+   两端都可以通过 `TryGetAvatarId` 反查玩家，`UnbindPlayer` 按玩家 ID 解除双向关系。
+3. 服务端处理输入时调用 `TryGetControlledEntityId(battleId, avatar, out entityId)`。`avatar` 来自已认证的 RPC 所属对象。
+   对局标识不符、玩家已离房或尚未绑定时返回 `false`。消息入口的会话、路由和报文校验留到 M2-04。
+
+断线本身不解绑。玩家离房后失去原房间的输入权限，是否保留单位由业务决定。结束对局时两端清空映射和对局标识。
+同房下一局可重新使用编号 1，上一局的 `BattleId` 无法通过新局的主控查询。
+
 ## 房间与战斗生命周期
 
 | 生命周期 | 客户端 | 服务端 |
 | --- | --- | --- |
 | 房间就绪 | `MobaGameInstance.CurrentBattle` 为空 | `ServerMOBASpace.CurrentBattle` 为空 |
-| 显式开局 | `game.StartBattle()` 返回 `ClientBattle` | `room.StartBattle()` 返回 `ServerBattle` |
+| 显式开局 | `game.StartBattle(battleId)` 返回 `ClientBattle` | `room.StartBattle()` 返回 `ServerBattle` |
 | 本局结束 | `game.EndBattle()` 清空回调和视图绑定 | `room.EndBattle()` 停止本局调度与回调 |
 | 自动清理 | 离房、换房或退出游戏实例 | 房间开始清理前 |
 
 客户端要求本人已完整入房且空间已初始化，服务端要求空间已初始化。双方都拒绝重复开局。
-驱动层显式管理单局的初始化、推进和清理。
+客户端可传入服务端下发的 `BattleId`，空标识会被拒绝。无参 `game.StartBattle()` 仅用于本地运行，会自行生成独立标识。
+联机开局和玩家绑定数据的下发留到 M3-03。
 
 1. `StartBattle` 创建驱动并调用 `Init`。驱动先调用 `BattleInstance.Init()` 创建本局碰撞世界，然后客户端初始化表现绑定，服务端启动调度。
    只有初始化成功后才设置 `CurrentBattle`。服务端调度启动失败时调用 `UnInit` 清理已初始化的状态。
 2. 每步调用 `BattleInstance.FixedTick`，随后执行可选的帧末回调。回调可以结束当前战斗，此时停止补帧和表现更新。开局由房间流程发起。
-3. `EndBattle` 先清空 `CurrentBattle`，再调用驱动的 `UnInit`。客户端解除视图绑定，服务端停止调度，最后各自调用 `BattleInstance.UnInit()`。
+3. `EndBattle` 先清空 `CurrentBattle`，再调用驱动的 `UnInit`。客户端解除视图绑定，服务端停止调度。两端清除主控关系，最后各自调用 `BattleInstance.UnInit()`。
    清理后保留最终帧号用于日志，原碰撞体 ID 失效。初始化前和清理后均不能推进逻辑帧。
 
 结束战斗后可以留在原房间。再次开局会创建新的时钟和模拟实例，从第 1 帧重新推进，客户端也会建立新的视图绑定集合。

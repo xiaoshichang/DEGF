@@ -23,9 +23,16 @@ namespace Moba.Client
             SpaceEntered += OnRoomEntered;
         }
 
-        /// <summary>房间就绪后显式开局，可在每次共享模拟完成后接收帧末通知。</summary>
-        public ClientBattle StartBattle(Action<FixedTickContext> onFixedTick = null)
+        /// <summary>仅用于独立的本地对局。联机开局应传入服务端分配的对局标识。</summary>
+        public ClientBattle StartBattle(Action<FixedTickContext> onFixedTick = null) => StartBattle(Guid.NewGuid(), onFixedTick);
+
+        /// <summary>房间就绪后，使用指定对局标识启动本局模拟和表现。</summary>
+        public ClientBattle StartBattle(Guid battleId, Action<FixedTickContext> onFixedTick = null)
         {
+            if (battleId == Guid.Empty)
+            {
+                throw new ArgumentException("A battle requires a non-empty ID.", nameof(battleId));
+            }
             if (!IsRoomReady)
             {
                 throw new InvalidOperationException("A battle requires a fully joined room.");
@@ -35,7 +42,7 @@ namespace Moba.Client
                 throw new InvalidOperationException("A battle is already running.");
             }
             var battle = new ClientBattle();
-            battle.Init(onFixedTick);
+            battle.Init(battleId, PlayerAvatar.Guid, onFixedTick);
             CurrentBattle = battle;
             return battle;
         }

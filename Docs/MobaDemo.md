@@ -37,16 +37,17 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 客户端和服务端分别创建自己的战斗对象。下图表示对象的持有关系。
 
 ```text
-MobaGameInstance                         ServerMOBASpace
-└─ CurrentBattle · ClientBattle           └─ CurrentBattle · ServerBattle
-   ├─ BattleId                               ├─ BattleId
-   ├─ Players · ClientBattlePlayers          ├─ Players · ServerBattlePlayers
-   ├─ Input · ClientBattleInput              ├─ Input · ServerBattleInput
-   │                                         │  └─ 每位绑定玩家一个 PlayerInputQueue
-   │                                         ├─ BattleEntityIdAllocator
-   ├─ FixedTickClock                         ├─ FixedTickScheduler
-   ├─ Battle · BattleInstance                │  └─ FixedTickClock
-   └─ Presentation · BattlePresentation      └─ Battle · BattleInstance
+MobaGameInstance                               ServerMOBASpace
+└─ CurrentBattle · ClientBattle                 └─ CurrentBattle · ServerBattle
+   ├─ BattleId                                     ├─ BattleId
+   ├─ Players · ClientBattlePlayers                ├─ Players · ServerBattlePlayers
+   ├─ Input · ClientBattleInput                    ├─ Input · ServerBattleInput
+   │                                               │  └─ 每位绑定玩家一个 PlayerInputQueue
+   ├─ FrameStateSync · ClientBattleFrameStateSync  ├─ FrameStateSync · ServerBattleFrameStateSync
+   │                                               ├─ BattleEntityIdAllocator
+   ├─ FixedTickClock                               ├─ FixedTickScheduler
+   ├─ Battle · BattleInstance                      │  └─ FixedTickClock
+   └─ Presentation · BattlePresentation            └─ Battle · BattleInstance
 ```
 
 [BattleInstance](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleInstance.cs) 与定点数、二维几何、随机数、固定帧时钟共用一个程序集 `Moba.Shared.Battle`。
@@ -94,21 +95,29 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 双方启动同一 `BattleId` 的对局后，使用[两条 Avatar RPC](Protocol/RpcAndSystemCommand.md#moba-battle-messages) 传递二进制载荷。
 [BattleMessageLimits](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleMessageLimits.cs) 规定单次业务载荷的字节数，不计对局标识、数组长度和协议头。
 
-| 方向 | 发送接口 | 处理入口 | 载荷大小 |
+| 方向 | 发送或采集入口 | 处理入口 | 载荷大小 |
 | --- | --- | --- | --- |
 | 输入上行 | `ClientBattle.Input.SendCommand(type, payload, out seq)` | `ServerBattle.Input.CommandHandler` | 含指令头共 2～1,024 字节 |
-| 状态下行 | `ServerBattle.SendState(recipient, payload)` | `ClientBattle.StateReceived(payload)` | 1～16,384 字节 |
+| 状态下行 | `ServerBattle.FrameStateSync.CaptureState` | `ClientBattle.FrameStateSync.ApplyState` | 含快照头共 11～16,384 字节 |
 
 - **输入**　客户端要求本人已完成入房、当前对局已绑定主控单位。上行只传 `BattleId` 和[编码后的指令](Protocol/MobaBattleInput.md)。
   Gate 确定发送者，Game 核对路由和会话。`ServerMOBAAvatar.SubmitBattleInput` 根据当前房间、对局和主控关系确定执行者，使用服务端记录的会话 ID。
 - **状态**　服务端按房间成员单独发送。`ClientMOBAPlayerAvatar.ReceiveBattleState` 仅向当前已入房的本人交付本局状态。
-  收发状态无需绑定主控单位，便于后续通过完整状态恢复绑定。
-- **交付**　发送接口返回 `true` 只表示本地提交成功。接收方丢弃无效消息，包括同房上一局的迟到消息。
-  输入在服务端解码入队，逻辑帧开始时调用处理函数。状态在客户端收包回调中同步触发事件，没有订阅者时不缓存。`UnInit` 清除回调。
+  收发状态无需绑定主控单位，未绑定时本帧输入确认号为零。
+- **交付**　输入与快照都在收包时校验公共头并按局入队，逻辑步开始时再处理。旧局消息直接丢弃。`UnInit` 清除队列和回调。
 
 收包回调不推进 `BattleInstance` 或更新表现。双端共享[二进制编解码器](Protocol/MobaBattleSerialization.md)。
-输入发送、消费与累计确认见[有序输入与确认](Protocol/MobaBattleInput.md)。确认号随权威状态下发和历史缓存分别留到 M2-07、M2-08。
+输入发送、消费与累计确认见[有序输入与确认](Protocol/MobaBattleInput.md)。状态历史与输入缓存留到 M2-08。
 开局通知和初始绑定流程留到 M3-03，收到状态不会自动开局。
+
+## 状态帧同步
+
+每个服务端逻辑步结束后，`ServerBattle.FrameStateSync` 以 30 Hz 向就绪成员下发[权威快照](Protocol/MobaBattleSnapshot.md)。
+每位成员的当前会话首次收到 `Full`，后续 `Delta` 仅描述相对于前一权威帧的变化。补帧也逐帧发送。无变化时仍发送快照头。
+`ClientBattle.FrameStateSync` 在每个本地逻辑步前按序应用待处理快照，成功后才更新权威帧号、时间锚点与输入确认。同步不会重设本地时钟或直接修改视图。
+
+当前没有实体属性协议，默认玩法载荷为空。接入时，服务端通过 `CaptureState` 提供公共全量或差异数据，
+客户端通过 `ApplyState` 更新独立的权威状态。异常恢复、实体变化标记和预测校正均未接入。
 
 ## 房间与战斗生命周期
 
@@ -125,7 +134,8 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 1. `StartBattle` 创建驱动并调用 `Init`。驱动先调用 `BattleInstance.Init()` 创建本局碰撞世界，然后客户端初始化表现绑定，服务端启动调度。
    只有初始化成功后才设置 `CurrentBattle`。服务端调度启动失败时调用 `UnInit` 清理已初始化的状态。
-2. 服务端先消费到期输入。双端每步调用 `BattleInstance.FixedTick`，随后执行可选的帧末回调。回调可以结束当前战斗，此时停止补帧和表现更新。开局由房间流程发起。
+2. 服务端先消费到期输入，客户端先应用权威快照。各自推进 `BattleInstance.FixedTick`，服务端随后下发状态。
+   两端最后执行可选的帧末回调。回调可以结束当前战斗，此时停止补帧和表现更新。开局由房间流程发起。
 3. `EndBattle` 先清空 `CurrentBattle`，再调用驱动的 `UnInit`。客户端解除视图绑定，服务端停止调度。两端清除主控关系，最后各自调用 `BattleInstance.UnInit()`。
    清理后保留最终帧号用于日志，原碰撞体 ID 失效。初始化前和清理后均不能推进逻辑帧。
 
@@ -136,7 +146,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 `MobaGameInstance` 注册 [NetworkTimeSync](Foundation/NetworkTime.md)。本人完成入房后开始校时，在房间等待和同房重开期间持续采样。
 客户端可以通过 `GetGameSystem<NetworkTimeSync>().Clock` 查询估算的 Game 时间、RTT、抖动和偏移，使用前检查 `IsSynchronized`。
-校时独立于 `ClientBattle`。对局时间锚点和预测时间轴分别留到 M2-07、M4-02。
+校时独立于 `ClientBattle`。`ClientBattle.FrameStateSync.ServerTimeUs` 给出最近应用的权威帧对应的单调时间，预测时间轴留到 M4-02。
 
 ## 客户端逻辑帧与表现插值
 

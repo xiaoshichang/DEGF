@@ -19,19 +19,21 @@ public sealed class ServerBattle
     public BattleInstance Battle { get; } = new BattleInstance();
     public ServerBattlePlayers Players { get; }
     public ServerBattleInput Input { get; } = new();
+    public ServerBattleFrameStateSync FrameStateSync { get; } = new();
     internal BattleEntityIdAllocator EntityIds { get; } = new();
     public ulong CurrentTick => Battle.CurrentTick;
     public long PendingTicks => _scheduler?.PendingTicks ?? 0;
 
     /// <summary>先初始化共享模拟，再启动本局定时调度。启动失败时撤销已完成的初始化。</summary>
-    internal void Init(Guid roomId, Guid battleId, Action<FixedTickContext>? onFixedTick, Action onFailure)
+    internal void Init(ServerMOBASpace room, Guid battleId, Action<FixedTickContext>? onFixedTick, Action onFailure)
     {
         BattleId = battleId;
         Battle.Init();
         try
         {
             _onFixedTick = onFixedTick;
-            _scheduler = new FixedTickScheduler(roomId, BattleInstance.TickRate, OnFixedTick, onFailure);
+            FrameStateSync.Init(room);
+            _scheduler = new FixedTickScheduler(room.Guid, BattleInstance.TickRate, OnFixedTick, onFailure);
             _scheduler.Start();
         }
         catch
@@ -57,13 +59,6 @@ public sealed class ServerBattle
             && ReferenceEquals(room.CurrentBattle, this);
     }
 
-    /// <summary>只向本局所在房间的指定成员投递状态，允许在建立主控关系前发送完整状态。</summary>
-    public bool SendState(ServerMOBAAvatar recipient, byte[] payload)
-    {
-        return BattleMessageLimits.IsValidState(payload) && IsMember(recipient) && !recipient.IsLoggingOut
-            && recipient.SendBattleState(BattleId, payload);
-    }
-
     internal void ReceiveInput(ServerMOBAAvatar avatar, byte[] message)
     {
         Input.Receive(avatar, _scheduler!.GetNextInputTick(), message);
@@ -77,6 +72,7 @@ public sealed class ServerBattle
             return;
         }
         Battle.FixedTick(context);
+        FrameStateSync.AfterFixedTick(this, _scheduler!.GetTickTimeUs(context.Tick));
         _onFixedTick?.Invoke(context);
     }
 
@@ -91,6 +87,7 @@ public sealed class ServerBattle
         finally
         {
             _scheduler = null;
+            FrameStateSync.UnInit();
             Input.UnInit();
             Players.UnInit();
             BattleId = Guid.Empty;

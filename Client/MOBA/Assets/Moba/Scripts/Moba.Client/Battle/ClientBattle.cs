@@ -16,12 +16,14 @@ namespace Moba.Client
         internal ClientBattle()
         {
             Input = new ClientBattleInput(this);
+            FrameStateSync = new ClientBattleFrameStateSync(this);
         }
 
         public Guid BattleId { get; private set; }
         public BattleInstance Battle { get; } = new BattleInstance();
         public ClientBattlePlayers Players { get; } = new ClientBattlePlayers();
         public ClientBattleInput Input { get; }
+        public ClientBattleFrameStateSync FrameStateSync { get; }
         public BattlePresentation Presentation { get; } = new BattlePresentation();
         public int TickRate => _clock.TickRate;
         public ulong CurrentTick => Battle.CurrentTick;
@@ -39,14 +41,6 @@ namespace Moba.Client
             _lastTimestamp = Stopwatch.GetTimestamp();
         }
 
-        /// <summary>在收包阶段同步交付当前对局的状态载荷，订阅者应缓存后在逻辑帧阶段处理。</summary>
-        public event Action<ReadOnlyMemory<byte>> StateReceived;
-
-        internal void ReceiveState(byte[] payload)
-        {
-            StateReceived?.Invoke(payload);
-        }
-
         /// <summary>先按固定步长推进模拟并采样，再对最近两步插值一次，零逻辑步时仍更新表现。</summary>
         internal void Update()
         {
@@ -56,6 +50,11 @@ namespace Moba.Client
 
             for (int i = 0; i < MaxTicksPerUpdate && _clock.TryConsumeTick(out var context); ++i)
             {
+                FrameStateSync.BeforeFixedTick();
+                if (!Battle.IsInitialized)
+                {
+                    return;
+                }
                 Battle.FixedTick(context);
                 _onFixedTick?.Invoke(context);
                 // 结束战斗后不再补帧或采样姿态。
@@ -72,9 +71,9 @@ namespace Moba.Client
         internal void UnInit()
         {
             _onFixedTick = null;
-            StateReceived = null;
             _clock.Reset();
             Presentation.UnInit();
+            FrameStateSync.UnInit();
             Input.UnInit();
             Players.UnInit();
             BattleId = Guid.Empty;

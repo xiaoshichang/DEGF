@@ -17,6 +17,7 @@ public partial class ServerMOBASpace : ServerSpace
     protected override void OnAvatarLeft(ServerAvatar avatar)
     {
         CurrentBattle?.Players.UnbindPlayer(avatar.Guid);
+        CurrentBattle?.FrameStateSync.RemovePlayer(avatar.Guid);
         base.OnAvatarLeft(avatar);
     }
 
@@ -33,7 +34,7 @@ public partial class ServerMOBASpace : ServerSpace
         }
 
         var battle = new ServerBattle();
-        battle.Init(Guid, System.Guid.NewGuid(), onFixedTick, EndBattle);
+        battle.Init(this, System.Guid.NewGuid(), onFixedTick, EndBattle);
         CurrentBattle = battle;
         return battle;
     }

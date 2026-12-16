@@ -51,6 +51,13 @@ internal sealed class FixedTickScheduler
         return checked(Math.Max(CurrentTick, elapsedTicks) + 1);
     }
 
+    /// <summary>与网络校时使用相同的 Stopwatch 单调时间基准。补帧时按理论帧边界计算，不采样发送时间。</summary>
+    public long GetTickTimeUs(ulong tick)
+    {
+        Int128 startUs = (Int128)_startTimestamp * 1_000_000 / _clock.Frequency;
+        return checked((long)(startUs + (Int128)tick * 1_000_000 / _clock.TickRate));
+    }
+
     public void Stop()
     {
         IsRunning = false;

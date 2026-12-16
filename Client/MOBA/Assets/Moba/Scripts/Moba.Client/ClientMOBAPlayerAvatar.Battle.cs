@@ -1,7 +1,6 @@
 using System;
 using Assets.Scripts.DE.Client.Framework;
 using DE.Share.Rpc;
-using Moba.Battle;
 
 namespace Moba.Client
 {
@@ -17,9 +16,9 @@ namespace Moba.Client
         public void ReceiveBattleState(Guid battleId, byte[] payload)
         {
             if (GameInstance.Instance is MobaGameInstance game && ReferenceEquals(game.RoomPlayer, this)
-                && game.CurrentBattle is { } battle && battle.BattleId == battleId && BattleMessageLimits.IsValidState(payload))
+                && game.CurrentBattle is { } battle && battle.BattleId == battleId)
             {
-                battle.ReceiveState(payload);
+                battle.FrameStateSync.Receive(payload);
             }
         }
     }

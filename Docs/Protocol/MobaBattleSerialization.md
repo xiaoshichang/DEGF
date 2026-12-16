@@ -31,7 +31,7 @@
 | `Remaining`、`End` | 剩余未读字节数与是否已经读完 |
 | `RequireEnd()` | 完整消息读完后检查尾部。嵌套字段后还有其他字段时，由最外层调用一次 |
 
-[BattleMessageLimits](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleMessageLimits.cs) 限制输入数组为 2～1,024 字节（含指令头）、状态为 1～16,384 字节。
+[BattleMessageLimits](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleMessageLimits.cs) 限制输入数组为 2～1,024 字节（含指令头）、状态为 11～16,384 字节（含快照头）。
 编码器只知道调用方传入的缓冲区大小。建议按消息最大长度提供切片，避免写完后才发现超出发送上限。较大的状态缓冲区由调用方复用，避免在循环里反复 `stackalloc`。
 
 基础读写直接使用传入内存，无需 `Dispose`。客户端和服务端的发送 API 目前需要精确长度的 `byte[]`，可以在交付时调用 `WrittenSpan.ToArray()`。
@@ -187,7 +187,7 @@ static bool TryReadTarget(Moba.Battle.BattleInput input, out FixedNumerics.Fixed
 | 5～6 | `E5 7B` | Int16 值 −6789，除以 100 得到 −67.89 |
 
 执行者由 `ServerBattle.Input.CommandHandler` 的第二个参数提供。解析失败时直接拒绝该条指令，不能使用输出。
-状态下行由 `ServerBattle.SendState` 与 `ClientBattle.StateReceived` 交付。
+状态下行通过 `ServerBattle.FrameStateSync.CaptureState` 与 `ClientBattle.FrameStateSync.ApplyState` 接入，见[逐帧快照格式](MobaBattleSnapshot.md)。
 
 ## 失败处理
 

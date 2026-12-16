@@ -8,8 +8,8 @@
 1. 客户端调用 `battle.Input.SendCommand(type, arguments, out seq)`。只传业务参数，序号和类型由共享编码器写入。
 2. `ServerMOBAAvatar.SubmitBattleInput` 使用当前会话和房间定位本局，校验 `BattleId` 和主控关系。Game 在收到该 RPC 时确定最早执行帧。
 3. `ServerBattleInput` 解码公共头。对应玩家的队列过滤旧序号，将合法输入排到队尾。此时还没有执行玩法。
-4. 每个服务端逻辑帧先按主控单位编号升序访问各队列，再调用 `BattleInstance.FixedTick`，最后进入帧末回调。
-5. 帧末可以查询本局各玩家的累计处理进度。M2-07 将把本人的进度与相应权威帧一起下发，当前没有独立 ACK 消息。
+4. 每个服务端逻辑帧先按主控单位编号升序访问各队列，再调用 `BattleInstance.FixedTick`，下发权威快照后进入帧末回调。
+5. [权威快照](MobaBattleSnapshot.md)携带接收者本人的累计输入确认。客户端成功应用后可读取 `battle.FrameStateSync.LastProcessedCommandSeq`，没有独立 ACK 消息。
 
 客户端发送成功、服务端入队、逻辑帧已处理是三个不同的时刻。只有最后一个时刻才能作为客户端清理预测输入的依据。
 

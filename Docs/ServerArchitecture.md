@@ -18,6 +18,17 @@ Login 的唯一进程名为 `Login`，配置为根节点 `login` 单例对象，
 
 ## 集群启动顺序
 
+各节点从集群 JSON 根字段 `architecture` 读取 [ClusterArchitecture](../Server/Framework/DE.Server/NativeBridge/State/ManagedClusterConfig.cs)。
+启动策略由托管层选择，节点类型、跨 Game 路由和 Stub 就绪屏障保持一致。
+
+| 架构 | SpaceStub 启动 | Avatar 尚无当前 Space 时登录 |
+| --- | --- | --- |
+| `MMO` | 读取 `SpaceData` 并按 `PersistentCount` 创建常驻地图，等待创建确认 | 先初始化本人，再请求已保存的空间或默认地图 |
+| `MOBA` | 跳过读表和创建，空计划直接完成就绪 | 只初始化本人，留在大厅 |
+
+两种架构都在会话就绪后同步 Owner 属性。没有空间时，MMO 在等待地图分配期间、MOBA 在大厅期间均可接收本人补丁。
+已经处于某个 Space 的 Avatar 向新会话发送当前空间快照，保留原有成员关系。
+
 集群启动先由 GM 向全部 Game / Gate 下发 Stub 分配表。Game 收到后连接全部 Gate，完成内网注册后上报 `GameNetworkReadyNtf`。
 GM 等全部 Game 网络就绪、全部 Gate 确认分配表后，发送 `AllNodeReadyNtf` 启动 Stub 初始化，保证跨 Game 创建空间时路由已可用。
 全部 Game 的 Stub 就绪并上报 `GameReadyNtf` 后，GM 发送 `OpenGateNtf`。Gate 实际开始监听客户端端口后返回 `GateClientReadyNtf`。
@@ -94,7 +105,7 @@ Gate 从预留记录取得账号。令牌只能用于对应会话的首次握手
 
 ## 空间、成员和 AOI
 
-- `SpaceStub` 直接管理空间实例，按 SpaceNo 规划常驻空间，通过创建策略选择 Game 并发起远程创建。空间注册后由创建命令处理流程报告 SpaceStub。
+- MMO 集群的 `SpaceStub` 按 SpaceNo 规划常驻空间，通过创建策略选择 Game 并发起远程创建。空间注册后由创建命令处理流程报告 SpaceStub。
 - `SpaceEntityStubProxy` 表示 Space 在 Stub 上的代理，保存创建状态及统计。InitStub 一次发出全部创建请求，不使用待创建轮询。
 - `SpaceStub.Init.cs` 处理启动和创建确认，`SpaceStub.Stat.cs` 处理负载统计。空间每分钟上报 UTC 时间和当前人数，不维护版本戳。
 - `ServerSpaceAvatarManageComponent` 管理空间 Avatar 成员和进出，`ServerSpaceStatisticsComponent` 在组件初始化时启动每分钟人数上报，并在清理时注销定时器。
@@ -118,10 +129,13 @@ Gate 从预留记录取得账号。令牌只能用于对应会话的首次握手
 ## 入场和同账号接管
 
 - 服务器入场成功后按会话状态发送 `InitializeClientWorld` 或 `OnEnterSpace` RPC，传递空间、Owner 和可见实体的 `EntitySerializer` 数据，不定义专用编解码器。
-- Game 发出创建响应后才执行会话绑定回调并主动入场。Gate 按连接顺序发送 LoginRsp 和后续 Avatar RPC，确保客户端先创建 Avatar。
-- 同账号新会话接管保留服务端 Avatar、空间及已有可见性关系，不执行 Leave / Enter。已有空间通过 InitializeClientWorld 重建新客户端世界，未入场才请求登录空间。
+- Game 发出创建响应后执行会话绑定回调，再按当前空间初始化会话。Gate 按连接顺序发送 LoginRsp 和后续 Avatar RPC，确保客户端先创建 Avatar。
+- 同账号新会话接管保留服务端 Avatar、空间及已有可见性关系，不执行 Leave / Enter。已有空间通过 `InitializeClientWorld` 重建新客户端世界。
   ServerAvatarSessionComponent 维护 Detached / Initializing / Ready、当前会话及最近接受的会话。快照构建与真实入场回调分离，客户端校验会话并防重复初始化。
   Game 先发创建响应，Gate 先发 LoginRsp 再发世界初始化，初始化发出后开放普通输入输出。不增加登录缓存或客户端就绪 ACK。
+- 无当前空间时，两种架构都通过 `InitializeClientWorld` 发送本人快照，空间类型、空间数据及观察者数组为空。客户端应用后即可接收本人补丁。
+  MMO 保留存档中的空间标识，随后调用 `EnterLoginSpace`。即使分配尚未完成或入场失败，已就绪的 Owner 属性同步仍继续。
+  MOBA 对无空间的 Avatar 清除旧房间标识，等待玩家主动进房。已就绪会话首次入场和后续切换都使用 `OnEnterSpace`。
 - ServerRpcPayload v4 携带 ClientSessionId / DeliveryKind，普通客户端输入输出、Ghost 转发和迁移队列均隔离旧会话。普通 Server→Avatar RPC 保持原行为。
 - Gate 普通断线保留当前 Game 路由，真实 Avatar 销毁才清除，迁移源 Ghost 删除不清路由。当前不实现自动重连、离线过期或 Gate 重启恢复。
 - 不等待客户端就绪 RPC。客户端仅在加载器设置前保留待加载场景和 AOI 变化，不缓存 Avatar 创建前的 RPC。

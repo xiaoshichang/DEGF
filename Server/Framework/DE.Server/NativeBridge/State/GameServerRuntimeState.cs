@@ -377,12 +377,7 @@ namespace DE.Server.NativeBridge
                     existedAvatar.AttachToGateServer(gateServerId);
                 }
 
-                return new CreateAvatarResult(
-                    true,
-                    200,
-                    string.Empty,
-                    EntitySerializer.SerializeSnapshot(existedAvatar, EntitySerializationProfile.Owner)
-                );
+                return CreateAvatarLoginResult(existedAvatar);
             }
 
             if (Entities.ContainsKey(avatarId))
@@ -415,12 +410,17 @@ namespace DE.Server.NativeBridge
                 nameof(GameServerRuntimeState),
                 $"Created avatar entity, avatarId={avatarId}, avatarType={AvatarType.FullName}."
             );
-            return new CreateAvatarResult(
-                true,
-                200,
-                string.Empty,
-                EntitySerializer.SerializeSnapshot(avatar, EntitySerializationProfile.Owner)
-            );
+            return CreateAvatarLoginResult(avatar);
+        }
+
+        private CreateAvatarResult CreateAvatarLoginResult(ServerAvatar avatar)
+        {
+            // 在 LoginRsp 的首份 Owner 快照前清除旧房间标识，保留已在房间中的会话接管数据。
+            if (_managedRuntimeState.ClusterConfig.Architecture == ClusterArchitecture.MOBA && avatar.SpaceCmpt.CurrentSpace == null)
+            {
+                avatar.SpaceCmpt.SetSpace(Guid.Empty, 0);
+            }
+            return new CreateAvatarResult(true, 200, string.Empty, EntitySerializer.SerializeSnapshot(avatar, EntitySerializationProfile.Owner));
         }
 
         private bool NotifyAvatarClientAttached(ServerAvatar avatar, ulong clientSessionId)
@@ -451,13 +451,11 @@ namespace DE.Server.NativeBridge
                 // A business attachment callback may have started migration; its target owns world initialization.
                 return true;
             }
-            if (avatar.SpaceCmpt.CurrentSpace == null)
+            // 两种架构都先初始化会话，Owner 属性同步无需等待空间分配。
+            avatar.SessionCmpt.InitializeClientWorld();
+            if (avatar.SpaceCmpt.CurrentSpace == null && _managedRuntimeState.ClusterConfig.Architecture == ClusterArchitecture.MMO)
             {
                 avatar.SpaceCmpt.EnterLoginSpace();
-            }
-            else
-            {
-                avatar.SessionCmpt.InitializeClientWorld();
             }
             return true;
         }

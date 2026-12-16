@@ -303,7 +303,8 @@ EntityPropertyAttribute、EntityComponentAttribute 和 EntityPropertyFlag 统一
 Profile 区分 Owner、Observer、Migration；Mode 区分 Snapshot、Patch。Owner 同时接收 ClientServer 和 AllClients，Observer 接收 AllClients。
 Snapshot 恢复状态；服务器 setter 仅按属性路径标脏，发送时由 SG 读取当前字段，每个属性只发送最新值，发送后清空脏集合，暂不处理发送失败或重试。
 不记录中间值，不保证跨属性变化顺序；本地回调仍逐次执行。RPC 与属性同步不保证相互顺序，服务器没有接收 Patch 的入口。
-客户端依赖有序传输按包和记录的接收顺序应用，不维护同步基线，不去重或检查序号缺口；Owner 快照在入场 RPC 中建立空间引用后应用。
+客户端依赖有序传输按包和记录的接收顺序应用，不维护同步基线，不去重或检查序号缺口。
+无空间时直接应用本人快照并接收 Owner 补丁。真正入场时先建立空间引用，再应用入场 RPC 中的 Owner 快照。
 接收端先完整校验，再重新解析并直接赋值后备字段，不触发属性回调；业务通过 `OnPropertiesApplied` 读取本次属性状态更新，不将其作为逐次变化事件。
 Owner / Observer 跳过未知节点；`Guid` 必须存在，Migration 严格要求完整且兼容的服务端状态。
 双端 Transform 组件直接操作 `Position` 和 `Rotation` 属性，使用共享数学类型，属性访问器由 SG 生成。

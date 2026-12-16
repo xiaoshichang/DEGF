@@ -102,6 +102,9 @@ dotnet build Client/MOBA/MOBA.sln -c Debug
 - 两个 Demo 各自的 `Config/local-dev.json` 是本地集群配置，包含节点、日志、KCP、托管程序集、预加载程序集、数据目录和 MongoDB 设置。
   `login` 为单例对象。Gate 的 `clientNetwork.publicEndpoint` 定义返回客户端的公开 KCP 端点，替代旧的 Gate `authNetwork`。
   根节点 `clientAdmission` 默认 reservationTtlMs=15000、loginTimeoutMs=10000、maxPendingPerGate=10000。
+- 根节点 `architecture` 为必填字符串。[MMO 配置](../Server/MMO/Config/local-dev.json) 使用 `"MMO"`，[MOBA 配置](../Server/MOBA/Config/local-dev.json) 使用 `"MOBA"`。
+  自定义配置也要显式填写。缺失、未知名称或数字值会导致托管运行时初始化失败。启动日志输出解析后的架构。
+  同一集群所有节点使用相同配置。[架构选择](ServerArchitecture.md#集群启动顺序)控制常驻空间规划与登录行为，业务程序集和数据目录仍由原字段指定。
 - 配置中的托管 DLL 和 `dataRoot` 相对路径以配置文件所在目录为基准。默认托管 DLL 指向 Debug/net10.0 输出。
 - `database.enabled` 默认 `true`，仅 Login 和 Game 的托管运行时启动时连接并检查 MongoDB，GM / Gate 不创建数据库服务。
   可用 `DEGF_MONGODB_URI` 覆盖连接字符串。

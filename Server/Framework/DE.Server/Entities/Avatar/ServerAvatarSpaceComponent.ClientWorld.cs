@@ -18,9 +18,20 @@ namespace DE.Server.Entities
         internal ClientWorldSnapshot CreateClientWorldSnapshot()
         {
             var space = CurrentSpace;
-            if (space == null || !space.IsInitialized || Avatar.PendingDirtyProperties.Count != 0)
+            if (Avatar.PendingDirtyProperties.Count != 0 || (space != null && !space.IsInitialized))
             {
-                throw new InvalidOperationException("Client world snapshots require a valid current Space and flushed Avatar properties.");
+                throw new InvalidOperationException("Client world snapshots require flushed Avatar properties and an initialized Space when present.");
+            }
+            if (space == null)
+            {
+                return new ClientWorldSnapshot
+                {
+                    SpaceType = string.Empty,
+                    SpaceData = Array.Empty<byte>(),
+                    OwnerData = EntitySerializer.SerializeSnapshot(Avatar, EntitySerializationProfile.Owner),
+                    EntityTypes = Array.Empty<string>(),
+                    EntityData = Array.Empty<byte[]>(),
+                };
             }
             var visible = space.GetVisibleEntities(Avatar).ToArray();
             return new ClientWorldSnapshot

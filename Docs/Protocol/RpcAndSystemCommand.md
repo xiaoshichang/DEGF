@@ -293,7 +293,8 @@ The target constructs the entity, runs InitializeEntity and registers it with a 
 Identical retried commands reuse the original entity; a conflicting request for an occupied Guid is rejected.
 Creation failure is logged on the target. The owning service determines readiness through the entity's own RPC report and timeout policy.
 
-SpaceStub initiates persistent instances with:
+The managed cluster reads `architecture` at startup. In MOBA mode, SpaceStub skips SpaceData and completes its empty creation plan through the usual Ready path.
+In MMO mode, SpaceStub creates persistent instances using the following call.
 
 ```csharp
 RemoteEntityCaller.Create(gameId, runtime.SpaceType, spaceId,
@@ -303,7 +304,7 @@ RemoteEntityCaller.Create(gameId, runtime.SpaceType, spaceId,
 SpaceStub directly owns the instance records; there is no separate SpaceRegistry.
 Its main file keeps InitStub and allocation entry points, SpaceStub.Init.cs handles planning, remote creation and creation confirmations,
 and SpaceStub.Stat.cs handles player statistics.
-InitStub plans PersistentCount instances per SpaceNo, then sends CreateEntity commands to hosts selected by ISpaceCreationStrategy.
+In MMO mode InitStub plans PersistentCount instances per SpaceNo, then sends CreateEntity commands to hosts selected by ISpaceCreationStrategy.
 The default RoundRobinSpaceCreationStrategy distributes instances across the ordered Game list.
 Host selection is separate from ISpaceAllocationStrategy, which chooses an existing instance for an Avatar.
 
@@ -364,7 +365,7 @@ Business declarations, lifecycle and callbacks stay in handwritten files; typed 
 Entity property-tree version 4 rejects older snapshots; deploy matching protocol versions together.
 
 After actual entry, ServerAvatarSpaceComponent.OnAfterEnterSpace sends a world snapshot through the session component.
-Initializing sessions receive InitializeClientWorld; ready sessions receive OnEnterSpace for subsequent space changes.
+Ready sessions receive OnEnterSpace for both initial entry and subsequent space changes. Existing membership is restored through InitializeClientWorld.
 Space membership changes are bracketed by OnBeforeEnterSpace/OnAfterEnterSpace and OnBeforeLeaveSpace/OnAfterLeaveSpace.
 Migration targets run entry after publishing MigrationEnd; client output may remain buffered by Gate until migration completion.
 ServerSpace.GetVisibleEntities supplies the initial visible set. By default, members see all other members in their Space.
@@ -372,12 +373,15 @@ ServerSpaceWithMovement uses AOI for visibility. Both paths send NotifySpaceEnti
 The arguments are the Space type name, serialized Space state, serialized Owner state, visible type names and visible entity states.
 All entity states use EntitySerializer; string[] and byte[][] use the existing RPC binary reader, writer and generated dispatch.
 Visibility deltas use the entity type name and serialized state directly. There is no separate Space snapshot codec.
-Game sends the creation response before accepting the session and choosing normal entry or current-world initialization, without a client-ready RPC.
+Game sends the creation response before accepting the session and initializing the current world. No client-ready RPC is required.
 Gate sends LoginRsp when handling the creation response, then waits for world initialization before forwarding ordinary client RPCs.
 Old-session traffic is discarded by session identity; there is no automatic reconnect or login-stage RPC queue.
 AuthModule constructs the Avatar and completes login callbacks while processing LoginRsp before dispatching later RPCs.
 An RPC before Avatar creation is a protocol-order error. ClientPlayerAvatar applies the complete world snapshot immediately.
-Both world notifications publish ClientSpaceTransition; the business Loading DAG loads scenes, models and camera presentation.
+In both modes, InitializeClientWorld carries only the Owner snapshot when no Space is active. The Space type, Space bytes and both observer arrays are empty.
+The client rejects a mixture of an empty Space type and nonempty Space or observer data.
+The ready session can receive Owner patches while MMO waits for automatic map allocation or MOBA waits for room selection.
+Only snapshots containing a Space publish ClientSpaceTransition. The business Loading DAG can then load scenes, models and camera presentation.
 Visibility deltas continue updating the current logical Space while resources load; Owner state is restored before later patches arrive.
 
 ## Entity property-tree encoding

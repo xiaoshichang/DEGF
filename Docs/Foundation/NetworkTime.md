@@ -28,7 +28,7 @@ Game 线程可能积压逻辑帧，权威战斗帧仍需由服务器单独提供
 双端使用 [MonotonicTime](../../Client/Shared/DEFramework/Scripts/DE.Share.Foundation/MonotonicTime.cs) 将 `Stopwatch` 计数转换为微秒。
 沿用 Avatar RPC 支持的 `int` 序号、`ulong` 时间戳和 `Guid` 时间源标识。客户端用有符号的 `long` 计算偏移。
 
-1. 客户端完整入场后记录 T0，发送 `RequestTimeSync(sequence, T0)`。Gate 转到当前承载本人的 Game。
+1. 客户端在 `IsClientWorldInitialized` 为真且登录有效后记录 T0，MOBA 大厅也可以采样。随后发送 `RequestTimeSync(sequence, T0)`。Gate 转到当前承载本人的 Game。
 2. [服务端会话组件](../../Server/Framework/DE.Server/Entities/Avatar/ServerAvatarSessionComponent.cs) 在 RPC 入口记录 T1，回复前记录 T2。
    Game 立即回复 `OnTimeSync(sequence, T0, source, T1, T2)`，无需等待战斗帧。
 3. [客户端本人](../../Client/Shared/DEFramework/Scripts/DE.Client.Foundation/Entities/Avatar/ClientPlayerAvatar.cs) 在 RPC 入口记录 T3。

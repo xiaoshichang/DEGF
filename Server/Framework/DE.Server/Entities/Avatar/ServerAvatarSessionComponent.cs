@@ -76,7 +76,7 @@ namespace DE.Server.Entities
                 : ready ? AvatarClientSessionState.Ready : AvatarClientSessionState.Initializing;
         }
 
-        /// <summary>已有空间的新会话只刷新当前状态，不执行实体或空间的入场回调。</summary>
+        /// <summary>初始化本人及可选的已有空间。没有空间时也可完成会话初始化。</summary>
         internal void InitializeClientWorld()
         {
             if (SessionState != AvatarClientSessionState.Initializing)

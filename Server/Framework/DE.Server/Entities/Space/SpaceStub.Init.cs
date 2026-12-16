@@ -23,7 +23,11 @@ namespace DE.Server.Stubs
                 return;
             }
             State = SpaceStubState.Initializing;
-            PlanPersistentSpaces();
+            // MOBA 没有常驻地图，沿用空创建计划的就绪流程。
+            if (ManagedRuntimeState.RequireCurrent().ClusterConfig.Architecture == ClusterArchitecture.MMO)
+            {
+                PlanPersistentSpaces();
+            }
             var runtime = ManagedRuntimeState.RequireCurrentGameServerRuntimeState();
             foreach (var space in _spaceProxiesById.Values)
             {

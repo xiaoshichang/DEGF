@@ -24,7 +24,7 @@ namespace Assets.Scripts.DE.Client.Network
 
         public NetworkClock Clock { get; } = new NetworkClock();
 
-        /// <summary>随 GameInstance 监听路由变化，等待本人完整入场后开始采样。</summary>
+        /// <summary>随 GameInstance 监听路由变化，等待本人世界快照应用后开始采样。</summary>
         public override void Initialize()
         {
             base.Initialize();
@@ -35,7 +35,7 @@ namespace Assets.Scripts.DE.Client.Network
         {
             base.Update();
             var player = GameInstance.PlayerAvatar;
-            if (player?.IsSpaceEntryComplete != true || !AuthModule.Instance.IsAuthenticated)
+            if (player?.IsClientWorldInitialized != true || !AuthModule.Instance.IsAuthenticated)
             {
                 if (_waiting || _source != Guid.Empty)
                 {

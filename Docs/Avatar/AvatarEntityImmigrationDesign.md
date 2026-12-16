@@ -229,7 +229,7 @@ Guid 为根属性，组件节点按实体持有属性名的 UTF-8 FNV-1a 64 位�
 客户端入场继续使用空间 Observer、Owner 和可见实体 Observer 的 `EntitySerializer` 快照，
 不新增迁移专用场景编解码器、客户端就绪 RPC 或资源加载确认。
 MMO 的 AOI 不维护迁移完成状态，客户端仅在加载器设置前保留待加载场景及 AOI 变化。
-正常登录仍先发创建响应，再绑定会话并入场，保证 LoginRsp 在 Avatar RPC 之前；不增加登录阶段 RPC 缓存。
+正常登录先发创建响应，再绑定会话并初始化客户端世界，保证 LoginRsp 在 Avatar RPC 之前。无空间时先初始化本人并允许 Owner 属性同步，MMO 随后才请求登录地图，MOBA 留在大厅。
 
 [kbe-ghost]: https://github.com/kbengine/kbengine/blob/2.5.12/kbe/src/server/cellapp/entity.cpp#L3961-L4003
 [kbe-target]: https://github.com/kbengine/kbengine/blob/2.5.12/kbe/src/server/cellapp/cellapp.cpp#L1972-L1984

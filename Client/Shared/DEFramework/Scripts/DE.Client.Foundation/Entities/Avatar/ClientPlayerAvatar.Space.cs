@@ -14,13 +14,26 @@ namespace DE.Client.Entities
         public void InitializeClientWorld(
             ulong clientSessionId, string spaceType, byte[] spaceData, byte[] ownerData, string[] entityTypes, byte[][] entityData)
         {
-            if (!_clientSessionBound || ClientSessionId != clientSessionId || _clientWorldInitialized || !IsCurrentPlayer())
+            if (!_clientSessionBound || ClientSessionId != clientSessionId || _worldInitializationReceived || !IsCurrentPlayer())
             {
                 return;
             }
 
             // 先占用本会话的初始化入口，避免快照和实体初始化回调重入时重复构建世界。
-            _clientWorldInitialized = true;
+            _worldInitializationReceived = true;
+            if (spaceType == string.Empty)
+            {
+                if (spaceData.Length != 0 || entityTypes.Length != 0 || entityData.Length != 0)
+                {
+                    throw new ArgumentException("A world without a Space cannot contain Space or observer data.");
+                }
+                EntitySerializer.ApplySnapshot(this, EntitySerializationProfile.Owner, ownerData);
+                if (IsCurrentPlayer())
+                {
+                    IsClientWorldInitialized = true;
+                }
+                return;
+            }
             ApplySpaceSnapshot(spaceType, spaceData, ownerData, entityTypes, entityData);
         }
 
@@ -92,6 +105,7 @@ namespace DE.Client.Entities
             }
 
             // 逻辑关系已完整建立，GameSystem 才能开始追赶表现；此处不加载资源。
+            IsClientWorldInitialized = true;
             IsSpaceEntryComplete = true;
             game.NotifySpaceEntered(new ClientSpaceTransition(this, oldSpace, previousSpaces, new ClientSpaceSnapshot(space)));
             if (IsCurrentPlayer())

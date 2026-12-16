@@ -692,7 +692,8 @@ namespace DE.Server.NativeBridge
                 GameServerRuntimeState = new GameServerRuntimeState(this);
             }
 
-            DELogger.Info(nameof(ManagedRuntimeState), $"Managed runtime initialized for {ServerId} with server type {ServerType}.");
+            DELogger.Info(nameof(ManagedRuntimeState),
+                $"Managed runtime initialized for {ServerId} with server type {ServerType}, architecture={ClusterConfig.Architecture}.");
         }
 
         private void UninitializeCore()

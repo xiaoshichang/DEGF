@@ -7,6 +7,13 @@ using DE.Server.Database;
 
 namespace DE.Server.NativeBridge
 {
+    /// <summary>集群的空间初始化与首次登录策略，所有节点读取同一份配置。</summary>
+    public enum ClusterArchitecture
+    {
+        MMO,
+        MOBA,
+    }
+
     public sealed class ManagedAssemblyConfig
     {
         /// <summary>
@@ -67,7 +74,12 @@ namespace DE.Server.NativeBridge
         private static readonly JsonSerializerOptions s_jsonSerializerOptions = new()
         {
             PropertyNameCaseInsensitive = true,
+            Converters = { new JsonStringEnumConverter<ClusterArchitecture>(allowIntegerValues: false) },
         };
+
+        [JsonRequired]
+        [JsonPropertyName("architecture")]
+        public ClusterArchitecture Architecture { get; init; }
 
         [JsonPropertyName("database")]
         public DatabaseConfig Database { get; set; }

@@ -101,9 +101,11 @@ CurrentSpaceEntity 始终表示最新逻辑空间：入场 RPC 创建空间后�
 新的登录会话复用服务端 Avatar 时，保留原 Avatar、当前空间、成员表及 AOI 关系，不执行 Leave / Enter 或相关业务回调。
 ServerAvatarSessionComponent 维护 Detached / Initializing / Ready、当前会话及最近接受的会话标识；旧断线不能解除新绑定。
 Game 先发送创建／复用成功响应，让 Gate 按序发送 LoginRsp，再为新会话发送 InitializeClientWorld。
-已有空间直接用 CreateClientWorldSnapshot 读取 Space、Owner 和当前可见实体；未入空间的 Avatar 才调用 EnterLoginSpace。
-真实入场仍由 OnAfterEnterSpace 触发通知；首次会话使用 InitializeClientWorld，已就绪会话的后续切图继续使用 OnEnterSpace。
-两种客户端通知共用快照应用和 ClientSpaceTransition / Loading DAG，初始化通知校验会话并只消费一次，重复 LoginRsp 不重建本人。
+已有空间时，`CreateClientWorldSnapshot` 读取 Space、Owner 和当前可见实体。无空间时，MMO、MOBA 都先下发本人快照。
+客户端成功应用后 `IsClientWorldInitialized` 为真，`IsSpaceEntryComplete` 仍为假。此时可接收 Owner 补丁，不触发 `SpaceEntered` 或地图加载。
+[集群架构](../ServerArchitecture.md#集群启动顺序)决定后续入场行为。MMO 自动请求登录地图，MOBA 等待玩家进房。
+实际入场由 `OnAfterEnterSpace` 触发通知。已就绪会话首次入场和后续切图都使用 `OnEnterSpace`。
+包含空间的两种通知共用快照应用和 ClientSpaceTransition / Loading DAG。初始化通知校验会话并只消费一次，重复 LoginRsp 不重建本人。
 
 Gate 只在 LoginRsp 成功发出后放行指定会话的世界初始化，初始化成功发出后才开放普通客户端输入及输出。
 Game 的普通客户端输出、属性和 AOI 通知同样检查会话 Ready；无登录阶段消息缓存，也不等待客户端就绪 ACK。

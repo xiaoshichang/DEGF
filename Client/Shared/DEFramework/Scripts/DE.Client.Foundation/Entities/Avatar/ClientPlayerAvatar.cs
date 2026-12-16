@@ -12,15 +12,17 @@ namespace DE.Client.Entities
         private readonly HashSet<ClientSpace> _spaces = new HashSet<ClientSpace>();
         private bool _resettingSpace;
         private bool _clientSessionBound;
-        private bool _clientWorldInitialized;
+        private bool _worldInitializationReceived;
         public ulong ClientSessionId { get; private set; }
+        /// <summary>已应用本会话的世界快照。只有本人时也可就绪，空间入场单独判断。</summary>
+        public bool IsClientWorldInitialized { get; private set; }
         public bool IsSpaceEntryComplete { get; private set; }
 
         [ClientRpc]
         public void OnTimeSync(int sequence, ulong sent, System.Guid source, ulong receivedByGame, ulong sentByGame)
         {
             long now = MonotonicTime.NowMicroseconds;
-            if (IsCurrentPlayer() && IsSpaceEntryComplete)
+            if (IsCurrentPlayer() && IsClientWorldInitialized)
             {
                 GameInstance.Instance.GetGameSystem<NetworkTimeSync>()?.Receive(sequence, sent, source, receivedByGame, sentByGame, now);
             }
@@ -57,6 +59,7 @@ namespace DE.Client.Entities
         {
             _resettingSpace = true;
             _clientSessionBound = false;
+            IsClientWorldInitialized = false;
             IsSpaceEntryComplete = false;
             SpaceCmpt?.LeaveSpace();
             foreach (var space in new List<ClientSpace>(_spaces))

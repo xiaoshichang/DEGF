@@ -8,8 +8,9 @@
 | --- | --- | --- |
 | DE.Share.Data | Client/Shared/DEFramework/Scripts/DE.Share.Data | Unity asmdef；Server/Framework/DE.Share.Data 链接同一份源码 |
 | Demo.Share.Data | Client/MMO/Assets/Demo/Scripts/Demo.Share.Data | Unity asmdef；Server/MMO/Demo.Share.Data 链接同一份源码 |
+| Moba.Share.Data | Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data | Unity asmdef，Server/MOBA/Moba.Share.Data 链接同一份源码 |
 
-服务端 `mmo-server.sln` 包含以上两个数据工程，`moba-server.sln` 当前只使用 `DE.Share.Data`。
+服务端两个解决方案都包含 `DE.Share.Data`，分别引用各自业务的数据工程。
 客户端工程由 Unity 根据 asmdef 生成，生成的 csproj 和 sln 不纳入版本控制。
 
 ## 引用规则
@@ -17,7 +18,8 @@
 | 数据工程 | 允许使用的层级 | 数据工程自身的引用 |
 | --- | --- | --- |
 | DE.Share.Data | 所有层级 | 无运行时项目引用；ExcelDataReader 3.8.0 用于读取 xlsx |
-| Demo.Share.Data | 客户端、服务端项目层 | DE.Share.Data |
+| Demo.Share.Data | MMO 客户端、服务端项目层 | DE.Share.Data |
+| Moba.Share.Data | MOBA 客户端、服务端项目层 | DE.Share.DataFramework |
 
 DE.Share 和 DE.Share.Foundation 引用 DE.Share.Data。两端框架的 Foundation、主逻辑工程，以及客户端编辑器工程，显式引用 DE.Share.Data。Demo.Client 和 Demo.Server 还显式引用 Demo.Share.Data；框架层不引用项目层数据。
 
@@ -151,7 +153,8 @@ SpaceDataTable warmed = await System.Threading.Tasks.Task.Run(
 
 ## 集群启动配置
 
-MOBA 的 `Server/MOBA/Config/local-dev.json` 指向 `../../../Data/MOBA/Excel`，仅提供独立的 Space 和 Npc 表。
+MOBA 的 `Server/MOBA/Config/local-dev.json` 指向 `../../../Data/MOBA/Excel`，包含 `NpcData.xlsx` 和 [HeroData.xlsx](../../Data/MOBA/Excel/HeroData.xlsx)。
+英雄表按 `HeroID` 索引，双端使用 `Moba.Share.Data`。动态房间容量由创建参数指定，MOBA 无需空间表。
 
 MMO 集群 JSON 顶层通过 `dataRoot` 指定数据目录。`Server/MMO/Config/local-dev.json` 已配置：
 

@@ -8,6 +8,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+      <ProjectReference Include="..\Moba.Share.Data\Moba.Share.Data.csproj" />
       <ProjectReference Include="..\Moba.Shared.Battle\Moba.Shared.Battle.csproj" />
       <ProjectReference Include="..\..\Framework\DE.Share.Data\DE.Share.Data.csproj" />
       <ProjectReference Include="..\..\Framework\DE.Server.Foundation\DE.Server.Foundation.csproj" />

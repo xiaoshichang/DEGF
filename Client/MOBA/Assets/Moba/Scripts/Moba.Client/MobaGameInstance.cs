@@ -74,7 +74,7 @@ namespace Moba.Client
             }
         }
 
-        private void OnRoomChanged(ClientSpaceEntity room)
+        private void OnRoomChanged(ClientSpace room)
         {
             // 换房时此通知晚于 SpaceEntered，后续订阅者可能已经在新房间开局。
             if (room == null)

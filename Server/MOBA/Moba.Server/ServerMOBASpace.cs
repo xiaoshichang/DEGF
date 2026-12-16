@@ -3,13 +3,15 @@ using FixedTick;
 
 namespace Moba;
 
-public partial class MobaServerSpaceEntity : ServerSpaceEntity
+public partial class ServerMOBASpace : ServerSpace
 {
     public ServerBattle? CurrentBattle { get; private set; }
 
-    public MobaServerSpaceEntity(SpaceInitializer initializer) : base(initializer)
+    public ServerMOBASpace(SpaceInitializer initializer) : base(initializer)
     {
     }
+
+    protected override bool CanEnterAvatar(ServerAvatar avatar) => avatar is ServerMOBAAvatar;
 
     /// <summary>房间就绪后显式开局，定时器创建成功后才发布本局实例。</summary>
     public ServerBattle StartBattle(Action<FixedTickContext>? onFixedTick = null)

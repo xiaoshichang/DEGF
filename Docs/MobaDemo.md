@@ -19,10 +19,15 @@ DEGF 的 Space 表示房间，Avatar 表示房间成员。进房建立成员关�
 
 | 角色 | 客户端 | 服务端 |
 | --- | --- | --- |
-| 本人 | `MobaClientPlayerAvatarEntity` | `MobaServerAvatarEntity` |
-| 其他玩家 | `MobaClientAvatarEntity` | `MobaServerAvatarEntity` |
+| 本人 | `ClientMOBAPlayerAvatar` | `ServerMOBAAvatar` |
+| 其他玩家 | `ClientMOBAAvatar` | `ServerMOBAAvatar` |
 | NPC | `MobaClientNpcEntity` | `MobaServerNpcEntity` |
-| 空间 | `MobaClientSpaceEntity` | `MobaServerSpaceEntity` |
+| 空间 | `ClientMOBASpace` | `ServerMOBASpace` |
+
+服务端房间和成员分别继承 `ServerSpace` 和 `ServerAvatar`。客户端房间、本人和其他成员分别继承
+`ClientSpace`、`ClientPlayerAvatar` 和 `ClientAvatar`。MOBA 直接复用框架的会话、空间关系和属性同步。
+房间成员默认互见。入房快照包含其他成员，后续通过实体出现和消失通知更新列表。成员属性每 100 ms 按 Owner 和 Observer 权限同步。
+局外 Avatar 没有姿态组件，房间没有 AOI 和移动广播定时器。双端均忽略 MMO 移动消息，局内位置由战斗模拟维护。
 
 本人和观察者使用不同客户端类型。新增客户端业务实体时保留 `[Preserve]`，以便反射创建。
 MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和资源路径。
@@ -32,7 +37,7 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 客户端和服务端分别创建自己的战斗对象。下图表示对象的持有关系。
 
 ```text
-MobaGameInstance                         MobaServerSpaceEntity
+MobaGameInstance                         ServerMOBASpace
 └─ CurrentBattle · ClientBattle           └─ CurrentBattle · ServerBattle
    ├─ FixedTickClock                         ├─ FixedTickScheduler
    ├─ Battle · BattleInstance                │  └─ FixedTickClock
@@ -55,7 +60,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 | 生命周期 | 客户端 | 服务端 |
 | --- | --- | --- |
-| 房间就绪 | `MobaGameInstance.CurrentBattle` 为空 | `MobaServerSpaceEntity.CurrentBattle` 为空 |
+| 房间就绪 | `MobaGameInstance.CurrentBattle` 为空 | `ServerMOBASpace.CurrentBattle` 为空 |
 | 显式开局 | `game.StartBattle()` 返回 `ClientBattle` | `room.StartBattle()` 返回 `ServerBattle` |
 | 本局结束 | `game.EndBattle()` 清空回调和视图绑定 | `room.EndBattle()` 停止本局调度与回调 |
 | 自动清理 | 离房、换房或退出游戏实例 | 房间开始清理前 |
@@ -95,7 +100,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 ## 服务端逻辑帧
 
-[MobaServerSpaceEntity](../Server/MOBA/Moba.Server/MobaServerSpaceEntity.cs) 在开局时创建
+[ServerMOBASpace](../Server/MOBA/Moba.Server/ServerMOBASpace.cs) 在开局时创建
 [ServerBattle](../Server/MOBA/Moba.Server/Battle/ServerBattle.cs)，由它持有本局的
 [FixedTickScheduler](../Server/MOBA/Moba.Server/Timing/FixedTickScheduler.cs)，在 Game 线程上驱动权威模拟。
 

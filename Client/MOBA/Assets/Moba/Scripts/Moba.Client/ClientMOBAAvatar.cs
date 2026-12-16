@@ -4,7 +4,7 @@ using UnityEngine.Scripting;
 namespace Moba.Client
 {
     [Preserve]
-    public partial class MobaClientSpaceEntity : ClientSpaceEntity
+    public partial class ClientMOBAAvatar : ClientAvatar
     {
     }
 }

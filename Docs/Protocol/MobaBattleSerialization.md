@@ -1,0 +1,226 @@
+# MOBA 战斗载荷二进制编解码
+
+本文约定单次 [Avatar RPC](RpcAndSystemCommand.md#moba-battle-messages) 中 `byte[] payload` 内部的基础编码。
+客户端与服务端在 `Moba.Shared.Battle` 中[编译同一份源码](../Infrastructure.md#moba-战斗逻辑库)，命名空间为 `Moba.Battle.Serialization`。
+修改任一编码规则时，请同步更新本文的字节示例、取值范围和错误行为。
+
+## 从哪一层接入
+
+| 层次 | 负责内容 |
+| --- | --- |
+| [实时业务消息入口](../MobaDemo.md#实时业务消息入口) | RPC 路由、会话、房间、`BattleId`、主控身份和单包大小 |
+| 具体战斗消息 | 选择字段、顺序、单位、上限和可选位，检查业务约束，成功后交给输入队列或状态缓存 |
+| [BattleWriter](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Serialization/BattleWriter.cs) | 顺序写入已有缓冲区，返回有效前缀 |
+| [BattleReader](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Serialization/BattleReader.cs) | 从只读切片顺序读取，拒绝截断、越界和非法表示 |
+| [BattleQuantization](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Serialization/BattleQuantization.cs) | 在逻辑定点数与协议整数之间转换 |
+
+外层 RPC 已经编码 `BattleId` 和数组长度，载荷中无需重复。基础编码没有隐含的包头、版本、字段名、类型标签、对齐填充或校验和。
+双方必须按相同顺序调用配对的读写方法。下文示例只用于解释编码，不定义移动指令、快照或增量状态的正式字段。
+
+## 缓冲区和所有权
+
+`BattleWriter` 和 `BattleReader` 都是可变的 `ref struct`，在一次同步调用中使用。拆分子结构时传 `ref BattleWriter` 或 `ref BattleReader`。
+按值传参会复制游标，底层内存仍然共享，调用者继续写入时可能覆盖刚写完的字段。
+
+| API | 行为 |
+| --- | --- |
+| `new BattleWriter(Span<byte> buffer)` | 从偏移 0 开始，容量等于传入切片长度，不扩容 |
+| `WrittenCount`、`Remaining` | 已写字节数与剩余可写字节数 |
+| `WrittenSpan` | 已写前缀的只读视图，后续复用缓冲区会改写它指向的数据 |
+| `new BattleReader(ReadOnlySpan<byte> payload)` | 只传入有效字节，不能包含缓冲区未使用的尾部 |
+| `Remaining`、`End` | 剩余未读字节数与是否已经读完 |
+| `RequireEnd()` | 完整消息读完后检查尾部。嵌套字段后还有其他字段时，由最外层调用一次 |
+
+[BattleMessageLimits](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleMessageLimits.cs) 限制输入为 1～1,024 字节、状态为 1～16,384 字节。
+编码器只知道调用方传入的缓冲区大小。建议按消息最大长度提供切片，避免写完后才发现超出发送上限。较大的状态缓冲区由调用方复用，避免在循环里反复 `stackalloc`。
+
+基础读写直接使用传入内存，无需 `Dispose`。客户端和服务端的发送 API 目前需要精确长度的 `byte[]`，可以在交付时调用 `WrittenSpan.ToArray()`。
+此处会分配并复制一次，RPC 封包和解包也会涉及分配。接收事件的 `ReadOnlyMemory<byte>` 可以通过 `.Span` 直接读取。
+
+## 字节格式
+
+下文用两位十六进制表示一个字节，空格仅用于分隔。固定宽度整数采用大端序，最高有效字节在前。有符号整数使用二进制补码。
+
+| 写入 / 读取 | C# 类型 | 字节数 | 示例 |
+| --- | --- | ---: | --- |
+| `WriteByte` / `ReadByte` | `byte` | 1 | 255 → `FF` |
+| `WriteBool` / `ReadBool` | `bool` | 1 | `false` → `00`，`true` → `01`，拒绝其他值 |
+| `WriteInt16` / `ReadInt16` | `short` | 2 | −2 → `FF FE` |
+| `WriteUInt16` / `ReadUInt16` | `ushort` | 2 | 500 → `01 F4` |
+| `WriteInt32` / `ReadInt32` | `int` | 4 | −128 → `FF FF FF 80` |
+| `WriteUInt32` / `ReadUInt32` | `uint` | 4 | 65,536 → `00 01 00 00` |
+| `WriteInt64` / `ReadInt64` | `long` | 8 | −1 → `FF FF FF FF FF FF FF FF` |
+| `WriteUInt64` / `ReadUInt64` | `ulong` | 8 | 1 → `00 00 00 00 00 00 00 01` |
+| `WriteBytes` / `ReadBytes(count)` | `ReadOnlySpan<byte>` | count | 直接复制或读取指定字节，无长度前缀 |
+
+### VarUInt 和 ZigZag
+
+`WriteVarUInt32` / `ReadVarUInt32` 与 `WriteVarUInt64` / `ReadVarUInt64` 采用无符号 LEB128。
+每个字节的低 7 位保存一组数据，从最低有效组开始输出。最高位 1 表示后面还有一组，0 表示结束。必须使用最短表示。
+
+| 无符号值 | 字节 | 说明 |
+| ---: | --- | --- |
+| 0 | `00` | 零占一字节 |
+| 127 | `7F` | 单字节上限 |
+| 128 | `80 01` | 低 7 位为零，第二组为一 |
+| 300 | `AC 02` | 44 + 2 × 128 |
+| 16,384 | `80 80 01` | 前两组均为零 |
+| `uint.MaxValue` | `FF FF FF FF 0F` | 第 5 字节最多保留 4 位 |
+| `ulong.MaxValue` | `FF FF FF FF FF FF FF FF FF 01` | 第 10 字节只剩 1 位 |
+
+`WriteVarInt32` / `ReadVarInt32` 和 `WriteVarInt64` / `ReadVarInt64` 先做 ZigZag 映射，再按对应宽度的 VarUInt 编码。
+非负数 n 映射到 2n，负数 n 映射到 −2n−1。实现以位运算覆盖最小负数，不对它取绝对值。
+
+| 有符号值 | ZigZag 结果 | 字节 |
+| ---: | ---: | --- |
+| −1 | 1 | `01` |
+| 1 | 2 | `02` |
+| −64 | 127 | `7F` |
+| 64 | 128 | `80 01` |
+| `int.MinValue` | 4,294,967,295 | `FF FF FF FF 0F` |
+
+VarUInt32 和 VarUInt64 最多分别占 5 和 10 字节。小编号、数量或较小的有符号差值适合紧凑编码。
+取值经常占用高位或需要固定偏移的字段，优先考虑固定宽度。
+
+## 定点数和二维向量
+
+每个字段独立约定正整数 `unitsPerWorldUnit`，表示每个世界单位内的刻度数 U。**U 不写入载荷**。
+例如 U = 100 表示最小间隔 0.01 世界单位。编码使用[定点数学库](../Foundation/SharedMathematics.md#fixed-point-encapsulation)的公开接口。
+
+1. `BattleQuantization.Quantize(value, U)` 将 `value × U` 舍入到最近的整数，中点远离零，返回 `int`。
+   U = 100 时，1.235 编为 124，−1.235 编为 −124。先舍入再检查目标位宽，越界时失败。
+2. `BattleQuantization.Dequantize(value, U)` 调用 `FixedPoint.FromRatio(value, U)` 还原世界单位。
+   若刻度无法用当前定点精度精确表示，比例构造会向零截断。例如 U = 3 时，整数 1 还原为 0.3333。
+3. `FixedVector2` 的两个分量共用同一个 U，先写 X 再写 Y，无额外头部。
+
+| 方法对 | 长度 | 示例 U | 可还原范围（每分量） |
+| --- | ---: | ---: | --- |
+| `WriteFixedInt16` / `ReadFixedInt16` | 2 B | 100 | −327.68 ～ 327.67 |
+| `WriteFixedInt32` / `ReadFixedInt32` | 4 B | 10,000 | −214748.3648 ～ 214748.3647 |
+| `WriteVector2Int16` / `ReadVector2Int16` | 4 B | 100 | 同 Int16 |
+| `WriteVector2Int32` / `ReadVector2Int32` | 8 B | 10,000 | 同 Int32 |
+
+当刻度可精确还原时，单分量量化误差最多为半个刻度。U = 100 时为 0.005。
+选择 U 时同时核对地图边界、最大速度、允许偏差和定点数精度。过细的刻度可能导致多个网络整数还原为同一个逻辑值。
+客户端若要用目标点进行预测，可先把目标点按协议量化并还原，让双方使用相同输入。用于本人校正和重放的权威值应单独评估精度，特别是积分余数。
+
+## 数组和变化掩码
+
+### 数组
+
+`WriteCount(count, maxCount)` 将 0 到 `maxCount` 之间的元素数量编码成 VarUInt32。上限由具体字段约定，不随包发送。
+`ReadCount(maxCount, minElementBytes = 1)` 先检查数量上限，再要求数量不超过 `Remaining / minElementBytes`。
+使用除法可以避免不可信数量与元素大小相乘溢出。
+
+- 数量前缀表示元素个数。原始字节块使用 `WriteCount` 再调用 `WriteBytes`，读取时用 `ReadBytes(reader.ReadCount(maxBytes))`。
+- 固定宽度的元素传入实际长度，例如 Int16 二维坐标传 4。变长元素传入最短合法长度，各字段仍会逐一检查边界。
+- 在分配数组或开始循环之前读取数量。写到已有数组时还须保证容量足够。数量为 0 编为 `00`，不携带任何元素。
+- `ReadBytes` 返回原内存的只读切片。需要跨帧保存时，在原内存复用前转成业务数据或复制到自己持有的缓冲区。
+
+例如两个坐标采用 U = 100，依次为 (1, −1) 和 (0, 2.5)，共 9 字节。
+
+```text
+02   00 64 FF 9C   00 00 00 FA
+数量  第一个坐标     第二个坐标
+```
+
+### 变化掩码
+
+直接使用 `uint` 或 `ulong`，由字段协议确定按固定宽度或 VarUInt 编码。约定每一位对应哪个字段、出现顺序、已知位集合和缺省语义。
+例如 bit 0 为坐标，bit 1 为朝向，bit 2 为血量。掩码为 `05` 时只发送坐标和血量，顺序按位号递增。
+
+| 内容 | 字节 |
+| --- | --- |
+| 掩码 VarUInt32 | `05` |
+| 坐标 (1, −1)，U = 100 | `00 64 FF 9C` |
+| 血量 UInt16，500 | `01 F4` |
+
+当前没有通用字段长度供未知位跳过。消息层应在解析条件字段前拒绝未知位，例如 `(mask & ~knownMask) != 0`。
+变化检测、增量基准以及缺失字段是否沿用旧值，由状态协议负责。基础库不持有上一帧。
+
+## 完整载荷示例
+
+假设一条消息依次传递序号 300、类型 1、二维目标点 (123.45, −67.89)。下面的辅助方法可以放在具体消息类型中。
+示例需要 `System`、`System.IO`、`FixedNumerics` 和 `Moba.Battle.Serialization`。序号最多占 5 字节，示例总长为 6～10 字节。
+
+```csharp
+private const int PositionUnits = 100;
+private const byte ExampleKind = 1;
+
+static byte[] Encode(uint sequence, FixedVector2 target)
+{
+    Span<byte> buffer = stackalloc byte[10];
+    var writer = new BattleWriter(buffer);
+    writer.WriteVarUInt32(sequence);
+    writer.WriteByte(ExampleKind);
+    writer.WriteVector2Int16(target, PositionUnits);
+    return writer.WrittenSpan.ToArray();
+}
+
+static bool TryDecode(ReadOnlySpan<byte> payload, out uint sequence, out FixedVector2 target)
+{
+    sequence = default;
+    target = default;
+    try
+    {
+        var reader = new BattleReader(payload);
+        uint parsedSequence = reader.ReadVarUInt32();
+        if (reader.ReadByte() != ExampleKind)
+        {
+            return false;
+        }
+        var parsedTarget = reader.ReadVector2Int16(PositionUnits);
+        reader.RequireEnd();
+
+        sequence = parsedSequence;
+        target = parsedTarget;
+        return true;
+    }
+    catch (InvalidDataException)
+    {
+        return false;
+    }
+}
+```
+
+示例的有效载荷为 `AC 02 01 30 39 E5 7B`，共 7 字节。
+
+| 字节偏移 | 字节 | 解释 |
+| --- | --- | --- |
+| 0～1 | `AC 02` | VarUInt32 序号 300 |
+| 2 | `01` | 类型 1 |
+| 3～4 | `30 39` | Int16 值 12345，除以 100 得到 123.45 |
+| 5～6 | `E5 7B` | Int16 值 −6789，除以 100 得到 −67.89 |
+
+调用端可以将 `Encode` 的结果传给 `ClientBattle.SendInput`。服务端在 `ServerBattle.InputReceived` 中取 `payload.Span` 交给 `TryDecode`。
+仅在返回 `true` 且业务校验通过后才使用输出，执行者取事件中的服务端身份。后续按逻辑帧消费输入，网络回调中不推进战斗。
+状态下行同样由 `ServerBattle.SendState` 与 `ClientBattle.StateReceived` 交付。
+
+## 失败处理
+
+一次失败可能发生在部分字段已经读写之后。**立即放弃本次消息，不继续使用当前游标，不发送部分字节，不把部分结果提交到模拟或历史缓存。**
+失败不会自动回退游标或擦除底层缓冲区。
+
+| 异常 | 原因 | 处理位置 |
+| --- | --- | --- |
+| `InvalidDataException` | 输入截断、读取长度为负、布尔值非法、VarUInt 格式错误、数量超限、存在尾部数据 | 完整消息解码入口拒绝本包 |
+| `InvalidOperationException` | 编码缓冲区剩余容量不足 | 发送方终止编码，核对消息预算 |
+| `OverflowException` | 量化计算或整数转换超出表示范围 | 发送方核对原始值、刻度和字段位宽 |
+| `ArgumentOutOfRangeException` | 刻度非正、写入数量越界、读取上限为负或最小元素长度非正 | 修正调用参数或协议约定 |
+
+例如下列字节在对应的读取方式下无效。
+
+| 输入 | 读取方式 | 原因 |
+| --- | --- | --- |
+| `02` | `ReadBool()` | 只允许 0、1 |
+| `80` | `ReadVarUInt32()` | 声明有下一组，但已读到末尾 |
+| `81 00` | `ReadVarUInt32()` | 1 必须写成 `01` |
+| `FF FF FF FF 10` | `ReadVarUInt32()` | 第 5 字节超出 4 个有效位 |
+| `02 00 64 FF 9C` | `ReadCount(8, 4)` | 声明两个点，剩余字节仅够一个 |
+| `AC 02 01 30 39 E5 7B 00` | 上述 `TryDecode` | `RequireEnd()` 发现多余字节 |
+
+## 后续消息的维护约定
+
+- 在具体消息文档中记录字段顺序、整数宽度、量化刻度、数组上限、掩码位及允许的总长度。至少给出一个完整字节示例。
+- 固定宽度和紧凑整数不能互换。改变顺序、刻度、掩码含义，或直接在尾部增加字段，都会影响现有读端。需要兼容时由消息层显式区分版本。
+- 保持编解码器无对局状态。输入序号确认、增量合并和历史缓存见[开发计划](../MobaDevelopmentPlan.md#m2-实时联机与状态同步框架)。

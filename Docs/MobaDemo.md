@@ -101,7 +101,9 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 - **交付**　发送接口返回 `true` 只表示本地提交成功。接收方丢弃无效消息，包括同房上一局的迟到消息。
   驱动同步触发事件，按 `ReadOnlyMemory<byte>` 交付载荷。没有订阅者时不缓存，`UnInit` 清除订阅。
 
-收包回调不推进 `BattleInstance` 或更新表现。载荷编解码、输入排序与确认、状态帧和历史缓存分别留到 M2-05～08。
+收包回调不推进 `BattleInstance` 或更新表现。双端共享[二进制编解码器](Protocol/MobaBattleSerialization.md)。
+发送时只提交 `BattleWriter.WrittenSpan` 的有效字节，接收时用 `BattleReader` 读取 `payload.Span`，整包校验成功后再交付业务数据。
+具体输入排序与确认、状态帧和历史缓存分别留到 M2-06～08。
 开局通知和初始绑定流程留到 M3-03，收到状态不会自动开局。
 
 ## 房间与战斗生命周期

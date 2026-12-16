@@ -33,7 +33,7 @@
 
 ### MOBA 战斗逻辑库
 
-[共享源码](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle) 包含定点数、二维几何、确定性随机数、固定帧时钟和战斗实例。
+[共享源码](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle) 包含定点数、二维几何、确定性随机数、固定帧时钟、[战斗载荷编解码](Protocol/MobaBattleSerialization.md)和战斗实例。
 统一使用 C# 9 和 .NET Standard 2.1 可用的标准类库。两端各自编译出一个 `Moba.Shared.Battle.dll`。
 
 - Unity 通过同目录的 `Moba.Shared.Battle.asmdef` 编译，禁用引擎引用。`Moba.Client` 显式引用该程序集，无需复制插件。

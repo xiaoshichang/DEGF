@@ -141,7 +141,8 @@ The Gate identifies the sender and Game validates the Gate and session. Game res
 State delivery targets one current room member and can precede the local player binding. Both receivers discard messages for other battles.
 
 Lengths count only the array contents. The sender checks before serialization. The receiver checks after the RPC reader has decoded the array,
-so these limits do not bound transport allocation. See [MOBA battle delivery](../MobaDemo.md#实时业务消息入口) for the driver callbacks.
+so these limits do not bound transport allocation. See [MOBA battle delivery](../MobaDemo.md#实时业务消息入口) for the driver callbacks
+and [battle payload encoding](MobaBattleSerialization.md) for primitive formats and validation inside the byte array.
 
 ## Avatar movement
 

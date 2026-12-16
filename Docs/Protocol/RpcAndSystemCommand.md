@@ -134,12 +134,13 @@ MOBA uses the existing [Avatar proxy routes](#rpc-targets) and RPC argument enco
 
 | Direction | RPC on the receiving Avatar | Payload length in bytes |
 | --- | --- | --- |
-| Client to Game | `ServerMOBAAvatar.SubmitBattleInput(Guid battleId, byte[] payload)` | 1–1,024 |
+| Client to Game | `ServerMOBAAvatar.SubmitBattleInput(Guid battleId, byte[] payload)` | 2–1,024 including the command header |
 | Game to client | `ClientMOBAPlayerAvatar.ReceiveBattleState(Guid battleId, byte[] payload)` | 1–16,384 |
 
 The Gate identifies the sender and Game validates the Gate and session. Game resolves the controlled unit from the current room and battle.
 State delivery targets one current room member and can precede the local player binding. Both receivers discard messages for other battles.
 
+Each input contains one [sequenced command](MobaBattleInput.md). Acknowledgements track completed processing on Game and do not trigger a separate RPC.
 Lengths count only the array contents. The sender checks before serialization. The receiver checks after the RPC reader has decoded the array,
 so these limits do not bound transport allocation. See [MOBA battle delivery](../MobaDemo.md#实时业务消息入口) for the driver callbacks
 and [battle payload encoding](MobaBattleSerialization.md) for primitive formats and validation inside the byte array.

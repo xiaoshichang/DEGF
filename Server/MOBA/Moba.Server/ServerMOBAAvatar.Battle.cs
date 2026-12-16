@@ -1,5 +1,4 @@
 using DE.Share.Rpc;
-using Moba.Battle;
 
 namespace Moba;
 
@@ -9,14 +8,14 @@ public partial class ServerMOBAAvatar
     [ServerRpc]
     public void SubmitBattleInput(Guid battleId, byte[] payload)
     {
-        if (!BattleMessageLimits.IsValidInput(payload) || !SessionCmpt.IsClientReady
+        if (!SessionCmpt.IsClientReady
             || SpaceCmpt.CurrentSpace is not ServerMOBASpace { CurrentBattle: { } battle }
-            || !battle.TryGetControlledEntityId(battleId, this, out var entityId))
+            || !battle.Players.TryGetControlledEntityId(battleId, this, out _))
         {
             return;
         }
 
-        battle.ReceiveInput(Guid, SessionCmpt.ClientSessionId, entityId, payload);
+        battle.ReceiveInput(this, payload);
     }
 
     internal bool SendBattleState(Guid battleId, byte[] payload)

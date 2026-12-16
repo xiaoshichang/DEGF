@@ -9,7 +9,7 @@
 | 层次 | 负责内容 |
 | --- | --- |
 | [实时业务消息入口](../MobaDemo.md#实时业务消息入口) | RPC 路由、会话、房间、`BattleId`、主控身份和单包大小 |
-| 具体战斗消息 | 选择字段、顺序、单位、上限和可选位，检查业务约束，成功后交给输入队列或状态缓存 |
+| 具体战斗消息 | 选择字段、顺序、单位、上限和可选位，输入入队前检查公共头，执行前检查业务参数 |
 | [BattleWriter](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Serialization/BattleWriter.cs) | 顺序写入已有缓冲区，返回有效前缀 |
 | [BattleReader](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Serialization/BattleReader.cs) | 从只读切片顺序读取，拒绝截断、越界和非法表示 |
 | [BattleQuantization](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Serialization/BattleQuantization.cs) | 在逻辑定点数与协议整数之间转换 |
@@ -31,7 +31,7 @@
 | `Remaining`、`End` | 剩余未读字节数与是否已经读完 |
 | `RequireEnd()` | 完整消息读完后检查尾部。嵌套字段后还有其他字段时，由最外层调用一次 |
 
-[BattleMessageLimits](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleMessageLimits.cs) 限制输入为 1～1,024 字节、状态为 1～16,384 字节。
+[BattleMessageLimits](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleMessageLimits.cs) 限制输入数组为 2～1,024 字节（含指令头）、状态为 1～16,384 字节。
 编码器只知道调用方传入的缓冲区大小。建议按消息最大长度提供切片，避免写完后才发现超出发送上限。较大的状态缓冲区由调用方复用，避免在循环里反复 `stackalloc`。
 
 基础读写直接使用传入内存，无需 `Dispose`。客户端和服务端的发送 API 目前需要精确长度的 `byte[]`，可以在交付时调用 `WrittenSpan.ToArray()`。
@@ -140,50 +140,44 @@ VarUInt32 和 VarUInt64 最多分别占 5 和 10 字节。小编号、数量或�
 
 ## 完整载荷示例
 
-假设一条消息依次传递序号 300、类型 1、二维目标点 (123.45, −67.89)。下面的辅助方法可以放在具体消息类型中。
-示例需要 `System`、`System.IO`、`FixedNumerics` 和 `Moba.Battle.Serialization`。序号最多占 5 字节，示例总长为 6～10 字节。
+以[输入指令](MobaBattleInput.md)为例，假设类型 1 表示一个二维目标点。序号和类型由 `BattleInputCodec` 编解码，业务层只处理坐标。
+下面的两个方法分别用于客户端和服务端，需引用 `System` 和 `Moba.Battle.Serialization`。类型 1 和坐标精度仅为示例。序号最多占 5 字节，示例总长为 6～10 字节。
 
 ```csharp
-private const int PositionUnits = 100;
-private const byte ExampleKind = 1;
-
-static byte[] Encode(uint sequence, FixedVector2 target)
+// 客户端。由 ClientBattleInput 分配序号并写入公共头。
+static bool SendTarget(Moba.Client.ClientBattle battle, FixedNumerics.FixedVector2 target, out uint sequence)
 {
-    Span<byte> buffer = stackalloc byte[10];
+    Span<byte> buffer = stackalloc byte[4];
     var writer = new BattleWriter(buffer);
-    writer.WriteVarUInt32(sequence);
-    writer.WriteByte(ExampleKind);
-    writer.WriteVector2Int16(target, PositionUnits);
-    return writer.WrittenSpan.ToArray();
+    writer.WriteVector2Int16(target, 100);
+    return battle.Input.SendCommand(1, writer.WrittenSpan, out sequence);
 }
 
-static bool TryDecode(ReadOnlySpan<byte> payload, out uint sequence, out FixedVector2 target)
+// 服务端。由 CommandHandler 在逻辑帧内调用，先验证完整参数再修改玩法状态。
+static bool TryReadTarget(Moba.Battle.BattleInput input, out FixedNumerics.FixedVector2 target)
 {
-    sequence = default;
     target = default;
+    if (input.CommandType != 1)
+    {
+        return false;
+    }
+
     try
     {
-        var reader = new BattleReader(payload);
-        uint parsedSequence = reader.ReadVarUInt32();
-        if (reader.ReadByte() != ExampleKind)
-        {
-            return false;
-        }
-        var parsedTarget = reader.ReadVector2Int16(PositionUnits);
+        var reader = new BattleReader(input.Payload.Span);
+        var parsed = reader.ReadVector2Int16(100);
         reader.RequireEnd();
-
-        sequence = parsedSequence;
-        target = parsedTarget;
+        target = parsed;
         return true;
     }
-    catch (InvalidDataException)
+    catch (System.IO.InvalidDataException)
     {
         return false;
     }
 }
 ```
 
-示例的有效载荷为 `AC 02 01 30 39 E5 7B`，共 7 字节。
+当序号为 300，目标点为 (123.45, −67.89) 时，示例的有效载荷为 `AC 02 01 30 39 E5 7B`，共 7 字节。
 
 | 字节偏移 | 字节 | 解释 |
 | --- | --- | --- |
@@ -192,9 +186,8 @@ static bool TryDecode(ReadOnlySpan<byte> payload, out uint sequence, out FixedVe
 | 3～4 | `30 39` | Int16 值 12345，除以 100 得到 123.45 |
 | 5～6 | `E5 7B` | Int16 值 −6789，除以 100 得到 −67.89 |
 
-调用端可以将 `Encode` 的结果传给 `ClientBattle.SendInput`。服务端在 `ServerBattle.InputReceived` 中取 `payload.Span` 交给 `TryDecode`。
-仅在返回 `true` 且业务校验通过后才使用输出，执行者取事件中的服务端身份。后续按逻辑帧消费输入，网络回调中不推进战斗。
-状态下行同样由 `ServerBattle.SendState` 与 `ClientBattle.StateReceived` 交付。
+执行者由 `ServerBattle.Input.CommandHandler` 的第二个参数提供。解析失败时直接拒绝该条指令，不能使用输出。
+状态下行由 `ServerBattle.SendState` 与 `ClientBattle.StateReceived` 交付。
 
 ## 失败处理
 
@@ -217,7 +210,7 @@ static bool TryDecode(ReadOnlySpan<byte> payload, out uint sequence, out FixedVe
 | `81 00` | `ReadVarUInt32()` | 1 必须写成 `01` |
 | `FF FF FF FF 10` | `ReadVarUInt32()` | 第 5 字节超出 4 个有效位 |
 | `02 00 64 FF 9C` | `ReadCount(8, 4)` | 声明两个点，剩余字节仅够一个 |
-| `AC 02 01 30 39 E5 7B 00` | 上述 `TryDecode` | `RequireEnd()` 发现多余字节 |
+| `AC 02 01 30 39 E5 7B 00` | 上述 `TryReadTarget` | `RequireEnd()` 发现多余字节 |
 
 ## 后续消息的维护约定
 

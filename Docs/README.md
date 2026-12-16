@@ -19,4 +19,4 @@
 | Foundation | [异常处理](Foundation/ErrorHandling.md) · [共享数学库](Foundation/SharedMathematics.md) · [对局碰撞世界](Foundation/CollisionWorld.md) |
 | Foundation | [确定性随机数](Foundation/DeterministicRandom.md) · [固定逻辑帧时钟](Foundation/FixedTick.md) · [网络时间同步](Foundation/NetworkTime.md) |
 | Protocol | [RPC 与系统命令](Protocol/RpcAndSystemCommand.md) · [MOBA 战斗载荷编解码](Protocol/MobaBattleSerialization.md) |
-| Protocol | [RPC 初版方案（历史参考）](Protocol/RpcDesign.md) |
+| Protocol | [MOBA 有序输入与确认](Protocol/MobaBattleInput.md) · [RPC 初版方案（历史参考）](Protocol/RpcDesign.md) |

@@ -13,6 +13,7 @@ internal sealed class FixedTickScheduler
     private readonly Action<FixedTickContext> _onFixedTick;
     private readonly Action _onTimer;
     private readonly Action _onFailure;
+    private long _startTimestamp;
     private long _lastTimestamp;
     private ulong _timerId;
 
@@ -36,9 +37,18 @@ internal sealed class FixedTickScheduler
             return;
         }
 
-        _lastTimestamp = Stopwatch.GetTimestamp();
+        _startTimestamp = Stopwatch.GetTimestamp();
+        _lastTimestamp = _startTimestamp;
         ScheduleNext();
         IsRunning = true;
+    }
+
+    /// <summary>按实际收包时刻计算下一帧。积压的历史帧不能提前消费刚收到的指令。</summary>
+    public ulong GetNextInputTick()
+    {
+        long elapsed = Stopwatch.GetTimestamp() - _startTimestamp;
+        ulong elapsedTicks = (ulong)((Int128)elapsed * _clock.TickRate / _clock.Frequency);
+        return checked(Math.Max(CurrentTick, elapsedTicks) + 1);
     }
 
     public void Stop()

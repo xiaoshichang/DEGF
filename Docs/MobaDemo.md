@@ -40,7 +40,9 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 MobaGameInstance                         ServerMOBASpace
 └─ CurrentBattle · ClientBattle           └─ CurrentBattle · ServerBattle
    ├─ BattleId                               ├─ BattleId
-   ├─ BattlePlayerBindings                   ├─ BattlePlayerBindings
+   ├─ Players · ClientBattlePlayers          ├─ Players · ServerBattlePlayers
+   ├─ Input · ClientBattleInput              ├─ Input · ServerBattleInput
+   │                                         │  └─ 每位绑定玩家一个 PlayerInputQueue
    │                                         ├─ BattleEntityIdAllocator
    ├─ FixedTickClock                         ├─ FixedTickScheduler
    ├─ Battle · BattleInstance                │  └─ FixedTickClock
@@ -52,6 +54,9 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 [服务端共享工程](../Server/MOBA/Moba.Shared.Battle/Moba.Shared.Battle.csproj) 递归编译同一目录的源码。
 `Moba.Client` 和 `Moba.Server` 各自引用本端的编译产物。共享逻辑仅依赖标准类库，不读取系统时间，不引用 Unity、DEGF 实体、网络或表现层。
 
+两端驱动直接持有按职责命名的模块，显式安排初始化、逻辑帧和清理顺序。
+`BattleSystem` 留给 `BattleInstance` 内部的共享玩法系统，`Component` 留给局内实体组件。共享模拟不持有驱动模块。
+
 驱动层提供 `FixedTickContext`，每次调用 `Battle.FixedTick(context)` 推进一个逻辑步。
 `BattleInstance.CurrentTick` 初始为 0，只接受 30 Hz 且帧号为上一帧加一的上下文。跳帧、重复帧或帧率不符会抛出异常。
 两端独立累计时间，不能直接把客户端本地帧号当作服务器权威帧号。
@@ -61,7 +66,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 ## 对局身份与玩家控制关系
 
-`ServerBattle` 和 `ClientBattle` 各自维护本局的 [BattlePlayerBindings](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattlePlayerBindings.cs)。
+双端的 `Players` 分别管理本局的 [BattlePlayerBindings](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattlePlayerBindings.cs)。
 映射只保存 ID。`BattleInstance` 不持有 Avatar、会话或房间成员表。
 
 | 标识 | 约定 |
@@ -74,14 +79,14 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 服务端调用 `ServerBattle.AllocateEntityId()` 为所有单位分配编号。每局从 1 递增，解绑后不复用，溢出时抛出异常。
 [BattleEntity](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleEntity.cs) 只接收有效编号。分配编号和建立映射都不会生成英雄、视图或碰撞体。
 
-1. 服务端调用 `BindPlayer(avatar, entityId)` 绑定本局房间成员与已分配的主控单位。每位玩家至多控制一个主单位，每个主单位只绑定一人。
+1. 服务端调用 `Players.BindPlayer(avatar, entityId)` 绑定本局房间成员与已分配的主控单位。每位玩家至多控制一个主单位，每个主单位只绑定一人。
    无效 ID、重复绑定和双方任一方冲突都会抛出异常，保留已有关系。小兵和建筑不需要绑定玩家。
-2. 客户端在确认数据属于当前对局后，以服务端给定的 ID 调用 `BindPlayer(avatarId, entityId)`。`TryGetLocalEntityId` 查询本人主控单位。
-   两端都可以通过 `TryGetAvatarId` 反查玩家，`UnbindPlayer` 按玩家 ID 解除双向关系。
-3. 服务端处理输入时调用 `TryGetControlledEntityId(battleId, avatar, out entityId)`。`avatar` 来自已认证的 RPC 所属对象。
+2. 客户端在确认数据属于当前对局后，以服务端给定的 ID 调用 `Players.BindPlayer(avatarId, entityId)`。`Players.TryGetLocalEntityId` 查询本人主控单位。
+   两端都可以通过 `Players.TryGetAvatarId` 反查玩家，`Players.UnbindPlayer` 按玩家 ID 解除双向关系。
+3. 服务端处理输入时调用 `Players.TryGetControlledEntityId(battleId, avatar, out entityId)`。`avatar` 来自已认证的 RPC 所属对象。
    对局标识不符、玩家已离房或尚未绑定时返回 `false`。
 
-断线本身不解绑。玩家离房后失去原房间的输入权限，是否保留单位由业务决定。结束对局时两端清空映射和对局标识。
+断线保留绑定，旧会话输入失效。离房时服务端解绑并清空该玩家的队列，单位去留由业务决定。结束对局时两端清空映射和对局标识。
 同房下一局可重新使用编号 1，上一局的 `BattleId` 无法通过新局的主控查询。
 
 ## 实时业务消息入口
@@ -89,21 +94,20 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 双方启动同一 `BattleId` 的对局后，使用[两条 Avatar RPC](Protocol/RpcAndSystemCommand.md#moba-battle-messages) 传递二进制载荷。
 [BattleMessageLimits](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleMessageLimits.cs) 规定单次业务载荷的字节数，不计对局标识、数组长度和协议头。
 
-| 方向 | 发送接口 | 接收事件 | 载荷大小 |
+| 方向 | 发送接口 | 处理入口 | 载荷大小 |
 | --- | --- | --- | --- |
-| 输入上行 | `ClientBattle.SendInput(payload)` | `ServerBattle.InputReceived(avatarId, sessionId, entityId, payload)` | 1～1,024 字节 |
+| 输入上行 | `ClientBattle.Input.SendCommand(type, payload, out seq)` | `ServerBattle.Input.CommandHandler` | 含指令头共 2～1,024 字节 |
 | 状态下行 | `ServerBattle.SendState(recipient, payload)` | `ClientBattle.StateReceived(payload)` | 1～16,384 字节 |
 
-- **输入**　客户端要求本人已完成入房、当前对局已绑定主控单位。上行只传 `BattleId` 和载荷。
+- **输入**　客户端要求本人已完成入房、当前对局已绑定主控单位。上行只传 `BattleId` 和[编码后的指令](Protocol/MobaBattleInput.md)。
   Gate 确定发送者，Game 核对路由和会话。`ServerMOBAAvatar.SubmitBattleInput` 根据当前房间、对局和主控关系确定执行者，使用服务端记录的会话 ID。
 - **状态**　服务端按房间成员单独发送。`ClientMOBAPlayerAvatar.ReceiveBattleState` 仅向当前已入房的本人交付本局状态。
   收发状态无需绑定主控单位，便于后续通过完整状态恢复绑定。
 - **交付**　发送接口返回 `true` 只表示本地提交成功。接收方丢弃无效消息，包括同房上一局的迟到消息。
-  驱动同步触发事件，按 `ReadOnlyMemory<byte>` 交付载荷。没有订阅者时不缓存，`UnInit` 清除订阅。
+  输入在服务端解码入队，逻辑帧开始时调用处理函数。状态在客户端收包回调中同步触发事件，没有订阅者时不缓存。`UnInit` 清除回调。
 
 收包回调不推进 `BattleInstance` 或更新表现。双端共享[二进制编解码器](Protocol/MobaBattleSerialization.md)。
-发送时只提交 `BattleWriter.WrittenSpan` 的有效字节，接收时用 `BattleReader` 读取 `payload.Span`，整包校验成功后再交付业务数据。
-具体输入排序与确认、状态帧和历史缓存分别留到 M2-06～08。
+输入发送、消费与累计确认见[有序输入与确认](Protocol/MobaBattleInput.md)。确认号随权威状态下发和历史缓存分别留到 M2-07、M2-08。
 开局通知和初始绑定流程留到 M3-03，收到状态不会自动开局。
 
 ## 房间与战斗生命周期
@@ -121,7 +125,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 1. `StartBattle` 创建驱动并调用 `Init`。驱动先调用 `BattleInstance.Init()` 创建本局碰撞世界，然后客户端初始化表现绑定，服务端启动调度。
    只有初始化成功后才设置 `CurrentBattle`。服务端调度启动失败时调用 `UnInit` 清理已初始化的状态。
-2. 每步调用 `BattleInstance.FixedTick`，随后执行可选的帧末回调。回调可以结束当前战斗，此时停止补帧和表现更新。开局由房间流程发起。
+2. 服务端先消费到期输入。双端每步调用 `BattleInstance.FixedTick`，随后执行可选的帧末回调。回调可以结束当前战斗，此时停止补帧和表现更新。开局由房间流程发起。
 3. `EndBattle` 先清空 `CurrentBattle`，再调用驱动的 `UnInit`。客户端解除视图绑定，服务端停止调度。两端清除主控关系，最后各自调用 `BattleInstance.UnInit()`。
    清理后保留最终帧号用于日志，原碰撞体 ID 失效。初始化前和清理后均不能推进逻辑帧。
 

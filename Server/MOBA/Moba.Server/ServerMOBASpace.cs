@@ -13,6 +13,13 @@ public partial class ServerMOBASpace : ServerSpace
 
     protected override bool CanEnterAvatar(ServerAvatar avatar) => avatar is ServerMOBAAvatar;
 
+    /// <summary>离房时解除主控关系并清空待执行输入，断线但仍在房间时保留绑定。</summary>
+    protected override void OnAvatarLeft(ServerAvatar avatar)
+    {
+        CurrentBattle?.Players.UnbindPlayer(avatar.Guid);
+        base.OnAvatarLeft(avatar);
+    }
+
     /// <summary>房间就绪后显式开局，定时器创建成功后才发布本局实例。</summary>
     public ServerBattle StartBattle(Action<FixedTickContext>? onFixedTick = null)
     {

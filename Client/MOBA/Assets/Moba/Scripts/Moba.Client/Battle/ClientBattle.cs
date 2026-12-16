@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using Assets.Scripts.DE.Client.Framework;
 using FixedTick;
 using Moba.Battle;
 
@@ -11,17 +10,18 @@ namespace Moba.Client
     {
         private const int MaxTicksPerUpdate = 4;
         private readonly FixedTickClock _clock = new FixedTickClock(BattleInstance.TickRate, Stopwatch.Frequency);
-        private readonly BattlePlayerBindings _players = new BattlePlayerBindings();
-        private Guid _localAvatarId;
         private Action<FixedTickContext> _onFixedTick;
         private long _lastTimestamp;
 
         internal ClientBattle()
         {
+            Input = new ClientBattleInput(this);
         }
 
         public Guid BattleId { get; private set; }
         public BattleInstance Battle { get; } = new BattleInstance();
+        public ClientBattlePlayers Players { get; } = new ClientBattlePlayers();
+        public ClientBattleInput Input { get; }
         public BattlePresentation Presentation { get; } = new BattlePresentation();
         public int TickRate => _clock.TickRate;
         public ulong CurrentTick => Battle.CurrentTick;
@@ -32,37 +32,11 @@ namespace Moba.Client
         internal void Init(Guid battleId, Guid localAvatarId, Action<FixedTickContext> onFixedTick)
         {
             BattleId = battleId;
-            _localAvatarId = localAvatarId;
             Battle.Init();
+            Players.Init(localAvatarId);
             Presentation.Init();
             _onFixedTick = onFixedTick;
             _lastTimestamp = Stopwatch.GetTimestamp();
-        }
-
-        /// <summary>应用已确认属于本局的权威映射，客户端不分配实体编号。</summary>
-        public void BindPlayer(Guid avatarId, BattleEntityId entityId)
-        {
-            if (!Battle.IsInitialized)
-            {
-                throw new InvalidOperationException("Only an active battle can bind players.");
-            }
-            _players.Bind(avatarId, entityId);
-        }
-
-        public bool TryGetLocalEntityId(out BattleEntityId entityId) => _players.TryGetEntityId(_localAvatarId, out entityId);
-
-        public bool TryGetEntityId(Guid avatarId, out BattleEntityId entityId) => _players.TryGetEntityId(avatarId, out entityId);
-
-        public bool TryGetAvatarId(BattleEntityId entityId, out Guid avatarId) => _players.TryGetAvatarId(entityId, out avatarId);
-
-        public bool UnbindPlayer(Guid avatarId) => _players.Unbind(avatarId);
-
-        /// <summary>只有本局已绑定的本人可以提交输入，指令执行者由服务端确定。</summary>
-        public bool SendInput(byte[] payload)
-        {
-            return BattleMessageLimits.IsValidInput(payload) && TryGetLocalEntityId(out _)
-                && GameInstance.Instance is MobaGameInstance game && ReferenceEquals(game.CurrentBattle, this)
-                && game.RoomPlayer is { } player && player.SendBattleInput(BattleId, payload);
         }
 
         /// <summary>在收包阶段同步交付当前对局的状态载荷，订阅者应缓存后在逻辑帧阶段处理。</summary>
@@ -101,8 +75,8 @@ namespace Moba.Client
             StateReceived = null;
             _clock.Reset();
             Presentation.UnInit();
-            _players.Clear();
-            _localAvatarId = Guid.Empty;
+            Input.UnInit();
+            Players.UnInit();
             BattleId = Guid.Empty;
             Battle.UnInit();
         }

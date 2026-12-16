@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using Assets.Scripts.DE.Client.Framework;
 using FixedTick;
 using Moba.Battle;
 
@@ -56,6 +57,22 @@ namespace Moba.Client
 
         public bool UnbindPlayer(Guid avatarId) => _players.Unbind(avatarId);
 
+        /// <summary>只有本局已绑定的本人可以提交输入，指令执行者由服务端确定。</summary>
+        public bool SendInput(byte[] payload)
+        {
+            return BattleMessageLimits.IsValidInput(payload) && TryGetLocalEntityId(out _)
+                && GameInstance.Instance is MobaGameInstance game && ReferenceEquals(game.CurrentBattle, this)
+                && game.RoomPlayer is { } player && player.SendBattleInput(BattleId, payload);
+        }
+
+        /// <summary>在收包阶段同步交付当前对局的状态载荷，订阅者应缓存后在逻辑帧阶段处理。</summary>
+        public event Action<ReadOnlyMemory<byte>> StateReceived;
+
+        internal void ReceiveState(byte[] payload)
+        {
+            StateReceived?.Invoke(payload);
+        }
+
         /// <summary>先按固定步长推进模拟并采样，再对最近两步插值一次，零逻辑步时仍更新表现。</summary>
         internal void Update()
         {
@@ -81,6 +98,7 @@ namespace Moba.Client
         internal void UnInit()
         {
             _onFixedTick = null;
+            StateReceived = null;
             _clock.Reset();
             Presentation.UnInit();
             _players.Clear();

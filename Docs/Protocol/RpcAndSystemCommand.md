@@ -128,6 +128,21 @@ It waits for every GateClientReadyNtf and LoginReadyNtf before OpenLoginNtf, and
 Binding the HTTP listener alone does not open login; requests before the GM grant fail with LoginNotReady.
 Avatar creation, same-account session takeover, world initialization and migration continue through their existing Gate/Game paths.
 
+## MOBA battle messages
+
+MOBA uses the existing [Avatar proxy routes](#rpc-targets) and RPC argument encoding. Each call carries the battle ID followed by one opaque byte array.
+
+| Direction | RPC on the receiving Avatar | Payload length in bytes |
+| --- | --- | --- |
+| Client to Game | `ServerMOBAAvatar.SubmitBattleInput(Guid battleId, byte[] payload)` | 1–1,024 |
+| Game to client | `ClientMOBAPlayerAvatar.ReceiveBattleState(Guid battleId, byte[] payload)` | 1–16,384 |
+
+The Gate identifies the sender and Game validates the Gate and session. Game resolves the controlled unit from the current room and battle.
+State delivery targets one current room member and can precede the local player binding. Both receivers discard messages for other battles.
+
+Lengths count only the array contents. The sender checks before serialization. The receiver checks after the RPC reader has decoded the array,
+so these limits do not bound transport allocation. See [MOBA battle delivery](../MobaDemo.md#实时业务消息入口) for the driver callbacks.
+
 ## Avatar movement
 
 Only ServerAvatarWithMovement in ServerSpaceWithMovement uses this channel. Game discards reports for other Avatar or Space types.

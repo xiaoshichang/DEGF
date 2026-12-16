@@ -80,6 +80,21 @@ public sealed class ServerBattle
 
     public bool UnbindPlayer(Guid avatarId) => _players.Unbind(avatarId);
 
+    /// <summary>在 Game 线程同步交付已校验的输入。订阅者负责解码和入队，逻辑帧负责执行。</summary>
+    public event Action<Guid, ulong, BattleEntityId, ReadOnlyMemory<byte>>? InputReceived;
+
+    internal void ReceiveInput(Guid avatarId, ulong sessionId, BattleEntityId entityId, byte[] payload)
+    {
+        InputReceived?.Invoke(avatarId, sessionId, entityId, payload);
+    }
+
+    /// <summary>只向本局所在房间的指定成员投递状态，允许在建立主控关系前发送完整状态。</summary>
+    public bool SendState(ServerMOBAAvatar recipient, byte[] payload)
+    {
+        return BattleMessageLimits.IsValidState(payload) && IsMember(recipient) && !recipient.IsLoggingOut
+            && recipient.SendBattleState(BattleId, payload);
+    }
+
     private void OnFixedTick(FixedTickContext context)
     {
         Battle.FixedTick(context);
@@ -90,6 +105,7 @@ public sealed class ServerBattle
     internal void UnInit()
     {
         _onFixedTick = null;
+        InputReceived = null;
         try
         {
             _scheduler?.Stop();

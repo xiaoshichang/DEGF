@@ -12,7 +12,11 @@ namespace Moba.Client
         /// <summary>当前房间内正在运行的战斗。开局前和结束后为空。</summary>
         public ClientBattle CurrentBattle { get; private set; }
 
-        private bool IsRoomReady => PlayerAvatar?.IsSpaceEntryComplete == true && CurrentSpaceEntity?.IsInitialized == true;
+        /// <summary>入房快照恢复完成后，才允许当前玩家开局和收发战斗消息。</summary>
+        internal ClientMOBAPlayerAvatar RoomPlayer =>
+            PlayerAvatar is ClientMOBAPlayerAvatar { IsSpaceEntryComplete: true } player
+            && CurrentSpaceEntity is ClientMOBASpace { IsInitialized: true } room
+            && ReferenceEquals(player.SpaceCmpt.Space, room) ? player : null;
 
         /// <summary>建立局外环境并监听房间变化，进房不自动开局。</summary>
         public override void Init()
@@ -33,7 +37,8 @@ namespace Moba.Client
             {
                 throw new ArgumentException("A battle requires a non-empty ID.", nameof(battleId));
             }
-            if (!IsRoomReady)
+            var player = RoomPlayer;
+            if (player == null)
             {
                 throw new InvalidOperationException("A battle requires a fully joined room.");
             }
@@ -42,7 +47,7 @@ namespace Moba.Client
                 throw new InvalidOperationException("A battle is already running.");
             }
             var battle = new ClientBattle();
-            battle.Init(battleId, PlayerAvatar.Guid, onFixedTick);
+            battle.Init(battleId, player.Guid, onFixedTick);
             CurrentBattle = battle;
             return battle;
         }
@@ -65,7 +70,7 @@ namespace Moba.Client
                 return;
             }
             // 快照恢复中断时可能已切换空间引用，但尚未发出入房完成通知。
-            if (!IsRoomReady)
+            if (RoomPlayer == null)
             {
                 EndBattle();
                 return;

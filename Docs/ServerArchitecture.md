@@ -107,12 +107,16 @@ Gate 从预留记录取得账号。令牌只能用于对应会话的首次握手
 
 - MMO 集群的 `SpaceStub` 按 SpaceNo 规划常驻空间，通过创建策略选择 Game 并发起远程创建。空间注册后由创建命令处理流程报告 SpaceStub。
 - `SpaceEntityStubProxy` 表示 Space 在 Stub 上的代理，保存创建状态及统计。InitStub 一次发出全部创建请求，不使用待创建轮询。
-- `SpaceStub.Init.cs` 处理启动和创建确认，`SpaceStub.Stat.cs` 处理负载统计。空间每分钟上报 UTC 时间和当前人数，不维护版本戳。
-- `ServerSpaceAvatarManageComponent` 管理空间 Avatar 成员和进出，`ServerSpaceStatisticsComponent` 在组件初始化时启动每分钟人数上报，并在清理时注销定时器。
-  实体分别通过 `AvatarManageCmpt`、`StatisticsCmpt` 引用。
+- `SpaceStub.Init.cs` 处理启动和创建确认，`SpaceStub.Stat.cs` 处理负载统计。常驻地图每分钟上报 UTC 时间和当前人数，不维护版本戳。
+- `ServerSpaceAvatarManageComponent` 管理所有空间的成员和进出。通用空间从 `SpaceInitializer` 获取编号和容量，容量为 0 表示不限人数。
+  MMO 由 `SpaceStub` 从表中读取容量并随创建请求传递。`ServerSpaceWithMovement` 挂载 `StatisticsCmpt`，在初始化时启动人数上报，清理时注销定时器。
+- Game 使用 `CreateDynamicSpace` 在本地初始化并注册动态空间，空间编号为 0，由业务分配唯一 Guid。动态房间不参与常驻地图的创建确认和统计。
+  `ServerAvatarSpaceComponent.EnterSpace(mailBox)` 直接复用本地传送或跨 Game 迁移。目标 Game 校验成员、容量和业务准入条件。
+- `LeaveSpace()` 解除成员关系、清除空间标识，保留本人和会话。在线本人收到 `OnLeaveSpace(spaceId)` 后只释放匹配的旧空间和观察者。
+  `OnMembershipChanged` 在入场快照或离场回调完成后触发，业务可据此发布目录，或通过 `DestroyDynamicSpace` 回收本 Game 的空动态空间。
 - 空间实体在服务端命名为 `ServerSpace`，客户端对应 `ClientSpace`。`ClientEntityFactory` 映射双端类型名。
 - [ServerAvatar](../Server/Framework/DE.Server/Entities/Avatar/ServerAvatar.cs) 持有会话、迁移和空间关系。
-  [ServerSpace](../Server/Framework/DE.Server/Entities/Space/ServerSpace.cs) 负责成员、统计和空间可见性。框架按是否支持移动提供两层类型。
+  [ServerSpace](../Server/Framework/DE.Server/Entities/Space/ServerSpace.cs) 负责成员、容量和空间可见性。框架按是否支持移动提供两层类型。
 - [ServerMOBASpace](../Server/MOBA/Moba.Server/ServerMOBASpace.cs) 直接继承 `ServerSpace`，接收从 `ServerAvatar` 派生的
   [ServerMOBAAvatar](../Server/MOBA/Moba.Server/ServerMOBAAvatar.cs)，沿用通用空间的可见性规则。
 - [空间可见性](../Server/Framework/DE.Server/Entities/Space/ServerSpace.Visibility.cs) 区分两个方向。

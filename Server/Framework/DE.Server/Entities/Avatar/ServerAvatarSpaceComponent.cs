@@ -118,12 +118,31 @@ namespace DE.Server.Entities
         [ServerRpc]
         public void RequestTeleport(int spaceNo)
         {
-            if (spaceNo <= 0 || spaceNo == SpaceNo
+            if (ManagedRuntimeState.RequireCurrent().ClusterConfig.Architecture != ClusterArchitecture.MMO
+                || spaceNo <= 0 || spaceNo == SpaceNo
                 || !DataRuntime.GetTable<SpaceDataTable>().GetRows().Any(row => row.Id.AsInt32() == spaceNo)
                 || !RequestEnterSpaceByNo(spaceNo))
             {
                 NotifySpaceEnterFailed("Teleport request was rejected");
             }
+        }
+
+        /// <summary>离开当前空间并保留本人和会话。传送和迁移仍由 Runtime 独立处理离场和回滚。</summary>
+        public bool LeaveSpace()
+        {
+            var space = CurrentSpace;
+            // 最后一名成员离场时，空间可能在成员变化回调中销毁。
+            var spaceId = SpaceId;
+            if (space == null || !space.AvatarManageCmpt.Leave(Avatar))
+            {
+                return false;
+            }
+            SetSpace(Guid.Empty, 0);
+            if (Avatar.SessionCmpt.IsClientReady && !Avatar.IsLoggingOut)
+            {
+                Avatar.CallClient("OnLeaveSpace", spaceId);
+            }
+            return true;
         }
 
         public bool RequestEnterSpaceByNo(int spaceNo)
@@ -198,6 +217,12 @@ namespace DE.Server.Entities
                 NotifySpaceEnterFailed("Invalid Space allocation response");
                 return;
             }
+            EnterSpace(space);
+        }
+
+        /// <summary>使用服务端已解析的目标地址进入本地或跨 Game 空间，目标 Game 最终裁决准入。</summary>
+        public void EnterSpace(EntityMailBox space)
+        {
             if (CurrentSpace != null && CurrentSpace.Guid == space.EntityId)
             {
                 NotifySpaceEnterFailed($"Space allocation returned the current Space, spaceId={space.EntityId}");

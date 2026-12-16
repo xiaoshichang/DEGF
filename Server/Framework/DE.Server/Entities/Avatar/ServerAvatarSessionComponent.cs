@@ -138,6 +138,7 @@ namespace DE.Server.Entities
             {
                 return;
             }
+            Avatar.OnClientDetached(reason);
 #if DEBUG
             DELogger.Info(nameof(ServerAvatar), $"Avatar client detached, avatarId={Avatar.Guid}, clientSessionId={clientSessionId}, reason={reason}.");
 #endif

@@ -161,6 +161,7 @@ namespace DE.Server.Entities
             // Flush entry changes to the Owner and current observers before the entry snapshot is created.
             avatar.SynchronizeProperties(runtime);
             avatar.SpaceCmpt.OnAfterEnterSpace(Space);
+            Space.OnMembershipChanged();
         }
 
         public bool Leave(ServerAvatar avatar)
@@ -249,6 +250,7 @@ namespace DE.Server.Entities
             avatar.SpaceCmpt.CurrentSpace = null;
             Space.OnAvatarLeft(avatar);
             avatar.SpaceCmpt.OnAfterLeaveSpace(Space);
+            Space.OnMembershipChanged();
 
             return true;
         }

@@ -35,7 +35,7 @@ namespace DE.Server.Stubs
                 try
                 {
                     if (!RemoteEntityCaller.Create(space.MailBox.BindingGame, runtime.SpaceType, space.SpaceId,
-                        new SpaceInitializer { SpaceNo = space.SpaceNo }))
+                        new SpaceInitializer { SpaceNo = space.SpaceNo, MaxPlayers = space.MaxPlayers }))
                     {
                         space.CreationState = SpaceCreationState.Failed;
                         space.CreationError = "Remote creation request could not be sent or handled.";

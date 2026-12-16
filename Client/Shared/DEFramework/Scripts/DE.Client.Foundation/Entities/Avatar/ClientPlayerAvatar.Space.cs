@@ -43,6 +43,26 @@ namespace DE.Client.Entities
             ApplySpaceSnapshot(spaceType, spaceData, ownerData, entityTypes, entityData);
         }
 
+        /// <summary>主动离场只释放目标空间和观察者，本人仍可在无空间状态收发消息。</summary>
+        [ClientRpc]
+        public void OnLeaveSpace(Guid spaceId)
+        {
+            var space = SpaceCmpt.Space;
+            if (!IsCurrentPlayer() || space == null || space.Guid != spaceId)
+            {
+                return;
+            }
+            var game = GameInstance.Instance;
+            IsSpaceEntryComplete = false;
+            game.SetCurrentSpaceEntity(null);
+            SpaceCmpt.LeaveSpace();
+            DestroyRetiredSpace(space);
+            if (IsCurrentPlayer())
+            {
+                game.NotifyCurrentSpaceChanged();
+            }
+        }
+
         private void ApplySpaceSnapshot(string spaceType, byte[] spaceData, byte[] ownerData, string[] entityTypes, byte[][] entityData)
         {
             if (!IsCurrentPlayer())

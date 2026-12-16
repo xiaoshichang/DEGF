@@ -13,6 +13,37 @@ namespace DE.Server.NativeBridge
     {
         private readonly Dictionary<Guid, RemoteEntityCreation> _remoteEntityCreations = new();
 
+        /// <summary>在本 Game 创建并注册动态空间，不参与常驻地图的创建确认。</summary>
+        public void CreateDynamicSpace(ServerSpace space, Guid spaceId)
+        {
+            if (spaceId == Guid.Empty || Entities.ContainsKey(spaceId) || space.LifecycleState != EntityLifecycleState.Created)
+            {
+                throw new ArgumentException("A new Space and an unused Space ID are required.");
+            }
+            try
+            {
+                space.InitializeEntity(entityId: spaceId);
+                if (space.SpaceNo != 0 || space.MaxPlayers < 0)
+                {
+                    throw new ArgumentException("A dynamic Space requires SpaceNo zero and nonnegative capacity.");
+                }
+                RegisterLocalEntity(space);
+            }
+            catch
+            {
+                space.UnInitializeEntity();
+                throw;
+            }
+        }
+
+        /// <summary>仅回收本 Game 注册的空动态空间，常驻地图由集群维护。</summary>
+        public bool DestroyDynamicSpace(ServerSpace space)
+        {
+            return space.IsInitialized && space.SpaceNo == 0 && space.AvatarManageCmpt.Avatars.Count == 0
+                && Entities.TryGetValue(space.Guid, out var current) && ReferenceEquals(current, space)
+                && UnregisterLocalEntity(space);
+        }
+
         private bool HandleCreateEntityCommand(string sourceServerId, SystemCommandPayload command)
         {
             if (!RemoteEntityCaller.TryReadCommand(command, out var request)
@@ -31,7 +62,7 @@ namespace DE.Server.NativeBridge
                     if (_remoteEntityCreations.TryGetValue(command.EntityId, out var previous)
                         && ReferenceEquals(previous.Entity, existing) && previous.Fingerprint.SequenceEqual(fingerprint))
                     {
-                        if (existing is ServerSpace existingSpace)
+                        if (existing is ServerSpaceWithMovement existingSpace)
                         {
                             ServerStubCaller.Call(nameof(SpaceStub), nameof(SpaceStub.ReportSpaceCreated),
                                 existingSpace.MailBox, existingSpace.SpaceNo);
@@ -64,7 +95,7 @@ namespace DE.Server.NativeBridge
                 }
                 _remoteEntityCreations.Add(entity.Guid, new RemoteEntityCreation { Entity = entity, Fingerprint = fingerprint });
                 RegisterLocalEntity(entity);
-                if (entity is ServerSpace space)
+                if (entity is ServerSpaceWithMovement space)
                 {
                     ServerStubCaller.Call(nameof(SpaceStub), nameof(SpaceStub.ReportSpaceCreated), space.MailBox, space.SpaceNo);
                     space.StatisticsCmpt.ReportStatistics();

@@ -31,6 +31,11 @@ namespace DE.Server.Entities
         [EntityComponent]
         public ServerAvatarSpaceComponent SpaceCmpt { get; private set; }
 
+        /// <summary>当前会话已解除绑定，业务可释放等待中的席位。</summary>
+        protected internal virtual void OnClientDetached(AvatarClientDetachReason reason)
+        {
+        }
+
         internal virtual void OnCurrentSpaceChanged()
         {
         }

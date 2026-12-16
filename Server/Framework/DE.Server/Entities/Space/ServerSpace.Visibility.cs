@@ -27,6 +27,11 @@ namespace DE.Server.Entities
             }
         }
 
+        /// <summary>完成入场快照或离场回调后发布成员变化，此时允许回收空空间。</summary>
+        protected internal virtual void OnMembershipChanged()
+        {
+        }
+
         /// <summary>入场和会话重建时，查询观察者可见的其他实体。</summary>
         public virtual IEnumerable<ServerEntity> GetVisibleEntities(ServerAvatar observer) => OtherMembers(observer);
 

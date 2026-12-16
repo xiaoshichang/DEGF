@@ -14,11 +14,15 @@ namespace DE.Server.Entities
         [EntityComponent]
         public ServerSpaceAOIComponent AOISpace { get; private set; }
 
-        /// <summary>为支持移动的空间装配可见性组件。</summary>
+        [EntityComponent]
+        public ServerSpaceStatisticsComponent StatisticsCmpt { get; private set; }
+
+        /// <summary>为 MMO 地图装配可见性与常驻空间人数上报组件。</summary>
         protected override void PreInitialize()
         {
             base.PreInitialize();
             AOISpace = AddComponent(CreateAOIComponent());
+            StatisticsCmpt = AddComponent(new ServerSpaceStatisticsComponent());
         }
 
         protected virtual ServerSpaceAOIComponent CreateAOIComponent() => new ServerSpaceAOIComponent();

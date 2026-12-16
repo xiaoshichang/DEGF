@@ -66,6 +66,12 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 结束战斗后可以留在原房间。再次开局会创建新的时钟和模拟实例，从第 1 帧重新推进，客户端也会建立新的视图绑定集合。
 后续联机接入须区分同一房间的不同对局，避免迟到的旧局输入、状态或结算消息影响新局。相关工作见[开发计划](MobaDevelopmentPlan.md#m2-实时联机与状态同步框架)。
 
+## 客户端网络时间
+
+`MobaGameInstance` 注册 [NetworkTimeSync](Foundation/NetworkTime.md)。本人完成入房后开始校时，在房间等待和同房重开期间持续采样。
+客户端可以通过 `GetGameSystem<NetworkTimeSync>().Clock` 查询估算的 Game 时间、RTT、抖动和偏移，使用前检查 `IsSynchronized`。
+校时独立于 `ClientBattle`。对局时间锚点和预测时间轴分别留到 M2-07、M4-02。
+
 ## 客户端逻辑帧与表现插值
 
 收包和采集输入后，`MobaGameInstance.Update()` 先调用基类更新局外系统，再驱动当前战斗。MOBA 不注册 `EntityUpdateSystem`。

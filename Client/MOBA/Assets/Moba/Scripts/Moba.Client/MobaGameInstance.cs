@@ -1,6 +1,7 @@
 using System;
 using Assets.Scripts.DE.Client.Core;
 using Assets.Scripts.DE.Client.Framework;
+using Assets.Scripts.DE.Client.Network;
 using DE.Client.Entities;
 using FixedTick;
 
@@ -17,6 +18,7 @@ namespace Moba.Client
         public override void Init()
         {
             base.Init();
+            AddGameSystem(new NetworkTimeSync());
             CurrentSpaceChanged += OnRoomChanged;
             SpaceEntered += OnRoomEntered;
         }

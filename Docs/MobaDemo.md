@@ -1,15 +1,22 @@
 # MOBA Demo
 
-MOBA 已接入房间实体、双端固定逻辑帧和客户端表现插值。开局与结束目前只有本地调用入口，尚未接入联机开局消息、登录界面、地图和战斗玩法。
-打开 [Runtime 场景](../Client/MOBA/Assets/Scenes/Runtime.unity) 时，空场景符合当前实现。
+MOBA 已接入登录、大厅和 5v5 自定义房间。房主开局时，服务器将空位补为 AI，所有客户端按同一个 `BattleId` 和十席阵容运行战斗驱动。
+当前可查看席位、英雄和对局 ID，地图、英雄实体和 AI 战斗行为尚未接入。
 
-从公共框架到首版 1v1 对局的工作项和交付标准见[实时联机框架与 MOBA 开发计划](MobaDevelopmentPlan.md)。
+启动 [MOBA 集群](../README.md) 后，打开 [Runtime 场景](../Client/MOBA/Assets/Scenes/Runtime.unity) 登录。
+本地配置关闭数据库时，账号和密码都需非空。房主创建房间后，其他玩家可用不同账号登录、刷新列表并加入。
+每位真人都要选角并就绪，包括房主。只有房主一人时也能开局，其余 9 席由 AI 补齐。
+
+从公共框架到首版 5v5 对局的工作项和交付标准见[实时联机框架与 MOBA 开发计划](MobaDevelopmentPlan.md)。
 
 ## 已有流程
 
 1. [MobaBootstrap](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/MobaBootstrap.cs) 在场景加载前注册 `Moba.Client` 和游戏实例工厂。
-2. [MobaGameInstance](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/MobaGameInstance.cs) 订阅 `SpaceEntered` 和 `CurrentSpaceChanged`，持有房间和至多一个战斗实例。
-3. 换房时先结束上一局，再遍历 `PreviousSpaces`，调用本人实体的 `DestroyRetiredSpace` 释放旧房间。
+2. [MobaGameInstance](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/MobaGameInstance.cs) 通过 `UIModule.PushPanel` 打开登录面板。
+   [三个面板](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI) 继承 `PanelBase`，用 `PanelMeta` 绑定各自的 [UGUI 预制体](../Client/MOBA/Assets/Moba/Asb/UI)。
+   登录成功后打开大厅，世界初始化完成后查询目录。入房后打开房间面板，离房弹出面板并刷新大厅，退出登录后清理整个面板栈。
+3. 游戏实例通过 `SpaceEntered` 和 `CurrentSpaceChanged` 管理当前房间。换房先结束上一局，再释放旧房间。
+   输入框使用 TextMesh Pro，中文显示使用系统中文字体。房间面板通过 `AssetModule` 加载头像，关闭时释放句柄。
 
 ## 业务边界
 
@@ -36,48 +43,93 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 
 ## 大厅与动态房间设计
 
-[开发计划](MobaDevelopmentPlan.md#m3-02-登录大厅与动态房间)中已接入通用属性同步与无空间登录。
+[M3-02](MobaDevelopmentPlan.md#m3-02-登录大厅与动态房间) 复用通用属性同步与无空间登录。
 配置 `"architecture": "MOBA"` 后，`SpaceStub` 启动时不读取空间表或预建房间。无房间的玩家登录后只初始化本人。
-下表描述完整业务目标。登录与大厅界面、动态房间及联机开局仍待接入。
 
 | 阶段 | 本人 Avatar | 当前 Space | CurrentBattle | 可执行的操作 |
 | --- | --- | --- | --- | --- |
 | 未登录 | 无 | 无 | 无 | 登录 |
 | 大厅 | 有 | 无 | 无 | 刷新列表、创建或加入房间、退出登录 |
 | 等待房间 | 有 | 有 | 无 | 聊天、选择英雄、就绪、离房，房主可请求开局 |
-| 战斗中 | 有 | 有 | 有 | 参与本局，结束后回到原房间 |
+| 战斗中 | 有 | 有 | 有 | 查看对局 ID 和阵容、聊天、离房，结束后回到等待状态 |
 
 ### 登录与大厅
 
-登录使用 `AuthModule`。创建或恢复 Avatar 后，框架允许只初始化本人并完成会话就绪，也支持恢复已有房间的完整快照。
+登录与退出使用 `AuthModule`。登录地址取自 Runtime 场景的 `ApplicationRoot`，本地使用 `http://127.0.0.1:14100/api/auth`。
+创建或恢复 Avatar 后，框架允许只初始化本人并完成会话就绪，也支持恢复已有房间的完整快照。
 客户端区分 `IsClientWorldInitialized` 和 `IsSpaceEntryComplete`。前者允许大厅 RPC、本人属性同步和校时，后者允许房间操作。
 大厅由已登录且没有 Space 的状态表示。离房保留 Avatar 和连接，退出登录才清理本人。
 
 ### 房间目录与成员
 
-- 玩家通过本人 Avatar 请求建房。全局唯一的 `MobaRoomStub` 分配房间 ID，优先在创建者所在的 Game 创建 `ServerMOBASpace`。
-  `RoomID` 直接使用空间 Guid。首版容量为两人，创建者成为房主。创建者成功进房后才公开房间，进房失败回收未使用的空间。
+- 玩家通过本人 Avatar 请求建房。全局唯一的 [MobaRoomStub](../Server/MOBA/Moba.Server/MobaRoomStub.cs) 分配房间 ID，
+  创建者所在 Game 使用房名和十人容量创建 `ServerMOBASpace`。房名去除首尾空白后限 1～24 个字符。
+  `RoomID` 直接使用空间 Guid。创建者成为房主。创建者成功进房后才公开房间，进房失败回收未使用的空间。
 - Stub 维护房间 ID、服务端 MailBox、名称、房主、当前人数、容量和状态。客户端主动刷新公开摘要，MailBox 仅用于服务端路由。
   房间是权威数据源，成员、房主或开局状态变化时更新目录。跨 Game 操作沿用 Gate 路由。
 - 加入请求携带房间 ID。服务端检查当前会话、已有房间和在途请求，取得目标 MailBox 后复用空间进入与迁移流程。
-  目标空间最终校验状态和人数，防止并发请求占用同一空位。客户端在 `SpaceEntered` 后读取 `ClientSpace.Entities`，通过成员事件刷新列表。
+  每个 Avatar 同时只保留一个目录寻址请求，5 秒超时，回调同时核对请求 ID 和会话。目标空间最终校验状态和人数。
+  客户端完成入场后直接读取 `ClientSpace.Entities`，成员由快照和出现、消失通知维护。
 - 等待阶段主动离房或断线后释放席位。房主离开时转交给剩余成员，空房注销目录并销毁空间。战斗中的断线恢复另行设计。
 - MMO 继续按 `SpaceData.xlsx` 管理常驻地图。MOBA 动态房间使用创建参数，战斗地图独立配置，不以房间实例代替地图。
+
+### 大厅与房间 RPC
+
+[服务端入口](../Server/MOBA/Moba.Server/ServerMOBAAvatar.Room.cs) 由当前登录 Avatar 处理。
+[客户端回调](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/ClientMOBAPlayerAvatar.Room.cs) 在本人实体上接收结果。
+
+| 操作 | 请求 | 返回与状态来源 |
+| --- | --- | --- |
+| 进入大厅、手动刷新 | `RequestRoomList()` | `ReceiveRoomList(byte[][])` 替换当前目录摘要 |
+| 建房、加入 | `CreateRoom(name)`、`JoinRoom(roomId)` | 成功走框架入场快照，失败走 `ReceiveRoomError` 或 `NotifySpaceEnterFailed` |
+| 离房 | `LeaveRoom(roomId)` | 本人走 `OnLeaveSpace`，其余成员收到消失通知 |
+| 聊天 | `SendRoomChat(roomId, text)` | `ReceiveRoomChat(roomId, sender, text)`，发送者取自当前 Avatar |
+| 选座 | `ChooseSeat(roomId, seatId)` | 仅等待阶段可移到空位，换座取消就绪 |
+| 选角、就绪 | `SelectHero(roomId, heroId)`、`SetReady(roomId, 0或1)` | `HeroId`、`Ready` 的权威补丁 |
+| 开始战斗 | `RequestStartBattle(roomId)` | `OnBattleStarted(roomId, battleId, lineup)` 启动客户端，`OnBattleEnded(roomId, battleId)` 结束对应局 |
+
+每条目录摘要按 `Guid` 房间 ID、`string` 房名、`Guid` 房主 ID、`string` 房主显示名、`int` 人数、`int` 容量、`Guid` 对局 ID 的顺序使用框架 RPC 编解码。
+对局 ID 为空表示等待中。刷新只返回当前目录，进房以目标 Game 当时的准入结果为准。
 
 ### 房间内操作与开局
 
 | 数据或操作 | 负责对象 | 同步方式 |
 | --- | --- | --- |
 | 房间名称、房主、容量与状态 | `ServerMOBASpace` | 入房快照及空间公开属性补丁 |
-| 玩家名称、所选英雄与就绪状态 | `ServerMOBAAvatar` | Avatar 公开属性，选角和就绪不持久化 |
+| 玩家名称、席位、所选英雄与就绪状态 | `ServerMOBAAvatar` | Avatar 公开属性，选角和就绪不持久化 |
 | 成员增减 | 空间成员管理组件 | 进入快照和实体出现、消失通知 |
 | 聊天 | 当前房间 | 校验成员身份、长度和频率后通过 RPC 向房内广播，不保存聊天历史 |
-| 开局和结束 | 房主请求，服务端房间裁决 | M3-03 使用带 `BattleId` 的消息协调两端对局 |
+| 开局和结束 | 房主请求，服务端房间裁决 | 按房间和 `BattleId` 匹配开局与结束通知 |
 
-进房默认未就绪，选择合法英雄后可就绪。更换英雄取消就绪，离房清空选择与就绪，战斗中禁止更改。
-M3-02 校验请求人为当前房主、房间等待且没有进行中的对局、两名成员会话均有效、英雄合法并且双方已就绪。
-校验使用服务端当前值，不依赖客户端最后一次显示的属性。M3-03 负责分配阵营、席位和出生点，初始化对局、随机流、英雄及主控绑定。
-结束对局后清除就绪状态，保留房间供重开。
+显示名取 Avatar ID 的前六位并加上 `Player-` 前缀。聊天去除首尾空白后限 1～120 个字符，每人至少间隔 500 ms。
+服务器不保存消息，客户端仅保留当前房间最近 32 条。
+
+### 英雄表与资源
+
+双端 [HeroDataRow](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/HeroDataRow.cs) 映射 [英雄表](../Data/MOBA/Excel/HeroData.xlsx)。
+工作表名为 `HeroData`，列为 `HeroID`、`Name`、`PrefabPath`、`IconPath`。主键为正整数，0 保留给未选角状态。
+选角按钮按表中 ID 排序，服务器检查 ID 是否存在，允许重复选角。更换英雄取消就绪。战斗中禁止换座、选角和修改就绪。
+
+| HeroID | 角色 | 本工程资源 |
+| --- | --- | --- |
+| 1001 | 战士 Warrior | [Warrior](../Client/MOBA/Assets/Moba/Asb/Character/Warrior) |
+| 1002 | 弓手 Archer | [Archer](../Client/MOBA/Assets/Moba/Asb/Character/Archer) |
+| 1003 | 法师 Mage | [Mage](../Client/MOBA/Assets/Moba/Asb/Character/Mage) |
+| 1004 | 商人 Merchant | [Merchant](../Client/MOBA/Assets/Moba/Asb/Character/Merchant) |
+
+模型、动画、头像和材质取自 MMO 的四套角色资源，MOBA 维护独立副本。英雄表使用 `Moba/Asb/Character` 下的逻辑路径。
+
+### 5v5 席位与 AI 补位
+
+- 蓝队使用 1～5 号席位，红队使用 6～10 号席位。进房优先加入真人较少的一队，平手优先蓝队，取该队第一个空位。
+  真人可以点击任意空位换座或换队，目标 Game 按当前成员关系裁决。离房释放席位，清空选角和就绪。
+- 等待阶段只统计真人。开局时服务端校验房主、房间状态和每个真人的会话、英雄、就绪状态。无需满员或两队人数相等。
+- 服务器按席位号生成 [BattleSeat](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleSeat.cs) 阵容。真人保留所选英雄，
+  AI 按席位顺序循环使用升序英雄 ID，`AvatarId` 为空。AI 不创建局外 Avatar、连接或输入队列，不参与房主转移和就绪校验。
+- 开局通知的 `lineup` 按席位顺序写入 10 组 `Guid AvatarId` 和 `int HeroId`，共 200 字节，使用框架 RPC 读写器。
+  双端把阵容交给 `BattleInstance.Lineup`。接管已有战斗的会话从空间快照取得对局 ID，再通过 `RequestBattleLineup` 取得同一份阵容。
+- 结束对局清空阵容及真人就绪状态，保留仍在房间内的真人席位和选择。下次开局重新补位。
+  M3-03 根据阵容创建英雄和分配出生点，M5 接入 AI 的移动、索敌和攻击。
 
 ## 双端共享战斗逻辑
 
@@ -134,7 +186,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 3. 服务端处理输入时调用 `Players.TryGetControlledEntityId(battleId, avatar, out entityId)`。`avatar` 来自已认证的 RPC 所属对象。
    对局标识不符、玩家已离房或尚未绑定时返回 `false`。
 
-断线保留绑定，旧会话输入失效。离房时服务端解绑并清空该玩家的队列，单位去留由业务决定。结束对局时两端清空映射和对局标识。
+战斗中断线保留绑定，旧会话输入失效。当前演示中，主动离房或退出登录会结束本局，其余成员回到等待状态。结束对局时两端清空映射和对局标识。
 同房下一局可重新使用编号 1，上一局的 `BattleId` 无法通过新局的主控查询。
 
 ## 实时业务消息入口
@@ -155,7 +207,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 收包回调不推进 `BattleInstance` 或更新表现。双端共享[二进制编解码器](Protocol/MobaBattleSerialization.md)。
 输入发送、消费与累计确认见[有序输入与确认](Protocol/MobaBattleInput.md)。
-开局通知和初始绑定流程留到 M3-03，收到状态不会自动开局。
+客户端根据开局通知或入房快照启动本局。状态帧不会触发开局，初始主控绑定留到 M3-03。
 
 ## 状态帧同步
 
@@ -180,7 +232,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 客户端要求本人已完整入房且空间已初始化，服务端要求空间已初始化。双方都拒绝重复开局。
 客户端可传入服务端下发的 `BattleId`，空标识会被拒绝。无参 `game.StartBattle()` 仅用于本地运行，会自行生成独立标识。
-联机开局和玩家绑定数据的下发留到 M3-03。
+联机开局在服务端完成校验和调度初始化后下发。接管已有房间时，客户端从入房快照读取 `BattleId`。玩家绑定数据留到 M3-03。
 
 1. `StartBattle` 创建驱动并调用 `Init`。驱动先调用 `BattleInstance.Init()` 创建本局碰撞世界，然后客户端初始化表现绑定，服务端启动调度。
    只有初始化成功后才设置 `CurrentBattle`。服务端调度启动失败时调用 `UnInit` 清理已初始化的状态。
@@ -226,6 +278,6 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 ## 本地配置
 
 - 服务端构建 [moba-server.sln](../Server/MOBA/moba-server.sln)。[本地配置](../Server/MOBA/Config/local-dev.json) 加载 `Moba.Server.dll`，登录端口为 14100，GM HTTP 端口为 15101。
-- 服务端部署时保留 `Moba.Server.dll` 旁的 `Moba.Shared.Battle.dll`。Unity 直接编译共享源码，无需同步插件，详见[构建说明](Infrastructure.md#moba-战斗逻辑库)。
-- [Data/MOBA/Excel](../Data/MOBA/Excel) 目前包含 `SpaceData.xlsx` 和 `NpcData.xlsx`，对应框架的配置行。启动和无空间登录已跳过空间表，`ServerSpace` 实例仍依赖该表。按计划解除依赖后再删除。
+- 服务端部署时保留 `Moba.Shared.Battle.dll` 和配置中预加载的 `Moba.Share.Data.dll`。Unity 直接编译共享源码，无需同步插件，详见[构建说明](Infrastructure.md#moba-战斗逻辑库)。
+- [Data/MOBA/Excel](../Data/MOBA/Excel) 包含 `NpcData.xlsx` 和 `HeroData.xlsx`。MOBA 启动、登录、建房和入房均不读取 `SpaceData.xlsx`。
 - 从仓库根目录运行 `python Server/MOBA/Scripts/start_server_cluster.py` 可启动本地集群。构建、停止和监控入口见[项目首页](../README.md)。

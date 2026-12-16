@@ -19,18 +19,19 @@
 
 ## M1 数学基础与逻辑帧驱动
 
-**M1-01～M1-03** 交付 [FixedNumerics.dll](../ShareLibrary/FixedNumerics/FixedNumerics.csproj)，仅依赖 .NET 标准类库。
-**M1-04** 单独交付 [Collision2D.dll](../ShareLibrary/Collision2D/Collision2D.csproj)，提供无状态的 [Geometry2D](Foundation/SharedMathematics.md#2d-geometry)。
-碰撞库通过数学库的公开接口保留中间精度。
-**M1-05** 单独交付 [DeterministicRandom.dll](../ShareLibrary/DeterministicRandom/DeterministicRandom.csproj)，仅依赖 .NET 标准类库。
-**M1-06** 单独交付 [FixedTick.dll](../ShareLibrary/FixedTick/FixedTick.csproj)，根据外部时间增量计算逻辑帧预算。
-以上四个通用库和 MOBA 专用的 [Moba.Battle.dll](../ShareLibrary/Moba.Battle/Moba.Battle.csproj) 均可脱离 DEGF 和 Unity 构建，
-统一收录在 [ShareLibrary.sln](../ShareLibrary/ShareLibrary.sln)。战斗库当前仅依赖 `FixedTick` 和标准类库。
+[Moba.Shared.Battle](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle) 是双端共享源码目录。
+Unity 和服务端[分别编译](Infrastructure.md#moba-战斗逻辑库)成一个 `Moba.Shared.Battle.dll`。
+共享源码仅依赖标准类库，按职责分目录维护。
+
+- M1-01～03 的 `FixedNumerics` 封装定点数和向量运算。
+- M1-04 的 `Collision2D` 提供无状态的 [Geometry2D](Foundation/SharedMathematics.md#2d-geometry)，通过数学模块的公开接口保留中间精度。
+- M1-05 的 `DeterministicRandom` 提供可恢复的随机序列。
+- M1-06 的 `FixedTick` 根据外部时间增量计算逻辑帧预算。
 
 **房间与战斗分别管理生命周期。** 每次开局由 `ServerBattle` 和 `ClientBattle` 分别创建本局时钟与模拟状态。
-双端使用 `Moba.Battle.dll` 中的 [BattleInstance](../ShareLibrary/Moba.Battle/BattleInstance.cs)，以 30 Hz 推进单步。
+双端使用 [BattleInstance](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleInstance.cs)，以 30 Hz 推进单步。
 两端驱动各自决定何时调用模拟，独立累计时间余量与积压。详见[房间与战斗生命周期](MobaDemo.md#房间与战斗生命周期)。
-M2-01 在碰撞库中扩展碰撞世界和空间查询，由对局管理生命周期。现有浮点类型仍归
+M2-01 在碰撞模块中扩展碰撞世界和空间查询，由对局管理生命周期。现有浮点类型仍归
 [DE.Share.Foundation](../Client/Shared/DEFramework/Scripts/DE.Share.Foundation)。
 
 - [x] **M1-01 定点数基础类型**。实现不可变的 `FixedPoint`，提供整数与比例构造、算术、比较和显式浮点转换。
@@ -89,15 +90,15 @@ M1-04 提供几何运算，M2-01 负责碰撞体管理与空间查询。首版�
 在 [Moba.Client](../Client/MOBA/Assets/Moba/Scripts/Moba.Client) 和 [Moba.Server](../Server/MOBA/Moba.Server) 接入公共能力。
 首张原型地图暂按 200 × 200 世界单位、0.25 单位导航格设计，包含墙角、狭窄通道和不可达区域。先处理静态地形，单位间允许穿过。
 
-- [x] **M3-01 双端共享工程**。随 M1-07、M1-08 接入 [Moba.Battle 战斗逻辑库](MobaDemo.md#双端共享战斗逻辑)。
-  在 `ShareLibrary` 中独立构建 DLL，Unity 显式引用插件，服务端业务工程通过项目引用构建。
+- [x] **M3-01 双端共享工程**。随 M1-07、M1-08 接入 [Moba.Shared.Battle](MobaDemo.md#双端共享战斗逻辑)。
+  Unity 使用独立的 asmdef，服务端解决方案中的同名工程引用 Unity 目录下的源码，双端各自编译。
 - [ ] **M3-02 登录与进房**。提供基础登录界面，接入 `AuthModule`，创建本人的 Avatar 并初始化房间成员列表。进房后等待开局。
 - [ ] **M3-03 房间与对局**。服务端分配对局标识、席位、阵营和出生点，通过开局与结束消息协调两端的 `StartBattle` 和 `EndBattle`。
-  在 `Moba.Battle` 建立局内实体、属性描述和组件，按局初始化随机流和碰撞世界。创建受控单位后，通过 M2-03 的映射关联房间成员。
+  在 `Moba.Shared.Battle` 建立局内实体、属性描述和组件，按局初始化随机流和碰撞世界。创建受控单位后，通过 M2-03 的映射关联房间成员。
 - [ ] **M3-04 地图与角色表现**。加载地图、英雄模型和基础动画，接入俯视摄像机及地图边界。按局内实体 ID 关联视图，释放前解除表现绑定。
 - [ ] **M3-05 导航地图格式**。定义二维网格、世界坐标转换、原始障碍与地形标记，约定双端读取的二进制格式和版本。
 - [ ] **M3-06 地图烘焙工具**。由 Unity 场景导出地图数据，按英雄半径生成可通行区域并提供可视化。寻路和地形碰撞共用障碍来源，半径只扩张一次。
-- [ ] **M3-07 共享 A* 寻路**。在 `Moba.Battle` 实现八方向搜索、稳定的同分选择、禁止斜穿墙角及不可达目标修正。
+- [ ] **M3-07 共享 A* 寻路**。在 `Moba.Shared.Battle` 实现八方向搜索、稳定的同分选择、禁止斜穿墙角及不可达目标修正。
 - [ ] **M3-08 直线检测与路径拉直**。直达时跳过 A*。绕行时移除冗余拐点，保留合法的精确终点，统一寻路和移动的通行规则。
 - [ ] **M3-09 共享移动模拟**。在 `BattleInstance.FixedTick` 中按速度和帧率分配移动距离，保留积分余数，经过拐点后继续消耗剩余距离，支持停止和到达。
 - [ ] **M3-10 权威点击移动**。右键上报目的地，服务器从真实位置独立寻路、推进并下发路径和姿态，客户端按权威结果显示双方英雄。

@@ -3,11 +3,8 @@
     "references": [
         "DE.Client.Foundation",
         "DE.Share",
-        "DE.Share.Foundation"
+        "DE.Share.Foundation",
+        "Moba.Shared.Battle"
     ],
-    "overrideReferences": true,
-    "precompiledReferences": [
-        "FixedTick.dll",
-        "Moba.Battle.dll"
-    ]
+    "overrideReferences": true
 }

@@ -39,9 +39,10 @@ MobaGameInstance                         MobaServerSpaceEntity
    └─ Presentation · BattlePresentation      └─ Battle · BattleInstance
 ```
 
-[BattleInstance](../ShareLibrary/Moba.Battle/BattleInstance.cs) 由独立的 [Moba.Battle 工程](../ShareLibrary/Moba.Battle/Moba.Battle.csproj) 编译为 `Moba.Battle.dll`。
-Unity 显式引用 Release 插件，[Moba.Server.csproj](../Server/MOBA/Moba.Server/Moba.Server.csproj) 通过项目引用构建同一战斗库。
-共享代码仅依赖标准类库和 `FixedTick`，不读取系统时间，不引用 Unity、DEGF 实体、网络或表现层。
+[BattleInstance](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleInstance.cs) 与定点数、二维几何、随机数、固定帧时钟共用一个程序集 `Moba.Shared.Battle`。
+Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Shared.Battle.asmdef) 编译。
+[服务端共享工程](../Server/MOBA/Moba.Shared.Battle/Moba.Shared.Battle.csproj) 递归编译同一目录的源码。
+`Moba.Client` 和 `Moba.Server` 各自引用本端的编译产物。共享逻辑仅依赖标准类库，不读取系统时间，不引用 Unity、DEGF 实体、网络或表现层。
 
 驱动层提供 `FixedTickContext`，每次调用 `Battle.FixedTick(context)` 推进一个逻辑步。
 `BattleInstance.CurrentTick` 初始为 0，只接受 30 Hz 且帧号为上一帧加一的上下文。跳帧、重复帧或帧率不符会抛出异常。
@@ -93,6 +94,6 @@ Unity 显式引用 Release 插件，[Moba.Server.csproj](../Server/MOBA/Moba.Ser
 ## 本地配置
 
 - 服务端构建 [moba-server.sln](../Server/MOBA/moba-server.sln)。[本地配置](../Server/MOBA/Config/local-dev.json) 加载 `Moba.Server.dll`，登录端口为 14100，GM HTTP 端口为 15101。
-- 服务端部署时保留业务输出目录中的 `Moba.Battle.dll` 和 `FixedTick.dll`。客户端从[同一 Release 输出目录](Infrastructure.md#moba-战斗逻辑库)同步两个插件。
+- 服务端部署时保留 `Moba.Server.dll` 旁的 `Moba.Shared.Battle.dll`。Unity 直接编译共享源码，无需同步插件，详见[构建说明](Infrastructure.md#moba-战斗逻辑库)。
 - [Data/MOBA/Excel](../Data/MOBA/Excel) 目前包含 `SpaceData.xlsx` 和 `NpcData.xlsx`，对应框架的配置行。默认空间为 1，尚未绑定地图预制体。
 - 从仓库根目录运行 `python Server/MOBA/Scripts/start_server_cluster.py` 可启动本地集群。构建、停止和监控入口见[项目首页](../README.md)。

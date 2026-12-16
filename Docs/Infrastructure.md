@@ -15,11 +15,7 @@
 
 | 修改范围 | 验证范围 |
 | --- | --- |
-| `ShareLibrary/FixedNumerics` | 编译数学库。修改公开接口时，同时编译 Collision2D 和其他受影响的调用方。 |
-| `ShareLibrary/Collision2D` | 编译碰撞库，项目引用会构建匹配的 FixedNumerics。 |
-| `ShareLibrary/DeterministicRandom` | 单独编译确定性随机数库。 |
-| `ShareLibrary/FixedTick` | 构建时钟库及依赖它的战斗库，同步 Unity 插件，编译 MOBA 双端。 |
-| `ShareLibrary/Moba.Battle` | 构建战斗库，同步 Unity 插件，再编译 MOBA 客户端和服务端。 |
+| `Moba.Shared.Battle` | 修改共享源码时，刷新 Unity 工程并编译 MOBA 客户端和服务端。 |
 | 单个 Demo 业务 | 编译对应的 Unity 工程或服务端解决方案。双端业务数据改动需检查两端。 |
 | `Client/Shared` | 编译两个 Unity 工程及受影响的服务端解决方案。 |
 | 服务端框架 | 编译 `DE.Server.csproj` 和依赖改动接口的 Demo。 |
@@ -35,70 +31,23 @@
 
 以下命令均从仓库根目录执行。默认使用 Debug。C++ 构建需要 CMake、MSVC 和 Windows SDK，C# 构建需要 .NET 10 SDK。
 
-### 共享基础库
-
-[ShareLibrary.sln](../ShareLibrary/ShareLibrary.sln) 统一管理共享基础库和 MOBA 战斗库。各库的引用关系由各自的项目文件决定。
-
-```powershell
-dotnet build ShareLibrary/ShareLibrary.sln -c Release
-```
-
-### 独立定点数数学库
-
-使用 C# 9 和 .NET Standard 2.1，可单独构建，无需初始化 Unity 源码链接或构建 DEGF。
-
-```powershell
-dotnet build ShareLibrary/FixedNumerics/FixedNumerics.csproj -c Release
-```
-
-产物为 `ShareLibrary/FixedNumerics/bin/Release/netstandard2.1/FixedNumerics.dll`。
-公开类型及数值约定见[共享数学库](Foundation/SharedMathematics.md#fixed-point-encapsulation)。
-
-### 独立二维碰撞库
-
-`Collision2D` 同样使用 C# 9 和 .NET Standard 2.1。通过项目引用单向依赖 `FixedNumerics`，只使用数学库的公开接口。
-
-```powershell
-dotnet build ShareLibrary/Collision2D/Collision2D.csproj -c Release
-```
-
-部署[二维几何查询](Foundation/SharedMathematics.md#2d-geometry)时，一起使用
-`ShareLibrary/Collision2D/bin/Release/netstandard2.1/` 下的 `Collision2D.dll` 与 `FixedNumerics.dll`。
-仅使用定点数数学功能时，单独引用 `FixedNumerics.dll` 即可。
-
-### 独立确定性随机数库
-
-[DeterministicRandom](Foundation/DeterministicRandom.md) 使用 C# 9 和 .NET Standard 2.1，仅依赖标准类库。
-
-```powershell
-dotnet build ShareLibrary/DeterministicRandom/DeterministicRandom.csproj -c Release
-```
-
-产物为 `ShareLibrary/DeterministicRandom/bin/Release/netstandard2.1/DeterministicRandom.dll`。
-
-### 独立固定逻辑帧时钟
-
-[FixedTick](Foundation/FixedTick.md) 使用 C# 9 和 .NET Standard 2.1，仅依赖标准类库。
-
-```powershell
-dotnet build ShareLibrary/FixedTick/FixedTick.csproj -c Release
-```
-
-产物为 `ShareLibrary/FixedTick/bin/Release/netstandard2.1/FixedTick.dll`。
-
 ### MOBA 战斗逻辑库
 
-[Moba.Battle](../ShareLibrary/Moba.Battle/Moba.Battle.csproj) 使用 C# 9 和 .NET Standard 2.1，依赖 `FixedTick`。
-更新战斗库或时钟库后，从同一 Release 输出目录同步两个 DLL，保留 `Client/MOBA/Assets/Plugins` 中对应的 `.meta`。
+[共享源码](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle) 包含定点数、二维几何、确定性随机数、固定帧时钟和战斗实例。
+统一使用 C# 9 和 .NET Standard 2.1 可用的标准类库。两端各自编译出一个 `Moba.Shared.Battle.dll`。
+
+- Unity 通过同目录的 `Moba.Shared.Battle.asmdef` 编译，禁用引擎引用。`Moba.Client` 显式引用该程序集，无需复制插件。
+- [服务端工程](../Server/MOBA/Moba.Shared.Battle/Moba.Shared.Battle.csproj) 递归引用同一目录下的 `.cs`，由 `Moba.Server` 通过项目引用构建。
+  只需仓库中的源码，无需打开 Unity 或生成客户端工程。
+- Unity 通过程序集目录的 `csc.rsp` 启用整数溢出检查，服务端使用 `CheckForOverflowUnderflow`。需要环绕的运算显式使用 `unchecked`。
+
+可单独编译服务端共享工程，双端完整编译命令见下文。
 
 ```powershell
-dotnet build ShareLibrary/Moba.Battle/Moba.Battle.csproj -c Release
-if ($LASTEXITCODE -ne 0) { throw 'Moba.Battle build failed.' }
-$output = 'ShareLibrary/Moba.Battle/bin/Release/netstandard2.1'
-Copy-Item -LiteralPath "$output/Moba.Battle.dll", "$output/FixedTick.dll" -Destination Client/MOBA/Assets/Plugins
+dotnet build Server/MOBA/Moba.Shared.Battle/Moba.Shared.Battle.csproj -c Debug
 ```
 
-Unity 刷新后由 `Moba.Client.asmdef` 显式引用插件。服务端按当前构建配置通过项目引用生成、复制两个 DLL，部署时保留在 `Moba.Server.dll` 旁。
+接口约定见[定点数与二维几何](Foundation/SharedMathematics.md#fixed-point-encapsulation)、[随机数](Foundation/DeterministicRandom.md)和[逻辑帧时钟](Foundation/FixedTick.md)。
 
 ### C# 服务端
 

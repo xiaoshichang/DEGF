@@ -1,12 +1,12 @@
 # 固定逻辑帧时钟
 
-[FixedTick.dll](../../ShareLibrary/FixedTick/FixedTick.csproj) 提供单线程使用的逻辑帧时钟、帧上下文和时间换算。
-命名空间为 `FixedTick`，仅依赖 .NET Standard 2.1，[可独立构建](../Infrastructure.md#独立固定逻辑帧时钟)。
+[FixedTick](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/FixedTick) 提供单线程使用的逻辑帧时钟、帧上下文和时间换算。
+命名空间为 `FixedTick`，仅依赖标准类库，随 [Moba.Shared.Battle](../Infrastructure.md#moba-战斗逻辑库) 在两端编译。
 调用方采集单调时间、决定消费多少帧并调用业务。时钟不读取系统时间，不创建线程或定时器。
 
 ## 累计与消费
 
-构造 [FixedTickClock](../../ShareLibrary/FixedTick/FixedTickClock.cs) 时指定每秒逻辑帧数 `TickRate` 和时间源每秒计数 `Frequency`。
+构造 [FixedTickClock](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/FixedTick/FixedTickClock.cs) 时指定每秒逻辑帧数 `TickRate` 和时间源每秒计数 `Frequency`。
 二者必须为正且在实例生命周期内固定。传入 `Stopwatch.GetTimestamp()` 的差值时使用 `Stopwatch.Frequency`，传入毫秒数时使用 1000。
 
 ```csharp
@@ -36,10 +36,10 @@ for (int i = 0; i < 4 && clock.TryConsumeTick(out var frame); ++i)
 
 ## 帧上下文与换算
 
-[FixedTickContext](../../ShareLibrary/FixedTick/FixedTickContext.cs) 只携带不可变的 `Tick` 和 `TickRate`。
+[FixedTickContext](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/FixedTick/FixedTickContext.cs) 只携带不可变的 `Tick` 和 `TickRate`。
 重放可以单独构造上下文。单帧步长按 `1 / TickRate` 表示，连续移动由模拟层保留积分余数。
 
-[FixedTickMath](../../ShareLibrary/FixedTick/FixedTickMath.cs) 提供毫秒与 Tick 的双向整数换算，调用方选择向下或向上取整。
+[FixedTickMath](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/FixedTick/FixedTickMath.cs) 提供毫秒与 Tick 的双向整数换算，调用方选择向下或向上取整。
 例如 30 Hz 下，250 ms 对应 7.5 帧。允许提前结束时可用 `MillisecondsToTicksFloor` 得到 7 帧，
 要求至少持续 250 ms 时用 `MillisecondsToTicksCeil` 得到 8 帧。反向换算使用 `TicksToMillisecondsFloor` 或 `TicksToMillisecondsCeil`。
 负毫秒数或非正帧率会抛出 `ArgumentOutOfRangeException`，结果越界会抛出 `OverflowException`。
@@ -50,4 +50,4 @@ for (int i = 0; i < 4 && clock.TryConsumeTick(out var frame); ++i)
 
 - M1-07 的 `ServerBattle` 用一次性定时器在 Game 线程唤醒本局的 `FixedTickScheduler`，每次最多执行 4 帧并保留积压。
 - M1-08 的 `ClientBattle` 在渲染帧内执行 0～4 个逻辑步，随后由 `BattlePresentation` 插值一次。
-- 双端通过独立的 `Moba.Battle.dll` 调用 `BattleInstance.FixedTick` 推进单步。网络校时、预测重放和状态恢复的策略留给调用方。
+- 双端通过`Moba.Shared.Battle.dll` 调用 `BattleInstance.FixedTick` 推进单步。网络校时、预测重放和状态恢复的策略留给调用方。

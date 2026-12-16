@@ -43,22 +43,23 @@ Independent formula review completed, including the scaled-pivot and inverse-res
 
 ## Fixed-point encapsulation
 
-[FixedNumerics](../../ShareLibrary/FixedNumerics/FixedNumerics.csproj) builds independently as `FixedNumerics.dll` for .NET Standard 2.1.
-It uses C# 9 and the standard library only. See the [standalone build instructions](../Infrastructure.md#独立定点数数学库).
+[FixedNumerics](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/FixedNumerics) is part of `Moba.Shared.Battle` and uses only the standard library.
+Unity and the server [compile the same C# 9 sources](../Infrastructure.md#moba-战斗逻辑库).
 The old internal placeholder under `DE.Share.Foundation` is unrelated. Consumers use the `FixedNumerics` namespace.
 
 **Keep the numeric representation private so the implementation can change without changing gameplay code.**
 The current implementation stores signed 64-bit values at a resolution of 0.0001 and widens intermediate products when needed.
 
-- [FixedPoint](../../ShareLibrary/FixedNumerics/FixedPoint.cs) provides `FromInt` and `FromRatio`.
+- [FixedPoint](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/FixedNumerics/FixedPoint.cs) provides `FromInt` and `FromRatio`.
   Ratios, multiplication, division and integer conversions truncate toward zero.
   Zero divisors throw `DivideByZeroException`. Out-of-range results throw `OverflowException`.
-- [FixedMath](../../ShareLibrary/FixedNumerics/FixedMath.cs) rounds ties away from zero in `Round`.
+- [FixedMath](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/FixedNumerics/FixedMath.cs) rounds ties away from zero in `Round`.
   `Sqrt` rounds down and rejects negative inputs. `Lerp` clamps the amount to [0, 1].
-- [FixedVector2](../../ShareLibrary/FixedNumerics/FixedVector2.cs) retains unscaled products internally for length and normalization.
+- [FixedVector2](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/FixedNumerics/FixedVector2.cs)
+  retains unscaled products internally for length and normalization.
   For a zero vector, `TryNormalize` returns false and zero, and `Normalize` throws.
   `WithinDistance` compares the exact squared distance with the squared sum of two nonnegative lengths.
-- [WideFixed](../../ShareLibrary/FixedNumerics/WideFixed.cs) preserves exact sums, differences, products and comparisons.
+- [WideFixed](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/FixedNumerics/WideFixed.cs) preserves exact sums, differences, products and comparisons.
   Widen an operand **before** multiplying or subtracting. `Divide` and `EvaluateRoot(a, b, r, d)` return a `FixedPoint` with a single final truncation.
   The latter evaluates `(a + b * sqrt(r)) / d` for nonnegative `r` and nonzero `d`. Storage and scaling remain internal to the math library.
 
@@ -75,10 +76,10 @@ Very small diagonal steps may produce no movement.
 
 ## 2D geometry
 
-[Geometry2D](../../ShareLibrary/Collision2D/Geometry/Geometry2D.cs) and its [immutable shapes](../../ShareLibrary/Collision2D/Geometry/Shapes.cs)
-live in the `Collision2D` namespace and [assembly](../../ShareLibrary/Collision2D/Collision2D.csproj).
-Use both DLLs for geometry. Code migrating from the single assembly also needs `using Collision2D;`.
-The dependency runs from `Collision2D` to the public API of `FixedNumerics`. Neither library depends on DEGF or Unity.
+[Geometry2D](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Collision2D/Geometry/Geometry2D.cs)
+and its [immutable shapes](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Collision2D/Geometry/Shapes.cs)
+live in the `Collision2D` namespace in `Moba.Shared.Battle`. Geometry code uses only the public API of `FixedNumerics`.
+Both modules remain independent of DEGF and Unity.
 Radii must be nonnegative. Each box minimum must be at most the corresponding maximum. A zero-length segment is a point.
 
 | Query | Inputs and result |
@@ -103,14 +104,16 @@ var targetDelta = new FixedVector2(-1, 0);
 bool contact = Geometry2D.CircleCast(projectile, projectileDelta, target, targetDelta, out var hit);
 ```
 
-[Casts](../../ShareLibrary/Collision2D/Geometry/Geometry2D.Cast.cs) use linear motion over one common interval. Pass displacements in world units.
+[Casts](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Collision2D/Geometry/Geometry2D.Cast.cs) use linear motion over one common interval.
+Pass displacements in world units.
 Split a path at changes in direction. A miss returns `false` and a default hit record.
 
 - Touching or overlapping at the start returns `InitialOverlap = true`, fraction zero, the initial moving center and a zero normal.
   A stationary query can only hit at the start.
 - For a new impact, `Point` is the world contact point. `Normal` points from the target toward the moving shape.
   A ray hitting a segment uses the facing normal. A point hitting a point uses the direction opposite relative motion.
-- Within a single cast, [contact times](../../ShareLibrary/Collision2D/Geometry/Geometry2D.ContactTime.cs) are compared before quantization.
+- Within a single cast, [contact times](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Collision2D/Geometry/Geometry2D.ContactTime.cs)
+  are compared before quantization.
   The returned `Fraction` is truncated to the fixed-point resolution in [0, 1]. Check `InitialOverlap` to distinguish very early hits from initial contact.
   A point reconstructed from the rounded fraction may differ from the returned contact point.
 

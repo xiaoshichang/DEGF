@@ -1,0 +1,7 @@
+{
+    "name": "Moba.Shared.Battle",
+    "rootNamespace": "Moba.Battle",
+    "overrideReferences": true,
+    "autoReferenced": false,
+    "noEngineReferences": true
+}

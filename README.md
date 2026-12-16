@@ -1,7 +1,7 @@
 # DEGF
 
 在 `main` 上维护 MMO 和 MOBA 两个 Demo。MMO 保留原有角色、地图、登录、移动和玩法。
-[MOBA](Docs/MobaDemo.md) 已接入房间实体、双端战斗驱动和独立战斗库。登录界面、联机开局、地图和玩法尚未实现。
+[MOBA](Docs/MobaDemo.md) 已接入房间实体、双端战斗驱动和共享战斗程序集。登录界面、联机开局、地图和玩法尚未实现。
 
 | 模块 | MMO | MOBA |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ python Client/setup_links.py
 
 两个项目各自管理 `Assets/Plugins`、场景、角色、材质、UI、输入、Packages、ProjectSettings 和资源包。
 各自的插件目录包含生成器 DLL、ExcelDataReader、Kcp2k 源码和 ParrelSync 设置。更新数据插件时指定[目标工程](Docs/Data/DataProjects.md#构建与-unity-接入)。
-MOBA 双端使用独立的 [Moba.Battle.dll](ShareLibrary/Moba.Battle/Moba.Battle.csproj)，客户端插件更新见[构建说明](Docs/Infrastructure.md#moba-战斗逻辑库)。
+MOBA 双端分别编译 [Moba.Shared.Battle](Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle) 中的同一份源码，详见[构建说明](Docs/Infrastructure.md#moba-战斗逻辑库)。
 服务端构建不依赖本地 Unity 链接。MMO 沿用 `Demo.*` 程序集名和资源路径。
 
 ## 构建服务器

@@ -15,7 +15,7 @@
 | Avatar | [跨 Game 迁移](Avatar/AvatarEntityImmigrationDesign.md) · [主动退出与会话边界](Avatar/ActiveLogoutDesign.md) |
 | Client | [启动与入场](Client/ClientStartup.md) · [实体与切图](Client/ClientEntities.md) · [MMO 碰撞层](Client/ClientLayers.md) |
 | Data | [配置表接入](Data/DataProjects.md) · [数据框架设计](Data/DataFrameworkDesign.md) |
-| MOBA | [房间与战斗生命周期](MobaDemo.md#房间与战斗生命周期) · [双端共享战斗逻辑](MobaDemo.md#双端共享战斗逻辑) · [构建与同步 DLL](Infrastructure.md#moba-战斗逻辑库) |
+| MOBA | [房间与战斗生命周期](MobaDemo.md#房间与战斗生命周期) · [双端共享战斗逻辑](MobaDemo.md#双端共享战斗逻辑) · [编译共享源码](Infrastructure.md#moba-战斗逻辑库) |
 | Foundation | [异常处理](Foundation/ErrorHandling.md) · [共享数学库](Foundation/SharedMathematics.md) |
 | Foundation | [确定性随机数](Foundation/DeterministicRandom.md) · [固定逻辑帧时钟](Foundation/FixedTick.md) |
 | Protocol | [RPC 与系统命令](Protocol/RpcAndSystemCommand.md) · [RPC 初版方案（历史参考）](Protocol/RpcDesign.md) |

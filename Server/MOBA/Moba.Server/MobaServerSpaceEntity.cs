@@ -23,8 +23,10 @@ public partial class MobaServerSpaceEntity : ServerSpaceEntity
             throw new InvalidOperationException("A battle is already running.");
         }
 
-        CurrentBattle = new ServerBattle(Guid, onFixedTick, EndBattle);
-        return CurrentBattle;
+        var battle = new ServerBattle();
+        battle.Init(Guid, onFixedTick, EndBattle);
+        CurrentBattle = battle;
+        return battle;
     }
 
     /// <summary>只停止本局的调度，保留房间成员和局外组件。</summary>
@@ -32,7 +34,7 @@ public partial class MobaServerSpaceEntity : ServerSpaceEntity
     {
         var battle = CurrentBattle;
         CurrentBattle = null;
-        battle?.End();
+        battle?.UnInit();
     }
 
     /// <summary>在成员和空间组件开始清理前终止仍在运行的战斗。</summary>

@@ -20,10 +20,16 @@ namespace Moba.Client
             }
         }
 
-        private Dictionary<Transform, Binding> _bindings = new Dictionary<Transform, Binding>();
+        private Dictionary<Transform, Binding> _bindings;
 
         internal BattlePresentation()
         {
+        }
+
+        /// <summary>为本局建立独立的视图绑定集合。</summary>
+        internal void Init()
+        {
+            _bindings = new Dictionary<Transform, Binding>();
         }
 
         /// <summary>以当前逻辑姿态初始化两个端点。采样函数只返回局内状态对应的局部姿态，不修改对局或绑定。</summary>
@@ -31,7 +37,7 @@ namespace Moba.Client
         {
             if (_bindings == null)
             {
-                throw new InvalidOperationException("Cannot bind a view after the battle has ended.");
+                throw new InvalidOperationException("Battle presentation is not initialized.");
             }
             if (target == null)
             {
@@ -69,7 +75,8 @@ namespace Moba.Client
             }
         }
 
-        internal void End()
+        /// <summary>解除所有视图和采样回调引用，场景对象由创建方管理。</summary>
+        internal void UnInit()
         {
             _bindings = null;
         }

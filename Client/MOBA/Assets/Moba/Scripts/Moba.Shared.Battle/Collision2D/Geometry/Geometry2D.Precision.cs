@@ -6,7 +6,7 @@ namespace Collision2D
     public static partial class Geometry2D
     {
         // 减法先扩宽，允许两个合法端点跨越整个定点数范围。
-        private readonly struct WideVector
+        internal readonly struct WideVector
         {
             public readonly WideFixed X;
             public readonly WideFixed Y;

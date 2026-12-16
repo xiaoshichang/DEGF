@@ -12,12 +12,9 @@ namespace Moba.Client
         private readonly FixedTickClock _clock = new FixedTickClock(BattleInstance.TickRate, Stopwatch.Frequency);
         private Action<FixedTickContext> _onFixedTick;
         private long _lastTimestamp;
-        private bool _ended;
 
-        internal ClientBattle(Action<FixedTickContext> onFixedTick)
+        internal ClientBattle()
         {
-            _onFixedTick = onFixedTick;
-            _lastTimestamp = Stopwatch.GetTimestamp();
         }
 
         public BattleInstance Battle { get; } = new BattleInstance();
@@ -26,6 +23,15 @@ namespace Moba.Client
         public ulong CurrentTick => Battle.CurrentTick;
         public long PendingTicks => _clock.PendingTicks;
         public double InterpolationAlpha => _clock.InterpolationAlpha;
+
+        /// <summary>初始化共享模拟和表现绑定，准备完成后开始累计本局时间。</summary>
+        internal void Init(Action<FixedTickContext> onFixedTick)
+        {
+            Battle.Init();
+            Presentation.Init();
+            _onFixedTick = onFixedTick;
+            _lastTimestamp = Stopwatch.GetTimestamp();
+        }
 
         /// <summary>先按固定步长推进模拟并采样，再对最近两步插值一次，零逻辑步时仍更新表现。</summary>
         internal void Update()
@@ -38,8 +44,8 @@ namespace Moba.Client
             {
                 Battle.FixedTick(context);
                 _onFixedTick?.Invoke(context);
-                // 帧末回调可能结束本局，甚至已在同一房间开启下一局。
-                if (_ended)
+                // 结束战斗后不再补帧或采样姿态。
+                if (!Battle.IsInitialized)
                 {
                     return;
                 }
@@ -48,12 +54,13 @@ namespace Moba.Client
             Presentation.Interpolate((float)InterpolationAlpha);
         }
 
-        /// <summary>释放本局持有的模拟回调及视图引用，场景对象仍由创建方销毁。</summary>
-        internal void End()
+        /// <summary>解除本局回调和视图绑定后释放碰撞世界，场景对象仍由创建方销毁。</summary>
+        internal void UnInit()
         {
-            _ended = true;
             _onFixedTick = null;
-            Presentation.End();
+            _clock.Reset();
+            Presentation.UnInit();
+            Battle.UnInit();
         }
     }
 }

@@ -10,6 +10,13 @@ namespace FixedNumerics
         public static FixedPoint Min(FixedPoint left, FixedPoint right) => left < right ? left : right;
         public static FixedPoint Max(FixedPoint left, FixedPoint right) => left > right ? left : right;
 
+        /// <summary>直接求向下取整的整数商，避免定点除法先截断使负数落入相邻网格。</summary>
+        public static long FloorRatio(FixedPoint value, FixedPoint divisor)
+        {
+            long quotient = Math.DivRem(value.Raw, divisor.Raw, out long remainder);
+            return remainder != 0 && (remainder < 0) != (divisor.Raw < 0) ? quotient - 1 : quotient;
+        }
+
         public static FixedPoint Clamp(FixedPoint value, FixedPoint minimum, FixedPoint maximum)
         {
             if (minimum > maximum)

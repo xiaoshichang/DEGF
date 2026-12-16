@@ -34,8 +34,10 @@ namespace Moba.Client
             {
                 throw new InvalidOperationException("A battle is already running.");
             }
-            CurrentBattle = new ClientBattle(onFixedTick);
-            return CurrentBattle;
+            var battle = new ClientBattle();
+            battle.Init(onFixedTick);
+            CurrentBattle = battle;
+            return battle;
         }
 
         /// <summary>结束当前战斗，保留房间和成员，允许在同一房间重新开局。</summary>
@@ -43,10 +45,10 @@ namespace Moba.Client
         {
             var battle = CurrentBattle;
             CurrentBattle = null;
-            battle?.End();
+            battle?.UnInit();
         }
 
-        /// <summary>局外系统更新后驱动当前战斗，异常只终止发生错误的那一局。</summary>
+        /// <summary>局外系统更新后驱动当前战斗，更新异常时结束战斗。</summary>
         public override void Update()
         {
             base.Update();
@@ -67,10 +69,7 @@ namespace Moba.Client
             }
             catch (Exception exception)
             {
-                if (ReferenceEquals(CurrentBattle, battle))
-                {
-                    EndBattle();
-                }
+                EndBattle();
                 DELogger.Error(nameof(MobaGameInstance), $"Battle update failed at local tick {battle.CurrentTick}. {exception}");
             }
         }

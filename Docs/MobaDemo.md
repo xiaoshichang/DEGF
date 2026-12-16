@@ -48,7 +48,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 `BattleInstance.CurrentTick` 初始为 0，只接受 30 Hz 且帧号为上一帧加一的上下文。跳帧、重复帧或帧率不符会抛出异常。
 两端独立累计时间，不能直接把客户端本地帧号当作服务器权威帧号。
 
-共享入口目前负责单步校验和帧号推进。后续局内实体、属性描述、组件、寻路与移动计算放在战斗库。
+共享入口目前负责单步校验、帧号推进和[碰撞世界](Foundation/CollisionWorld.md)的生命周期。后续局内实体、属性描述、组件、寻路与移动计算放在战斗库。
 服务端负责裁决和按可见范围下发状态，客户端负责本人预测、校正和显示。共享算法允许两端处理不同范围的对象。
 
 ## 房间与战斗生命周期
@@ -61,7 +61,13 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 自动清理 | 离房、换房或退出游戏实例 | 房间开始清理前 |
 
 客户端要求本人已完整入房且空间已初始化，服务端要求空间已初始化。双方都拒绝重复开局。
-可向 `StartBattle` 传入帧末回调。共享模拟完成后执行回调，客户端随后采样姿态。回调中结束本局会中止旧局剩余的补帧和表现更新。
+驱动层显式管理单局的初始化、推进和清理。
+
+1. `StartBattle` 创建驱动并调用 `Init`。驱动先调用 `BattleInstance.Init()` 创建本局碰撞世界，然后客户端初始化表现绑定，服务端启动调度。
+   只有初始化成功后才设置 `CurrentBattle`。服务端调度启动失败时调用 `UnInit` 清理已初始化的状态。
+2. 每步调用 `BattleInstance.FixedTick`，随后执行可选的帧末回调。回调可以结束当前战斗，此时停止补帧和表现更新。开局由房间流程发起。
+3. `EndBattle` 先清空 `CurrentBattle`，再调用驱动的 `UnInit`。客户端解除视图绑定，服务端停止调度，最后各自调用 `BattleInstance.UnInit()`。
+   清理后保留最终帧号用于日志，原碰撞体 ID 失效。初始化前和清理后均不能推进逻辑帧。
 
 结束战斗后可以留在原房间。再次开局会创建新的时钟和模拟实例，从第 1 帧重新推进，客户端也会建立新的视图绑定集合。
 后续联机接入须区分同一房间的不同对局，避免迟到的旧局输入、状态或结算消息影响新局。相关工作见[开发计划](MobaDevelopmentPlan.md#m2-实时联机与状态同步框架)。
@@ -75,7 +81,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 ## 客户端逻辑帧与表现插值
 
 收包和采集输入后，`MobaGameInstance.Update()` 先调用基类更新局外系统，再驱动当前战斗。MOBA 不注册 `EntityUpdateSystem`。
-战斗更新异常会记录本地帧号并结束发生错误的那一局。
+战斗更新异常会记录本地帧号并结束当前战斗。
 
 1. [ClientBattle](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattle.cs) 用 `Stopwatch` 累计时间，
    按 30 Hz 执行 0～4 次逻辑步，剩余积压留到下一帧。每步结束时采样绑定对象的逻辑姿态。
@@ -95,7 +101,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 调度器用 `Stopwatch` 的时间增量推进[固定逻辑帧时钟](Foundation/FixedTick.md)。每次唤醒最多消费 4 帧，
 扣除回调耗时后将剩余等待向上取整到毫秒。出现积压或下一帧已到期时，用 0 ms 的一次性 `DETimer` 交回事件循环后继续。
-帧末回调中结束战斗会终止补帧。调度异常时记录房间 ID、帧号和异常，仅结束发生错误的那一局。
+调度异常时由房间调用 `EndBattle()`，调度器记录房间 ID、帧号和异常。
 
 ## 本地配置
 

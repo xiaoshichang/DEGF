@@ -119,19 +119,7 @@ Split a path at changes in direction. A miss returns `false` and a default hit r
 
 ## 2D collision queries
 
-M2-01 will add collider registration, indexing and filtering to `Collision2D`. DEGF will manage each world's lifetime.
-M1-04 only operates on the shapes supplied by the caller.
-
-Start with a lightweight, in-house 2D query library using fixed-point geometry and a uniform grid for dynamic colliders.
-**Gameplay depends only on the public collision API.** A faster spatial index or physics engine can replace the implementation behind that API.
-
-- Each space owns its collision world. Create it in one place. Use opaque, world-local collider IDs to register, move, enable and remove shapes.
-  Keep grid cells, engine handles, native resources and numeric conversions inside the implementation.
-- Expose overlap, ray and shape casts through `Collision2D` shapes, layer masks and hit records. Use caller-owned buffers for multiple hits.
-  Return collider IDs for overlaps. Cast hits include the fraction of the requested displacement and, for a new contact, its point and normal.
-- Count touching as contact. Flag initial overlap at fraction zero so callers can distinguish it from a new impact. Return each collider once per query.
-  For gameplay that filters targets, collect all relevant hits before selecting the first valid one.
-  Resolve equal contact times by gameplay priority and stable unit ID, independently of index traversal or registration order.
-- Gameplay owns entity mapping, team and skill rules, blocking, piercing and movement response. Keep engine callbacks out of battle logic.
-- Before replacing the implementation, compare query cost, allocations and total tick time under the same workload, including dense groups of units.
-  Preserve client and server agreement on boundary contacts, initial overlaps and first-hit selection. A faster candidate search must not omit valid hits.
+Each `BattleInstance` owns a [collision world](CollisionWorld.md) for the lifetime of one match.
+It uses a sparse uniform grid to find candidates and the geometry routines above to check exact contacts.
+`FixedMath.FloorRatio` computes a floor quotient directly, so a negative coordinate just below a cell boundary remains in the correct cell.
+Cast results are ordered by exact contact time before truncation. Use `ContactGroup` to identify simultaneous hits in one query.

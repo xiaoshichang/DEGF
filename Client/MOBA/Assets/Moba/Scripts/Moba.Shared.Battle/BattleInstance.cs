@@ -1,4 +1,5 @@
 using System;
+using Collision2D;
 using FixedTick;
 
 namespace Moba.Battle
@@ -7,12 +8,33 @@ namespace Moba.Battle
     public sealed class BattleInstance
     {
         public const int TickRate = 30;
+        private CollisionWorld2D _collisionWorld;
+
+        public bool IsInitialized => _collisionWorld != null;
+
+        /// <summary>每场战斗独占一个碰撞世界，局内系统在逻辑帧内显式更新和查询。</summary>
+        public ICollisionWorld2D CollisionWorld => _collisionWorld;
 
         /// <summary>本局最近完成的逻辑帧，首帧执行前为零。</summary>
         public ulong CurrentTick { get; private set; }
 
+        /// <summary>由双端驱动在开局时调用，建立本局碰撞世界，首个逻辑步从第 1 帧开始。</summary>
+        public void Init()
+        {
+            if (IsInitialized)
+            {
+                throw new InvalidOperationException("The battle is already initialized.");
+            }
+            _collisionWorld = new CollisionWorld2D();
+            CurrentTick = 0;
+        }
+
         public void FixedTick(in FixedTickContext context)
         {
+            if (!IsInitialized)
+            {
+                throw new InvalidOperationException("The battle must be initialized before advancing a tick.");
+            }
             if (context.TickRate != TickRate || context.Tick != checked(CurrentTick + 1))
             {
                 throw new InvalidOperationException(
@@ -21,6 +43,13 @@ namespace Moba.Battle
 
             // 后续在此执行局内系统，全部完成后再提交本帧帧号。
             CurrentTick = context.Tick;
+        }
+
+        /// <summary>结束本局，撤销碰撞世界并使旧句柄失效。允许重复清理，保留最终帧号供驱动层记录。</summary>
+        public void UnInit()
+        {
+            _collisionWorld?.UnInit();
+            _collisionWorld = null;
         }
     }
 }

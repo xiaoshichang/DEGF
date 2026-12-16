@@ -102,7 +102,7 @@ namespace Collision2D
             return direction.Cross(a).Sign * direction.Cross(b).Sign <= 0;
         }
 
-        private static AABB2D Bounds(Segment2D segment)
+        internal static AABB2D Bounds(Segment2D segment)
         {
             var a = segment.Start;
             var b = segment.End;

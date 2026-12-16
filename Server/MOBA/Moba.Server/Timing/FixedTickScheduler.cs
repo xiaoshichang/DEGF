@@ -12,7 +12,7 @@ internal sealed class FixedTickScheduler
     private readonly FixedTickClock _clock;
     private readonly Action<FixedTickContext> _onFixedTick;
     private readonly Action _onTimer;
-    private Action? _onFailure;
+    private readonly Action _onFailure;
     private long _lastTimestamp;
     private ulong _timerId;
 
@@ -44,7 +44,6 @@ internal sealed class FixedTickScheduler
     public void Stop()
     {
         IsRunning = false;
-        _onFailure = null;
         if (_timerId != 0)
         {
             DETimer.CancelTimer(_timerId);
@@ -75,10 +74,8 @@ internal sealed class FixedTickScheduler
         }
         catch (Exception exception)
         {
-            // 已结束的旧局可能在回调中开启了新局，不能再通知房间结束当前战斗。
-            var onFailure = _onFailure;
-            Stop();
-            onFailure?.Invoke();
+            // 由房间统一结束战斗，UnInit 负责停止调度。
+            _onFailure();
             DELogger.Error(nameof(FixedTickScheduler), $"Fixed tick stopped for space {_spaceId} at tick {CurrentTick}. {exception}");
         }
     }

@@ -5,7 +5,7 @@ namespace Collision2D
     public static partial class Geometry2D
     {
         // 保留首次接触的精确根 t = (a - sqrt(r)) / d，d > 0。所有候选比较和接触点计算都在量化之前进行。
-        private readonly struct ContactTime
+        internal readonly struct ContactTime
         {
             private readonly WideFixed _a;
             private readonly WideFixed _r;
@@ -46,13 +46,13 @@ namespace Collision2D
                 return new FixedVector2(Evaluate(start.X, delta.X, divisor), Evaluate(start.Y, delta.Y, divisor));
             }
 
-            public bool EarlierThan(ContactTime other)
+            public int CompareTo(ContactTime other)
             {
                 // 比较 x + sqrt(left) 和 sqrt(right)，将 x 化为非负后两边可安全平方。
                 WideFixed x = _a * other._d - other._a * _d;
                 WideFixed left = other._r * _d * _d;
                 WideFixed right = _r * other._d * other._d;
-                return x.Sign < 0 ? CompareRoots(-x, right, left) > 0 : CompareRoots(x, left, right) < 0;
+                return x.Sign < 0 ? -CompareRoots(-x, right, left) : CompareRoots(x, left, right);
             }
 
             private static int CompareRoots(WideFixed x, WideFixed left, WideFixed right)

@@ -52,11 +52,10 @@ namespace Collision2D
         }
 
         // 单次查询只保留最早的候选。法线用 (base + delta * t) / divisor 表示，避免提前截断。
-        private struct Sweep
+        internal struct Sweep
         {
-            private readonly FixedVector2 _origin;
+            private readonly Circle2D _start;
             private readonly WideVector _motion;
-            private readonly WideFixed _radius;
             private ContactTime _time;
             private WideVector _normalBase;
             private WideVector _normalDelta;
@@ -64,22 +63,32 @@ namespace Collision2D
 
             public Sweep(Segment2D ray) : this()
             {
-                _origin = ray.Start;
+                _start = new Circle2D(ray.Start, 0);
                 _motion = new WideVector(ray.End) - new WideVector(ray.Start);
             }
 
             public Sweep(Circle2D circle, FixedVector2 motion) : this()
             {
-                _origin = circle.Center;
+                _start = circle;
                 _motion = new WideVector(motion);
-                _radius = circle.Radius;
             }
+
+            public ContactTime Time => _time;
+
+            public bool Against(Circle2D target, out GeometryHit2D hit) =>
+                AgainstCircle(target, default, Intersects(_start, target), out hit);
+
+            public bool Against(Capsule2D target, out GeometryHit2D hit) =>
+                AgainstSegment(target.Axis, target.Radius, Intersects(target, _start), out hit);
+
+            public bool Against(AABB2D target, out GeometryHit2D hit) =>
+                AgainstBox(target, Intersects(_start, target), out hit);
 
             public bool AgainstCircle(Circle2D target, WideVector motion, bool initial, out GeometryHit2D hit)
             {
                 if (!initial)
                 {
-                    CheckPoint(new WideVector(target.Center), _motion - motion, _radius + target.Radius);
+                    CheckPoint(new WideVector(target.Center), _motion - motion, (WideFixed)_start.Radius + target.Radius);
                 }
                 return Finish(initial, out hit);
             }
@@ -90,7 +99,7 @@ namespace Collision2D
                 {
                     var start = new WideVector(axis.Start);
                     var end = new WideVector(axis.End);
-                    WideFixed combined = _radius + radius;
+                    WideFixed combined = _start.Radius + radius;
                     if (axis.Start != axis.End)
                     {
                         CheckSide(start, end, combined);
@@ -110,26 +119,27 @@ namespace Collision2D
                     var c = new WideVector(box.Max);
                     var b = new WideVector(c.X, a.Y);
                     var d = new WideVector(a.X, c.Y);
-                    CheckSide(a, b, _radius);
-                    CheckSide(b, c, _radius);
-                    CheckSide(c, d, _radius);
-                    CheckSide(d, a, _radius);
-                    CheckPoint(a, _motion, _radius);
-                    CheckPoint(b, _motion, _radius);
-                    CheckPoint(c, _motion, _radius);
-                    CheckPoint(d, _motion, _radius);
+                    WideFixed radius = _start.Radius;
+                    CheckSide(a, b, radius);
+                    CheckSide(b, c, radius);
+                    CheckSide(c, d, radius);
+                    CheckSide(d, a, radius);
+                    CheckPoint(a, _motion, radius);
+                    CheckPoint(b, _motion, radius);
+                    CheckPoint(c, _motion, radius);
+                    CheckPoint(d, _motion, radius);
                 }
                 return Finish(initial, out hit);
             }
 
             private bool IsEarlier(ContactTime candidate)
             {
-                return candidate.InRange && (!_time.IsSet || candidate.EarlierThan(_time));
+                return candidate.InRange && (!_time.IsSet || candidate.CompareTo(_time) < 0);
             }
 
             private void CheckPoint(WideVector center, WideVector relativeMotion, WideFixed radius)
             {
-                var offset = new WideVector(_origin) - center;
+                var offset = new WideVector(_start.Center) - center;
                 WideFixed approach = -offset.Dot(relativeMotion);
                 if (approach.Sign <= 0)
                 {
@@ -152,7 +162,7 @@ namespace Collision2D
             private void CheckSide(WideVector start, WideVector end, WideFixed radius)
             {
                 var edge = end - start;
-                var offset = new WideVector(_origin) - start;
+                var offset = new WideVector(_start.Center) - start;
                 var normal = edge.Perpendicular;
                 if (offset.Dot(normal).Sign < 0)
                 {
@@ -205,7 +215,8 @@ namespace Collision2D
             {
                 if (initial)
                 {
-                    hit = new GeometryHit2D(FixedPoint.Zero, _origin, FixedVector2.Zero, true);
+                    _time = new ContactTime(0, 0, 1);
+                    hit = new GeometryHit2D(FixedPoint.Zero, _start.Center, FixedVector2.Zero, true);
                     return true;
                 }
                 if (!_time.IsSet)
@@ -213,8 +224,9 @@ namespace Collision2D
                     hit = default;
                     return false;
                 }
-                var origin = new WideVector(_origin);
-                var point = _time.Evaluate(origin * _divisor - _normalBase * _radius, _motion * _divisor - _normalDelta * _radius, _divisor);
+                var origin = new WideVector(_start.Center);
+                WideFixed radius = _start.Radius;
+                var point = _time.Evaluate(origin * _divisor - _normalBase * radius, _motion * _divisor - _normalDelta * radius, _divisor);
                 var normal = _time.Evaluate(_normalBase, _normalDelta, _divisor);
                 hit = new GeometryHit2D(_time.Evaluate(0, 1, 1), point, normal, false);
                 return true;

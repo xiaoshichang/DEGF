@@ -23,13 +23,13 @@
 
 ## 传输格式
 
-[BattleSnapshot](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleSnapshot.cs) 和
-[BattleSnapshotCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleSnapshotCodec.cs)
+[BattleFrameSnapshot](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleFrameSnapshot.cs) 和
+[BattleFrameSnapshotCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleFrameSnapshotCodec.cs)
 位于 `Moba.Shared.Battle` 的 `Moba.Battle` 命名空间。`BattleId` 由外层 RPC 携带，内部按下表顺序使用[共享编解码器](MobaBattleSerialization.md)。
 
 | 顺序 | 字段 | 编码 | 约定 |
 | --- | --- | --- | --- |
-| 1 | `ServerTick` | VarUInt64，1～10 字节 | 服务端已完成的逻辑帧号，从 1 开始 |
+| 1 | `ServerFrameID` | VarUInt64，1～10 字节 | 服务端已完成的逻辑帧号，从 1 开始 |
 | 2 | `ServerTimeUs` | Int64，大端，8 字节 | 当前帧理论结束边界的 Game 单调时间，单位微秒，非负 |
 | 3 | `LastProcessedCommandSeq` | VarUInt32，1～5 字节 | 接收者本人的累计处理进度，零表示没有可报告的确认 |
 | 4 | `Type` | Byte，1 字节 | `Full = 0`，`Delta = 1`，其他值无效 |
@@ -50,32 +50,32 @@ AC 02   00 00 00 00 00 98 96 80   69   01
 1. `Input.ProcessInputs` 消费已到期的指令，`Battle.FixedTick` 完成当前逻辑步。
 2. `FrameStateSync.AfterFixedTick` 遍历房间成员，跳过未就绪或正在退出的玩家。按接收会话决定发送全量或差异。
 3. `CaptureState(type)` 只读采集当前帧公共数据。相同类型只采集一次，不同玩家的[输入确认号](MobaBattleInput.md#累计确认)单独写入各自的头。
-4. `SendBattleState` 通过原有 RPC 提交发送。`LastSnapshotTick` 记录至少成功提交给一人的最近帧号。最后执行对局的可选帧末回调。
+4. `SendBattleState` 通过原有 RPC 提交发送。`LastSnapshotFrameID` 记录至少成功提交给一人的最近帧号。最后执行对局的可选帧末回调。
 
-`FixedTickScheduler.GetTickTimeUs` 使用与[网络校时](../Foundation/NetworkTime.md)相同的 `Stopwatch` 时间基准，按整数计算。
+`FixedTickScheduler.GetFrameTimeUs` 使用与[网络校时](../Foundation/NetworkTime.md)相同的 `Stopwatch` 时间基准，按整数计算。
 
 ```text
 startUs = floor(startTimestamp × 1,000,000 / Stopwatch.Frequency)
-ServerTimeUs = startUs + floor(ServerTick × 1,000,000 / TickRate)
+ServerTimeUs = startUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 ```
 
-每帧从起点独立计算，补帧不会把相邻逻辑帧的时间压缩到同一个发送时刻。时间锚点描述理论帧边界，服务器实际完成的进度以 `ServerTick` 为准。
+每帧从起点独立计算，补帧不会把相邻逻辑帧的时间压缩到同一个发送时刻。时间锚点描述理论帧边界，服务器实际完成的进度以 `ServerFrameID` 为准。
 
 ## 客户端接收与应用
 
 - 收包时校验当前本人、房间和 `BattleId`。`FrameStateSync.Receive` 校验头部，忽略重复和旧帧，按序放入最多 64 份快照的 FIFO。
-  `LastReceivedServerTick` 只表示已入队的最高帧号。网络回调不应用状态，不推进确认。
+  `LastReceivedServerFrameID` 只表示已入队的最高帧号。网络回调不应用状态，不推进确认。
 - 每个本地逻辑步开始时，`FrameStateSync.BeforeFixedTick` 按序处理队列中的全部快照。若一次收到 101、102、103 三份差异，必须逐一应用。
   没有本地逻辑步的渲染帧只做表现插值，待处理快照保留到下一逻辑步。
 - 检查时间锚点严格递增，非零确认不得回退或超过本局本人成功提交的最大序号。`ApplyState(snapshot)` 成功后才更新
-  `LastAppliedServerTick`、`ServerTimeUs` 和 `LastProcessedCommandSeq`。零确认不会撤销已经发布的进度。
-- 成功处理多份快照后，本地模拟仍只按自己的时钟消费当前这一步。不会用 `ServerTick` 重置 `FixedTickClock` 或 `BattleInstance.CurrentTick`，
-  也不会在收包阶段写入 `Transform`。M2-08 再维护历史，预测和输入重放留到 M4。
+  `LastAppliedServerFrameID`、`ServerTimeUs` 和 `LastProcessedCommandSeq`。零确认不会撤销已经发布的进度。
+- 成功处理多份快照后，本地模拟仍只按自己的时钟消费当前这一步。不会用 `ServerFrameID` 重置 `FixedTickClock` 或 `BattleInstance.CurrentFrameID`，
+  也不会在收包阶段写入 `Transform`。每份成功应用的快照都分别更新[权威帧历史与输入缓存](MobaBattleHistory.md)，预测和输入重放留到 M4。
 
 ## 玩法接入约定
 
-`ServerBattle.FrameStateSync.CaptureState` 接收 `BattleSnapshotType`，返回 `ReadOnlyMemory<byte>`。
-`ClientBattle.FrameStateSync.ApplyState` 接收 `BattleSnapshot`，返回是否已完整应用。具体玩法接入时遵循以下约定。
+`ServerBattle.FrameStateSync.CaptureState` 接收 `BattleFrameSnapshotType`，返回 `ReadOnlyMemory<byte>`。
+`ClientBattle.FrameStateSync.ApplyState` 接收 `BattleFrameSnapshot`，返回是否已完整应用。具体玩法接入时遵循以下约定。
 
 - 全量描述当前接收范围内的全部权威字段，差异只携带变化字段的最新绝对值。例如血量从 800 变为 700 时写入 700。
   实体增加和删除也需要业务格式明确表示。字段掩码可复用[整数编码](MobaBattleSerialization.md#变化掩码)。

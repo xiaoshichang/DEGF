@@ -14,7 +14,7 @@ public sealed class ServerBattleInput
     }
 
     /// <summary>参数依次为本帧、服务端确定的执行者和指令。正常返回即处理完毕，业务拒绝也确认。未设置时拒绝全部指令。</summary>
-    public Action<FixedTickContext, BattleEntityId, BattleInput>? CommandHandler { get; set; }
+    public Action<FixedFrameContext, BattleEntityId, BattleInput>? CommandHandler { get; set; }
 
     internal void AddPlayer(ServerMOBAAvatar avatar, BattleEntityId entityId)
     {
@@ -30,15 +30,15 @@ public sealed class ServerBattleInput
         _ordered = null;
     }
 
-    internal void Receive(ServerMOBAAvatar avatar, ulong earliestTick, byte[] message)
+    internal void Receive(ServerMOBAAvatar avatar, ulong earliestFrameID, byte[] message)
     {
         if (BattleInputCodec.TryDecode(message, out var input))
         {
-            _queues[avatar.Guid].Enqueue(avatar.SessionCmpt.ClientSessionId, earliestTick, input);
+            _queues[avatar.Guid].Enqueue(avatar.SessionCmpt.ClientSessionId, earliestFrameID, input);
         }
     }
 
-    internal void ProcessInputs(FixedTickContext context)
+    internal void ProcessInputs(FixedFrameContext context)
     {
         // 只在绑定变化后重建顺序，处理回调中的解绑不改变本次遍历。
         _ordered ??= _queues.Values.OrderBy(queue => queue.EntityId.Value).ToArray();

@@ -9,31 +9,31 @@ namespace FixedTick
         // 不足一帧的分子，分母为 Frequency。每次累计后都满足 0 <= _remainder < Frequency。
         private long _remainder;
 
-        public FixedTickClock(int tickRate, long frequency)
+        public FixedTickClock(int frameRate, long frequency)
         {
-            FixedTickMath.ValidateTickRate(tickRate);
+            FixedFrameMath.ValidateFrameRate(frameRate);
             if (frequency <= 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(frequency));
             }
-            TickRate = tickRate;
+            FrameRate = frameRate;
             Frequency = frequency;
         }
 
         /// <summary>每秒逻辑帧数。</summary>
-        public int TickRate { get; }
+        public int FrameRate { get; }
 
         /// <summary>外部时间源每秒的计数，与 Advance 的输入使用相同单位。</summary>
         public long Frequency { get; }
 
         /// <summary>最近已消费的帧号，初始值为 0。</summary>
-        public ulong CurrentTick { get; private set; }
+        public ulong CurrentFrameID { get; private set; }
 
-        public long PendingTicks { get; private set; }
-        public bool HasPendingTick => PendingTicks != 0;
+        public long PendingFrames { get; private set; }
+        public bool HasPendingFrame => PendingFrames != 0;
 
         /// <summary>距下一帧还需的时间源计数，向上取整。已有可消费帧时返回零。</summary>
-        public long TimeUntilNextTick => HasPendingTick ? 0 : 1 + (Frequency - _remainder - 1) / TickRate;
+        public long TimeUntilNextFrame => HasPendingFrame ? 0 : 1 + (Frequency - _remainder - 1) / FrameRate;
 
         /// <summary>仅供表现插值的分数帧进度，范围为 [0, 1)，不包含积压的完整帧。</summary>
         public double InterpolationAlpha
@@ -56,42 +56,42 @@ namespace FixedTick
 
             long added;
             long remainder;
-            if (elapsed <= (long.MaxValue - _remainder) / TickRate)
+            if (elapsed <= (long.MaxValue - _remainder) / FrameRate)
             {
-                added = Math.DivRem(elapsed * TickRate + _remainder, Frequency, out remainder);
+                added = Math.DivRem(elapsed * FrameRate + _remainder, Frequency, out remainder);
             }
             else
             {
                 // 中间乘积可能溢出，即使除以频率后的完整帧数仍可表示。
-                BigInteger total = (BigInteger)elapsed * TickRate + _remainder;
+                BigInteger total = (BigInteger)elapsed * FrameRate + _remainder;
                 added = (long)BigInteger.DivRem(total, Frequency, out var fraction);
                 remainder = (long)fraction;
             }
 
-            PendingTicks = checked(PendingTicks + added);
+            PendingFrames = checked(PendingFrames + added);
             _remainder = remainder;
         }
 
         /// <summary>消费一个完整帧并返回该帧的上下文。预算不足时返回 false 和默认上下文。</summary>
-        public bool TryConsumeTick(out FixedTickContext context)
+        public bool TryConsumeFrame(out FixedFrameContext context)
         {
-            if (!HasPendingTick)
+            if (!HasPendingFrame)
             {
                 context = default;
                 return false;
             }
 
-            context = new FixedTickContext(checked(CurrentTick + 1), TickRate);
-            CurrentTick = context.Tick;
-            --PendingTicks;
+            context = new FixedFrameContext(checked(CurrentFrameID + 1), FrameRate);
+            CurrentFrameID = context.FrameID;
+            --PendingFrames;
             return true;
         }
 
         /// <summary>以已完成帧号重建时间基准，清空待执行帧和分数余量，保留帧率与时间源频率。</summary>
-        public void Reset(ulong currentTick = 0)
+        public void Reset(ulong currentFrameID = 0)
         {
-            CurrentTick = currentTick;
-            PendingTicks = 0;
+            CurrentFrameID = currentFrameID;
+            PendingFrames = 0;
             _remainder = 0;
         }
     }

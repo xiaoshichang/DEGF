@@ -7,7 +7,7 @@ namespace Moba.Battle
     /// <summary>双端共享的单局逻辑状态。驱动层决定何时推进，每次调用只执行一个固定步长。</summary>
     public sealed class BattleInstance
     {
-        public const int TickRate = 30;
+        public const int FrameRate = 30;
         private CollisionWorld2D _collisionWorld;
 
         public bool IsInitialized => _collisionWorld != null;
@@ -16,7 +16,7 @@ namespace Moba.Battle
         public ICollisionWorld2D CollisionWorld => _collisionWorld;
 
         /// <summary>本局最近完成的逻辑帧，首帧执行前为零。</summary>
-        public ulong CurrentTick { get; private set; }
+        public ulong CurrentFrameID { get; private set; }
 
         /// <summary>由双端驱动在开局时调用，建立本局碰撞世界，首个逻辑步从第 1 帧开始。</summary>
         public void Init()
@@ -26,23 +26,23 @@ namespace Moba.Battle
                 throw new InvalidOperationException("The battle is already initialized.");
             }
             _collisionWorld = new CollisionWorld2D();
-            CurrentTick = 0;
+            CurrentFrameID = 0;
         }
 
-        public void FixedTick(in FixedTickContext context)
+        public void FixedTick(in FixedFrameContext context)
         {
             if (!IsInitialized)
             {
-                throw new InvalidOperationException("The battle must be initialized before advancing a tick.");
+                throw new InvalidOperationException("The battle must be initialized before advancing a frame.");
             }
-            if (context.TickRate != TickRate || context.Tick != checked(CurrentTick + 1))
+            if (context.FrameRate != FrameRate || context.FrameID != checked(CurrentFrameID + 1))
             {
                 throw new InvalidOperationException(
-                    $"Cannot advance battle from tick {CurrentTick} at {TickRate} Hz to tick {context.Tick} at {context.TickRate} Hz.");
+                    $"Cannot advance battle from frame {CurrentFrameID} at {FrameRate} Hz to frame {context.FrameID} at {context.FrameRate} Hz.");
             }
 
             // 后续在此执行局内系统，全部完成后再提交本帧帧号。
-            CurrentTick = context.Tick;
+            CurrentFrameID = context.FrameID;
         }
 
         /// <summary>结束本局，撤销碰撞世界并使旧句柄失效。允许重复清理，保留最终帧号供驱动层记录。</summary>

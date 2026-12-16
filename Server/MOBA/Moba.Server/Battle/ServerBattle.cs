@@ -8,7 +8,7 @@ namespace Moba;
 public sealed class ServerBattle
 {
     private FixedTickScheduler? _scheduler;
-    private Action<FixedTickContext>? _onFixedTick;
+    private Action<FixedFrameContext>? _onFixedTick;
 
     internal ServerBattle()
     {
@@ -21,11 +21,11 @@ public sealed class ServerBattle
     public ServerBattleInput Input { get; } = new();
     public ServerBattleFrameStateSync FrameStateSync { get; } = new();
     internal BattleEntityIdAllocator EntityIds { get; } = new();
-    public ulong CurrentTick => Battle.CurrentTick;
-    public long PendingTicks => _scheduler?.PendingTicks ?? 0;
+    public ulong CurrentFrameID => Battle.CurrentFrameID;
+    public long PendingFrames => _scheduler?.PendingFrames ?? 0;
 
     /// <summary>先初始化共享模拟，再启动本局定时调度。启动失败时撤销已完成的初始化。</summary>
-    internal void Init(ServerMOBASpace room, Guid battleId, Action<FixedTickContext>? onFixedTick, Action onFailure)
+    internal void Init(ServerMOBASpace room, Guid battleId, Action<FixedFrameContext>? onFixedTick, Action onFailure)
     {
         BattleId = battleId;
         Battle.Init();
@@ -33,7 +33,7 @@ public sealed class ServerBattle
         {
             _onFixedTick = onFixedTick;
             FrameStateSync.Init(room);
-            _scheduler = new FixedTickScheduler(room.Guid, BattleInstance.TickRate, OnFixedTick, onFailure);
+            _scheduler = new FixedTickScheduler(room.Guid, BattleInstance.FrameRate, OnFixedTick, onFailure);
             _scheduler.Start();
         }
         catch
@@ -61,10 +61,10 @@ public sealed class ServerBattle
 
     internal void ReceiveInput(ServerMOBAAvatar avatar, byte[] message)
     {
-        Input.Receive(avatar, _scheduler!.GetNextInputTick(), message);
+        Input.Receive(avatar, _scheduler!.GetNextInputFrameID(), message);
     }
 
-    private void OnFixedTick(FixedTickContext context)
+    private void OnFixedTick(FixedFrameContext context)
     {
         Input.ProcessInputs(context);
         if (!Battle.IsInitialized)
@@ -72,7 +72,7 @@ public sealed class ServerBattle
             return;
         }
         Battle.FixedTick(context);
-        FrameStateSync.AfterFixedTick(this, _scheduler!.GetTickTimeUs(context.Tick));
+        FrameStateSync.AfterFixedTick(this, _scheduler!.GetFrameTimeUs(context.FrameID));
         _onFixedTick?.Invoke(context);
     }
 

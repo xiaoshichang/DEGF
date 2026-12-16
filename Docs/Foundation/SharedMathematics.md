@@ -69,10 +69,12 @@ Very small nonzero vectors may have a quantized `LengthSquared` of zero. Compare
 Very small diagonal steps may produce no movement.
 
 - Expose values through integer and ratio constructors, arithmetic, comparisons and explicit conversions.
-  Keep raw storage, scale and bit layout out of the public API. Gameplay code must not perform its own scaling, even when carrying movement remainders across ticks.
+  Keep raw storage, scale and bit layout out of the public API.
+  Gameplay code must not perform its own scaling, even when carrying movement remainders across frames.
 - Define precision, rounding, overflow and division-by-zero behavior consistently across Unity and the server.
   A change in observable results requires a compatibility review for prediction and replay.
-- Define units and quantization explicitly for network messages and saved data. Encode values through conversions so the format stays independent of in-memory storage.
+- Define units and quantization explicitly for network messages and saved data.
+  Encode values through conversions so the format stays independent of in-memory storage.
 
 ## 2D geometry
 

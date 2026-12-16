@@ -28,10 +28,10 @@ namespace Moba.Client
         }
 
         /// <summary>仅用于独立的本地对局。联机开局应传入服务端分配的对局标识。</summary>
-        public ClientBattle StartBattle(Action<FixedTickContext> onFixedTick = null) => StartBattle(Guid.NewGuid(), onFixedTick);
+        public ClientBattle StartBattle(Action<FixedFrameContext> onFixedTick = null) => StartBattle(Guid.NewGuid(), onFixedTick);
 
         /// <summary>房间就绪后，使用指定对局标识启动本局模拟和表现。</summary>
-        public ClientBattle StartBattle(Guid battleId, Action<FixedTickContext> onFixedTick = null)
+        public ClientBattle StartBattle(Guid battleId, Action<FixedFrameContext> onFixedTick = null)
         {
             if (battleId == Guid.Empty)
             {
@@ -82,7 +82,7 @@ namespace Moba.Client
             catch (Exception exception)
             {
                 EndBattle();
-                DELogger.Error(nameof(MobaGameInstance), $"Battle update failed at local tick {battle.CurrentTick}. {exception}");
+                DELogger.Error(nameof(MobaGameInstance), $"Battle update failed at local frame {battle.CurrentFrameID}. {exception}");
             }
         }
 

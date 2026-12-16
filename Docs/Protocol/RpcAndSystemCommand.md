@@ -138,8 +138,8 @@ MOBA uses the existing [Avatar proxy routes](#rpc-targets) and RPC argument enco
 | Game to client | `ClientMOBAPlayerAvatar.ReceiveBattleState(Guid battleId, byte[] payload)` | 11–16,384 including the snapshot header |
 
 The Gate identifies the sender and Game validates the Gate and session. Game resolves the controlled unit from the current room and battle.
-Each ready room member receives a [full snapshot followed by per-tick deltas](MobaBattleSnapshot.md), even before a local player binding exists.
-The envelope carries the server tick, its monotonic time in microseconds, the recipient’s input acknowledgement and the snapshot type.
+Each ready room member receives a [full snapshot followed by per-frame deltas](MobaBattleFrameSnapshot.md), even before a local player binding exists.
+The envelope carries the server frame ID, its monotonic time in microseconds, the recipient’s input acknowledgement and the snapshot type.
 Both receivers discard messages for other battles.
 
 Each input contains one [sequenced command](MobaBattleInput.md). Acknowledgements track completed processing on Game and do not trigger a separate RPC.

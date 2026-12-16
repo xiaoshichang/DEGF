@@ -8,9 +8,9 @@ namespace Moba.Client
     /// <summary>单局客户端驱动，按本地时间推进共享模拟，并在每个渲染帧更新表现。</summary>
     public sealed class ClientBattle
     {
-        private const int MaxTicksPerUpdate = 4;
-        private readonly FixedTickClock _clock = new FixedTickClock(BattleInstance.TickRate, Stopwatch.Frequency);
-        private Action<FixedTickContext> _onFixedTick;
+        private const int MaxFramesPerUpdate = 4;
+        private readonly FixedTickClock _clock = new FixedTickClock(BattleInstance.FrameRate, Stopwatch.Frequency);
+        private Action<FixedFrameContext> _onFixedTick;
         private long _lastTimestamp;
 
         internal ClientBattle()
@@ -25,13 +25,13 @@ namespace Moba.Client
         public ClientBattleInput Input { get; }
         public ClientBattleFrameStateSync FrameStateSync { get; }
         public BattlePresentation Presentation { get; } = new BattlePresentation();
-        public int TickRate => _clock.TickRate;
-        public ulong CurrentTick => Battle.CurrentTick;
-        public long PendingTicks => _clock.PendingTicks;
+        public int FrameRate => _clock.FrameRate;
+        public ulong CurrentFrameID => Battle.CurrentFrameID;
+        public long PendingFrames => _clock.PendingFrames;
         public double InterpolationAlpha => _clock.InterpolationAlpha;
 
         /// <summary>初始化共享模拟和表现绑定，准备完成后开始累计本局时间。</summary>
-        internal void Init(Guid battleId, Guid localAvatarId, Action<FixedTickContext> onFixedTick)
+        internal void Init(Guid battleId, Guid localAvatarId, Action<FixedFrameContext> onFixedTick)
         {
             BattleId = battleId;
             Battle.Init();
@@ -48,7 +48,7 @@ namespace Moba.Client
             _clock.Advance(now - _lastTimestamp);
             _lastTimestamp = now;
 
-            for (int i = 0; i < MaxTicksPerUpdate && _clock.TryConsumeTick(out var context); ++i)
+            for (int i = 0; i < MaxFramesPerUpdate && _clock.TryConsumeFrame(out var context); ++i)
             {
                 FrameStateSync.BeforeFixedTick();
                 if (!Battle.IsInitialized)
@@ -62,7 +62,7 @@ namespace Moba.Client
                 {
                     return;
                 }
-                Presentation.CaptureTick();
+                Presentation.CaptureFrame();
             }
             Presentation.Interpolate((float)InterpolationAlpha);
         }

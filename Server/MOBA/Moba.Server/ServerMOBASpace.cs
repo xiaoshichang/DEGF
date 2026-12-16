@@ -22,7 +22,7 @@ public partial class ServerMOBASpace : ServerSpace
     }
 
     /// <summary>房间就绪后显式开局，定时器创建成功后才发布本局实例。</summary>
-    public ServerBattle StartBattle(Action<FixedTickContext>? onFixedTick = null)
+    public ServerBattle StartBattle(Action<FixedFrameContext>? onFixedTick = null)
     {
         if (!IsInitialized)
         {

@@ -9,9 +9,9 @@
 2. `ServerMOBAAvatar.SubmitBattleInput` 使用当前会话和房间定位本局，校验 `BattleId` 和主控关系。Game 在收到该 RPC 时确定最早执行帧。
 3. `ServerBattleInput` 解码公共头。对应玩家的队列过滤旧序号，将合法输入排到队尾。此时还没有执行玩法。
 4. 每个服务端逻辑帧先按主控单位编号升序访问各队列，再调用 `BattleInstance.FixedTick`，下发权威快照后进入帧末回调。
-5. [权威快照](MobaBattleSnapshot.md)携带接收者本人的累计输入确认。客户端成功应用后可读取 `battle.FrameStateSync.LastProcessedCommandSeq`，没有独立 ACK 消息。
+5. [权威快照](MobaBattleFrameSnapshot.md)携带接收者本人的累计输入确认。客户端成功应用后可读取 `battle.FrameStateSync.LastProcessedCommandSeq`，没有独立 ACK 消息。
 
-客户端发送成功、服务端入队、逻辑帧已处理是三个不同的时刻。只有最后一个时刻才能作为客户端清理预测输入的依据。
+客户端发送成功、服务端入队、逻辑帧已处理是三个不同的时刻。客户端应用携带处理结果的权威帧后，才清理[已确认的输入](MobaBattleHistory.md)。
 
 ## 共享指令格式
 
@@ -38,6 +38,8 @@
 客户端要求本人已完整入房、当前对局仍然有效且 `Players.TryGetLocalEntityId` 成功。
 
 - 每个新对局从序号 1 开始。`LastSentCommandSeq` 初始为零，只在本地 RPC 提交成功后推进。
+- `BattleInputCodec.TryEncode` 的缓存重载同时返回消息数组和引用其参数区的 `BattleInput`。提交成功后将指令加入 `PendingCommands`。
+- 未确认指令达到 128 条时暂停提交，待确认腾出空间后可继续提交。已提交的指令不会被覆盖或重发。
 - 返回 `false` 时输出序号为零，不占用候选序号。序号到达 `uint.MaxValue` 后继续提交会抛出 `OverflowException`，不回绕。
 - 在当前客户端生命周期中，离房或更换本人会结束旧对局。旧 `ClientBattle` 引用无法在新对局发送指令。
 
@@ -47,11 +49,11 @@
 对同一局使用和固定帧时钟一致的计数频率，按整数计算，避免将 30 Hz 近似为 33 毫秒。
 
 ```text
-elapsedTicks = floor((receivedTimestamp - startTimestamp) × tickRate / frequency)
-earliestTick = max(currentTick, elapsedTicks) + 1
+elapsedFrames = floor((receivedTimestamp - startTimestamp) × frameRate / frequency)
+earliestFrameID = max(currentFrameID, elapsedFrames) + 1
 ```
 
-这里的接收时刻取 Game 处理输入 RPC 的时刻。恰在帧边界收到的输入归入下一帧。队列只保存换算后的 `earliestTick`。
+这里的接收时刻取 Game 处理输入 RPC 的时刻。恰在帧边界收到的输入归入下一帧。队列只保存换算后的 `earliestFrameID`。
 例如开局 105 ms 时已经过 3 个完整帧周期，即使服务端只完成了第 1 帧，第 2、3 帧补帧也不能使用该输入，最早在第 4 帧处理。
 若前面仍有积压，实际处理可以更晚。
 
@@ -61,8 +63,8 @@ earliestTick = max(currentTick, elapsedTicks) + 1
 
 ### 玩法处理入口
 
-`battle.Input.CommandHandler` 是服务端单一的同步处理入口。参数依次为 `FixedTickContext`、权威 `BattleEntityId` 和 `BattleInput`。
-其中 `context.Tick` 是本次执行帧，进入共享模拟前 `Battle.CurrentTick` 仍是上一帧号。
+`battle.Input.CommandHandler` 是服务端单一的同步处理入口。参数依次为 `FixedFrameContext`、权威 `BattleEntityId` 和 `BattleInput`。
+其中 `context.FrameID` 是本次执行帧，进入共享模拟前 `Battle.CurrentFrameID` 仍是上一帧号。
 
 - 处理函数正常返回，表示本条指令已作出最终处理。执行成功和业务拒绝都会推进确认，未安装处理函数时按拒绝处理。
 - 未知指令、非法参数或玩法规则不允许时，应在修改状态前拒绝。解析不可信参数时应在具体消息入口处理解码失败。

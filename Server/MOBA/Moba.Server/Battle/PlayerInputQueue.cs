@@ -7,12 +7,12 @@ namespace Moba;
 internal sealed class PlayerInputQueue
 {
     private const int Capacity = 64;
-    private const int MaxCommandsPerTick = 8;
+    private const int MaxCommandsPerFrame = 8;
     private readonly ServerMOBAAvatar _avatar;
-    private readonly Queue<(ulong EarliestTick, BattleInput Input)> _pending = new(Capacity);
+    private readonly Queue<(ulong EarliestFrameID, BattleInput Input)> _pending = new(Capacity);
     private ulong _sessionId;
     private uint _lastReceivedSeq;
-    private ulong _lastEligibleTick;
+    private ulong _lastEligibleFrameID;
     private uint _lastProcessedSeq;
 
     public PlayerInputQueue(ServerMOBAAvatar avatar, BattleEntityId entityId)
@@ -27,7 +27,7 @@ internal sealed class PlayerInputQueue
         _avatar.IsInitialized && !_avatar.IsLoggingOut && _avatar.SessionCmpt.IsClientReady
         && _avatar.SessionCmpt.ClientSessionId == sessionId;
 
-    public void Enqueue(ulong sessionId, ulong earliestTick, BattleInput input)
+    public void Enqueue(ulong sessionId, ulong earliestFrameID, BattleInput input)
     {
         if (_sessionId != sessionId)
         {
@@ -40,15 +40,15 @@ internal sealed class PlayerInputQueue
         }
 
         _lastReceivedSeq = input.CommandSeq;
-        _lastEligibleTick = earliestTick;
+        _lastEligibleFrameID = earliestFrameID;
         // 满队列拒绝新指令，只记录最新序号和生效帧，不覆盖已接纳的指令。
         if (_pending.Count < Capacity)
         {
-            _pending.Enqueue((earliestTick, input));
+            _pending.Enqueue((earliestFrameID, input));
         }
     }
 
-    public void Process(FixedTickContext context, Action<FixedTickContext, BattleEntityId, BattleInput>? handler)
+    public void Process(FixedFrameContext context, Action<FixedFrameContext, BattleEntityId, BattleInput>? handler)
     {
         if (_sessionId == 0)
         {
@@ -60,7 +60,7 @@ internal sealed class PlayerInputQueue
             return;
         }
 
-        for (int i = 0; i < MaxCommandsPerTick && _pending.TryPeek(out var next) && next.EarliestTick <= context.Tick; ++i)
+        for (int i = 0; i < MaxCommandsPerFrame && _pending.TryPeek(out var next) && next.EarliestFrameID <= context.FrameID; ++i)
         {
             _pending.Dequeue();
             handler?.Invoke(context, EntityId, next.Input);
@@ -68,7 +68,7 @@ internal sealed class PlayerInputQueue
         }
 
         // 后续被拒绝的指令也要确认，但不能跨过排队中的输入，或提前在积压帧中确认。
-        if (_pending.Count == 0 && _lastEligibleTick <= context.Tick)
+        if (_pending.Count == 0 && _lastEligibleFrameID <= context.FrameID)
         {
             _lastProcessedSeq = _lastReceivedSeq;
         }
@@ -94,6 +94,6 @@ internal sealed class PlayerInputQueue
         _sessionId = 0;
         _lastReceivedSeq = 0;
         _lastProcessedSeq = 0;
-        _lastEligibleTick = 0;
+        _lastEligibleFrameID = 0;
     }
 }

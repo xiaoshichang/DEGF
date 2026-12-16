@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Assets.Scripts.DE.Client.Core;
+using FixedTick;
 using Moba.Battle;
 
 namespace Moba.Client
@@ -8,8 +9,9 @@ namespace Moba.Client
     /// <summary>按序暂存本局快照。逻辑步开始时才交付权威状态，独立于本地模拟时钟和渲染姿态。</summary>
     public sealed class ClientBattleFrameStateSync
     {
-        private const int Capacity = 64;
-        private readonly Queue<BattleSnapshot> _pending = new Queue<BattleSnapshot>(Capacity);
+        private const int PendingCapacity = 64;
+        private readonly Queue<BattleFrameSnapshot> _pending = new Queue<BattleFrameSnapshot>(PendingCapacity);
+        private readonly FrameHistory<AuthoritativeFrameInfo> _history = new FrameHistory<AuthoritativeFrameInfo>(64);
         private readonly ClientBattle _owner;
 
         internal ClientBattleFrameStateSync(ClientBattle owner)
@@ -18,13 +20,17 @@ namespace Moba.Client
         }
 
         /// <summary>全量建立独立的权威状态，差异在上一帧权威状态上应用。返回 false 时不得提交部分结果。</summary>
-        public Func<BattleSnapshot, bool> ApplyState { get; set; }
+        public Func<BattleFrameSnapshot, bool> ApplyState { get; set; }
 
-        public ulong LastReceivedServerTick { get; private set; }
-        public ulong LastAppliedServerTick { get; private set; }
+        public ulong LastReceivedServerFrameID { get; private set; }
+        public ulong OldestServerFrameID => _history.OldestFrameID;
+        public ulong LastAppliedServerFrameID => _history.LatestFrameID;
         public long ServerTimeUs { get; private set; }
         public uint LastProcessedCommandSeq { get; private set; }
         public bool IsStopped { get; private set; }
+
+        /// <summary>按服务端帧号查询已成功应用的权威进度。</summary>
+        public bool TryGetFrame(ulong serverFrameID, out AuthoritativeFrameInfo frame) => _history.TryGet(serverFrameID, out frame);
 
         /// <summary>网络回调只校验公共头和帧序，旧帧忽略，缺帧或队列已满时停止接收。</summary>
         internal void Receive(byte[] message)
@@ -33,29 +39,29 @@ namespace Moba.Client
             {
                 return;
             }
-            if (!BattleSnapshotCodec.TryDecode(message, out var snapshot))
+            if (!BattleFrameSnapshotCodec.TryDecode(message, out var snapshot))
             {
                 Stop("Invalid snapshot header.");
                 return;
             }
-            if (snapshot.ServerTick <= LastReceivedServerTick)
+            if (snapshot.ServerFrameID <= LastReceivedServerFrameID)
             {
                 return;
             }
-            if (snapshot.Type == BattleSnapshotType.Delta
-                && (LastReceivedServerTick == 0 || snapshot.ServerTick != LastReceivedServerTick + 1))
+            if (snapshot.Type == BattleFrameSnapshotType.Delta
+                && (LastReceivedServerFrameID == 0 || snapshot.ServerFrameID != LastReceivedServerFrameID + 1))
             {
                 Stop("Missing previous snapshot.");
                 return;
             }
-            if (_pending.Count == Capacity)
+            if (_pending.Count == PendingCapacity)
             {
                 Stop("Snapshot queue is full.");
                 return;
             }
 
             _pending.Enqueue(snapshot);
-            LastReceivedServerTick = snapshot.ServerTick;
+            LastReceivedServerFrameID = snapshot.ServerFrameID;
         }
 
         /// <summary>按序消费所有到达的快照。应用成功后才发布对应的时间锚点和累计输入确认。</summary>
@@ -65,7 +71,7 @@ namespace Moba.Client
             {
                 var snapshot = _pending.Dequeue();
                 uint ack = snapshot.LastProcessedCommandSeq;
-                if ((LastAppliedServerTick != 0 && snapshot.ServerTimeUs <= ServerTimeUs)
+                if ((LastAppliedServerFrameID != 0 && snapshot.ServerTimeUs <= ServerTimeUs)
                     || ack > _owner.Input.LastSentCommandSeq || (ack != 0 && ack < LastProcessedCommandSeq))
                 {
                     Stop("Invalid snapshot time or command acknowledgement.");
@@ -83,13 +89,19 @@ namespace Moba.Client
                     return;
                 }
 
-                LastAppliedServerTick = snapshot.ServerTick;
-                ServerTimeUs = snapshot.ServerTimeUs;
-                // 没有绑定主控单位时，零表示本帧没有新的输入确认。
-                if (ack != 0)
+                // 全量可以从任意帧开始。跨过缺口时，从新基准重新记录连续历史。
+                if (snapshot.Type == BattleFrameSnapshotType.Full && snapshot.ServerFrameID - 1 != LastAppliedServerFrameID)
+                {
+                    _history.Clear();
+                }
+                // 零表示本帧没有新的确认，历史中保留先前的累计值。
+                if (ack > LastProcessedCommandSeq)
                 {
                     LastProcessedCommandSeq = ack;
+                    _owner.Input.Acknowledge(ack);
                 }
+                ServerTimeUs = snapshot.ServerTimeUs;
+                _history.Add(snapshot.ServerFrameID, new AuthoritativeFrameInfo(snapshot.ServerFrameID, ServerTimeUs, LastProcessedCommandSeq));
             }
         }
 
@@ -97,7 +109,7 @@ namespace Moba.Client
         {
             IsStopped = true;
             _pending.Clear();
-            DELogger.Error(nameof(ClientBattleFrameStateSync), $"Snapshot sync stopped at server tick {LastAppliedServerTick}. {reason}");
+            DELogger.Error(nameof(ClientBattleFrameStateSync), $"Snapshot sync stopped at server frame {LastAppliedServerFrameID}. {reason}");
         }
 
         /// <summary>释放队列中的 RPC 数组、权威状态回调及本局接收进度。</summary>
@@ -105,8 +117,8 @@ namespace Moba.Client
         {
             _pending.Clear();
             ApplyState = null;
-            LastReceivedServerTick = 0;
-            LastAppliedServerTick = 0;
+            LastReceivedServerFrameID = 0;
+            _history.Clear();
             ServerTimeUs = 0;
             LastProcessedCommandSeq = 0;
             IsStopped = false;

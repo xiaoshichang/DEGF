@@ -58,8 +58,8 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 两端驱动直接持有按职责命名的模块，显式安排初始化、逻辑帧和清理顺序。
 `BattleSystem` 留给 `BattleInstance` 内部的共享玩法系统，`Component` 留给局内实体组件。共享模拟不持有驱动模块。
 
-驱动层提供 `FixedTickContext`，每次调用 `Battle.FixedTick(context)` 推进一个逻辑步。
-`BattleInstance.CurrentTick` 初始为 0，只接受 30 Hz 且帧号为上一帧加一的上下文。跳帧、重复帧或帧率不符会抛出异常。
+驱动层提供 `FixedFrameContext`，每次调用 `Battle.FixedTick(context)` 推进一个逻辑步。
+`BattleInstance.CurrentFrameID` 初始为 0，只接受 30 Hz 且帧号为上一帧加一的上下文。跳帧、重复帧或帧率不符会抛出异常。
 两端独立累计时间，不能直接把客户端本地帧号当作服务器权威帧号。
 
 共享入口目前负责单步校验、帧号推进和[碰撞世界](Foundation/CollisionWorld.md)的生命周期。后续局内实体、属性描述、组件、寻路与移动计算放在战斗库。
@@ -107,14 +107,17 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 - **交付**　输入与快照都在收包时校验公共头并按局入队，逻辑步开始时再处理。旧局消息直接丢弃。`UnInit` 清除队列和回调。
 
 收包回调不推进 `BattleInstance` 或更新表现。双端共享[二进制编解码器](Protocol/MobaBattleSerialization.md)。
-输入发送、消费与累计确认见[有序输入与确认](Protocol/MobaBattleInput.md)。状态历史与输入缓存留到 M2-08。
+输入发送、消费与累计确认见[有序输入与确认](Protocol/MobaBattleInput.md)。
 开局通知和初始绑定流程留到 M3-03，收到状态不会自动开局。
 
 ## 状态帧同步
 
-每个服务端逻辑步结束后，`ServerBattle.FrameStateSync` 以 30 Hz 向就绪成员下发[权威快照](Protocol/MobaBattleSnapshot.md)。
+每个服务端逻辑步结束后，`ServerBattle.FrameStateSync` 以 30 Hz 向就绪成员下发[权威快照](Protocol/MobaBattleFrameSnapshot.md)。
 每位成员的当前会话首次收到 `Full`，后续 `Delta` 仅描述相对于前一权威帧的变化。补帧也逐帧发送。无变化时仍发送快照头。
 `ClientBattle.FrameStateSync` 在每个本地逻辑步前按序应用待处理快照，成功后才更新权威帧号、时间锚点与输入确认。同步不会重设本地时钟或直接修改视图。
+
+客户端按 `ServerFrameID` 保存[最近 64 帧的权威进度](Protocol/MobaBattleHistory.md)，包括时间锚点和本人的累计确认。
+`ClientBattle.Input` 按提交顺序缓存最多 128 条未确认指令。只有快照应用成功时才按累计确认移除指令，结束对局时清空两份缓存。
 
 当前没有实体属性协议，默认玩法载荷为空。接入时，服务端通过 `CaptureState` 提供公共全量或差异数据，
 客户端通过 `ApplyState` 更新独立的权威状态。异常恢复、实体变化标记和预测校正均未接入。
@@ -160,7 +163,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
    后续用 `InterpolationAlpha` 在最近两份姿态间做位置线性插值和旋转球面插值。结果只写入绑定的 Unity Transform。
    单独释放视图前调用 `Unbind(target)`，场景对象由创建方销毁。
 
-`CurrentTick` 仅表示本局的本地帧号。相邻逻辑帧插值会引入约一个逻辑步长的显示延迟。
+`CurrentFrameID` 仅表示本局的本地帧号。相邻逻辑帧插值会引入约一个逻辑步长的显示延迟。
 本人预测、校正与按服务器时间缓冲远端快照留到 M4。
 
 ## 服务端逻辑帧

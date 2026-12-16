@@ -187,7 +187,7 @@ static bool TryReadTarget(Moba.Battle.BattleInput input, out FixedNumerics.Fixed
 | 5～6 | `E5 7B` | Int16 值 −6789，除以 100 得到 −67.89 |
 
 执行者由 `ServerBattle.Input.CommandHandler` 的第二个参数提供。解析失败时直接拒绝该条指令，不能使用输出。
-状态下行通过 `ServerBattle.FrameStateSync.CaptureState` 与 `ClientBattle.FrameStateSync.ApplyState` 接入，见[逐帧快照格式](MobaBattleSnapshot.md)。
+状态下行通过 `ServerBattle.FrameStateSync.CaptureState` 与 `ClientBattle.FrameStateSync.ApplyState` 接入，见[逐帧快照格式](MobaBattleFrameSnapshot.md)。
 
 ## 失败处理
 

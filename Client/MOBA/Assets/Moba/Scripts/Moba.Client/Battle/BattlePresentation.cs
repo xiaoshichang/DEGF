@@ -53,7 +53,7 @@ namespace Moba.Client
         }
 
         /// <summary>每个逻辑步结束后只保存相邻两个姿态，补帧期间不更新场景。</summary>
-        internal void CaptureTick()
+        internal void CaptureFrame()
         {
             foreach (var binding in _bindings.Values)
             {

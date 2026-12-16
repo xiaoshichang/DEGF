@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Collision2D;
 using FixedTick;
 
@@ -10,6 +11,8 @@ namespace Moba.Battle
         public const int FrameRate = 30;
         private CollisionWorld2D _collisionWorld;
 
+        public IReadOnlyList<BattleSeat> Lineup { get; private set; } = Array.Empty<BattleSeat>();
+
         public bool IsInitialized => _collisionWorld != null;
 
         /// <summary>每场战斗独占一个碰撞世界，局内系统在逻辑帧内显式更新和查询。</summary>
@@ -19,13 +22,14 @@ namespace Moba.Battle
         public ulong CurrentFrameID { get; private set; }
 
         /// <summary>由双端驱动在开局时调用，建立本局碰撞世界，首个逻辑步从第 1 帧开始。</summary>
-        public void Init()
+        public void Init(IReadOnlyList<BattleSeat> lineup = null)
         {
             if (IsInitialized)
             {
                 throw new InvalidOperationException("The battle is already initialized.");
             }
             _collisionWorld = new CollisionWorld2D();
+            Lineup = lineup ?? Array.Empty<BattleSeat>();
             CurrentFrameID = 0;
         }
 
@@ -50,6 +54,7 @@ namespace Moba.Battle
         {
             _collisionWorld?.UnInit();
             _collisionWorld = null;
+            Lineup = Array.Empty<BattleSeat>();
         }
     }
 }

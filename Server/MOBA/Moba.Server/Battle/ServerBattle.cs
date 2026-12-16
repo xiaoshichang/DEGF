@@ -25,10 +25,11 @@ public sealed class ServerBattle
     public long PendingFrames => _scheduler?.PendingFrames ?? 0;
 
     /// <summary>先初始化共享模拟，再启动本局定时调度。启动失败时撤销已完成的初始化。</summary>
-    internal void Init(ServerMOBASpace room, Guid battleId, Action<FixedFrameContext>? onFixedTick, Action onFailure)
+    internal void Init(ServerMOBASpace room, Guid battleId, IReadOnlyList<BattleSeat> lineup,
+        Action<FixedFrameContext>? onFixedTick, Action onFailure)
     {
         BattleId = battleId;
-        Battle.Init();
+        Battle.Init(lineup);
         try
         {
             _onFixedTick = onFixedTick;

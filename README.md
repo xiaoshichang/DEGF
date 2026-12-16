@@ -47,7 +47,7 @@ dotnet build Server/MMO/MMO.sln -c Debug
 dotnet build Server/MOBA/MOBA.sln -c Debug
 ```
 
-两套解决方案都引用 `Server/Framework`，互不依赖。单独编译框架可使用 `dotnet build Server/Framework/Framework.sln -c Debug`。
+两套解决方案都引用 `Server/Framework`，互不依赖。单独编译框架可使用 `dotnet build Server/Framework/DE.Server/DE.Server.csproj -c Debug`。
 默认集群配置使用 Debug 输出。切换构建配置时同步调整托管程序集路径和引擎路径。
 
 ## 启停集群

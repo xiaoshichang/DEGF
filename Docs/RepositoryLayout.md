@@ -53,7 +53,8 @@
 
 ### Server/Framework
 
-- `Framework.sln` 包含服务端框架、共享源码链接工程、生成器和测试工程。
+- 单独构建公共框架时使用 [DE.Server.csproj](../Server/Framework/DE.Server/DE.Server.csproj)，项目引用覆盖共享源码工程和生成器。
+  [DE.Share.Tests](../Server/Framework/DE.Share.Tests/DE.Share.Tests.csproj) 保留为独立测试工程。
 - `DE.Server.Foundation` 为服务端基础层。`DE.Server` 实现实体框架、数据库、鉴权和 NativeBridge。
 - `DE.Share.Foundation`、`DE.Share`、`DE.Share.DataFramework`、`DE.Share.Data` 链接 Unity 框架目录中的共享源码。
 - `Server/MMO/Demo.Share.Data` 链接 Unity MMO 目录中的共享数据源码。修改共享类型时直接修改这些源文件，不维护服务端副本。

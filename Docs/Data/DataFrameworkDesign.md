@@ -386,7 +386,7 @@ SpaceDataTable warmed = await System.Threading.Tasks.Task.Run(
 | 根目录 | 未配置报错；成功设置后禁止再次设置，失败可重试；Shutdown 后可重新设置；拒绝越界资源名；文件路径与 Sheet 报错可定位 |
 | 资源释放 | 成功读取后复用同一文件句柄；失败或 Shutdown 后释放句柄；Shutdown 后未重新初始化的调用报错，已返回行和缓存内容仍可查询，旧句柄不得访问数据源 |
 | Provider 替换 | 测试内存 Provider 通过同一 Reader 契约生成相同表，确认加载器不依赖 Excel 专有对象 |
-| 服务端 | 构建实际 `Server/Framework/Framework.sln`；首版实现时已验证数据模块和 SG，按用户要求暂不保留新增的两个测试工程 |
+| 服务端 | 构建 `Server/Framework/DE.Server/DE.Server.csproj`。首版实现时已验证数据模块和 SG，按用户要求暂不保留新增的两个测试工程 |
 | Unity | 导入运行时依赖和 SG 后由 Unity 实际编译，并读取同一份示例 xlsx；有 IL2CPP 发布需求时在目标构建中验证，服务端通过不能替代该验收 |
 
 本次设计与已有 [DataProjects.md](DataProjects.md) 的共享源码和引用规则衔接。当前工作区已经存在的数据工程调整属于设计依据，本文不要求重置或覆盖这些改动。

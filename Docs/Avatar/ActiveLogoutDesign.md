@@ -199,6 +199,6 @@ Gate / Game 使用 SystemCommand kind 6 / 7、版本 1 JSON，携带 LogoutId、
 2026-12-13 本轮只做源码交叉分析和文档整理，未修改运行时代码，未编译、未新增或运行测试，未进行双客户端或迁移联调。
 以上交错结果属于基于现有串行分发、有序连接和正常清理前提的源码推导，不能替代运行时联调结论。
 
-历史编译记录（2026-12-09）：Framework.sln Debug 和 Unity 生成的 Demo.sln Debug 均零警告、零错误；
+2026-12-09 的历史编译记录显示，当时的服务端框架解决方案和 Unity 生成的 `Demo.sln` 在 Debug 下均零警告、零错误。
 DEServer Debug 使用独立 TargetName 编译链接成功；EntityPropertySG 插件与构建产物 SHA256 一致，`git diff --check` 通过。
 当时集群保持运行，未进行 DB 集成、Unity PlayMode 或测试。

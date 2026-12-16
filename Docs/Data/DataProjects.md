@@ -180,7 +180,7 @@ ManagedRuntimeState 的 `_InitDataRuntime()` 使用该路径配置 ExcelDataProv
 
 ```powershell
 ./Server/Framework/sync_data_plugins.ps1 -Project MMO -Configuration Debug
-dotnet build Server/Framework/Framework.sln
+dotnet build Server/Framework/DE.Server/DE.Server.csproj
 dotnet build Server/MMO/MMO.sln
 dotnet build Server/MOBA/MOBA.sln
 ```

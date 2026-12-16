@@ -22,7 +22,7 @@
 | `ShareLibrary/Moba.Battle` | 构建战斗库，同步 Unity 插件，再编译 MOBA 客户端和服务端。 |
 | 单个 Demo 业务 | 编译对应的 Unity 工程或服务端解决方案。双端业务数据改动需检查两端。 |
 | `Client/Shared` | 编译两个 Unity 工程及受影响的服务端解决方案。 |
-| 服务端框架 | 编译 Framework 和依赖改动接口的 Demo。 |
+| 服务端框架 | 编译 `DE.Server.csproj` 和依赖改动接口的 Demo。 |
 | NativeBridge、跨语言结构布局或消息协议 | 核对 C++ 与 C# 两端定义，重建受影响的引擎与托管工程。 |
 
 ## 工具链
@@ -103,12 +103,12 @@ Unity 刷新后由 `Moba.Client.asmdef` 显式引用插件。服务端按当前�
 ### C# 服务端
 
 ```powershell
-dotnet build Server/Framework/Framework.sln -c Debug
+dotnet build Server/Framework/DE.Server/DE.Server.csproj -c Debug
 dotnet build Server/MMO/MMO.sln -c Debug
 dotnet build Server/MOBA/MOBA.sln -c Debug
 ```
 
-也可使用 `Server/Framework/build_framework.bat Debug`。局部修改可先构建受影响的 `.csproj`。
+第一条命令只构建服务端框架及其依赖。两个 Demo 的解决方案各自包含所需框架工程，可直接构建。局部修改可先构建受影响的 `.csproj`。
 
 ### C++ 引擎
 

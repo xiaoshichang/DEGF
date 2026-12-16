@@ -297,8 +297,8 @@ EntityPropertyAttribute、EntityComponentAttribute 和 EntityPropertyFlag 统一
 组件通过 `AddComponent(component)` 装配；SG 生成组件引用到持有属性名哈希的路由，并串接基类路由，不在组件保存名称。
 业务在 partial 类内的私有 `__` 字段上声明 `[EntityProperty]`，生命周期和回调保留在手写文件；SG 在 `.g.cs` 中生成访问器、强类型编解码和服务端脏标记。
 客户端不维护脏属性集合或生成 Patch，setter 只负责赋值和业务回调。
-服务器由 `AutoSyncProperty` 控制追踪及自动同步，默认关闭，仅 ServerAvatar 开启；脏集合由 `ServerEntity.AutoSyncProperties.cs` 按需创建。
-各 ServerSpace 每 50 ms 驱动本空间成员 Avatar 同步；空间清理时停止定时器，Space 自身不自动同步，仍通过入场快照传递状态。
+`ServerAvatar` 和 `ServerSpace` 默认开启 `AutoSyncProperty`。每个 Game 统一按 100 ms [同步脏属性](../Docs/ServerArchitecture.md#快照增量同步与存档)。
+会话就绪后，本人无需进入 Space 即可接收 Owner 补丁。其他 Avatar 的公开属性按可见性分发，空间公开属性对全部已入场成员可见。
 不创建运行时属性 metadata、反射或读写委托；暂不支持数组、List、Dictionary 等容器属性，不支持的字段类型在编译期报错。
 Profile 区分 Owner、Observer、Migration；Mode 区分 Snapshot、Patch。Owner 同时接收 ClientServer 和 AllClients，Observer 接收 AllClients。
 Snapshot 恢复状态；服务器 setter 仅按属性路径标脏，发送时由 SG 读取当前字段，每个属性只发送最新值，发送后清空脏集合，暂不处理发送失败或重试。

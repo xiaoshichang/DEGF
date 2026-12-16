@@ -63,13 +63,14 @@ Gate 从预留记录取得账号。令牌只能用于对应会话的首次握手
 - 业务通过 partial 类型内私有 `__` 字段声明属性。生命周期和回调保留在手写文件，SG 在 `.g.cs` 中生成强类型访问、编解码和脏标记代码。
   不使用运行时 metadata、反射或读写委托。手写属性及自动属性上的 `[EntityProperty]` 会产生编译错误。
   暂不支持数组、List、Dictionary 等容器 EntityProperty。不支持的字段类型在编译期报错。
-- 服务器以 `AutoSyncProperty` 控制是否记录脏属性并自动同步，默认关闭。ServerAvatar 开启，ServerSpace 关闭。
-  自动同步标记、脏属性集合、写入检查和发送目标封装在 `ServerEntity.AutoSyncProperties.cs`。脏集合按需创建。
-- `ServerSpace.AutoSyncProperties.cs` 维护每个空间的 100 ms 定时器，只驱动本空间成员 Avatar 的自动同步。
-  定时器在空间 PostInitialize 启动、PreUnInitialize 停止。未入空间的实体不参与周期同步，Space 自身仍可生成快照。
+- `ServerEntity.AutoSyncProperty` 默认关闭，`ServerAvatar` 和 `ServerSpace` 默认开启。
+  [实体属性同步](../Server/Framework/DE.Server/Entities/ServerEntity.AutoSyncProperties.cs)管理脏属性集合、写入检查和发送目标。脏集合按需创建。
+- 每个 [Game Runtime](../Server/Framework/DE.Server/NativeBridge/State/GameServerRuntimeState.AutoSyncProperties.cs) 只维护一个 100 ms 循环定时器。
+  `HandleAllNodeReady` 启动定时器，`Uninitialize` 在清理实体前注销。创建或销毁空间不会改变定时器数量。
+  每轮在 Game 线程从 `Entities` 中选出有脏属性的 Avatar 和 Space，再逐个同步。NPC、Stub 和局内战斗实体不参与。
 - 服务端编解码哈希、读写器、上下文、协议入口及应用通知位于 `DE.Server/Entities/Serialization`，保持 `DE.Server.Entities` 命名空间。
   共享标记不绑定双端运行时。SG 根据声明类型的继承关系选择对应运行时生成代码。
-- GameRuntimeState 不维护全局属性同步定时器。组件通过生成代码直接通知 OwnerEntity。
+- 组件通过生成代码直接通知 OwnerEntity。
   客户端不维护脏属性集合或生成 Patch，setter 仅负责赋值及业务回调。
 
 ## 快照、增量同步与存档
@@ -81,8 +82,12 @@ Gate 从预留记录取得账号。令牌只能用于对应会话的首次握手
   本地属性回调仍按实际赋值执行。网络不记录中间值，不保证跨属性变化顺序，序号仅用于诊断和迁移延续。
 - 接收端完整验证后直接写后备字段，不触发 `OnBeforeXChange` / `OnAfterXChange`，随后通过 `OnPropertiesApplied` 通知业务。
   客户端依赖有序传输按接收顺序应用 Patch，不维护同步基线，不去重或检查序号缺口。服务器没有接收 Patch 的入口。
-- 空间周期同步处理 `AutoSyncProperty` 开启且为 Real 或 Teleporting 的成员 Avatar，发给 Owner 及当前空间的观察者。Ghost 不同步，不扫描全局实体或 Stub。
-  每次同步一次性发送全部脏属性当前值，发送后清空脏标记，暂不处理发送失败或重试。不分 batch，属性写入和编解码按单线程顺序调用。
+- 周期同步跳过已清理、退出中、Gate 代理失效或处于 Ghost 状态的 Avatar。Real 和 Teleporting 沿用同一套属性权限。
+  本人会话就绪即可接收 Owner 补丁，即使 Avatar 尚未进入 Space。进入空间后，其他成员按 `GetObservers(avatar)` 接收 Observer 补丁。
+- Space 没有 Owner。入场快照提供空间初值，之后空间公开属性按 Observer 同步给所有已入场成员，独立于角色之间的 AOI。
+  两类 Observer 都必须仍为当前 Game 注册的同一 Avatar、仍在目标空间、已完成入场通知且会话就绪。
+- 每个发送方按权限各编码一次有效补丁，同一份 Observer 数据供所有符合条件的成员使用。无接收者也清空本轮脏标记，后续入场读取当前快照。
+  发送失败不重试。属性写入和编解码按单线程顺序调用。
 - 普通 RPC 与属性同步不保证相互顺序，不增加通用强制刷新或跨通道排序机制。入场流程在生成入场快照前显式同步脏属性。
 - 迁移快照前同步脏属性并冻结源实体属性写入，目标从快照序号继续。回滚后恢复写入。单值上限 1 MiB、包上限 4 MiB、脏属性按单个 4 MiB 包预算约束，最多 65535 个路径。
   组件类重命名不影响标识，继承逻辑由生成方法调用基类生成方法串接。
@@ -96,16 +101,16 @@ Gate 从预留记录取得账号。令牌只能用于对应会话的首次握手
   实体分别通过 `AvatarManageCmpt`、`StatisticsCmpt` 引用。
 - 空间实体在服务端命名为 `ServerSpace`，客户端对应 `ClientSpace`。`ClientEntityFactory` 映射双端类型名。
 - [ServerAvatar](../Server/Framework/DE.Server/Entities/Avatar/ServerAvatar.cs) 持有会话、迁移和空间关系。
-  [ServerSpace](../Server/Framework/DE.Server/Entities/Space/ServerSpace.cs) 负责成员、统计和属性同步。框架按是否支持移动提供两层类型。
+  [ServerSpace](../Server/Framework/DE.Server/Entities/Space/ServerSpace.cs) 负责成员、统计和空间可见性。框架按是否支持移动提供两层类型。
 - [ServerMOBASpace](../Server/MOBA/Moba.Server/ServerMOBASpace.cs) 直接继承 `ServerSpace`，接收从 `ServerAvatar` 派生的
   [ServerMOBAAvatar](../Server/MOBA/Moba.Server/ServerMOBAAvatar.cs)，沿用通用空间的可见性规则。
 - [空间可见性](../Server/Framework/DE.Server/Entities/Space/ServerSpace.Visibility.cs) 区分两个方向。
-  入场和会话重建通过 `GetVisibleEntities` 查询本人能看到的实体，属性同步通过 `GetObservers` 查询能看到目标的成员。
+  入场和会话重建通过 `GetVisibleEntities` 查询本人能看到的实体，Avatar 属性同步通过 `GetObservers` 查询能看到目标的成员。
   默认返回除本人外的同空间成员。成员进入和离开时向已完成入场的其他会话发送出现和消失通知，保持 Owner 与 Observer 的属性权限。
 - [ServerAvatarWithMovement](../Server/Framework/DE.Server/Entities/Avatar/ServerAvatarWithMovement.cs) 追加 `TransformCmpt` 和 `AOIAgentCmpt`。
   [ServerSpaceWithMovement](../Server/Framework/DE.Server/Entities/Space/ServerSpaceWithMovement.cs) 只接收 `ServerAvatarWithMovement` 及其派生类型，由 AOI 计算可见性。
   业务层的 `ServerMMOAvatar` 和 `ServerMMOSpace` 分别继承这两个移动基类。空间可重写 `CreateAOIComponent` 定制 AOI。
-  移动广播在属性同步之后启动，清理时先停止移动广播，再停止属性同步。
+  移动广播在空间 `PostInitialize` 启动，在 `PreUnInitialize` 停止。属性同步跟随 Game 生命周期。
 - MMO 的 AOI 模型位于 `DE.Server/AOI`。
   MMO Avatar 使用 `Entities/Avatar/ServerAvatarAOIAgentComponent`，Npc 暂不装配 AOI 组件。空间组件位于 `Entities/Space`。
   公共状态、移动和离场逻辑封装在 `AOIAgent` 中。模型通过 `AgentEventEnter`、`AgentEventLeave` 报告可见性变化。
@@ -135,7 +140,7 @@ Gate 从预留记录取得账号。令牌只能用于对应会话的首次握手
   两个属性标记 SnapshotOnly，保留 Owner / Observer / Migration 快照和持久化，不记录脏标记或生成、接收常规 Patch。
   连续移动使用独立 AvatarMovement 协议，不经过实体 RPC，上报为 Space Guid、XYZ、三轴弧度（40 字节），广播增加实体 Guid（56 字节）。
 - 本人按 100 ms 最小间隔上报变化。起步、起转均遵守相同计时和姿态阈值，不额外立即上报。
-  服务端校验 Gate / 会话 / Space、有限数值及服务器时钟距离预算，空间用独立 100 ms 定时器广播到 AOI 观察者，不改变属性同步的 100 ms 定时器。
+  服务端校验 Gate / 会话 / Space、有限数值及服务器时钟距离预算，空间用独立 100 ms 定时器广播到 AOI 观察者，与 Game 的属性同步定时器独立。
 - TransformCmpt 的 MoveSpeed / TurnSpeed 为常规 AllClients 属性，默认 5 空间单位/秒和 720 度/秒，随属性广播及迁移快照同步。
 - 本人按 MoveSpeed / TurnSpeed 逐帧移动、转向。观察者位置按 MoveSpeed 追赶，旋转参考 KBE 使用 Slerp(current, target, 8f * deltaTime) 阻尼。
   旋转阻尼系数为客户端常量，不使用 TurnSpeed。新目标不重置插值计时，本人只接受专用纠正。

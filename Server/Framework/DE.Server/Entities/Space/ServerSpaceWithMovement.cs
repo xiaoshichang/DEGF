@@ -23,14 +23,14 @@ namespace DE.Server.Entities
 
         protected virtual ServerSpaceAOIComponent CreateAOIComponent() => new ServerSpaceAOIComponent();
 
-        /// <summary>成员属性同步就绪后启动移动广播。</summary>
+        /// <summary>空间组件初始化完成后启动移动广播。</summary>
         protected override void PostInitialize()
         {
             base.PostInitialize();
             StartMovementSynchronization();
         }
 
-        /// <summary>在属性同步及空间组件清理前停止移动广播。</summary>
+        /// <summary>在空间组件清理前停止移动广播。</summary>
         protected override void PreUnInitialize()
         {
             StopMovementSynchronization();

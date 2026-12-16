@@ -124,39 +124,46 @@ namespace DE.Server.Entities
             {
                 return;
             }
-            var targets = new Dictionary<ServerAvatar, EntitySerializationProfile>();
             if (this is ServerAvatar avatar)
             {
-                if (avatar.SessionCmpt.IsClientReady)
+                if (avatar.SessionCmpt.IsClientReady && changes.Any(change => (change.Profiles & EntitySerializationProfileMask.Owner) != 0))
                 {
-                    targets[avatar] = EntitySerializationProfile.Owner;
+                    var patch = EntitySerializer.SerializePatch(this, EntitySerializationProfile.Owner);
+                    avatar.CallClient("OnEntityPropertyPatch", Guid, (int)EntitySerializationProfile.Owner, patch);
                 }
-                var space = avatar.SpaceCmpt.CurrentSpace;
-                if (!ownerOnly && space != null)
+                if (!ownerOnly && avatar.SpaceCmpt.CurrentSpace is ServerSpace space)
                 {
-                    foreach (var recipient in space.GetObservers(avatar))
-                    {
-                        if (recipient.Guid != avatar.Guid && runtime.Avatars.TryGetValue(recipient.Guid, out var registered)
-                            && ReferenceEquals(registered, recipient) && ReferenceEquals(recipient.SpaceCmpt.CurrentSpace, space)
-                            && CanSynchronizeAvatar(recipient) && recipient.SessionCmpt.IsClientReady)
-                        {
-                            targets[recipient] = EntitySerializationProfile.Observer;
-                        }
-                    }
+                    SendObserverProperties(runtime, space, space.GetObservers(avatar));
                 }
             }
-
-            foreach (var target in targets)
+            else if (this is ServerSpace room)
             {
-                var mask = (EntitySerializationProfileMask)(1 << ((int)target.Value - 1));
-                if (!changes.Any(change => (change.Profiles & mask) != 0))
+                // 空间自身没有 Owner，全部已入场成员都能看到公开属性，不受成员间 AOI 限制。
+                SendObserverProperties(runtime, room, room.AvatarManageCmpt.Avatars.Values);
+            }
+            ClearDirtyProperties();
+        }
+
+        private void SendObserverProperties(GameServerRuntimeState runtime, ServerSpace space, IEnumerable<ServerAvatar> recipients)
+        {
+            if (!PendingDirtyProperties.Any(change => (change.Profiles & EntitySerializationProfileMask.Observer) != 0))
+            {
+                return;
+            }
+
+            byte[] patch = null;
+            foreach (var recipient in recipients)
+            {
+                if (recipient.Guid == Guid || !runtime.Avatars.TryGetValue(recipient.Guid, out var registered)
+                    || !ReferenceEquals(registered, recipient) || !CanSynchronizeAvatar(recipient)
+                    || !ReferenceEquals(recipient.SpaceCmpt.CurrentSpace, space) || !recipient.SpaceCmpt.IsSpaceEntryNotified
+                    || !recipient.SessionCmpt.IsClientReady)
                 {
                     continue;
                 }
-                byte[] patch = EntitySerializer.SerializePatch(this, target.Value);
-                target.Key.CallClient("OnEntityPropertyPatch", Guid, (int)target.Value, patch);
+                patch ??= EntitySerializer.SerializePatch(this, EntitySerializationProfile.Observer);
+                recipient.CallClient("OnEntityPropertyPatch", Guid, (int)EntitySerializationProfile.Observer, patch);
             }
-            ClearDirtyProperties();
         }
 
         /// <summary>一个脏属性的标记与容量信息；不保存属性值或修改历史，发送时由 SG 读取字段。</summary>

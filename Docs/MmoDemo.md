@@ -14,7 +14,8 @@ MMO 保留 `Demo.*` 程序集名。客户端打开 [Runtime 场景](../Client/MM
 ## MMO 实体扩展
 
 `ServerMMOAvatar` 和 `ServerMMOSpace` 分别继承 `ServerAvatarWithMovement` 和 `ServerSpaceWithMovement`。
-服务端按 [AOI 可见性](ServerArchitecture.md#空间成员和-aoi) 分发状态，移动广播与属性同步各自每 100 ms 调度一次。
+角色的公开属性和移动广播按 [AOI 可见性](ServerArchitecture.md#空间成员和-aoi) 分发，空间公开属性发给全部已入场成员。
+每个 Game 统一调度属性同步，各移动空间单独调度移动广播，周期均为 100 ms。
 客户端本人、其他玩家和场景分别继承 `ClientPlayerAvatarWithMovement`、`ClientAvatarWithMovement` 和 `ClientSpaceWithMovement`。
 
 ## 修改入口

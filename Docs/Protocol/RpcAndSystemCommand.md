@@ -419,9 +419,9 @@ Business declares EntityProperty on private __ fields in partial classes; handwr
 Arrays, List, Dictionary and other container EntityProperty values are rejected at compilation; RPC argument arrays remain supported.
 
 ServerEntity.AutoSyncProperty controls dirty tracking and automatic synchronization, and defaults to false.
-ServerAvatar overrides it to true; ServerSpace leaves it disabled. The dirty set, capacity limits and recipient selection
-live in ServerEntity.AutoSyncProperties.cs. ServerSpace.AutoSyncProperties.cs owns each Space's 100 ms member synchronization timer,
-started in PostInitialize and stopped in PreUnInitialize. GameRuntimeState has no global property synchronization timer.
+ServerAvatar and ServerSpace enable it by default. ServerEntity.AutoSyncProperties.cs owns the dirty set, capacity limits and recipient selection.
+GameServerRuntimeState.AutoSyncProperties.cs starts one repeating 100 ms timer per Game from HandleAllNodeReady.
+Uninitialize cancels it before entity teardown. Movement broadcasts keep their own per-Space timers.
 Generated component setters pass their component instance to OwnerEntity; the generated reference route supplies the component path hash.
 Entities with the flag disabled do not mark properties dirty. Clients have no dirty set or Patch encoder.
 
@@ -443,11 +443,13 @@ OnPropertiesApplied runs after commit with this packet's recognized state values
 Snapshots report an empty change list. Locally serialized client snapshots have sequence zero.
 RPCs and property synchronization do not guarantee mutual ordering; ordinary RPC sends do not flush pending properties.
 
-Each Space scans its current Avatar members every 100 ms, synchronizing only members with AutoSyncProperty enabled and eligible migration state.
-Avatar changes go to the Owner and eligible recipients from ServerSpace.GetObservers using their respective property profiles.
-The default recipients are other Space members. MMO uses the target agent’s AOI observers. Avatars outside a Space have no periodic synchronization.
-Space properties are delivered through snapshots, without dirty tracking or automatic Patch sends.
-Npc entities keep the flag disabled by default; global entities and Stubs are not scanned.
+Each interval, the Game selects registered Avatars and Spaces with pending changes. It skips Ghosts, invalid proxies and Avatars logging out.
+A ready Avatar session receives Owner changes even outside a Space. In a Space, ServerSpace.GetObservers selects recipients of Avatar Observer changes.
+The default recipients are other Space members. MMO uses the target agent’s AOI observers.
+The Space itself has no Owner. Its Observer snapshot supplies initial values. Subsequent public changes go to every eligible member regardless of AOI.
+Observers must be registered on this Game, still in that Space, notified of entry and ready to receive RPCs.
+OnEntityPropertyPatch carries the target Guid and profile. The client resolves the local Avatar first, then the current Space and its members.
+The Game encodes the Observer patch once per changed entity and reuses it across recipients. NPCs and Stubs do not participate.
 The entry flow explicitly synchronizes dirty properties to the Owner and current observers before calling OnAfterEnterSpace.
 Ordinary entry synchronizes after setting Space properties and publishing membership, including AOI registration for MMO.
 Migration entry waits until the Gate route is committed and the target reaches Completed.

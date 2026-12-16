@@ -31,6 +31,7 @@ namespace DE.Server.NativeBridge
 
         public void HandleAllNodeReady()
         {
+            StartPropertySynchronization();
             var assignedStubTypeKeys = _managedRuntimeState.StubDistributeTable
                 .GetAssignedStubTypeKeys(_managedRuntimeState.ServerId)
                 .OrderBy(stubTypeKey => stubTypeKey, StringComparer.Ordinal)
@@ -77,6 +78,7 @@ namespace DE.Server.NativeBridge
         public void Uninitialize()
         {
             _stopping = true;
+            StopPropertySynchronization();
             foreach (var context in _avatarLogouts.Values)
             {
                 if (context.RetryTimer != 0)

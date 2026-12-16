@@ -5,6 +5,8 @@ MOBA 用框架实体管理房间和成员，局内由 [ClientBattle](../MobaDemo
 
 - Avatar 分为 `ServerAvatar`、`ClientAvatar`，Npc 分为 `ServerNpcEntity`、`ClientNpcEntity`。同一角色的双端 Avatar 通过属性同步和 RPC 通信。
   通用 `ClientAvatar` 持有空间关系，`ClientPlayerAvatar` 追加本人会话和入场流程，`ClientSpace` 管理成员。
+  [属性补丁入口](../../Client/Shared/DEFramework/Scripts/DE.Client.Foundation/Entities/Avatar/ClientPlayerAvatar.Properties.cs)按 Guid 查找目标。
+  本人直接应用 Owner 补丁，无需当前空间。当前 Space 及其他成员使用 Observer 权限，离场后找不到的目标会被忽略。
   MOBA 业务类型 `ClientMOBAAvatar`、`ClientMOBAPlayerAvatar` 和 `ClientMOBASpace` 分别直接继承上述基类，管理局外成员与房间。
   MMO 的 `ClientMMOAvatar` 和 `ClientMMOPlayerAvatar` 分别继承
   `ClientAvatarWithMovement` 和 `ClientPlayerAvatarWithMovement`，两者都装配 `TransformCmpt`，只有观察者执行移动插值。

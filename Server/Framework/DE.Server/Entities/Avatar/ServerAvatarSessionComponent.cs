@@ -1,5 +1,6 @@
 using System;
 using DE.Server.NativeBridge;
+using DE.Share.Foundation;
 using DE.Share.Rpc;
 
 namespace DE.Server.Entities
@@ -19,6 +20,8 @@ namespace DE.Server.Entities
 
     public partial class ServerAvatarSessionComponent : ServerEntityComponent
     {
+        // 每个 Game 进程共享一个时间源标识，迁移或进程重启后客户端重新采样。
+        private static readonly Guid TimeSource = System.Guid.NewGuid();
         private ServerAvatarEntity Avatar => (ServerAvatarEntity)OwnerEntity;
         public ulong ClientSessionId { get; private set; }
         public ulong LastAcceptedClientSessionId { get; private set; }
@@ -103,6 +106,13 @@ namespace DE.Server.Entities
             {
                 SessionState = AvatarClientSessionState.Ready;
             }
+        }
+
+        [ServerRpc]
+        public void RequestTimeSync(int sequence, ulong sent)
+        {
+            ulong received = (ulong)MonotonicTime.NowMicroseconds;
+            Avatar.CallClient("OnTimeSync", sequence, sent, TimeSource, received, (ulong)MonotonicTime.NowMicroseconds);
         }
 
         [ServerRpc]

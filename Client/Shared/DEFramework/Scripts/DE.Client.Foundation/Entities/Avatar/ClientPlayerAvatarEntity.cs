@@ -1,4 +1,8 @@
 using System.Collections.Generic;
+using Assets.Scripts.DE.Client.Framework;
+using Assets.Scripts.DE.Client.Network;
+using DE.Share.Foundation;
+using DE.Share.Rpc;
 
 namespace DE.Client.Entities
 {
@@ -11,6 +15,16 @@ namespace DE.Client.Entities
         private bool _clientWorldInitialized;
         public ulong ClientSessionId { get; private set; }
         public bool IsSpaceEntryComplete { get; private set; }
+
+        [ClientRpc]
+        public void OnTimeSync(int sequence, ulong sent, System.Guid source, ulong receivedByGame, ulong sentByGame)
+        {
+            long now = MonotonicTime.NowMicroseconds;
+            if (IsCurrentPlayer() && IsSpaceEntryComplete)
+            {
+                GameInstance.Instance.GetGameSystem<NetworkTimeSync>()?.Receive(sequence, sent, source, receivedByGame, sentByGame, now);
+            }
+        }
 
         /// <summary>本人创建完成后绑定本次客户端会话；同一实体不跨客户端会话复用。</summary>
         internal void BindClientSession(ulong clientSessionId)

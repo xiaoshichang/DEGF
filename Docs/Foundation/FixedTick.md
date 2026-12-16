@@ -50,4 +50,4 @@ for (int i = 0; i < 4 && clock.TryConsumeTick(out var frame); ++i)
 
 - M1-07 的 `ServerBattle` 用一次性定时器在 Game 线程唤醒本局的 `FixedTickScheduler`，每次最多执行 4 帧并保留积压。
 - M1-08 的 `ClientBattle` 在渲染帧内执行 0～4 个逻辑步，随后由 `BattlePresentation` 插值一次。
-- 双端通过`Moba.Shared.Battle.dll` 调用 `BattleInstance.FixedTick` 推进单步。网络校时、预测重放和状态恢复的策略留给调用方。
+- 双端通过 `Moba.Shared.Battle.dll` 调用 `BattleInstance.FixedTick` 推进单步。[网络校时](NetworkTime.md) 独立估算 Game 时间，不修改本地逻辑帧号。

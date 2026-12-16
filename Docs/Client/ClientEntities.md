@@ -1,6 +1,7 @@
 # 客户端实体和空间切换
 
-公共实体契约由 `Client/Shared/DEFramework/Scripts` 实现。下文的 Demo 类型和场景加载流程属于 MMO，MOBA 仅接入基础实体更新。
+公共实体契约由 `Client/Shared/DEFramework/Scripts` 实现。下文的 Demo 类型和场景加载流程属于 MMO。
+MOBA 用框架实体管理房间和成员，局内由 [ClientBattle](../MobaDemo.md#客户端逻辑帧与表现插值) 驱动固定步长模拟和表现插值，不注册 `EntityUpdateSystem`。
 
 - Avatar 分为 `ServerAvatarEntity`、`ClientAvatarEntity`，Npc 分为 `ServerNpcEntity`、`ClientNpcEntity`。同一角色的双端 Avatar 通过属性同步和 RPC 通信。
   Demo 双端分别使用 `DemoServerAvatarEntity`、`DemoClientAvatarEntity`；本人 `DemoClientPlayerAvatarEntity` 单独继承框架 `ClientPlayerAvatarEntity`。

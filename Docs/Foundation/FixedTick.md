@@ -46,8 +46,8 @@ for (int i = 0; i < 4 && clock.TryConsumeTick(out var frame); ++i)
 
 ## 驱动层接入边界
 
-以下接入由[开发计划](../MobaDevelopmentPlan.md)的后续工作完成。
+[MOBA 双端](../MobaDemo.md#双端共享战斗逻辑)在开局时各自创建驱动和时钟。房间等待时间不计入战斗。
 
-- M1-07 为每个 Game 节点建立一个调度器，在同一逻辑线程按各空间的截止时间唤醒，控制补帧上限并保留积压。
-- M2-01 由启用固定更新的 Space 分别持有时钟并注册。新建空间从自己的注册时刻累计，恢复暂停时重建采样基准，避免补回暂停时间。
-- M1-08 由客户端驱动层采集时间、推进逻辑并更新表现。网络校时、预测重放和状态恢复的策略均留给调用方。
+- M1-07 的 `ServerBattle` 用一次性定时器在 Game 线程唤醒本局的 `FixedTickScheduler`，每次最多执行 4 帧并保留积压。
+- M1-08 的 `ClientBattle` 在渲染帧内执行 0～4 个逻辑步，随后由 `BattlePresentation` 插值一次。
+- 双端通过独立的 `Moba.Battle.dll` 调用 `BattleInstance.FixedTick` 推进单步。网络校时、预测重放和状态恢复的策略留给调用方。

@@ -1,21 +1,23 @@
 # 客户端架构与生命周期
 
 首次打开前从仓库根目录执行 `python Client/setup_links.py`，详见[双 Demo 使用说明](../README.md)。
-`MMO` 和 `MOBA` 分别用 Unity 打开。唯一的目录链接是 `Assets/DEFramework/Scripts`，指向 `Shared/DEFramework/Scripts`。
+`MMO` 和 `MOBA` 分别用 Unity 打开。两者的 `Assets/DEFramework/Scripts` 都链接到 `Client/Shared/DEFramework/Scripts`。
+MOBA 的 `Assets/Plugins` 包含 `Moba.Battle.dll` 和 `FixedTick.dll`。修改战斗库后按[构建说明](../Docs/Infrastructure.md#moba-战斗逻辑库)同步两个插件。
 两个工程分别维护 `Assets/Plugins`、Packages、场景、渲染配置、UI 和业务资源。
 每个工程的 `Assets/Plugins/ThirdParty/Kcp2k` 通过本地 `.asmref` 编入 `DE.Client.Foundation`，以保留网络模块对 Kcp 内部成员的访问。
 
 ## 业务入口和程序集
 
 两个工程都由各自的 Bootstrap 注册业务程序集和 `GameInstance` 工厂。[MMO](../Docs/MmoDemo.md) 接入登录、输入和场景系统。
-[MOBA](../Docs/MobaDemo.md) 只驱动实体更新和旧空间清理。下文的 `Demo.*` 示例针对 MMO。
+[MOBA](../Docs/MobaDemo.md#客户端逻辑帧与表现插值) 由 `MobaGameInstance` 管理房间，每局创建一个 `ClientBattle` 驱动共享模拟和表现。下文的 `Demo.*` 示例针对 MMO。
 
 | 程序集 | 职责 | 依赖方向 |
 | --- | --- | --- |
 | `DE.Client.Foundation` | 与游戏类型无关的核心功能：应用架构、资源、日志、网络、UI、输入、Entity、鉴权、GM 和摄像机 | 依赖共享程序集、Cinemachine 和 Input System，不依赖 Features 或 Demo |
 | `DE.Client.Features` | 某一类游戏可以复用的功能，例如移动控制、特定类型的镜头策略 | 依赖 Foundation 和双端共享程序集 |
 | `DE.Client.Editor` | 框架的 Unity 编辑器工具 | 依赖 Foundation，仅在 Editor 编译 |
-| `Moba.Client` | MOBA 启动和基础实体 | 依赖 Foundation 和共享程序集 |
+| `Moba.Battle` | MOBA 双端共享的战斗逻辑 | 仅引用 FixedTick.dll 和标准类库 |
+| `Moba.Client` | MOBA 启动、房间实体、客户端战斗驱动和表现插值 | 依赖 Foundation、共享程序集、Moba.Battle 和 FixedTick.dll |
 | `Demo.Client` | MMO 业务逻辑及启动注册 | 依赖 Foundation、Features、共享程序集、Input System 和 Cinemachine |
 
 ## 对象生命周期

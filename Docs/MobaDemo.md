@@ -1,6 +1,6 @@
 # MOBA Demo
 
-MOBA 当前提供独立的 Unity 工程和服务端业务程序集，便于在已有实体框架上开发。尚未实现登录界面、地图加载、匹配或对局。
+MOBA 已接入房间实体、双端固定逻辑帧和客户端表现插值。开局与结束目前只有本地调用入口，尚未接入联机开局消息、登录界面、地图和战斗玩法。
 打开 [Runtime 场景](../Client/MOBA/Assets/Scenes/Runtime.unity) 时，空场景符合当前实现。
 
 从公共框架到首版 1v1 对局的工作项和交付标准见[实时联机框架与 MOBA 开发计划](MobaDevelopmentPlan.md)。
@@ -8,12 +8,14 @@ MOBA 当前提供独立的 Unity 工程和服务端业务程序集，便于在�
 ## 已有流程
 
 1. [MobaBootstrap](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/MobaBootstrap.cs) 在场景加载前注册 `Moba.Client` 和游戏实例工厂。
-2. [MobaGameInstance](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/MobaGameInstance.cs) 初始化时加入 `EntityUpdateSystem` 并订阅 `SpaceEntered`。
-3. 收到入场事件后，遍历 `PreviousSpaces`，调用本人实体的 `DestroyRetiredSpace` 释放旧空间。退出时先取消订阅，再执行基类清理。
+2. [MobaGameInstance](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/MobaGameInstance.cs) 订阅 `SpaceEntered` 和 `CurrentSpaceChanged`，持有房间和至多一个战斗实例。
+3. 换房时先结束上一局，再遍历 `PreviousSpaces`，调用本人实体的 `DestroyRetiredSpace` 释放旧房间。
 
 ## 业务边界
 
-[客户端实体](../Client/MOBA/Assets/Moba/Scripts/Moba.Client) 与[服务端实体](../Server/MOBA/Moba.Server) 通过框架的类型发现规则配对。
+DEGF 的 Space 表示房间，Avatar 表示房间成员。进房建立成员关系，开局才创建独立的局内状态，结束对局后可以保留房间。
+局内英雄、小兵和建筑将采用独立的实体、属性描述和组件体系，具体模型尚未实现。
+下表为局外[客户端实体](../Client/MOBA/Assets/Moba/Scripts/Moba.Client) 与[服务端实体](../Server/MOBA/Moba.Server) 的类型配对。
 
 | 角色 | 客户端 | 服务端 |
 | --- | --- | --- |
@@ -23,21 +25,74 @@ MOBA 当前提供独立的 Unity 工程和服务端业务程序集，便于在�
 | 空间 | `MobaClientSpaceEntity` | `MobaServerSpaceEntity` |
 
 本人和观察者使用不同客户端类型。新增客户端业务实体时保留 `[Preserve]`，以便反射创建。
-玩法系统由 `MobaGameInstance` 注册。MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和资源路径。
+MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和资源路径。
+
+## 双端共享战斗逻辑
+
+客户端和服务端分别创建自己的战斗对象。下图表示对象的持有关系。
+
+```text
+MobaGameInstance                         MobaServerSpaceEntity
+└─ CurrentBattle · ClientBattle           └─ CurrentBattle · ServerBattle
+   ├─ FixedTickClock                         ├─ FixedTickScheduler
+   ├─ Battle · BattleInstance                │  └─ FixedTickClock
+   └─ Presentation · BattlePresentation      └─ Battle · BattleInstance
+```
+
+[BattleInstance](../ShareLibrary/Moba.Battle/BattleInstance.cs) 由独立的 [Moba.Battle 工程](../ShareLibrary/Moba.Battle/Moba.Battle.csproj) 编译为 `Moba.Battle.dll`。
+Unity 显式引用 Release 插件，[Moba.Server.csproj](../Server/MOBA/Moba.Server/Moba.Server.csproj) 通过项目引用构建同一战斗库。
+共享代码仅依赖标准类库和 `FixedTick`，不读取系统时间，不引用 Unity、DEGF 实体、网络或表现层。
+
+驱动层提供 `FixedTickContext`，每次调用 `Battle.FixedTick(context)` 推进一个逻辑步。
+`BattleInstance.CurrentTick` 初始为 0，只接受 30 Hz 且帧号为上一帧加一的上下文。跳帧、重复帧或帧率不符会抛出异常。
+两端独立累计时间，不能直接把客户端本地帧号当作服务器权威帧号。
+
+共享入口目前负责单步校验和帧号推进。后续局内实体、属性描述、组件、寻路与移动计算放在战斗库。
+服务端负责裁决和按可见范围下发状态，客户端负责本人预测、校正和显示。共享算法允许两端处理不同范围的对象。
+
+## 房间与战斗生命周期
+
+| 生命周期 | 客户端 | 服务端 |
+| --- | --- | --- |
+| 房间就绪 | `MobaGameInstance.CurrentBattle` 为空 | `MobaServerSpaceEntity.CurrentBattle` 为空 |
+| 显式开局 | `game.StartBattle()` 返回 `ClientBattle` | `room.StartBattle()` 返回 `ServerBattle` |
+| 本局结束 | `game.EndBattle()` 清空回调和视图绑定 | `room.EndBattle()` 停止本局调度与回调 |
+| 自动清理 | 离房、换房或退出游戏实例 | 房间开始清理前 |
+
+客户端要求本人已完整入房且空间已初始化，服务端要求空间已初始化。双方都拒绝重复开局。
+可向 `StartBattle` 传入帧末回调。共享模拟完成后执行回调，客户端随后采样姿态。回调中结束本局会中止旧局剩余的补帧和表现更新。
+
+结束战斗后可以留在原房间。再次开局会创建新的时钟和模拟实例，从第 1 帧重新推进，客户端也会建立新的视图绑定集合。
+后续联机接入须区分同一房间的不同对局，避免迟到的旧局输入、状态或结算消息影响新局。相关工作见[开发计划](MobaDevelopmentPlan.md#m2-实时联机与状态同步框架)。
+
+## 客户端逻辑帧与表现插值
+
+收包和采集输入后，`MobaGameInstance.Update()` 先调用基类更新局外系统，再驱动当前战斗。MOBA 不注册 `EntityUpdateSystem`。
+战斗更新异常会记录本地帧号并结束发生错误的那一局。
+
+1. [ClientBattle](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattle.cs) 用 `Stopwatch` 累计时间，
+   按 30 Hz 执行 0～4 次逻辑步，剩余积压留到下一帧。每步结束时采样绑定对象的逻辑姿态。
+2. [BattlePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattlePresentation.cs) 每个渲染帧执行一次插值，包括没有逻辑步的帧。
+   调用 `clientBattle.Presentation.Bind(target, readPose)` 绑定视图及只读采样函数，以初始姿态填充两个端点。
+   后续用 `InterpolationAlpha` 在最近两份姿态间做位置线性插值和旋转球面插值。结果只写入绑定的 Unity Transform。
+   单独释放视图前调用 `Unbind(target)`，场景对象由创建方销毁。
+
+`CurrentTick` 仅表示本局的本地帧号。相邻逻辑帧插值会引入约一个逻辑步长的显示延迟。
+本人预测、校正与按服务器时间缓冲远端快照留到 M4。
 
 ## 服务端逻辑帧
 
-每个 [MobaServerSpaceEntity](../Server/MOBA/Moba.Server/MobaServerSpaceEntity.cs) 在 `PostInitialize` 中启动自己的
-[FixedTickScheduler](../Server/MOBA/Moba.Server/Timing/FixedTickScheduler.cs)，在 `PreUnInitialize` 中先停止调度再清理组件。
-调度器在 Game 线程上按 30 Hz 调用空间的 `OnFixedTick`，当前仅预留权威模拟入口。
+[MobaServerSpaceEntity](../Server/MOBA/Moba.Server/MobaServerSpaceEntity.cs) 在开局时创建
+[ServerBattle](../Server/MOBA/Moba.Server/Battle/ServerBattle.cs)，由它持有本局的
+[FixedTickScheduler](../Server/MOBA/Moba.Server/Timing/FixedTickScheduler.cs)，在 Game 线程上驱动权威模拟。
 
 调度器用 `Stopwatch` 的时间增量推进[固定逻辑帧时钟](Foundation/FixedTick.md)。每次唤醒最多消费 4 帧，
 扣除回调耗时后将剩余等待向上取整到毫秒。出现积压或下一帧已到期时，用 0 ms 的一次性 `DETimer` 交回事件循环后继续。
-回调内销毁空间会终止本轮补帧。调度异常时记录空间 ID、帧号和异常，停止该空间的逻辑帧。
+帧末回调中结束战斗会终止补帧。调度异常时记录房间 ID、帧号和异常，仅结束发生错误的那一局。
 
 ## 本地配置
 
 - 服务端构建 [MOBA.sln](../Server/MOBA/MOBA.sln)。[本地配置](../Server/MOBA/Config/local-dev.json) 加载 `Moba.Server.dll`，登录端口为 14100，GM HTTP 端口为 15101。
-- `Moba.Server` 直接引用 `FixedTick` 工程，部署时保留业务输出目录中的 `FixedTick.dll`。
+- 服务端部署时保留业务输出目录中的 `Moba.Battle.dll` 和 `FixedTick.dll`。客户端从[同一 Release 输出目录](Infrastructure.md#moba-战斗逻辑库)同步两个插件。
 - [Data/MOBA/Excel](../Data/MOBA/Excel) 目前包含 `SpaceData.xlsx` 和 `NpcData.xlsx`，对应框架的配置行。默认空间为 1，尚未绑定地图预制体。
 - 从仓库根目录运行 `python Server/MOBA/Scripts/start_server_cluster.py` 可启动本地集群。构建、停止和监控入口见[项目首页](../README.md)。

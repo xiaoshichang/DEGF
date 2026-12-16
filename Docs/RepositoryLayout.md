@@ -9,6 +9,7 @@
 | 独立确定性随机数库 | [ShareLibrary/DeterministicRandom](../ShareLibrary/DeterministicRandom)，仅依赖 .NET 标准类库 |
 | 独立固定逻辑帧时钟 | [ShareLibrary/FixedTick](../ShareLibrary/FixedTick)，仅依赖 .NET 标准类库 |
 | 客户端框架和双端 C# 源码 | [Client/Shared/DEFramework/Scripts](../Client/Shared/DEFramework/Scripts) |
+| MOBA 双端战斗逻辑库 | [ShareLibrary/Moba.Battle](../ShareLibrary/Moba.Battle)，仅依赖 FixedTick 和标准类库 |
 | 原生引擎、网络节点和集群脚本公共实现 | [Server/Engine](../Server/Engine) |
 | .NET 服务端框架、双端源码链接工程和生成器 | [Server/Framework](../Server/Framework) |
 | MMO 业务 | [客户端](../Client/MMO/Assets/Demo)、[服务器](../Server/MMO)、[配置表](../Data/MMO/Excel) |
@@ -33,7 +34,8 @@
 
 - MMO 源码位于 `Client/MMO/Assets/Demo/Scripts`，包含 `Demo.Client` 和 `Demo.Share.Data`。
 - Foundation 不依赖 Features 或 Demo。Features 可依赖 Foundation。框架层不引用 Demo 业务或 Demo 数据类型。
-- MOBA 源码位于 `Client/MOBA/Assets/Moba/Scripts`，程序集为 `Moba.Client`。
+- MOBA 客户端源码位于 `Client/MOBA/Assets/Moba/Scripts/Moba.Client`。双端战斗逻辑由独立的 `Moba.Battle.dll` 提供。
+  客户端显式引用 [Unity 插件](Infrastructure.md#moba-战斗逻辑库)，[服务端工程](../Server/MOBA/Moba.Server/Moba.Server.csproj) 通过项目引用构建。
 - 两个 Demo 通过 `ApplicationRoot.RegisterGameplay` 注册业务程序集和 `GameInstance` 工厂，框架不直接创建 Demo 类型。
 - 程序集边界和引用由 `.asmdef` 管理。MMO 使用的两个共享数据程序集关闭自动引用，使用方应显式添加引用。
 - `Assets/csc.rsp` 定义 `DE_CLIENT`。服务端通过 `Server/Framework/Directory.Build.props` 统一定义 `DE_SERVER`。

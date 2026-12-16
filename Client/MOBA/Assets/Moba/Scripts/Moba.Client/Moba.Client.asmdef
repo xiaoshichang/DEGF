@@ -4,5 +4,10 @@
         "DE.Client.Foundation",
         "DE.Share",
         "DE.Share.Foundation"
+    ],
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "FixedTick.dll",
+        "Moba.Battle.dll"
     ]
 }

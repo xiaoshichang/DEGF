@@ -1,35 +1,44 @@
 using DE.Server.Entities;
 using FixedTick;
-using Moba.Timing;
 
 namespace Moba;
 
 public partial class MobaServerSpaceEntity : ServerSpaceEntity
 {
-    private const int TickRate = 30;
-    private FixedTickScheduler? _scheduler;
+    public ServerBattle? CurrentBattle { get; private set; }
 
     public MobaServerSpaceEntity(SpaceInitializer initializer) : base(initializer)
     {
     }
 
-    /// <summary>空间组件准备完成后，从本空间的第一个逻辑帧开始调度。</summary>
-    protected override void PostInitialize()
+    /// <summary>房间就绪后显式开局，定时器创建成功后才发布本局实例。</summary>
+    public ServerBattle StartBattle(Action<FixedTickContext>? onFixedTick = null)
     {
-        base.PostInitialize();
-        _scheduler = new FixedTickScheduler(Guid, TickRate, OnFixedTick);
-        _scheduler.Start();
+        if (!IsInitialized)
+        {
+            throw new InvalidOperationException("A battle requires an initialized room.");
+        }
+        if (CurrentBattle != null)
+        {
+            throw new InvalidOperationException("A battle is already running.");
+        }
+
+        CurrentBattle = new ServerBattle(Guid, onFixedTick, EndBattle);
+        return CurrentBattle;
     }
 
-    /// <summary>在拆除空间组件前停止调度，兼容尚未创建调度器的初始化失败路径。</summary>
+    /// <summary>只停止本局的调度，保留房间成员和局外组件。</summary>
+    public void EndBattle()
+    {
+        var battle = CurrentBattle;
+        CurrentBattle = null;
+        battle?.End();
+    }
+
+    /// <summary>在成员和空间组件开始清理前终止仍在运行的战斗。</summary>
     protected override void PreUnInitialize()
     {
-        _scheduler?.Stop();
+        EndBattle();
         base.PreUnInitialize();
-    }
-
-    private void OnFixedTick(FixedTickContext context)
-    {
-        // 后续在此按帧推进本空间的权威模拟。
     }
 }

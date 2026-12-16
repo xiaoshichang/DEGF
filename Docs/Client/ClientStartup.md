@@ -2,6 +2,7 @@
 
 两个工程各自维护 `Assets/Scenes/Runtime.unity` 的 Data Root 和 Login URL。
 MOBA 用 `MobaBootstrap` 注册基础实体和 `MobaGameInstance`，读取 `Data/MOBA/Excel`，登录端口为 14100。
+MOBA 进房后等待显式开局，双端驱动与清理顺序见[房间与战斗生命周期](../MobaDemo.md#房间与战斗生命周期)。
 以下流程以 MMO 的 `Demo.Client` 为例。
 
 Demo.Client 引用 DE.Client.Foundation，通过 ApplicationRoot.RegisterGameplay 注册业务程序集和 GameInstance 工厂。框架不引用 Demo 类型。

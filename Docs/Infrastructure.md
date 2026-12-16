@@ -18,7 +18,8 @@
 | `ShareLibrary/FixedNumerics` | 编译数学库。修改公开接口时，同时编译 Collision2D 和其他受影响的调用方。 |
 | `ShareLibrary/Collision2D` | 编译碰撞库，项目引用会构建匹配的 FixedNumerics。 |
 | `ShareLibrary/DeterministicRandom` | 单独编译确定性随机数库。 |
-| `ShareLibrary/FixedTick` | 单独编译固定逻辑帧时钟库。 |
+| `ShareLibrary/FixedTick` | 构建时钟库及依赖它的战斗库，同步 Unity 插件，编译 MOBA 双端。 |
+| `ShareLibrary/Moba.Battle` | 构建战斗库，同步 Unity 插件，再编译 MOBA 客户端和服务端。 |
 | 单个 Demo 业务 | 编译对应的 Unity 工程或服务端解决方案。双端业务数据改动需检查两端。 |
 | `Client/Shared` | 编译两个 Unity 工程及受影响的服务端解决方案。 |
 | 服务端框架 | 编译 Framework 和依赖改动接口的 Demo。 |
@@ -36,7 +37,7 @@
 
 ### 共享基础库
 
-[ShareLibrary.sln](../ShareLibrary/ShareLibrary.sln) 统一管理共享基础工程。各库的引用关系仍由各自的项目文件决定。
+[ShareLibrary.sln](../ShareLibrary/ShareLibrary.sln) 统一管理共享基础库和 MOBA 战斗库。各库的引用关系由各自的项目文件决定。
 
 ```powershell
 dotnet build ShareLibrary/ShareLibrary.sln -c Release
@@ -84,6 +85,20 @@ dotnet build ShareLibrary/FixedTick/FixedTick.csproj -c Release
 ```
 
 产物为 `ShareLibrary/FixedTick/bin/Release/netstandard2.1/FixedTick.dll`。
+
+### MOBA 战斗逻辑库
+
+[Moba.Battle](../ShareLibrary/Moba.Battle/Moba.Battle.csproj) 使用 C# 9 和 .NET Standard 2.1，依赖 `FixedTick`。
+更新战斗库或时钟库后，从同一 Release 输出目录同步两个 DLL，保留 `Client/MOBA/Assets/Plugins` 中对应的 `.meta`。
+
+```powershell
+dotnet build ShareLibrary/Moba.Battle/Moba.Battle.csproj -c Release
+if ($LASTEXITCODE -ne 0) { throw 'Moba.Battle build failed.' }
+$output = 'ShareLibrary/Moba.Battle/bin/Release/netstandard2.1'
+Copy-Item -LiteralPath "$output/Moba.Battle.dll", "$output/FixedTick.dll" -Destination Client/MOBA/Assets/Plugins
+```
+
+Unity 刷新后由 `Moba.Client.asmdef` 显式引用插件。服务端按当前构建配置通过项目引用生成、复制两个 DLL，部署时保留在 `Moba.Server.dll` 旁。
 
 ### C# 服务端
 

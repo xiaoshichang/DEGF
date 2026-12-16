@@ -7,7 +7,8 @@ MMO 保留 `Demo.*` 程序集名。客户端打开 [Runtime 场景](../Client/MM
 
 1. [DemoBootstrap](../Client/MMO/Assets/Demo/Scripts/Demo.Client/Application/DemoBootstrap.cs) 注册业务程序集和实例工厂。
 2. [DemoGameInstance](../Client/MMO/Assets/Demo/Scripts/Demo.Client/Application/DemoGameInstance.cs) 挂载输入、镜头、场景和实体更新系统，打开登录界面。
-3. 登录和会话建立后，服务端通过 Avatar 入场通知下发空间和可见实体。客户端先更新逻辑空间，再由场景系统加载表现。
+3. 登录时若尚无空间，先应用本人快照并开启 Owner 属性同步，再自动请求登录地图。等待入场期间本人仍可接收属性补丁。
+   入场通知下发空间和可见实体。客户端先更新逻辑空间，再由场景系统加载表现。
 4. [LoadingInstance](../Client/MMO/Assets/Demo/Scripts/Demo.Client/GameplaySystems/Scene/Loading/LoadingInstance.cs) 按依赖组织切图。
    切图中断时，旧回调失效，资源仍由所属组件释放。详细规则见[实体与空间切换](Client/ClientEntities.md)。
 

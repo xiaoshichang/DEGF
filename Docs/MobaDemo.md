@@ -36,8 +36,9 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 
 ## 大厅与动态房间设计
 
-[开发计划](MobaDevelopmentPlan.md#m3-02-登录大厅与动态房间)中已完成 M3-02-01 的通用属性同步。
-以下是后续接入目标。当前首次登录仍依赖默认空间，尚未提供大厅、动态房间和开局界面。
+[开发计划](MobaDevelopmentPlan.md#m3-02-登录大厅与动态房间)中已接入通用属性同步与无空间登录。
+配置 `"architecture": "MOBA"` 后，`SpaceStub` 启动时不读取空间表或预建房间。无房间的玩家登录后只初始化本人。
+下表描述完整业务目标。登录与大厅界面、动态房间及联机开局仍待接入。
 
 | 阶段 | 本人 Avatar | 当前 Space | CurrentBattle | 可执行的操作 |
 | --- | --- | --- | --- | --- |
@@ -49,7 +50,7 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 ### 登录与大厅
 
 登录使用 `AuthModule`。创建或恢复 Avatar 后，框架允许只初始化本人并完成会话就绪，也支持恢复已有房间的完整快照。
-客户端区分世界初始化完成和 `IsSpaceEntryComplete`。前者允许大厅 RPC、本人属性同步和校时，后者允许房间操作。
+客户端区分 `IsClientWorldInitialized` 和 `IsSpaceEntryComplete`。前者允许大厅 RPC、本人属性同步和校时，后者允许房间操作。
 大厅由已登录且没有 Space 的状态表示。离房保留 Avatar 和连接，退出登录才清理本人。
 
 ### 房间目录与成员
@@ -193,7 +194,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 ## 客户端网络时间
 
-`MobaGameInstance` 注册 [NetworkTimeSync](Foundation/NetworkTime.md)。本人完成入房后开始校时，在房间等待和同房重开期间持续采样。
+`MobaGameInstance` 注册 [NetworkTimeSync](Foundation/NetworkTime.md)。本人世界快照应用后即在大厅开始校时，在房间等待和同房重开期间持续采样。
 客户端可以通过 `GetGameSystem<NetworkTimeSync>().Clock` 查询估算的 Game 时间、RTT、抖动和偏移，使用前检查 `IsSynchronized`。
 校时独立于 `ClientBattle`。`ClientBattle.FrameStateSync.ServerTimeUs` 给出最近应用的权威帧对应的单调时间，预测时间轴留到 M4-02。
 
@@ -226,5 +227,5 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 - 服务端构建 [moba-server.sln](../Server/MOBA/moba-server.sln)。[本地配置](../Server/MOBA/Config/local-dev.json) 加载 `Moba.Server.dll`，登录端口为 14100，GM HTTP 端口为 15101。
 - 服务端部署时保留 `Moba.Server.dll` 旁的 `Moba.Shared.Battle.dll`。Unity 直接编译共享源码，无需同步插件，详见[构建说明](Infrastructure.md#moba-战斗逻辑库)。
-- [Data/MOBA/Excel](../Data/MOBA/Excel) 目前包含 `SpaceData.xlsx` 和 `NpcData.xlsx`，对应框架的配置行。当前默认空间为 1，尚未绑定地图预制体。M3-02-05 在动态空间接入后移除 MOBA 的空间表。
+- [Data/MOBA/Excel](../Data/MOBA/Excel) 目前包含 `SpaceData.xlsx` 和 `NpcData.xlsx`，对应框架的配置行。启动和无空间登录已跳过空间表，`ServerSpace` 实例仍依赖该表。按计划解除依赖后再删除。
 - 从仓库根目录运行 `python Server/MOBA/Scripts/start_server_cluster.py` 可启动本地集群。构建、停止和监控入口见[项目首页](../README.md)。

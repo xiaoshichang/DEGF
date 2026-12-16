@@ -1,4 +1,5 @@
 {
+  "architecture": "MOBA",
   "env": {
     "id": "moba-local-dev",
     "environment": "dev"

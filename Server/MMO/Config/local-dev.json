@@ -1,4 +1,5 @@
 {
+  "architecture": "MMO",
   "env": {
     "id": "local-dev",
     "environment": "dev"

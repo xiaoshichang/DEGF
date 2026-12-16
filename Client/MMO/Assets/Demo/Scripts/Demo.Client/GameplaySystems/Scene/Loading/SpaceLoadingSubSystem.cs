@@ -21,7 +21,7 @@ namespace Demo.Client.GameplaySystems.SpaceScene.Loading
         private ILoadingView _loadingView;
         private bool _stopping;
         private CameraSystem _cameraSystem;
-        private ClientPlayerAvatarEntity _teleportPlayer;
+        private ClientPlayerAvatar _teleportPlayer;
 
         public bool IsWaitingForTeleport => _teleportPlayer != null;
         public bool CanTeleport => !_stopping && !IsWaitingForTeleport && _pending == null
@@ -65,7 +65,7 @@ namespace Demo.Client.GameplaySystems.SpaceScene.Loading
 
         public SpaceSceneSystem Owner => (SpaceSceneSystem)GameplaySystem;
         public LoadingInstance ActiveLoading { get; private set; }
-        public ClientSpaceEntity LoadedSpaceEntity { get; private set; }
+        public ClientSpace LoadedSpaceEntity { get; private set; }
 
         /// <summary>订阅完整逻辑入场和当前空间变化通知，准备驱动切图 DAG。</summary>
         public override void Initialize()
@@ -216,7 +216,7 @@ namespace Demo.Client.GameplaySystems.SpaceScene.Loading
             return loading.IsCurrent;
         }
 
-        private void _OnCurrentSpaceChanged(ClientSpaceEntity space)
+        private void _OnCurrentSpaceChanged(ClientSpace space)
         {
             if (space == null)
             {

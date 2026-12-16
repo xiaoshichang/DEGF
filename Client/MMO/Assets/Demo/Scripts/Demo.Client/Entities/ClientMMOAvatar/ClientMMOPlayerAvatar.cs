@@ -5,7 +5,7 @@ namespace Assets.Scripts.Demo.Client.Entities
 {
     /// <summary>当前登录玩家的业务逻辑实体；空间表现由 SpaceSceneSystem 负责。</summary>
     [UnityEngine.Scripting.Preserve]
-    public partial class DemoClientPlayerAvatarEntity : ClientPlayerAvatarEntity
+    public partial class ClientMMOPlayerAvatar : ClientPlayerAvatarWithMovement
     {
         [EntityComponent]
         public ClientAvatarBasicInfoComponent BasicInfo { get; private set; }

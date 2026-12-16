@@ -21,7 +21,7 @@ namespace Assets.Scripts.Demo.Client.UI
         private TMP_Text _playerName;
         private Image _avatarIcon;
         private AssetLoadHandle _iconHandle;
-        private ClientPlayerAvatarEntity _boundAvatar;
+        private ClientPlayerAvatar _boundAvatar;
         private bool _visible;
         private Button _logoutButton;
         private TMP_Text _logoutCaption;
@@ -207,7 +207,7 @@ namespace Assets.Scripts.Demo.Client.UI
             _mapContent.anchoredPosition = Vector2.zero;
         }
 
-        private void _OnCurrentSpaceChanged(ClientSpaceEntity space)
+        private void _OnCurrentSpaceChanged(ClientSpace space)
         {
             _mapList.SetActive(false);
         }

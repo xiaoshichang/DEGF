@@ -32,8 +32,8 @@ namespace Demo.Client.GameplaySystems.SpaceScene.Loading
         }
 
         public ClientSpaceTransition Transition { get; }
-        public ClientSpaceEntity OldSpace => Transition.OldSpace?.Space;
-        public ClientSpaceEntity NewSpace => Transition.NewSpace.Space;
+        public ClientSpace OldSpace => Transition.OldSpace?.Space;
+        public ClientSpace NewSpace => Transition.NewSpace.Space;
         public IReadOnlyList<ClientEntity> OldEntities => Transition.OldSpace?.Entities ?? Array.Empty<ClientEntity>();
         public IReadOnlyList<ClientEntity> NewEntities => Transition.NewSpace.Entities;
         public LoadingGraph Graph { get; } = new LoadingGraph();

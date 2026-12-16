@@ -11,6 +11,12 @@ MMO 保留 `Demo.*` 程序集名。客户端打开 [Runtime 场景](../Client/MM
 4. [LoadingInstance](../Client/MMO/Assets/Demo/Scripts/Demo.Client/GameplaySystems/Scene/Loading/LoadingInstance.cs) 按依赖组织切图。
    切图中断时，旧回调失效，资源仍由所属组件释放。详细规则见[实体与空间切换](Client/ClientEntities.md)。
 
+## MMO 实体扩展
+
+`ServerMMOAvatar` 和 `ServerMMOSpace` 分别继承 `ServerAvatarWithMovement` 和 `ServerSpaceWithMovement`。
+服务端按 [AOI 可见性](ServerArchitecture.md#空间成员和-aoi) 分发状态，移动广播与属性同步各自每 100 ms 调度一次。
+客户端本人、其他玩家和场景分别继承 `ClientPlayerAvatarWithMovement`、`ClientAvatarWithMovement` 和 `ClientSpaceWithMovement`。
+
 ## 修改入口
 
 | 改动 | 对应位置 |
@@ -33,5 +39,5 @@ MMO 保留 `Demo.*` 程序集名。客户端打开 [Runtime 场景](../Client/MM
 - `Assets/Demo/Asb/SceneItem` 下物件按 `[物件名]/[物件名].prefab` 组织。私有纹理、网格、材质和 LOD 随物件保存。
   MMO 物件间共用的资源放在该目录的 `Common` 中，仅供 MMO 使用。
 
-[server-avatar]: ../Server/MMO/Demo.Server/DemoServerAvatarEntity
-[client-avatar]: ../Client/MMO/Assets/Demo/Scripts/Demo.Client/Entities/DemoClientAvatarEntity
+[server-avatar]: ../Server/MMO/Demo.Server/ServerMMOAvatar
+[client-avatar]: ../Client/MMO/Assets/Demo/Scripts/Demo.Client/Entities/ClientMMOAvatar

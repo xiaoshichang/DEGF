@@ -13,6 +13,7 @@ namespace Assets.Scripts.Demo.Client.Entities
         private const float SpeedDamping = 0.1f;
         private const float ObserverStopDelay = AvatarMovementProtocol.BroadcastIntervalMilliseconds / 1000f;
 
+        private ClientAvatarTransformComponent _transform;
         private GameObject _modelRoot;
         private Animator _animator;
         private Vector3 _lastPosition;
@@ -24,8 +25,8 @@ namespace Assets.Scripts.Demo.Client.Entities
         protected override void Initialize()
         {
             base.Initialize();
-            var avatar = (ClientAvatarEntity)OwnerEntity;
-            avatar.TransformCmpt.TransformChanged += _ResetPose;
+            _transform = OwnerEntity.GetComponent<ClientAvatarTransformComponent>();
+            _transform.TransformChanged += _ResetPose;
             _ResetPose();
         }
 
@@ -58,7 +59,7 @@ namespace Assets.Scripts.Demo.Client.Entities
             float speed = displacement.magnitude / deltaTime;
             if (speed > RunThreshold)
             {
-                _remainingHold = OwnerEntity is ClientPlayerAvatarEntity ? 0 : ObserverStopDelay;
+                _remainingHold = OwnerEntity is ClientPlayerAvatar ? 0 : ObserverStopDelay;
                 _animator.SetFloat(SpeedId, speed, SpeedDamping, deltaTime);
                 return;
             }
@@ -74,9 +75,10 @@ namespace Assets.Scripts.Demo.Client.Entities
         /// <summary>在坐标组件清理前解除姿态订阅。</summary>
         protected override void PreUnInitialize()
         {
-            if (OwnerEntity is ClientAvatarEntity avatar && avatar.TransformCmpt != null)
+            if (_transform != null)
             {
-                avatar.TransformCmpt.TransformChanged -= _ResetPose;
+                _transform.TransformChanged -= _ResetPose;
+                _transform = null;
             }
             base.PreUnInitialize();
         }

@@ -81,7 +81,7 @@ Unity 在**挂载 Collider 的 GameObject** 上读取 Layer。同一对象上的
 
 [tags]: ../../Client/MMO/ProjectSettings/TagManager.asset
 [physics]: ../../Client/MMO/ProjectSettings/DynamicsManager.asset
-[movement]: ../../Client/MMO/Assets/Demo/Scripts/Demo.Client/Entities/DemoClientAvatarEntity/ClientPlayerAvatarMovementComponent.cs
+[movement]: ../../Client/MMO/Assets/Demo/Scripts/Demo.Client/Entities/ClientMMOAvatar/ClientPlayerAvatarMovementComponent.cs
 [camera]: ../../Client/MMO/Assets/Demo/Scripts/Demo.Client/GameplaySystems/Camera/PlayerFirstPersonCamera.cs
 [runtime]: ../../Client/MMO/Assets/Scenes/Runtime.unity
 [renderer]: ../../Client/MMO/Assets/Settings/Renderer3D.asset

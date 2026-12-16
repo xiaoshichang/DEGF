@@ -10,7 +10,7 @@ namespace Demo.Client.GameplaySystems.SpaceScene
         public SpaceLoadingSubSystem LoadingSubSystem { get; private set; }
         public SpaceSceneStreamingSubSystem SceneStreamingSubSystem { get; private set; }
         public LoadingInstance ActiveLoading => LoadingSubSystem?.ActiveLoading;
-        public ClientSpaceEntity LoadedSpaceEntity => LoadingSubSystem?.LoadedSpaceEntity;
+        public ClientSpace LoadedSpaceEntity => LoadingSubSystem?.LoadedSpaceEntity;
 
         /// <summary>先准备静态场景子系统，再准备依赖它的空间切图子系统。</summary>
         public override void Initialize()
@@ -20,7 +20,7 @@ namespace Demo.Client.GameplaySystems.SpaceScene
             LoadingSubSystem = AddGameSubsystem(new SpaceLoadingSubSystem());
         }
 
-        internal void ReleaseSpaceScene(ClientSpaceEntity space)
+        internal void ReleaseSpaceScene(ClientSpace space)
         {
             SceneStreamingSubSystem?.Release(space);
         }

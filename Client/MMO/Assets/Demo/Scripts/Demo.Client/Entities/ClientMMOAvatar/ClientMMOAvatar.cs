@@ -4,7 +4,7 @@ using DE.Client.Entities;
 namespace Assets.Scripts.Demo.Client.Entities
 {
     [UnityEngine.Scripting.Preserve]
-    public partial class DemoClientAvatarEntity : ClientAvatarEntity
+    public partial class ClientMMOAvatar : ClientAvatarWithMovement
     {
         [EntityComponent]
         public ClientAvatarBasicInfoComponent BasicInfo { get; private set; }

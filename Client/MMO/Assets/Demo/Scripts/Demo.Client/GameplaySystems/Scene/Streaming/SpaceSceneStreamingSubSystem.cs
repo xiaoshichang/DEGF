@@ -14,7 +14,7 @@ namespace Demo.Client.GameplaySystems.SpaceScene
     {
         private sealed class SceneLoad
         {
-            public ClientSpaceEntity Space;
+            public ClientSpace Space;
             public Func<bool> IsCurrent;
             public AssetLoadHandle Asset;
             public GameObject Root;
@@ -22,7 +22,7 @@ namespace Demo.Client.GameplaySystems.SpaceScene
             public bool Ready;
         }
 
-        private readonly Dictionary<ClientSpaceEntity, SceneLoad> _scenes = new Dictionary<ClientSpaceEntity, SceneLoad>();
+        private readonly Dictionary<ClientSpace, SceneLoad> _scenes = new Dictionary<ClientSpace, SceneLoad>();
         private bool _disposed;
 
         public SpaceSceneSystem Owner => (SpaceSceneSystem)GameplaySystem;
@@ -35,7 +35,7 @@ namespace Demo.Client.GameplaySystems.SpaceScene
         }
 
         /// <summary>准备阶段只请求静态场景资源，不实例化；后续可在本模块替换为分块流式策略。</summary>
-        public void Prepare(ClientSpaceEntity space, string prefabPath, Func<bool> isCurrent)
+        public void Prepare(ClientSpace space, string prefabPath, Func<bool> isCurrent)
         {
             if (_disposed || !space.IsInitialized || !isCurrent() || _scenes.ContainsKey(space))
             {
@@ -59,7 +59,7 @@ namespace Demo.Client.GameplaySystems.SpaceScene
         }
 
         /// <summary>依赖满足后，将已请求的整个 Prefab 实例化到空间根节点下，先保持隐藏。</summary>
-        public void Load(ClientSpaceEntity space, Action onFailed)
+        public void Load(ClientSpace space, Action onFailed)
         {
             if (!_scenes.TryGetValue(space, out var scene))
             {
@@ -100,12 +100,12 @@ namespace Demo.Client.GameplaySystems.SpaceScene
             });
         }
 
-        public bool IsReady(ClientSpaceEntity space)
+        public bool IsReady(ClientSpace space)
         {
             return _scenes.TryGetValue(space, out var scene) && CanUse(scene) && scene.Ready;
         }
 
-        public bool Show(ClientSpaceEntity space)
+        public bool Show(ClientSpace space)
         {
             if (!_scenes.TryGetValue(space, out var scene) || !CanUse(scene) || !scene.Ready)
             {
@@ -115,7 +115,7 @@ namespace Demo.Client.GameplaySystems.SpaceScene
             return CanUse(scene);
         }
 
-        public void Release(ClientSpaceEntity space)
+        public void Release(ClientSpace space)
         {
             if (_scenes.TryGetValue(space, out var scene))
             {

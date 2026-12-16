@@ -13,7 +13,7 @@ namespace Assets.Scripts.Demo.Client.Entities
     {
         private const float GroundStickSpeed = 2f;
 
-        private ClientPlayerAvatarEntity _player;
+        private ClientPlayerAvatarWithMovement _player;
         private GameInstance _gameInstance;
         private InputSystem _input;
         private CameraSystem _camera;
@@ -31,7 +31,7 @@ namespace Assets.Scripts.Demo.Client.Entities
         protected override void Initialize()
         {
             base.Initialize();
-            _player = (ClientPlayerAvatarEntity)OwnerEntity;
+            _player = (ClientPlayerAvatarWithMovement)OwnerEntity;
             _gameInstance = GameInstance.Instance;
             _input = _gameInstance.GetGameSystem<InputSystem>();
             _camera = _gameInstance.GetGameSystem<CameraSystem>();

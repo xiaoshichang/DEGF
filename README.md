@@ -7,7 +7,7 @@
 | --- | --- | --- |
 | Unity 工程 | [Client/MMO](Client/MMO) | [Client/MOBA](Client/MOBA) |
 | 客户端业务 | `Assets/Demo/Scripts` | `Assets/Moba/Scripts` |
-| 服务端解决方案 | [MMO.sln](Server/MMO/MMO.sln) | [MOBA.sln](Server/MOBA/MOBA.sln) |
+| 服务端解决方案 | [mmo-server.sln](Server/MMO/mmo-server.sln) | [moba-server.sln](Server/MOBA/moba-server.sln) |
 | 服务端业务程序集 | `Demo.Server` | `Moba.Server` |
 | 双端配置表 | [Data/MMO/Excel](Data/MMO/Excel) | [Data/MOBA/Excel](Data/MOBA/Excel) |
 | 本地集群 | [MMO 配置](Server/MMO/Config/local-dev.json) | [MOBA 配置](Server/MOBA/Config/local-dev.json) |
@@ -43,8 +43,8 @@ MOBA 双端使用独立的 [Moba.Battle.dll](ShareLibrary/Moba.Battle/Moba.Battl
 
 ```powershell
 cmd /d /c "call Server\Engine\build_engine.bat Debug <nul"
-dotnet build Server/MMO/MMO.sln -c Debug
-dotnet build Server/MOBA/MOBA.sln -c Debug
+dotnet build Server/MMO/mmo-server.sln -c Debug
+dotnet build Server/MOBA/moba-server.sln -c Debug
 ```
 
 两套解决方案都引用 `Server/Framework`，互不依赖。单独编译框架可使用 `dotnet build Server/Framework/DE.Server/DE.Server.csproj -c Debug`。

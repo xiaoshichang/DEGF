@@ -1,6 +1,6 @@
 # MMO Demo
 
-MMO 保留 `Demo.*` 程序集名。客户端打开 [Runtime 场景](../Client/MMO/Assets/Scenes/Runtime.unity)，服务端构建 [MMO.sln](../Server/MMO/MMO.sln)。
+MMO 保留 `Demo.*` 程序集名。客户端打开 [Runtime 场景](../Client/MMO/Assets/Scenes/Runtime.unity)，服务端构建 [mmo-server.sln](../Server/MMO/mmo-server.sln)。
 本地配置见 [local-dev.json](../Server/MMO/Config/local-dev.json)，登录端口为 4100，GM HTTP 端口为 5101。
 
 ## 从登录到入场

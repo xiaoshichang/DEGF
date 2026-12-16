@@ -104,8 +104,8 @@ Unity 刷新后由 `Moba.Client.asmdef` 显式引用插件。服务端按当前�
 
 ```powershell
 dotnet build Server/Framework/DE.Server/DE.Server.csproj -c Debug
-dotnet build Server/MMO/MMO.sln -c Debug
-dotnet build Server/MOBA/MOBA.sln -c Debug
+dotnet build Server/MMO/mmo-server.sln -c Debug
+dotnet build Server/MOBA/moba-server.sln -c Debug
 ```
 
 第一条命令只构建服务端框架及其依赖。两个 Demo 的解决方案各自包含所需框架工程，可直接构建。局部修改可先构建受影响的 `.csproj`。

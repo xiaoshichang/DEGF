@@ -65,7 +65,7 @@
 
 | 相对路径 | MMO | MOBA |
 | --- | --- | --- |
-| 解决方案 | [MMO.sln](../Server/MMO/MMO.sln) | [MOBA.sln](../Server/MOBA/MOBA.sln) |
+| 解决方案 | [mmo-server.sln](../Server/MMO/mmo-server.sln) | [moba-server.sln](../Server/MOBA/moba-server.sln) |
 | 业务代码 | [Demo.Server](../Server/MMO/Demo.Server) | [Moba.Server](../Server/MOBA/Moba.Server) |
 | 业务数据 | [Demo.Share.Data](../Server/MMO/Demo.Share.Data) | 当前只引用框架数据工程 |
 | 集群配置 | [Config](../Server/MMO/Config) | [Config](../Server/MOBA/Config) |

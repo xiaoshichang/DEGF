@@ -9,7 +9,8 @@
 | DE.Share.Data | Client/Shared/DEFramework/Scripts/DE.Share.Data | Unity asmdef；Server/Framework/DE.Share.Data 链接同一份源码 |
 | Demo.Share.Data | Client/MMO/Assets/Demo/Scripts/Demo.Share.Data | Unity asmdef；Server/MMO/Demo.Share.Data 链接同一份源码 |
 
-MMO.sln 包含以上两个工程，MOBA.sln 当前只使用 DE.Share.Data。客户端工程由 Unity 根据 asmdef 生成，生成的 csproj 和 sln 不纳入版本控制。
+服务端 `mmo-server.sln` 包含以上两个数据工程，`moba-server.sln` 当前只使用 `DE.Share.Data`。
+客户端工程由 Unity 根据 asmdef 生成，生成的 csproj 和 sln 不纳入版本控制。
 
 ## 引用规则
 
@@ -181,8 +182,8 @@ ManagedRuntimeState 的 `_InitDataRuntime()` 使用该路径配置 ExcelDataProv
 ```powershell
 ./Server/Framework/sync_data_plugins.ps1 -Project MMO -Configuration Debug
 dotnet build Server/Framework/DE.Server/DE.Server.csproj
-dotnet build Server/MMO/MMO.sln
-dotnet build Server/MOBA/MOBA.sln
+dotnet build Server/MMO/mmo-server.sln
+dotnet build Server/MOBA/moba-server.sln
 ```
 
 同步脚本从还原结果定位包目录，复制 netstandard2.0 的 Excel DLL，并保留已有 Unity meta。不要修改 Unity 自动生成的 csproj 或把生成的 C# 文件写回 Assets。

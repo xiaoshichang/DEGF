@@ -92,7 +92,7 @@ Unity 显式引用 Release 插件，[Moba.Server.csproj](../Server/MOBA/Moba.Ser
 
 ## 本地配置
 
-- 服务端构建 [MOBA.sln](../Server/MOBA/MOBA.sln)。[本地配置](../Server/MOBA/Config/local-dev.json) 加载 `Moba.Server.dll`，登录端口为 14100，GM HTTP 端口为 15101。
+- 服务端构建 [moba-server.sln](../Server/MOBA/moba-server.sln)。[本地配置](../Server/MOBA/Config/local-dev.json) 加载 `Moba.Server.dll`，登录端口为 14100，GM HTTP 端口为 15101。
 - 服务端部署时保留业务输出目录中的 `Moba.Battle.dll` 和 `FixedTick.dll`。客户端从[同一 Release 输出目录](Infrastructure.md#moba-战斗逻辑库)同步两个插件。
 - [Data/MOBA/Excel](../Data/MOBA/Excel) 目前包含 `SpaceData.xlsx` 和 `NpcData.xlsx`，对应框架的配置行。默认空间为 1，尚未绑定地图预制体。
 - 从仓库根目录运行 `python Server/MOBA/Scripts/start_server_cluster.py` 可启动本地集群。构建、停止和监控入口见[项目首页](../README.md)。

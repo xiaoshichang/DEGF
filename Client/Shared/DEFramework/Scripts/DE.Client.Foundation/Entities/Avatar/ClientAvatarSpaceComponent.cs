@@ -5,7 +5,7 @@ namespace DE.Client.Entities
 {
     public partial class ClientAvatarSpaceComponent : ClientEntityComponent
     {
-        public ClientSpaceEntity Space { get; private set; }
+        public ClientSpace Space { get; private set; }
 
         /// <summary>初始化空间标识与本地字段，默认属性随后可由快照覆盖。</summary>
         protected override void PreInitialize()
@@ -23,7 +23,7 @@ namespace DE.Client.Entities
             base.PreUnInitialize();
         }
 
-        public void EnterSpace(ClientSpaceEntity space, byte[] ownerSnapshot = null)
+        public void EnterSpace(ClientSpace space, byte[] ownerSnapshot = null)
         {
             if (space == null || !space.IsInitialized)
             {

@@ -23,7 +23,15 @@ MOBA 的 [Moba.Shared.Battle](MOBA/Assets/Moba/Scripts/Moba.Shared.Battle) 由 U
 ## 对象生命周期
 
 `GameInstance` 持有本人和当前逻辑空间。客户端按业务程序集发现实体，客户端类型名中的 `Client` 对应服务端的 `Server`。
-本人角色独立继承 `ClientPlayerAvatarEntity`。`ModelCmpt` 管理模型资源，`TransformCmpt` 驱动实体 Root，场景表现和旧空间清理由业务系统负责。
+MOBA 业务类型直接继承通用基类，MMO 业务类型继承相应的移动扩展类。通用基类和移动扩展类都在客户端框架中定义。
+
+| 通用基类 | 移动扩展类 | MMO 业务类 | MOBA 业务类 |
+| --- | --- | --- | --- |
+| `ClientSpace` | `ClientSpaceWithMovement` | `ClientMMOSpace` | `ClientMOBASpace` |
+| `ClientPlayerAvatar` | `ClientPlayerAvatarWithMovement` | `ClientMMOPlayerAvatar` | `ClientMOBAPlayerAvatar` |
+| `ClientAvatar` | `ClientAvatarWithMovement` | `ClientMMOAvatar` | `ClientMOBAAvatar` |
+
+`ModelCmpt` 管理模型资源，MMO 的 `TransformCmpt` 驱动实体 Root，场景表现和旧空间清理由业务系统负责。
 修改实体、模型或切图前，先阅读[实体与空间切换约定](../Docs/Client/ClientEntities.md)和[客户端启动顺序](../Docs/Client/ClientStartup.md)。
 原 `DE.Client` 程序集改名为 `DE.Client.Features`，当前仅保留程序集说明，后续按需添加可复用功能。
 
@@ -123,7 +131,7 @@ Demo 本人的 MovementCmpt 为纯客户端组件，消费 Move 动作处理位�
 CameraSystem.Update 消费 InputSystem 的镜头动作；最后注册的 EntityUpdateSystem 通过实体自身 Update 驱动移动。
 移动满幅默认速度为每秒 5 单位，由 TransformCmpt.MoveSpeed 控制；使用镜头控制 Yaw 定义前后左右，Y 保持不变。
 EntityUpdateSystem 对当前空间、观察者和本人建立帧快照，跳过已移除或已清理实体，回调中新增成员下帧生效；不更新待销毁的旧空间。
-ClientEntity.UpdateEntity 只进入已初始化实体的 Update；ClientAvatarEntity 驱动观察者插值，DemoClientPlayerAvatarEntity 驱动本人移动组件。
+ClientEntity.UpdateEntity 只进入已初始化实体的 Update；ClientAvatarWithMovement 驱动观察者插值，ClientMMOPlayerAvatar 驱动本人移动组件。
 GameInstance 不再包含 Movement 更新分支，DemoGameInstance 也不直接调用移动组件。镜头输入先于移动执行，轨道和移动共用同一份本帧朝向。
 不将上一帧输出相机的阻尼结果反馈给移动，避免转镜头时角色朝向落后一帧；镜头俯仰不参与水平移动。
 镜头转动后移动方向随之改变；键盘相反方向抵消，斜向限制为单位长度，摇杆轻推按幅度减速，镜头俯仰不改变移动速度。
@@ -232,7 +240,7 @@ GameSystem 下边界明确的常驻模块统一称为 GameSubsystem，使用 Add
 SpaceLoadingSubSystem 和 SpaceStaticSceneStreamingSubSystem 均继承 GameSubsystem，由 SpaceSceneSystem 持有；前者管理切图流程、UI 和输入。
 后者整张加载 ScenePrefabPath 指定的 Prefab，实例化到 Space.Root/StaticScene 下；后续流式策略在此模块扩展。
 实体模型通过 ModelCmpt.LoadAsync(path) 异步加载，返回并通过 LoadHandle 公开 AssetLoadHandle；调用方使用 RegisterCompleted 订阅完成。
-组件只管理加载、实例替换和资源释放，不引用 ClientSpaceEntity，不提供空间相关的 Prepare / Load / IsReady / Show / Release 重载。
+组件只管理加载、实例替换和资源释放，不引用 ClientSpace，不提供空间相关的 Prepare / Load / IsReady / Show / Release 重载。
 Root 位于对应 Entity.Root/Model 下，IsLoaded 表示当前有已实例化并挂接的可用模型；连续加载时保留旧模型，IsLoaded 继续为 true，释放模型后为 false。
 LoadHandle 表示最新请求，ModelHandle 表示当前模型所持有的资源句柄；最新模型就绪要求 IsLoaded 为 true 且两个句柄引用一致。
 不再维护 ModelLoad 或 Prepared / Loading 等状态枚举。
@@ -275,10 +283,10 @@ GameInstance.Root 下建立 EntityRoot，所有实体 Root 按 `[实体实际类
 ClientEntityFactory 初始化时接收 EntityRoot.transform，并在创建本人和观察者时传入实体；实体自行创建和销毁 Root，GameInstance 不维护根节点实体集合。
 空间成员关系不改变实体根节点父级；地图表现由 GameSystem 挂在对应 Space.Root 下，资源仍由系统管理。
 框架在鉴权初始化前反射扫描 `ApplicationRoot.RegisterGameplay` 注册的业务程序集，自动发现 Avatar、PlayerAvatar、Space 和 Npc。
-`DemoClientAvatarEntity : ClientAvatarEntity` 对应 `DemoServerAvatarEntity`，用于观察者实体。
-`DemoClientPlayerAvatarEntity : ClientPlayerAvatarEntity` 仅由登录流程创建本人，两个业务分支通过相同的 BasicInfo 组件属性复用协议。
-Space 对应 `DemoClientSpaceEntity` / `DemoServerSpaceEntity`；本人直接处理逻辑入场，表现加载由 GameInstance 下的 GameSystem 负责。
-普通 Avatar 与 PlayerAvatar 分别从 ClientAvatarEntity、ClientPlayerAvatarEntity 发现，普通分支排除本人类型；没有业务类型时回退到对应框架类型。
+`ClientMMOAvatar : ClientAvatarWithMovement` 对应 `ServerMMOAvatar`，用于观察者实体。
+`ClientMMOPlayerAvatar : ClientPlayerAvatarWithMovement` 仅由登录流程创建本人，两个业务分支通过相同的 BasicInfo 组件属性复用协议。
+`ClientMMOSpace` 继承 `ClientSpaceWithMovement`，对应 `ServerMMOSpace`。本人直接处理逻辑入场，表现加载由 GameInstance 下的 GameSystem 负责。
+普通 Avatar 与 PlayerAvatar 分别从 ClientAvatar、ClientPlayerAvatar 发现，普通分支排除本人类型；没有业务类型时回退到对应框架类型。
 `ClientEntityFactory` 按客户端类名中的 `Client` → `Server` 建立服务器名称映射，排除 PlayerAvatar 分支。
 Npc 使用 `DemoClientNpcEntity` / `DemoServerNpcEntity` 对应。
 DemoGameInstance 不再手动注册实体，反射构造的业务类型使用 Preserve 保留；会话重置及鉴权清理时清空类型注册。
@@ -289,8 +297,8 @@ EntityPropertyAttribute、EntityComponentAttribute 和 EntityPropertyFlag 统一
 组件通过 `AddComponent(component)` 装配；SG 生成组件引用到持有属性名哈希的路由，并串接基类路由，不在组件保存名称。
 业务在 partial 类内的私有 `__` 字段上声明 `[EntityProperty]`，生命周期和回调保留在手写文件；SG 在 `.g.cs` 中生成访问器、强类型编解码和服务端脏标记。
 客户端不维护脏属性集合或生成 Patch，setter 只负责赋值和业务回调。
-服务器由 `AutoSyncProperty` 控制追踪及自动同步，默认关闭，仅 ServerAvatarEntity 开启；脏集合由 `ServerEntity.AutoSyncProperties.cs` 按需创建。
-各 ServerSpaceEntity 每 50 ms 驱动本空间成员 Avatar 同步；空间清理时停止定时器，Space 自身不自动同步，仍通过入场快照传递状态。
+服务器由 `AutoSyncProperty` 控制追踪及自动同步，默认关闭，仅 ServerAvatar 开启；脏集合由 `ServerEntity.AutoSyncProperties.cs` 按需创建。
+各 ServerSpace 每 50 ms 驱动本空间成员 Avatar 同步；空间清理时停止定时器，Space 自身不自动同步，仍通过入场快照传递状态。
 不创建运行时属性 metadata、反射或读写委托；暂不支持数组、List、Dictionary 等容器属性，不支持的字段类型在编译期报错。
 Profile 区分 Owner、Observer、Migration；Mode 区分 Snapshot、Patch。Owner 同时接收 ClientServer 和 AllClients，Observer 接收 AllClients。
 Snapshot 恢复状态；服务器 setter 仅按属性路径标脏，发送时由 SG 读取当前字段，每个属性只发送最新值，发送后清空脏集合，暂不处理发送失败或重试。

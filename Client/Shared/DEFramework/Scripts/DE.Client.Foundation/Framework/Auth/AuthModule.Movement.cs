@@ -10,9 +10,9 @@ namespace Assets.Scripts.DE.Client.Framework
     {
         public bool SendAvatarMovement(AvatarMovementState state)
         {
-            var player = _CurrentAccountInfo?.Avatar;
-            if (!IsAuthenticated || player == null || !player.IsSpaceEntryComplete || player.SpaceCmpt.Space == null
-                || player.SpaceCmpt.Space.Guid != state.SpaceId || NetworkModule.Instance?.IsConnected != true)
+            if (!IsAuthenticated || _CurrentAccountInfo?.Avatar is not ClientPlayerAvatarWithMovement player || !player.IsSpaceEntryComplete
+                || player.SpaceCmpt.Space is not ClientSpaceWithMovement space || space.Guid != state.SpaceId
+                || NetworkModule.Instance?.IsConnected != true)
             {
                 return false;
             }
@@ -29,8 +29,8 @@ namespace Assets.Scripts.DE.Client.Framework
 
         private void _HandleAvatarMovement(uint messageId, byte[] payload)
         {
-            var player = _CurrentAccountInfo?.Avatar;
-            if (!IsAuthenticated || player == null || !player.IsSpaceEntryComplete)
+            if (!IsAuthenticated || _CurrentAccountInfo?.Avatar is not ClientPlayerAvatarWithMovement player || !player.IsSpaceEntryComplete
+                || player.SpaceCmpt.Space is not ClientSpaceWithMovement space)
             {
                 return;
             }
@@ -38,26 +38,10 @@ namespace Assets.Scripts.DE.Client.Framework
             AvatarMovementState state;
             bool valid = correction ? AvatarMovementProtocol.TryDeserializeReport(payload, out state)
                 : AvatarMovementProtocol.TryDeserializeState(payload, out state);
-            if (!valid)
+            if (valid)
             {
-                return;
+                space.ApplyMovement(player, state, correction);
             }
-            var space = player.SpaceCmpt.Space;
-            if (space == null || space.Guid != state.SpaceId)
-            {
-                return;
-            }
-            ClientAvatarEntity target = player;
-            if (!correction)
-            {
-                if (state.EntityId == player.Guid || !space.Entities.TryGetValue(state.EntityId, out var entity)
-                    || !(entity is ClientAvatarEntity avatar) || !avatar.IsInitialized)
-                {
-                    return;
-                }
-                target = avatar;
-            }
-            target.TransformCmpt.ApplyMovement(state.Position, state.Rotation, correction);
         }
     }
 }

@@ -14,14 +14,14 @@ namespace DE.Client.Entities
 
         private static readonly Dictionary<string, Type> EntityTypes = new Dictionary<string, Type>(StringComparer.Ordinal)
         {
-            { "ServerAvatarEntity", typeof(ClientAvatarEntity) },
-            { "ServerSpaceEntity", typeof(ClientSpaceEntity) },
+            { "ServerAvatar", typeof(ClientAvatar) },
+            { "ServerSpace", typeof(ClientSpace) },
             { "ServerNpcEntity", typeof(ClientNpcEntity) },
         };
 
-        public static Type AvatarType { get; private set; } = typeof(ClientAvatarEntity);
-        public static Type PlayerAvatarType { get; private set; } = typeof(ClientPlayerAvatarEntity);
-        public static Type SpaceType { get; private set; } = typeof(ClientSpaceEntity);
+        public static Type AvatarType { get; private set; } = typeof(ClientAvatar);
+        public static Type PlayerAvatarType { get; private set; } = typeof(ClientPlayerAvatar);
+        public static Type SpaceType { get; private set; } = typeof(ClientSpace);
         public static Type NpcType { get; private set; } = typeof(ClientNpcEntity);
 
         /// <summary>启动时扫描一次业务程序集；普通 Avatar 与本人分别从各自框架基类发现。</summary>
@@ -37,17 +37,17 @@ namespace DE.Client.Entities
                 .Where(type => typeof(ClientEntity).IsAssignableFrom(type) && !type.IsAbstract && !type.ContainsGenericParameters)
                 .OrderBy(type => type.FullName, StringComparer.Ordinal)
                 .ToArray();
-            AvatarType = FindGameplayType(typeof(ClientAvatarEntity), entityTypes
-                .Where(type => !typeof(ClientPlayerAvatarEntity).IsAssignableFrom(type)).ToArray());
-            PlayerAvatarType = FindGameplayType(typeof(ClientPlayerAvatarEntity), entityTypes);
-            SpaceType = FindGameplayType(typeof(ClientSpaceEntity), entityTypes);
+            AvatarType = FindGameplayType(typeof(ClientAvatar), entityTypes
+                .Where(type => !typeof(ClientPlayerAvatar).IsAssignableFrom(type)).ToArray());
+            PlayerAvatarType = FindGameplayType(typeof(ClientPlayerAvatar), entityTypes);
+            SpaceType = FindGameplayType(typeof(ClientSpace), entityTypes);
             NpcType = FindGameplayType(typeof(ClientNpcEntity), entityTypes);
 
             ValidateConstructor(PlayerAvatarType);
             foreach (var entityType in entityTypes)
             {
                 // 本人类型只能由登录流程创建，服务器 Avatar 的观察者映射始终使用普通 Avatar。
-                if (typeof(ClientPlayerAvatarEntity).IsAssignableFrom(entityType))
+                if (typeof(ClientPlayerAvatar).IsAssignableFrom(entityType))
                 {
                     continue;
                 }
@@ -79,13 +79,13 @@ namespace DE.Client.Entities
         internal static void Reset()
         {
             UnInitialize();
-            AvatarType = typeof(ClientAvatarEntity);
-            PlayerAvatarType = typeof(ClientPlayerAvatarEntity);
-            SpaceType = typeof(ClientSpaceEntity);
+            AvatarType = typeof(ClientAvatar);
+            PlayerAvatarType = typeof(ClientPlayerAvatar);
+            SpaceType = typeof(ClientSpace);
             NpcType = typeof(ClientNpcEntity);
             EntityTypes.Clear();
-            EntityTypes.Add("ServerAvatarEntity", AvatarType);
-            EntityTypes.Add("ServerSpaceEntity", SpaceType);
+            EntityTypes.Add("ServerAvatar", AvatarType);
+            EntityTypes.Add("ServerSpace", SpaceType);
             EntityTypes.Add("ServerNpcEntity", NpcType);
         }
 
@@ -101,9 +101,9 @@ namespace DE.Client.Entities
         }
 
         /// <summary>创建本人实体；初始化失败时记录错误并返回 null。</summary>
-        public static ClientPlayerAvatarEntity CreatePlayerAvatar(byte[] data, Guid entityId)
+        public static ClientPlayerAvatar CreatePlayerAvatar(byte[] data, Guid entityId)
         {
-            return (ClientPlayerAvatarEntity)CreateEntity(PlayerAvatarType, data, EntitySerializationProfile.Owner, entityId);
+            return (ClientPlayerAvatar)CreateEntity(PlayerAvatarType, data, EntitySerializationProfile.Owner, entityId);
         }
 
         private static ClientEntity CreateEntity(Type entityType, byte[] data, EntitySerializationProfile profile, Guid? entityId = null)

@@ -17,13 +17,13 @@ namespace DE.Server.Entities
         [EntityProperty(EntityPropertyFlag.ClientServer | EntityPropertyFlag.AllClients | EntityPropertyFlag.Persistent)]
         private int __SpaceNo;
 
-        private ServerAvatarEntity Avatar => (ServerAvatarEntity)OwnerEntity;
+        private ServerAvatar Avatar => (ServerAvatar)OwnerEntity;
         private System.Guid Guid => Avatar.Guid;
         private EntityProxy Proxy => Avatar.Proxy;
         private EntityMailBox MailBox => Avatar.MailBox;
 
         /// <summary>当前空间；入场前和离场后为 null，禁止重复设置同一引用（包括 null）。</summary>
-        public ServerSpaceEntity CurrentSpace
+        public ServerSpace CurrentSpace
         {
             get => _currentSpace;
             internal set
@@ -34,14 +34,14 @@ namespace DE.Server.Entities
                 }
                 _currentSpace = value;
                 IsSpaceEntryNotified = false;
-                Avatar.TransformCmpt.ResetMovementValidation();
+                Avatar.OnCurrentSpaceChanged();
             }
         }
 
         // Real space entry publication and a particular client's world readiness have separate lifetimes.
         internal bool IsSpaceEntryNotified { get; private set; }
 
-        private ServerSpaceEntity _currentSpace;
+        private ServerSpace _currentSpace;
 
         /// <summary>初始化空间标识与本地字段，默认属性随后可由快照覆盖。</summary>
         protected override void PreInitialize()
@@ -76,12 +76,12 @@ namespace DE.Server.Entities
             base.UnInitialize();
         }
 
-        public virtual void OnBeforeEnterSpace(ServerSpaceEntity space)
+        public virtual void OnBeforeEnterSpace(ServerSpace space)
         {
         }
 
         /// <summary>确认没有待同步的脏属性后，准备快照并向本人发送完整入场状态。</summary>
-        public virtual void OnAfterEnterSpace(ServerSpaceEntity space)
+        public virtual void OnAfterEnterSpace(ServerSpace space)
         {
             // 入场快照要求没有待同步修改；违反前提时立即报错，不隐式同步或清空脏属性。
             int dirtyPropertyCount = Avatar.PendingDirtyProperties.Count;
@@ -95,11 +95,11 @@ namespace DE.Server.Entities
             IsSpaceEntryNotified = true;
         }
 
-        public virtual void OnBeforeLeaveSpace(ServerSpaceEntity space)
+        public virtual void OnBeforeLeaveSpace(ServerSpace space)
         {
         }
 
-        public virtual void OnAfterLeaveSpace(ServerSpaceEntity space)
+        public virtual void OnAfterLeaveSpace(ServerSpace space)
         {
         }
 
@@ -248,7 +248,7 @@ namespace DE.Server.Entities
 
         internal void NotifySpaceEnterFailed(string error)
         {
-            DELogger.Error(nameof(ServerAvatarEntity), $"Space entry failed, avatarId={Guid}, error={error}.");
+            DELogger.Error(nameof(ServerAvatar), $"Space entry failed, avatarId={Guid}, error={error}.");
             Avatar.CallClient("NotifySpaceEnterFailed", error ?? "Space entry failed");
         }
 

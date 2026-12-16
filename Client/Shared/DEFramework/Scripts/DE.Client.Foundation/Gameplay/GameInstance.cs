@@ -11,11 +11,11 @@ namespace Assets.Scripts.DE.Client.Framework
         /// <summary>由 Application 设置的当前玩法实例；完整清理后由 Application 撤销引用。</summary>
         public static GameInstance Instance;
         /// <summary>当前登录玩家的逻辑实体；由鉴权流程移交，实例负责结束其生命周期及所持空间。</summary>
-        public ClientPlayerAvatarEntity PlayerAvatar { get; private set; }
+        public ClientPlayerAvatar PlayerAvatar { get; private set; }
         /// <summary>最新的逻辑空间；入场 RPC 中立即更新，不等待资源和表现加载。</summary>
-        public ClientSpaceEntity CurrentSpaceEntity { get; private set; }
+        public ClientSpace CurrentSpaceEntity { get; private set; }
         /// <summary>完整逻辑入场或本人清理后通知最新空间；参数为 null 表示已无当前空间。</summary>
-        public event Action<ClientSpaceEntity> CurrentSpaceChanged;
+        public event Action<ClientSpace> CurrentSpaceChanged;
         /// <summary>逻辑入场完成后发布本次切换快照，玩法系统据此处理表现和旧空间资源。</summary>
         public event Action<ClientSpaceTransition> SpaceEntered;
 
@@ -28,7 +28,7 @@ namespace Assets.Scripts.DE.Client.Framework
 
         /// <summary>立即切换逻辑空间引用；空间关系和快照恢复完成后再单独发出通知。</summary>
         /// <param name="space">本次入场已创建的目标空间。</param>
-        internal void SetCurrentSpaceEntity(ClientSpaceEntity space)
+        internal void SetCurrentSpaceEntity(ClientSpace space)
         {
             CurrentSpaceEntity = space;
         }
@@ -41,7 +41,7 @@ namespace Assets.Scripts.DE.Client.Framework
 
         /// <summary>清理旧本人及其空间，再接管鉴权流程创建的本人实体。</summary>
         /// <param name="avatar">已经完成初始化并绑定客户端会话的本人实体，生命周期所有权移交本实例。</param>
-        internal void SetPlayerAvatar(ClientPlayerAvatarEntity avatar)
+        internal void SetPlayerAvatar(ClientPlayerAvatar avatar)
         {
             ClearPlayerAvatar();
             PlayerAvatar = avatar;

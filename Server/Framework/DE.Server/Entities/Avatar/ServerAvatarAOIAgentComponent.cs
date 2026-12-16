@@ -11,7 +11,7 @@ namespace DE.Server.Entities
         protected override void Initialize()
         {
             base.Initialize();
-            Agent = CreateAgent((ServerAvatarEntity)OwnerEntity);
+            Agent = CreateAgent((ServerAvatarWithMovement)OwnerEntity);
         }
 
         /// <summary>让 Agent 离开 AOI 空间并释放组件持有的引用。</summary>
@@ -22,7 +22,7 @@ namespace DE.Server.Entities
             base.UnInitialize();
         }
 
-        protected virtual AOIAgent CreateAgent(ServerAvatarEntity avatar)
+        protected virtual AOIAgent CreateAgent(ServerAvatarWithMovement avatar)
         {
             return new AOIAgent(avatar.Guid, avatar.TransformCmpt.Position);
         }

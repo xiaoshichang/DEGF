@@ -9,9 +9,9 @@ namespace DE.Server.NativeBridge
     public sealed partial class GameServerRuntimeState
     {
         // Synchronous call protection only; this is not an additional distributed migration state.
-        private readonly HashSet<ServerAvatarEntity> _avatarTeleportCalls = new();
+        private readonly HashSet<ServerAvatar> _avatarTeleportCalls = new();
 
-        public TeleportErrorCode Teleport(ServerAvatarEntity avatar, EntityMailBox space)
+        public TeleportErrorCode Teleport(ServerAvatar avatar, EntityMailBox space)
         {
             if (avatar == null)
             {
@@ -31,7 +31,7 @@ namespace DE.Server.NativeBridge
             }
         }
 
-        private TeleportErrorCode TeleportCore(ServerAvatarEntity avatar, EntityMailBox space)
+        private TeleportErrorCode TeleportCore(ServerAvatar avatar, EntityMailBox space)
         {
             if (avatar == null)
             {
@@ -83,7 +83,7 @@ namespace DE.Server.NativeBridge
                 return TeleportErrorCode.TargetSpaceNotFound;
             }
 
-            if (targetEntity is not ServerSpaceEntity targetSpace)
+            if (targetEntity is not ServerSpace targetSpace)
             {
                 return TeleportErrorCode.TargetEntityIsNotSpace;
             }
@@ -127,7 +127,7 @@ namespace DE.Server.NativeBridge
         private readonly Dictionary<Guid, AvatarMigrationMessage> _lastTargetTeleportResults = new();
         private readonly Dictionary<Guid, AvatarForwardingRoute> _avatarForwardingRoutes = new();
 
-        private TeleportErrorCode BeginAvatarImmigration(ServerAvatarEntity avatar, EntityMailBox targetSpace)
+        private TeleportErrorCode BeginAvatarImmigration(ServerAvatar avatar, EntityMailBox targetSpace)
         {
             if (avatar.ImmigateCmpt.ImmigrationState != AvatarImmigrationState.Real)
             {
@@ -249,7 +249,7 @@ namespace DE.Server.NativeBridge
                 return IsSameMigration(existing.Message, request) && FinishTargetTeleport(existing);
             }
             if (!Entities.TryGetValue(request.TargetSpaceId, out var targetEntity)
-                || targetEntity is not ServerSpaceEntity targetSpace || Entities.ContainsKey(request.AvatarId))
+                || targetEntity is not ServerSpace targetSpace || Entities.ContainsKey(request.AvatarId))
             {
                 return SendTeleportFailure(request, "Target Space is unavailable or the Avatar already exists");
             }
@@ -258,7 +258,7 @@ namespace DE.Server.NativeBridge
                 return SendTeleportFailure(request, "Target Space is full");
             }
 
-            ServerAvatarEntity avatar = null;
+            ServerAvatar avatar = null;
             TargetAvatarMigrationContext restored;
             bool endSent;
             try
@@ -430,7 +430,7 @@ namespace DE.Server.NativeBridge
             if (context.SourceSpaceId != Guid.Empty && avatar.SpaceCmpt.CurrentSpace == null)
             {
                 if (Entities.TryGetValue(context.SourceSpaceId, out var sourceEntity)
-                    && sourceEntity is ServerSpaceEntity sourceSpace && sourceSpace.AvatarManageCmpt.CanEnter(avatar))
+                    && sourceEntity is ServerSpace sourceSpace && sourceSpace.AvatarManageCmpt.CanEnter(avatar))
                 {
                     sourceSpace.AvatarManageCmpt.Enter(avatar);
                 }
@@ -455,9 +455,9 @@ namespace DE.Server.NativeBridge
             return sent;
         }
 
-        private ServerAvatarEntity CreateAvatarInstance()
+        private ServerAvatar CreateAvatarInstance()
         {
-            return Activator.CreateInstance(AvatarType) as ServerAvatarEntity;
+            return Activator.CreateInstance(AvatarType) as ServerAvatar;
         }
 
         internal void ClearAvatarImmigrations()
@@ -501,7 +501,7 @@ namespace DE.Server.NativeBridge
             else
             {
                 Entities.Remove(entity.Guid);
-                if (entity is ServerSpaceEntity)
+                if (entity is ServerSpace)
                 {
                     SpaceCount--;
                 }
@@ -509,7 +509,7 @@ namespace DE.Server.NativeBridge
                 removed = true;
             }
 
-            if (entity is ServerAvatarEntity avatar)
+            if (entity is ServerAvatar avatar)
             {
                 if (!Avatars.TryGetValue(entity.Guid, out var registeredAvatar))
                 {

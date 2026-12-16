@@ -45,7 +45,7 @@ namespace DE.Server.Entities
 
         partial void OnAfterPositionChange(Vector3 value)
         {
-            ((ServerAvatarEntity)OwnerEntity).AOIAgentCmpt.Move(value);
+            ((ServerAvatarWithMovement)OwnerEntity).AOIAgentCmpt.Move(value);
             OnPoseChanged();
         }
 
@@ -128,7 +128,7 @@ namespace DE.Server.Entities
             {
                 return;
             }
-            var avatar = (ServerAvatarEntity)OwnerEntity;
+            var avatar = (ServerAvatarWithMovement)OwnerEntity;
             _movementChanged = false;
             bool correctOwner = _correctOwner;
             _correctOwner = false;

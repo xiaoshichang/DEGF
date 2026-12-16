@@ -139,7 +139,7 @@ namespace DE.Client.Entities
         protected virtual void PreInitialize()
         {
             Guid = Guid.NewGuid();
-            if (!(this is ClientSpaceEntity))
+            if (!(this is ClientSpace))
             {
                 ModelCmpt = AddComponent(new ClientModelComponent());
             }

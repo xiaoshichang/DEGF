@@ -6,7 +6,7 @@ using DE.Share.Rpc;
 
 namespace DE.Client.Entities
 {
-    public partial class ClientPlayerAvatarEntity
+    public partial class ClientPlayerAvatar
     {
         public event Action<string> SpaceEnterFailed;
 
@@ -49,7 +49,7 @@ namespace DE.Client.Entities
                     oldSpace = snapshot;
                 }
             }
-            var space = (ClientSpaceEntity)ClientEntityFactory.Create(spaceType, spaceData);
+            var space = (ClientSpace)ClientEntityFactory.Create(spaceType, spaceData);
             if (space == null)
             {
                 return;

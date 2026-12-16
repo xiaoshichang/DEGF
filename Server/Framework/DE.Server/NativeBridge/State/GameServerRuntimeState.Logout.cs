@@ -199,7 +199,7 @@ namespace DE.Server.NativeBridge
 
         private sealed class GameLogoutContext
         {
-            internal ServerAvatarEntity Avatar;
+            internal ServerAvatar Avatar;
             internal Guid AvatarId;
             internal string Gate;
             internal AvatarLogoutCommand Command;

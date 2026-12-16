@@ -109,7 +109,7 @@ namespace DE.Server.NativeBridge
 
     internal sealed class SourceAvatarMigrationContext
     {
-        public ServerAvatarEntity Avatar;
+        public ServerAvatar Avatar;
         public AvatarMigrationMessage Message;
         public Guid SourceSpaceId;
         public byte[] AvatarData = Array.Empty<byte>();
@@ -117,7 +117,7 @@ namespace DE.Server.NativeBridge
 
     internal sealed class TargetAvatarMigrationContext
     {
-        public ServerAvatarEntity Avatar;
+        public ServerAvatar Avatar;
         public AvatarMigrationMessage Message;
         // KBE reqTeleportToCellApp sets success=true only after enter-world and teleport callbacks return (line 2004).
         public bool EntryCompleted;

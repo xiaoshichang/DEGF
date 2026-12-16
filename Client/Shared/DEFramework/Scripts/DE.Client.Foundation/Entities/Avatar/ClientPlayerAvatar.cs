@@ -7,9 +7,9 @@ using DE.Share.Rpc;
 namespace DE.Client.Entities
 {
     /// <summary>当前登录玩家的逻辑实体；只处理服务器映射状态，不持有加载或表现组件。</summary>
-    public partial class ClientPlayerAvatarEntity : ClientAvatarEntity
+    public partial class ClientPlayerAvatar : ClientAvatar
     {
-        private readonly HashSet<ClientSpaceEntity> _spaces = new HashSet<ClientSpaceEntity>();
+        private readonly HashSet<ClientSpace> _spaces = new HashSet<ClientSpace>();
         private bool _resettingSpace;
         private bool _clientSessionBound;
         private bool _clientWorldInitialized;
@@ -38,7 +38,7 @@ namespace DE.Client.Entities
         }
 
         /// <summary>由业务切图流程销毁已离开的空间；本人已转入新空间，不随旧空间销毁。</summary>
-        public void DestroyRetiredSpace(ClientSpaceEntity space)
+        public void DestroyRetiredSpace(ClientSpace space)
         {
             if (space == null)
             {
@@ -59,7 +59,7 @@ namespace DE.Client.Entities
             _clientSessionBound = false;
             IsSpaceEntryComplete = false;
             SpaceCmpt?.LeaveSpace();
-            foreach (var space in new List<ClientSpaceEntity>(_spaces))
+            foreach (var space in new List<ClientSpace>(_spaces))
             {
                 space.UnInitializeEntity();
             }

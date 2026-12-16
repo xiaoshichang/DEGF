@@ -3,7 +3,7 @@ using DE.Server.NativeBridge;
 
 namespace DE.Server.Entities
 {
-    public partial class ServerSpaceEntity
+    public partial class ServerSpace
     {
         private const int PropertySynchronizationIntervalMilliseconds = 100;
         private ulong _propertySynchronizationTimer;

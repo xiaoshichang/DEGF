@@ -5,12 +5,12 @@ namespace DE.Server.Entities
 {
     public static class AvatarRpcCaller
     {
-        public static bool CallClient(ServerAvatarEntity avatar, uint methodId, byte[] argsPayload)
+        public static bool CallClient(ServerAvatar avatar, uint methodId, byte[] argsPayload)
         {
             return CallClient(avatar, methodId, argsPayload, ClientRpcDeliveryKind.Normal);
         }
 
-        internal static bool CallClient(ServerAvatarEntity avatar, uint methodId, byte[] argsPayload, ClientRpcDeliveryKind deliveryKind)
+        internal static bool CallClient(ServerAvatar avatar, uint methodId, byte[] argsPayload, ClientRpcDeliveryKind deliveryKind)
         {
             if (avatar == null)
             {

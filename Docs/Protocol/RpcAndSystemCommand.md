@@ -130,6 +130,8 @@ Avatar creation, same-account session takeover, world initialization and migrati
 
 ## Avatar movement
 
+Only ServerAvatarWithMovement in ServerSpaceWithMovement uses this channel. Game discards reports for other Avatar or Space types.
+The MMO client applies corrections to the local player and broadcasts to other MMO Avatars in the current Space.
 Continuous Avatar movement uses a third, dedicated channel. It does not call entity RPC dispatch or generate property patches.
 `Position` and `Rotation` keep their existing attribute names, callbacks, persistence flags and snapshot profiles.
 The additional `EntityPropertyFlag.SnapshotOnly` prevents dirty tracking, single-property Patch serialization and Patch application;
@@ -174,7 +176,7 @@ with at most 300 ms of accumulated movement allowance; sending more packets does
 This checks three-dimensional distance, without server collision or navigation checks. Rejected movement sends a correction
 without changing the accepted pose. Server-authored pose changes also correct the owner through the dedicated channel.
 
-Each Space uses a dedicated 100 ms scheduling timer to broadcast the latest changed pose to AOI observers, independently of AutoSyncProperty.
+Each ServerSpaceWithMovement uses a dedicated 100 ms scheduling timer to broadcast the latest changed pose to AOI observers, independently of AutoSyncProperty.
 The movement timer starts in PostInitialize and stops in PreUnInitialize, alongside the separate property timer.
 Unchanged poses do not broadcast; multiple reports received before one movement tick still coalesce to the latest pose.
 Normal accepted movement is not echoed to its owner. Observers update logical pose immediately and chase the latest Root
@@ -226,7 +228,7 @@ Avatar migration protocol v4 transfers the current and last accepted session and
 | ServerAvatarProxy | OwnerGate ID and Avatar Guid | OwnerGate resolves the current Game, buffering during migration. |
 | ClientAvatarProxy | OwnerGate ID and Avatar Guid | OwnerGate resolves the current client session, buffering during migration. |
 
-`ServerStubCaller`, `ServerMailboxCaller`, `AvatarRpcCaller.CallAvatarProxy` and `ServerAvatarEntity.CallClient` provide these paths.
+`ServerStubCaller`, `ServerMailboxCaller`, `AvatarRpcCaller.CallAvatarProxy` and `ServerAvatar.CallClient` provide these paths.
 Game-to-Game calls pass through a Gate. ServerMailbox is a fixed address; Avatar proxies follow the OwnerGate's dynamic route.
 The Gate converts ClientAvatarProxy calls to the existing client Avatar RPC wire format; Login admission does not change that RPC format.
 Client-originated Avatar RPCs are assigned the authenticated Avatar ID at the Gate and forwarded as ServerAvatarProxy calls.
@@ -287,7 +289,7 @@ The default RoundRobinSpaceCreationStrategy distributes instances across the ord
 Host selection is separate from ISpaceAllocationStrategy, which chooses an existing instance for an Avatar.
 
 After initialization and registration, GameServerRuntimeState explicitly completes Space creation.
-ServerSpaceEntity starts its statistics timer and calls SpaceStub.ReportSpaceCreated with its Mailbox and SpaceNo.
+ServerSpace starts its statistics timer and calls SpaceStub.ReportSpaceCreated with its Mailbox and SpaceNo.
 SpaceEntityStubProxy represents each Space on the Stub and records Planned, Creating, Created or Failed, plus a creation error.
 After planning all proxies, InitStub synchronously issues every creation request in one loop, without a pending-creation timer or retries.
 It marks each proxy Creating before sending, so local creation can confirm inline; send/handling failures and exceptions mark only that proxy Failed.
@@ -299,7 +301,7 @@ Only creation confirmations mark proxies Created; the Stub calls OnReady after a
 Remote creation remains asynchronous: a sent request stays Creating until its completion report arrives.
 An identical repeated CreateEntity command still resends the confirmation and reuses the existing timer and entity.
 
-ServerSpaceEntity sends an initial statistic and repeats every 60 seconds through SpaceStub.ReportSpaceStat.
+ServerSpace sends an initial statistic and repeats every 60 seconds through SpaceStub.ReportSpaceStat.
 Reports carry Mailbox, SpaceNo, UTC Unix milliseconds and current player count. SpaceEntityStubProxy stores PlayerCount and ReportTimeMilliseconds.
 The Stub validates the planned identity and host, ignores reports older than the stored report time, and never uses a revision counter.
 Membership changes no longer trigger immediate reports. ServerEntity.UnInitializeEntity cancels Space statistics timers through its PreUnInitialize hook.
@@ -316,12 +318,14 @@ before the next stage begins. Component collections aggregate errors within the 
 in entity `PreInitialize`; derived entities call the corresponding base methods.
 Callers clean up partially initialized entities through the same lifecycle entry point.
 
-Avatar allocation requests use SpaceStub.RequestSpaceByNo/RequestSpaceById RPCs; the reply invokes ServerAvatarEntity.OnRequestedSpaceReady through its Mailbox.
+Avatar allocation requests use SpaceStub.RequestSpaceByNo/RequestSpaceById RPCs; the reply invokes ServerAvatar.OnRequestedSpaceReady through its Mailbox.
 Space allocation and reporting do not use SystemCommand, and GameServerRuntimeState has no Space management partial or protocol.
 
 ## Client Space entry
 
-ServerAvatarEntity and ClientAvatarEntity are separate types, as are ServerNpcEntity and ClientNpcEntity.
+ServerAvatar and ClientAvatar are separate types, as are ServerNpcEntity and ClientNpcEntity.
+Snapshots carry concrete gameplay class names. ClientMMOAvatar maps to ServerMMOAvatar and ClientMOBAAvatar maps to ServerMOBAAvatar.
+The same naming rule applies to Space. Deploy matching server and client builds when renaming these classes.
 ServerEntity and ClientEntity manage their respective ServerEntityComponent and ClientEntityComponent collections.
 ServerEntity and ClientEntity are independent inheritance roots, each owning its lifecycle, component collection and EntitySerializer.
 Entity property markers are shared through DE.Share.Entities.
@@ -344,7 +348,8 @@ After actual entry, ServerAvatarSpaceComponent.OnAfterEnterSpace sends a world s
 Initializing sessions receive InitializeClientWorld; ready sessions receive OnEnterSpace for subsequent space changes.
 Space membership changes are bracketed by OnBeforeEnterSpace/OnAfterEnterSpace and OnBeforeLeaveSpace/OnAfterLeaveSpace.
 Migration targets run entry after publishing MigrationEnd; client output may remain buffered by Gate until migration completion.
-AOISpaceComponent.AddAOIAgent/RemoveAOIAgent manage agents without an Avatar-entry completion concept.
+ServerSpace.GetVisibleEntities supplies the initial visible set. By default, members see all other members in their Space.
+ServerSpaceWithMovement uses AOI for visibility. Both paths send NotifySpaceEntityAppeared and NotifySpaceEntityDisappeared to ready observers.
 The arguments are the Space type name, serialized Space state, serialized Owner state, visible type names and visible entity states.
 All entity states use EntitySerializer; string[] and byte[][] use the existing RPC binary reader, writer and generated dispatch.
 Visibility deltas use the entity type name and serialized state directly. There is no separate Space snapshot codec.
@@ -352,9 +357,9 @@ Game sends the creation response before accepting the session and choosing norma
 Gate sends LoginRsp when handling the creation response, then waits for world initialization before forwarding ordinary client RPCs.
 Old-session traffic is discarded by session identity; there is no automatic reconnect or login-stage RPC queue.
 AuthModule constructs the Avatar and completes login callbacks while processing LoginRsp before dispatching later RPCs.
-An RPC before Avatar creation is a protocol-order error. ClientPlayerAvatarEntity applies the complete world snapshot immediately.
+An RPC before Avatar creation is a protocol-order error. ClientPlayerAvatar applies the complete world snapshot immediately.
 Both world notifications publish ClientSpaceTransition; the business Loading DAG loads scenes, models and camera presentation.
-AOI deltas continue updating the current logical Space while resources load; Owner state is restored before later patches arrive.
+Visibility deltas continue updating the current logical Space while resources load; Owner state is restored before later patches arrive.
 
 ## Entity property-tree encoding
 
@@ -395,8 +400,8 @@ Business declares EntityProperty on private __ fields in partial classes; handwr
 Arrays, List, Dictionary and other container EntityProperty values are rejected at compilation; RPC argument arrays remain supported.
 
 ServerEntity.AutoSyncProperty controls dirty tracking and automatic synchronization, and defaults to false.
-ServerAvatarEntity overrides it to true; ServerSpaceEntity leaves it disabled. The dirty set, capacity limits and recipient selection
-live in ServerEntity.AutoSyncProperties.cs. ServerSpaceEntity.AutoSyncProperties.cs owns each Space's 100 ms member synchronization timer,
+ServerAvatar overrides it to true; ServerSpace leaves it disabled. The dirty set, capacity limits and recipient selection
+live in ServerEntity.AutoSyncProperties.cs. ServerSpace.AutoSyncProperties.cs owns each Space's 100 ms member synchronization timer,
 started in PostInitialize and stopped in PreUnInitialize. GameRuntimeState has no global property synchronization timer.
 Generated component setters pass their component instance to OwnerEntity; the generated reference route supplies the component path hash.
 Entities with the flag disabled do not mark properties dirty. Clients have no dirty set or Patch encoder.
@@ -420,11 +425,12 @@ Snapshots report an empty change list. Locally serialized client snapshots have 
 RPCs and property synchronization do not guarantee mutual ordering; ordinary RPC sends do not flush pending properties.
 
 Each Space scans its current Avatar members every 100 ms, synchronizing only members with AutoSyncProperty enabled and eligible migration state.
-Avatar changes go to the Owner and actual AOI observers. Avatars outside a Space have no periodic synchronization.
+Avatar changes go to the Owner and eligible recipients from ServerSpace.GetObservers using their respective property profiles.
+The default recipients are other Space members. MMO uses the target agent’s AOI observers. Avatars outside a Space have no periodic synchronization.
 Space properties are delivered through snapshots, without dirty tracking or automatic Patch sends.
 Npc entities keep the flag disabled by default; global entities and Stubs are not scanned.
-The entry flow explicitly synchronizes dirty properties to the Owner and AOI observers before calling OnAfterEnterSpace.
-Ordinary entry synchronizes after setting Space properties and joining AOI.
+The entry flow explicitly synchronizes dirty properties to the Owner and current observers before calling OnAfterEnterSpace.
+Ordinary entry synchronizes after setting Space properties and publishing membership, including AOI registration for MMO.
 Migration entry waits until the Gate route is committed and the target reaches Completed.
 OnAfterEnterSpace still rejects pending dirty properties with an exception, then creates the entry snapshots directly.
 The callback itself does not flush or clear dirty properties.

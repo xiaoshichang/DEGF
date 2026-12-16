@@ -6,14 +6,14 @@ namespace DE.Server.Entities
 {
     public class ServerSpaceAvatarManageComponent : ServerEntityComponent
     {
-        private ServerSpaceEntity Space => (ServerSpaceEntity)OwnerEntity;
+        private ServerSpace Space => (ServerSpace)OwnerEntity;
         private Guid Guid => Space.Guid;
 
         /// <summary>初始化本地成员集合，不依赖其他组件。</summary>
         protected override void PreInitialize()
         {
             base.PreInitialize();
-            _avatars = new Dictionary<Guid, ServerAvatarEntity>();
+            _avatars = new Dictionary<Guid, ServerAvatar>();
         }
 
         /// <summary>组件依赖清理后释放成员集合字段。</summary>
@@ -41,12 +41,12 @@ namespace DE.Server.Entities
             base.UnInitialize();
         }
 
-        private Dictionary<Guid, ServerAvatarEntity> _avatars;
+        private Dictionary<Guid, ServerAvatar> _avatars;
 
-        public IReadOnlyDictionary<Guid, ServerAvatarEntity> Avatars => _avatars;
+        public IReadOnlyDictionary<Guid, ServerAvatar> Avatars => _avatars;
 
         /// <summary>Check admission before publishing a migration End or changing membership.</summary>
-        public bool CanEnter(ServerAvatarEntity avatar)
+        public bool CanEnter(ServerAvatar avatar)
         {
             if (avatar == null)
             {
@@ -134,16 +134,11 @@ namespace DE.Server.Entities
                 DELogger.Error(nameof(ServerSpaceAvatarManageComponent), $"Space Enter rejected due to capacity, avatarId={avatar.Guid}, spaceId={Guid}.");
                 return false;
             }
-            if (!avatar.IsInitialized || !Space.IsInitialized || avatar.AOIAgentCmpt?.Agent == null
-                || avatar.AOIAgentCmpt.Agent.Space != null || Space.AOISpace.Contains(avatar.Guid))
-            {
-                return false;
-            }
-            return true;
+            return avatar.IsInitialized && Space.IsInitialized && Space.CanEnterAvatar(avatar);
         }
 
         /// <summary>Complete validated entry; broken invariants and callback exceptions propagate to the caller.</summary>
-        public void Enter(ServerAvatarEntity avatar)
+        public void Enter(ServerAvatar avatar)
         {
             if (!CanEnter(avatar))
             {
@@ -156,19 +151,19 @@ namespace DE.Server.Entities
             _avatars.Add(avatar.Guid, avatar);
             avatar.SpaceCmpt.CurrentSpace = Space;
             avatar.SpaceCmpt.SetSpace(Guid, Space.SpaceNo);
-            if (!Space.AOISpace.AddAOIAgent(avatar))
+            if (!Space.OnAvatarEntered(avatar))
             {
                 _avatars.Remove(avatar.Guid);
                 avatar.SpaceCmpt.CurrentSpace = null;
                 avatar.SpaceCmpt.SetSpace(previousSpaceId, previousSpaceNo);
-                throw new InvalidOperationException("A validated Avatar could not be added to AOI.");
+                throw new InvalidOperationException("The Space failed to publish a validated Avatar.");
             }
-            // Flush entry changes to the Owner and AOI observers before the entry snapshot is created.
+            // Flush entry changes to the Owner and current observers before the entry snapshot is created.
             avatar.SynchronizeProperties(runtime);
             avatar.SpaceCmpt.OnAfterEnterSpace(Space);
         }
 
-        public bool Leave(ServerAvatarEntity avatar)
+        public bool Leave(ServerAvatar avatar)
         {
             if (avatar == null)
             {
@@ -252,7 +247,7 @@ namespace DE.Server.Entities
             }
 
             avatar.SpaceCmpt.CurrentSpace = null;
-            Space.AOISpace.RemoveAOIAgent(avatar);
+            Space.OnAvatarLeft(avatar);
             avatar.SpaceCmpt.OnAfterLeaveSpace(Space);
 
             return true;

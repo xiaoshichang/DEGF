@@ -4,7 +4,7 @@ using DE.Share.Network;
 
 namespace DE.Server.Entities
 {
-    public partial class ServerSpaceEntity
+    public partial class ServerSpaceWithMovement
     {
         private ulong _movementSynchronizationTimer;
 
@@ -30,7 +30,7 @@ namespace DE.Server.Entities
                 return;
             }
             var runtime = ManagedRuntimeState.RequireCurrentGameServerRuntimeState();
-            foreach (var avatar in AvatarManageCmpt.Avatars.Values.ToArray())
+            foreach (ServerAvatarWithMovement avatar in AvatarManageCmpt.Avatars.Values.ToArray())
             {
                 if (CanSynchronizeAvatar(avatar))
                 {

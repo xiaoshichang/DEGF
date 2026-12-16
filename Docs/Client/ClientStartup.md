@@ -23,9 +23,9 @@ ApplicationRoot 用 ExcelDataProvider 初始化 DataRuntime。Data Root 在 MMO 
 SpaceData.ScenePrefabPath 是相对 Assets、包含 `.prefab` 扩展名的逻辑资源路径。
 
 实体类型由 ClientEntityFactory 在鉴权初始化前从业务程序集发现，不再由 DemoGameInstance 手动注册。
-DemoServerAvatarEntity 映射到普通 DemoClientAvatarEntity；本人 DemoClientPlayerAvatarEntity 单独继承 ClientPlayerAvatarEntity。
-普通 Avatar 从 ClientAvatarEntity 的非本人分支发现，本人从 ClientPlayerAvatarEntity 发现；无业务类型时回退到各自框架类型，多个根分支直接报错。
-Space 使用 DemoServerSpaceEntity / DemoClientSpaceEntity 对应；工厂将客户端类名中的 Client 替换为 Server，PlayerAvatar 分支不参与观察者映射。
+ServerMMOAvatar 映射到继承 ClientAvatarWithMovement 的 ClientMMOAvatar。本人 ClientMMOPlayerAvatar 继承 ClientPlayerAvatarWithMovement。
+普通 Avatar 从 ClientAvatar 的非本人分支发现，本人从 ClientPlayerAvatar 发现；无业务类型时回退到各自框架类型，多个根分支直接报错。
+Space 使用 ServerMMOSpace / ClientMMOSpace 对应；工厂将客户端类名中的 Client 替换为 Server，PlayerAvatar 分支不参与观察者映射。
 反射发现的实体必须有公共无参构造函数；类型名映射冲突会在启动时报错。会话重置和鉴权清理会恢复框架默认类型。
 
 ## Login 鉴权与 Gate 接入
@@ -67,11 +67,11 @@ GameInstance.Init 创建持久化的 Root（名称为 GameInstance），其下�
 ```text
 GameInstance
 └─ EntityRoot
-   ├─ [DemoClientPlayerAvatarEntity][Guid]
-   ├─ [DemoClientSpaceEntity][Guid]
+   ├─ [ClientMMOPlayerAvatar][Guid]
+   ├─ [ClientMMOSpace][Guid]
    │  └─ StaticScene
    │     └─ 地图对象
-   ├─ [DemoClientAvatarEntity][Guid]
+   ├─ [ClientMMOAvatar][Guid]
    └─ [DemoClientNpcEntity][Guid]
 ```
 
@@ -88,7 +88,7 @@ Space.Entities 只表示逻辑成员关系，Avatar 根节点不会被挂到 Spa
 
 ClientAvatarTransformComponent 只处理空间坐标属性。ClientAvatarSpaceComponent 保存 SpaceId、SpaceNo 和 Space 引用，
 通过 EnterSpace / LeaveSpace 建立或解除空间成员关系。
-ClientPlayerAvatarEntity 直接接收入场、AOI 和属性 Patch RPC；不再存在 ClientSpaceManager 或 SpaceLoadingComponent。
+ClientPlayerAvatar 直接接收入场、可见性变化和属性 Patch RPC；不再存在 ClientSpaceManager 或 SpaceLoadingComponent。
 Entity 的同步属性表示服务器映射的逻辑状态，并提供用于组织层级的 Root。
 非 Space 实体在基础 PreInitialize 自动装配 ClientModelComponent，通过 ModelCmpt 访问；组件独立拥有本地模型资源和加载状态。
 组件不标记 EntityComponent，ParticipatesInPropertyTree 显式为 false，不加入属性树协议；同步组件仍必须通过原有声明和挂载校验。

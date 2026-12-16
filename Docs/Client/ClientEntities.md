@@ -3,12 +3,16 @@
 公共实体契约由 `Client/Shared/DEFramework/Scripts` 实现。下文的 Demo 类型和场景加载流程属于 MMO。
 MOBA 用框架实体管理房间和成员，局内由 [ClientBattle](../MobaDemo.md#客户端逻辑帧与表现插值) 驱动固定步长模拟和表现插值，不注册 `EntityUpdateSystem`。
 
-- Avatar 分为 `ServerAvatarEntity`、`ClientAvatarEntity`，Npc 分为 `ServerNpcEntity`、`ClientNpcEntity`。同一角色的双端 Avatar 通过属性同步和 RPC 通信。
-  Demo 双端分别使用 `DemoServerAvatarEntity`、`DemoClientAvatarEntity`；本人 `DemoClientPlayerAvatarEntity` 单独继承框架 `ClientPlayerAvatarEntity`。
+- Avatar 分为 `ServerAvatar`、`ClientAvatar`，Npc 分为 `ServerNpcEntity`、`ClientNpcEntity`。同一角色的双端 Avatar 通过属性同步和 RPC 通信。
+  通用 `ClientAvatar` 持有空间关系，`ClientPlayerAvatar` 追加本人会话和入场流程，`ClientSpace` 管理成员。
+  MOBA 业务类型 `ClientMOBAAvatar`、`ClientMOBAPlayerAvatar` 和 `ClientMOBASpace` 分别直接继承上述基类，管理局外成员与房间。
+  MMO 的 `ClientMMOAvatar` 和 `ClientMMOPlayerAvatar` 分别继承
+  `ClientAvatarWithMovement` 和 `ClientPlayerAvatarWithMovement`，两者都装配 `TransformCmpt`，只有观察者执行移动插值。
+  `ClientMMOSpace` 继承 `ClientSpaceWithMovement`，按空间 ID 过滤姿态消息，将纠正应用到本人，将广播应用到其他 MMO Avatar。
   服务器从业务程序集反射发现服务端实体；客户端在鉴权初始化前扫描已注册的业务程序集，不再由 GameInstance 手动注册实体。
-  客户端分别从 `ClientAvatarEntity` 的非本人分支、`ClientPlayerAvatarEntity` 分支发现业务类型；无业务类型时回退到各自框架类型。
+  客户端分别从 `ClientAvatar` 的非本人分支、`ClientPlayerAvatar` 分支发现业务类型；无业务类型时回退到各自框架类型。
   服务器类型名通过将客户端类名中的 `Client` 替换为 `Server` 建立对应，PlayerAvatar 分支不注册为观察者实体。
-  Space 使用 `DemoServerSpaceEntity`、`DemoClientSpaceEntity` 对应；反射创建的客户端业务实体需添加 Preserve。
+  Space 使用 `ServerMMOSpace`、`ClientMMOSpace` 对应；反射创建的客户端业务实体需添加 Preserve。
   客户端 Entity 的同步属性代表服务器映射的逻辑状态；Transform 处理坐标，Space 组件保存 SpaceId / SpaceNo / Space 引用。
   每个非 Space 实体在基础 PreInitialize 装配 ClientModelComponent；组件只负责异步加载、模型替换及资源释放，不引用 Space 或 Transform。
   LoadAsync 返回并通过 LoadHandle 公开 AssetLoadHandle，调用方用 RegisterCompleted 订阅结果；模型初始状态由组件加载完成回调决定，根节点默认启用。
@@ -17,7 +21,7 @@ MOBA 用框架实体管理房间和成员，局内由 [ClientBattle](../MobaDemo
   Demo Avatar / Npc 的 BasicInfo 只计算并提供当前 PrefabPath，不发起模型加载；Loading 等上层流程读取路径并调用 ModelCmpt.LoadAsync。
   新模型实例化成功后才释放旧模型；再次加载会取消未完成的旧请求，失败保留旧模型，组件清理统一释放全部模型及句柄。
   模型组件是纯客户端组件，不标记 EntityComponent，ParticipatesInPropertyTree 显式为 false；同步组件仍保留严格声明和挂载校验。
-  本人直接处理入场、AOI 和属性 RPC，不保留 ClientSpaceManager、SpaceLoadingComponent 或 Entity 持有的 Loading 资源。
+  本人直接处理入场、实体出现与消失以及属性 RPC，不保留 ClientSpaceManager、SpaceLoadingComponent 或 Entity 持有的 Loading 资源。
   入场 RPC 创建空间后立即更新 GameInstance.CurrentSpaceEntity，让本人进入并恢复快照，重建新观察者；旧空间及成员保留到业务 Loading DAG 销毁。
   逻辑入场完成后通知 GameSystem；GameInstance 按注册顺序更新、逆序清理系统，先保证逻辑正确，再使表现最终一致。
   GameSystem 基类维护 GameSystemState（Created / Initializing / Running / Stopping / Stopped），框架入口转换状态，仅 Running 系统更新。

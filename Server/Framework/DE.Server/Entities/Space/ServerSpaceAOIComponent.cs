@@ -68,7 +68,7 @@ namespace DE.Server.Entities
             return Space.Agents[observerId].ObservingAgents;
         }
 
-        public bool AddAOIAgent(ServerAvatarEntity entity)
+        public bool AddAOIAgent(ServerAvatarWithMovement entity)
         {
             var spaceId = OwnerEntity.Guid;
             if (entity == null)
@@ -128,48 +128,20 @@ namespace DE.Server.Entities
 
         private void OnAgentEventEnter(AOIAgent observer, AOIAgent target)
         {
-            if (!ReferenceEquals(observer.Space, Space))
-            {
-                return;
-            }
             var runtime = ManagedRuntimeState.RequireCurrentGameServerRuntimeState();
-            if (runtime.Entities[observer.Id] is not ServerAvatarEntity avatar)
+            if (ReferenceEquals(observer.Space, Space) && runtime.Entities[observer.Id] is ServerAvatar avatar)
             {
-                return;
+                ((ServerSpaceWithMovement)OwnerEntity).NotifyEntityAppeared(avatar, runtime.Entities[target.Id]);
             }
-            // The entry snapshot supplies the initial visible set before later AOI notifications are sent.
-            if (!avatar.IsInitialized || !avatar.SessionCmpt.IsClientReady || !avatar.SpaceCmpt.IsSpaceEntryNotified
-                || !ReferenceEquals(avatar.SpaceCmpt.CurrentSpace, OwnerEntity))
-            {
-                return;
-            }
-            var targetEntity = runtime.Entities[target.Id];
-            if (!targetEntity.IsInitialized)
-            {
-                return;
-            }
-            avatar.CallClient("NotifySpaceEntityAppeared", OwnerEntity.Guid, targetEntity.GetType().Name,
-                EntitySerializer.SerializeSnapshot(targetEntity, EntitySerializationProfile.Observer));
         }
 
         private void OnAgentEventLeave(AOIAgent observer, AOIAgent target)
         {
-            // A departing observer no longer needs deltas for the old Space.
-            if (!ReferenceEquals(observer.Space, Space))
-            {
-                return;
-            }
             var runtime = ManagedRuntimeState.RequireCurrentGameServerRuntimeState();
-            if (runtime.Entities[observer.Id] is not ServerAvatarEntity avatar)
+            if (ReferenceEquals(observer.Space, Space) && runtime.Entities[observer.Id] is ServerAvatar avatar)
             {
-                return;
+                ((ServerSpaceWithMovement)OwnerEntity).NotifyEntityDisappeared(avatar, target.Id);
             }
-            if (!avatar.IsInitialized || !avatar.SessionCmpt.IsClientReady || !avatar.SpaceCmpt.IsSpaceEntryNotified
-                || !ReferenceEquals(avatar.SpaceCmpt.CurrentSpace, OwnerEntity))
-            {
-                return;
-            }
-            avatar.CallClient("NotifySpaceEntityDisappeared", OwnerEntity.Guid, target.Id);
         }
     }
 }

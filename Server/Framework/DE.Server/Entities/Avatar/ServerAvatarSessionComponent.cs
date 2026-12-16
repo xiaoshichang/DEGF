@@ -22,7 +22,7 @@ namespace DE.Server.Entities
     {
         // 每个 Game 进程共享一个时间源标识，迁移或进程重启后客户端重新采样。
         private static readonly Guid TimeSource = System.Guid.NewGuid();
-        private ServerAvatarEntity Avatar => (ServerAvatarEntity)OwnerEntity;
+        private ServerAvatar Avatar => (ServerAvatar)OwnerEntity;
         public ulong ClientSessionId { get; private set; }
         public ulong LastAcceptedClientSessionId { get; private set; }
         public AvatarClientSessionState SessionState { get; private set; }
@@ -119,7 +119,7 @@ namespace DE.Server.Entities
         public virtual void OnAvatarLoginFinish()
         {
 #if DEBUG
-            DELogger.Info(nameof(ServerAvatarEntity), $"Avatar login registration finished, avatarId={Avatar.Guid}.");
+            DELogger.Info(nameof(ServerAvatar), $"Avatar login registration finished, avatarId={Avatar.Guid}.");
 #endif
         }
 
@@ -127,7 +127,7 @@ namespace DE.Server.Entities
         public virtual void OnAvatarClientAttached(ulong clientSessionId)
         {
 #if DEBUG
-            DELogger.Info(nameof(ServerAvatarEntity), $"Avatar client attached, avatarId={Avatar.Guid}, clientSessionId={clientSessionId}.");
+            DELogger.Info(nameof(ServerAvatar), $"Avatar client attached, avatarId={Avatar.Guid}, clientSessionId={clientSessionId}.");
 #endif
         }
 
@@ -139,7 +139,7 @@ namespace DE.Server.Entities
                 return;
             }
 #if DEBUG
-            DELogger.Info(nameof(ServerAvatarEntity), $"Avatar client detached, avatarId={Avatar.Guid}, clientSessionId={clientSessionId}, reason={reason}.");
+            DELogger.Info(nameof(ServerAvatar), $"Avatar client detached, avatarId={Avatar.Guid}, clientSessionId={clientSessionId}, reason={reason}.");
 #endif
         }
     }

@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using DE.Server.NativeBridge;
 
 namespace DE.Server.Entities
 {
@@ -15,7 +14,7 @@ namespace DE.Server.Entities
 
     public partial class ServerAvatarSpaceComponent
     {
-        /// <summary>读取当前世界的完整客户端视图；不修改空间关系、AOI 或实体生命周期。</summary>
+        /// <summary>读取当前世界的完整客户端视图；不修改空间关系、可见性或实体生命周期。</summary>
         internal ClientWorldSnapshot CreateClientWorldSnapshot()
         {
             var space = CurrentSpace;
@@ -23,8 +22,7 @@ namespace DE.Server.Entities
             {
                 throw new InvalidOperationException("Client world snapshots require a valid current Space and flushed Avatar properties.");
             }
-            var runtime = ManagedRuntimeState.RequireCurrentGameServerRuntimeState();
-            var visible = space.AOISpace.GetVisibleAgents(Guid).Select(agent => runtime.Entities[agent.Id]).ToArray();
+            var visible = space.GetVisibleEntities(Avatar).ToArray();
             return new ClientWorldSnapshot
             {
                 SpaceType = space.GetType().Name,

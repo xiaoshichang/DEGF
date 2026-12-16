@@ -1,6 +1,6 @@
-# ServerAvatarEntity Migration Design
+# ServerAvatar Migration Design
 
-本文描述 Avatar 在 Game 节点之间的迁移。目标以 `EntityMailBox` 指定 `ServerSpaceEntity`；
+本文描述 Avatar 在 Game 节点之间的迁移。目标以 `EntityMailBox` 指定 `ServerSpace`；
 OwnerGate 是 Avatar 的 `EntityProxy.BindingGate`。Game 之间始终通过 Gate 转发，不建立 Game 直连。
 
 ## 架构与参考版本
@@ -40,10 +40,10 @@ Gate 保留 `TeleportStart` / `TeleportStop` 两个 KBE 会合标志；另记录
 
 ## 组件与公共入口
 
-`ServerAvatarEntity` 装配组件并提供 MailBox、Proxy 及 RPC 能力。
+`ServerAvatar` 装配组件并提供 MailBox、Proxy 及 RPC 能力。
 `ServerAvatarImmigateComponent` 保存 `ImmigrationState`、`ImmigrationId` 和 `ImmigrationTargetSpace`；
 `ServerAvatarSpaceComponent` 管理 `CurrentSpace`、`SpaceId` / `SpaceNo`、空间请求及进出回调；
-Transform 组件操作共享数学类型的 `Position`、`Rotation` 属性。
+仅 `ServerAvatarWithMovement` 装配 Transform 组件，操作共享数学类型的 `Position`、`Rotation` 属性。
 
 统一入口为：
 
@@ -102,7 +102,7 @@ NativeBridge API、外层 SystemCommand 和客户端 AvatarRpc 格式不变；Gh
 ### 源 Game
 
 源 Game 在本线程内完成最终属性同步、离开旧 Space、冻结属性写入、生成快照和转为 Ghost。
-离场前同步 Owner 及现有 AOI 观察者；离场回调后的最终属性同步给 Owner，随后生成 Migration 快照。
+离场前同步 Owner 及当前空间的观察者；离场回调后的最终属性同步给 Owner，随后生成 Migration 快照。
 快照保留属性同步序号，目标从该序号继续；不保存或回放属性每次赋值的中间值。
 
 源发送 `MigrationStart` 给 OwnerGate，不等待开始确认，再发送 `TeleportToGame` 到目标 Game。
@@ -127,7 +127,7 @@ Ghost 角色转发而不执行调用的依据为 [`Cellapp::onEntityCall:1335–
 3. 完成 CanEnter 预校验；新建或验证失败时，在发布 End 前清理失败对象，返回失败 TeleportResult。
 4. 注册到 `Entities` / `Avatars`，绑定相同的 OwnerGate 和会话，设置 `Teleporting`。
 5. 向 OwnerGate 发送 `MigrationEnd`。
-6. 调用 void Enter，完整设置空间关系、加入成员表和 AOI、同步脏属性，再执行 `OnAfterEnterSpace`。
+6. 调用 void Enter，完整设置空间关系、加入成员表并建立可见性（MMO 注册 AOI）、同步脏属性，再执行 `OnAfterEnterSpace`。
 7. Enter 正常返回且 End 发送成功后，向源 Game 发送成功 `TeleportResult`。
 
 创建和恢复对应 [`Cellapp::reqTeleportToCellApp:1938–2015`][kbe-create]；
@@ -221,14 +221,14 @@ Guid 为根属性，组件节点按实体持有属性名的 UTF-8 FNV-1a 64 位�
 
 `CurrentSpace` 为当前空间引用，不进入快照；离场后为 null，持久化的 `SpaceId` 保留最后场景记录。
 目标空间取自请求的 `TargetSpaceId`。源 Ghost 已离开旧空间，目标 `Teleporting` 正常进入目标空间，
-无需等 Gate 会合后才注册 AOIAgent 或执行入场回调。
+目标入场回调和 MMO 的 AOIAgent 注册都无需等待 Gate 会合。
 `Real` 和 `Teleporting` 的空间成员允许属性自动同步；Ghost 不能写权威属性或执行自动同步。
-目标及失败源入场前恢复正常属性写入；在 `OnAfterEnterSpace` 前显式同步到 Owner 和 AOI 观察者。
+目标及失败源入场前恢复正常属性写入；在 `OnAfterEnterSpace` 前显式同步到 Owner 和当前空间的观察者。
 `OnAfterEnterSpace` 检查脏属性为空，生成并发送一次入场快照，不隐式补同步、不处理通知失败或重试。
 
 客户端入场继续使用空间 Observer、Owner 和可见实体 Observer 的 `EntitySerializer` 快照，
 不新增迁移专用场景编解码器、客户端就绪 RPC 或资源加载确认。
-AOI 不维护迁移完成状态，客户端仅在加载器设置前保留待加载场景及 AOI 变化。
+MMO 的 AOI 不维护迁移完成状态，客户端仅在加载器设置前保留待加载场景及 AOI 变化。
 正常登录仍先发创建响应，再绑定会话并入场，保证 LoginRsp 在 Avatar RPC 之前；不增加登录阶段 RPC 缓存。
 
 [kbe-ghost]: https://github.com/kbengine/kbengine/blob/2.5.12/kbe/src/server/cellapp/entity.cpp#L3961-L4003

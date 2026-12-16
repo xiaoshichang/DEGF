@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace DE.Client.Entities
 {
-    public partial class ClientSpaceEntity : ClientEntity
+    public partial class ClientSpace : ClientEntity
     {
         [EntityProperty(EntityPropertyFlag.AllClients)]
         private int __SpaceNo;
@@ -16,11 +16,11 @@ namespace DE.Client.Entities
 
         internal void Add(ClientEntity entity)
         {
-            if (entity is ClientPlayerAvatarEntity)
+            if (entity is ClientPlayerAvatar)
             {
                 throw new InvalidOperationException("The local PlayerAvatar must enter through its Space component.");
             }
-            if (_entities.TryGetValue(entity.Guid, out var previous) && previous is ClientPlayerAvatarEntity)
+            if (_entities.TryGetValue(entity.Guid, out var previous) && previous is ClientPlayerAvatar)
             {
                 entity.UnInitializeEntity();
                 throw new InvalidOperationException("An observer snapshot cannot replace the local PlayerAvatar.");
@@ -31,7 +31,7 @@ namespace DE.Client.Entities
                 entity.UnInitializeEntity();
                 return;
             }
-            if (entity is ClientAvatarEntity avatar)
+            if (entity is ClientAvatar avatar)
             {
                 avatar.SpaceCmpt.EnterSpace(this);
                 return;
@@ -68,7 +68,7 @@ namespace DE.Client.Entities
         {
             if (_entities.TryGetValue(entityId, out var entity))
             {
-                if (entity is ClientAvatarEntity avatar)
+                if (entity is ClientAvatar avatar)
                 {
                     avatar.SpaceCmpt.LeaveSpace();
                 }
@@ -76,7 +76,7 @@ namespace DE.Client.Entities
                 {
                     RemoveMember(entity);
                 }
-                if (!(entity is ClientPlayerAvatarEntity))
+                if (!(entity is ClientPlayerAvatar))
                 {
                     entity.UnInitializeEntity();
                 }

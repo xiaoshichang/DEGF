@@ -23,7 +23,7 @@ namespace Assets.Scripts.DE.Client.Framework
         public string ClientHost;
         public int ClientPort;
         public Guid AvatarId;
-        public ClientPlayerAvatarEntity Avatar
+        public ClientPlayerAvatar Avatar
         {
             get
             {
@@ -603,7 +603,7 @@ namespace Assets.Scripts.DE.Client.Framework
                 return;
             }
 
-            ClientPlayerAvatarEntity avatar;
+            ClientPlayerAvatar avatar;
             var game = GameInstance.Instance;
             _CreatingAvatarAccountInfo = accountInfo;
             try
@@ -669,7 +669,7 @@ namespace Assets.Scripts.DE.Client.Framework
                 && game != null && ReferenceEquals(GameInstance.Instance, game);
         }
 
-        private bool _InvokeGeneratedClientRpc(ClientAvatarEntity avatar, uint methodId, byte[] argsPayload)
+        private bool _InvokeGeneratedClientRpc(ClientAvatar avatar, uint methodId, byte[] argsPayload)
         {
             if (_InvokeGeneratedClientRpcOnTarget(avatar, methodId, argsPayload))
             {

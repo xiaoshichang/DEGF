@@ -3,15 +3,15 @@ using DE.Share.Rpc;
 
 namespace DE.Server.Entities
 {
-    public partial class ServerAvatarEntity : ServerEntity
+    public partial class ServerAvatar : ServerEntity
     {
         public override bool AutoSyncProperty => true;
 
-        public ServerAvatarEntity()
+        public ServerAvatar()
         {
         }
 
-        public ServerAvatarEntity(object entityDocument) : base(entityDocument)
+        public ServerAvatar(object entityDocument) : base(entityDocument)
         {
         }
 
@@ -20,10 +20,8 @@ namespace DE.Server.Entities
         {
             base.PreInitialize();
             ImmigateCmpt = AddComponent(new ServerAvatarImmigateComponent());
-            TransformCmpt = AddComponent(new ServerAvatarTransformComponent());
             SpaceCmpt = AddComponent(new ServerAvatarSpaceComponent());
             SessionCmpt = AddComponent(new ServerAvatarSessionComponent());
-            AOIAgentCmpt = AddComponent(new ServerAvatarAOIAgentComponent());
         }
 
         [EntityComponent]
@@ -31,11 +29,11 @@ namespace DE.Server.Entities
         [EntityComponent]
         public ServerAvatarImmigateComponent ImmigateCmpt { get; private set; }
         [EntityComponent]
-        public ServerAvatarTransformComponent TransformCmpt { get; private set; }
-        [EntityComponent]
         public ServerAvatarSpaceComponent SpaceCmpt { get; private set; }
-        [EntityComponent]
-        public ServerAvatarAOIAgentComponent AOIAgentCmpt { get; private set; }
+
+        internal virtual void OnCurrentSpaceChanged()
+        {
+        }
         
         public override bool IsAllowImmigrate() => true;
 

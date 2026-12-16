@@ -31,7 +31,7 @@ Game 线程可能积压逻辑帧，权威战斗帧仍需由服务器单独提供
 1. 客户端完整入场后记录 T0，发送 `RequestTimeSync(sequence, T0)`。Gate 转到当前承载本人的 Game。
 2. [服务端会话组件](../../Server/Framework/DE.Server/Entities/Avatar/ServerAvatarSessionComponent.cs) 在 RPC 入口记录 T1，回复前记录 T2。
    Game 立即回复 `OnTimeSync(sequence, T0, source, T1, T2)`，无需等待战斗帧。
-3. [客户端本人](../../Client/Shared/DEFramework/Scripts/DE.Client.Foundation/Entities/Avatar/ClientPlayerAvatarEntity.cs) 在 RPC 入口记录 T3。
+3. [客户端本人](../../Client/Shared/DEFramework/Scripts/DE.Client.Foundation/Entities/Avatar/ClientPlayerAvatar.cs) 在 RPC 入口记录 T3。
    只接受当前在途请求的序号和 T0。重复、过期、时间顺序非法或算出负 RTT 的响应均不采纳。
 
 ```text

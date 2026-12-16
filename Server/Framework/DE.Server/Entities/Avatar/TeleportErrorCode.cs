@@ -26,7 +26,7 @@ namespace DE.Server.Entities
         /// <summary>目标绑定当前 Game，但其实体 ID 不存在于本地实体注册表中。</summary>
         TargetSpaceNotFound,
 
-        /// <summary>目标实体存在，但不是 ServerSpaceEntity，不能作为入场目标。</summary>
+        /// <summary>目标实体存在，但不是 ServerSpace，不能作为入场目标。</summary>
         TargetEntityIsNotSpace,
 
         /// <summary>Avatar 已属于目标场景，重复传送到同一场景被拒绝。</summary>

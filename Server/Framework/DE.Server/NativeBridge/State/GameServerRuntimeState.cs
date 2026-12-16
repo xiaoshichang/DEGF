@@ -20,7 +20,7 @@ namespace DE.Server.NativeBridge
 
         public Dictionary<Type, DateTime> ReadyStubs { get; } = new();
         public Dictionary<Type, ServerStubEntity> StubInstances { get; } = new();
-        public Dictionary<Guid, ServerAvatarEntity> Avatars { get; } = new();
+        public Dictionary<Guid, ServerAvatar> Avatars { get; } = new();
         public Dictionary<Guid, ServerEntity> Entities { get; } = new();
         public int SpaceCount { get; private set; }
         public Dictionary<Guid, ulong> AvatarClientSessionIds { get; } = new();
@@ -178,7 +178,7 @@ namespace DE.Server.NativeBridge
                 throw new InvalidOperationException($"Another entity with guid {entity.Guid} is already registered.");
             }
 
-            if (entity is ServerAvatarEntity registeringAvatar
+            if (entity is ServerAvatar registeringAvatar
                 && Avatars.TryGetValue(entity.Guid, out var existingAvatar)
                 && !ReferenceEquals(existingAvatar, registeringAvatar))
             {
@@ -187,11 +187,11 @@ namespace DE.Server.NativeBridge
 
             entity.AttachToGameServer(_managedRuntimeState.ServerId);
             Entities[entity.Guid] = entity;
-            if (existingEntity == null && entity is ServerSpaceEntity)
+            if (existingEntity == null && entity is ServerSpace)
             {
                 SpaceCount++;
             }
-            if (entity is ServerAvatarEntity avatar)
+            if (entity is ServerAvatar avatar)
             {
                 _avatarForwardingRoutes.Remove(entity.Guid);
                 Avatars[entity.Guid] = avatar;
@@ -228,7 +228,7 @@ namespace DE.Server.NativeBridge
                 return true;
             }
             if (Entities.TryGetValue(rpc.EntityId, out var stoppingEntity)
-                && stoppingEntity is ServerAvatarEntity stoppingAvatar && stoppingAvatar.IsLoggingOut)
+                && stoppingEntity is ServerAvatar stoppingAvatar && stoppingAvatar.IsLoggingOut)
             {
                 return true;
             }
@@ -280,7 +280,7 @@ namespace DE.Server.NativeBridge
                 return false;
             }
 
-            if (rpc.ClientSessionId != 0 && (entity is not ServerAvatarEntity clientAvatar
+            if (rpc.ClientSessionId != 0 && (entity is not ServerAvatar clientAvatar
                 || sourceServerId != clientAvatar.Proxy.BindingGate || !clientAvatar.SessionCmpt.IsClientReady
                 || clientAvatar.SessionCmpt.ClientSessionId != rpc.ClientSessionId))
             {
@@ -421,7 +421,7 @@ namespace DE.Server.NativeBridge
             );
         }
 
-        private bool NotifyAvatarClientAttached(ServerAvatarEntity avatar, ulong clientSessionId)
+        private bool NotifyAvatarClientAttached(ServerAvatar avatar, ulong clientSessionId)
         {
             if (avatar == null || clientSessionId == 0)
             {
@@ -460,7 +460,7 @@ namespace DE.Server.NativeBridge
             return true;
         }
 
-        internal bool DetachAvatarClientSession(ServerAvatarEntity avatar, ulong clientSessionId)
+        internal bool DetachAvatarClientSession(ServerAvatar avatar, ulong clientSessionId)
         {
             if (!avatar.SessionCmpt.DetachClientSession(clientSessionId))
             {
@@ -544,9 +544,9 @@ namespace DE.Server.NativeBridge
 
         private void SearchImportEntityTypeFromGameplayDll()
         {
-            AvatarType = SearchSingleImportEntityType(typeof(ServerAvatarEntity));
+            AvatarType = SearchSingleImportEntityType(typeof(ServerAvatar));
             NpcType = SearchSingleImportEntityType(typeof(ServerNpcEntity));
-            SpaceType = SearchSingleImportEntityType(typeof(ServerSpaceEntity));
+            SpaceType = SearchSingleImportEntityType(typeof(ServerSpace));
 
             DELogger.Info(
                 nameof(GameServerRuntimeState),

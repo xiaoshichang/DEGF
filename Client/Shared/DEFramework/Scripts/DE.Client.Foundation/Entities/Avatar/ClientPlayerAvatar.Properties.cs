@@ -4,7 +4,7 @@ using DE.Share.Rpc;
 
 namespace DE.Client.Entities
 {
-    public partial class ClientPlayerAvatarEntity
+    public partial class ClientPlayerAvatar
     {
         [ClientRpc]
         public void OnEntityPropertyPatch(Guid entityId, int profileValue, byte[] data)

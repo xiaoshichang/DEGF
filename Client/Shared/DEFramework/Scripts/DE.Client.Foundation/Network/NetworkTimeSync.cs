@@ -86,7 +86,7 @@ namespace Assets.Scripts.DE.Client.Network
             _nextSend = _sentAt + interval;
         }
 
-        private void OnSpaceChanged(ClientSpaceEntity space)
+        private void OnSpaceChanged(ClientSpace space)
         {
             if (space == null)
             {

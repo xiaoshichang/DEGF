@@ -37,7 +37,7 @@ Gate 从预留记录取得账号。令牌只能用于对应会话的首次握手
 
 - `ServerEntity`、`ClientEntity` 分别作为双端实体继承根，以 `Guid` 唯一标识，各自实现生命周期、组件管理、属性描述和序列化。
 - 实体统一通过 `UnInitializeEntity()` 结束生命周期，依次执行 `PreUnInitialize()`、`UnInitialize()`、`PostUnInitialize()`。组件清理由对应的 base 阶段逐阶段逆序执行，重复或重入清理无效。
-- `ServerAvatarEntity` 支持跨 Game 迁移。`ServerStubEntity` 表示集群范围内全局唯一服务，如 OnlineStub、MatchStub、SpaceStub。
+- `ServerAvatar` 支持跨 Game 迁移。`ServerStubEntity` 表示集群范围内全局唯一服务，如 OnlineStub、MatchStub、SpaceStub。
 - 初始化职责，`PreInitialize` 初始化实体属性和字段，构造组件并准备组件属性和字段，随后恢复身份及属性快照。`Initialize` 处理组件依赖初始化。`PostInitialize` 处理收尾逻辑。
 - 清理职责，`PreUnInitialize` 逆序撤销收尾逻辑并停止活动。`UnInitialize` 逆序解除组件依赖。`PostUnInitialize` 逆序清理属性、字段及组件挂载。实体清理入口顺序执行三个阶段，不捕获异常。任一阶段异常直接向外传播并中断后续阶段。
 - `ServerEntityComponent`、`ClientEntityComponent` 不维护 `LifecycleState` 或 `IsInitialized`，生命周期入口直接调用对应阶段，不做组件状态检查。
@@ -63,9 +63,9 @@ Gate 从预留记录取得账号。令牌只能用于对应会话的首次握手
 - 业务通过 partial 类型内私有 `__` 字段声明属性。生命周期和回调保留在手写文件，SG 在 `.g.cs` 中生成强类型访问、编解码和脏标记代码。
   不使用运行时 metadata、反射或读写委托。手写属性及自动属性上的 `[EntityProperty]` 会产生编译错误。
   暂不支持数组、List、Dictionary 等容器 EntityProperty。不支持的字段类型在编译期报错。
-- 服务器以 `AutoSyncProperty` 控制是否记录脏属性并自动同步，默认关闭。ServerAvatarEntity 开启，ServerSpaceEntity 关闭。
+- 服务器以 `AutoSyncProperty` 控制是否记录脏属性并自动同步，默认关闭。ServerAvatar 开启，ServerSpace 关闭。
   自动同步标记、脏属性集合、写入检查和发送目标封装在 `ServerEntity.AutoSyncProperties.cs`。脏集合按需创建。
-- `ServerSpaceEntity.AutoSyncProperties.cs` 维护每个空间的 100 ms 定时器，只驱动本空间成员 Avatar 的自动同步。
+- `ServerSpace.AutoSyncProperties.cs` 维护每个空间的 100 ms 定时器，只驱动本空间成员 Avatar 的自动同步。
   定时器在空间 PostInitialize 启动、PreUnInitialize 停止。未入空间的实体不参与周期同步，Space 自身仍可生成快照。
 - 服务端编解码哈希、读写器、上下文、协议入口及应用通知位于 `DE.Server/Entities/Serialization`，保持 `DE.Server.Entities` 命名空间。
   共享标记不绑定双端运行时。SG 根据声明类型的继承关系选择对应运行时生成代码。
@@ -81,7 +81,7 @@ Gate 从预留记录取得账号。令牌只能用于对应会话的首次握手
   本地属性回调仍按实际赋值执行。网络不记录中间值，不保证跨属性变化顺序，序号仅用于诊断和迁移延续。
 - 接收端完整验证后直接写后备字段，不触发 `OnBeforeXChange` / `OnAfterXChange`，随后通过 `OnPropertiesApplied` 通知业务。
   客户端依赖有序传输按接收顺序应用 Patch，不维护同步基线，不去重或检查序号缺口。服务器没有接收 Patch 的入口。
-- 空间周期同步处理 `AutoSyncProperty` 开启且为 Real 或 Teleporting 的成员 Avatar，发给 Owner 及 AOI 观察者。Ghost 不同步，不扫描全局实体或 Stub。
+- 空间周期同步处理 `AutoSyncProperty` 开启且为 Real 或 Teleporting 的成员 Avatar，发给 Owner 及当前空间的观察者。Ghost 不同步，不扫描全局实体或 Stub。
   每次同步一次性发送全部脏属性当前值，发送后清空脏标记，暂不处理发送失败或重试。不分 batch，属性写入和编解码按单线程顺序调用。
 - 普通 RPC 与属性同步不保证相互顺序，不增加通用强制刷新或跨通道排序机制。入场流程在生成入场快照前显式同步脏属性。
 - 迁移快照前同步脏属性并冻结源实体属性写入，目标从快照序号继续。回滚后恢复写入。单值上限 1 MiB、包上限 4 MiB、脏属性按单个 4 MiB 包预算约束，最多 65535 个路径。
@@ -94,16 +94,27 @@ Gate 从预留记录取得账号。令牌只能用于对应会话的首次握手
 - `SpaceStub.Init.cs` 处理启动和创建确认，`SpaceStub.Stat.cs` 处理负载统计。空间每分钟上报 UTC 时间和当前人数，不维护版本戳。
 - `ServerSpaceAvatarManageComponent` 管理空间 Avatar 成员和进出，`ServerSpaceStatisticsComponent` 在组件初始化时启动每分钟人数上报，并在清理时注销定时器。
   实体分别通过 `AvatarManageCmpt`、`StatisticsCmpt` 引用。
-- 空间实体在服务端命名为 `ServerSpaceEntity`，客户端对应 `ClientSpaceEntity`。`ClientEntityFactory` 映射双端类型名。
-- AOI 模型位于 `DE.Server/AOI`。
-  Avatar 使用 `Entities/Avatar/ServerAvatarAOIAgentComponent`，Npc 暂不装配 AOI 组件。空间组件位于 `Entities/Space`。
+- 空间实体在服务端命名为 `ServerSpace`，客户端对应 `ClientSpace`。`ClientEntityFactory` 映射双端类型名。
+- [ServerAvatar](../Server/Framework/DE.Server/Entities/Avatar/ServerAvatar.cs) 持有会话、迁移和空间关系。
+  [ServerSpace](../Server/Framework/DE.Server/Entities/Space/ServerSpace.cs) 负责成员、统计和属性同步。框架按是否支持移动提供两层类型。
+- [ServerMOBASpace](../Server/MOBA/Moba.Server/ServerMOBASpace.cs) 直接继承 `ServerSpace`，接收从 `ServerAvatar` 派生的
+  [ServerMOBAAvatar](../Server/MOBA/Moba.Server/ServerMOBAAvatar.cs)，沿用通用空间的可见性规则。
+- [空间可见性](../Server/Framework/DE.Server/Entities/Space/ServerSpace.Visibility.cs) 区分两个方向。
+  入场和会话重建通过 `GetVisibleEntities` 查询本人能看到的实体，属性同步通过 `GetObservers` 查询能看到目标的成员。
+  默认返回除本人外的同空间成员。成员进入和离开时向已完成入场的其他会话发送出现和消失通知，保持 Owner 与 Observer 的属性权限。
+- [ServerAvatarWithMovement](../Server/Framework/DE.Server/Entities/Avatar/ServerAvatarWithMovement.cs) 追加 `TransformCmpt` 和 `AOIAgentCmpt`。
+  [ServerSpaceWithMovement](../Server/Framework/DE.Server/Entities/Space/ServerSpaceWithMovement.cs) 只接收 `ServerAvatarWithMovement` 及其派生类型，由 AOI 计算可见性。
+  业务层的 `ServerMMOAvatar` 和 `ServerMMOSpace` 分别继承这两个移动基类。空间可重写 `CreateAOIComponent` 定制 AOI。
+  移动广播在属性同步之后启动，清理时先停止移动广播，再停止属性同步。
+- MMO 的 AOI 模型位于 `DE.Server/AOI`。
+  MMO Avatar 使用 `Entities/Avatar/ServerAvatarAOIAgentComponent`，Npc 暂不装配 AOI 组件。空间组件位于 `Entities/Space`。
   公共状态、移动和离场逻辑封装在 `AOIAgent` 中。模型通过 `AgentEventEnter`、`AgentEventLeave` 报告可见性变化。
 
 ## 入场和同账号接管
 
 - 服务器入场成功后按会话状态发送 `InitializeClientWorld` 或 `OnEnterSpace` RPC，传递空间、Owner 和可见实体的 `EntitySerializer` 数据，不定义专用编解码器。
 - Game 发出创建响应后才执行会话绑定回调并主动入场。Gate 按连接顺序发送 LoginRsp 和后续 Avatar RPC，确保客户端先创建 Avatar。
-- 同账号新会话接管保留服务端 Avatar、空间及 AOI，不执行 Leave / Enter。已有空间通过 InitializeClientWorld 重建新客户端世界，未入场才请求登录空间。
+- 同账号新会话接管保留服务端 Avatar、空间及已有可见性关系，不执行 Leave / Enter。已有空间通过 InitializeClientWorld 重建新客户端世界，未入场才请求登录空间。
   ServerAvatarSessionComponent 维护 Detached / Initializing / Ready、当前会话及最近接受的会话。快照构建与真实入场回调分离，客户端校验会话并防重复初始化。
   Game 先发创建响应，Gate 先发 LoginRsp 再发世界初始化，初始化发出后开放普通输入输出。不增加登录缓存或客户端就绪 ACK。
 - ServerRpcPayload v4 携带 ClientSessionId / DeliveryKind，普通客户端输入输出、Ghost 转发和迁移队列均隔离旧会话。普通 Server→Avatar RPC 保持原行为。
@@ -111,11 +122,14 @@ Gate 从预留记录取得账号。令牌只能用于对应会话的首次握手
 - 不等待客户端就绪 RPC。客户端仅在加载器设置前保留待加载场景和 AOI 变化，不缓存 Avatar 创建前的 RPC。
 
 - 服务器 Avatar 使用 `OnBeforeEnterSpace` / `OnAfterEnterSpace`、`OnBeforeLeaveSpace` / `OnAfterLeaveSpace` 回调。
-  普通及迁移入场均在设置空间属性、加入成员表和 AOI 后，调用 `OnAfterEnterSpace` 前强制同步脏属性到 Owner 和 AOI 观察者。
+  普通及迁移入场均在设置空间属性、加入成员表并建立可见性后，调用 `OnAfterEnterSpace` 前强制同步脏属性到 Owner 和当前观察者。
   `OnAfterEnterSpace` 检查没有待同步的脏属性，非空时抛出异常。检查通过后生成快照并发送一次入场通知，不额外同步或清空脏属性。
   暂不处理入场通知发送失败，不维护待通知队列或重试。
 
 ## 移动同步
+
+移动协议只适用于支持移动的 Avatar 和 Space。Game 在校验会话和空间时限定 `ServerAvatarWithMovement` 与 `ServerSpaceWithMovement`。
+客户端仅在 `ClientPlayerAvatarWithMovement` 和 `ClientSpaceWithMovement` 就绪后收发姿态消息。通用房间不创建移动定时器，收到旧移动报告时直接丢弃。
 
 - `ServerAvatarTransformComponent`、`ClientAvatarTransformComponent` 直接操作 `Position` 和 `Rotation` 属性，使用共享数学类型。
   两个属性标记 SnapshotOnly，保留 Owner / Observer / Migration 快照和持久化，不记录脏标记或生成、接收常规 Patch。
@@ -142,7 +156,7 @@ Gate 从预留记录取得账号。令牌只能用于对应会话的首次握手
 - `Teleport` 返回 `TeleportErrorCode`，由调用方记录错误或提示玩家。跨 Game 的 Success 仅表示迁移发起成功，后续结果由异步协议处理。
 
 - `ServerAvatarImmigateComponent` 封装 Avatar 的 `Real` / `Ghost` / `Teleporting` 迁移角色，依据 KBEngine 2.5.12。
-  `ServerAvatarSpaceComponent` 封装空间出入、请求及 `SpaceId` / `SpaceNo`。Transform 组件封装位置和旋转。
+  `ServerAvatarSpaceComponent` 封装空间出入、请求及 `SpaceId` / `SpaceNo`。MMO 的 Transform 组件封装位置和旋转。
   源迁移时转成 Ghost，把收到的 RPC 按指定目标 Game 的 MailBox 经 Gate 转发。目标恢复并预校验后按 MigrationEnd、void Enter、TeleportResult 顺序交接。
 - OwnerGate 会合 MigrationStart / MigrationEnd。成功路径另等源 SourceInputDrained，再发送 MigrationOver、按 FIFO 释放客户端输入并切换关联。
   目标从 Teleporting 变为 Real。源收到成功 TeleportResult 后删除 Ghost，并经同一 OwnerGate 会话发送排空确认。

@@ -192,7 +192,7 @@ Gate / Game 使用 SystemCommand kind 6 / 7、版本 1 JSON，携带 LogoutId、
 - Gate 受理与完成：`GateServerRuntimeState.Logout.cs`；登录、断线和路由：`GateServerRuntimeState.cs`。
 - 登录预约检查：C++ `GateServer::HandlePrepareClientLogin`；账号固定 Gate：`LoginServerRuntimeState.SelectGate`。
 - 迁移会合及退出派发顺序：`GateServerRuntimeState.AvatarImmigrate.cs` 的 `CompleteGateMigration`。
-- Game 退出：`GameServerRuntimeState.Logout.cs`；业务钩子：`ServerAvatarEntity.Logout.cs`。
+- Game 退出：`GameServerRuntimeState.Logout.cs`；业务钩子：`ServerAvatar.Logout.cs`。
 - Game 新会话绑定与异步读库：`GameServerRuntimeState.SystemCommand.cs`、`GameServerRuntimeState.Persistence.cs`。
 - 条件保存与读库：`Database/AvatarPersistence.cs`。
 

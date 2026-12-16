@@ -31,7 +31,7 @@ namespace DE.Server.NativeBridge
                     if (_remoteEntityCreations.TryGetValue(command.EntityId, out var previous)
                         && ReferenceEquals(previous.Entity, existing) && previous.Fingerprint.SequenceEqual(fingerprint))
                     {
-                        if (existing is ServerSpaceEntity existingSpace)
+                        if (existing is ServerSpace existingSpace)
                         {
                             ServerStubCaller.Call(nameof(SpaceStub), nameof(SpaceStub.ReportSpaceCreated),
                                 existingSpace.MailBox, existingSpace.SpaceNo);
@@ -64,7 +64,7 @@ namespace DE.Server.NativeBridge
                 }
                 _remoteEntityCreations.Add(entity.Guid, new RemoteEntityCreation { Entity = entity, Fingerprint = fingerprint });
                 RegisterLocalEntity(entity);
-                if (entity is ServerSpaceEntity space)
+                if (entity is ServerSpace space)
                 {
                     ServerStubCaller.Call(nameof(SpaceStub), nameof(SpaceStub.ReportSpaceCreated), space.MailBox, space.SpaceNo);
                     space.StatisticsCmpt.ReportStatistics();

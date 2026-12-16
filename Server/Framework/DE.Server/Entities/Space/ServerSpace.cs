@@ -8,18 +8,15 @@ namespace DE.Server.Entities
     public struct SpaceInitializer
     {
         public int SpaceNo;
-        public ServerSpaceAOIComponent ServerSpaceAOIComponent;
     }
     
-    public partial class ServerSpaceEntity : ServerEntity
+    public partial class ServerSpace : ServerEntity
     {
-        public ServerSpaceEntity(SpaceInitializer initializer)
+        public ServerSpace(SpaceInitializer initializer)
         {
             _initializer = initializer;
         }
 
-        [EntityComponent]
-        public ServerSpaceAOIComponent AOISpace { get; private set; }
         [EntityComponent]
         public ServerSpaceAvatarManageComponent AvatarManageCmpt { get; private set; }
         [EntityComponent]
@@ -31,7 +28,6 @@ namespace DE.Server.Entities
             base.PreInitialize();
             SpaceNo = _initializer.SpaceNo;
             _dataRow = null;
-            AOISpace = AddComponent(_initializer.ServerSpaceAOIComponent ?? new ServerSpaceAOIComponent());
             AvatarManageCmpt = AddComponent(new ServerSpaceAvatarManageComponent());
             StatisticsCmpt = AddComponent(new ServerSpaceStatisticsComponent());
         }
@@ -43,18 +39,16 @@ namespace DE.Server.Entities
             base.Initialize();
         }
 
-        /// <summary>组件依赖准备完成后，分别启动本空间成员的周期属性同步和移动广播。</summary>
+        /// <summary>组件依赖准备完成后，启动本空间成员的周期属性同步。</summary>
         protected override void PostInitialize()
         {
             base.PostInitialize();
             StartPropertySynchronization();
-            StartMovementSynchronization();
         }
 
-        /// <summary>在成员和组件开始清理前停止移动广播和周期属性同步。</summary>
+        /// <summary>在成员和组件开始清理前停止周期属性同步。</summary>
         protected override void PreUnInitialize()
         {
-            StopMovementSynchronization();
             StopPropertySynchronization();
             base.PreUnInitialize();
         }
@@ -66,7 +60,7 @@ namespace DE.Server.Entities
             base.PostUnInitialize();
         }
 
-        public ServerSpaceEntity(object entityDocument) : base(entityDocument)
+        public ServerSpace(object entityDocument) : base(entityDocument)
         {
             throw new NotSupportedException();
         }

@@ -103,7 +103,7 @@ namespace DE.Server.Entities
             }
         }
 
-        internal static bool CanSynchronizeAvatar(ServerAvatarEntity avatar)
+        internal static bool CanSynchronizeAvatar(ServerAvatar avatar)
         {
             if (avatar == null || !avatar.IsInitialized || !avatar.Proxy.IsValid || avatar.IsLoggingOut)
             {
@@ -124,19 +124,20 @@ namespace DE.Server.Entities
             {
                 return;
             }
-            var targets = new Dictionary<ServerAvatarEntity, EntitySerializationProfile>();
-            if (this is ServerAvatarEntity avatar)
+            var targets = new Dictionary<ServerAvatar, EntitySerializationProfile>();
+            if (this is ServerAvatar avatar)
             {
                 if (avatar.SessionCmpt.IsClientReady)
                 {
                     targets[avatar] = EntitySerializationProfile.Owner;
                 }
-                var agent = avatar.AOIAgentCmpt.Agent;
-                if (!ownerOnly && agent != null)
+                var space = avatar.SpaceCmpt.CurrentSpace;
+                if (!ownerOnly && space != null)
                 {
-                    foreach (var observer in agent.Observers)
+                    foreach (var recipient in space.GetObservers(avatar))
                     {
-                        if (observer.Id != avatar.Guid && runtime.Avatars.TryGetValue(observer.Id, out var recipient)
+                        if (recipient.Guid != avatar.Guid && runtime.Avatars.TryGetValue(recipient.Guid, out var registered)
+                            && ReferenceEquals(registered, recipient) && ReferenceEquals(recipient.SpaceCmpt.CurrentSpace, space)
                             && CanSynchronizeAvatar(recipient) && recipient.SessionCmpt.IsClientReady)
                         {
                             targets[recipient] = EntitySerializationProfile.Observer;

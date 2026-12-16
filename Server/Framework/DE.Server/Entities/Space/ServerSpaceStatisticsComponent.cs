@@ -6,7 +6,7 @@ namespace DE.Server.Entities
 {
     public class ServerSpaceStatisticsComponent : ServerEntityComponent
     {
-        private ServerSpaceEntity Space => (ServerSpaceEntity)OwnerEntity;
+        private ServerSpace Space => (ServerSpace)OwnerEntity;
         private ulong _playerCountReportTimerId;
 
         /// <summary>启动每分钟人数上报定时器。</summary>

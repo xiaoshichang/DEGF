@@ -3,7 +3,7 @@ using DE.Share.Entities;
 
 namespace DE.Server.Entities
 {
-    public partial class ServerAvatarEntity
+    public partial class ServerAvatar
     {
         /// <summary>退出受理后禁止新业务和迁移；它不改变 Real/Ghost/Teleporting 迁移角色。</summary>
         public bool IsLoggingOut { get; private set; }

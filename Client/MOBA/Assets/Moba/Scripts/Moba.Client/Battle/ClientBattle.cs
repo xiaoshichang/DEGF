@@ -31,10 +31,10 @@ namespace Moba.Client
         public double InterpolationAlpha => _clock.InterpolationAlpha;
 
         /// <summary>初始化共享模拟和表现绑定，准备完成后开始累计本局时间。</summary>
-        internal void Init(Guid battleId, Guid localAvatarId, Action<FixedFrameContext> onFixedTick)
+        internal void Init(Guid battleId, Guid localAvatarId, BattleSeat[] lineup, Action<FixedFrameContext> onFixedTick)
         {
             BattleId = battleId;
-            Battle.Init();
+            Battle.Init(lineup == null ? null : Array.AsReadOnly(lineup));
             Players.Init(localAvatarId);
             Presentation.Init();
             _onFixedTick = onFixedTick;

@@ -4,7 +4,11 @@
         "DE.Client.Foundation",
         "DE.Share",
         "DE.Share.Foundation",
-        "Moba.Shared.Battle"
+        "Moba.Shared.Battle",
+        "Moba.Share.Data",
+        "DE.Share.DataFramework",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
     ],
     "overrideReferences": true
 }

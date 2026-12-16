@@ -17,7 +17,8 @@ MOBA 的 [Moba.Shared.Battle](MOBA/Assets/Moba/Scripts/Moba.Shared.Battle) 由 U
 | `DE.Client.Features` | 某一类游戏可以复用的功能，例如移动控制、特定类型的镜头策略 | 依赖 Foundation 和双端共享程序集 |
 | `DE.Client.Editor` | 框架的 Unity 编辑器工具 | 依赖 Foundation，仅在 Editor 编译 |
 | `Moba.Shared.Battle` | 定点数、碰撞、随机数、固定帧时钟和战斗实例 | 仅依赖标准类库 |
-| `Moba.Client` | MOBA 启动、房间实体、客户端战斗驱动和表现插值 | 依赖 Foundation、共享程序集和 Moba.Shared.Battle |
+| `Moba.Share.Data` | 双端英雄表定义 | 依赖 DE.Share.DataFramework |
+| `Moba.Client` | UIModule 登录、大厅和 5v5 房间面板，客户端战斗驱动和表现插值 | 依赖 Foundation、共享程序集、Moba.Share.Data 和 Moba.Shared.Battle |
 | `Demo.Client` | MMO 业务逻辑及启动注册 | 依赖 Foundation、Features、共享程序集、Input System 和 Cinemachine |
 
 ## 对象生命周期

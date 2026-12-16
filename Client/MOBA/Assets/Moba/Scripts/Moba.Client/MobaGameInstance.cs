@@ -3,12 +3,19 @@ using Assets.Scripts.DE.Client.Core;
 using Assets.Scripts.DE.Client.Framework;
 using Assets.Scripts.DE.Client.Network;
 using DE.Client.Entities;
+using Moba.Battle;
+using TMPro;
+using UnityEngine;
+using Assets.Scripts.DE.Client.UI;
 using FixedTick;
 
 namespace Moba.Client
 {
     public sealed class MobaGameInstance : GameInstance
     {
+        internal TMP_FontAsset TextFont { get; private set; }
+        private Font _font;
+
         /// <summary>当前房间内正在运行的战斗。开局前和结束后为空。</summary>
         public ClientBattle CurrentBattle { get; private set; }
 
@@ -23,6 +30,9 @@ namespace Moba.Client
         {
             base.Init();
             AddGameSystem(new NetworkTimeSync());
+            _font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC" }, 32);
+            TextFont = TMP_FontAsset.CreateFontAsset(_font);
+            UIModule.Instance.PushPanel<LoginPanel>();
             CurrentSpaceChanged += OnRoomChanged;
             SpaceEntered += OnRoomEntered;
         }
@@ -31,7 +41,9 @@ namespace Moba.Client
         public ClientBattle StartBattle(Action<FixedFrameContext> onFixedTick = null) => StartBattle(Guid.NewGuid(), onFixedTick);
 
         /// <summary>房间就绪后，使用指定对局标识启动本局模拟和表现。</summary>
-        public ClientBattle StartBattle(Guid battleId, Action<FixedFrameContext> onFixedTick = null)
+        public ClientBattle StartBattle(Guid battleId, Action<FixedFrameContext> onFixedTick = null) => StartBattle(battleId, null, onFixedTick);
+
+        internal ClientBattle StartBattle(Guid battleId, BattleSeat[] lineup, Action<FixedFrameContext> onFixedTick)
         {
             if (battleId == Guid.Empty)
             {
@@ -47,7 +59,7 @@ namespace Moba.Client
                 throw new InvalidOperationException("A battle is already running.");
             }
             var battle = new ClientBattle();
-            battle.Init(battleId, player.Guid, onFixedTick);
+            battle.Init(battleId, player.Guid, lineup, onFixedTick);
             CurrentBattle = battle;
             return battle;
         }
@@ -89,9 +101,22 @@ namespace Moba.Client
         private void OnRoomChanged(ClientSpace room)
         {
             // 换房时此通知晚于 SpaceEntered，后续订阅者可能已经在新房间开局。
+            var ui = UIModule.Instance;
             if (room == null)
             {
                 EndBattle();
+                if (ui.PeekPanel() is RoomPanel)
+                {
+                    ui.PopPanel();
+                }
+            }
+            else
+            {
+                if (ui.PeekPanel() is RoomPanel)
+                {
+                    ui.PopPanel();
+                }
+                ui.PushPanel<RoomPanel>();
             }
         }
 
@@ -99,8 +124,19 @@ namespace Moba.Client
         public override void UnInit()
         {
             EndBattle();
+            UIModule.Instance.ClearPanels();
             SpaceEntered -= OnRoomEntered;
             CurrentSpaceChanged -= OnRoomChanged;
+            if (TextFont != null)
+            {
+                foreach (var texture in TextFont.atlasTextures)
+                {
+                    UnityEngine.Object.Destroy(texture);
+                }
+                UnityEngine.Object.Destroy(TextFont.material);
+                UnityEngine.Object.Destroy(TextFont);
+            }
+            UnityEngine.Object.Destroy(_font);
             base.UnInit();
         }
 
@@ -110,6 +146,10 @@ namespace Moba.Client
             foreach (var previous in transition.PreviousSpaces)
             {
                 transition.PlayerAvatar.DestroyRetiredSpace(previous.Space);
+            }
+            if (CurrentSpaceEntity is ClientMOBASpace room && room.BattleId != Guid.Empty)
+            {
+                RoomPlayer.CallServer("RequestBattleLineup", room.Guid, room.BattleId);
             }
         }
     }

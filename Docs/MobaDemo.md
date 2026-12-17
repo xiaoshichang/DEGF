@@ -19,7 +19,7 @@ MOBA 已接入登录、大厅和 5v5 自定义房间。房主开局时，服务�
    [四个面板](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI) 继承 `PanelBase`，用 `PanelMeta` 绑定各自的 [UGUI 预制体](../Client/MOBA/Assets/Moba/Asb/UI)。
    登录成功后打开大厅，世界初始化完成后查询目录。入房后打开房间面板，离房弹出面板并刷新大厅，退出登录后清理整个面板栈。
 3. 游戏实例通过 `SpaceEntered` 和 `CurrentSpaceChanged` 管理当前房间。换房先结束上一局，再释放旧房间。
-   输入框使用 TextMesh Pro，中文显示使用系统中文字体。房间面板通过 `AssetModule` 加载头像，关闭时释放句柄。
+   登录、大厅、房间和战斗面板使用英文文案与 TextMesh Pro 自带的 Liberation Sans SDF，无需加载系统字体。房间面板通过 `AssetModule` 加载头像，关闭时释放句柄。
 
 ## 业务边界
 

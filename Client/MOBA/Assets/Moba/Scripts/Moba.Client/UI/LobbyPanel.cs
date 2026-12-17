@@ -21,7 +21,7 @@ namespace Moba.Client
             base.Bind();
             BindLogout();
             _name = Find<TMP_InputField>("RoomName");
-            _name.text = Player.PlayerName + " 的房间";
+            _name.text = Player.PlayerName + "'s Room";
             Find<Button>("Create").onClick.AddListener(() => Send("CreateRoom", _name.text));
             Find<Button>("Refresh").onClick.AddListener(() => Send("RequestRoomList"));
             Find<Button>("Prev").onClick.AddListener(() => ShowPage(_page - 1));
@@ -59,7 +59,7 @@ namespace Moba.Client
             base.OnHide();
         }
 
-        private void OnEnterFailed(string error) => Player.RoomError = "进房失败，房间可能已满或已关闭，请刷新列表";
+        private void OnEnterFailed(string error) => Player.RoomError = "Could not join. The room may be full or closed. Refresh the list.";
 
         private void OnAvatarUpdated(AuthAccountInfo account)
         {
@@ -104,7 +104,7 @@ namespace Moba.Client
                 row.transform.Find("Owner").GetComponent<TMP_Text>().text = room.OwnerName;
                 row.transform.Find("Count").GetComponent<TMP_Text>().text = $"{room.Count} / {room.Capacity}";
                 row.transform.Find("Action").GetComponent<TMP_Text>().text =
-                    room.BattleId != System.Guid.Empty ? "战斗中" : row.interactable ? "加入" : "已满";
+                    room.BattleId != System.Guid.Empty ? "In Match" : row.interactable ? "Join" : "Full";
             }
         }
     }

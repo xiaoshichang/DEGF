@@ -19,7 +19,7 @@ public partial class ServerMOBAAvatar
     {
         if (InLobby && !ServerStubCaller.Call(nameof(MobaRoomStub), nameof(MobaRoomStub.ListRooms), MailBox, SessionCmpt.ClientSessionId))
         {
-            NotifyRoomError("房间列表暂不可用");
+            NotifyRoomError("The room list is temporarily unavailable.");
         }
     }
 
@@ -38,7 +38,7 @@ public partial class ServerMOBAAvatar
         name = name.Trim();
         if (name.Length is < 1 or > 24 || name.Any(char.IsControl))
         {
-            NotifyRoomError("房间名需为 1～24 个字符");
+            NotifyRoomError("Room names must be 1 to 24 characters long.");
             return;
         }
         RequestRoom(Guid.Empty, name);
@@ -57,7 +57,7 @@ public partial class ServerMOBAAvatar
     {
         if (!InLobby || _request != null)
         {
-            NotifyRoomError("已有房间或进房请求正在处理中");
+            NotifyRoomError("You are already in a room or have a pending request.");
             return;
         }
         // 本地 Stub 可能同步回调，先记录请求和超时。
@@ -69,13 +69,13 @@ public partial class ServerMOBAAvatar
             _request = null;
             if (request.SessionId == SessionCmpt.ClientSessionId)
             {
-                NotifyRoomError("房间请求超时");
+                NotifyRoomError("The room request timed out.");
             }
         });
         if (!ServerStubCaller.Call(nameof(MobaRoomStub), nameof(MobaRoomStub.ResolveRoom), MailBox, request.Id, roomId))
         {
             CancelRoomRequest();
-            NotifyRoomError("房间目录暂不可用");
+            NotifyRoomError("The room directory is temporarily unavailable.");
         }
     }
 
@@ -104,7 +104,7 @@ public partial class ServerMOBAAvatar
         }
         if (!address.IsValid)
         {
-            NotifyRoomError("房间已关闭，请刷新列表");
+            NotifyRoomError("The room has closed. Refresh the list.");
             return;
         }
         if (request.NewRoomName == null)
@@ -128,7 +128,7 @@ public partial class ServerMOBAAvatar
             {
                 SpaceCmpt.LeaveSpace();
             }
-            NotifyRoomError("创建房间失败");
+            NotifyRoomError("Could not create the room.");
         }
         finally
         {
@@ -149,7 +149,7 @@ public partial class ServerMOBAAvatar
     {
         if (GetRoom(roomId) != null && !SpaceCmpt.LeaveSpace())
         {
-            NotifyRoomError("离房失败");
+            NotifyRoomError("Could not leave the room.");
         }
     }
 
@@ -164,13 +164,13 @@ public partial class ServerMOBAAvatar
         text = text.Trim();
         if (text.Length is < 1 or > 120 || text.Any(char.IsControl))
         {
-            NotifyRoomError("消息需为 1～120 个字符");
+            NotifyRoomError("Messages must be 1 to 120 characters long.");
             return;
         }
         long now = Environment.TickCount64;
         if (now < _nextChatTime)
         {
-            NotifyRoomError("消息发送过快");
+            NotifyRoomError("You are sending messages too quickly.");
             return;
         }
         _nextChatTime = now + 500;
@@ -201,7 +201,7 @@ public partial class ServerMOBAAvatar
     {
         if (GetRoom(roomId) is not { CurrentBattle: null } room || !room.IsValidHero(heroId))
         {
-            NotifyRoomError("当前无法选择该英雄");
+            NotifyRoomError("That hero is unavailable.");
             return;
         }
         if (HeroId != heroId)
@@ -216,7 +216,7 @@ public partial class ServerMOBAAvatar
     {
         if (GetRoom(roomId) is not { CurrentBattle: null } room || ready is not (0 or 1) || !room.IsValidHero(HeroId))
         {
-            NotifyRoomError("请在等待阶段选择英雄后就绪");
+            NotifyRoomError("Select a hero in the waiting room before you ready up.");
             return;
         }
         Ready = ready == 1;

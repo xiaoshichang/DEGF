@@ -37,8 +37,14 @@ namespace Moba.Client
                 return;
             }
             _login.interactable = false;
-            Status.text = "正在连接…";
             AuthModule.Instance.Login(_account.text, _password.text,
+                onStateChanged: state => Status.text = state switch
+                {
+                    AuthState.HttpAuthenticating => "Signing in...",
+                    AuthState.KcpConnecting or AuthState.HandShaking => "Connecting...",
+                    AuthState.LoggingIn => "Loading player data...",
+                    _ => string.Empty,
+                },
                 onSucceeded: _ => UIModule.Instance.PushPanel<LobbyPanel>(),
                 onFailed: error =>
                 {

@@ -70,13 +70,13 @@ namespace Moba.Client
                 if (!BattleInitDataCodec.TryDecode(battleId, data, out var initData)
                     || !initData.Heroes.Any(hero => hero.Seat.AvatarId == Guid))
                 {
-                    RoomError = "开局数据无效或缺少本人席位";
+                    RoomError = "Invalid match data or missing player slot.";
                     return;
                 }
                 var rows = DataRuntime.GetTable<HeroDataTable>().GetRows();
                 if (initData.Heroes.Any(hero => !rows.Any(row => row.Id.AsInt32() == hero.Seat.HeroId)))
                 {
-                    RoomError = "本地英雄表缺少本局角色";
+                    RoomError = "A hero in this match is missing from the local hero table.";
                     return;
                 }
                 game.StartBattle(initData);

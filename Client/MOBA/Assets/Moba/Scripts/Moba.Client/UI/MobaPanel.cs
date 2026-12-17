@@ -17,17 +17,6 @@ namespace Moba.Client
         {
             Body = (RectTransform)transform.Find("Body");
             Status = Find<TMP_Text>("Status");
-            if (Game.TextFont != null)
-            {
-                foreach (var text in GetComponentsInChildren<TMP_Text>(true))
-                {
-                    text.font = Game.TextFont;
-                }
-                foreach (var field in GetComponentsInChildren<TMP_InputField>(true))
-                {
-                    field.fontAsset = Game.TextFont;
-                }
-            }
         }
 
         protected T Find<T>(string path) where T : Component => Body.Find(path).GetComponent<T>();
@@ -41,7 +30,7 @@ namespace Moba.Client
         {
             Player.RoomError = string.Empty;
             bool sent = Player.CallServer(method, args);
-            Status.text = sent ? string.Empty : "请求发送失败，请检查连接";
+            Status.text = sent ? string.Empty : "Could not send the request. Check your connection.";
             return sent;
         }
 

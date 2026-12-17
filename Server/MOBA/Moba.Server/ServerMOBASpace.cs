@@ -117,7 +117,7 @@ public partial class ServerMOBASpace : ServerSpace
     {
         if (CurrentBattle != null || seatId < 1 || seatId > Capacity || !IsVacant(seatId))
         {
-            player.NotifyRoomError("该席位不可用");
+            player.NotifyRoomError("That slot is unavailable.");
             return;
         }
         player.SeatId = seatId;
@@ -154,14 +154,14 @@ public partial class ServerMOBASpace : ServerSpace
     {
         if (OwnerId != requester.Guid || CurrentBattle != null)
         {
-            requester.NotifyRoomError("仅等待阶段的房主可以开局");
+            requester.NotifyRoomError("Only the host can start a match in a waiting room.");
             return;
         }
         var members = AvatarManageCmpt.Avatars;
         if (members.Values.Cast<ServerMOBAAvatar>().Any(player =>
             player.IsLoggingOut || !player.SessionCmpt.IsClientReady || !player.Ready || !IsValidHero(player.HeroId)))
         {
-            requester.NotifyRoomError("所有真人玩家都需要在线、选好英雄并就绪");
+            requester.NotifyRoomError("All players must be online, select a hero and ready up.");
             return;
         }
         StartBattle();

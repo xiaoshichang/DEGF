@@ -4,8 +4,6 @@ using Assets.Scripts.DE.Client.Framework;
 using Assets.Scripts.DE.Client.Network;
 using DE.Client.Entities;
 using Moba.Battle;
-using TMPro;
-using UnityEngine;
 using Assets.Scripts.DE.Client.UI;
 using FixedTick;
 
@@ -13,9 +11,6 @@ namespace Moba.Client
 {
     public sealed class MobaGameInstance : GameInstance
     {
-        internal TMP_FontAsset TextFont { get; private set; }
-        private Font _font;
-
         /// <summary>当前房间内正在运行的战斗。开局前和结束后为空。</summary>
         public ClientBattle CurrentBattle { get; private set; }
 
@@ -30,8 +25,6 @@ namespace Moba.Client
         {
             base.Init();
             AddGameSystem(new NetworkTimeSync());
-            _font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC" }, 32);
-            TextFont = TMP_FontAsset.CreateFontAsset(_font);
             UIModule.Instance.PushPanel<LoginPanel>();
             CurrentSpaceChanged += OnRoomChanged;
             SpaceEntered += OnRoomEntered;
@@ -144,16 +137,6 @@ namespace Moba.Client
             UIModule.Instance.ClearPanels();
             SpaceEntered -= OnRoomEntered;
             CurrentSpaceChanged -= OnRoomChanged;
-            if (TextFont != null)
-            {
-                foreach (var texture in TextFont.atlasTextures)
-                {
-                    UnityEngine.Object.Destroy(texture);
-                }
-                UnityEngine.Object.Destroy(TextFont.material);
-                UnityEngine.Object.Destroy(TextFont);
-            }
-            UnityEngine.Object.Destroy(_font);
             base.UnInit();
         }
 

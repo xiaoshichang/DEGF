@@ -338,7 +338,6 @@ namespace Assets.Scripts.DE.Client.Framework
             Buffer.BlockCopy(header, 0, frame, 0, header.Length);
             Buffer.BlockCopy(payload, 0, frame, header.Length, payload.Length);
             NetworkModule.Instance.Send(frame);
-            DELogger.Info(LogTag, "Sent avatar server RPC, avatarId=" + _CurrentAccountInfo.AvatarId + ", methodId=" + methodId + ".");
             return true;
         }
 
@@ -518,7 +517,6 @@ namespace Assets.Scripts.DE.Client.Framework
                 return;
             }
 
-            DELogger.Info(LogTag, "Applied avatar RPC, avatarId=" + rpc.AvatarId + ", methodId=" + rpc.MethodId + ".");
             _NotifyAvatarUpdated(_CurrentAccountInfo);
         }
 

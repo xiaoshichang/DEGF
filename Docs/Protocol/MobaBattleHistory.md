@@ -4,7 +4,7 @@
 
 | 数据 | 持有者 | 上限 | 满时处理 |
 | --- | --- | --- | --- |
-| 已接收、待应用的 `BattleFrameSnapshot` | `ClientBattleFrameStateSync` | 64 份 | 停止状态同步，防止跳过差异 |
+| 已接收、待应用的 `BattleFrameSnapshot` | `ClientBattleFrameStateSync` | 1 MiB 消息数据 | 超出上限时停止状态同步，防止跳过差异 |
 | 已应用的 `AuthoritativeFrameInfo` | `ClientBattleFrameStateSync` | 64 帧 | 覆盖最早一帧 |
 | 已成功提交、待确认的 `BattleInput` | `ClientBattleInput` | 128 条 | 拒绝新提交，保留原有指令 |
 
@@ -27,7 +27,7 @@
 ## 权威帧提交
 
 [状态帧同步](MobaBattleFrameSnapshot.md)在收包时只推进 `LastReceivedServerFrameID`。
-每次本地 `FixedTick` 开始前按序应用待处理快照。一次处理多帧时，空差异和有变化的帧都各自留下记录。
+每次本地 `FixedTick` 开始前按序应用最多 64 份待处理快照，剩余快照继续排队。一次处理多帧时，空差异和有变化的帧都各自留下记录。
 
 1. 校验时间和确认号，调用 `ApplyState`。应用成功且本局仍在运行时，才能提交该帧。
 2. 全量帧跨过旧历史的末尾时，从这份全量开始新的连续记录。缺少前序帧的差异无法应用。

@@ -61,12 +61,15 @@ ServerTimeUs = startUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 ```
 
 每帧从起点独立计算，补帧不会把相邻逻辑帧的时间压缩到同一个发送时刻。时间锚点描述理论帧边界，服务器实际完成的进度以 `ServerFrameID` 为准。
+同一房间相邻两次调度间隔达到 1 秒时，`FixedTickScheduler` 在 Game 日志中记录房间、间隔、当前帧号和待补帧数，便于排查快照集中到达的原因。
 
 ## 客户端接收与应用
 
-- 收包时校验当前本人、房间和 `BattleId`。`FrameStateSync.Receive` 校验头部，忽略重复和旧帧，按序放入最多 64 份快照的 FIFO。
+- 收包时校验当前本人、房间和 `BattleId`。`FrameStateSync.Receive` 校验头部，忽略重复和旧帧，按序放入 FIFO。
+  队列按快照消息数组的实际字节数累计，含快照头和玩法载荷，合计上限为 1 MiB。每份快照出队时扣回对应字节数。
   `LastReceivedServerFrameID` 只表示已入队的最高帧号。网络回调不应用状态，不推进确认。
-- 每个本地逻辑步开始时，`FrameStateSync.BeforeFixedTick` 按序处理队列中的全部快照。若一次收到 101、102、103 三份差异，必须逐一应用。
+- 每个本地逻辑步开始时，`FrameStateSync.BeforeFixedTick` 按序应用最多 64 份快照，剩余快照留到下一步。
+  例如一次收到 270 份连续小差异且未超出字节上限，前四步各处理 64 份，第五步处理余下的 14 份。不能丢弃中间差异或提前确认输入。
   没有本地逻辑步的渲染帧只做表现插值，待处理快照保留到下一逻辑步。
 - 检查时间锚点严格递增，非零确认不得回退或超过本局本人成功提交的最大序号。`ApplyState(snapshot)` 成功后才更新
   `LastAppliedServerFrameID`、`ServerTimeUs` 和 `LastProcessedCommandSeq`。零确认不会撤销已经发布的进度。
@@ -91,7 +94,7 @@ ServerTimeUs = startUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 ## 失败边界
 
 服务端编码或提交失败时记录错误，停止向该会话发送依赖缺失基准的后续差异，其他成员照常发送。
-客户端遇到无基准差异、断帧、非法头、队列溢出、无效时间或确认、应用返回失败时，清空待处理队列并置 `IsStopped`。
+客户端遇到无基准差异、断帧、非法头、待处理消息总字节数超限、无效时间或确认、应用返回失败时，清空待处理队列并置 `IsStopped`。
 最近成功应用的进度保持不变，本地时钟仍继续运行。意外异常沿用驱动层的对局结束流程。
 
 当前没有重同步请求、自动重发、周期性全量或快照接收 ACK。新对局和新会话的首次全量属于正常初始化。

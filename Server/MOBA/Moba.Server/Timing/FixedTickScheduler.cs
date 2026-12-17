@@ -75,8 +75,14 @@ internal sealed class FixedTickScheduler
         try
         {
             long now = Stopwatch.GetTimestamp();
-            _clock.Advance(now - _lastTimestamp);
+            long elapsed = now - _lastTimestamp;
+            _clock.Advance(elapsed);
             _lastTimestamp = now;
+            if (elapsed >= _clock.Frequency)
+            {
+                DELogger.Warn(nameof(FixedTickScheduler),
+                    $"Space {_spaceId} woke after {elapsed * 1000 / _clock.Frequency} ms at frame {CurrentFrameID}, {PendingFrames} frames pending.");
+            }
 
             for (int i = 0; i < MaxFramesPerWake && _clock.TryConsumeFrame(out var context); ++i)
             {

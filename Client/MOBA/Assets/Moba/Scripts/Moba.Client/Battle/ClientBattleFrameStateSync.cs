@@ -9,8 +9,11 @@ namespace Moba.Client
     /// <summary>按序暂存本局快照。逻辑步开始时才交付权威状态，独立于本地模拟时钟和渲染姿态。</summary>
     public sealed class ClientBattleFrameStateSync
     {
-        private const int PendingCapacity = 64;
-        private readonly Queue<BattleFrameSnapshot> _pending = new Queue<BattleFrameSnapshot>(PendingCapacity);
+        // 可靠链路可能集中交付多秒的小差异。按消息字节限制积压，按份数限制单步开销。
+        private const int MaxPendingBytes = 1024 * 1024;
+        private const int MaxSnapshotsPerStep = 64;
+        private readonly Queue<(BattleFrameSnapshot Snapshot, int Bytes)> _pending = new Queue<(BattleFrameSnapshot, int)>();
+        private int _pendingBytes;
         private readonly FrameHistory<AuthoritativeFrameInfo> _history = new FrameHistory<AuthoritativeFrameInfo>(64);
         private readonly ClientBattle _owner;
 
@@ -32,7 +35,7 @@ namespace Moba.Client
         /// <summary>按服务端帧号查询已成功应用的权威进度。</summary>
         public bool TryGetFrame(ulong serverFrameID, out AuthoritativeFrameInfo frame) => _history.TryGet(serverFrameID, out frame);
 
-        /// <summary>网络回调只校验公共头和帧序，旧帧忽略，缺帧或队列已满时停止接收。</summary>
+        /// <summary>网络回调只校验公共头和帧序，旧帧忽略，缺帧或超出字节上限时停止接收。</summary>
         internal void Receive(byte[] message)
         {
             if (IsStopped)
@@ -54,22 +57,24 @@ namespace Moba.Client
                 Stop("Missing previous snapshot.");
                 return;
             }
-            if (_pending.Count == PendingCapacity)
+            if (_pendingBytes + message.Length > MaxPendingBytes)
             {
-                Stop("Snapshot queue is full.");
+                Stop($"Snapshot backlog exceeds {MaxPendingBytes} bytes at incoming frame {snapshot.ServerFrameID}.");
                 return;
             }
 
-            _pending.Enqueue(snapshot);
+            _pending.Enqueue((snapshot, message.Length));
+            _pendingBytes += message.Length;
             LastReceivedServerFrameID = snapshot.ServerFrameID;
         }
 
-        /// <summary>按序消费所有到达的快照。应用成功后才发布对应的时间锚点和累计输入确认。</summary>
+        /// <summary>按序分批消费快照，不跳过积压的差异帧。应用成功后才发布对应的时间锚点和累计输入确认。</summary>
         internal void BeforeFixedTick()
         {
-            while (_pending.Count > 0)
+            for (int i = 0; i < MaxSnapshotsPerStep && _pending.Count > 0; ++i)
             {
-                var snapshot = _pending.Dequeue();
+                var (snapshot, bytes) = _pending.Dequeue();
+                _pendingBytes -= bytes;
                 uint ack = snapshot.LastProcessedCommandSeq;
                 if ((LastAppliedServerFrameID != 0 && snapshot.ServerTimeUs <= ServerTimeUs)
                     || ack > _owner.Input.LastSentCommandSeq || (ack != 0 && ack < LastProcessedCommandSeq))
@@ -109,6 +114,7 @@ namespace Moba.Client
         {
             IsStopped = true;
             _pending.Clear();
+            _pendingBytes = 0;
             DELogger.Error(nameof(ClientBattleFrameStateSync), $"Snapshot sync stopped at server frame {LastAppliedServerFrameID}. {reason}");
         }
 
@@ -116,6 +122,7 @@ namespace Moba.Client
         internal void UnInit()
         {
             _pending.Clear();
+            _pendingBytes = 0;
             ApplyState = null;
             LastReceivedServerFrameID = 0;
             _history.Clear();

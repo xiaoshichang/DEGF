@@ -53,8 +53,8 @@ public sealed class ServerBattleFrameStateSync
             }
 
             // 未绑定主控单位的房间成员仍然接收状态，确认号为零。
-            uint ack = battle.Input.TryGetLastProcessedCommandSeq(player.Guid, sessionId, out var seq) ? seq : 0;
-            var snapshot = new BattleFrameSnapshot(frameID, serverTimeUs, ack, type, payload.Value);
+            battle.Input.TryGetInputProgress(player.Guid, sessionId, out uint ack, out sbyte margin);
+            var snapshot = new BattleFrameSnapshot(frameID, serverTimeUs, ack, margin, type, payload.Value);
             if (!BattleFrameSnapshotCodec.TryEncode(snapshot, out var message) || !player.SendBattleState(battle.BattleId, message))
             {
                 _sent[player.Guid] = (sessionId, 0);

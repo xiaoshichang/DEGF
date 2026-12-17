@@ -99,7 +99,9 @@ namespace Moba.Client
 
                 _owner.Battle.ApplyProxyState(_staging);
                 // 全量可以从任意帧开始。跨过缺口时，从新基准重新记录连续历史。
-                if (snapshot.Type == BattleFrameSnapshotType.Full && snapshot.ServerFrameID - 1 != LastAppliedServerFrameID)
+                bool gap = snapshot.Type == BattleFrameSnapshotType.Full && LastAppliedServerFrameID != 0
+                    && snapshot.ServerFrameID - 1 != LastAppliedServerFrameID;
+                if (gap)
                 {
                     _history.Clear();
                 }
@@ -107,11 +109,12 @@ namespace Moba.Client
                 if (ack > LastProcessedCommandSeq)
                 {
                     LastProcessedCommandSeq = ack;
-                    _owner.Input.Acknowledge(ack);
+                    _owner.Input.Acknowledge(ack, snapshot.InputArrivalMargin);
                 }
                 ServerTimeUs = snapshot.ServerTimeUs;
                 // 空差异也有独立的帧末时间和确认号。禁止从正在模拟的实体回采基准。
                 _history.Add(snapshot.ServerFrameID).Commit(ref _staging, ServerTimeUs, LastProcessedCommandSeq);
+                _owner.Timeline.RecordSnapshot(ServerTimeUs, gap);
             }
         }
 

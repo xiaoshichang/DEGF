@@ -7,6 +7,7 @@ namespace Moba.Battle
     {
         // 权威和预测按相同的每人每帧预算消费指令。
         public const int MaxCommandsPerFrame = 8;
+        public const int MaxFutureFrames = 4;
 
         internal BattleInput(uint commandSeq, ulong targetFrameID, byte commandType, ReadOnlyMemory<byte> payload)
         {

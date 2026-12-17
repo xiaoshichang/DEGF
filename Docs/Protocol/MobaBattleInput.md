@@ -9,7 +9,7 @@
 2. `ServerMOBAAvatar.SubmitBattleInput` 使用当前会话和房间定位本局，校验 `BattleId` 和主控关系。Game 在收到该 RPC 时确定最早执行帧。
 3. `ServerBattleInput` 解码公共头。对应玩家的队列过滤旧序号，裁定计划执行帧并排到队尾。此时还没有执行玩法。
 4. 每个服务端逻辑帧先按主控单位编号升序访问各队列，再调用 `BattleInstance.FixedTick`，下发权威快照后进入帧末回调。
-5. [权威快照](MobaBattleFrameSnapshot.md)携带接收者本人的累计输入确认。客户端成功应用后可读取 `battle.FrameStateSync.LastProcessedCommandSeq`，没有独立 ACK 消息。
+5. [权威快照](MobaBattleFrameSnapshot.md)携带接收者本人的累计输入确认和到达余量。客户端成功应用后可读取 `battle.FrameStateSync.LastProcessedCommandSeq`，没有独立 ACK 消息。
 
 客户端发送成功、服务端入队、逻辑帧已处理是三个不同的时刻。客户端应用携带处理结果的权威帧后，才清理[已确认的输入](MobaBattleHistory.md)。
 
@@ -101,7 +101,7 @@ earliestFrameID = max(currentFrameID, elapsedFrames) + 1
 ScheduledFrameID = clamp(TargetFrameID, EarliestFrameID, EarliestFrameID + 4)
 ```
 
-例如收包下限为 101，服务器接受的计划帧区间为 101～105。4 帧限制单条指令主动要求的等待量，正常额外缓冲目标为 1 帧。
+例如收包下限为 101，服务器接受的计划帧区间为 101～105。4 帧限制单条指令主动要求的等待量，客户端额外缓冲从 1 帧起步，在 0～2 帧内调整。
 
 | 建议帧 | 计划帧 | 原因 |
 | ---: | ---: | --- |
@@ -127,8 +127,13 @@ ScheduledFrameID = clamp(TargetFrameID, EarliestFrameID, EarliestFrameID + 4)
 
 ### 累计确认
 
-帧末调用 `battle.Input.TryGetLastProcessedCommandSeq(avatarId, sessionId, out seq)`。
-仅当前已绑定且就绪的会话可以查询，未处理任何指令时返回 `true` 和零。查询失效时返回 `false`，不能沿用旧会话的结果。
+帧末调用 `battle.Input.TryGetInputProgress(avatarId, sessionId, out seq, out margin)`。
+仅当前已绑定且就绪的会话可以查询，未处理任何指令时返回 `true` 和零。查询失效时返回 `false`，确认号为零。两种情况的余量均为 `BattleFrameSnapshot.NoInputMargin`（−128）。
+
+入队时按 `TargetFrameID − EarliestFrameID` 记录到达余量，迟到超过 127 帧按 −127 反馈。零目标、超过收包下限后 4 帧的目标和队满拒绝均无样本。已入队而后被业务拒绝的操作仍能反映收包时刻。
+即使同帧处理多条，也只下发最终确认序号的余量。没有新确认时重复同一对值。若最终确认跳到队满拒绝的序号，余量同时改为 −128。
+
+客户端在发送时保留同一时刻的半 RTT 基线 `BaseTargetFrameID`，不写入指令。确认推进时仅用序号相符的记录计算一次[上行所需缓冲](../MobaNetworkTiming.md#网络抖动统计与自适应缓冲)，再释放记录。重放和重复确认都不产生样本。
 
 | 情况 | 处理及确认规则 |
 | --- | --- |

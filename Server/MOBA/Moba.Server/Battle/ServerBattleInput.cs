@@ -49,10 +49,11 @@ public sealed class ServerBattleInput
     }
 
     /// <summary>仅查询当前有效会话的累计处理进度。零表示该会话尚无已处理指令。</summary>
-    public bool TryGetLastProcessedCommandSeq(Guid avatarId, ulong sessionId, out uint commandSeq)
+    public bool TryGetInputProgress(Guid avatarId, ulong sessionId, out uint commandSeq, out sbyte margin)
     {
         commandSeq = 0;
-        return _queues.TryGetValue(avatarId, out var queue) && queue.TryGetProgress(sessionId, out commandSeq);
+        margin = BattleFrameSnapshot.NoInputMargin;
+        return _queues.TryGetValue(avatarId, out var queue) && queue.TryGetProgress(sessionId, out commandSeq, out margin);
     }
 
     internal void UnInit()

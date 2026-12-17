@@ -26,6 +26,7 @@ namespace Moba.Client
         public ClientBattlePlayers Players { get; } = new ClientBattlePlayers();
         public ClientBattleInput Input { get; }
         public ClientBattleTimeline Timeline { get; } = new ClientBattleTimeline();
+        public ClientBattleNetworkStats NetworkStats => Timeline.NetworkStats;
         public ClientBattleFrameStateSync FrameStateSync { get; }
         public ClientBattlePrediction Prediction { get; }
         public BattlePresentation Presentation { get; } = new BattlePresentation();
@@ -67,8 +68,9 @@ namespace Moba.Client
 
             if (Timeline.IsInitialized)
             {
-                FrameStateSync.ApplyPending();
                 double deltaTime = (double)elapsed / Stopwatch.Frequency;
+                Timeline.BeginUpdate(deltaTime, Input.LastSentCommandSeq);
+                FrameStateSync.ApplyPending();
                 Timeline.Advance(deltaTime, FrameStateSync);
                 Presentation.Correction.Advance((float)deltaTime);
                 Prediction.Advance(MaxFramesPerUpdate);

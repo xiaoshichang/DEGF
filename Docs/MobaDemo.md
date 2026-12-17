@@ -10,7 +10,7 @@ MOBA 已接入登录、大厅和 5v5 自定义房间。房主开局时，服务�
 右键点击地面移动，按 S 停止。滚轮缩放，中键拖动镜头，空格恢复跟随。点击标记表示已提交的目标，最终落点由服务器裁定。
 点击墙内会修正目标，点击墙后可达位置会绕行。战斗面板显示本人英雄、阵营和席位，点击 `Leave Room`会结束当前对局。
 联机战斗默认开启[本人移动预测](MobaNetworkTiming.md#本人寻路与移动预测)和[本人表现平滑修正](MobaNetworkTiming.md#本人表现平滑修正)。
-Unity 编辑器或开发构建中，按 **F8** 切换本人预测，按 **F9** 单独切换位置平滑。关闭预测时本人和其他英雄一样播放权威姿态。
+Unity 编辑器或开发构建中，按 **F8** 切换本人预测，按 **F9** 单独切换位置平滑，按 **F10** 在自适应缓冲和上下行各 1 帧的固定目标之间切换。关闭预测时本人和其他英雄一样播放权威姿态。
 
 从公共框架到首版 5v5 对局的工作项和交付标准见[实时联机框架与 MOBA 开发计划](MobaDevelopmentPlan.md)。
 
@@ -235,7 +235,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 方向 | 发送或采集入口 | 处理入口 | 载荷大小 |
 | --- | --- | --- | --- |
 | 输入上行 | `ClientBattle.Input.SendCommand(type, payload, out seq)` | `ServerBattle.Input.CommandHandler` | 含指令头共 3～1,024 字节 |
-| 状态下行 | `ServerBattle.FrameStateSync.CaptureState` | `ClientBattleFrameStateSync.ApplyPending` → `BattleFrameStateCodec.TryDecode` | 含快照头共 11～16,384 字节 |
+| 状态下行 | `ServerBattle.FrameStateSync.CaptureState` | `ClientBattleFrameStateSync.ApplyPending` → `BattleFrameStateCodec.TryDecode` | 含快照头共 12～16,384 字节 |
 
 - **输入**　客户端要求本人已完成入房、当前对局已绑定主控单位。上行只传 `BattleId` 和[编码后的指令](Protocol/MobaBattleInput.md)。
   Gate 确定发送者，Game 核对路由和会话。`ServerMOBAAvatar.SubmitBattleInput` 根据当前房间、对局和主控关系确定执行者，使用服务端记录的会话 ID。
@@ -244,8 +244,8 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 - **交付**　输入与快照都在收包时校验公共头并按局入队。服务端在逻辑步开始时消费输入，客户端在渲染帧开始时处理快照。旧局消息直接丢弃。`UnInit` 清除队列和回调。
 
 收包回调不推进 `BattleInstance` 或更新表现。双端共享[二进制编解码器](Protocol/MobaBattleSerialization.md)。
-[输入头](Protocol/MobaBattleInput.md#共享指令格式)包含 `TargetFrameID`。只在操作时发送，预测运行时建议下一预测目标帧，提前量含 1 帧上行缓冲，其他情况传 0。
-服务器按收包下限和未来 4 帧窗口裁定计划帧，按玩家队列顺序消费。详见[服务端调度与累计确认](Protocol/MobaBattleInput.md#服务端调度)。
+[输入头](Protocol/MobaBattleInput.md#共享指令格式)包含 `TargetFrameID`。只在操作时发送，预测运行时建议下一预测目标帧，提前量含自适应上行缓冲，其他情况传 0。
+服务器按收包下限和未来 4 帧窗口裁定计划帧，按玩家队列顺序消费。M4-09 在[快照头](Protocol/MobaBattleFrameSnapshot.md#传输格式)新增 1 字节反馈本人的输入到达余量，客户端与服务端需同步更新。详见[服务端调度与累计确认](Protocol/MobaBattleInput.md#服务端调度)。
 客户端收到完整开局通知后建立主控绑定，单独的入房快照和状态帧均不会触发开局。
 
 ## 状态帧同步
@@ -309,6 +309,9 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 所有代理共用远端播放位置。`RenderBufferedFrames` 是当前实际余量，`SmoothedBufferedFrames` 是调速使用的平滑余量，`RenderTimeScale` 是下一段表现时间相对于本地单调时间的推进倍率。
 余量耗尽后保持最新姿态，恢复时丢弃等待时间。跨缺口的全量重建历史并重置调速器。
+
+[自适应缓冲](MobaNetworkTiming.md#网络抖动统计与自适应缓冲)默认开启。通过 `ClientBattle.NetworkStats` 查看输入迟到率、快照可用延迟分位数、播放耗尽次数和持续秒数。
+`Timeline.TargetInputBufferFrames` 和 `TargetRenderBufferFrames` 是上下行目标。上行对照 `TargetPredictionLeadFrames` 和 `PredictionLeadFrames` 观察含半 RTT 的预测提前量，下行对照实际余量和表现时间倍率。F10 关闭自适应后仍采样。
 
 ## 服务端逻辑帧
 

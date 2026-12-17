@@ -7,13 +7,13 @@ namespace Moba;
 internal sealed class PlayerInputQueue
 {
     private const int Capacity = 64;
-    private const ulong MaxFutureFrames = 4;
     private readonly ServerMOBAAvatar _avatar;
-    private readonly Queue<(ulong ScheduledFrameID, BattleInput Input)> _pending = new(Capacity);
+    private readonly Queue<(ulong ScheduledFrameID, BattleInput Input, sbyte Margin)> _pending = new(Capacity);
     private ulong _sessionId;
     private uint _lastReceivedSeq;
     private ulong _lastEligibleFrameID;
     private uint _lastProcessedSeq;
+    private sbyte _lastMargin = BattleFrameSnapshot.NoInputMargin;
 
     public PlayerInputQueue(ServerMOBAAvatar avatar, BattleEntityId entityId)
     {
@@ -45,8 +45,17 @@ internal sealed class PlayerInputQueue
         if (_pending.Count < Capacity)
         {
             // 零和迟到目标都取收包下限。窗口从服务器下限起算，客户端不能无限阻塞队首。
-            ulong scheduledFrameID = Math.Clamp(input.TargetFrameID, earliestFrameID, earliestFrameID + MaxFutureFrames);
-            _pending.Enqueue((scheduledFrameID, input));
+            ulong latest = earliestFrameID + BattleInput.MaxFutureFrames;
+            // 只测收包时的余量。调度裁剪、队首等待和每帧处理预算都不能影响反馈。
+            ulong target = input.TargetFrameID;
+            sbyte margin = BattleFrameSnapshot.NoInputMargin;
+            if (target != 0 && target <= latest)
+            {
+                margin = target >= earliestFrameID
+                    ? (sbyte)(target - earliestFrameID)
+                    : (sbyte)-(int)Math.Min(earliestFrameID - target, 127UL);
+            }
+            _pending.Enqueue((Math.Clamp(target, earliestFrameID, latest), input, margin));
         }
     }
 
@@ -68,18 +77,21 @@ internal sealed class PlayerInputQueue
             _pending.Dequeue();
             handler?.Invoke(context, EntityId, next.Input);
             _lastProcessedSeq = next.Input.CommandSeq;
+            _lastMargin = next.Margin;
         }
 
         // 后续被拒绝的指令也要确认，但不能跨过排队中的输入，或提前在积压帧中确认。
-        if (_pending.Count == 0 && _lastEligibleFrameID <= context.FrameID)
+        if (_pending.Count == 0 && _lastProcessedSeq != _lastReceivedSeq && _lastEligibleFrameID <= context.FrameID)
         {
             _lastProcessedSeq = _lastReceivedSeq;
+            _lastMargin = BattleFrameSnapshot.NoInputMargin;
         }
     }
 
-    public bool TryGetProgress(ulong sessionId, out uint commandSeq)
+    public bool TryGetProgress(ulong sessionId, out uint commandSeq, out sbyte margin)
     {
         commandSeq = 0;
+        margin = BattleFrameSnapshot.NoInputMargin;
         if (!IsCurrentSession(sessionId))
         {
             return false;
@@ -87,6 +99,7 @@ internal sealed class PlayerInputQueue
         if (_sessionId == sessionId)
         {
             commandSeq = _lastProcessedSeq;
+            margin = _lastMargin;
         }
         return true;
     }
@@ -97,6 +110,7 @@ internal sealed class PlayerInputQueue
         _sessionId = 0;
         _lastReceivedSeq = 0;
         _lastProcessedSeq = 0;
+        _lastMargin = BattleFrameSnapshot.NoInputMargin;
         _lastEligibleFrameID = 0;
     }
 }

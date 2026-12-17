@@ -33,24 +33,27 @@
 | 1 | `ServerFrameID` | VarUInt64，1～10 字节 | 服务端已完成的逻辑帧号，从 1 开始 |
 | 2 | `ServerTimeUs` | Int64，大端，8 字节 | 当前帧理论结束边界的 Game 单调时间，单位微秒，非负 |
 | 3 | `LastProcessedCommandSeq` | VarUInt32，1～5 字节 | 接收者本人的累计处理进度，零表示没有可报告的确认 |
-| 4 | `Type` | Byte，1 字节 | `Full = 0`，`Delta = 1`，其他值无效 |
-| 5 | `Payload` | 全部剩余字节 | 业务定义的全量或差异数据，可以为空 |
+| 4 | `InputArrivalMargin` | SByte，1 字节 | 确认号对应的输入到达余量，`−128` 表示没有样本 |
+| 5 | `Type` | Byte，1 字节 | `Full = 0`，`Delta = 1`，其他值无效 |
+| 6 | `Payload` | 全部剩余字节 | 业务定义的全量或差异数据，可以为空 |
 
-头长 11～24 字节。含头总长最多 16,384 字节，预留最大头长后，业务数据在所有序号下都能使用的预算为 16,360 字节。
+**M4-09 修改了全量和差异的公共头，客户端和服务端必须同步更新。** 余量按有符号 8 位补码读写，`80` 表示无样本，`FF` 表示迟到 1 帧，`00` 表示刚好赶上。确认号为零时只允许 `80`。有样本时范围为 −127～4 帧，计算规则见[累计确认](MobaBattleInput.md#累计确认)。
+
+头长 12～25 字节。含头总长最多 16,384 字节，预留最大头长后，业务数据在所有序号下都能使用的预算为 16,359 字节。
 `TryEncode` 按实际头长检查总长度。`TryDecode` 拒绝截断、超长、非法 VarUInt 和无效头字段。解码后 `Payload` 引用本条 RPC 的数组。
 
-沿用[开局示例](MobaBattleSerialization.md#开局数据)的 1,000,000 微秒起点。第 300 帧的逻辑时间锚点为 11,000,000 微秒，累计处理到指令 105，场上没有字段变化。该空差异帧占 12 字节。
+沿用[开局示例](MobaBattleSerialization.md#开局数据)的 1,000,000 微秒起点。第 300 帧的逻辑时间锚点为 11,000,000 微秒，累计处理到指令 105。该指令迟到 1 帧，场上没有字段变化。该空差异帧占 13 字节。
 
 ```text
-AC 02   00 00 00 00 00 A7 D8 C0   69   01
-帧 300  时间 11000000              105  Delta
+AC 02   00 00 00 00 00 A7 D8 C0   69   FF    01
+帧 300  时间 11000000              105  −1    Delta
 ```
 
 ## 服务端帧末
 
 1. `Input.ProcessInputs` 消费已到期的指令，`Battle.FixedTick` 完成当前逻辑步。
 2. `FrameStateSync.AfterFixedTick` 遍历房间成员，跳过未就绪或正在退出的玩家。按接收会话决定发送全量或差异。
-3. `CaptureState(type)` 只读采集当前帧公共数据。相同类型只采集一次，不同玩家的[输入确认号](MobaBattleInput.md#累计确认)单独写入各自的头。
+3. `CaptureState(type)` 只读采集当前帧公共数据。相同类型只采集一次，不同玩家的[输入确认号和到达余量](MobaBattleInput.md#累计确认)单独写入各自的头。
 4. `SendBattleState` 通过原有 RPC 提交发送。`LastSnapshotFrameID` 记录至少成功提交给一人的最近帧号。最后执行对局的可选帧末回调。
 
 `FixedTickScheduler.GetFrameTimeUs` 从[开局数据](MobaBattleSerialization.md#开局数据)中的 `BattleStartTimeUs` 起算，使用与[网络校时](../Foundation/NetworkTime.md)相同的 Game 单调时间基准。
@@ -80,7 +83,7 @@ ServerTimeUs = BattleStartTimeUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 
 ## 移动状态
 
-M4-05 更改了快照的业务载荷，**客户端和服务端必须同步更新**。外层 RPC、快照头及空差异不变。
+M4-09 沿用 M4-05 的移动状态编码。空差异只有公共头，也携带确认号和到达余量。
 [BattleFrameStateCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleFrameStateCodec.cs) 组织帧、席位和姿态。
 [BattleMovementCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleMovementCodec.cs) 负责编解码移动组件。
 
@@ -110,13 +113,13 @@ M4-05 更改了快照的业务载荷，**客户端和服务端必须同步更新
 路径基准缺失、载荷截断、非法布尔值和尾部多余字节均拒绝整帧。
 
 **字节预算。** 初始静止全量为 `2 + 10 × (16 + 1 + 1 + 12 + 1 + 9) = 402` 字节。
-按最长路径 ID 和 128 个拐点计算，最大业务载荷为 `2 + 10 × (16 + 10 + 1 + 12 + 1 + 9 + 128 × 8) = 10,732` 字节，低于 16,360 字节预算。
+按最长路径 ID 和 128 个拐点计算，最大业务载荷为 `2 + 10 × (16 + 10 + 1 + 12 + 1 + 9 + 128 × 8) = 10,732` 字节，低于 16,359 字节预算。
 
 例如第 300 帧、时间 11,000,000 微秒、确认到序号 105，只有 1 号位主动停止于 (2, −1)，朝向 (1, 0)，速度 7，未受限。
-本次 `PathID` 为 300，附带空路径。含头 55 字节，按字段分组如下。
+本次 `PathID` 为 300，附带空路径。输入余量沿用上例。含头 56 字节，按字段分组如下。
 
 ```text
-AC 02 00 00 00 00 00 A7 D8 C0 69 01     快照头
+AC 02 00 00 00 00 00 A7 D8 C0 69 FF 01  快照头
 00 01                                   席位掩码
 00 00 4E 20 FF FF D8 F0                 位置
 00 00 27 10 00 00 00 00                 朝向

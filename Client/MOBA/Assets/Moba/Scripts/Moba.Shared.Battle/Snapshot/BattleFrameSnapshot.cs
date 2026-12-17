@@ -11,12 +11,15 @@ namespace Moba.Battle
     /// <summary>一个已完成的权威逻辑帧。差异帧以上一个服务端逻辑帧为基准，输入确认只属于接收者。</summary>
     public readonly struct BattleFrameSnapshot
     {
-        public BattleFrameSnapshot(ulong serverFrameID, long serverTimeUs, uint lastProcessedCommandSeq,
+        public const sbyte NoInputMargin = sbyte.MinValue;
+
+        public BattleFrameSnapshot(ulong serverFrameID, long serverTimeUs, uint lastProcessedCommandSeq, sbyte inputArrivalMargin,
             BattleFrameSnapshotType type, ReadOnlyMemory<byte> payload)
         {
             ServerFrameID = serverFrameID;
             ServerTimeUs = serverTimeUs;
             LastProcessedCommandSeq = lastProcessedCommandSeq;
+            InputArrivalMargin = inputArrivalMargin;
             Type = type;
             Payload = payload;
         }
@@ -24,6 +27,8 @@ namespace Moba.Battle
         public ulong ServerFrameID { get; }
         public long ServerTimeUs { get; }
         public uint LastProcessedCommandSeq { get; }
+        /// <summary>确认号对应的建议帧减去收包时最早可执行帧。负值表示迟到，NoInputMargin 表示无样本。</summary>
+        public sbyte InputArrivalMargin { get; }
         public BattleFrameSnapshotType Type { get; }
         public ReadOnlyMemory<byte> Payload { get; }
     }

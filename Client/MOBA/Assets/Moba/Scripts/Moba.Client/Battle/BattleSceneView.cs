@@ -175,6 +175,12 @@ namespace Moba.Client
                 correction.Toggle();
                 Debug.Log($"Local position smoothing: {correction.Enabled}");
             }
+            if (Input.GetKeyDown(KeyCode.F10))
+            {
+                var timeline = _owner.Timeline;
+                timeline.ToggleAdaptiveBuffer();
+                Debug.Log($"Adaptive battle buffering: {timeline.AdaptiveBufferEnabled}");
+            }
 #endif
             if (Input.GetKeyDown(KeyCode.Space))
             {

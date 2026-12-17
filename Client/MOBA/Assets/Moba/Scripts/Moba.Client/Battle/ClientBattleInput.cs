@@ -9,9 +9,15 @@ namespace Moba.Client
     /// <summary>发送时的指令保持不变。记录最近一次模拟中的实际执行帧，零表示尚未预测。</summary>
     public sealed class ClientBattleInputRecord
     {
-        internal ClientBattleInputRecord(BattleInput input) => Input = input;
+        internal ClientBattleInputRecord(BattleInput input, ulong baseTargetFrameID)
+        {
+            Input = input;
+            BaseTargetFrameID = baseTargetFrameID;
+        }
 
         public BattleInput Input { get; }
+        /// <summary>发送当轮按半 RTT 计算的基线，仅用于确认时统计，不参与重放。</summary>
+        internal ulong BaseTargetFrameID { get; }
         public ulong PredictedFrameID { get; internal set; }
     }
 
@@ -56,7 +62,8 @@ namespace Moba.Client
                 return false;
             }
 
-            _pending.Enqueue(new ClientBattleInputRecord(input));
+            ulong baseline = targetFrameID == 0 ? 0 : _owner.Timeline.BaseInputTargetFrameID;
+            _pending.Enqueue(new ClientBattleInputRecord(input, baseline));
             LastSentCommandSeq = next;
             commandSeq = next;
             return true;
@@ -89,11 +96,16 @@ namespace Moba.Client
             }
         }
 
-        internal void Acknowledge(uint commandSeq)
+        internal void Acknowledge(uint commandSeq, sbyte margin)
         {
             while (_pending.Count > 0 && _pending.Peek().Input.CommandSeq <= commandSeq)
             {
-                _pending.Dequeue();
+                // 累计确认可能跨过多条输入，只有最后一条与反馈对应。
+                var record = _pending.Dequeue();
+                if (record.Input.CommandSeq == commandSeq)
+                {
+                    _owner.NetworkStats.RecordInput(record, margin);
+                }
             }
         }
 

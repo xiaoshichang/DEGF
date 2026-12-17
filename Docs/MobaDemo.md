@@ -9,7 +9,8 @@ MOBA 已接入登录、大厅和 5v5 自定义房间。房主开局时，服务�
 
 右键点击地面移动，按 S 停止。滚轮缩放，中键拖动镜头，空格恢复跟随。点击标记表示已提交的目标，最终落点由服务器裁定。
 点击墙内会修正目标，点击墙后可达位置会绕行。战斗面板显示本人英雄、阵营和席位，点击 `Leave Room`会结束当前对局。
-联机战斗默认开启[本人移动预测](MobaNetworkTiming.md#本人寻路与移动预测)。Unity 编辑器或开发构建中按 **F8** 可切换本局预测，对比本人预测与权威播放。
+联机战斗默认开启[本人移动预测](MobaNetworkTiming.md#本人寻路与移动预测)和[本人表现平滑修正](MobaNetworkTiming.md#本人表现平滑修正)。
+Unity 编辑器或开发构建中，按 **F8** 切换本人预测，按 **F9** 单独切换位置平滑。关闭预测时本人和其他英雄一样播放权威姿态。
 
 从公共框架到首版 5v5 对局的工作项和交付标准见[实时联机框架与 MOBA 开发计划](MobaDevelopmentPlan.md)。
 
@@ -298,9 +299,10 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 1. [ClientBattle](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattle.cs) 每轮联机更新先应用最多 64 份快照。每份成功的快照都将同步进度和英雄状态一起写入本局历史。空差异占一帧，无新快照时不重复采样。
 2. `ClientBattle.Timeline` 每个渲染帧更新一次。校时有效且已应用全量后计算本人预测目标。远端播放只读取已应用的连续历史，按[缓冲余量动态调速](MobaNetworkTiming.md#表现时间动态调整)。
 3. [ClientBattlePrediction](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattlePrediction.cs) 每轮最多从最新权威帧[恢复和重放](MobaNetworkTiming.md#本人校正与重放)一次，再按 30 Hz 向前推进最多 4 步。
-   每步先按序执行到期输入，再运行共享模拟并保留相邻状态。重模拟最多 32 步，不占用正向预算。逻辑校正立即生效，M4-08 再平滑显示偏差。
+   每步先按序执行到期输入，再运行共享模拟并保留相邻状态。重模拟最多 32 步，不占用正向预算。逻辑校正立即生效，表现层从重模拟前后相同的采样时刻计算偏差。
 4. [BattlePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattlePresentation.cs) 按相邻预测状态插值本人。代理通过 `TryGetFrame` 只读查询相邻权威帧，按 `RenderFrameID` 和 `RenderAlpha` [插值播放](MobaNetworkTiming.md#下行姿态缓冲与播放)。没有预测逻辑步也更新一次表现。
-5. [BattleSceneView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleSceneView.cs) 按席位更新英雄根节点、待机与跑步动画，随后更新跟随镜头和点击反馈。
+   本人插值位置叠加经过导航检查的显示偏移。旧偏移每轮只衰减一次，正常移动和朝向仍用原插值，偏移不参与动画移动判定。
+5. [BattleSceneView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleSceneView.cs) 按席位更新英雄根节点、待机与跑步动画，随后按最终显示位置更新跟随镜头和点击反馈。
    每个渲染帧只采集一次操作，按[移动与停止](Protocol/MobaBattleInput.md#移动与停止)提交。结束时释放视图、镜头、地图与资源句柄。
 
 联机时 `CurrentFrameID`、`PendingFrames` 和 `InterpolationAlpha` 分别表示已模拟帧、待追帧数和本人预测插值进度。预测未运行时模拟帧号不推进。独立本地空局保留 `FixedTickClock`，通过 `Presentation.Bind(target, readPose)` 注册的对象按相邻本地步插值，释放前调用 `Unbind(target)`。

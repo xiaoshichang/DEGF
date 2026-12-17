@@ -8,7 +8,7 @@ namespace Moba.Client
     /// <summary>将两个相邻的权威或预测状态转换为当前播放时刻的 Unity 姿态。</summary>
     internal static class BattleHeroPose
     {
-        private static Vector3 ToWorld(FixedVector2 p) => new Vector3(p.X.ToFloat(), 0, p.Y.ToFloat());
+        internal static Vector3 ToWorld(FixedVector2 p) => new Vector3(p.X.ToFloat(), 0, p.Y.ToFloat());
 
         internal static Pose ToPose(FixedVector2 position, FixedVector2 direction) =>
             new Pose(ToWorld(position), Quaternion.LookRotation(ToWorld(direction)));

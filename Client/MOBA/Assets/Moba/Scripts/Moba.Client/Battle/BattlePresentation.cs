@@ -24,6 +24,7 @@ namespace Moba.Client
         private Dictionary<Transform, Binding> _bindings;
         private BattleSceneView _scene;
         private BattleNavigationSystem _navigation;
+        internal BattleRenderCorrection Correction { get; } = new BattleRenderCorrection();
 
         internal BattlePresentation()
         {
@@ -71,6 +72,23 @@ namespace Moba.Client
             }
         }
 
+        /// <summary>用同一插值进度采样校正前后的路径。正常移动和已有的显示偏移均不参与差值计算。</summary>
+        internal void OnPredictionCorrected(in BattleHeroState oldPrevious, in BattleHeroState oldCurrent, ClientBattlePrediction prediction, float alpha)
+        {
+            if (!Correction.Enabled || _scene == null)
+            {
+                return;
+            }
+            var before = SamplePosition(oldPrevious, oldCurrent, alpha);
+            var after = SamplePosition(prediction.PreviousState, prediction.CurrentState, alpha);
+            Correction.AddCorrection(before, after, prediction.CurrentState.CollisionRadius, _navigation);
+        }
+
+        private Vector3 SamplePosition(in BattleHeroState from, in BattleHeroState to, float alpha)
+        {
+            return alpha >= 1 ? BattleHeroPose.ToWorld(to.Position) : BattleHeroPose.Sample(from, to, alpha, _navigation, out _).position;
+        }
+
         /// <summary>每个渲染帧仅写入表现对象，插值结果不回写逻辑状态。</summary>
         internal void Render(ClientBattleTimeline timeline, ClientBattleFrameStateSync sync, ClientBattlePrediction prediction, float localAlpha)
         {
@@ -104,6 +122,10 @@ namespace Moba.Client
                     var pose = local
                         ? BattleHeroPose.Sample(prediction.PreviousState, prediction.CurrentState, localAlpha, _navigation, out bool moving)
                         : BattleHeroPose.Sample(from.Heroes[i], to.Heroes[i], alpha, _navigation, out moving);
+                    if (local && Correction.Enabled)
+                    {
+                        pose.position = Correction.Apply(pose.position, prediction.CurrentState, _navigation);
+                    }
                     _scene.ApplyPose(i, pose, moving);
                 }
             }
@@ -113,6 +135,7 @@ namespace Moba.Client
         /// <summary>解除视图绑定，清理场景与采样回调。</summary>
         internal void UnInit()
         {
+            Correction.Reset();
             _scene?.UnInit();
             _scene = null;
             _navigation = null;

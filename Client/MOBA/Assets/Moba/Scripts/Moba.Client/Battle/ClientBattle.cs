@@ -68,7 +68,9 @@ namespace Moba.Client
             if (Timeline.IsInitialized)
             {
                 FrameStateSync.ApplyPending();
-                Timeline.Advance((double)elapsed / Stopwatch.Frequency, FrameStateSync);
+                double deltaTime = (double)elapsed / Stopwatch.Frequency;
+                Timeline.Advance(deltaTime, FrameStateSync);
+                Presentation.Correction.Advance((float)deltaTime);
                 Prediction.Advance(MaxFramesPerUpdate);
             }
             else

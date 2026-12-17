@@ -169,6 +169,12 @@ namespace Moba.Client
                 _owner.Prediction.Enabled = !_owner.Prediction.Enabled;
                 Debug.Log($"Local movement prediction requested: {_owner.Prediction.Enabled}");
             }
+            if (Input.GetKeyDown(KeyCode.F9))
+            {
+                var correction = _owner.Presentation.Correction;
+                correction.Toggle();
+                Debug.Log($"Local position smoothing: {correction.Enabled}");
+            }
 #endif
             if (Input.GetKeyDown(KeyCode.Space))
             {

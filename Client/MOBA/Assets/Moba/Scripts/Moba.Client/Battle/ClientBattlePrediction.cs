@@ -73,15 +73,20 @@ namespace Moba.Client
                 }
             }
 
-            // 落后时只显示最后算完的姿态。校时或 RTT 减小导致目标回退时，保持已显示进度直到目标追上。
-            if (_owner.CurrentFrameID < target)
+            InterpolationAlpha = GetInterpolationAlpha();
+        }
+
+        // 落后时最新可采样时刻是当前帧末。校时或 RTT 减小导致目标回退时，保持已显示进度直到目标追上。
+        private double GetInterpolationAlpha()
+        {
+            var timeline = _owner.Timeline;
+            if (_owner.CurrentFrameID < timeline.PredictionFrameID)
             {
-                InterpolationAlpha = 1;
+                return 1;
             }
-            else if (_owner.CurrentFrameID == target)
-            {
-                InterpolationAlpha = Math.Max(InterpolationAlpha, timeline.PredictionAlpha);
-            }
+            return _owner.CurrentFrameID == timeline.PredictionFrameID
+                ? Math.Max(InterpolationAlpha, timeline.PredictionAlpha)
+                : InterpolationAlpha;
         }
 
         /// <summary>首次或重新接管本人时直接从最新权威帧起步，不沿用上一次预测的模拟进度。</summary>
@@ -91,6 +96,7 @@ namespace Moba.Client
             _hero = (BattleHero)battle.GetSystem<BattleEntitySystem>().GetEntity(id);
             _commandHandler = battle.GetSystem<BattleMovementSystem>().ProcessCommand;
             _hero.SetPredicted(true);
+            _owner.Presentation.Correction.Reset();
             Restore(frame);
         }
 
@@ -106,11 +112,15 @@ namespace Moba.Client
         private void Reconcile(in AuthoritativeFrameInfo frame)
         {
             ulong previousFrameID = _owner.CurrentFrameID;
+            var oldPrevious = PreviousState;
+            var oldCurrent = CurrentState;
+            bool historyReset = _lastReconciledServerFrameID < _owner.FrameStateSync.OldestServerFrameID;
             Restore(frame);
 
             // 基准已领先或跨度过大时，放弃旧进度，从新基准按正常预算追赶。未确认输入仍在原队列。
             if (frame.ServerFrameID > previousFrameID || previousFrameID - frame.ServerFrameID > MaxResimulationFrames)
             {
+                _owner.Presentation.Correction.Reset();
                 InterpolationAlpha = 0;
                 return;
             }
@@ -120,6 +130,16 @@ namespace Moba.Client
             {
                 SimulateFrame(new FixedFrameContext(_owner.CurrentFrameID + 1, BattleInstance.FrameRate));
             }
+
+            if (historyReset)
+            {
+                _owner.Presentation.Correction.Reset();
+                return;
+            }
+
+            // 在正向推进之前比较。基准已到原预测帧时，重建后只有该帧末可以与旧结果对齐。
+            float alpha = frame.ServerFrameID == previousFrameID ? 1f : (float)GetInterpolationAlpha();
+            _owner.Presentation.OnPredictionCorrected(oldPrevious, oldCurrent, this, alpha);
         }
 
         // 单步只执行输入、共享模拟和状态采集。发包、外部回调和渲染均留在单步之外。
@@ -133,6 +153,7 @@ namespace Moba.Client
 
         private void Stop()
         {
+            _owner.Presentation.Correction.Reset();
             _hero.SetPredicted(false);
             _hero = null;
             _commandHandler = null;

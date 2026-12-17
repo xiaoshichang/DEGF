@@ -10,6 +10,7 @@ namespace Moba.Battle
 
         public BattleTransformComponent Transform { get; }
         public BattleCollisionComponent Collision { get; }
+        public BattleMovementComponent Movement { get; } = new();
 
         internal BattleHero(in HeroInitData hero) : base(hero.EntityId)
         {
@@ -23,6 +24,7 @@ namespace Moba.Battle
         {
             AddComponent(Transform);
             AddComponent(Collision);
+            AddComponent(Movement);
         }
     }
 }

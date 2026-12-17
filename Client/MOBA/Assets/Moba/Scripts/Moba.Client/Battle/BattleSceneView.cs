@@ -1,0 +1,245 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Assets.Scripts.DE.Client.Asset;
+using Assets.Scripts.DE.Client.Framework;
+using DE.Share.DataFramework;
+using FixedNumerics;
+using Moba.Battle;
+using Moba.Share.Data;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using Object = UnityEngine.Object;
+
+namespace Moba.Client
+{
+    /// <summary>客户端持有地图、英雄视图与镜头。逻辑 XY 平面对应 Unity XZ 平面。</summary>
+    internal sealed class BattleSceneView
+    {
+        private const string MapFolder = "Moba/Asb/Map/";
+        private static readonly int Speed = Animator.StringToHash("Speed");
+        private static readonly Plane Ground = new Plane(Vector3.up, Vector3.zero);
+        private readonly List<AssetLoadHandle> _handles = new();
+        private readonly Dictionary<BattleEntityId, (Transform Root, Animator Model, BattleHero Hero)> _views = new();
+        private GameObject _root;
+        private ClientBattle _owner;
+        private CameraRig _camera;
+        private Transform _local;
+        private Transform _focus;
+        private Transform _marker;
+        private float _markerLife;
+        private bool _follow = true;
+        private bool _dragging;
+        private Vector3 _dragStart;
+
+        internal static BattleNavigationMap LoadMap()
+        {
+            var handle = AssetModule.Instance.LoadAssetAsync<TextAsset>(MapFolder + "Lane.bytes");
+            try
+            {
+                var data = handle.WaitForCompletion<TextAsset>();
+                if (data == null)
+                {
+                    throw new InvalidDataException($"Cannot load navigation map. {handle.Error}");
+                }
+                using var stream = new MemoryStream(data.bytes, false);
+                return BattleNavigationMap.Read(stream);
+            }
+            finally
+            {
+                handle.Release();
+            }
+        }
+
+        private T Load<T>(string path) where T : Object
+        {
+            var handle = AssetModule.Instance.LoadAssetAsync<T>(path);
+            _handles.Add(handle);
+            var asset = handle.WaitForCompletion<T>();
+            if (asset == null)
+            {
+                throw new InvalidOperationException($"Cannot load {path}. {handle.Error}");
+            }
+            return asset;
+        }
+
+        /// <summary>英雄视图仅绑定逻辑根节点，模型动画不能覆盖逻辑姿态。</summary>
+        internal void Init(ClientBattle owner, BattleEntityId localId)
+        {
+            _owner = owner;
+            _root = Object.Instantiate(Load<GameObject>(MapFolder + "Lane.prefab"));
+            var blue = Load<Material>(MapFolder + "Dawn.mat");
+            var red = Load<Material>(MapFolder + "Dusk.mat");
+            var gold = Load<Material>(MapFolder + "Brass.mat");
+            var table = DataRuntime.GetTable<HeroDataTable>();
+            var models = new Dictionary<int, GameObject>();
+            foreach (BattleHero hero in owner.Battle.GetSystem<BattleEntitySystem>().Entities)
+            {
+                int id = hero.Seat.HeroId;
+                if (!models.TryGetValue(id, out var prefab))
+                {
+                    prefab = Load<GameObject>(table.GetRow(DataTableKey.FromInt32(id)).PrefabPath);
+                    models.Add(id, prefab);
+                }
+                var root = new GameObject($"Hero {hero.Id.Value}").transform;
+                root.SetParent(_root.transform, false);
+                var model = Object.Instantiate(prefab, root, false);
+                model.transform.localScale *= 1.12f;
+                var animator = model.GetComponent<Animator>();
+                animator.applyRootMotion = false;
+                _views.Add(hero.Id, (root, animator, hero));
+                var pose = ReadPose(hero);
+                root.SetLocalPositionAndRotation(pose.position, pose.rotation);
+                owner.Presentation.Bind(root, () => ReadPose(hero));
+                Ring(root, hero.Seat.TeamId == 1 ? blue : red, .59f, .055f);
+                if (hero.Id == localId)
+                {
+                    _local = root;
+                    Ring(root, gold, .73f, .08f);
+                }
+            }
+            _marker = Ring(_root.transform, gold, .65f, .09f);
+            _marker.gameObject.SetActive(false);
+            _focus = new GameObject("Camera focus").transform;
+            _focus.SetParent(_root.transform, false);
+            _focus.position = _local.position;
+            var settings = CameraSettings.Default;
+            settings.Yaw = 24;
+            settings.Pitch = 52;
+            settings.Distance = 21;
+            settings.MinDistance = 14;
+            settings.MaxDistance = 28;
+            settings.FieldOfView = 38;
+            settings.TargetOffset = Vector3.zero;
+            settings.PositionDamping = Vector3.zero;
+            settings.RotationDamping = Vector2.zero;
+            _camera = CameraModule.Instance.CreateCamera("Battle", settings);
+            _camera.SetTargets(_focus, _focus);
+            CameraModule.Instance.ActivateCamera(_camera, BlendParam.Cut);
+        }
+
+        private static Pose ReadPose(BattleHero hero)
+        {
+            var p = hero.Transform.Position;
+            var d = hero.Transform.Direction;
+            return new Pose(new Vector3(p.X.ToFloat(), 0, p.Y.ToFloat()), Quaternion.LookRotation(new Vector3(d.X.ToFloat(), 0, d.Y.ToFloat())));
+        }
+
+        private static Transform Ring(Transform parent, Material material, float radius, float width)
+        {
+            var ring = new GameObject("Indicator").AddComponent<LineRenderer>();
+            ring.transform.SetParent(parent, false);
+            ring.sharedMaterial = material;
+            ring.useWorldSpace = false;
+            ring.loop = true;
+            ring.generateLightingData = true;
+            ring.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ring.widthMultiplier = width;
+            ring.positionCount = 40;
+            for (int i = 0; i < ring.positionCount; ++i)
+            {
+                float angle = 2 * Mathf.PI * i / ring.positionCount;
+                ring.SetPosition(i, new Vector3(radius * Mathf.Cos(angle), .045f, radius * Mathf.Sin(angle)));
+            }
+            return ring.transform;
+        }
+
+        /// <summary>每个渲染帧只采集一次点击，发送目标坐标，不在本地预走。</summary>
+        internal void Render()
+        {
+            foreach (var view in _views.Values)
+            {
+                view.Model.SetFloat(Speed, view.Hero.Movement.IsMoving ? 1 : 0);
+            }
+            if (_follow)
+            {
+                _focus.position = _local.position;
+            }
+            if (_markerLife > 0)
+            {
+                _markerLife -= Time.unscaledDeltaTime;
+                _marker.localScale = Vector3.one * (.35f + _markerLife * 2);
+                _marker.gameObject.SetActive(_markerLife > 0);
+            }
+            var cameras = CameraModule.Instance;
+            if (!InputModule.Instance.CanReadInput || !cameras.IsReady(_camera))
+            {
+                _dragging = false;
+                return;
+            }
+            if (Input.GetKeyDown(KeyCode.Space))
+            {
+                _dragging = false;
+                _follow = true;
+                _focus.position = _local.position;
+            }
+            if (Input.GetKeyDown(KeyCode.S))
+            {
+                _owner.Input.SendCommand(BattleMovementCodec.Stop, ReadOnlySpan<byte>.Empty, out _);
+            }
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+            {
+                return;
+            }
+            if (Input.mouseScrollDelta.y != 0)
+            {
+                _camera.Zoom(-Input.mouseScrollDelta.y * 1.5f);
+            }
+            var ray = cameras.OutputCamera.ScreenPointToRay(Input.mousePosition);
+            if (!Ground.Raycast(ray, out float distance))
+            {
+                return;
+            }
+            var point = ray.GetPoint(distance);
+            if (Input.GetMouseButtonDown(2))
+            {
+                _dragging = true;
+                _dragStart = point;
+                _follow = false;
+            }
+            _dragging &= Input.GetMouseButton(2);
+            if (_dragging)
+            {
+                var p = _focus.position + _dragStart - point;
+                _focus.position = new Vector3(Mathf.Clamp(p.x, -80, 80), 0, Mathf.Clamp(p.z, -18, 18));
+            }
+            if (Input.GetMouseButtonDown(1))
+            {
+                const int limit = BattleNavigationMap.HalfExtent;
+                var target = new FixedVector2((FixedPoint)Mathf.Clamp(point.x, -limit, limit), (FixedPoint)Mathf.Clamp(point.z, -limit, limit));
+                if (_owner.Input.SendCommand(BattleMovementCodec.Move, BattleMovementCodec.WriteTarget(target), out _))
+                {
+                    _marker.position = point;
+                    _markerLife = .35f;
+                    _marker.gameObject.SetActive(true);
+                }
+            }
+        }
+
+        /// <summary>先移除采样和镜头依赖，再销毁场景并归还资源句柄。兼容加载中断。</summary>
+        internal void UnInit()
+        {
+            foreach (var view in _views.Values)
+            {
+                _owner.Presentation.Unbind(view.Root);
+            }
+            _views.Clear();
+            if (_camera != null)
+            {
+                CameraModule.Instance.DestroyCamera(_camera);
+                _camera = null;
+            }
+            if (_root != null)
+            {
+                _root.SetActive(false);
+                Object.Destroy(_root);
+            }
+            foreach (var handle in _handles)
+            {
+                handle.Release();
+            }
+            _handles.Clear();
+            _owner = null;
+        }
+    }
+}

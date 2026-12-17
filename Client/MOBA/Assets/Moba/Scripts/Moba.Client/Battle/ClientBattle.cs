@@ -36,9 +36,10 @@ namespace Moba.Client
             BattleId = initData.BattleId;
             try
             {
-                Battle.Init(initData);
+                Battle.Init(initData, BattleSceneView.LoadMap(), simulateMovement: false);
+                FrameStateSync.ApplyState = new BattleMovementCodec(Battle).Apply;
                 Players.Init(localAvatarId, initData.Heroes);
-                Presentation.Init();
+                Presentation.Init(this);
                 _onFixedTick = onFixedTick;
                 _lastTimestamp = Stopwatch.GetTimestamp();
             }
@@ -75,7 +76,7 @@ namespace Moba.Client
             Presentation.Interpolate((float)InterpolationAlpha);
         }
 
-        /// <summary>解除本局回调、视图和主控关系后释放碰撞世界，场景对象仍由创建方销毁。</summary>
+        /// <summary>解除本局回调、视图和主控关系后释放共享系统。</summary>
         internal void UnInit()
         {
             _onFixedTick = null;

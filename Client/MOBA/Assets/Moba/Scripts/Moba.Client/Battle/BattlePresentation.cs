@@ -21,15 +21,21 @@ namespace Moba.Client
         }
 
         private Dictionary<Transform, Binding> _bindings;
+        private BattleSceneView _scene;
 
         internal BattlePresentation()
         {
         }
 
         /// <summary>为本局建立独立的视图绑定集合。</summary>
-        internal void Init()
+        internal void Init(ClientBattle owner)
         {
             _bindings = new Dictionary<Transform, Binding>();
+            if (owner.Players.TryGetLocalEntityId(out var localId))
+            {
+                _scene = new BattleSceneView();
+                _scene.Init(owner, localId);
+            }
         }
 
         /// <summary>以当前逻辑姿态初始化两个端点。采样函数只返回局内状态对应的局部姿态，不修改对局或绑定。</summary>
@@ -73,11 +79,14 @@ namespace Moba.Client
                     Vector3.Lerp(previous.position, current.position, alpha),
                     Quaternion.Slerp(previous.rotation, current.rotation, alpha));
             }
+            _scene?.Render();
         }
 
-        /// <summary>解除所有视图和采样回调引用，场景对象由创建方管理。</summary>
+        /// <summary>解除视图绑定，清理场景与采样回调。</summary>
         internal void UnInit()
         {
+            _scene?.UnInit();
+            _scene = null;
             _bindings = null;
         }
     }

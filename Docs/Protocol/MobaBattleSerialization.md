@@ -15,7 +15,7 @@
 | [BattleQuantization](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Serialization/BattleQuantization.cs) | 在逻辑定点数与协议整数之间转换 |
 
 外层 RPC 已经编码 `BattleId` 和数组长度，载荷中无需重复。基础编码没有隐含的包头、版本、字段名、类型标签、对齐填充或校验和。
-双方必须按相同顺序调用配对的读写方法。下文示例只用于解释编码，不定义移动指令、快照或增量状态的正式字段。
+双方必须按相同顺序调用配对的读写方法。指令与快照字段分别见[移动与停止](MobaBattleInput.md#移动与停止)和[移动状态](MobaBattleFrameSnapshot.md#移动状态)。
 
 ## 缓冲区和所有权
 
@@ -140,51 +140,32 @@ VarUInt32 和 VarUInt64 最多分别占 5 和 10 字节。小编号、数量或�
 
 ## 完整载荷示例
 
-以[输入指令](MobaBattleInput.md)为例，假设类型 1 表示一个二维目标点。序号和类型由 `BattleInputCodec` 编解码，业务层只处理坐标。
-下面的两个方法分别用于客户端和服务端，需引用 `System` 和 `Moba.Battle.Serialization`。类型 1 和坐标精度仅为示例。序号最多占 5 字节，示例总长为 6～10 字节。
+[移动指令](MobaBattleInput.md#移动与停止)由 `BattleInputCodec` 处理公共头，`BattleMovementCodec` 处理坐标。
+序号占 1～5 字节，类型占 1 字节，坐标占 8 字节，整条指令长 10～14 字节。以下示例引用 `Moba.Battle`。
 
 ```csharp
-// 客户端。由 ClientBattleInput 分配序号并写入公共头。
+// 客户端提交目的地。ClientBattleInput 分配序号并写入公共头。
 static bool SendTarget(Moba.Client.ClientBattle battle, FixedNumerics.FixedVector2 target, out uint sequence)
 {
-    Span<byte> buffer = stackalloc byte[4];
-    var writer = new BattleWriter(buffer);
-    writer.WriteVector2Int16(target, 100);
-    return battle.Input.SendCommand(1, writer.WrittenSpan, out sequence);
+    return battle.Input.SendCommand(BattleMovementCodec.Move, BattleMovementCodec.WriteTarget(target), out sequence);
 }
 
-// 服务端。由 CommandHandler 在逻辑帧内调用，先验证完整参数再修改玩法状态。
-static bool TryReadTarget(Moba.Battle.BattleInput input, out FixedNumerics.FixedVector2 target)
+// 服务端检查类型和参数。进入寻路前必须成功解码。
+static bool TryReadTarget(BattleInput input, out FixedNumerics.FixedVector2 target)
 {
     target = default;
-    if (input.CommandType != 1)
-    {
-        return false;
-    }
-
-    try
-    {
-        var reader = new BattleReader(input.Payload.Span);
-        var parsed = reader.ReadVector2Int16(100);
-        reader.RequireEnd();
-        target = parsed;
-        return true;
-    }
-    catch (System.IO.InvalidDataException)
-    {
-        return false;
-    }
+    return input.CommandType == BattleMovementCodec.Move && BattleMovementCodec.TryReadTarget(input.Payload.Span, out target);
 }
 ```
 
-当序号为 300，目标点为 (123.45, −67.89) 时，示例的有效载荷为 `AC 02 01 30 39 E5 7B`，共 7 字节。
+当序号为 300，目标点为 (2, −1) 时，完整指令为 `AC 02 01 00 00 4E 20 FF FF D8 F0`，共 11 字节。
 
 | 字节偏移 | 字节 | 解释 |
 | --- | --- | --- |
 | 0～1 | `AC 02` | VarUInt32 序号 300 |
 | 2 | `01` | 类型 1 |
-| 3～4 | `30 39` | Int16 值 12345，除以 100 得到 123.45 |
-| 5～6 | `E5 7B` | Int16 值 −6789，除以 100 得到 −67.89 |
+| 3～6 | `00 00 4E 20` | Int32 值 20000，除以 10,000 得到 2 |
+| 7～10 | `FF FF D8 F0` | Int32 值 −10000，除以 10,000 得到 −1 |
 
 执行者由 `ServerBattle.Input.CommandHandler` 的第二个参数提供。解析失败时直接拒绝该条指令，不能使用输出。
 状态下行通过 `ServerBattle.FrameStateSync.CaptureState` 与 `ClientBattle.FrameStateSync.ApplyState` 接入，见[逐帧快照格式](MobaBattleFrameSnapshot.md)。
@@ -210,7 +191,7 @@ static bool TryReadTarget(Moba.Battle.BattleInput input, out FixedNumerics.Fixed
 | `81 00` | `ReadVarUInt32()` | 1 必须写成 `01` |
 | `FF FF FF FF 10` | `ReadVarUInt32()` | 第 5 字节超出 4 个有效位 |
 | `02 00 64 FF 9C` | `ReadCount(8, 4)` | 声明两个点，剩余字节仅够一个 |
-| `AC 02 01 30 39 E5 7B 00` | 上述 `TryReadTarget` | `RequireEnd()` 发现多余字节 |
+| `AC 02 01 00 00 4E 20 FF FF D8 F0 00` | 上述 `TryReadTarget` | 参数不是恰好 8 字节，返回 `false` |
 
 ## 开局数据
 
@@ -238,20 +219,20 @@ static bool TryReadTarget(Moba.Battle.BattleInput input, out FixedNumerics.Fixed
 
 ```text
 00 00 00 00 00 00 00 2A
-33 22 11 00 55 44 77 66 88 99 AA BB CC DD EE FF 00 00 03 E9 00 00 00 01 FF FE 79 60 FF FF 63 C0 00 00 27 10 00 00 00 00 00 00 13 88
-00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EA 00 00 00 02 FF FE 79 60 FF FF B1 E0 00 00 27 10 00 00 00 00 00 00 13 88
-00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EB 00 00 00 03 FF FE 79 60 00 00 00 00 00 00 27 10 00 00 00 00 00 00 13 88
-00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EC 00 00 00 04 FF FE 79 60 00 00 4E 20 00 00 27 10 00 00 00 00 00 00 13 88
-00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 E9 00 00 00 05 FF FE 79 60 00 00 9C 40 00 00 27 10 00 00 00 00 00 00 13 88
-00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EA 00 00 00 06 00 01 86 A0 FF FF 63 C0 FF FF D8 F0 00 00 00 00 00 00 13 88
-00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EB 00 00 00 07 00 01 86 A0 FF FF B1 E0 FF FF D8 F0 00 00 00 00 00 00 13 88
-00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EC 00 00 00 08 00 01 86 A0 00 00 00 00 FF FF D8 F0 00 00 00 00 00 00 13 88
-00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 E9 00 00 00 09 00 01 86 A0 00 00 4E 20 FF FF D8 F0 00 00 00 00 00 00 13 88
-00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EA 00 00 00 0A 00 01 86 A0 00 00 9C 40 FF FF D8 F0 00 00 00 00 00 00 13 88
+33 22 11 00 55 44 77 66 88 99 AA BB CC DD EE FF 00 00 03 E9 00 00 00 01 FF F6 14 F0 FF FF 63 C0 00 00 27 10 00 00 00 00 00 00 13 88
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EA 00 00 00 02 FF F6 14 F0 FF FF B1 E0 00 00 27 10 00 00 00 00 00 00 13 88
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EB 00 00 00 03 FF F6 14 F0 00 00 00 00 00 00 27 10 00 00 00 00 00 00 13 88
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EC 00 00 00 04 FF F6 14 F0 00 00 4E 20 00 00 27 10 00 00 00 00 00 00 13 88
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 E9 00 00 00 05 FF F6 14 F0 00 00 9C 40 00 00 27 10 00 00 00 00 00 00 13 88
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EA 00 00 00 06 00 09 EB 10 FF FF 63 C0 FF FF D8 F0 00 00 00 00 00 00 13 88
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EB 00 00 00 07 00 09 EB 10 FF FF B1 E0 FF FF D8 F0 00 00 00 00 00 00 13 88
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EC 00 00 00 08 00 09 EB 10 00 00 00 00 FF FF D8 F0 00 00 00 00 00 00 13 88
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 E9 00 00 00 09 00 09 EB 10 00 00 4E 20 FF FF D8 F0 00 00 00 00 00 00 13 88
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EA 00 00 00 0A 00 09 EB 10 00 00 9C 40 FF FF D8 F0 00 00 00 00 00 00 13 88
 ```
 
 ## 后续消息的维护约定
 
 - 在具体消息文档中记录字段顺序、整数宽度、量化刻度、数组上限、掩码位及允许的总长度。至少给出一个完整字节示例。
 - 固定宽度和紧凑整数不能互换。改变顺序、刻度、掩码含义，或直接在尾部增加字段，都会影响现有读端。需要兼容时由消息层显式区分版本。
-- 保持编解码器无对局状态。输入序号确认、增量合并和历史缓存见[开发计划](../MobaDevelopmentPlan.md#m2-实时联机与状态同步框架)。
+- 基础编解码器不保存对局状态。移动快照的采集和应用绑定到本局，姿态与路径由英雄组件持有。输入序号确认、增量合并和历史缓存见[开发计划](../MobaDevelopmentPlan.md#m2-实时联机与状态同步框架)。

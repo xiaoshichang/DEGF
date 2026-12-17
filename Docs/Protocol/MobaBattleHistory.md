@@ -8,6 +8,8 @@
 | 已应用的 `AuthoritativeFrameInfo` | `ClientBattleFrameStateSync` | 64 帧 | 覆盖最早一帧 |
 | 已成功提交、待确认的 `BattleInput` | `ClientBattleInput` | 128 条 | 拒绝新提交，保留原有指令 |
 
+当前[移动状态](MobaBattleFrameSnapshot.md#移动状态)由英雄组件持有。帧历史只保存帧号、时间和累计确认，不复制英雄姿态与路径。
+
 ## 连续帧历史
 
 共享库的 [FrameHistory<T>](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/FixedTick/FrameHistory.cs)

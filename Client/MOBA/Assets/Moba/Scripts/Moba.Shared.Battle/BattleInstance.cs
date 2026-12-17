@@ -32,7 +32,7 @@ namespace Moba.Battle
         }
 
         /// <summary>先注册并初始化全部系统，再创建开局实体。两个阶段都完成后才允许推进第 1 帧。</summary>
-        public void Init(BattleInitData initData)
+        public void Init(BattleInitData initData, BattleNavigationMap map, bool simulateMovement)
         {
             if (_systems.Count != 0)
             {
@@ -46,6 +46,8 @@ namespace Moba.Battle
                 RegisterSystem(new BattleRandomSystem());
                 RegisterSystem(new BattleCollisionSystem());
                 RegisterSystem(new BattleEntitySystem());
+                RegisterSystem(new BattleNavigationSystem(map));
+                RegisterSystem(new BattleMovementSystem(simulateMovement));
 
                 foreach (var system in _systems)
                 {

@@ -144,7 +144,7 @@ public partial class ServerMOBASpace : ServerSpace
 
             int facing = seat.TeamId == 1 ? 1 : -1;
             int offset = (i % BattleSeat.TeamSize - BattleSeat.TeamSize / 2) * 2;
-            var position = new FixedVector2(-10 * facing, offset);
+            var position = new FixedVector2(-65 * facing, offset);
             heroes[i] = new HeroInitData(seat, entityIds.Allocate(), position, new FixedVector2(facing, 0), radius);
         }
         return new BattleInitData(Guid.NewGuid(), (ulong)Random.Shared.NextInt64(), heroes);

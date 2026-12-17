@@ -7,8 +7,16 @@ namespace Moba;
 /// <summary>单局服务端驱动，在房间所在的 Game 线程上运行权威模拟。</summary>
 public sealed class ServerBattle
 {
+    private static readonly BattleNavigationMap Lane = LoadLane();
     private FixedTickScheduler? _scheduler;
     private Action<FixedFrameContext>? _onFixedTick;
+
+    private static BattleNavigationMap LoadLane()
+    {
+        using var stream = typeof(ServerBattle).Assembly.GetManifestResourceStream("Moba.Lane.bytes")
+            ?? throw new InvalidDataException("Missing baked lane map.");
+        return BattleNavigationMap.Read(stream);
+    }
 
     internal ServerBattle()
     {
@@ -33,7 +41,9 @@ public sealed class ServerBattle
         BattleId = initData.BattleId;
         try
         {
-            Battle.Init(initData);
+            Battle.Init(initData, Lane, simulateMovement: true);
+            Input.CommandHandler = Battle.GetSystem<BattleMovementSystem>().ProcessCommand;
+            FrameStateSync.CaptureState = new BattleMovementCodec(Battle).Capture;
             Players.Init(room, initData.Heroes);
             _onFixedTick = onFixedTick;
             FrameStateSync.Init(room);

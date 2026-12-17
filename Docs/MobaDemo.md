@@ -9,6 +9,7 @@ MOBA 已接入登录、大厅和 5v5 自定义房间。房主开局时，服务�
 
 右键点击地面移动，按 S 停止。滚轮缩放，中键拖动镜头，空格恢复跟随。点击标记表示已提交的目标，最终落点由服务器裁定。
 点击墙内会修正目标，点击墙后可达位置会绕行。战斗面板显示本人英雄、阵营和席位，点击 `Leave Room`会结束当前对局。
+在 Unity 编辑器或开发构建中按 **F8** 可切换[本人移动预测](MobaNetworkTiming.md#本人寻路与移动预测)。当前只支持正向预测，发生偏差时可再次按 F8 切回权威播放。
 
 从公共框架到首版 5v5 对局的工作项和交付标准见[实时联机框架与 MOBA 开发计划](MobaDevelopmentPlan.md)。
 
@@ -150,9 +151,10 @@ MobaGameInstance                               ServerMOBASpace
    ├─ Input · ClientBattleInput                    ├─ Input · ServerBattleInput
    │                                               │  └─ 每位绑定玩家一个 PlayerInputQueue
    ├─ FrameStateSync · ClientBattleFrameStateSync  ├─ FrameStateSync · ServerBattleFrameStateSync
-   │                                               ├─ BattleEntityIdAllocator
-   ├─ FixedTickClock                               ├─ FixedTickScheduler
-   ├─ Battle · BattleInstance                      │  └─ FixedTickClock
+   ├─ Timeline · ClientBattleTimeline              ├─ BattleEntityIdAllocator
+   ├─ Prediction · ClientBattlePrediction          ├─ FixedTickScheduler
+   ├─ FixedTickClock (本地空局)                    │  └─ FixedTickClock
+   ├─ Battle · BattleInstance                      │
    └─ Presentation · BattlePresentation            └─ Battle · BattleInstance
 ```
 
@@ -166,7 +168,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 驱动层提供 `FixedFrameContext`，每次调用 `Battle.FixedTick(context)` 推进一个逻辑步。
 `BattleInstance.CurrentFrameID` 初始为 0，只接受 30 Hz 且帧号为上一帧加一的上下文。跳帧、重复帧或帧率不符会抛出异常。
-两端独立累计时间，不能直接把客户端本地帧号当作服务器权威帧号。
+联机客户端从权威帧建立预测基准，随后按预测目标前进。预测完成帧与服务器实际完成帧分开记录。
 
 ### 局内系统与实体
 
@@ -184,7 +186,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 6 | `BattleMovementSystem` | 处理移动与停止，按逻辑帧推进英雄 |
 
 系统通过 `Battle.GetSystem<T>()` 获取。仅实现 `IBattleFixedTick` 的系统按注册顺序参与每个逻辑步，全部执行完成后才提交帧号。
-当前只有移动系统逐帧执行。[模拟模式](MobaNetworkTiming.md#权威状态与模拟状态分离)由实体持有，服务端全部为 `Authority`，客户端目前全部为 `Proxy`。
+当前只有移动系统逐帧执行。[模拟模式](MobaNetworkTiming.md#权威状态与模拟状态分离)由实体持有，服务端全部为 `Authority`，客户端默认全部为 `Proxy`，预测时仅本人为 `Prediction`。
 各系统只推进参与模拟的实体。相同种子还需要相同的取值顺序和参数才能复现结果，表现层不得消耗局内随机流。
 
 `BattleEntitySystem.Entities` 按创建顺序遍历，`GetEntity` 和 `TryGetEntity` 按 ID 查询。真人和 AI 均为
@@ -232,16 +234,16 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 方向 | 发送或采集入口 | 处理入口 | 载荷大小 |
 | --- | --- | --- | --- |
 | 输入上行 | `ClientBattle.Input.SendCommand(type, payload, out seq)` | `ServerBattle.Input.CommandHandler` | 含指令头共 3～1,024 字节 |
-| 状态下行 | `ServerBattle.FrameStateSync.CaptureState` | `ClientBattleFrameStateSync.BeforeFixedTick` → `BattleFrameStateCodec.TryDecode` | 含快照头共 11～16,384 字节 |
+| 状态下行 | `ServerBattle.FrameStateSync.CaptureState` | `ClientBattleFrameStateSync.ApplyPending` → `BattleFrameStateCodec.TryDecode` | 含快照头共 11～16,384 字节 |
 
 - **输入**　客户端要求本人已完成入房、当前对局已绑定主控单位。上行只传 `BattleId` 和[编码后的指令](Protocol/MobaBattleInput.md)。
   Gate 确定发送者，Game 核对路由和会话。`ServerMOBAAvatar.SubmitBattleInput` 根据当前房间、对局和主控关系确定执行者，使用服务端记录的会话 ID。
 - **状态**　服务端按房间成员单独发送。`ClientMOBAPlayerAvatar.ReceiveBattleState` 仅向当前已入房的本人交付本局状态。
   收发状态无需绑定主控单位，未绑定时本帧输入确认号为零。
-- **交付**　输入与快照都在收包时校验公共头并按局入队，逻辑步开始时再处理。旧局消息直接丢弃。`UnInit` 清除队列和回调。
+- **交付**　输入与快照都在收包时校验公共头并按局入队。服务端在逻辑步开始时消费输入，客户端在渲染帧开始时处理快照。旧局消息直接丢弃。`UnInit` 清除队列和回调。
 
 收包回调不推进 `BattleInstance` 或更新表现。双端共享[二进制编解码器](Protocol/MobaBattleSerialization.md)。
-M4-04 的[输入头](Protocol/MobaBattleInput.md#共享指令格式)新增 `TargetFrameID`。只在操作时发送，正常改点和停止暂传 0。M4-06 接入本人预测，M4-07 完成重放后再默认启用预测与额外 1 帧上行缓冲。
+[输入头](Protocol/MobaBattleInput.md#共享指令格式)包含 `TargetFrameID`。只在操作时发送，预测运行时建议下一预测目标帧，提前量含 1 帧上行缓冲，其他情况传 0。
 服务器按收包下限和未来 4 帧窗口裁定计划帧，按玩家队列顺序消费。详见[服务端调度与累计确认](Protocol/MobaBattleInput.md#服务端调度)。
 客户端收到完整开局通知后建立主控绑定，单独的入房快照和状态帧均不会触发开局。
 
@@ -249,7 +251,7 @@ M4-04 的[输入头](Protocol/MobaBattleInput.md#共享指令格式)新增 `Targ
 
 每个服务端逻辑步结束后，`ServerBattle.FrameStateSync` 以 30 Hz 向就绪成员下发[权威快照](Protocol/MobaBattleFrameSnapshot.md)。
 每位成员的当前会话首次收到 `Full`，后续 `Delta` 仅描述相对于前一权威帧的变化。补帧也逐帧发送。无变化时仍发送快照头。
-`ClientBattle.FrameStateSync` 在每个本地逻辑步前按序应用待处理快照，成功后才更新权威帧号、时间锚点与输入确认。同步不会重设本地时钟或直接修改视图。
+`ClientBattle.FrameStateSync` 在每轮客户端更新开始时按序应用待处理快照，成功后才更新权威帧号、时间锚点与输入确认。同步不会重设本地时钟或直接修改视图。
 
 客户端按 `ServerFrameID` 保存[最近 64 帧的权威状态](Protocol/MobaBattleHistory.md)，包括时间锚点、本人的累计确认和十名英雄的逻辑状态。
 `ClientBattle.Input` 按提交顺序缓存最多 128 条未确认指令。只有快照应用成功时才按累计确认移除指令，结束对局时清空两份缓存。
@@ -272,12 +274,12 @@ M4-04 的[输入头](Protocol/MobaBattleInput.md#共享指令格式)新增 `Targ
 
 1. `StartBattle` 创建驱动并调用 `Init`。双端先调用 `BattleInstance.Init(initData, map, initialMode)` 初始化系统并创建实体，再绑定真人。客户端初始化表现，服务端启动调度。
    只有初始化成功后才设置 `CurrentBattle`。失败调用 `UnInit` 清理已初始化的状态。
-2. 服务端先消费到期输入，客户端先应用权威快照。各自推进 `BattleInstance.FixedTick`，服务端随后下发状态。
+2. 服务端每步先消费到期输入，推进 `BattleInstance.FixedTick` 后下发状态。联机客户端先应用快照，仅在本人预测运行时推进共享模拟。
    两端最后执行可选的帧末回调。回调可以结束当前战斗，此时停止补帧和表现更新。开局由房间流程发起。
 3. `EndBattle` 先清空 `CurrentBattle`，再调用驱动的 `UnInit`。客户端解除视图绑定，服务端停止调度。两端清除主控关系，最后各自调用 `BattleInstance.UnInit()`。
    清理后保留最终帧号用于日志，原碰撞体 ID 失效。初始化前和清理后均不能推进逻辑帧。
 
-结束战斗后可以留在原房间。再次开局会创建新的时钟和模拟实例，从第 1 帧重新推进，客户端也会建立新的视图绑定集合。
+结束战斗后可以留在原房间。再次开局会创建新的时钟和模拟实例，服务端从第 1 帧重新推进，客户端建立新的视图绑定集合并等待本局权威基准。
 后续结算消息也须按 `BattleId` 隔离。相关工作见[开发计划](MobaDevelopmentPlan.md#m2-实时联机与状态同步框架)。
 
 ## 客户端网络时间
@@ -291,17 +293,19 @@ M4-04 的[输入头](Protocol/MobaBattleInput.md#共享指令格式)新增 `Targ
 收包后，`MobaGameInstance.Update()` 先调用基类更新局外系统，再驱动当前战斗。MOBA 不注册 `EntityUpdateSystem`。
 战斗更新异常会记录本地帧号并结束当前战斗。
 
-1. [ClientBattle](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattle.cs) 用 `Stopwatch` 累计时间，按 30 Hz 执行 0～4 次逻辑步，剩余积压留到下一帧。
-   每步开始前按序应用快照，每份快照应用成功后，`ClientBattleFrameStateSync` 将同步进度和英雄状态一起写入本局历史。空差异占一帧，无新快照时不重复采样。
+**开发开关**　联机战斗中，Unity 编辑器或开发构建按 **F8** 切换[本人寻路与移动预测](MobaNetworkTiming.md#本人寻路与移动预测)，下一轮更新生效。每局默认关闭，M4-07 再接入权威校正和输入重放。
+
+1. [ClientBattle](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattle.cs) 每轮联机更新先应用最多 64 份快照。每份成功的快照都将同步进度和英雄状态一起写入本局历史。空差异占一帧，无新快照时不重复采样。
 2. `ClientBattle.Timeline` 每个渲染帧更新一次。校时有效且已应用全量后计算本人预测目标。远端播放只读取已应用的连续历史，按[缓冲余量动态调速](MobaNetworkTiming.md#表现时间动态调整)。
-3. [BattlePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattlePresentation.cs) 通过 `TryGetFrame` 只读查询相邻权威帧，在渲染时将英雄的逻辑状态转换为 [Unity 姿态](MobaNetworkTiming.md#下行姿态缓冲与播放)。
-   首份全量先显示静态姿态，连续两帧可用后预留 1 帧，按 `RenderFrameID` 和 `RenderAlpha` 在相邻帧间插值。即使本地没有逻辑步也更新一次表现。
-4. [BattleSceneView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleSceneView.cs) 按席位更新英雄根节点、待机与跑步动画，随后更新跟随镜头和点击反馈。
+3. [ClientBattlePrediction](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattlePrediction.cs) 从最新权威帧接管本人，按 30 Hz 每轮最多推进 4 步，积压留到下一轮。每步先按序执行到期输入，再运行共享模拟并保留相邻状态。
+4. [BattlePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattlePresentation.cs) 按相邻预测状态插值本人。代理通过 `TryGetFrame` 只读查询相邻权威帧，按 `RenderFrameID` 和 `RenderAlpha` [插值播放](MobaNetworkTiming.md#下行姿态缓冲与播放)。没有预测逻辑步也更新一次表现。
+5. [BattleSceneView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleSceneView.cs) 按席位更新英雄根节点、待机与跑步动画，随后更新跟随镜头和点击反馈。
    每个渲染帧只采集一次操作，按[移动与停止](Protocol/MobaBattleInput.md#移动与停止)提交。结束时释放视图、镜头、地图与资源句柄。
 
-`CurrentFrameID` 和 `InterpolationAlpha` 仅反映本地逻辑步。通过 `Presentation.Bind(target, readPose)` 单独注册的本地对象仍按最近两个本地步插值，释放前调用 `Unbind(target)`。
-联机英雄共用远端播放位置。`RenderBufferedFrames` 是当前实际余量，`SmoothedBufferedFrames` 是调速使用的平滑余量，`RenderTimeScale` 是下一段表现时间相对于本地单调时间的推进倍率。
-余量耗尽后保持最新姿态，恢复时丢弃等待时间。跨缺口的全量重建历史并重置调速器。[M4 开发计划](MobaDevelopmentPlan.md#m4-移动预测与服务器校正)后续接入本人预测与输入重放。
+联机时 `CurrentFrameID`、`PendingFrames` 和 `InterpolationAlpha` 分别表示已模拟帧、待追帧数和本人预测插值进度。预测未运行时模拟帧号不推进。独立本地空局保留 `FixedTickClock`，通过 `Presentation.Bind(target, readPose)` 注册的对象按相邻本地步插值，释放前调用 `Unbind(target)`。
+
+所有代理共用远端播放位置。`RenderBufferedFrames` 是当前实际余量，`SmoothedBufferedFrames` 是调速使用的平滑余量，`RenderTimeScale` 是下一段表现时间相对于本地单调时间的推进倍率。
+余量耗尽后保持最新姿态，恢复时丢弃等待时间。跨缺口的全量重建历史并重置调速器。
 
 ## 服务端逻辑帧
 

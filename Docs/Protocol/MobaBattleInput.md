@@ -56,12 +56,16 @@
 客户端要求本人已完整入房、当前对局仍然有效且 `Players.TryGetLocalEntityId` 成功。
 
 - 只在操作产生时立即发送。没有新操作时继续原路径或保持停止，不填空帧、不重复目标、不等目标帧才发送。
-- M4-05 常规入口仍传零。内部重载可显式传入 `targetFrameID`，发送和缓存使用同一份建议帧。M4-06 接入[时间轴建议值](../MobaNetworkTiming.md#上行目标帧与稀疏输入)，M4-07 完成重放后配套启用。
+- [本人预测](../MobaNetworkTiming.md#本人寻路与移动预测)运行时使用[时间轴建议值](../MobaNetworkTiming.md#上行目标帧与稀疏输入)，其他情况传零。内部重载可显式传入 `targetFrameID`，发送和缓存使用同一份建议帧。
 - 每个新对局从序号 1 开始。`LastSentCommandSeq` 初始为零，只在本地 RPC 提交成功后推进。
-- `BattleInputCodec.TryEncode` 的缓存重载同时返回消息数组和引用其参数区的 `BattleInput`。提交成功后将指令加入 `PendingCommands`。
+- `BattleInputCodec.TryEncode` 的缓存重载同时返回消息数组和引用其参数区的 `BattleInput`。提交成功后将指令包装为 `ClientBattleInputRecord` 加入 `PendingCommands`。
 - 未确认指令达到 128 条时暂停提交，待确认腾出空间后可继续提交。已提交的指令不会被覆盖或重发。
 - 返回 `false` 时输出序号为零，不占用候选序号。序号到达 `uint.MaxValue` 后继续提交会抛出 `OverflowException`，不回绕。
 - 在当前客户端生命周期中，离房或更换本人会结束旧对局。旧 `ClientBattle` 引用无法在新对局发送指令。
+
+**本地预测执行。** `PredictInputs` 按提交顺序跳过已经预测的记录和按零目标帧发送的操作。遇到第一条尚未到期的预测输入就停止扫描。
+客户端与服务器共用 `BattleInput.MaxCommandsPerFrame`，每人每帧最多 8 条。处理指令时从同一份编码参数解码目标，记录实际的 `PredictedFrameID`，保留原始建议帧和序号。
+每步处理完到期指令后只推进一次共享模拟。预测不会再次发送或移除输入。只有权威累计确认才能从当前对局的缓存中移除已处理项。
 
 ## 服务端调度
 

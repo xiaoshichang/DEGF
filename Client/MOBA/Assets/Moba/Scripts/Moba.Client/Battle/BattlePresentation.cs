@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Moba.Client
 {
-    /// <summary>只读查询权威帧并插值英雄姿态。独立的本地绑定仍按本地逻辑步插值。</summary>
+    /// <summary>本人读取相邻预测状态，代理读取相邻权威帧。独立的本地绑定按本地逻辑步插值。</summary>
     public sealed class BattlePresentation
     {
         private sealed class Binding
@@ -41,7 +41,7 @@ namespace Moba.Client
             }
         }
 
-        /// <summary>绑定本地对象，联机英雄由权威状态历史驱动。</summary>
+        /// <summary>绑定本地对象。联机英雄由场景按席位单独更新。</summary>
         public void Bind(Transform target, Func<Pose> readPose)
         {
             if (_bindings == null)
@@ -72,7 +72,7 @@ namespace Moba.Client
         }
 
         /// <summary>每个渲染帧仅写入表现对象，插值结果不回写逻辑状态。</summary>
-        internal void Render(ClientBattleTimeline timeline, ClientBattleFrameStateSync sync, float localAlpha)
+        internal void Render(ClientBattleTimeline timeline, ClientBattleFrameStateSync sync, ClientBattlePrediction prediction, float localAlpha)
         {
             foreach (var pair in _bindings)
             {
@@ -100,7 +100,10 @@ namespace Moba.Client
                 }
                 for (int i = 0; i < from.Heroes.Length; i++)
                 {
-                    var pose = BattleHeroPose.Sample(from.Heroes[i], to.Heroes[i], alpha, _navigation, out bool moving);
+                    bool local = prediction.IsActive && i == prediction.LocalSlot;
+                    var pose = local
+                        ? BattleHeroPose.Sample(prediction.PreviousState, prediction.CurrentState, localAlpha, _navigation, out bool moving)
+                        : BattleHeroPose.Sample(from.Heroes[i], to.Heroes[i], alpha, _navigation, out moving);
                     _scene.ApplyPose(i, pose, moving);
                 }
             }

@@ -7,7 +7,6 @@ namespace Moba;
 internal sealed class PlayerInputQueue
 {
     private const int Capacity = 64;
-    private const int MaxCommandsPerFrame = 8;
     private const ulong MaxFutureFrames = 4;
     private readonly ServerMOBAAvatar _avatar;
     private readonly Queue<(ulong ScheduledFrameID, BattleInput Input)> _pending = new(Capacity);
@@ -64,7 +63,7 @@ internal sealed class PlayerInputQueue
         }
 
         // 建议帧可能倒退，仍只检查队首。后续指令到期也不能越过前面的操作。
-        for (int i = 0; i < MaxCommandsPerFrame && _pending.TryPeek(out var next) && next.ScheduledFrameID <= context.FrameID; ++i)
+        for (int i = 0; i < BattleInput.MaxCommandsPerFrame && _pending.TryPeek(out var next) && next.ScheduledFrameID <= context.FrameID; ++i)
         {
             _pending.Dequeue();
             handler?.Invoke(context, EntityId, next.Input);

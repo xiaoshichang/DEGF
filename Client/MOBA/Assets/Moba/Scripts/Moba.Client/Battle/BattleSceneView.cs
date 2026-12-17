@@ -144,7 +144,7 @@ namespace Moba.Client
             view.Model.SetFloat(Speed, moving ? 1 : 0);
         }
 
-        /// <summary>每个渲染帧只采集一次点击，发送目标坐标，不在本地预走。</summary>
+        /// <summary>每个渲染帧只采集一次点击。指令立即发送，在目标预测步执行本地寻路。</summary>
         internal void Render()
         {
             if (_follow)
@@ -163,6 +163,13 @@ namespace Moba.Client
                 _dragging = false;
                 return;
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (Input.GetKeyDown(KeyCode.F8))
+            {
+                _owner.Prediction.Enabled = !_owner.Prediction.Enabled;
+                Debug.Log($"Local movement prediction requested: {_owner.Prediction.Enabled}");
+            }
+#endif
             if (Input.GetKeyDown(KeyCode.Space))
             {
                 _dragging = false;

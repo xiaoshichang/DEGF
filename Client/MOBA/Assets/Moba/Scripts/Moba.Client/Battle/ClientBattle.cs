@@ -6,7 +6,7 @@ using Moba.Battle;
 
 namespace Moba.Client
 {
-    /// <summary>单局客户端驱动，按本地时间推进共享模拟，并在每个渲染帧更新表现。</summary>
+    /// <summary>联机由预测时间轴驱动，本地空局由固定时钟驱动。每轮只更新一次表现。</summary>
     public sealed class ClientBattle
     {
         private const int MaxFramesPerUpdate = 4;
@@ -18,6 +18,7 @@ namespace Moba.Client
         {
             Input = new ClientBattleInput(this);
             FrameStateSync = new ClientBattleFrameStateSync(this);
+            Prediction = new ClientBattlePrediction(this);
         }
 
         public Guid BattleId { get; private set; }
@@ -26,11 +27,12 @@ namespace Moba.Client
         public ClientBattleInput Input { get; }
         public ClientBattleTimeline Timeline { get; } = new ClientBattleTimeline();
         public ClientBattleFrameStateSync FrameStateSync { get; }
+        public ClientBattlePrediction Prediction { get; }
         public BattlePresentation Presentation { get; } = new BattlePresentation();
         public int FrameRate => _clock.FrameRate;
         public ulong CurrentFrameID => Battle.CurrentFrameID;
-        public long PendingFrames => _clock.PendingFrames;
-        public double InterpolationAlpha => _clock.InterpolationAlpha;
+        public long PendingFrames => Timeline.IsInitialized ? Prediction.PendingFrames : _clock.PendingFrames;
+        public double InterpolationAlpha => Timeline.IsInitialized ? Prediction.InterpolationAlpha : _clock.InterpolationAlpha;
 
         /// <summary>初始化共享模拟和表现绑定，准备完成后开始累计本局时间。</summary>
         internal void Init(BattleInitData initData, Guid localAvatarId, NetworkClock clock, Action<FixedFrameContext> onFixedTick)
@@ -56,32 +58,47 @@ namespace Moba.Client
             }
         }
 
-        /// <summary>先应用权威帧并按固定步长推进模拟。每个渲染帧只按时间轴播放一次。</summary>
+        /// <summary>联机先提交整批快照，再更新目标。没有预测步时仍推进输入确认和远端播放。</summary>
         internal void Update()
         {
             long now = Stopwatch.GetTimestamp();
             long elapsed = now - _lastTimestamp;
-            _clock.Advance(elapsed);
             _lastTimestamp = now;
 
-            for (int i = 0; i < MaxFramesPerUpdate && _clock.TryConsumeFrame(out var context); ++i)
+            if (Timeline.IsInitialized)
             {
-                FrameStateSync.BeforeFixedTick();
-                if (!Battle.IsInitialized)
-                {
-                    return;
-                }
-                Battle.FixedTick(context);
-                _onFixedTick?.Invoke(context);
-                // 结束战斗后不再补帧或采样姿态。
-                if (!Battle.IsInitialized)
-                {
-                    return;
-                }
-                Presentation.CaptureLocalBindings();
+                FrameStateSync.ApplyPending();
+                Timeline.Advance((double)elapsed / Stopwatch.Frequency, FrameStateSync);
+                Prediction.Advance(MaxFramesPerUpdate);
             }
-            Timeline.Advance((double)elapsed / Stopwatch.Frequency, FrameStateSync);
-            Presentation.Render(Timeline, FrameStateSync, (float)InterpolationAlpha);
+            else
+            {
+                _clock.Advance(elapsed);
+                for (int i = 0; i < MaxFramesPerUpdate && _clock.TryConsumeFrame(out var context); ++i)
+                {
+                    Battle.FixedTick(context);
+                    if (!AfterForwardStep(context))
+                    {
+                        return;
+                    }
+                }
+            }
+            if (Battle.IsInitialized)
+            {
+                Presentation.Render(Timeline, FrameStateSync, Prediction, (float)InterpolationAlpha);
+            }
+        }
+
+        // 正向推进才通知外部。回调若结束当前对局，不再补帧或采样姿态。
+        internal bool AfterForwardStep(FixedFrameContext context)
+        {
+            _onFixedTick?.Invoke(context);
+            if (!Battle.IsInitialized)
+            {
+                return false;
+            }
+            Presentation.CaptureLocalBindings();
+            return true;
         }
 
         /// <summary>解除本局回调、视图和主控关系后释放共享系统。</summary>
@@ -90,6 +107,7 @@ namespace Moba.Client
             _onFixedTick = null;
             _clock.Reset();
             Presentation.UnInit();
+            Prediction.UnInit();
             Timeline.UnInit();
             FrameStateSync.UnInit();
             Input.UnInit();

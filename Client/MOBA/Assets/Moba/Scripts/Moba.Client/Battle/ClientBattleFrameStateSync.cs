@@ -5,12 +5,12 @@ using Moba.Battle;
 
 namespace Moba.Client
 {
-    /// <summary>按序暂存本局快照。逻辑步开始时才交付权威状态，独立于本地模拟时钟和渲染姿态。</summary>
+    /// <summary>按序暂存本局快照。每轮更新先提交权威状态，再刷新时间轴和推进预测。</summary>
     public sealed class ClientBattleFrameStateSync
     {
-        // 可靠链路可能集中交付多秒的小差异。按消息字节限制积压，按份数限制单步开销。
+        // 可靠链路可能集中交付多秒的小差异。按消息字节限制积压，按份数限制单次更新开销。
         private const int MaxPendingBytes = 1024 * 1024;
-        private const int MaxSnapshotsPerStep = 64;
+        private const int MaxSnapshotsPerUpdate = 64;
         private const int HistoryCapacity = 64;
         private readonly Queue<(BattleFrameSnapshot Snapshot, int Bytes)> _pending = new Queue<(BattleFrameSnapshot, int)>();
         private int _pendingBytes;
@@ -76,9 +76,9 @@ namespace Moba.Client
         }
 
         /// <summary>按序分批消费快照，不跳过积压的差异帧。应用成功后才发布对应的时间锚点和累计输入确认。</summary>
-        internal void BeforeFixedTick()
+        internal void ApplyPending()
         {
-            for (int i = 0; i < MaxSnapshotsPerStep && _pending.Count > 0; ++i)
+            for (int i = 0; i < MaxSnapshotsPerUpdate && _pending.Count > 0; ++i)
             {
                 var (snapshot, bytes) = _pending.Dequeue();
                 _pendingBytes -= bytes;

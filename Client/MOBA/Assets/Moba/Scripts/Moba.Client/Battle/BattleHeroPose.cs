@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Moba.Client
 {
-    /// <summary>将两个只读权威状态转换为当前播放时刻的 Unity 姿态。</summary>
+    /// <summary>将两个相邻的权威或预测状态转换为当前播放时刻的 Unity 姿态。</summary>
     internal static class BattleHeroPose
     {
         private static Vector3 ToWorld(FixedVector2 p) => new Vector3(p.X.ToFloat(), 0, p.Y.ToFloat());

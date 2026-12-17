@@ -76,6 +76,10 @@ ServerTimeUs = startUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 - 成功处理多份快照后，本地模拟仍只按自己的时钟消费当前这一步。不会用 `ServerFrameID` 重置 `FixedTickClock` 或 `BattleInstance.CurrentFrameID`，
   也不会在收包阶段写入 `Transform`。每份成功应用的快照都分别更新[权威帧历史与输入缓存](MobaBattleHistory.md)，预测和输入重放留到 M4。
 
+[M4-02 权威姿态历史](../MobaNetworkTiming.md#下行姿态缓冲与播放)计划在每份快照成功应用后、下一份应用前保存表现姿态。
+显示可以滞后于权威进度，累计输入确认仍随成功应用推进。M4-01～03 沿用下述格式，
+[M4-06](../MobaNetworkTiming.md#本人校正与重放)再扩展恢复本人移动模拟所需的路径和积分状态。
+
 ## 移动状态
 
 [BattleMovementCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleMovementCodec.cs) 使用[开局数据](MobaBattleSerialization.md#开局数据)冻结的十席顺序。

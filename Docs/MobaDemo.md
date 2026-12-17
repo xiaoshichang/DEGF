@@ -281,7 +281,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 `MobaGameInstance` 注册 [NetworkTimeSync](Foundation/NetworkTime.md)。本人世界快照应用后即在大厅开始校时，在房间等待和同房重开期间持续采样。
 客户端可以通过 `GetGameSystem<NetworkTimeSync>().Clock` 查询估算的 Game 时间、RTT、抖动和偏移，使用前检查 `IsSynchronized`。
-校时独立于 `ClientBattle`。`ClientBattle.FrameStateSync.ServerTimeUs` 给出最近应用的权威帧对应的单调时间，预测时间轴留到 M4-02。
+校时独立于 `ClientBattle`。`ClientBattle.FrameStateSync.ServerTimeUs` 给出最近应用的权威帧对应的单调时间，[M4-01 客户端战斗时间轴](MobaNetworkTiming.md#三条时间轴)将结合该帧号、时间锚点和有效校时结果估算本局进度。
 
 ## 客户端逻辑帧与表现插值
 
@@ -299,7 +299,9 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
    结束时先解除绑定和镜头，再销毁地图与子对象并释放资源句柄。
 
 `CurrentFrameID` 仅表示本局的本地帧号。相邻逻辑帧插值会引入约一个逻辑步长的显示延迟。
-本人预测、校正与按服务器时间缓冲远端快照留到 M4。
+M3 每个本地步只采一次姿态，同步队列在一步中应用多份快照时，中间姿态不会单独留给渲染。
+[M4 开发计划](MobaDevelopmentPlan.md#m4-移动预测与服务器校正)先为全部英雄增加[按权威帧采样的播放缓冲](MobaNetworkTiming.md#下行姿态缓冲与播放)，
+随后将本人切换到预测、校正与重放，远端真人和 AI 继续播放权威姿态。
 
 ## 服务端逻辑帧
 

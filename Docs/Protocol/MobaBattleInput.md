@@ -15,6 +15,9 @@
 
 ## 共享指令格式
 
+下表描述 M3 线上格式。[M4-04 上行目标帧与稀疏输入](../MobaNetworkTiming.md#上行目标帧与稀疏输入)计划增加 `TargetFrameID`，
+由服务器结合收包时刻裁定执行帧。当前消息没有该字段，右键改点和停止均按现有规则发送。
+
 [BattleInputCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Input/BattleInputCodec.cs) 和
 [BattleInput](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Input/BattleInput.cs) 位于 `Moba.Shared.Battle`，命名空间 `Moba.Battle`。
 

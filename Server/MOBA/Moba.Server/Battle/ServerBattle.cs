@@ -41,9 +41,9 @@ public sealed class ServerBattle
         BattleId = initData.BattleId;
         try
         {
-            Battle.Init(initData, Lane, simulateMovement: true);
+            Battle.Init(initData, Lane, BattleEntitySimulationMode.Authority);
             Input.CommandHandler = Battle.GetSystem<BattleMovementSystem>().ProcessCommand;
-            FrameStateSync.CaptureState = new BattleMovementCodec(Battle).Capture;
+            FrameStateSync.CaptureState = new BattleFrameStateCodec(Battle).Capture;
             Players.Init(room, initData.Heroes);
             _onFixedTick = onFixedTick;
             FrameStateSync.Init(room);

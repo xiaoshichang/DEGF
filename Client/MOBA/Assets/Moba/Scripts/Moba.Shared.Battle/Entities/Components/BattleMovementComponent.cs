@@ -3,63 +3,64 @@ using FixedNumerics;
 
 namespace Moba.Battle
 {
-    /// <summary>逻辑路径不包含起点。跨拐点沿用本帧剩余预算，换路时从当前权威位置重新开始。</summary>
+    /// <summary>路径不含起点。权威和预测使用同一份定点积分逻辑，代理直接还原帧末状态。</summary>
     public sealed class BattleMovementComponent : BattleComponent
     {
-        private FixedVector2[] _path = Array.Empty<FixedVector2>();
-        private int _next;
-        private FixedVector2 _origin;
-        private FixedPoint _traveled;
-        private FixedPoint _remainder;
+        private BattleMovementState _state;
 
         [BattleProperty(BattlePropertyFlag.Sync)]
-        public ReadOnlySpan<FixedVector2> RemainingPath => _path.AsSpan(_next);
-        public bool IsMoving => _next < _path.Length;
-        internal ulong PathChangedFrameID { get; private set; }
-        internal ulong PositionChangedFrameID { get; private set; }
+        public BattleMovementState State => _state;
+        public ReadOnlySpan<FixedVector2> RemainingPath => _state.RemainingPath;
+        public bool IsMoving => _state.IsMoving;
+
+        protected override void OnInit()
+        {
+            _state.Speed = BattleMovementSystem.DefaultSpeed;
+            _state.SetPath(0, Owner.GetComponent<BattleTransformComponent>().Position, Array.Empty<FixedVector2>());
+        }
+
+        // 还原不触发换路，也不清除段进度和积分余数。
+        internal void RestoreState(in BattleMovementState state) => _state = state;
 
         internal void SetPath(FixedVector2 position, FixedVector2[] path, ulong frameID)
         {
-            if (!IsMoving)
+            if (!IsMoving || path.Length == 0)
             {
-                _remainder = 0;
+                _state.Remainder = 0;
             }
-            _path = path;
-            _next = 0;
-            _origin = position;
-            _traveled = 0;
-            PathChangedFrameID = frameID;
+            // 同一英雄同一帧的多次改点只发布最后一条路径。
+            _state.SetPath(frameID, position, path);
+            Owner.ChangedFrameID = frameID;
         }
 
-        internal void Advance(BattleTransformComponent transform, FixedPoint speed, ulong frameID)
+        internal void Advance(BattleTransformComponent transform, ulong frameID)
         {
-            var total = speed + _remainder;
+            var total = _state.Speed + _state.Remainder;
             var distance = total / BattleInstance.FrameRate;
-            _remainder = total - distance * BattleInstance.FrameRate;
-            PositionChangedFrameID = frameID;
+            _state.Remainder = total - distance * BattleInstance.FrameRate;
+            Owner.ChangedFrameID = frameID;
 
             while (distance > 0 && IsMoving)
             {
-                var target = _path[_next];
-                var segment = target - _origin;
+                var origin = _state.SegmentOrigin;
+                var target = _state.Path[_state.NextCorner];
+                var segment = target - origin;
                 FixedPoint length = segment.Length;
                 if (length > 0)
                 {
                     transform.Direction = segment.Normalized;
                 }
-                if (_traveled + distance < length)
+                if (_state.Traveled + distance < length)
                 {
                     // 从段起点累计里程，避免每帧截断方向分量造成沿途偏移。
-                    _traveled += distance;
-                    transform.SetPosition(FixedVector2.MoveTowards(_origin, target, _traveled));
+                    _state.Traveled += distance;
+                    transform.SetPosition(FixedVector2.MoveTowards(origin, target, _state.Traveled));
                     return;
                 }
                 transform.SetPosition(target);
-                distance -= length - _traveled;
-                ++_next;
-                _origin = target;
-                _traveled = 0;
-                PathChangedFrameID = frameID;
+                distance -= length - _state.Traveled;
+                ++_state.NextCorner;
+                _state.Traveled = 0;
             }
         }
     }

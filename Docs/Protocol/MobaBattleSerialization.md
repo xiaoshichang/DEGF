@@ -171,7 +171,7 @@ static bool TryReadTarget(BattleInput input, out FixedNumerics.FixedVector2 targ
 | 9～12 | `FF FF D8 F0` | Int32 值 −10000，除以 10,000 得到 −1 |
 
 执行者由 `ServerBattle.Input.CommandHandler` 的第二个参数提供。解析失败时直接拒绝该条指令，不能使用输出。
-状态下行通过 `ServerBattle.FrameStateSync.CaptureState` 与 `ClientBattle.FrameStateSync.ApplyState` 接入，见[逐帧快照格式](MobaBattleFrameSnapshot.md)。
+状态下行通过共享 `BattleFrameStateCodec.Capture` 和 `TryDecode` 采集与重建。帧头、路径基准及定点积分示例见[逐帧快照格式](MobaBattleFrameSnapshot.md#移动状态)。
 
 ## 失败处理
 

@@ -1,24 +1,23 @@
 using System;
+using Moba.Battle;
 
 namespace Moba.Client
 {
     /// <summary>权威帧的只读视图。英雄状态仅在该帧仍在历史中时有效。</summary>
     public readonly struct AuthoritativeFrameInfo
     {
-        private readonly BattleHeroState[] _heroes;
-
-        internal AuthoritativeFrameInfo(ulong serverFrameID, long serverTimeUs, uint lastProcessedCommandSeq,
-            BattleHeroState[] heroes)
+        internal AuthoritativeFrameInfo(BattleFrameState state, long serverTimeUs, uint lastProcessedCommandSeq)
         {
-            ServerFrameID = serverFrameID;
+            ServerFrameID = state.FrameID;
             ServerTimeUs = serverTimeUs;
             LastProcessedCommandSeq = lastProcessedCommandSeq;
-            _heroes = heroes;
+            State = state;
         }
 
         public ulong ServerFrameID { get; }
         public long ServerTimeUs { get; }
         public uint LastProcessedCommandSeq { get; }
-        public ReadOnlySpan<BattleHeroState> Heroes => _heroes;
+        internal BattleFrameState State { get; }
+        public ReadOnlySpan<BattleHeroState> Heroes => State.Heroes;
     }
 }

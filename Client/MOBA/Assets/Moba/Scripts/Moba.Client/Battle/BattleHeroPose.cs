@@ -26,12 +26,20 @@ namespace Moba.Client
             var position = start.position;
             if (from.Position != to.Position)
             {
-                float distance = DistanceThroughCorners(from, to.Position, to.RemainingPath);
+                var corners = PassedCorners(from, to);
                 var end = ToWorld(to.Position);
-                if (distance > 0)
+                if (!corners.IsEmpty)
                 {
-                    int passed = from.RemainingPath.Length - to.RemainingPath.Length;
-                    position = AlongPath(position, from.RemainingPath.Slice(0, passed), end, distance * alpha);
+                    float distance = 0;
+                    var point = position;
+                    foreach (var corner in corners)
+                    {
+                        var next = ToWorld(corner);
+                        distance += Vector3.Distance(point, next);
+                        point = next;
+                    }
+                    distance += Vector3.Distance(point, end);
+                    position = AlongPath(position, corners, end, distance * alpha);
                 }
                 else if (navigation.CanMove(from.Position, to.Position, from.CollisionRadius))
                 {
@@ -49,38 +57,20 @@ namespace Moba.Client
             return new Pose(position, rotation);
         }
 
-        // 协议只给剩余路径。后缀、帧末位置和本帧路程都吻合时才沿旧路径经过拐点。
-        private static float DistanceThroughCorners(in BattleHeroState from, FixedVector2 end, ReadOnlySpan<FixedVector2> remaining)
+        // 同一路径按游标差取经过的拐点。换路当帧也可能跨过短段，此时从新路径起点开始。
+        private static ReadOnlySpan<FixedVector2> PassedCorners(in BattleHeroState from, in BattleHeroState to)
         {
-            var path = from.RemainingPath;
-            int passed = path.Length - remaining.Length;
-            if (passed <= 0 || (remaining.IsEmpty && passed == 1) || !remaining.SequenceEqual(path.Slice(passed)))
+            var path = to.Movement;
+            int first = 0;
+            if (from.Movement.PathID == path.PathID)
             {
-                return 0;
+                first = from.Movement.NextCorner;
             }
-
-            const float tolerance = 0.001f; // 位置量化及浮点换算的容差，单位为米。
-            const float step = (float)BattleMovementSystem.Speed / BattleInstance.FrameRate;
-            var point = ToWorld(from.Position);
-            float distance = 0;
-            for (int i = 0; i < passed; i++)
+            else if (path.PathStart != from.Position)
             {
-                var corner = ToWorld(path[i]);
-                distance += Vector3.Distance(point, corner);
-                point = corner;
+                return default;
             }
-            if (distance > step + tolerance)
-            {
-                return 0;
-            }
-            if (remaining.IsEmpty)
-            {
-                return end == path[passed - 1] ? distance : 0;
-            }
-
-            var expected = Vector3.MoveTowards(point, ToWorld(remaining[0]), Mathf.Max(0, step - distance));
-            var target = ToWorld(end);
-            return Vector3.Distance(expected, target) <= tolerance ? distance + Vector3.Distance(point, target) : 0;
+            return path.NextCorner > first ? path.Path.Slice(first, path.NextCorner - first) : default;
         }
 
         private static Vector3 AlongPath(Vector3 point, ReadOnlySpan<FixedVector2> corners, Vector3 end, float distance)

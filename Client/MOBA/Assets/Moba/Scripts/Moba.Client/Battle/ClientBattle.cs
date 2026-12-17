@@ -38,8 +38,8 @@ namespace Moba.Client
             BattleId = initData.BattleId;
             try
             {
-                Battle.Init(initData, BattleSceneView.LoadMap(), simulateMovement: false);
-                FrameStateSync.ApplyState = new BattleMovementCodec(Battle).Apply;
+                Battle.Init(initData, BattleSceneView.LoadMap(), BattleEntitySimulationMode.Proxy);
+                FrameStateSync.Init();
                 Players.Init(localAvatarId, initData.Heroes);
                 if (initData.Heroes.Count != 0)
                 {

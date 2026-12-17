@@ -12,6 +12,20 @@ namespace Moba.Battle
         public BattleCollisionComponent Collision { get; }
         public BattleMovementComponent Movement { get; } = new();
 
+        public BattleHeroState CaptureState() => new BattleHeroState(Transform.Position, Transform.Direction, Collision.Radius, Movement.State);
+
+        internal override void RestoreState(BattleFrameState frame)
+        {
+            ref readonly var state = ref frame.Heroes[Seat.SeatId - 1];
+            if (Transform.Position != state.Position)
+            {
+                // 复用位置变更通知，同步更新本局碰撞体。
+                Transform.SetPosition(state.Position);
+            }
+            Transform.Direction = state.Direction;
+            Movement.RestoreState(state.Movement);
+        }
+
         internal BattleHero(in HeroInitData hero) : base(hero.EntityId)
         {
             Seat = hero.Seat;

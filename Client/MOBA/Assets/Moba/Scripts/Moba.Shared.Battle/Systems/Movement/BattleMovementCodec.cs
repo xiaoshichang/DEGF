@@ -1,36 +1,17 @@
 using System;
-using System.IO;
 using FixedNumerics;
 using Moba.Battle.Serialization;
 
 namespace Moba.Battle
 {
-    /// <summary>仅上报目的地。状态按席位掩码写姿态，路径变化或全量时附带剩余拐点。</summary>
-    public sealed class BattleMovementCodec
+    /// <summary>移动指令与移动组件的帧末数据。路径由换路帧标识，普通步进只写游标和积分状态。</summary>
+    public static class BattleMovementCodec
     {
         public const byte Move = 1;
         public const byte Stop = 2;
         public const int MaxCorners = 128;
-        private const byte Unchanged = byte.MaxValue;
-        private const int Precision = 10000;
-
-        private readonly BattleEntitySystem _entities;
-        private readonly BattleInstance _battle;
-        private readonly Update[] _updates = new Update[BattleSeat.Capacity];
-
-        private struct Update
-        {
-            public BattleHero Hero;
-            public FixedVector2 Position;
-            public FixedVector2 Direction;
-            public FixedVector2[] Path;
-        }
-
-        public BattleMovementCodec(BattleInstance battle)
-        {
-            _battle = battle;
-            _entities = battle.GetSystem<BattleEntitySystem>();
-        }
+        internal const int Precision = 10000;
+        internal const int MaxStateBytes = 10 + 1 + 3 * 4 + 1 + 8 + 1 + MaxCorners * 8;
 
         public static byte[] WriteTarget(FixedVector2 target)
         {
@@ -40,7 +21,7 @@ namespace Moba.Battle
             return bytes;
         }
 
-        private static bool InMap(FixedVector2 point) =>
+        internal static bool InMap(FixedVector2 point) =>
             FixedMath.Abs(point.X) <= BattleNavigationMap.HalfExtent && FixedMath.Abs(point.Y) <= BattleNavigationMap.HalfExtent;
 
         public static bool TryReadTarget(ReadOnlySpan<byte> bytes, out FixedVector2 target)
@@ -55,124 +36,81 @@ namespace Moba.Battle
             return InMap(target);
         }
 
-        public ReadOnlyMemory<byte> Capture(BattleFrameSnapshotType type)
+        internal static void WriteState(ref BattleWriter writer, in BattleMovementState state, bool full, ulong frameID)
         {
-            bool full = type == BattleFrameSnapshotType.Full;
-            ulong frame = _battle.CurrentFrameID;
-            int mask = 0;
-            var heroes = _battle.GetSystem<BattleInitDataSystem>().Heroes;
-            for (int i = 0; i < heroes.Count; ++i)
+            writer.WriteVarUInt64(state.PathID);
+            writer.WriteByte((byte)state.NextCorner);
+            writer.WriteFixedInt32(state.Traveled, Precision);
+            writer.WriteFixedInt32(state.Remainder, Precision);
+            writer.WriteFixedInt32(state.Speed, Precision);
+            writer.WriteBool(state.IsBlocked);
+            if (full || state.PathID == frameID)
             {
-                var move = ((BattleHero)_entities.GetEntity(heroes[i].EntityId)).Movement;
-                if (full || move.PositionChangedFrameID == frame || move.PathChangedFrameID == frame)
-                {
-                    mask |= 1 << i;
-                }
-            }
-            if (mask == 0)
-            {
-                return ReadOnlyMemory<byte>.Empty;
-            }
-
-            Span<byte> buffer = stackalloc byte[2 + BattleSeat.Capacity * (17 + MaxCorners * 8)];
-            var writer = new BattleWriter(buffer);
-            writer.WriteUInt16((ushort)mask);
-            for (int i = 0; i < heroes.Count; ++i)
-            {
-                if ((mask & (1 << i)) == 0)
-                {
-                    continue;
-                }
-                var hero = (BattleHero)_entities.GetEntity(heroes[i].EntityId);
-                writer.WriteVector2Int32(hero.Transform.Position, Precision);
-                writer.WriteVector2Int32(hero.Transform.Direction, Precision);
-                if (!full && hero.Movement.PathChangedFrameID != frame)
-                {
-                    writer.WriteByte(Unchanged);
-                    continue;
-                }
-                var path = hero.Movement.RemainingPath;
-                writer.WriteByte((byte)path.Length);
-                foreach (var corner in path)
+                writer.WriteVector2Int32(state.PathStart, Precision);
+                writer.WriteByte((byte)state.Path.Length);
+                foreach (var corner in state.Path)
                 {
                     writer.WriteVector2Int32(corner, Precision);
                 }
             }
-            return writer.WrittenSpan.ToArray();
         }
 
-        /// <summary>先读完并校验整帧，失败时保持上一权威状态。空差异不分配。</summary>
-        public bool Apply(BattleFrameSnapshot snapshot)
+        internal static bool TryReadState(ref BattleReader reader, ref BattleMovementState state, bool full, ulong frameID, FixedVector2 position)
         {
-            bool full = snapshot.Type == BattleFrameSnapshotType.Full;
-            if (snapshot.Payload.IsEmpty)
-            {
-                return !full;
-            }
-
-            int count = 0;
-            try
-            {
-                var heroes = _battle.GetSystem<BattleInitDataSystem>().Heroes;
-                var reader = new BattleReader(snapshot.Payload.Span);
-                int mask = reader.ReadUInt16();
-                int all = (1 << heroes.Count) - 1;
-                if ((mask & ~all) != 0 || (full && mask != all))
-                {
-                    return false;
-                }
-                for (int i = 0; i < heroes.Count; ++i)
-                {
-                    if ((mask & (1 << i)) == 0)
-                    {
-                        continue;
-                    }
-                    ref var update = ref _updates[count++];
-                    update.Hero = (BattleHero)_entities.GetEntity(heroes[i].EntityId);
-                    update.Position = reader.ReadVector2Int32(Precision);
-                    update.Direction = reader.ReadVector2Int32(Precision);
-                    if (!InMap(update.Position) || update.Direction == FixedVector2.Zero)
-                    {
-                        return false;
-                    }
-                    int n = reader.ReadByte();
-                    if (!full && n == Unchanged)
-                    {
-                        update.Path = null;
-                        continue;
-                    }
-                    if (n > MaxCorners || reader.Remaining < n * 8)
-                    {
-                        return false;
-                    }
-                    update.Path = n == 0 ? Array.Empty<FixedVector2>() : new FixedVector2[n];
-                    for (int j = 0; j < n; ++j)
-                    {
-                        update.Path[j] = reader.ReadVector2Int32(Precision);
-                        if (!InMap(update.Path[j]))
-                        {
-                            return false;
-                        }
-                    }
-                }
-                reader.RequireEnd();
-            }
-            catch (InvalidDataException)
+            ulong pathID = reader.ReadVarUInt64();
+            int next = reader.ReadByte();
+            var traveled = reader.ReadFixedInt32(Precision);
+            var remainder = reader.ReadFixedInt32(Precision);
+            var speed = reader.ReadFixedInt32(Precision);
+            bool blocked = reader.ReadBool();
+            if (pathID > frameID || traveled < 0 || speed < 0 || remainder < 0 || remainder >= FixedPoint.FromRatio(BattleInstance.FrameRate, Precision))
             {
                 return false;
             }
 
-            for (int i = 0; i < count; ++i)
+            if (full || pathID == frameID)
             {
-                ref var update = ref _updates[i];
-                update.Hero.Transform.SetPosition(update.Position);
-                update.Hero.Transform.Direction = update.Direction;
-                if (update.Path != null)
+                var start = reader.ReadVector2Int32(Precision);
+                int count = reader.ReadByte();
+                if (!InMap(start) || count > MaxCorners || (pathID == 0 && count != 0) || reader.Remaining < count * 8)
                 {
-                    update.Hero.Movement.SetPath(update.Position, update.Path, snapshot.ServerFrameID);
+                    return false;
                 }
+                var corners = count == 0 ? Array.Empty<FixedVector2>() : new FixedVector2[count];
+                for (int i = 0; i < count; ++i)
+                {
+                    corners[i] = reader.ReadVector2Int32(Precision);
+                    if (!InMap(corners[i]) || corners[i] == (i == 0 ? start : corners[i - 1]))
+                    {
+                        return false;
+                    }
+                }
+                state.SetPath(pathID, start, corners);
             }
-            return true;
+            else if (pathID != state.PathID || next < state.NextCorner)
+            {
+                // 只有同一路径的连续差异可以沿用基准，禁止借用模拟实体上的路径。
+                return false;
+            }
+
+            if (next > state.Path.Length)
+            {
+                return false;
+            }
+            state.NextCorner = next;
+            state.Traveled = traveled;
+            state.Remainder = remainder;
+            state.Speed = speed;
+            state.IsBlocked = blocked;
+
+            // 位置和段内进度必须能从同一基准续算，不能用显示位置反推积分。
+            var origin = state.SegmentOrigin;
+            if (next == state.Path.Length)
+            {
+                return traveled == 0 && position == origin;
+            }
+            var target = state.Path[next];
+            return traveled < FixedVector2.Distance(origin, target) && position == FixedVector2.MoveTowards(origin, target, traveled);
         }
     }
 }

@@ -56,7 +56,7 @@
 客户端要求本人已完整入房、当前对局仍然有效且 `Players.TryGetLocalEntityId` 成功。
 
 - 只在操作产生时立即发送。没有新操作时继续原路径或保持停止，不填空帧、不重复目标、不等目标帧才发送。
-- M4-04 常规入口传零。内部重载可显式传入 `targetFrameID`，发送和缓存使用同一份建议帧。M4-05 接入本人预测时再启用[时间轴建议值](../MobaNetworkTiming.md#上行目标帧与稀疏输入)。
+- M4-05 常规入口仍传零。内部重载可显式传入 `targetFrameID`，发送和缓存使用同一份建议帧。M4-06 接入[时间轴建议值](../MobaNetworkTiming.md#上行目标帧与稀疏输入)，M4-07 完成重放后配套启用。
 - 每个新对局从序号 1 开始。`LastSentCommandSeq` 初始为零，只在本地 RPC 提交成功后推进。
 - `BattleInputCodec.TryEncode` 的缓存重载同时返回消息数组和引用其参数区的 `BattleInput`。提交成功后将指令加入 `PendingCommands`。
 - 未确认指令达到 128 条时暂停提交，待确认腾出空间后可继续提交。已提交的指令不会被覆盖或重发。

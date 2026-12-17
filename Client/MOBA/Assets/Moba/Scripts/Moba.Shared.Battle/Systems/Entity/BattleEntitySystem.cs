@@ -7,11 +7,13 @@ namespace Moba.Battle
     {
         private readonly Dictionary<BattleEntityId, BattleEntity> _entities = new();
         private readonly List<BattleEntity> _ordered = new();
+        private readonly BattleEntitySimulationMode _initialMode;
 
         public IReadOnlyList<BattleEntity> Entities { get; }
 
-        internal BattleEntitySystem()
+        internal BattleEntitySystem(BattleEntitySimulationMode initialMode)
         {
+            _initialMode = initialMode;
             Entities = _ordered.AsReadOnly();
         }
 
@@ -32,7 +34,7 @@ namespace Moba.Battle
             // 先登记，组件初始化失败时也能通过 DestroyAll 回收。
             _entities.Add(hero.Id, hero);
             _ordered.Add(hero);
-            hero.Init(Battle);
+            hero.Init(Battle, _initialMode);
         }
 
         internal bool DestroyEntity(BattleEntityId id)

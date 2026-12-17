@@ -32,7 +32,7 @@ namespace Moba.Battle
         }
 
         /// <summary>先注册并初始化全部系统，再创建开局实体。两个阶段都完成后才允许推进第 1 帧。</summary>
-        public void Init(BattleInitData initData, BattleNavigationMap map, bool simulateMovement)
+        public void Init(BattleInitData initData, BattleNavigationMap map, BattleEntitySimulationMode initialMode)
         {
             if (_systems.Count != 0)
             {
@@ -45,9 +45,9 @@ namespace Moba.Battle
                 RegisterSystem(new BattleInitDataSystem(initData));
                 RegisterSystem(new BattleRandomSystem());
                 RegisterSystem(new BattleCollisionSystem());
-                RegisterSystem(new BattleEntitySystem());
+                RegisterSystem(new BattleEntitySystem(initialMode));
                 RegisterSystem(new BattleNavigationSystem(map));
-                RegisterSystem(new BattleMovementSystem(simulateMovement));
+                RegisterSystem(new BattleMovementSystem());
 
                 foreach (var system in _systems)
                 {
@@ -64,6 +64,42 @@ namespace Moba.Battle
                 UnInit();
                 throw;
             }
+        }
+
+        /// <summary>快照提交时只更新代理。预测实体和本地模拟帧号保持不变。</summary>
+        public void ApplyProxyState(BattleFrameState state)
+        {
+            RestoreEntities(state, BattleEntitySimulationMode.Proxy);
+        }
+
+        /// <summary>重建预测基准时同时还原预测实体和帧号。下一步仍必须严格执行 FrameID + 1。</summary>
+        public void RestoreFrame(BattleFrameState state)
+        {
+            if (!RestoreEntities(state, BattleEntitySimulationMode.Prediction))
+            {
+                throw new InvalidOperationException("Frame restore requires a predicted entity.");
+            }
+            CurrentFrameID = state.FrameID;
+        }
+
+        private bool RestoreEntities(BattleFrameState state, BattleEntitySimulationMode mode)
+        {
+            if (!IsInitialized || state.BattleId != GetSystem<BattleInitDataSystem>().BattleId || state.FrameID == 0)
+            {
+                throw new InvalidOperationException("A complete frame from the active battle is required.");
+            }
+            bool restored = false;
+            var entities = GetSystem<BattleEntitySystem>().Entities;
+            for (int i = 0; i < entities.Count; ++i)
+            {
+                var entity = entities[i];
+                if (entity.SimulationMode == mode)
+                {
+                    entity.RestoreState(state);
+                    restored = true;
+                }
+            }
+            return restored;
         }
 
         public void FixedTick(in FixedFrameContext context)

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Assets.Scripts.DE.Client.Core;
 using FixedTick;
@@ -18,14 +17,15 @@ namespace Moba.Client
         private readonly FrameHistory<BattleAuthoritativeFrame> _history =
             new FrameHistory<BattleAuthoritativeFrame>(HistoryCapacity, () => new BattleAuthoritativeFrame());
         private readonly ClientBattle _owner;
+        private BattleFrameStateCodec _codec;
+        private BattleFrameState _staging = new BattleFrameState();
 
         internal ClientBattleFrameStateSync(ClientBattle owner)
         {
             _owner = owner;
         }
 
-        /// <summary>全量建立独立的权威状态，差异在上一帧权威状态上应用。返回 false 时不得提交部分结果。</summary>
-        public Func<BattleFrameSnapshot, bool> ApplyState { get; set; }
+        internal void Init() => _codec = new BattleFrameStateCodec(_owner.Battle);
 
         public ulong LastReceivedServerFrameID { get; private set; }
         public ulong OldestServerFrameID => _history.OldestFrameID;
@@ -90,17 +90,14 @@ namespace Moba.Client
                     return;
                 }
 
-                bool applied = ApplyState?.Invoke(snapshot) ?? snapshot.Payload.IsEmpty;
-                if (!_owner.Battle.IsInitialized)
+                _history.TryGet(LastAppliedServerFrameID, out var previous);
+                if (!_codec.TryDecode(snapshot, previous?.State, _staging))
                 {
-                    return;
-                }
-                if (!applied)
-                {
-                    Stop("Failed to apply authoritative state.");
+                    Stop("Failed to decode authoritative state.");
                     return;
                 }
 
+                _owner.Battle.ApplyProxyState(_staging);
                 // 全量可以从任意帧开始。跨过缺口时，从新基准重新记录连续历史。
                 if (snapshot.Type == BattleFrameSnapshotType.Full && snapshot.ServerFrameID - 1 != LastAppliedServerFrameID)
                 {
@@ -113,9 +110,8 @@ namespace Moba.Client
                     _owner.Input.Acknowledge(ack);
                 }
                 ServerTimeUs = snapshot.ServerTimeUs;
-                // 下一份差异会覆盖实体状态，必须在这里逐帧保存，空差异也占一帧。
-                _history.TryGet(LastAppliedServerFrameID, out var previous);
-                _history.Add(snapshot.ServerFrameID).Capture(_owner.Battle, snapshot, LastProcessedCommandSeq, previous);
+                // 空差异也有独立的帧末时间和确认号。禁止从正在模拟的实体回采基准。
+                _history.Add(snapshot.ServerFrameID).Commit(ref _staging, ServerTimeUs, LastProcessedCommandSeq);
             }
         }
 
@@ -127,12 +123,12 @@ namespace Moba.Client
             DELogger.Error(nameof(ClientBattleFrameStateSync), $"Snapshot sync stopped at server frame {LastAppliedServerFrameID}. {reason}");
         }
 
-        /// <summary>释放队列中的 RPC 数组、权威状态回调及本局接收进度。</summary>
+        /// <summary>释放队列中的 RPC 数组、状态编解码器及本局接收进度。</summary>
         internal void UnInit()
         {
             _pending.Clear();
             _pendingBytes = 0;
-            ApplyState = null;
+            _codec = null;
             LastReceivedServerFrameID = 0;
             _history.Clear();
             ServerTimeUs = 0;

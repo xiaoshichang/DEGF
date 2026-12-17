@@ -170,7 +170,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 ### 局内系统与实体
 
-`BattleInstance.Init(initData, map, simulateMovement)` 先显式注册全部 [BattleSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems)，再按注册顺序逐个调用 `Init`。
+`BattleInstance.Init(initData, map, initialMode)` 先显式注册全部 [BattleSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems)，再按注册顺序逐个调用 `Init`。
 `OnInit` 只使用已完成初始化的依赖。**所有系统都初始化成功后，才调用 `BattleEntitySystem.CreateInitialEntities()`。**
 即使后续在实体系统之后注册新系统，英雄装配组件时也能访问它。实体创建完成才设置 `IsInitialized`。
 
@@ -184,7 +184,8 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 6 | `BattleMovementSystem` | 处理移动与停止，按逻辑帧推进英雄 |
 
 系统通过 `Battle.GetSystem<T>()` 获取。仅实现 `IBattleFixedTick` 的系统按注册顺序参与每个逻辑步，全部执行完成后才提交帧号。
-当前只有移动系统逐帧执行，服务端启动移动模拟，客户端仅应用权威状态。相同种子还需要相同的取值顺序和参数才能复现结果，表现层不得消耗局内随机流。
+当前只有移动系统逐帧执行。[模拟模式](MobaNetworkTiming.md#权威状态与模拟状态分离)由实体持有，服务端全部为 `Authority`，客户端目前全部为 `Proxy`。
+各系统只推进参与模拟的实体。相同种子还需要相同的取值顺序和参数才能复现结果，表现层不得消耗局内随机流。
 
 `BattleEntitySystem.Entities` 按创建顺序遍历，`GetEntity` 和 `TryGetEntity` 按 ID 查询。真人和 AI 均为
 [BattleHero](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleHero.cs)，阵营与英雄配置来自冻结的 `Seat`。
@@ -192,8 +193,8 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 - `BattleTransformComponent` 持有定点位置和朝向。调用 `SetPosition` 时，碰撞组件会同步移动圆形碰撞体。
 - `BattleCollisionComponent` 用出生点和半径注册单位层碰撞体，销毁时解除位置订阅并注销碰撞体。查询只提供几何结果，当前不处理推挤或伤害。
-- `BattleMovementComponent` 保存剩余拐点、当前段进度和移动余数。路径替换和跨越拐点时记录变化帧号。
-- `BattleProperty` 独立于 DEGF 属性。席位和半径标为 `Initial`，位置、朝向和剩余路径标为 `Sync`。引用和碰撞句柄仅在本端有效。
+- `BattleMovementComponent` 以 `BattleMovementState` 保存路径、游标、段进度、积分余数、速度和移动限制。换路和推进时标记所属实体的 `ChangedFrameID`。
+- `BattleProperty` 独立于 DEGF 属性。席位和半径标为 `Initial`，位置、朝向和移动状态标为 `Sync`。引用和碰撞句柄仅在本端有效。
   标记只描述用途。开局和移动状态均显式编解码，尚未生成属性差异、自动同步或回放逻辑。
 
 结束时先按创建逆序销毁实体，每个实体逆序清理组件，再逆序关闭系统。初始化失败沿用相同的清理入口，包含部分初始化的系统或实体。
@@ -231,7 +232,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 方向 | 发送或采集入口 | 处理入口 | 载荷大小 |
 | --- | --- | --- | --- |
 | 输入上行 | `ClientBattle.Input.SendCommand(type, payload, out seq)` | `ServerBattle.Input.CommandHandler` | 含指令头共 3～1,024 字节 |
-| 状态下行 | `ServerBattle.FrameStateSync.CaptureState` | `ClientBattle.FrameStateSync.ApplyState` | 含快照头共 11～16,384 字节 |
+| 状态下行 | `ServerBattle.FrameStateSync.CaptureState` | `ClientBattleFrameStateSync.BeforeFixedTick` → `BattleFrameStateCodec.TryDecode` | 含快照头共 11～16,384 字节 |
 
 - **输入**　客户端要求本人已完成入房、当前对局已绑定主控单位。上行只传 `BattleId` 和[编码后的指令](Protocol/MobaBattleInput.md)。
   Gate 确定发送者，Game 核对路由和会话。`ServerMOBAAvatar.SubmitBattleInput` 根据当前房间、对局和主控关系确定执行者，使用服务端记录的会话 ID。
@@ -240,7 +241,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 - **交付**　输入与快照都在收包时校验公共头并按局入队，逻辑步开始时再处理。旧局消息直接丢弃。`UnInit` 清除队列和回调。
 
 收包回调不推进 `BattleInstance` 或更新表现。双端共享[二进制编解码器](Protocol/MobaBattleSerialization.md)。
-M4-04 的[输入头](Protocol/MobaBattleInput.md#共享指令格式)新增 `TargetFrameID`，双端需同步更新。只在操作时发送，正常改点和停止暂传 0，M4-05 接入本人预测后再启用上行 1 帧缓冲。
+M4-04 的[输入头](Protocol/MobaBattleInput.md#共享指令格式)新增 `TargetFrameID`。只在操作时发送，正常改点和停止暂传 0。M4-06 接入本人预测，M4-07 完成重放后再默认启用预测与额外 1 帧上行缓冲。
 服务器按收包下限和未来 4 帧窗口裁定计划帧，按玩家队列顺序消费。详见[服务端调度与累计确认](Protocol/MobaBattleInput.md#服务端调度)。
 客户端收到完整开局通知后建立主控绑定，单独的入房快照和状态帧均不会触发开局。
 
@@ -253,8 +254,9 @@ M4-04 的[输入头](Protocol/MobaBattleInput.md#共享指令格式)新增 `Targ
 客户端按 `ServerFrameID` 保存[最近 64 帧的权威状态](Protocol/MobaBattleHistory.md)，包括时间锚点、本人的累计确认和十名英雄的逻辑状态。
 `ClientBattle.Input` 按提交顺序缓存最多 128 条未确认指令。只有快照应用成功时才按累计确认移除指令，结束对局时清空两份缓存。
 
-`BattleMovementCodec` 按席位编码[英雄姿态与剩余路径](Protocol/MobaBattleFrameSnapshot.md#移动状态)。
-`CaptureState` 采集本帧变化，`ApplyState` 校验完整载荷后更新逻辑姿态、碰撞体和路径。客户端不重复推进移动。
+`BattleFrameStateCodec` 按席位编解码英雄状态，移动字段由 `BattleMovementCodec` 处理。M4-05 更改了[快照业务载荷](Protocol/MobaBattleFrameSnapshot.md#移动状态)，双端必须同步更新。
+差异只以前一权威帧为基准。整帧校验成功后，`ApplyProxyState` 更新代理实体及其碰撞体，保留预测实体和模拟帧号。
+从权威帧恢复预测时单独调用 `RestoreFrame`。后续技能、属性等组件可在同一份 `BattleHeroState` 中增加续算所需的状态。
 
 ## 房间与战斗生命周期
 
@@ -268,7 +270,7 @@ M4-04 的[输入头](Protocol/MobaBattleInput.md#共享指令格式)新增 `Targ
 客户端要求本人已完整入房且空间已初始化，服务端要求空间已初始化。双方都拒绝重复开局。
 联机对局必须有非空 `BattleId` 和完整十席数据。保留的客户端无参或只传 ID 的入口仅启动本地空局，不建立主控绑定，也不能编码为联机开局包。
 
-1. `StartBattle` 创建驱动并调用 `Init`。双端先调用 `BattleInstance.Init(initData, map, simulateMovement)` 初始化系统并创建实体，再绑定真人。客户端初始化表现，服务端启动调度。
+1. `StartBattle` 创建驱动并调用 `Init`。双端先调用 `BattleInstance.Init(initData, map, initialMode)` 初始化系统并创建实体，再绑定真人。客户端初始化表现，服务端启动调度。
    只有初始化成功后才设置 `CurrentBattle`。失败调用 `UnInit` 清理已初始化的状态。
 2. 服务端先消费到期输入，客户端先应用权威快照。各自推进 `BattleInstance.FixedTick`，服务端随后下发状态。
    两端最后执行可选的帧末回调。回调可以结束当前战斗，此时停止补帧和表现更新。开局由房间流程发起。
@@ -299,7 +301,7 @@ M4-04 的[输入头](Protocol/MobaBattleInput.md#共享指令格式)新增 `Targ
 
 `CurrentFrameID` 和 `InterpolationAlpha` 仅反映本地逻辑步。通过 `Presentation.Bind(target, readPose)` 单独注册的本地对象仍按最近两个本地步插值，释放前调用 `Unbind(target)`。
 联机英雄共用远端播放位置。`RenderBufferedFrames` 是当前实际余量，`SmoothedBufferedFrames` 是调速使用的平滑余量，`RenderTimeScale` 是下一段表现时间相对于本地单调时间的推进倍率。
-余量耗尽后保持最新姿态，恢复时丢弃等待时间。跨缺口的全量重建历史并重置调速器。[M4 开发计划](MobaDevelopmentPlan.md#m4-移动预测与服务器校正)后续接入输入目标帧和本人预测。
+余量耗尽后保持最新姿态，恢复时丢弃等待时间。跨缺口的全量重建历史并重置调速器。[M4 开发计划](MobaDevelopmentPlan.md#m4-移动预测与服务器校正)后续接入本人预测与输入重放。
 
 ## 服务端逻辑帧
 

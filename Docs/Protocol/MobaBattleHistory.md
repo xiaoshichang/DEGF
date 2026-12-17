@@ -8,7 +8,7 @@
 | 已应用的 `BattleAuthoritativeFrame` | `ClientBattleFrameStateSync` | 64 帧 | 循环复用最早一帧的槽位 |
 | 待确认的 `BattleInput` | `ClientBattleInput` | 128 条 | 拒绝新提交，保留原有指令 |
 
-英雄组件持有当前[移动状态](MobaBattleFrameSnapshot.md#移动状态)。同步层将本帧进度和十名英雄的逻辑状态写入同一条记录。
+英雄组件持有当前模拟状态。同步层从快照独立重建 [BattleFrameState](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleFrameState.cs)，将十名英雄的权威状态、帧末时间和输入确认保存在同一条历史记录中。
 时间轴使用这份历史的帧号范围，表现层只读查询播放端点。两者都不维护额外的权威帧副本。
 
 ## 连续帧历史
@@ -29,17 +29,17 @@
 
 例如第 100 帧首次收到全量，第 163 帧应用后历史刚好写满。应用第 164 帧后可查 101～164，查询 100 返回 `false`。
 两种写入方式不能混用。同步层用复用模式预分配 64 个 [BattleAuthoritativeFrame](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAuthoritativeFrame.cs) 和对应的英雄数组。
-第 164 帧会复用第 100 帧的对象。每次 `Capture` 都完整写入十个席位，跨缺口的全量从新基准采集，忽略复用槽位中的旧内容。
+另有一份用于解码的暂存帧。第 164 帧复用第 100 帧的槽位，`Commit` 将校验通过的暂存帧与槽位里的旧帧交换，旧帧供下一次解码复用。
 
 ## 权威帧提交
 
 [状态帧同步](MobaBattleFrameSnapshot.md)在收包时只推进 `LastReceivedServerFrameID`。
 每次本地 `FixedTick` 开始前按序应用最多 64 份待处理快照，剩余快照继续排队。一次处理多帧时，空差异和有变化的帧都各自留下记录。
 
-1. 校验时间和确认号，调用 `ApplyState`。应用成功且本局仍在运行时，才能提交该帧。
-2. 全量帧跨过旧历史的末尾时，从这份全量开始新的连续记录。缺少前序帧的差异无法应用。
-3. 按有效累计确认清理输入。在下一份差异覆盖逻辑状态前，写入帧号、帧末时间、累计确认和所有席位的 [BattleHeroState](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleHeroState.cs)。
-   每个席位保存定点位置、朝向、碰撞半径和剩余路径。路径内容变化时复制拐点，相同时复用上一帧的只读副本。历史不持有实体、组件或原始快照数组。
+1. 校验时间和确认号，调用 `BattleFrameStateCodec.TryDecode`。全量独立还原十个席位，差异先复制前一权威帧，再覆盖变化席位。空差异也沿用前一权威帧，整个过程不读取本地模拟结果。
+2. 整帧校验通过后，`ApplyProxyState` 只更新代理实体。全量帧跨过旧历史的末尾时，从这份全量开始新的连续记录。缺少前序帧的差异无法应用。
+3. 按有效累计确认清理输入，提交权威帧、帧末时间和累计确认。每个 [BattleHeroState](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleHeroState.cs) 包含定点位置、朝向、碰撞半径和可续算的[移动状态](MobaBattleFrameSnapshot.md#移动状态)。
+   同一路径的拐点只读共享，游标和进度按值保存。历史不持有实体、组件或原始快照数组。
 
 `OldestServerFrameID` 与 `LastAppliedServerFrameID` 标识可查区间。查询使用服务端帧号，客户端 `CurrentFrameID` 独立推进。
 `TryGetFrame` 返回 [AuthoritativeFrameInfo](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/AuthoritativeFrameInfo.cs) 只读视图，保留 `ServerFrameID`、`ServerTimeUs` 和 `LastProcessedCommandSeq`，并通过 `Heroes` 按席位访问状态。
@@ -55,7 +55,7 @@ if (battle.FrameStateSync.TryGetFrame(serverFrameID, out var frame))
 
 读取视图不会复制英雄数组。仅在对应帧有效时使用视图，槽位被覆盖、历史清空或对局结束后须重新查询。
 [表现层](../MobaNetworkTiming.md#下行姿态缓冲与播放)按播放时间只读查询相邻帧。播放余量取决于最新已应用帧与播放位置的距离，与待处理队列长度和历史容量无直接对应关系。
-[M4-07](../MobaNetworkTiming.md#本人校正与重放)再将本人预测执行帧与未确认指令关联，用于权威校正后的输入重放。
+[M4-06～07](../MobaNetworkTiming.md#本人校正与重放)先记录未确认指令的实际预测执行帧，再用于权威恢复后的输入重放。
 
 ## 未确认输入
 

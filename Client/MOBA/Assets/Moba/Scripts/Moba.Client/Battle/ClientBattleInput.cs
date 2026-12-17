@@ -21,8 +21,14 @@ namespace Moba.Client
         public IReadOnlyCollection<BattleInput> PendingCommands => _pending;
         public uint LastSentCommandSeq { get; private set; }
 
-        /// <summary>本地提交成功后才占用序号。失败返回零，序号耗尽时抛出溢出异常。</summary>
+        /// <summary>操作产生时立即发送。本人预测接入前使用零目标帧，避免只增加服务器等待时间。</summary>
         public bool SendCommand(byte commandType, ReadOnlySpan<byte> payload, out uint commandSeq)
+        {
+            return SendCommand(0, commandType, payload, out commandSeq);
+        }
+
+        /// <summary>本地提交成功后才占用序号。失败返回零，序号耗尽时抛出溢出异常。</summary>
+        internal bool SendCommand(ulong targetFrameID, byte commandType, ReadOnlySpan<byte> payload, out uint commandSeq)
         {
             commandSeq = 0;
             if (_pending.Count == Capacity || GameInstance.Instance is not MobaGameInstance game || !ReferenceEquals(game.CurrentBattle, _owner)
@@ -32,7 +38,7 @@ namespace Moba.Client
             }
 
             uint next = checked(LastSentCommandSeq + 1);
-            if (!BattleInputCodec.TryEncode(next, commandType, payload, out var message, out var input)
+            if (!BattleInputCodec.TryEncode(next, targetFrameID, commandType, payload, out var message, out var input)
                 || !player.SendBattleInput(_owner.BattleId, message))
             {
                 return false;

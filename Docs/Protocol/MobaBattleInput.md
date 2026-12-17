@@ -5,9 +5,9 @@
 
 ## 一条指令的路径
 
-1. 客户端调用 `battle.Input.SendCommand(type, arguments, out seq)`。只传业务参数，序号和类型由共享编码器写入。
+1. 客户端调用 `battle.Input.SendCommand(type, arguments, out seq)`。输入层分配序号，编码器写入序号、建议执行帧和类型。
 2. `ServerMOBAAvatar.SubmitBattleInput` 使用当前会话和房间定位本局，校验 `BattleId` 和主控关系。Game 在收到该 RPC 时确定最早执行帧。
-3. `ServerBattleInput` 解码公共头。对应玩家的队列过滤旧序号，将合法输入排到队尾。此时还没有执行玩法。
+3. `ServerBattleInput` 解码公共头。对应玩家的队列过滤旧序号，裁定计划执行帧并排到队尾。此时还没有执行玩法。
 4. 每个服务端逻辑帧先按主控单位编号升序访问各队列，再调用 `BattleInstance.FixedTick`，下发权威快照后进入帧末回调。
 5. [权威快照](MobaBattleFrameSnapshot.md)携带接收者本人的累计输入确认。客户端成功应用后可读取 `battle.FrameStateSync.LastProcessedCommandSeq`，没有独立 ACK 消息。
 
@@ -15,8 +15,8 @@
 
 ## 共享指令格式
 
-下表描述 M3 线上格式。[M4-04 上行目标帧与稀疏输入](../MobaNetworkTiming.md#上行目标帧与稀疏输入)计划增加 `TargetFrameID`，
-由服务器结合收包时刻裁定执行帧。当前消息没有该字段，右键改点和停止均按现有规则发送。
+[M4-04 上行目标帧与稀疏输入](../MobaNetworkTiming.md#上行目标帧与稀疏输入)在序号与类型之间增加必填的 `TargetFrameID`。
+即使不建议执行帧，也要写入一个零字节。输入头没有版本号，新旧格式不能混用，客户端和服务器需同步更新。
 
 [BattleInputCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Input/BattleInputCodec.cs) 和
 [BattleInput](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Input/BattleInput.cs) 位于 `Moba.Shared.Battle`，命名空间 `Moba.Battle`。
@@ -24,15 +24,16 @@
 | 顺序 | 字段 | 编码 | 含义 |
 | --- | --- | --- | --- |
 | 1 | `CommandSeq` | VarUInt32，1～5 字节 | 非零序号，移动、停止、攻击和技能共用 |
-| 2 | `CommandType` | Byte | 操作类型。具体取值由玩法定义 |
-| 3 | `Payload` | 剩余所有字节 | 业务参数，可为空，无第二个长度前缀 |
+| 2 | `TargetFrameID` | VarUInt64，1～10 字节 | 建议执行帧，零表示按收包时刻调度 |
+| 3 | `CommandType` | Byte | 操作类型。具体取值由玩法定义 |
+| 4 | `Payload` | 剩余所有字节 | 业务参数，可为空，无第二个长度前缀 |
 
-`BattleId` 在外层 RPC 中。客户端不能通过公共头指定玩家、会话、执行单位或执行帧。
-指令总长为 2～1,024 字节。序号 1～127 时参数最多 1,022 字节，使用 5 字节序号时最多 1,018 字节。
-例如 `AC 02 01 00 00 4E 20 FF FF D8 F0` 的序号是 300，类型是 1，业务参数为最后 8 字节。
+`BattleId` 在外层 RPC 中。服务器决定玩家、会话、执行单位和实际执行帧。
+指令总长为 3～1,024 字节。公共头长 3～16 字节，按实际头长计算可用参数空间，最短头可带 1,021 字节，最长头可带 1,008 字节。
+例如 `AC 02 C8 01 01 00 00 4E 20 FF FF D8 F0` 的序号是 300，建议第 200 帧执行，类型是 1，业务参数为最后 8 字节。
 详见[编解码示例](MobaBattleSerialization.md#完整载荷示例)。
 
-`TryDecode` 拒绝空包、超长、序号为零、非最短或越界的 VarUInt32，以及缺少类型的指令。这些消息不推进输入进度。
+`TryDecode` 拒绝长度越界、序号为零或缺少类型的指令。序号和建议帧的变长编码若截断、溢出或未使用最短表示，也会拒绝整条指令。这些消息不推进输入进度。
 解码成功时 `Payload` 引用 RPC 分配的本条消息数组，排队期间不复制或改写。具体指令处理函数负责类型、参数长度、值域和游戏规则校验。
 
 ## 移动与停止
@@ -42,8 +43,8 @@
 
 | 类型 | 参数格式 | 完整示例 |
 | --- | --- | --- |
-| `Move = 1` | 大端 Int32 X、Y，各为米数乘 10,000，分量在 [−100, 100] 米内 | `01 01 00 00 4E 20 FF FF D8 F0`，序号 1，目标 (2, −1) |
-| `Stop = 2` | 无参数 | `02 02`，序号 2，停在当前权威位置 |
+| `Move = 1` | 大端 Int32 X、Y，各为米数乘 10,000，分量在 [−100, 100] 米内 | `01 00 01 00 00 4E 20 FF FF D8 F0`，序号 1，按收包时刻调度，目标 (2, −1) |
+| `Stop = 2` | 无参数 | `02 00 02`，序号 2，按收包时刻调度，停在执行时的权威位置 |
 
 服务器以主控英雄的实际位置和半径调用[导航系统](../MobaNavigation.md)，以新路径覆盖旧路径。客户端不提交当前位置、速度或拐点。
 点击障碍会修正终点。目标等于当前位置时清空路径。同帧多条有效指令按序替换路径，随后只推进一次移动。
@@ -54,6 +55,8 @@
 [ClientBattleInput](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattleInput.cs) 由 `ClientBattle.Input` 持有。
 客户端要求本人已完整入房、当前对局仍然有效且 `Players.TryGetLocalEntityId` 成功。
 
+- 只在操作产生时立即发送。没有新操作时继续原路径或保持停止，不填空帧、不重复目标、不等目标帧才发送。
+- M4-04 常规入口传零。内部重载可显式传入 `targetFrameID`，发送和缓存使用同一份建议帧。M4-05 接入本人预测时再启用[时间轴建议值](../MobaNetworkTiming.md#上行目标帧与稀疏输入)。
 - 每个新对局从序号 1 开始。`LastSentCommandSeq` 初始为零，只在本地 RPC 提交成功后推进。
 - `BattleInputCodec.TryEncode` 的缓存重载同时返回消息数组和引用其参数区的 `BattleInput`。提交成功后将指令加入 `PendingCommands`。
 - 未确认指令达到 128 条时暂停提交，待确认腾出空间后可继续提交。已提交的指令不会被覆盖或重发。
@@ -70,13 +73,31 @@ elapsedFrames = floor((receivedTimeUs - BattleStartTimeUs) × frameRate / 1,000,
 earliestFrameID = max(currentFrameID, elapsedFrames) + 1
 ```
 
-这里的接收时刻取 Game 处理输入 RPC 的时刻。恰在帧边界收到的输入归入下一帧。队列只保存换算后的 `earliestFrameID`。
+这里的接收时刻取 Game 处理输入 RPC 的时刻。恰在帧边界收到的输入最早归入下一帧。
 例如开局 105 ms 时已经过 3 个完整帧周期，即使服务端只完成了第 1 帧，第 2、3 帧补帧也不能使用该输入，最早在第 4 帧处理。
 若前面仍有积压，实际处理可以更晚。
 
 [ServerBattleInput](../../Server/MOBA/Moba.Server/Battle/ServerBattleInput.cs) 按玩家绑定维护
-[PlayerInputQueue](../../Server/MOBA/Moba.Server/Battle/PlayerInputQueue.cs)。同一玩家按到达顺序处理，不合并指令。
-每个队列最多保存 64 条，每帧最多消费 8 条。队首尚未到期时停止该队列的消费，其他玩家仍继续处理。
+[PlayerInputQueue](../../Server/MOBA/Moba.Server/Battle/PlayerInputQueue.cs)。每条接纳的输入在入队时裁定一次，队列保存计划帧和原始指令。
+
+```text
+ScheduledFrameID = clamp(TargetFrameID, EarliestFrameID, EarliestFrameID + 4)
+```
+
+例如收包下限为 101，服务器接受的计划帧区间为 101～105。4 帧限制单条指令主动要求的等待量，正常额外缓冲目标为 1 帧。
+
+| 建议帧 | 计划帧 | 原因 |
+| ---: | ---: | --- |
+| 0 | 101 | 未指定 |
+| 99 | 101 | 已迟到，顺延，不回滚 |
+| 101 | 101 | 刚好赶上 |
+| 102 | 102 | 提前 1 帧到达 |
+| 105 | 105 | 窗口上界 |
+| 110 或 `ulong.MaxValue` | 105 | 过远，截到上界 |
+
+每人最多排队 64 条，每帧最多消费 8 条。只看队首，未到期时继续处理其他玩家。队首阻塞和消费上限都可能使实际执行晚于计划帧。
+例如序号 1、2、3 分别计划在 105、104、103 帧执行，且均已入队。直到 105 帧才按 1、2、3 依次执行，本帧仍只推进一次移动。
+空队列不阻塞模拟，也不代表网络异常。
 
 ### 玩法处理入口
 
@@ -102,7 +123,7 @@ earliestFrameID = max(currentFrameID, elapsedFrames) + 1
 
 确认号 N 保证该会话中序号不大于 N 的指令不会再执行，不保证每条都成功。
 例如 1～64 均已入队，65 因队满被拒绝。第一帧若只处理了 1～8，确认号只能到 8。
-待队列排空且已到 65 的最早执行帧时，确认号可以到 65。若期间已接纳 66，处理 66 时也能一并覆盖 65。
+待队列排空且已到 65 的收包下限时，确认号可以到 65。被拒绝的 65 无需等待其建议的未来帧。若期间已接纳 66，处理 66 时也能一并覆盖 65。
 
 ## 生命周期
 

@@ -61,6 +61,8 @@ if (battle.FrameStateSync.TryGetFrame(serverFrameID, out var frame))
 
 [有序输入与确认](MobaBattleInput.md)按 `CommandSeq` 累计确认。`battle.Input.PendingCommands` 可按提交顺序遍历，通过 `Count` 读取数量。
 编码时复制调用方的参数，缓存复用编码后的消息数组。发送失败或队满时 `SendCommand` 返回 `false`，输出序号为 0，不消耗序号。
+缓存保留发送时的 `TargetFrameID`，校时变化不会改写它。即使已过建议帧，指令也可能仍在服务器队列中，只有累计确认才能移除它。
+本人实际预测执行帧供后续重放使用，不能从建议帧或收到确认的时刻推算。
 
 假设已提交 1～5，当前没有确认。收到多帧后在同一次本地逻辑步前依次应用，结果如下。
 

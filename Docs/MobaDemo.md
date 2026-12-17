@@ -230,7 +230,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 | 方向 | 发送或采集入口 | 处理入口 | 载荷大小 |
 | --- | --- | --- | --- |
-| 输入上行 | `ClientBattle.Input.SendCommand(type, payload, out seq)` | `ServerBattle.Input.CommandHandler` | 含指令头共 2～1,024 字节 |
+| 输入上行 | `ClientBattle.Input.SendCommand(type, payload, out seq)` | `ServerBattle.Input.CommandHandler` | 含指令头共 3～1,024 字节 |
 | 状态下行 | `ServerBattle.FrameStateSync.CaptureState` | `ClientBattle.FrameStateSync.ApplyState` | 含快照头共 11～16,384 字节 |
 
 - **输入**　客户端要求本人已完成入房、当前对局已绑定主控单位。上行只传 `BattleId` 和[编码后的指令](Protocol/MobaBattleInput.md)。
@@ -240,7 +240,8 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 - **交付**　输入与快照都在收包时校验公共头并按局入队，逻辑步开始时再处理。旧局消息直接丢弃。`UnInit` 清除队列和回调。
 
 收包回调不推进 `BattleInstance` 或更新表现。双端共享[二进制编解码器](Protocol/MobaBattleSerialization.md)。
-输入发送、消费与累计确认见[有序输入与确认](Protocol/MobaBattleInput.md)。
+M4-04 的[输入头](Protocol/MobaBattleInput.md#共享指令格式)新增 `TargetFrameID`，双端需同步更新。只在操作时发送，正常改点和停止暂传 0，M4-05 接入本人预测后再启用上行 1 帧缓冲。
+服务器按收包下限和未来 4 帧窗口裁定计划帧，按玩家队列顺序消费。详见[服务端调度与累计确认](Protocol/MobaBattleInput.md#服务端调度)。
 客户端收到完整开局通知后建立主控绑定，单独的入房快照和状态帧均不会触发开局。
 
 ## 状态帧同步

@@ -8,8 +8,9 @@ internal sealed class PlayerInputQueue
 {
     private const int Capacity = 64;
     private const int MaxCommandsPerFrame = 8;
+    private const ulong MaxFutureFrames = 4;
     private readonly ServerMOBAAvatar _avatar;
-    private readonly Queue<(ulong EarliestFrameID, BattleInput Input)> _pending = new(Capacity);
+    private readonly Queue<(ulong ScheduledFrameID, BattleInput Input)> _pending = new(Capacity);
     private ulong _sessionId;
     private uint _lastReceivedSeq;
     private ulong _lastEligibleFrameID;
@@ -41,10 +42,12 @@ internal sealed class PlayerInputQueue
 
         _lastReceivedSeq = input.CommandSeq;
         _lastEligibleFrameID = earliestFrameID;
-        // 满队列拒绝新指令，只记录最新序号和生效帧，不覆盖已接纳的指令。
+        // 队满拒绝只受收包时刻下限约束，不为被拒绝的未来目标延后确认。
         if (_pending.Count < Capacity)
         {
-            _pending.Enqueue((earliestFrameID, input));
+            // 零和迟到目标都取收包下限。窗口从服务器下限起算，客户端不能无限阻塞队首。
+            ulong scheduledFrameID = Math.Clamp(input.TargetFrameID, earliestFrameID, earliestFrameID + MaxFutureFrames);
+            _pending.Enqueue((scheduledFrameID, input));
         }
     }
 
@@ -60,7 +63,8 @@ internal sealed class PlayerInputQueue
             return;
         }
 
-        for (int i = 0; i < MaxCommandsPerFrame && _pending.TryPeek(out var next) && next.EarliestFrameID <= context.FrameID; ++i)
+        // 建议帧可能倒退，仍只检查队首。后续指令到期也不能越过前面的操作。
+        for (int i = 0; i < MaxCommandsPerFrame && _pending.TryPeek(out var next) && next.ScheduledFrameID <= context.FrameID; ++i)
         {
             _pending.Dequeue();
             handler?.Invoke(context, EntityId, next.Input);

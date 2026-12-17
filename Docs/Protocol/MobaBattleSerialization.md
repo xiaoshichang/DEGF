@@ -31,7 +31,7 @@
 | `Remaining`、`End` | 剩余未读字节数与是否已经读完 |
 | `RequireEnd()` | 完整消息读完后检查尾部。嵌套字段后还有其他字段时，由最外层调用一次 |
 
-[BattleMessageLimits](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleMessageLimits.cs) 限制输入数组为 2～1,024 字节（含指令头）、状态为 11～16,384 字节（含快照头）。
+[BattleMessageLimits](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleMessageLimits.cs) 限制输入数组为 3～1,024 字节（含指令头）、状态为 11～16,384 字节（含快照头）。
 编码器只知道调用方传入的缓冲区大小。建议按消息最大长度提供切片，避免写完后才发现超出发送上限。较大的状态缓冲区由调用方复用，避免在循环里反复 `stackalloc`。
 
 基础读写直接使用传入内存，无需 `Dispose`。客户端和服务端的发送 API 目前需要精确长度的 `byte[]`，可以在交付时调用 `WrittenSpan.ToArray()`。
@@ -141,7 +141,8 @@ VarUInt32 和 VarUInt64 最多分别占 5 和 10 字节。小编号、数量或�
 ## 完整载荷示例
 
 [移动指令](MobaBattleInput.md#移动与停止)由 `BattleInputCodec` 处理公共头，`BattleMovementCodec` 处理坐标。
-序号占 1～5 字节，类型占 1 字节，坐标占 8 字节，整条指令长 10～14 字节。以下示例引用 `Moba.Battle`。
+序号占 1～5 字节，建议执行帧占 1～10 字节，类型占 1 字节，坐标占 8 字节。移动指令长 11～24 字节，停止指令长 3～16 字节。
+M4-04 起两端都必须编解码建议帧，旧格式没有此字段。以下示例引用 `Moba.Battle`。
 
 ```csharp
 // 客户端提交目的地。ClientBattleInput 分配序号并写入公共头。
@@ -158,14 +159,16 @@ static bool TryReadTarget(BattleInput input, out FixedNumerics.FixedVector2 targ
 }
 ```
 
-当序号为 300，目标点为 (2, −1) 时，完整指令为 `AC 02 01 00 00 4E 20 FF FF D8 F0`，共 11 字节。
+常规发送入口暂时写入 `00`，序号 300、目标点 (2, −1) 的指令为 `AC 02 00 01 00 00 4E 20 FF FF D8 F0`，共 12 字节。
+若在编码时指定建议执行帧 200，完整指令为 `AC 02 C8 01 01 00 00 4E 20 FF FF D8 F0`，共 13 字节。
 
 | 字节偏移 | 字节 | 解释 |
 | --- | --- | --- |
 | 0～1 | `AC 02` | VarUInt32 序号 300 |
-| 2 | `01` | 类型 1 |
-| 3～6 | `00 00 4E 20` | Int32 值 20000，除以 10,000 得到 2 |
-| 7～10 | `FF FF D8 F0` | Int32 值 −10000，除以 10,000 得到 −1 |
+| 2～3 | `C8 01` | VarUInt64 建议执行帧 200 |
+| 4 | `01` | 类型 1 |
+| 5～8 | `00 00 4E 20` | Int32 值 20000，除以 10,000 得到 2 |
+| 9～12 | `FF FF D8 F0` | Int32 值 −10000，除以 10,000 得到 −1 |
 
 执行者由 `ServerBattle.Input.CommandHandler` 的第二个参数提供。解析失败时直接拒绝该条指令，不能使用输出。
 状态下行通过 `ServerBattle.FrameStateSync.CaptureState` 与 `ClientBattle.FrameStateSync.ApplyState` 接入，见[逐帧快照格式](MobaBattleFrameSnapshot.md)。
@@ -191,7 +194,9 @@ static bool TryReadTarget(BattleInput input, out FixedNumerics.FixedVector2 targ
 | `81 00` | `ReadVarUInt32()` | 1 必须写成 `01` |
 | `FF FF FF FF 10` | `ReadVarUInt32()` | 第 5 字节超出 4 个有效位 |
 | `02 00 64 FF 9C` | `ReadCount(8, 4)` | 声明两个点，剩余字节仅够一个 |
-| `AC 02 01 00 00 4E 20 FF FF D8 F0 00` | 上述 `TryReadTarget` | 参数不是恰好 8 字节，返回 `false` |
+| `01 80 00 02` | `BattleInputCodec.TryDecode` | 建议帧 0 使用了非最短编码，返回 `false` |
+| `01 C8 01` | `BattleInputCodec.TryDecode` | 建议帧后缺少类型，返回 `false` |
+| `AC 02 C8 01 01 00 00 4E 20 FF FF D8 F0 00` | 上述 `TryReadTarget` | 参数不是恰好 8 字节，返回 `false` |
 
 ## 开局数据
 

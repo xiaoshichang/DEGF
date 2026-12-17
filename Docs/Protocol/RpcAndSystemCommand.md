@@ -134,7 +134,7 @@ MOBA uses the existing [Avatar proxy routes](#rpc-targets) and RPC argument enco
 
 | Direction | RPC on the receiving Avatar | Payload length in bytes |
 | --- | --- | --- |
-| Client to Game | `ServerMOBAAvatar.SubmitBattleInput(Guid battleId, byte[] payload)` | 2–1,024 including the command header |
+| Client to Game | `ServerMOBAAvatar.SubmitBattleInput(Guid battleId, byte[] payload)` | 3–1,024 including the command header |
 | Game to client | `ClientMOBAPlayerAvatar.ReceiveBattleState(Guid battleId, byte[] payload)` | 11–16,384 including the snapshot header |
 
 The Gate identifies the sender and Game validates the Gate and session. Game resolves the controlled unit from the current room and battle.
@@ -142,7 +142,8 @@ Each ready room member receives a [full snapshot followed by per-frame deltas](M
 The envelope carries the server frame ID, its monotonic time in microseconds, the recipient’s input acknowledgement and the snapshot type.
 Both receivers discard messages for other battles.
 
-Each input contains one [sequenced command](MobaBattleInput.md). Acknowledgements track completed processing on Game and do not trigger a separate RPC.
+Each input contains one [sequenced command](MobaBattleInput.md) with a suggested execution frame. Zero requests scheduling by arrival time.
+Acknowledgements track completed processing on Game and do not trigger a separate RPC.
 Lengths count only the array contents. The sender checks before serialization. The receiver checks after the RPC reader has decoded the array,
 so these limits do not bound transport allocation. See [MOBA battle delivery](../MobaDemo.md#实时业务消息入口) for the driver callbacks
 and [battle payload encoding](MobaBattleSerialization.md) for primitive formats and validation inside the byte array.

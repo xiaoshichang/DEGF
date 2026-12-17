@@ -28,6 +28,9 @@ namespace Moba.Client
         public ulong PredictionFrameID => (ulong)_predictionFrame;
         public double PredictionAlpha => _predictionFrame - PredictionFrameID;
 
+        /// <summary>建议在下一预测步执行输入。提前量已含上行缓冲，时间基准未就绪时交给服务器按收包时刻调度。</summary>
+        public ulong InputTargetFrameID => IsPredictionReady ? PredictionFrameID + 1 : 0;
+
         /// <summary>首份全量即可定位，至少有一帧连续余量后开始播放。</summary>
         public bool IsRenderReady { get; private set; }
         public ulong RenderFrameID => (ulong)_renderFrame;

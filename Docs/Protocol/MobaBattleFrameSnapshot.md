@@ -39,11 +39,11 @@
 头长 11～24 字节。含头总长最多 16,384 字节，预留最大头长后，业务数据在所有序号下都能使用的预算为 16,360 字节。
 `TryEncode` 按实际头长检查总长度。`TryDecode` 拒绝截断、超长、非法 VarUInt 和无效头字段。解码后 `Payload` 引用本条 RPC 的数组。
 
-例如第 300 帧，逻辑时间锚点 10,000,000 微秒，累计处理到指令 105，场上没有字段变化。该空差异帧占 12 字节。
+沿用[开局示例](MobaBattleSerialization.md#开局数据)的 1,000,000 微秒起点。第 300 帧的逻辑时间锚点为 11,000,000 微秒，累计处理到指令 105，场上没有字段变化。该空差异帧占 12 字节。
 
 ```text
-AC 02   00 00 00 00 00 98 96 80   69   01
-帧 300  时间 10000000              105  Delta
+AC 02   00 00 00 00 00 A7 D8 C0   69   01
+帧 300  时间 11000000              105  Delta
 ```
 
 ## 服务端帧末
@@ -53,11 +53,10 @@ AC 02   00 00 00 00 00 98 96 80   69   01
 3. `CaptureState(type)` 只读采集当前帧公共数据。相同类型只采集一次，不同玩家的[输入确认号](MobaBattleInput.md#累计确认)单独写入各自的头。
 4. `SendBattleState` 通过原有 RPC 提交发送。`LastSnapshotFrameID` 记录至少成功提交给一人的最近帧号。最后执行对局的可选帧末回调。
 
-`FixedTickScheduler.GetFrameTimeUs` 使用与[网络校时](../Foundation/NetworkTime.md)相同的 `Stopwatch` 时间基准，按整数计算。
+`FixedTickScheduler.GetFrameTimeUs` 从[开局数据](MobaBattleSerialization.md#开局数据)中的 `BattleStartTimeUs` 起算，使用与[网络校时](../Foundation/NetworkTime.md)相同的 Game 单调时间基准。
 
 ```text
-startUs = floor(startTimestamp × 1,000,000 / Stopwatch.Frequency)
-ServerTimeUs = startUs + floor(ServerFrameID × 1,000,000 / FrameRate)
+ServerTimeUs = BattleStartTimeUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 ```
 
 每帧从起点独立计算，补帧不会把相邻逻辑帧的时间压缩到同一个发送时刻。时间锚点描述理论帧边界，服务器实际完成的进度以 `ServerFrameID` 为准。
@@ -70,8 +69,8 @@ ServerTimeUs = startUs + floor(ServerFrameID × 1,000,000 / FrameRate)
   `LastReceivedServerFrameID` 只表示已入队的最高帧号。网络回调不应用状态，不推进确认。
 - 每个本地逻辑步开始时，`FrameStateSync.BeforeFixedTick` 按序应用最多 64 份快照，剩余快照留到下一步。
   例如一次收到 270 份连续小差异且未超出字节上限，前四步各处理 64 份，第五步处理余下的 14 份。不能丢弃中间差异或提前确认输入。
-  没有本地逻辑步的渲染帧只做表现插值，待处理快照保留到下一逻辑步。
-- 检查时间锚点严格递增，非零确认不得回退或超过本局本人成功提交的最大序号。`ApplyState(snapshot)` 成功后才更新
+  没有本地逻辑步的渲染帧仍更新时间轴并做表现插值，待处理快照保留到下一逻辑步。
+- 按上式检查时间锚点与本局起点、帧号严格一致，非零确认不得回退或超过本局本人成功提交的最大序号。`ApplyState(snapshot)` 成功后才更新
   `LastAppliedServerFrameID`、`ServerTimeUs` 和 `LastProcessedCommandSeq`。零确认不会撤销已经发布的进度。
 - 成功处理多份快照后，本地模拟仍只按自己的时钟消费当前这一步。不会用 `ServerFrameID` 重置 `FixedTickClock` 或 `BattleInstance.CurrentFrameID`，
   也不会在收包阶段写入 `Transform`。每份成功应用的快照都分别更新[权威帧历史与输入缓存](MobaBattleHistory.md)，预测和输入重放留到 M4。
@@ -95,11 +94,11 @@ ServerTimeUs = startUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 位置和拐点的每个分量必须在 [−100, 100] 米内。换路、跨过拐点和到达时更新路径。站立的十人全量为 172 字节，
 最大业务载荷为 `2 + 10 × (17 + 128 × 8) = 10,412` 字节。客户端先解析整帧，确认掩码、位置、方向、数量和末尾边界，再提交全部变化。
 
-例如第 300 帧、时间 10,000,000 微秒、确认到序号 105，只有 1 号位在 (2, −1) 停止，朝向 (1, 0)。
+例如第 300 帧、时间 11,000,000 微秒、确认到序号 105，只有 1 号位在 (2, −1) 停止，朝向 (1, 0)。
 下面为含头的 31 字节差异帧，第一行是快照头，第二行是掩码和一条记录。
 
 ```text
-AC 02 00 00 00 00 00 98 96 80 69 01
+AC 02 00 00 00 00 00 A7 D8 C0 69 01
 00 01 00 00 4E 20 FF FF D8 F0 00 00 27 10 00 00 00 00 00
 ```
 

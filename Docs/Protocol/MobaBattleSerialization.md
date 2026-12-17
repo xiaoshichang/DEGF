@@ -197,7 +197,15 @@ static bool TryReadTarget(BattleInput input, out FixedNumerics.FixedVector2 targ
 
 [BattleInitDataCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/InitData/BattleInitDataCodec.cs) 负责
 `OnBattleStarted(roomId, battleId, data)` 的 `data`。外层负责房间、非空对局 ID 和数组长度。开局包不使用实时输入或状态帧的头。
-本版替换原 200 字节阵容，双端需同时更新。固定长度为 448 字节，首 8 字节是大端 `UInt64 RandomSeed`，后接十条 44 字节记录。
+固定长度为 456 字节（8 + 8 + 10 × 44）。M4-01 增加开局时间，旧版 448 字节报文无法混用，双端需同时更新。
+
+| 包内偏移 | 字段 | 编码与约束 |
+| ---: | --- | --- |
+| 0 | RandomSeed | UInt64，本局随机种子 |
+| 8 | BattleStartTimeUs | Int64，必须为正。第 0 帧的 Game 单调时间，单位为微秒 |
+| 16 | Heroes | 十条 44 字节席位记录 |
+
+服务端创建本局时只采样一次开局时间。该时间与[网络校时](../Foundation/NetworkTime.md)同源，供服务端调度、[快照帧末校验](MobaBattleFrameSnapshot.md#服务端帧末)和[客户端战斗时间轴](../MobaNetworkTiming.md#三条时间轴)使用。
 
 席位号依次为 1～10，前五席蓝队，后五席红队。下表偏移相对于单条记录起点。所有定点字段按每单位 10,000 刻度量化，向量先 X 后 Y。
 
@@ -215,10 +223,10 @@ static bool TryReadTarget(BattleInput input, out FixedNumerics.FixedVector2 targ
 对局后续状态由[权威快照](MobaBattleFrameSnapshot.md)单独承载。
 
 完整示例的种子为 42，第一席真人 ID 为 `00112233-4455-6677-8899-aabbccddeeff`，其余九席为 AI。
-英雄 ID 从 1001 到 1004 循环，实体 ID 从 1 到 10，半径均为 0.5 米。第一行为种子，随后每行一个席位，换行不占字节。
+英雄 ID 从 1001 到 1004 循环，实体 ID 从 1 到 10，半径均为 0.5 米。第一行为种子和开局时间（1,000,000 微秒），随后每行一个席位，换行不占字节。
 
 ```text
-00 00 00 00 00 00 00 2A
+00 00 00 00 00 00 00 2A 00 00 00 00 00 0F 42 40
 33 22 11 00 55 44 77 66 88 99 AA BB CC DD EE FF 00 00 03 E9 00 00 00 01 FF F6 14 F0 FF FF 63 C0 00 00 27 10 00 00 00 00 00 00 13 88
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EA 00 00 00 02 FF F6 14 F0 FF FF B1 E0 00 00 27 10 00 00 00 00 00 00 13 88
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 EB 00 00 00 03 FF F6 14 F0 00 00 00 00 00 00 27 10 00 00 00 00 00 00 13 88

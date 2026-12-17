@@ -9,7 +9,7 @@ namespace Moba.Battle
     {
         private const int Precision = 10000;
         private const int HeroBytes = 16 + 4 + 4 + 8 + 8 + 4;
-        public const int MessageBytes = 8 + BattleSeat.Capacity * HeroBytes;
+        public const int MessageBytes = 8 + 8 + BattleSeat.Capacity * HeroBytes;
 
         public static byte[] Encode(BattleInitData data)
         {
@@ -20,6 +20,7 @@ namespace Moba.Battle
             var message = new byte[MessageBytes];
             var writer = new BattleWriter(message);
             writer.WriteUInt64(data.RandomSeed);
+            writer.WriteInt64(data.BattleStartTimeUs);
             foreach (var hero in data.Heroes)
             {
                 writer.WriteBytes(hero.Seat.AvatarId.ToByteArray());
@@ -42,6 +43,7 @@ namespace Moba.Battle
 
             var reader = new BattleReader(message);
             ulong seed = reader.ReadUInt64();
+            long battleStartTimeUs = reader.ReadInt64();
             var heroes = new HeroInitData[BattleSeat.Capacity];
             for (int i = 0; i < heroes.Length; ++i)
             {
@@ -52,7 +54,7 @@ namespace Moba.Battle
             }
             try
             {
-                data = new BattleInitData(battleId, seed, heroes);
+                data = new BattleInitData(battleId, seed, battleStartTimeUs, heroes);
                 return true;
             }
             catch (InvalidDataException)

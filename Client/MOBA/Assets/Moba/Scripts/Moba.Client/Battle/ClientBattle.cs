@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using Assets.Scripts.DE.Client.Network;
 using FixedTick;
 using Moba.Battle;
 
@@ -23,6 +24,7 @@ namespace Moba.Client
         public BattleInstance Battle { get; } = new BattleInstance();
         public ClientBattlePlayers Players { get; } = new ClientBattlePlayers();
         public ClientBattleInput Input { get; }
+        public ClientBattleTimeline Timeline { get; } = new ClientBattleTimeline();
         public ClientBattleFrameStateSync FrameStateSync { get; }
         public BattlePresentation Presentation { get; } = new BattlePresentation();
         public int FrameRate => _clock.FrameRate;
@@ -31,7 +33,7 @@ namespace Moba.Client
         public double InterpolationAlpha => _clock.InterpolationAlpha;
 
         /// <summary>初始化共享模拟和表现绑定，准备完成后开始累计本局时间。</summary>
-        internal void Init(BattleInitData initData, Guid localAvatarId, Action<FixedFrameContext> onFixedTick)
+        internal void Init(BattleInitData initData, Guid localAvatarId, NetworkClock clock, Action<FixedFrameContext> onFixedTick)
         {
             BattleId = initData.BattleId;
             try
@@ -39,6 +41,10 @@ namespace Moba.Client
                 Battle.Init(initData, BattleSceneView.LoadMap(), simulateMovement: false);
                 FrameStateSync.ApplyState = new BattleMovementCodec(Battle).Apply;
                 Players.Init(localAvatarId, initData.Heroes);
+                if (initData.Heroes.Count != 0)
+                {
+                    Timeline.Init(initData.BattleStartTimeUs, clock);
+                }
                 Presentation.Init(this);
                 _onFixedTick = onFixedTick;
                 _lastTimestamp = Stopwatch.GetTimestamp();
@@ -54,7 +60,8 @@ namespace Moba.Client
         internal void Update()
         {
             long now = Stopwatch.GetTimestamp();
-            _clock.Advance(now - _lastTimestamp);
+            long elapsed = now - _lastTimestamp;
+            _clock.Advance(elapsed);
             _lastTimestamp = now;
 
             for (int i = 0; i < MaxFramesPerUpdate && _clock.TryConsumeFrame(out var context); ++i)
@@ -73,6 +80,7 @@ namespace Moba.Client
                 }
                 Presentation.CaptureFrame();
             }
+            Timeline.Advance((double)elapsed / Stopwatch.Frequency, FrameStateSync);
             Presentation.Interpolate((float)InterpolationAlpha);
         }
 
@@ -82,6 +90,7 @@ namespace Moba.Client
             _onFixedTick = null;
             _clock.Reset();
             Presentation.UnInit();
+            Timeline.UnInit();
             FrameStateSync.UnInit();
             Input.UnInit();
             Players.UnInit();

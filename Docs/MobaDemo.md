@@ -132,7 +132,7 @@ MOBA 的配置、局内逻辑和表现统一以米为长度单位，字段名省
   AI 按席位顺序循环使用升序英雄 ID，`AvatarId` 为空。AI 不创建局外 Avatar、连接或输入队列，不参与房主转移和就绪校验。
 - 房间从本局分配器按席位取 ID，生成随机种子和出生姿态。原型阵型的蓝、红队分别在 X = −65、+65 处面向对方，队内 Y 依次为 −4、−2、0、2、4。
   同队相邻中心间隔 2 米，此阵型要求 `0 < CollisionRadius < 1`，确保初始碰撞体互不接触。
-- 服务端一次编码[开局数据](Protocol/MobaBattleSerialization.md#开局数据)，同一局向各真人发送相同的 448 字节。客户端检查房间、本人席位和本地英雄表后才启动。
+- 服务端一次编码[开局数据](Protocol/MobaBattleSerialization.md#开局数据)，同一局向各真人发送相同的 456 字节，包含本局统一的 `BattleStartTimeUs`。客户端检查房间、本人席位和本地英雄表后才启动。
   接管会话从空间快照取得对局 ID，通过 `RequestBattleLineup(roomId, battleId)` 取得原始开局包。发送成功后仅该成员下一份快照从全量开始。
   开局包只描述第 0 帧，不能恢复进行中的动态玩法状态。
 - 结束对局清空阵容及真人就绪状态，保留仍在房间内的真人席位和选择。下次开局重新补位。
@@ -176,7 +176,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 | 注册顺序 | 系统 | 单局职责 |
 | --- | --- | --- |
-| 1 | `BattleInitDataSystem` | 持有只读 `BattleInitData`，提供对局 ID、种子和按席位排序的英雄初始数据 |
+| 1 | `BattleInitDataSystem` | 持有只读 `BattleInitData`，提供对局 ID、种子、开局时间和按席位排序的英雄初始数据 |
 | 2 | `BattleRandomSystem` | 由种子建立一条[确定性随机流](Foundation/DeterministicRandom.md)，提供取值、概率判断、保存和恢复状态 |
 | 3 | `BattleCollisionSystem` | 创建[碰撞世界](Foundation/CollisionWorld.md)，管理碰撞体到实体 ID 的映射 |
 | 4 | `BattleEntitySystem` | 建立实体索引和有序集合，第二阶段才创建英雄 |
@@ -281,7 +281,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 `MobaGameInstance` 注册 [NetworkTimeSync](Foundation/NetworkTime.md)。本人世界快照应用后即在大厅开始校时，在房间等待和同房重开期间持续采样。
 客户端可以通过 `GetGameSystem<NetworkTimeSync>().Clock` 查询估算的 Game 时间、RTT、抖动和偏移，使用前检查 `IsSynchronized`。
-校时独立于 `ClientBattle`。`ClientBattle.FrameStateSync.ServerTimeUs` 给出最近应用的权威帧对应的单调时间，[M4-01 客户端战斗时间轴](MobaNetworkTiming.md#三条时间轴)将结合该帧号、时间锚点和有效校时结果估算本局进度。
+校时独立于 `ClientBattle`。[客户端战斗时间轴](MobaNetworkTiming.md#三条时间轴)以 `BattleStartTimeUs` 为第 0 帧，结合有效校时估算本局进度。`ClientBattle.FrameStateSync.ServerTimeUs` 仍表示最近应用的权威帧末时间。
 
 ## 客户端逻辑帧与表现插值
 
@@ -290,11 +290,13 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 1. [ClientBattle](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattle.cs) 用 `Stopwatch` 累计时间，
    按 30 Hz 执行 0～4 次逻辑步，剩余积压留到下一帧。每步结束时采样绑定对象的逻辑姿态。
-2. [BattlePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattlePresentation.cs) 每个渲染帧执行一次插值，包括没有逻辑步的帧。
+2. `ClientBattle.Timeline` 每个渲染帧更新一次。校时有效且已应用全量后计算本人预测目标，连续两帧可用后开始推进远端播放位置。
+   本阶段保留原有的输入调度和视图插值，M4-02 再按远端播放位置读取权威姿态。
+3. [BattlePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattlePresentation.cs) 每个渲染帧执行一次插值，包括没有逻辑步的帧。
    调用 `clientBattle.Presentation.Bind(target, readPose)` 绑定视图及只读采样函数，以初始姿态填充两个端点。
    后续用 `InterpolationAlpha` 在最近两份姿态间做位置线性插值和旋转球面插值。结果只写入绑定的 Unity Transform。
    单独释放视图前调用 `Unbind(target)`，场景对象由创建方销毁。
-3. [BattleSceneView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleSceneView.cs) 按 `BattleEntityId` 绑定英雄根节点，
+4. [BattleSceneView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleSceneView.cs) 按 `BattleEntityId` 绑定英雄根节点，
    在渲染帧更新待机与跑步动画、镜头和点击反馈。每个渲染帧只采集一次操作，按[移动与停止](Protocol/MobaBattleInput.md#移动与停止)提交。
    结束时先解除绑定和镜头，再销毁地图与子对象并释放资源句柄。
 
@@ -309,7 +311,7 @@ M3 每个本地步只采一次姿态，同步队列在一步中应用多份快�
 [ServerBattle](../Server/MOBA/Moba.Server/Battle/ServerBattle.cs)，由它持有本局的
 [FixedTickScheduler](../Server/MOBA/Moba.Server/Timing/FixedTickScheduler.cs)，在 Game 线程上驱动权威模拟。
 
-调度器用 `Stopwatch` 的时间增量推进[固定逻辑帧时钟](Foundation/FixedTick.md)。每次唤醒最多消费 4 帧，
+调度器从 `BattleStartTimeUs` 起算，将初始化耗时计入首轮调度。使用 `MonotonicTime.NowMicroseconds` 的时间增量推进[固定逻辑帧时钟](Foundation/FixedTick.md)。每次唤醒最多消费 4 帧，
 扣除回调耗时后将剩余等待向上取整到毫秒。出现积压或下一帧已到期时，用 0 ms 的一次性 `DETimer` 交回事件循环后继续。
 调度异常时由房间调用 `EndBattle()`，调度器记录房间 ID、帧号和异常。
 

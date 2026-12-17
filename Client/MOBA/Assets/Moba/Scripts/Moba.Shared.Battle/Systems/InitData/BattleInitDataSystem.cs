@@ -9,6 +9,7 @@ namespace Moba.Battle
         public BattleInitData Data { get; private set; }
         public Guid BattleId => Data.BattleId;
         public ulong RandomSeed => Data.RandomSeed;
+        public long BattleStartTimeUs => Data.BattleStartTimeUs;
         public IReadOnlyList<HeroInitData> Heroes => Data.Heroes;
 
         internal BattleInitDataSystem(BattleInitData data)

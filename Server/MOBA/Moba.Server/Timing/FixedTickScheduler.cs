@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using DE.Server.NativeBridge;
+using DE.Share.Foundation;
 using FixedTick;
 
 namespace Moba.Timing;
@@ -13,14 +13,14 @@ internal sealed class FixedTickScheduler
     private readonly Action<FixedFrameContext> _onFixedTick;
     private readonly Action _onTimer;
     private readonly Action _onFailure;
-    private long _startTimestamp;
-    private long _lastTimestamp;
+    private long _battleStartTimeUs;
+    private long _lastTimeUs;
     private ulong _timerId;
 
     public FixedTickScheduler(Guid spaceId, int frameRate, Action<FixedFrameContext> onFixedTick, Action onFailure)
     {
         _spaceId = spaceId;
-        _clock = new FixedTickClock(frameRate, Stopwatch.Frequency);
+        _clock = new FixedTickClock(frameRate, 1_000_000);
         _onFixedTick = onFixedTick;
         _onFailure = onFailure;
         _onTimer = OnTimer;
@@ -30,15 +30,16 @@ internal sealed class FixedTickScheduler
     public long PendingFrames => _clock.PendingFrames;
     public bool IsRunning { get; private set; }
 
-    public void Start()
+    public void Start(long battleStartTimeUs)
     {
         if (IsRunning)
         {
             return;
         }
 
-        _startTimestamp = Stopwatch.GetTimestamp();
-        _lastTimestamp = _startTimestamp;
+        // 初始化消耗的时间也属于本局，首次唤醒时一并计入。
+        _battleStartTimeUs = battleStartTimeUs;
+        _lastTimeUs = _battleStartTimeUs;
         ScheduleNext();
         IsRunning = true;
     }
@@ -46,16 +47,15 @@ internal sealed class FixedTickScheduler
     /// <summary>按实际收包时刻计算下一帧。积压的历史帧不能提前消费刚收到的指令。</summary>
     public ulong GetNextInputFrameID()
     {
-        long elapsed = Stopwatch.GetTimestamp() - _startTimestamp;
+        long elapsed = MonotonicTime.NowMicroseconds - _battleStartTimeUs;
         ulong elapsedFrames = (ulong)((Int128)elapsed * _clock.FrameRate / _clock.Frequency);
         return checked(Math.Max(CurrentFrameID, elapsedFrames) + 1);
     }
 
-    /// <summary>与网络校时使用相同的 Stopwatch 单调时间基准。补帧时按理论帧边界计算，不采样发送时间。</summary>
+    /// <summary>以开局包中的 Game 单调时间为起点。补帧时按理论帧边界计算，不采样发送时间。</summary>
     public long GetFrameTimeUs(ulong frameID)
     {
-        Int128 startUs = (Int128)_startTimestamp * 1_000_000 / _clock.Frequency;
-        return checked((long)(startUs + (Int128)frameID * 1_000_000 / _clock.FrameRate));
+        return checked((long)(_battleStartTimeUs + (Int128)frameID * _clock.Frequency / _clock.FrameRate));
     }
 
     public void Stop()
@@ -74,14 +74,14 @@ internal sealed class FixedTickScheduler
         _timerId = 0;
         try
         {
-            long now = Stopwatch.GetTimestamp();
-            long elapsed = now - _lastTimestamp;
+            long now = MonotonicTime.NowMicroseconds;
+            long elapsed = now - _lastTimeUs;
             _clock.Advance(elapsed);
-            _lastTimestamp = now;
+            _lastTimeUs = now;
             if (elapsed >= _clock.Frequency)
             {
                 DELogger.Warn(nameof(FixedTickScheduler),
-                    $"Space {_spaceId} woke after {elapsed * 1000 / _clock.Frequency} ms at frame {CurrentFrameID}, {PendingFrames} frames pending.");
+                    $"Space {_spaceId} woke after {elapsed / 1000} ms at frame {CurrentFrameID}, {PendingFrames} frames pending.");
             }
 
             for (int i = 0; i < MaxFramesPerWake && _clock.TryConsumeFrame(out var context); ++i)
@@ -106,8 +106,8 @@ internal sealed class FixedTickScheduler
     private void ScheduleNext()
     {
         // 扣除本次回调耗时，正等待向上取整到毫秒。积压或已到期时交回事件循环再补帧。
-        long remaining = _clock.TimeUntilNextFrame - (Stopwatch.GetTimestamp() - _lastTimestamp);
-        int delayMilliseconds = remaining <= 0 ? 0 : (int)(1 + (remaining * 1000 - 1) / _clock.Frequency);
+        long remaining = _clock.TimeUntilNextFrame - (MonotonicTime.NowMicroseconds - _lastTimeUs);
+        int delayMilliseconds = remaining <= 0 ? 0 : (int)((remaining + 999) / 1000);
         _timerId = DETimer.AddTimer(delayMilliseconds, _onTimer);
     }
 }

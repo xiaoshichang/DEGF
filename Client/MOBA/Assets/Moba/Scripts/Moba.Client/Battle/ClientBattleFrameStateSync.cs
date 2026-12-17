@@ -76,7 +76,7 @@ namespace Moba.Client
                 var (snapshot, bytes) = _pending.Dequeue();
                 _pendingBytes -= bytes;
                 uint ack = snapshot.LastProcessedCommandSeq;
-                if ((LastAppliedServerFrameID != 0 && snapshot.ServerTimeUs <= ServerTimeUs)
+                if (!_owner.Timeline.MatchesFrameTime(snapshot.ServerFrameID, snapshot.ServerTimeUs)
                     || ack > _owner.Input.LastSentCommandSeq || (ack != 0 && ack < LastProcessedCommandSeq))
                 {
                     Stop("Invalid snapshot time or command acknowledgement.");

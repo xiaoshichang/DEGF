@@ -2,6 +2,7 @@ using DE.Server.Entities;
 using DE.Server.NativeBridge;
 using DE.Share.DataFramework;
 using DE.Share.Entities;
+using DE.Share.Foundation;
 using FixedNumerics;
 using FixedTick;
 using Moba.Battle;
@@ -147,7 +148,7 @@ public partial class ServerMOBASpace : ServerSpace
             var position = new FixedVector2(-65 * facing, offset);
             heroes[i] = new HeroInitData(seat, entityIds.Allocate(), position, new FixedVector2(facing, 0), radius);
         }
-        return new BattleInitData(Guid.NewGuid(), (ulong)Random.Shared.NextInt64(), heroes);
+        return new BattleInitData(Guid.NewGuid(), (ulong)Random.Shared.NextInt64(), MonotonicTime.NowMicroseconds, heroes);
     }
 
     internal void RequestStart(ServerMOBAAvatar requester)

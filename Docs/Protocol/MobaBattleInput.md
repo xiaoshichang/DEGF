@@ -62,11 +62,11 @@
 
 ## 服务端调度
 
-[FixedTickScheduler](../../Server/MOBA/Moba.Server/Timing/FixedTickScheduler.cs) 以启动时的 `Stopwatch` 计数为起点。
+[FixedTickScheduler](../../Server/MOBA/Moba.Server/Timing/FixedTickScheduler.cs) 以[开局数据](MobaBattleSerialization.md#开局数据)的 `BattleStartTimeUs` 为起点。
 对同一局使用和固定帧时钟一致的计数频率，按整数计算，避免将 30 Hz 近似为 33 毫秒。
 
 ```text
-elapsedFrames = floor((receivedTimestamp - startTimestamp) × frameRate / frequency)
+elapsedFrames = floor((receivedTimeUs - BattleStartTimeUs) × frameRate / 1,000,000)
 earliestFrameID = max(currentFrameID, elapsedFrames) + 1
 ```
 

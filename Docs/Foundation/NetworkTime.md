@@ -23,7 +23,7 @@ if (clock?.IsSynchronized == true)
 估算值更新到最近一次收样或系统更新的时刻。它没有日历含义，不能跨 Game 直接比较。
 Game 线程可能积压逻辑帧，权威战斗帧仍需由服务器单独提供。网络时钟不会调用 `FixedTickClock.Reset` 或修改战斗帧号。
 
-[MOBA 的 M4 设计](../MobaNetworkTiming.md#三条时间轴)在 `ClientBattle` 内计算预测与表现时间。
+[MOBA 战斗时间轴](../MobaNetworkTiming.md#三条时间轴)在 `ClientBattle` 内结合本局 `BattleStartTimeUs` 和权威历史，维护服务器估算进度、本人预测目标与远端播放位置。
 公共校时系统继续提供 Game 时间和往返统计，`Jitter` 反映 RTT 的变化，无法单独描述上行输入或下行快照的抖动。
 
 ## 四时间戳与采样

@@ -49,7 +49,7 @@ namespace Moba.Client
                 throw new InvalidOperationException("A battle is already running.");
             }
             var battle = new ClientBattle();
-            battle.Init(initData, player.Guid, onFixedTick);
+            battle.Init(initData, player.Guid, GetGameSystem<NetworkTimeSync>().Clock, onFixedTick);
             CurrentBattle = battle;
             try
             {

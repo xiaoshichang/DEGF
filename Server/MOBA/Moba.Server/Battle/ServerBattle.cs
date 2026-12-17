@@ -48,7 +48,7 @@ public sealed class ServerBattle
             _onFixedTick = onFixedTick;
             FrameStateSync.Init(room);
             _scheduler = new FixedTickScheduler(room.Guid, BattleInstance.FrameRate, OnFixedTick, onFailure);
-            _scheduler.Start();
+            _scheduler.Start(initData.BattleStartTimeUs);
         }
         catch
         {

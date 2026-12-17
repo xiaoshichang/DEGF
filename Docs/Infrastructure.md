@@ -119,6 +119,10 @@ dotnet build Client/MOBA/MOBA.sln -c Debug
 
 在相应的 `Server/MMO/Scripts` 或 `Server/MOBA/Scripts` 下使用 `start_server_cluster.py` 和 `kill_server_cluster.py`，也可使用同名批处理。
 默认加载同一 Demo 的配置和公共 Debug 引擎。自定义 `--config` 和 `--exe` 时，停止命令也传入相同路径。停止脚本会强制结束匹配的节点。
+Windows 启动脚本为每个节点创建独立控制台，按 GM、Login、Gate、Game 的顺序在主屏工作区排成两行三列。
+窗口标题由启动脚本统一设置，保留 `DEGF-MMO-` 或 `DEGF-MOBA-` 前缀，供窗口排列和关闭时识别所属 Demo。
+DEServer 运行时关闭当前控制台的快速编辑，避免鼠标选中文字时同步日志阻塞节点主线程。
+如果旧版节点的控制台已进入选中状态，按 Esc 取消选区。已超时的登录需要重新发起。
 日志和性能采样文件分别在该 Demo 的 `Scripts/logs` 和 `Scripts/performance`。启动命令和 Dashboard 地址见[项目首页](../README.md)。
 
 ## 编码规范

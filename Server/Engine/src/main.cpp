@@ -16,15 +16,34 @@
 
 namespace
 {
-	void SetConsoleTitleForServer(const std::string& serverId)
-	{
 #ifdef _WIN32
-		const auto title = "DEGF-" + serverId;
-		::SetConsoleTitleA(title.c_str());
-#else
-		(void)serverId;
+	class ServerConsole
+	{
+	public:
+		ServerConsole()
+		{
+			// The cluster launcher owns the console title, including the demo prefix used for tiling.
+			// Quick Edit selection blocks synchronous console writes on the server thread.
+			if (::GetConsoleMode(input_, &originalMode_) && (originalMode_ & ENABLE_QUICK_EDIT_MODE) != 0)
+			{
+				changed_ = ::SetConsoleMode(input_, (originalMode_ | ENABLE_EXTENDED_FLAGS) & ~ENABLE_QUICK_EDIT_MODE) != FALSE;
+			}
+		}
+
+		~ServerConsole()
+		{
+			if (changed_)
+			{
+				::SetConsoleMode(input_, originalMode_ | ENABLE_EXTENDED_FLAGS);
+			}
+		}
+
+	private:
+		HANDLE input_ = ::GetStdHandle(STD_INPUT_HANDLE);
+		DWORD originalMode_ = 0;
+		bool changed_ = false;
+	};
 #endif
-	}
 
 	std::unique_ptr<de::server::engine::ServerBase> CreateServer(
 		const de::server::engine::config::ClusterConfig& clusterConfig,
@@ -75,7 +94,9 @@ int main(int argc, char* argv[])
 		{
 			serverId = std::string(de::server::engine::config::GetCanonicalGmServerId());
 		}
-		SetConsoleTitleForServer(serverId);
+#ifdef _WIN32
+		const ServerConsole console;
+#endif
 
 		const auto clusterConfig = de::server::engine::config::LoadClusterConfig(configPath);
 		de::server::engine::Logger::Init(serverId, clusterConfig.logging);

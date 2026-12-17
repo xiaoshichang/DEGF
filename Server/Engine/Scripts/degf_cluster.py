@@ -8,7 +8,6 @@ import sys
 import shlex
 import signal
 import time
-import shutil
 from pathlib import Path
 
 
@@ -28,37 +27,7 @@ def make_window_title(server_id: str, prefix: str) -> str:
 
 def make_windows_server_command(exe_path: Path, config_path: Path, server_id: str, prefix: str) -> str:
     title = make_window_title(server_id, prefix)
-    return f'title {title} & "{exe_path}" "{config_path}" "{server_id}"'
-
-
-def make_windows_terminal_args(
-    wt_path: str,
-    server_ids: list[str],
-    exe_path: Path,
-    config_path: Path,
-    prefix: str,
-) -> list[str]:
-    args = [wt_path, "--window", "new"]
-
-    for index, server_id in enumerate(server_ids):
-        if index > 0:
-            args.append(";")
-
-        title = make_window_title(server_id, prefix)
-        args.extend(
-            [
-                "new-tab",
-                "--title",
-                title,
-                "--startingDirectory",
-                str(ENGINE_DIR),
-                "cmd.exe",
-                "/k",
-                make_windows_server_command(exe_path, config_path, server_id, prefix),
-            ]
-        )
-
-    return args
+    return f'title {title}& "{exe_path}" "{config_path}" "{server_id}"'
 
 
 def resolve_default_exe_path() -> Path:
@@ -118,8 +87,6 @@ public static class Win32WindowTools {
     public static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
     [DllImport("user32.dll")]
     public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);
-    [DllImport("user32.dll")]
-    public static extern int GetSystemMetrics(int nIndex);
 
     public static string GetTitle(IntPtr hWnd) {
         int length = GetWindowTextLength(hWnd);
@@ -154,10 +121,10 @@ public static class Win32WindowTools {
 $layout = $env:DEGF_WINDOW_LAYOUT | ConvertFrom-Json
 $rows = [int]$env:DEGF_WINDOW_ROWS
 $columns = [int]$env:DEGF_WINDOW_COLUMNS
-$screenWidth = [Win32WindowTools]::GetSystemMetrics(0)
-$screenHeight = [Win32WindowTools]::GetSystemMetrics(1)
-$cellWidth = [Math]::Max(320, [Math]::Floor($screenWidth / $columns))
-$cellHeight = [Math]::Max(240, [Math]::Floor($screenHeight / $rows))
+Add-Type -AssemblyName System.Windows.Forms
+$area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$cellWidth = [Math]::Floor($area.Width / $columns)
+$cellHeight = [Math]::Floor($area.Height / $rows)
 foreach ($entry in $layout) {
     $hWnd = [IntPtr]::Zero
     for ($attempt = 0; $attempt -lt 80; $attempt++) {
@@ -178,8 +145,8 @@ foreach ($entry in $layout) {
     $column = $entry.index % $columns
     [Win32WindowTools]::MoveWindow(
         $hWnd,
-        [int]($column * $cellWidth),
-        [int]($row * $cellHeight),
+        [int]($area.Left + $column * $cellWidth),
+        [int]($area.Top + $row * $cellHeight),
         [int]$cellWidth,
         [int]$cellHeight,
         $true
@@ -327,30 +294,20 @@ def start_cluster(config_path: Path, exe_path: Path, prefix: str) -> None:
     started_processes: list[subprocess.Popen[str]] = []
     try:
         if sys.platform == "win32":
-            wt_path = shutil.which("wt.exe")
-            if wt_path:
+            for server_id in server_ids:
+                title = make_window_title(server_id, prefix)
+                # Pass CMD a raw command line; argument lists escape quotes with backslashes that CMD treats literally.
+                command = make_windows_server_command(exe_path, config_path, server_id, prefix)
                 process = subprocess.Popen(
-                    make_windows_terminal_args(wt_path, server_ids, exe_path, config_path, prefix),
+                    f'cmd.exe /d /s /k "{command}"',
                     cwd=str(ENGINE_DIR),
+                    creationflags=subprocess.CREATE_NEW_CONSOLE,
                 )
                 started_processes.append(process)
-                for server_id in server_ids:
-                    print(f"Started {server_id} in tab {make_window_title(server_id, prefix)}")
-            else:
-                for server_id in server_ids:
-                    title = make_window_title(server_id, prefix)
-                    # Pass CMD a raw command line; argument lists escape quotes with backslashes that CMD treats literally.
-                    command = make_windows_server_command(exe_path, config_path, server_id, prefix)
-                    process = subprocess.Popen(
-                        f'cmd.exe /d /s /k "{command}"',
-                        cwd=str(ENGINE_DIR),
-                        creationflags=subprocess.CREATE_NEW_CONSOLE,
-                    )
-                    started_processes.append(process)
-                    print(f"Started {server_id} in window {title}")
-                    time.sleep(0.2)
+                print(f"Started {server_id} in window {title}")
+                time.sleep(0.2)
 
-                arrange_windows_with_powershell(server_ids, prefix)
+            arrange_windows_with_powershell(server_ids, prefix)
         else:
             for server_id in server_ids:
                 process = subprocess.Popen(

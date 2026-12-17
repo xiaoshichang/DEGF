@@ -20,7 +20,7 @@ namespace Moba.Client
         private static readonly int Speed = Animator.StringToHash("Speed");
         private static readonly Plane Ground = new Plane(Vector3.up, Vector3.zero);
         private readonly List<AssetLoadHandle> _handles = new();
-        private readonly Dictionary<BattleEntityId, (Transform Root, Animator Model, BattleHero Hero)> _views = new();
+        private readonly (Transform Root, Animator Model)[] _views = new (Transform, Animator)[BattleSeat.Capacity];
         private GameObject _root;
         private ClientBattle _owner;
         private CameraRig _camera;
@@ -87,10 +87,9 @@ namespace Moba.Client
                 model.transform.localScale *= 1.12f;
                 var animator = model.GetComponent<Animator>();
                 animator.applyRootMotion = false;
-                _views.Add(hero.Id, (root, animator, hero));
-                var pose = ReadPose(hero);
+                _views[hero.Seat.SeatId - 1] = (root, animator);
+                var pose = BattleHeroPose.ToPose(hero.Transform.Position, hero.Transform.Direction);
                 root.SetLocalPositionAndRotation(pose.position, pose.rotation);
-                owner.Presentation.Bind(root, () => ReadPose(hero));
                 Ring(root, hero.Seat.TeamId == 1 ? blue : red, .59f, .055f);
                 if (hero.Id == localId)
                 {
@@ -118,13 +117,6 @@ namespace Moba.Client
             CameraModule.Instance.ActivateCamera(_camera, BlendParam.Cut);
         }
 
-        private static Pose ReadPose(BattleHero hero)
-        {
-            var p = hero.Transform.Position;
-            var d = hero.Transform.Direction;
-            return new Pose(new Vector3(p.X.ToFloat(), 0, p.Y.ToFloat()), Quaternion.LookRotation(new Vector3(d.X.ToFloat(), 0, d.Y.ToFloat())));
-        }
-
         private static Transform Ring(Transform parent, Material material, float radius, float width)
         {
             var ring = new GameObject("Indicator").AddComponent<LineRenderer>();
@@ -144,13 +136,17 @@ namespace Moba.Client
             return ring.transform;
         }
 
+        /// <summary>模型和动画使用同一个播放时刻，镜头在所有英雄更新后跟随。</summary>
+        internal void ApplyPose(int slot, Pose pose, bool moving)
+        {
+            var view = _views[slot];
+            view.Root.SetLocalPositionAndRotation(pose.position, pose.rotation);
+            view.Model.SetFloat(Speed, moving ? 1 : 0);
+        }
+
         /// <summary>每个渲染帧只采集一次点击，发送目标坐标，不在本地预走。</summary>
         internal void Render()
         {
-            foreach (var view in _views.Values)
-            {
-                view.Model.SetFloat(Speed, view.Hero.Movement.IsMoving ? 1 : 0);
-            }
             if (_follow)
             {
                 _focus.position = _local.position;
@@ -216,14 +212,10 @@ namespace Moba.Client
             }
         }
 
-        /// <summary>先移除采样和镜头依赖，再销毁场景并归还资源句柄。兼容加载中断。</summary>
+        /// <summary>先释放视图引用和镜头，再销毁场景并归还资源句柄。兼容加载中断。</summary>
         internal void UnInit()
         {
-            foreach (var view in _views.Values)
-            {
-                _owner.Presentation.Unbind(view.Root);
-            }
-            _views.Clear();
+            Array.Clear(_views, 0, _views.Length);
             if (_camera != null)
             {
                 CameraModule.Instance.DestroyCamera(_camera);

@@ -249,7 +249,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 每位成员的当前会话首次收到 `Full`，后续 `Delta` 仅描述相对于前一权威帧的变化。补帧也逐帧发送。无变化时仍发送快照头。
 `ClientBattle.FrameStateSync` 在每个本地逻辑步前按序应用待处理快照，成功后才更新权威帧号、时间锚点与输入确认。同步不会重设本地时钟或直接修改视图。
 
-客户端按 `ServerFrameID` 保存[最近 64 帧的权威进度](Protocol/MobaBattleHistory.md)，包括时间锚点和本人的累计确认。
+客户端按 `ServerFrameID` 保存[最近 64 帧的权威状态](Protocol/MobaBattleHistory.md)，包括时间锚点、本人的累计确认和十名英雄的逻辑状态。
 `ClientBattle.Input` 按提交顺序缓存最多 128 条未确认指令。只有快照应用成功时才按累计确认移除指令，结束对局时清空两份缓存。
 
 `BattleMovementCodec` 按席位编码[英雄姿态与剩余路径](Protocol/MobaBattleFrameSnapshot.md#移动状态)。
@@ -288,22 +288,16 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 收包后，`MobaGameInstance.Update()` 先调用基类更新局外系统，再驱动当前战斗。MOBA 不注册 `EntityUpdateSystem`。
 战斗更新异常会记录本地帧号并结束当前战斗。
 
-1. [ClientBattle](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattle.cs) 用 `Stopwatch` 累计时间，
-   按 30 Hz 执行 0～4 次逻辑步，剩余积压留到下一帧。每步结束时采样绑定对象的逻辑姿态。
-2. `ClientBattle.Timeline` 每个渲染帧更新一次。校时有效且已应用全量后计算本人预测目标，连续两帧可用后开始推进远端播放位置。
-   本阶段保留原有的输入调度和视图插值，M4-02 再按远端播放位置读取权威姿态。
-3. [BattlePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattlePresentation.cs) 每个渲染帧执行一次插值，包括没有逻辑步的帧。
-   调用 `clientBattle.Presentation.Bind(target, readPose)` 绑定视图及只读采样函数，以初始姿态填充两个端点。
-   后续用 `InterpolationAlpha` 在最近两份姿态间做位置线性插值和旋转球面插值。结果只写入绑定的 Unity Transform。
-   单独释放视图前调用 `Unbind(target)`，场景对象由创建方销毁。
-4. [BattleSceneView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleSceneView.cs) 按 `BattleEntityId` 绑定英雄根节点，
-   在渲染帧更新待机与跑步动画、镜头和点击反馈。每个渲染帧只采集一次操作，按[移动与停止](Protocol/MobaBattleInput.md#移动与停止)提交。
-   结束时先解除绑定和镜头，再销毁地图与子对象并释放资源句柄。
+1. [ClientBattle](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattle.cs) 用 `Stopwatch` 累计时间，按 30 Hz 执行 0～4 次逻辑步，剩余积压留到下一帧。
+   每步开始前按序应用快照，每份快照应用成功后，`ClientBattleFrameStateSync` 将同步进度和英雄状态一起写入本局历史。空差异占一帧，无新快照时不重复采样。
+2. `ClientBattle.Timeline` 每个渲染帧更新一次。校时有效且已应用全量后计算本人预测目标。远端播放只依赖已应用的连续历史。
+3. [BattlePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattlePresentation.cs) 通过 `TryGetFrame` 只读查询相邻权威帧，在渲染时将英雄的逻辑状态转换为 [Unity 姿态](MobaNetworkTiming.md#下行姿态缓冲与播放)。
+   首份全量先显示静态姿态，连续两帧可用后预留 1 帧，按 `RenderFrameID` 和 `RenderAlpha` 在相邻帧间插值。即使本地没有逻辑步也更新一次表现。
+4. [BattleSceneView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleSceneView.cs) 按席位更新英雄根节点、待机与跑步动画，随后更新跟随镜头和点击反馈。
+   每个渲染帧只采集一次操作，按[移动与停止](Protocol/MobaBattleInput.md#移动与停止)提交。结束时释放视图、镜头、地图与资源句柄。
 
-`CurrentFrameID` 仅表示本局的本地帧号。相邻逻辑帧插值会引入约一个逻辑步长的显示延迟。
-M3 每个本地步只采一次姿态，同步队列在一步中应用多份快照时，中间姿态不会单独留给渲染。
-[M4 开发计划](MobaDevelopmentPlan.md#m4-移动预测与服务器校正)先为全部英雄增加[按权威帧采样的播放缓冲](MobaNetworkTiming.md#下行姿态缓冲与播放)，
-随后将本人切换到预测、校正与重放，远端真人和 AI 继续播放权威姿态。
+`CurrentFrameID` 和 `InterpolationAlpha` 仅反映本地逻辑步。通过 `Presentation.Bind(target, readPose)` 单独注册的本地对象仍按最近两个本地步插值，释放前调用 `Unbind(target)`。
+联机英雄全部使用这份权威状态历史，播放耗尽时停在最新帧，跨缺口全量重建历史。[M4 开发计划](MobaDevelopmentPlan.md#m4-移动预测与服务器校正)后续接入动态调速和本人预测。
 
 ## 服务端逻辑帧
 

@@ -64,7 +64,7 @@ ServerTimeUs = BattleStartTimeUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 
 ## 客户端接收与应用
 
-- 收包时校验当前本人、房间和 `BattleId`。`FrameStateSync.Receive` 校验头部，忽略重复和旧帧，按序放入 FIFO。
+- 收包时校验当前本人、房间和 `BattleId`。仅已初始化联机时间轴的对局接收快照。`FrameStateSync.Receive` 校验头部，忽略重复和旧帧，按序放入 FIFO。
   队列按快照消息数组的实际字节数累计，含快照头和玩法载荷，合计上限为 1 MiB。每份快照出队时扣回对应字节数。
   `LastReceivedServerFrameID` 只表示已入队的最高帧号。网络回调不应用状态，不推进确认。
 - 每个本地逻辑步开始时，`FrameStateSync.BeforeFixedTick` 按序应用最多 64 份快照，剩余快照留到下一步。
@@ -75,7 +75,7 @@ ServerTimeUs = BattleStartTimeUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 - 成功处理多份快照后，本地模拟仍只按自己的时钟消费当前这一步。不会用 `ServerFrameID` 重置 `FixedTickClock` 或 `BattleInstance.CurrentFrameID`，
   也不会在收包阶段写入 `Transform`。每份成功应用的快照都分别更新[权威帧历史与输入缓存](MobaBattleHistory.md)，预测和输入重放留到 M4。
 
-[M4-02 权威姿态历史](../MobaNetworkTiming.md#下行姿态缓冲与播放)计划在每份快照成功应用后、下一份应用前保存表现姿态。
+[M4-02 权威状态历史](../MobaNetworkTiming.md#下行姿态缓冲与播放)由同步层逐帧写入。每份快照应用成功后，帧号、时间、累计确认和十名英雄的逻辑状态保存在同一条记录中，空差异也保留一帧。表现层只读查询相邻帧。
 显示可以滞后于权威进度，累计输入确认仍随成功应用推进。M4-01～03 沿用下述格式，
 [M4-06](../MobaNetworkTiming.md#本人校正与重放)再扩展恢复本人移动模拟所需的路径和积分状态。
 

@@ -1,17 +1,24 @@
+using System;
+
 namespace Moba.Client
 {
-    /// <summary>成功应用一帧后的权威进度。确认号为截至该帧的累计值。</summary>
+    /// <summary>权威帧的只读视图。英雄状态仅在该帧仍在历史中时有效。</summary>
     public readonly struct AuthoritativeFrameInfo
     {
-        internal AuthoritativeFrameInfo(ulong serverFrameID, long serverTimeUs, uint lastProcessedCommandSeq)
+        private readonly BattleHeroState[] _heroes;
+
+        internal AuthoritativeFrameInfo(ulong serverFrameID, long serverTimeUs, uint lastProcessedCommandSeq,
+            BattleHeroState[] heroes)
         {
             ServerFrameID = serverFrameID;
             ServerTimeUs = serverTimeUs;
             LastProcessedCommandSeq = lastProcessedCommandSeq;
+            _heroes = heroes;
         }
 
         public ulong ServerFrameID { get; }
         public long ServerTimeUs { get; }
         public uint LastProcessedCommandSeq { get; }
+        public ReadOnlySpan<BattleHeroState> Heroes => _heroes;
     }
 }

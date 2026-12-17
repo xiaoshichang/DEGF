@@ -1,30 +1,35 @@
 # MOBA 权威帧历史与输入缓存
 
-客户端每局保存三类数据。接收、应用和确认发生在不同阶段，三者分别管理容量。
+联机客户端每局保存待处理快照、已应用的权威帧和未确认输入。
 
 | 数据 | 持有者 | 上限 | 满时处理 |
 | --- | --- | --- | --- |
-| 已接收、待应用的 `BattleFrameSnapshot` | `ClientBattleFrameStateSync` | 1 MiB 消息数据 | 超出上限时停止状态同步，防止跳过差异 |
-| 已应用的 `AuthoritativeFrameInfo` | `ClientBattleFrameStateSync` | 64 帧 | 覆盖最早一帧 |
-| 已成功提交、待确认的 `BattleInput` | `ClientBattleInput` | 128 条 | 拒绝新提交，保留原有指令 |
+| 待应用的 `BattleFrameSnapshot` | `ClientBattleFrameStateSync` | 1 MiB 消息数据 | 超出上限时停止状态同步，防止跳过差异 |
+| 已应用的 `BattleAuthoritativeFrame` | `ClientBattleFrameStateSync` | 64 帧 | 循环复用最早一帧的槽位 |
+| 待确认的 `BattleInput` | `ClientBattleInput` | 128 条 | 拒绝新提交，保留原有指令 |
 
-当前[移动状态](MobaBattleFrameSnapshot.md#移动状态)由英雄组件持有。帧历史只保存帧号、时间和累计确认，不复制英雄姿态与路径。
+英雄组件持有当前[移动状态](MobaBattleFrameSnapshot.md#移动状态)。同步层将本帧进度和十名英雄的逻辑状态写入同一条记录。
+时间轴使用这份历史的帧号范围，表现层只读查询播放端点。两者都不维护额外的权威帧副本。
 
 ## 连续帧历史
 
 共享库的 [FrameHistory<T>](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/FixedTick/FrameHistory.cs)
 采用固定容量的环形数组。构造时指定正容量，单线程读写。按帧号取模定位槽位，读写均为 O(1)。
+首帧可从任意正帧号开始，此后严格递增 1。零帧号、重复、倒退或跳帧都会在修改槽位之前抛出异常。
 
 | 接口 | 行为 |
 | --- | --- |
 | `Capacity`、`Count` | 容量与当前记录数 |
 | `OldestFrameID`、`LatestFrameID` | 最早和最新帧号，空历史均为 0 |
-| `Add(ulong frameID, T value)` | 首帧可从任意正帧号开始，此后严格递增 1。零帧号、重复、倒退或跳帧会抛出异常，原记录不变 |
+| `FrameHistory(int capacity)` | 普通模式，调用 `Add(frameID, value)` 按值写入。引用类型由调用方保证内容稳定 |
+| `FrameHistory(int capacity, Func<T> createSlot)` | 复用模式，仅支持引用类型。构造时每个槽位调用一次工厂，每次应创建一个独立的非空对象 |
+| `T Add(ulong frameID)` | 复用模式追加帧并返回该槽位对象。新帧号立即生效，调用方须在读取前完整覆写内容 |
 | `TryGet(ulong frameID, out T value)` | 核对槽位中的完整帧号。零、已覆盖或尚未写入的帧均返回 `false` 和默认值 |
-| `Clear()` | 清空槽位并释放保存的引用，保留已分配数组，下一次写入可从新帧号开始 |
+| `Clear()` | 所有旧帧号失效，下一次写入可以从新帧号开始。普通模式清除值和引用，复用模式保留对象和其中的内容 |
 
 例如第 100 帧首次收到全量，第 163 帧应用后历史刚好写满。应用第 164 帧后可查 101～164，查询 100 返回 `false`。
-历史按值保存传入的 `T`，引用对象由调用方保证内容稳定，不做深拷贝。
+两种写入方式不能混用。同步层用复用模式预分配 64 个 [BattleAuthoritativeFrame](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAuthoritativeFrame.cs) 和对应的英雄数组。
+第 164 帧会复用第 100 帧的对象。每次 `Capture` 都完整写入十个席位，跨缺口的全量从新基准采集，忽略复用槽位中的旧内容。
 
 ## 权威帧提交
 
@@ -33,15 +38,23 @@
 
 1. 校验时间和确认号，调用 `ApplyState`。应用成功且本局仍在运行时，才能提交该帧。
 2. 全量帧跨过旧历史的末尾时，从这份全量开始新的连续记录。缺少前序帧的差异无法应用。
-3. 按有效累计确认清理输入。记录 [AuthoritativeFrameInfo](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/AuthoritativeFrameInfo.cs)，
-   保存 `ServerFrameID`、`ServerTimeUs` 和截至该帧的 `LastProcessedCommandSeq`。
+3. 按有效累计确认清理输入。在下一份差异覆盖逻辑状态前，写入帧号、帧末时间、累计确认和所有席位的 [BattleHeroState](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleHeroState.cs)。
+   每个席位保存定点位置、朝向、碰撞半径和剩余路径。路径内容变化时复制拐点，相同时复用上一帧的只读副本。历史不持有实体、组件或原始快照数组。
 
-通过 `battle.FrameStateSync.TryGetFrame(serverFrameID, out var frame)` 查询。
 `OldestServerFrameID` 与 `LastAppliedServerFrameID` 标识可查区间。查询使用服务端帧号，客户端 `CurrentFrameID` 独立推进。
+`TryGetFrame` 返回 [AuthoritativeFrameInfo](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/AuthoritativeFrameInfo.cs) 只读视图，保留 `ServerFrameID`、`ServerTimeUs` 和 `LastProcessedCommandSeq`，并通过 `Heroes` 按席位访问状态。
 
-差异载荷依赖上一帧，单独保存一份差异无法还原该帧。当前历史仅保存权威进度，不持有原始快照数组。
-[M4-02](../MobaNetworkTiming.md#下行姿态缓冲与播放)计划在表现层另存逐帧还原的姿态，包括空差异对应的姿态。
-播放余量取决于显示时刻与最新可用姿态的距离，不能从待处理队列的消息数或进度历史容量推算。
+```csharp
+if (battle.FrameStateSync.TryGetFrame(serverFrameID, out var frame))
+{
+    var hero = frame.Heroes[seatId - 1];
+    var position = hero.Position;
+    var moving = hero.IsMoving;
+}
+```
+
+读取视图不会复制英雄数组。仅在对应帧有效时使用视图，槽位被覆盖、历史清空或对局结束后须重新查询。
+[表现层](../MobaNetworkTiming.md#下行姿态缓冲与播放)按播放时间只读查询相邻帧。播放余量取决于最新已应用帧与播放位置的距离，与待处理队列长度和历史容量无直接对应关系。
 [M4-07](../MobaNetworkTiming.md#本人校正与重放)再将本人预测执行帧与未确认指令关联，用于权威校正后的输入重放。
 
 ## 未确认输入

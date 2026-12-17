@@ -12,9 +12,11 @@ namespace Moba.Client
         // 可靠链路可能集中交付多秒的小差异。按消息字节限制积压，按份数限制单步开销。
         private const int MaxPendingBytes = 1024 * 1024;
         private const int MaxSnapshotsPerStep = 64;
+        private const int HistoryCapacity = 64;
         private readonly Queue<(BattleFrameSnapshot Snapshot, int Bytes)> _pending = new Queue<(BattleFrameSnapshot, int)>();
         private int _pendingBytes;
-        private readonly FrameHistory<AuthoritativeFrameInfo> _history = new FrameHistory<AuthoritativeFrameInfo>(64);
+        private readonly FrameHistory<BattleAuthoritativeFrame> _history =
+            new FrameHistory<BattleAuthoritativeFrame>(HistoryCapacity, () => new BattleAuthoritativeFrame());
         private readonly ClientBattle _owner;
 
         internal ClientBattleFrameStateSync(ClientBattle owner)
@@ -32,13 +34,18 @@ namespace Moba.Client
         public uint LastProcessedCommandSeq { get; private set; }
         public bool IsStopped { get; private set; }
 
-        /// <summary>按服务端帧号查询已成功应用的权威进度。</summary>
-        public bool TryGetFrame(ulong serverFrameID, out AuthoritativeFrameInfo frame) => _history.TryGet(serverFrameID, out frame);
+        /// <summary>按服务器帧号读取权威状态。只读视图不能跨槽位覆盖或清空使用。</summary>
+        public bool TryGetFrame(ulong serverFrameID, out AuthoritativeFrameInfo frame)
+        {
+            bool found = _history.TryGet(serverFrameID, out var slot);
+            frame = found ? slot.Info : default;
+            return found;
+        }
 
         /// <summary>网络回调只校验公共头和帧序，旧帧忽略，缺帧或超出字节上限时停止接收。</summary>
         internal void Receive(byte[] message)
         {
-            if (IsStopped)
+            if (IsStopped || !_owner.Timeline.IsInitialized)
             {
                 return;
             }
@@ -106,7 +113,9 @@ namespace Moba.Client
                     _owner.Input.Acknowledge(ack);
                 }
                 ServerTimeUs = snapshot.ServerTimeUs;
-                _history.Add(snapshot.ServerFrameID, new AuthoritativeFrameInfo(snapshot.ServerFrameID, ServerTimeUs, LastProcessedCommandSeq));
+                // 下一份差异会覆盖实体状态，必须在这里逐帧保存，空差异也占一帧。
+                _history.TryGet(LastAppliedServerFrameID, out var previous);
+                _history.Add(snapshot.ServerFrameID).Capture(_owner.Battle, snapshot, LastProcessedCommandSeq, previous);
             }
         }
 

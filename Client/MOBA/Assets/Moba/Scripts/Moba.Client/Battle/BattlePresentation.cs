@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
+using Moba.Battle;
 using UnityEngine;
 
 namespace Moba.Client
 {
-    /// <summary>单局的表现绑定。只读采样函数由表现层提供，局内模拟无需引用 Unity 或局外实体。</summary>
+    /// <summary>只读查询权威帧并插值英雄姿态。独立的本地绑定仍按本地逻辑步插值。</summary>
     public sealed class BattlePresentation
     {
         private sealed class Binding
@@ -22,6 +23,7 @@ namespace Moba.Client
 
         private Dictionary<Transform, Binding> _bindings;
         private BattleSceneView _scene;
+        private BattleNavigationSystem _navigation;
 
         internal BattlePresentation()
         {
@@ -33,12 +35,13 @@ namespace Moba.Client
             _bindings = new Dictionary<Transform, Binding>();
             if (owner.Players.TryGetLocalEntityId(out var localId))
             {
+                _navigation = owner.Battle.GetSystem<BattleNavigationSystem>();
                 _scene = new BattleSceneView();
                 _scene.Init(owner, localId);
             }
         }
 
-        /// <summary>以当前逻辑姿态初始化两个端点。采样函数只返回局内状态对应的局部姿态，不修改对局或绑定。</summary>
+        /// <summary>绑定本地对象，联机英雄由权威状态历史驱动。</summary>
         public void Bind(Transform target, Func<Pose> readPose)
         {
             if (_bindings == null)
@@ -59,7 +62,7 @@ namespace Moba.Client
         }
 
         /// <summary>每个逻辑步结束后只保存相邻两个姿态，补帧期间不更新场景。</summary>
-        internal void CaptureFrame()
+        internal void CaptureLocalBindings()
         {
             foreach (var binding in _bindings.Values)
             {
@@ -69,17 +72,39 @@ namespace Moba.Client
         }
 
         /// <summary>每个渲染帧仅写入表现对象，插值结果不回写逻辑状态。</summary>
-        internal void Interpolate(float alpha)
+        internal void Render(ClientBattleTimeline timeline, ClientBattleFrameStateSync sync, float localAlpha)
         {
             foreach (var pair in _bindings)
             {
                 var previous = pair.Value.Previous;
                 var current = pair.Value.Current;
                 pair.Key.SetLocalPositionAndRotation(
-                    Vector3.Lerp(previous.position, current.position, alpha),
-                    Quaternion.Slerp(previous.rotation, current.rotation, alpha));
+                    Vector3.Lerp(previous.position, current.position, localAlpha),
+                    Quaternion.Slerp(previous.rotation, current.rotation, localAlpha));
             }
-            _scene?.Render();
+            if (_scene == null)
+            {
+                return;
+            }
+
+            ulong id = timeline.RenderFrameID;
+            if (sync.TryGetFrame(id, out var from))
+            {
+                // 首份全量、播放耗尽或正好位于帧边界时，只需当前一帧。
+                var to = from;
+                float alpha = 0;
+                if (timeline.RenderAlpha > 0 && sync.TryGetFrame(id + 1, out var next))
+                {
+                    to = next;
+                    alpha = (float)timeline.RenderAlpha;
+                }
+                for (int i = 0; i < from.Heroes.Length; i++)
+                {
+                    var pose = BattleHeroPose.Sample(from.Heroes[i], to.Heroes[i], alpha, _navigation, out bool moving);
+                    _scene.ApplyPose(i, pose, moving);
+                }
+            }
+            _scene.Render();
         }
 
         /// <summary>解除视图绑定，清理场景与采样回调。</summary>
@@ -87,6 +112,7 @@ namespace Moba.Client
         {
             _scene?.UnInit();
             _scene = null;
+            _navigation = null;
             _bindings = null;
         }
     }

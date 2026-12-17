@@ -56,7 +56,7 @@ namespace Moba.Client
             }
         }
 
-        /// <summary>先按固定步长推进模拟并采样，再对最近两步插值一次，零逻辑步时仍更新表现。</summary>
+        /// <summary>先应用权威帧并按固定步长推进模拟。每个渲染帧只按时间轴播放一次。</summary>
         internal void Update()
         {
             long now = Stopwatch.GetTimestamp();
@@ -78,10 +78,10 @@ namespace Moba.Client
                 {
                     return;
                 }
-                Presentation.CaptureFrame();
+                Presentation.CaptureLocalBindings();
             }
             Timeline.Advance((double)elapsed / Stopwatch.Frequency, FrameStateSync);
-            Presentation.Interpolate((float)InterpolationAlpha);
+            Presentation.Render(Timeline, FrameStateSync, (float)InterpolationAlpha);
         }
 
         /// <summary>解除本局回调、视图和主控关系后释放共享系统。</summary>

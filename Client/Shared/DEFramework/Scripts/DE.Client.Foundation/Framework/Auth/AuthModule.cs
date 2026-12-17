@@ -73,11 +73,13 @@ namespace Assets.Scripts.DE.Client.Framework
     public partial class AuthModule
     {
         private const string LogTag = "AuthModule";
+        private const int LoginStageTimeoutSeconds = 15;
 
         public static AuthModule Instance;
 
         public AuthState State => _State;
-        public bool IsBusy => _State != AuthState.Idle && _State != AuthState.Authenticated;
+        private bool IsLoggingIn => _State is AuthState.HttpAuthenticating or AuthState.KcpConnecting or AuthState.HandShaking or AuthState.LoggingIn;
+        public bool IsBusy => IsLoggingIn || _State == AuthState.LoggingOut;
         public bool IsAuthenticated => _State == AuthState.Authenticated;
         public AuthAccountInfo CurrentAccountInfo => _CurrentAccountInfo;
         public Type AvatarType => ClientEntityFactory.PlayerAvatarType;
@@ -187,7 +189,8 @@ namespace Assets.Scripts.DE.Client.Framework
             HttpRequest.PostAsync(
                 loginUri.AbsoluteUri,
                 requestBody,
-                response => _HandleAuthHttpResponse(requestId, loginUri, response));
+                response => _HandleAuthHttpResponse(requestId, loginUri, response),
+                timeoutSeconds: LoginStageTimeoutSeconds);
         }
 
         private bool _IsCurrentRequest(Guid requestId)
@@ -777,6 +780,10 @@ namespace Assets.Scripts.DE.Client.Framework
             }
 
             _State = state;
+            if (IsLoggingIn)
+            {
+                _LoginDeadline = Time.realtimeSinceStartup + LoginStageTimeoutSeconds;
+            }
             var callback = _PendingStateChangedCallback;
             if (callback == null)
             {
@@ -862,6 +869,7 @@ namespace Assets.Scripts.DE.Client.Framework
 
         private bool _IsInitialized;
         private AuthState _State = AuthState.Idle;
+        private float _LoginDeadline;
         private string _PendingAccount = string.Empty;
         private Guid _PendingRequestId;
         private byte[] _AdmissionToken;
@@ -938,9 +946,14 @@ namespace Assets.Scripts.DE.Client.Framework
             return true;
         }
 
-        /// <summary>由应用主循环在网络回调退栈后处理退出超时及返回登录通知；超时不取消服务端退出。</summary>
+        /// <summary>收包后检查登录阶段和退出超时，再通知应用返回登录界面。</summary>
         public void Tick()
         {
+            // Gate 回收超时会话后，KCP 客户端不一定能收到断开通知。
+            if (IsLoggingIn && Time.realtimeSinceStartup >= _LoginDeadline)
+            {
+                _FailAuth($"Login timed out ({_State}). Please try again.");
+            }
             if (_State == AuthState.LoggingOut && !_ReturningToLogin && Time.realtimeSinceStartup >= _LogoutDeadline)
             {
                 _RequestReturnToLogin(false, "Logout timed out; server completion is unconfirmed.");

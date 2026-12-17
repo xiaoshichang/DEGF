@@ -48,6 +48,8 @@ Gate 为预留分配 SessionId、KCP conv 和随机 32 字节 admissionToken；L
 AuthModule 使用返回的端点和会话连接 KCP，并在 v2 握手请求中发送令牌。
 握手请求严格为 44 字节，响应仍为 12 字节；随后 v2 LoginReq 只有版本和保留字段共 4 字节，不携带账号。
 Gate 仅使用预留记录中的账号进入既有 Avatar 登录流程，LoginRsp 格式、Avatar 创建、同账号接管及迁移逻辑保持现有契约。
+客户端在 HTTP 鉴权、KCP 连接、握手和等待 LoginRsp 四个阶段分别限时 15 秒。每帧先处理收包，再检查当前阶段是否超时。
+超时走登录失败流程，作废请求 ID，断开旧连接并恢复登录界面，玩家可手动重试。
 
 Gate 验证对应会话未过期且令牌匹配后消费令牌，开始等待 LoginRsp 成功发出。
 根节点 `clientAdmission` 默认预留有效期 `reservationTtlMs=15000`、握手后登录完成期限 `loginTimeoutMs=10000`、

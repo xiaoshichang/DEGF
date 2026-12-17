@@ -8,6 +8,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+      <EmbeddedResource Include="..\..\..\Client\MOBA\Assets\Moba\Asb\Map\Lane.bytes" LogicalName="Moba.Lane.bytes" />
       <ProjectReference Include="..\Moba.Share.Data\Moba.Share.Data.csproj" />
       <ProjectReference Include="..\Moba.Shared.Battle\Moba.Shared.Battle.csproj" />
       <ProjectReference Include="..\..\Framework\DE.Share.Data\DE.Share.Data.csproj" />

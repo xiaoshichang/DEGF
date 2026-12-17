@@ -38,7 +38,7 @@
 
 - Unity 通过同目录的 `Moba.Shared.Battle.asmdef` 编译，禁用引擎引用。`Moba.Client` 显式引用该程序集，无需复制插件。
 - [服务端工程](../Server/MOBA/Moba.Shared.Battle/Moba.Shared.Battle.csproj) 递归引用同一目录下的 `.cs`，由 `Moba.Server` 通过项目引用构建。
-  只需仓库中的源码，无需打开 Unity 或生成客户端工程。
+  `Moba.Server` 还会嵌入仓库中的 [Lane.bytes](MobaNavigation.md)。已有烘焙产物时，无需打开 Unity 或生成客户端工程。
 - Unity 通过程序集目录的 `csc.rsp` 启用整数溢出检查，服务端使用 `CheckForOverflowUnderflow`。需要环绕的运算显式使用 `unchecked`。
 
 可单独编译服务端共享工程，双端完整编译命令见下文。

@@ -5,6 +5,12 @@
 碰撞世界的生命周期跟随[单局战斗](../MobaDemo.md#房间与战斗生命周期)，保留房间时也会清理本局数据。
 碰撞世界不驱动逻辑帧。战斗系统先更新逻辑位置，再查询当前姿态下的接触结果。Unity 的插值姿态不参与计算。
 
+## 单位与地形
+
+`UnitLayer = 1` 包含英雄圆形碰撞体，`TerrainLayer = 2` 包含静态墙体。`Count` 包含两层，查询英雄时应指定单位层。
+[导航系统](../MobaNavigation.md)在初始化时按原始矩形注册 AABB，结束时移除。地形没有实体 ID，`TryGetEntityId` 对其返回 `false`。
+英雄半径只在生成导航净空网格时扩张一次。原始墙体保留实际边界，供几何查询使用。
+
 ## 注册与更新
 
 [公开接口](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Collision2D/World/ICollisionWorld2D.cs) 位于 `Collision2D` 命名空间。

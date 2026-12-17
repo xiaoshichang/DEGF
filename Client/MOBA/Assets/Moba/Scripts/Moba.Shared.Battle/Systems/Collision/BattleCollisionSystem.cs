@@ -9,6 +9,7 @@ namespace Moba.Battle
     public sealed class BattleCollisionSystem : BattleSystem
     {
         public const uint UnitLayer = 1u;
+        public const uint TerrainLayer = 2u;
         private readonly Dictionary<ColliderId, BattleEntityId> _owners = new();
         private ICollisionWorld2D _world;
 
@@ -33,13 +34,16 @@ namespace Moba.Battle
             return id;
         }
 
+        internal ColliderId AddTerrain(AABB2D box) => _world.Add(box, FixedVector2.Zero, TerrainLayer);
+
         public bool RemoveCollider(ColliderId id)
         {
             if (!_world.Remove(id))
             {
                 return false;
             }
-            return _owners.Remove(id);
+            _owners.Remove(id);
+            return true;
         }
 
         public bool TryGetEntityId(ColliderId id, out BattleEntityId entityId) => _owners.TryGetValue(id, out entityId);

@@ -67,6 +67,10 @@ cmd /d /c "call Server\Engine\build_engine.bat Debug <nul"
 
 批处理末尾有 `pause`，自动执行时用 `<nul` 避免等待键盘输入。需要 Release 时将参数改为 `Release`。
 
+Windows Debug 下，MMO 和 MOBA 共用的 [Asio 构建配置](../Server/Engine/3rd/CMakeLists.txt) 使用 `select`。
+事件循环按最近的定时器到期时间设置网络等待上限，等待返回时检查已到期的定时器，避免依赖 IOCP 定时器线程单独唤醒。
+Windows Release 仍使用 IOCP。切换构建配置后需重新编译并重启节点。
+
 ### Unity 与生成器
 
 Unity 刷新资源并重新生成 IDE 工程后，可以使用以下命令检查对应客户端的 C# 编译。

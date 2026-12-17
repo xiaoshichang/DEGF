@@ -40,6 +40,11 @@ add_library(de::thirdparty::boost_json ALIAS xs_thirdparty_boost_json)
 add_library(de::thirdparty::nlohmann_json ALIAS xs_thirdparty_boost_json)
 
 add_library(xs_thirdparty_boost_asio INTERFACE)
+if (WIN32)
+    # In local Debug clusters, IOCP timer wakeups stalled across nodes while socket I/O continued.
+    # The select reactor checks expired timers on every return from the socket wait.
+    target_compile_definitions(xs_thirdparty_boost_asio INTERFACE $<$<CONFIG:Debug>:BOOST_ASIO_DISABLE_IOCP>)
+endif()
 target_link_libraries(xs_thirdparty_boost_asio
     INTERFACE
         xs_thirdparty_boost_headers

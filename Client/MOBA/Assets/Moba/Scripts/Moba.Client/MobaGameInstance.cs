@@ -58,7 +58,23 @@ namespace Moba.Client
             var battle = new ClientBattle();
             battle.Init(initData, player.Guid, onFixedTick);
             CurrentBattle = battle;
-            return battle;
+            try
+            {
+                if (battle.Players.TryGetLocalEntityId(out var id))
+                {
+                    var hero = (BattleHero)battle.Battle.GetSystem<BattleEntitySystem>().GetEntity(id);
+                    if (UIModule.Instance.PushPanel<BattlePanel>(hero.Seat) == null)
+                    {
+                        throw new InvalidOperationException("Cannot open the battle panel.");
+                    }
+                }
+                return battle;
+            }
+            catch
+            {
+                EndBattle();
+                throw;
+            }
         }
 
         /// <summary>结束当前战斗，保留房间和成员，允许在同一房间重新开局。</summary>
@@ -67,6 +83,10 @@ namespace Moba.Client
             var battle = CurrentBattle;
             CurrentBattle = null;
             battle?.UnInit();
+            if (battle != null && UIModule.Instance.PeekPanel() is BattlePanel)
+            {
+                UIModule.Instance.PopPanel();
+            }
         }
 
         /// <summary>局外系统更新后驱动当前战斗，更新异常时结束战斗。</summary>

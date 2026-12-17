@@ -24,7 +24,6 @@ namespace Moba.Client
         private TMP_InputField _message;
         private TMP_Text _chat;
         private ScrollRect _scroll;
-        private ClientBattle _battle;
 
         protected override void Bind()
         {
@@ -73,6 +72,14 @@ namespace Moba.Client
                 button.transform.Find("Label").GetComponent<TMP_Text>().text = row.Name;
                 button.onClick.AddListener(() => Send("SelectHero", _room.Guid, id));
                 _heroes.Add(id, button);
+            }
+        }
+
+        private void LoadIcons()
+        {
+            foreach (var row in DataRuntime.GetTable<HeroDataTable>().GetRows())
+            {
+                var button = _heroes[row.Id.AsInt32()];
                 var handle = AssetModule.Instance.LoadAssetAsync<Sprite>(row.IconPath);
                 _icons.Add(handle);
                 button.transform.Find("Icon").GetComponent<Image>().sprite = handle.WaitForCompletion<Sprite>();
@@ -82,6 +89,12 @@ namespace Moba.Client
         protected override void OnShow(object arg)
         {
             base.OnShow(arg);
+            // 离房弹出战斗面板时，旧房间面板会在出栈前短暂恢复。
+            if (Game.RoomPlayer == null || Game.CurrentSpaceEntity != _room)
+            {
+                return;
+            }
+            LoadIcons();
             Player.RoomError = string.Empty;
             _room.ChatChanged += RefreshChat;
             AuthModule.Instance.AvatarUpdated += Refresh;
@@ -119,54 +132,35 @@ namespace Moba.Client
         private void Refresh(AuthAccountInfo account)
         {
             Status.text = Player.RoomError;
-            if (_battle != null && _battle == Game.CurrentBattle)
-            {
-                return;
-            }
-            _battle = Game.CurrentBattle;
-            bool waiting = _battle == null;
-            var heroes = _battle?.Battle.GetSystem<BattleInitDataSystem>().Heroes;
             var members = _room.Entities.Values.OfType<IRoomMember>().ToArray();
             for (int i = 0; i < _seats.Length; ++i)
             {
-                if (heroes != null && heroes.Count != 0)
-                {
-                    var seat = heroes[i].Seat;
-                    var member = seat.IsAI ? null : members.FirstOrDefault(p => p.Guid == seat.AvatarId);
-                    DrawSeat(_seats[i], member, seat.HeroId, false);
-                }
-                else
-                {
-                    var member = members.FirstOrDefault(p => p.SeatId == i + 1);
-                    DrawSeat(_seats[i], member, member?.HeroId ?? 0, waiting);
-                }
+                DrawSeat(_seats[i], members.FirstOrDefault(p => p.SeatId == i + 1));
             }
             foreach (var hero in _heroes)
             {
-                hero.Value.interactable = waiting;
                 hero.Value.transform.Find("Selected").gameObject.SetActive(Player.HeroId == hero.Key);
             }
-            _ready.interactable = waiting && Player.HeroId != 0;
-            _ready.GetComponentInChildren<TMP_Text>().text = Player.Ready ? "取消就绪" : "就绪";
-            _start.gameObject.SetActive(waiting && Player.Guid == _room.OwnerId);
+            _ready.interactable = Player.HeroId != 0;
+            _ready.GetComponentInChildren<TMP_Text>().text = Player.Ready ? "Unready" : "Ready";
+            _start.gameObject.SetActive(Player.Guid == _room.OwnerId);
             _start.interactable = members.All(p => p.Ready);
             int ai = BattleSeat.Capacity - members.Length;
-            Find<TMP_Text>("Summary").text = waiting
-                ? $"{members.Length} 名玩家   /   开局自动补入 {ai} 名 AI"
-                : $"战斗中   /   对局 {_battle.BattleId:N}";
+            Find<TMP_Text>("Summary").text = $"Players: {members.Length}   /   AI: {ai}";
         }
 
-        private void DrawSeat(Button seat, IRoomMember member, int heroId, bool waiting)
+        private void DrawSeat(Button seat, IRoomMember member)
         {
-            seat.interactable = waiting && member == null;
-            string name = member == null ? (waiting ? "空位" : "AI") : member.PlayerName;
+            seat.interactable = member == null;
+            int heroId = member?.HeroId ?? 0;
+            string name = member?.PlayerName ?? "Open";
             if (member?.Guid == _room.OwnerId)
             {
-                name += "   [房主]";
+                name += "  [Host]";
             }
             if (member?.Guid == Player.Guid)
             {
-                name += "   [我]";
+                name += "  [You]";
             }
             seat.transform.Find("Name").GetComponent<TMP_Text>().text = name;
             seat.transform.Find("Role").GetComponent<TMP_Text>().text = heroId == 0
@@ -174,8 +168,7 @@ namespace Moba.Client
             var icon = seat.transform.Find("Icon").GetComponent<Image>();
             icon.enabled = heroId != 0;
             icon.sprite = heroId == 0 ? null : _heroes[heroId].transform.Find("Icon").GetComponent<Image>().sprite;
-            seat.transform.Find("State").GetComponent<TMP_Text>().text = !waiting ? "战斗中"
-                : member == null ? "移至此处" : member.Ready ? "已就绪" : "未就绪";
+            seat.transform.Find("State").GetComponent<TMP_Text>().text = member == null ? "Take Slot" : member.Ready ? "Ready" : "Not Ready";
         }
     }
 }

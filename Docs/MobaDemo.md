@@ -1,11 +1,14 @@
 # MOBA Demo
 
 MOBA 已接入登录、大厅和 5v5 自定义房间。房主开局时，服务器将空位补为 AI，所有客户端按同一个 `BattleId` 和十席阵容运行战斗驱动。
-双端已创建十名逻辑英雄和碰撞体，真人可查询主控单位。当前界面仍显示席位、英雄和对局 ID，地图、模型表现和 AI 战斗行为待接入。
+开局后进入[单路地图](MobaNavigation.md)。金色外圈标记本人，蓝红内圈表示阵营。真人可以控制自己的英雄，AI 当前在出生点待机。
 
 启动 [MOBA 集群](../README.md) 后，打开 [Runtime 场景](../Client/MOBA/Assets/Scenes/Runtime.unity) 登录。
 本地配置关闭数据库时，账号和密码都需非空。房主创建房间后，其他玩家可用不同账号登录、刷新列表并加入。
 每位真人都要选角并就绪，包括房主。只有房主一人时也能开局，其余 9 席由 AI 补齐。
+
+右键点击地面移动，按 S 停止。滚轮缩放，中键拖动镜头，空格恢复跟随。点击标记表示已提交的目标，最终落点由服务器裁定。
+点击墙内会修正目标，点击墙后可达位置会绕行。战斗面板显示本人英雄、阵营和席位，点击 `Leave Room`会结束当前对局。
 
 从公共框架到首版 5v5 对局的工作项和交付标准见[实时联机框架与 MOBA 开发计划](MobaDevelopmentPlan.md)。
 
@@ -13,7 +16,7 @@ MOBA 已接入登录、大厅和 5v5 自定义房间。房主开局时，服务�
 
 1. [MobaBootstrap](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/MobaBootstrap.cs) 在场景加载前注册 `Moba.Client` 和游戏实例工厂。
 2. [MobaGameInstance](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/MobaGameInstance.cs) 通过 `UIModule.PushPanel` 打开登录面板。
-   [三个面板](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI) 继承 `PanelBase`，用 `PanelMeta` 绑定各自的 [UGUI 预制体](../Client/MOBA/Assets/Moba/Asb/UI)。
+   [四个面板](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI) 继承 `PanelBase`，用 `PanelMeta` 绑定各自的 [UGUI 预制体](../Client/MOBA/Assets/Moba/Asb/UI)。
    登录成功后打开大厅，世界初始化完成后查询目录。入房后打开房间面板，离房弹出面板并刷新大厅，退出登录后清理整个面板栈。
 3. 游戏实例通过 `SpaceEntered` 和 `CurrentSpaceChanged` 管理当前房间。换房先结束上一局，再释放旧房间。
    输入框使用 TextMesh Pro，中文显示使用系统中文字体。房间面板通过 `AssetModule` 加载头像，关闭时释放句柄。
@@ -51,7 +54,7 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 | 未登录 | 无 | 无 | 无 | 登录 |
 | 大厅 | 有 | 无 | 无 | 刷新列表、创建或加入房间、退出登录 |
 | 等待房间 | 有 | 有 | 无 | 聊天、选择英雄、就绪、离房，房主可请求开局 |
-| 战斗中 | 有 | 有 | 有 | 查看对局 ID 和阵容、聊天、离房，结束后回到等待状态 |
+| 战斗中 | 有 | 有 | 有 | 控制英雄移动或停止、调整镜头、离房。对局结束后留在房内的成员回到等待状态 |
 
 ### 登录与大厅
 
@@ -127,7 +130,7 @@ MOBA 的配置、局内逻辑和表现统一以米为长度单位，字段名省
 - 等待阶段只统计真人。开局时服务端校验房主、房间状态和每个真人的会话、英雄、就绪状态。无需满员或两队人数相等。
 - 服务器按席位号生成 [BattleSeat](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleSeat.cs) 阵容。真人保留所选英雄，
   AI 按席位顺序循环使用升序英雄 ID，`AvatarId` 为空。AI 不创建局外 Avatar、连接或输入队列，不参与房主转移和就绪校验。
-- 房间从本局分配器按席位取 ID，生成随机种子和出生姿态。原型阵型的蓝、红队分别在 X = −10、+10 处面向对方，队内 Y 依次为 −4、−2、0、2、4。
+- 房间从本局分配器按席位取 ID，生成随机种子和出生姿态。原型阵型的蓝、红队分别在 X = −65、+65 处面向对方，队内 Y 依次为 −4、−2、0、2、4。
   同队相邻中心间隔 2 米，此阵型要求 `0 < CollisionRadius < 1`，确保初始碰撞体互不接触。
 - 服务端一次编码[开局数据](Protocol/MobaBattleSerialization.md#开局数据)，同一局向各真人发送相同的 448 字节。客户端检查房间、本人席位和本地英雄表后才启动。
   接管会话从空间快照取得对局 ID，通过 `RequestBattleLineup(roomId, battleId)` 取得原始开局包。发送成功后仅该成员下一份快照从全量开始。
@@ -167,7 +170,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 ### 局内系统与实体
 
-`BattleInstance.Init(initData)` 先显式注册全部 [BattleSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems)，再按注册顺序逐个调用 `Init`。
+`BattleInstance.Init(initData, map, simulateMovement)` 先显式注册全部 [BattleSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems)，再按注册顺序逐个调用 `Init`。
 `OnInit` 只使用已完成初始化的依赖。**所有系统都初始化成功后，才调用 `BattleEntitySystem.CreateInitialEntities()`。**
 即使后续在实体系统之后注册新系统，英雄装配组件时也能访问它。实体创建完成才设置 `IsInitialized`。
 
@@ -177,18 +180,21 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 2 | `BattleRandomSystem` | 由种子建立一条[确定性随机流](Foundation/DeterministicRandom.md)，提供取值、概率判断、保存和恢复状态 |
 | 3 | `BattleCollisionSystem` | 创建[碰撞世界](Foundation/CollisionWorld.md)，管理碰撞体到实体 ID 的映射 |
 | 4 | `BattleEntitySystem` | 建立实体索引和有序集合，第二阶段才创建英雄 |
+| 5 | `BattleNavigationSystem` | 注册静态墙体、校验出生点，提供[目标修正、直线检测和寻路](MobaNavigation.md) |
+| 6 | `BattleMovementSystem` | 处理移动与停止，按逻辑帧推进英雄 |
 
 系统通过 `Battle.GetSystem<T>()` 获取。仅实现 `IBattleFixedTick` 的系统按注册顺序参与每个逻辑步，全部执行完成后才提交帧号。
-当前四个系统均按需调用。相同种子还需要相同的取值顺序和参数才能复现结果，表现层不得消耗局内随机流。
+当前只有移动系统逐帧执行，服务端启动移动模拟，客户端仅应用权威状态。相同种子还需要相同的取值顺序和参数才能复现结果，表现层不得消耗局内随机流。
 
 `BattleEntitySystem.Entities` 按创建顺序遍历，`GetEntity` 和 `TryGetEntity` 按 ID 查询。真人和 AI 均为
 [BattleHero](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleHero.cs)，阵营与英雄配置来自冻结的 `Seat`。
-每个实体依次初始化姿态和碰撞组件，支持通过 `GetComponent<T>()` 访问，组件不单独逐帧更新。
+每名英雄依次初始化姿态、碰撞和移动组件，支持通过 `GetComponent<T>()` 访问，组件不单独逐帧更新。
 
 - `BattleTransformComponent` 持有定点位置和朝向。调用 `SetPosition` 时，碰撞组件会同步移动圆形碰撞体。
 - `BattleCollisionComponent` 用出生点和半径注册单位层碰撞体，销毁时解除位置订阅并注销碰撞体。查询只提供几何结果，当前不处理推挤或伤害。
-- `BattleProperty` 独立于 DEGF 属性。席位和半径标为 `Initial`，位置和朝向标为 `Sync`。引用和碰撞句柄仅在本端有效。
-  标记只描述用途。当前开局显式编解码，尚未生成属性差异、自动同步或回放逻辑。
+- `BattleMovementComponent` 保存剩余拐点、当前段进度和移动余数。路径替换和跨越拐点时记录变化帧号。
+- `BattleProperty` 独立于 DEGF 属性。席位和半径标为 `Initial`，位置、朝向和剩余路径标为 `Sync`。引用和碰撞句柄仅在本端有效。
+  标记只描述用途。开局和移动状态均显式编解码，尚未生成属性差异、自动同步或回放逻辑。
 
 结束时先按创建逆序销毁实体，每个实体逆序清理组件，再逆序关闭系统。初始化失败沿用相同的清理入口，包含部分初始化的系统或实体。
 
@@ -246,8 +252,8 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 客户端按 `ServerFrameID` 保存[最近 64 帧的权威进度](Protocol/MobaBattleHistory.md)，包括时间锚点和本人的累计确认。
 `ClientBattle.Input` 按提交顺序缓存最多 128 条未确认指令。只有快照应用成功时才按累计确认移除指令，结束对局时清空两份缓存。
 
-当前没有实体属性协议，默认玩法载荷为空。接入时，服务端通过 `CaptureState` 提供公共全量或差异数据，
-客户端通过 `ApplyState` 更新独立的权威状态。异常恢复、实体变化标记和预测校正均未接入。
+`BattleMovementCodec` 按席位编码[英雄姿态与剩余路径](Protocol/MobaBattleFrameSnapshot.md#移动状态)。
+`CaptureState` 采集本帧变化，`ApplyState` 校验完整载荷后更新逻辑姿态、碰撞体和路径。客户端不重复推进移动。
 
 ## 房间与战斗生命周期
 
@@ -261,7 +267,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 客户端要求本人已完整入房且空间已初始化，服务端要求空间已初始化。双方都拒绝重复开局。
 联机对局必须有非空 `BattleId` 和完整十席数据。保留的客户端无参或只传 ID 的入口仅启动本地空局，不建立主控绑定，也不能编码为联机开局包。
 
-1. `StartBattle` 创建驱动并调用 `Init`。双端先调用 `BattleInstance.Init(initData)` 初始化系统并创建实体，再绑定真人。客户端初始化表现，服务端启动调度。
+1. `StartBattle` 创建驱动并调用 `Init`。双端先调用 `BattleInstance.Init(initData, map, simulateMovement)` 初始化系统并创建实体，再绑定真人。客户端初始化表现，服务端启动调度。
    只有初始化成功后才设置 `CurrentBattle`。失败调用 `UnInit` 清理已初始化的状态。
 2. 服务端先消费到期输入，客户端先应用权威快照。各自推进 `BattleInstance.FixedTick`，服务端随后下发状态。
    两端最后执行可选的帧末回调。回调可以结束当前战斗，此时停止补帧和表现更新。开局由房间流程发起。
@@ -279,7 +285,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 ## 客户端逻辑帧与表现插值
 
-收包和采集输入后，`MobaGameInstance.Update()` 先调用基类更新局外系统，再驱动当前战斗。MOBA 不注册 `EntityUpdateSystem`。
+收包后，`MobaGameInstance.Update()` 先调用基类更新局外系统，再驱动当前战斗。MOBA 不注册 `EntityUpdateSystem`。
 战斗更新异常会记录本地帧号并结束当前战斗。
 
 1. [ClientBattle](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattle.cs) 用 `Stopwatch` 累计时间，
@@ -288,6 +294,9 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
    调用 `clientBattle.Presentation.Bind(target, readPose)` 绑定视图及只读采样函数，以初始姿态填充两个端点。
    后续用 `InterpolationAlpha` 在最近两份姿态间做位置线性插值和旋转球面插值。结果只写入绑定的 Unity Transform。
    单独释放视图前调用 `Unbind(target)`，场景对象由创建方销毁。
+3. [BattleSceneView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleSceneView.cs) 按 `BattleEntityId` 绑定英雄根节点，
+   在渲染帧更新待机与跑步动画、镜头和点击反馈。每个渲染帧只采集一次操作，按[移动与停止](Protocol/MobaBattleInput.md#移动与停止)提交。
+   结束时先解除绑定和镜头，再销毁地图与子对象并释放资源句柄。
 
 `CurrentFrameID` 仅表示本局的本地帧号。相邻逻辑帧插值会引入约一个逻辑步长的显示延迟。
 本人预测、校正与按服务器时间缓冲远端快照留到 M4。

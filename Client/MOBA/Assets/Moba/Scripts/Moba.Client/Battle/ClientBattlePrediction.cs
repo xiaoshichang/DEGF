@@ -4,17 +4,19 @@ using Moba.Battle;
 
 namespace Moba.Client
 {
-    /// <summary>组织本人的正向预测。时间轴给出目标，BattleInstance.CurrentFrameID 记录实际完成的逻辑帧。</summary>
+    /// <summary>从最新权威帧恢复本人，重放未确认输入，再按预测时间轴向前推进。</summary>
     public sealed class ClientBattlePrediction
     {
+        private const int MaxResimulationFrames = 32;
         private readonly ClientBattle _owner;
         private BattleHero _hero;
         private Action<FixedFrameContext, BattleEntityId, BattleInput> _commandHandler;
+        private ulong _lastReconciledServerFrameID;
+        private ulong _lastNotifiedFrameID;
 
         internal ClientBattlePrediction(ClientBattle owner) => _owner = owner;
 
-        // 权威恢复与重放接入前只供开发调试，开关按局生效。
-        public bool Enabled { get; internal set; }
+        public bool Enabled { get; internal set; } = true;
         public bool IsActive => _hero != null;
         public long PendingFrames => IsActive && _owner.Timeline.PredictionFrameID > _owner.CurrentFrameID
             ? (long)(_owner.Timeline.PredictionFrameID - _owner.CurrentFrameID) : 0;
@@ -23,7 +25,7 @@ namespace Moba.Client
         public BattleHeroState CurrentState { get; private set; }
         public double InterpolationAlpha { get; private set; }
 
-        /// <summary>每轮只检查一次预测条件。普通快照只更新代理，持续预测期间不反复恢复本人。</summary>
+        /// <summary>本轮快照和确认已按序提交。只从最新基准恢复一次，重模拟不占用正向补帧预算。</summary>
         internal void Advance(int maxFrames)
         {
             var timeline = _owner.Timeline;
@@ -46,7 +48,11 @@ namespace Moba.Client
 
             if (!IsActive)
             {
-                Start(id, latest.State);
+                Start(id, latest);
+            }
+            else if (latest.ServerFrameID > _lastReconciledServerFrameID)
+            {
+                Reconcile(latest);
             }
 
             ulong target = timeline.PredictionFrameID;
@@ -55,6 +61,12 @@ namespace Moba.Client
                 var context = new FixedFrameContext(_owner.CurrentFrameID + 1, BattleInstance.FrameRate);
                 SimulateFrame(context);
                 InterpolationAlpha = 0;
+                // 超限回退或重新接管后，正向追赶也可能经过已通知的帧。旧帧不能再次回调或采样本地绑定。
+                if (context.FrameID <= _lastNotifiedFrameID)
+                {
+                    continue;
+                }
+                _lastNotifiedFrameID = context.FrameID;
                 if (!_owner.AfterForwardStep(context))
                 {
                     return;
@@ -72,15 +84,42 @@ namespace Moba.Client
             }
         }
 
-        /// <summary>从最新权威帧末接管本人。首步沿用原路径和积分进度，初始插值两端取同一份值。</summary>
-        private void Start(BattleEntityId id, BattleFrameState state)
+        /// <summary>首次或重新接管本人时直接从最新权威帧起步，不沿用上一次预测的模拟进度。</summary>
+        private void Start(BattleEntityId id, in AuthoritativeFrameInfo frame)
         {
             var battle = _owner.Battle;
             _hero = (BattleHero)battle.GetSystem<BattleEntitySystem>().GetEntity(id);
             _commandHandler = battle.GetSystem<BattleMovementSystem>().ProcessCommand;
             _hero.SetPredicted(true);
-            battle.RestoreFrame(state);
+            Restore(frame);
+        }
+
+        // 状态和输入消费进度必须来自同一帧末。两端先取基准，首步后自然成为相邻的两个状态。
+        private void Restore(in AuthoritativeFrameInfo frame)
+        {
+            _owner.Battle.RestoreFrame(frame.State);
+            _owner.Input.RestorePrediction(frame.LastProcessedCommandSeq);
             PreviousState = CurrentState = _hero.CaptureState();
+            _lastReconciledServerFrameID = frame.ServerFrameID;
+        }
+
+        private void Reconcile(in AuthoritativeFrameInfo frame)
+        {
+            ulong previousFrameID = _owner.CurrentFrameID;
+            Restore(frame);
+
+            // 基准已领先或跨度过大时，放弃旧进度，从新基准按正常预算追赶。未确认输入仍在原队列。
+            if (frame.ServerFrameID > previousFrameID || previousFrameID - frame.ServerFrameID > MaxResimulationFrames)
+            {
+                InterpolationAlpha = 0;
+                return;
+            }
+
+            // 回到同一预测帧，只替换插值端点，保留本轮开始时的插值进度。
+            while (_owner.CurrentFrameID < previousFrameID)
+            {
+                SimulateFrame(new FixedFrameContext(_owner.CurrentFrameID + 1, BattleInstance.FrameRate));
+            }
         }
 
         // 单步只执行输入、共享模拟和状态采集。发包、外部回调和渲染均留在单步之外。
@@ -97,6 +136,7 @@ namespace Moba.Client
             _hero.SetPredicted(false);
             _hero = null;
             _commandHandler = null;
+            _lastReconciledServerFrameID = 0;
             PreviousState = CurrentState = default;
             InterpolationAlpha = 0;
         }
@@ -108,6 +148,7 @@ namespace Moba.Client
             {
                 Stop();
             }
+            _lastNotifiedFrameID = 0;
             Enabled = false;
         }
     }

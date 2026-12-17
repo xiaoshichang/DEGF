@@ -7,7 +7,7 @@
 | 待应用的 `BattleFrameSnapshot` | `ClientBattleFrameStateSync` | 1 MiB 消息数据 | 超出上限时停止状态同步，防止跳过差异 |
 | 已应用的 `BattleAuthoritativeFrame` | `ClientBattleFrameStateSync` | 64 帧 | 循环复用最早一帧的槽位 |
 | 待确认的 `ClientBattleInputRecord` | `ClientBattleInput` | 128 条 | 拒绝新提交，保留原有指令 |
-| 本人预测的 `BattleHeroState` | `ClientBattlePrediction` | 相邻 2 帧 | 正向模拟一步后将当前值移至前一帧，采集新的当前值 |
+| 本人预测的 `BattleHeroState` | `ClientBattlePrediction` | 相邻 2 帧 | 恢复时两端取同一权威值，随后正向模拟和重模拟每步都更新两端 |
 
 英雄组件持有当前模拟状态。同步层从快照独立重建 [BattleFrameState](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleFrameState.cs)，将十名英雄的权威状态、帧末时间和输入确认保存在同一条历史记录中。
 时间轴使用这份历史的帧号范围，表现层只读查询播放端点。两者都不维护额外的权威帧副本。
@@ -63,7 +63,8 @@ if (battle.FrameStateSync.TryGetFrame(serverFrameID, out var frame))
 [有序输入与确认](MobaBattleInput.md)按 `CommandSeq` 累计确认。`battle.Input.PendingCommands` 可按提交顺序遍历，通过 `Count` 读取数量。
 编码时复制调用方的参数，缓存复用编码后的消息数组。发送失败或队满时 `SendCommand` 返回 `false`，输出序号为 0，不消耗序号。
 缓存保留发送时的 `TargetFrameID`，校时变化不会改写它。即使已过建议帧，指令也可能仍在服务器队列中，只有累计确认才能移除它。
-`record.Input` 是原始指令，`record.PredictedFrameID` 只在本地记录实际预测执行帧，0 表示尚未预测。该值供 [M4-07 输入重放](../MobaNetworkTiming.md#本人校正与重放)使用，不能从建议帧或收到确认的时刻推算。
+`record.Input` 是原始指令。`record.PredictedFrameID` 记录最近一次本地执行帧，0 表示尚未预测。恢复时保留该值，只将[本地消费进度](MobaBattleInput.md#预测与重放)重置到基准帧的累计确认。
+同一条未确认指令每次恢复后都可以再次执行，但在同一轮模拟中最多执行一次。重放不需要复制队列或保存完整的预测历史。
 
 假设已提交 1～5，当前没有确认。收到多帧后在同一轮客户端更新中依次应用，结果如下。
 

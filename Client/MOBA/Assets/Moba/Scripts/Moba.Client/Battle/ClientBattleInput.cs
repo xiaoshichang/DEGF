@@ -6,7 +6,7 @@ using Moba.Battle;
 
 namespace Moba.Client
 {
-    /// <summary>发送时的指令保持不变。实际预测执行帧只在本地记录，零表示尚未预测。</summary>
+    /// <summary>发送时的指令保持不变。记录最近一次模拟中的实际执行帧，零表示尚未预测。</summary>
     public sealed class ClientBattleInputRecord
     {
         internal ClientBattleInputRecord(BattleInput input) => Input = input;
@@ -21,6 +21,7 @@ namespace Moba.Client
         private const int Capacity = 128;
         private readonly Queue<ClientBattleInputRecord> _pending = new Queue<ClientBattleInputRecord>(Capacity);
         private readonly ClientBattle _owner;
+        private uint _lastPredictedCommandSeq;
 
         internal ClientBattleInput(ClientBattle owner)
         {
@@ -61,24 +62,29 @@ namespace Moba.Client
             return true;
         }
 
-        /// <summary>只执行本轮预测中到期的指令。执行不出队，后续帧跳过已执行项，直到权威确认。</summary>
+        // 只回退本地消费进度。保留每条未确认输入的执行帧，避免重放时提前执行曾因排队而顺延的操作。
+        internal void RestorePrediction(uint acknowledged) => _lastPredictedCommandSeq = acknowledged;
+
+        /// <summary>正向和重模拟共用同一份 FIFO。每条指令在同一权威基准下只执行一次，确认后才出队。</summary>
         internal void PredictInputs(FixedFrameContext context, BattleEntityId id, Action<FixedFrameContext, BattleEntityId, BattleInput> handler)
         {
             int count = 0;
             foreach (var record in _pending)
             {
                 var input = record.Input;
-                if (record.PredictedFrameID != 0 || input.TargetFrameID == 0)
+                if (input.CommandSeq <= _lastPredictedCommandSeq)
                 {
                     continue;
                 }
-                // 校时变化可能使后续建议帧更早，仍不能越过尚未到期的队首。
-                if (input.TargetFrameID > context.FrameID || count == BattleInput.MaxCommandsPerFrame)
+                // 从基准的下一帧开始逐步执行。逾期和零目标帧在首个可用步到期，不能越过尚未到期的队首。
+                ulong dueFrameID = record.PredictedFrameID != 0 ? record.PredictedFrameID : input.TargetFrameID;
+                if (dueFrameID > context.FrameID || count == BattleInput.MaxCommandsPerFrame)
                 {
                     break;
                 }
                 handler(context, id, input);
                 record.PredictedFrameID = context.FrameID;
+                _lastPredictedCommandSeq = input.CommandSeq;
                 ++count;
             }
         }
@@ -94,6 +100,7 @@ namespace Moba.Client
         internal void UnInit()
         {
             _pending.Clear();
+            _lastPredictedCommandSeq = 0;
             LastSentCommandSeq = 0;
         }
     }

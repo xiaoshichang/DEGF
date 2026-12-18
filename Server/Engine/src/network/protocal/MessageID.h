@@ -23,6 +23,8 @@ namespace de::server::engine::network
 			AvatarMovementCorrectionNtf = 0x00010009u,
 			LogoutReq = 0x0001000Au,
 			LogoutRsp = 0x0001000Bu,
+			NetworkStatsReq = 0x0001000Cu,
+			NetworkStatsRsp = 0x0001000Du,
 		};
 
 		enum class SS : std::uint32_t

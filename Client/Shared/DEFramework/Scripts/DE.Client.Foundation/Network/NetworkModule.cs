@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Assets.Scripts.DE.Client.Network
 {
-    public class NetworkModule
+    public partial class NetworkModule
     {
         private const string LogTag = "NetworkModule";
         private const float HeartbeatIntervalSeconds = 30.0f;
@@ -128,6 +128,9 @@ namespace Assets.Scripts.DE.Client.Network
 
         private void _OnKcpSessionDisconnected()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            NetworkLinkPanel.CloseCurrent();
+#endif
             var callback = _Callback;
             _Session = null;
             _Callback = null;
@@ -163,6 +166,9 @@ namespace Assets.Scripts.DE.Client.Network
                 return;
             }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            NetworkLinkPanel.CloseCurrent();
+#endif
             var session = _Session;
             var callback = _Callback;
             _Session = null;

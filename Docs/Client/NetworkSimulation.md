@@ -2,6 +2,8 @@
 
 MMO 和 MOBA 共用同一套 `net.debug` 指令。只在 Unity 编辑器和 Development Build 中编译，默认关闭。登录建立 KCP 连接后，按反引号打开 GM 控制台，输入 `search net.debug.` 查看命令。每次输入一条。
 
+用 `net.debug.stats on` 打开[网络链路统计](NetworkStatistics.md)，查看实际 UDP 流量、两端 KCP 排队和重传。与 `net.debug.status` 的模拟器统计分开读取。
+
 ## 快速使用
 
 以下示例给当前客户端的上行额外增加 20 ms，下行额外增加 50 ms 和 0～30 ms 抖动。最后一次性暂扣下行 300 ms。

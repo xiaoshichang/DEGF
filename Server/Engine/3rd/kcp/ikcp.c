@@ -287,6 +287,7 @@ ikcpcb* ikcp_create(IUINT32 conv, void *user)
 	kcp->fastlimit = IKCP_FASTACK_LIMIT;
 	kcp->nocwnd = 0;
 	kcp->xmit = 0;
+	kcp->original_segments = kcp->fast_retransmits = kcp->timeout_retransmits = 0;
 	kcp->dead_link = IKCP_DEADLINK;
 	kcp->output = NULL;
 	kcp->writelog = NULL;
@@ -493,6 +494,7 @@ int ikcp_send(ikcpcb *kcp, const char *buffer, int len)
 					memcpy(seg->data + old->len, buffer, extend);
 					buffer += extend;
 				}
+				seg->ts = old->ts;
 				seg->len = old->len + extend;
 				seg->frg = 0;
 				len -= extend;
@@ -528,6 +530,8 @@ int ikcp_send(ikcpcb *kcp, const char *buffer, int len)
 		if (buffer && len > 0) {
 			memcpy(seg->data, buffer, size);
 		}
+		/* Queue entry time in KCP ticks. Flush replaces ts before transmission. */
+		seg->ts = kcp->current;
 		seg->len = size;
 		seg->frg = (kcp->stream == 0)? (count - i - 1) : 0;
 		iqueue_init(&seg->node);
@@ -1059,6 +1063,7 @@ void ikcp_flush(ikcpcb *kcp)
 		if (segment->xmit == 0) {
 			needsend = 1;
 			segment->xmit++;
+			kcp->original_segments++;
 			segment->rto = kcp->rx_rto;
 			segment->resendts = current + segment->rto + rtomin;
 		}
@@ -1066,6 +1071,7 @@ void ikcp_flush(ikcpcb *kcp)
 			needsend = 1;
 			segment->xmit++;
 			kcp->xmit++;
+			kcp->timeout_retransmits++;
 			if (kcp->nodelay == 0) {
 				segment->rto += _imax_(segment->rto, (IUINT32)kcp->rx_rto);
 			}	else {
@@ -1081,6 +1087,7 @@ void ikcp_flush(ikcpcb *kcp)
 				kcp->fastlimit <= 0) {
 				needsend = 1;
 				segment->xmit++;
+				kcp->fast_retransmits++;
 				segment->fastack = 0;
 				segment->resendts = current + segment->rto;
 				change++;

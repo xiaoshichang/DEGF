@@ -113,6 +113,8 @@ HTTP failures carry `version`, `requestID`, `code`, `error` with the correspondi
 | LoginReq | 0x00010004 | Version 2 uint16, reserved uint16: exactly 4 bytes; no account |
 | LoginRsp | 0x00010005 | Existing version-1 response format remains unchanged |
 
+After login, a development client can query its own connection using [NetworkStatsReq and NetworkStatsRsp](../Client/NetworkStatistics.md#实现和协议). Gate handles this exchange locally in the dev environment.
+
 Integer fields in these binary payloads use big-endian encoding. Gate checks the reservation, expiry and matching token before
 accepting the initial handshake, then consumes the token. LoginReq obtains the account solely from the corresponding reservation.
 Root `clientAdmission` defaults are `reservationTtlMs=15000`, `loginTimeoutMs=10000`, `maxPendingPerGate=10000`.

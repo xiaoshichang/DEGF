@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/BoostAsio.h"
+#include "network/client/NetworkStatistics.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -47,6 +48,7 @@ namespace de::server::engine::network
 		const std::vector<std::byte>& GetReceiveBuffer() const;
 		ClientNetwork* GetOwner() const;
 		void OnConnected();
+		NetworkStatistics statistics;
 
 	private:
 		SessionId SessionId_;

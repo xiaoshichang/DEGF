@@ -5,6 +5,7 @@
 MOBA 的 [Moba.Shared.Battle](MOBA/Assets/Moba/Scripts/Moba.Shared.Battle) 由 Unity 和服务端直接[编译同一份源码](../Docs/Infrastructure.md#moba-战斗逻辑库)。
 两个工程分别维护 `Assets/Plugins`、Packages、场景、渲染配置、UI 和业务资源。
 每个工程的 `Assets/Plugins/ThirdParty/Kcp2k` 通过本地 `.asmref` 编入 `DE.Client.Foundation`，以保留网络模块对 Kcp 内部成员的访问。
+MMO 和 MOBA 在编辑器与开发构建中登录后可执行 `net.debug.stats on`，查看[网络链路统计](../Docs/Client/NetworkStatistics.md)。Gate 在 dev 环境响应本连接的查询。
 
 两个客户端在编辑器与开发构建中共用[弱网模拟器](../Docs/Client/NetworkSimulation.md)，可通过 `net.debug` 为当前连接独立配置上下行 UDP 延迟、抖动、丢包和突发事件。
 

@@ -24,6 +24,8 @@ namespace Assets.Scripts.DE.Share
                 AvatarMovementCorrectionNtf = 0x00010009u,
                 LogoutReq = 0x0001000Au,
                 LogoutRsp = 0x0001000Bu,
+                NetworkStatsReq = 0x0001000Cu,
+                NetworkStatsRsp = 0x0001000Du,
             }
 
             public enum SS : uint

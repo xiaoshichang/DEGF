@@ -34,6 +34,9 @@ namespace Assets.Scripts.DE.Client.Network
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal NetworkSimulator Simulator { get; }
+        internal NetworkStatistics Statistics { get; } = new();
+        internal NetworkStatsQuery StatsQuery { get; } = new();
+        private long _sendDispatchMs, _receiveDispatchMs;
 #endif
 
         public KcpSession(EndPoint endPoint, uint conv, KcpSessionCallback callback)
@@ -127,6 +130,9 @@ namespace Assets.Scripts.DE.Client.Network
         public void TickIncoming()
         {
             _DispatchPendingSessionEvents();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Statistics.TickMain(_Stopwatch.ElapsedMilliseconds);
+#endif
         }
 
         public void TickOutgoing()
@@ -152,7 +158,13 @@ namespace Assets.Scripts.DE.Client.Network
             Buffer.BlockCopy(data, 0, payload, 0, data.Length);
             lock (_PendingSendPayloadsLock)
             {
-                _PendingSendPayloads.Enqueue(payload);
+                _PendingSendPayloads.Enqueue(new PendingPayload
+                {
+                    Data = payload,
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    Enqueued = _Stopwatch.ElapsedMilliseconds
+#endif
+                });
             }
 
             _WorkerWakeEvent.Set();
@@ -225,6 +237,7 @@ namespace Assets.Scripts.DE.Client.Network
                     {
                         Simulator.DeliverIncoming();
                     }
+                    Statistics.Observe(_Kcp);
 #endif
                     didWork |= _DispatchReceivedMessagesOnWorker();
                     if (!_ShouldWorkerContinue())
@@ -238,12 +251,18 @@ namespace Assets.Scripts.DE.Client.Network
                         break;
                     }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    Statistics.Observe(_Kcp);
+#endif
                     _Kcp.Update((uint)_Stopwatch.ElapsedMilliseconds);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                     if (Simulator.Settings.Enabled)
                     {
                         Simulator.DeliverOutgoing();
                     }
+                    Statistics.Observe(_Kcp);
+                    long now = _Stopwatch.ElapsedMilliseconds;
+                    if (Statistics.Due(now)) _PublishStatistics(now);
 #endif
                 }
                 catch (SocketException exception)
@@ -279,6 +298,29 @@ namespace Assets.Scripts.DE.Client.Network
             _WorkerThread = null;
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        // 取上个发布周期内最长的已派发等待时间，同时保留尚未出队的队首年龄。
+        private void _PublishStatistics(long now)
+        {
+            int sending, receiving;
+            long sendMs = _sendDispatchMs, receiveMs;
+            _sendDispatchMs = 0;
+            lock (_PendingSendPayloadsLock)
+            {
+                sending = _PendingSendPayloads.Count;
+                if (sending > 0) sendMs = Math.Max(sendMs, now - _PendingSendPayloads.Peek().Enqueued);
+            }
+            lock (_PendingSessionEventsLock)
+            {
+                receiving = _PendingSessionEvents.Count;
+                receiveMs = _receiveDispatchMs;
+                _receiveDispatchMs = 0;
+                if (receiving > 0) receiveMs = Math.Max(receiveMs, now - _PendingSessionEvents.Peek().Enqueued);
+            }
+            Statistics.Publish(_Kcp, now, sending, receiving, sendMs, receiveMs);
+        }
+#endif
+
         private bool _ProcessIncomingPacketsOnWorker()
         {
             if (_Socket == null || _Kcp == null || _RawReceiveBuffer == null)
@@ -297,6 +339,7 @@ namespace Assets.Scripts.DE.Client.Network
                 }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+                Statistics.Down.Record(segment.Count);
                 if (Simulator.Settings.Enabled)
                 {
                     Simulator.Receive(segment);
@@ -334,7 +377,12 @@ namespace Assets.Scripts.DE.Client.Network
                 {
                     if (_PendingSendPayloads.Count > 0)
                     {
-                        payload = _PendingSendPayloads.Dequeue();
+                        var pending = _PendingSendPayloads.Dequeue();
+                        payload = pending.Data;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                        _sendDispatchMs = Math.Max(_sendDispatchMs, _Stopwatch.ElapsedMilliseconds - pending.Enqueued);
+                        Statistics.Sent.Record(payload.Length);
+#endif
                     }
                 }
 
@@ -438,6 +486,10 @@ namespace Assets.Scripts.DE.Client.Network
                     }
 
                     sessionEvent = _PendingSessionEvents.Dequeue();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    if (sessionEvent.Type == SessionEventType.Receive)
+                        _receiveDispatchMs = Math.Max(_receiveDispatchMs, _Stopwatch.ElapsedMilliseconds - sessionEvent.Enqueued);
+#endif
                 }
 
                 switch (sessionEvent.Type)
@@ -459,7 +511,11 @@ namespace Assets.Scripts.DE.Client.Network
         {
             lock (_PendingSessionEventsLock)
             {
-                _PendingSessionEvents.Enqueue(new SessionEvent(sessionEventType, payload));
+                var item = new SessionEvent(sessionEventType, payload);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                item.Enqueued = _Stopwatch.ElapsedMilliseconds;
+#endif
+                _PendingSessionEvents.Enqueue(item);
             }
         }
 
@@ -571,7 +627,15 @@ namespace Assets.Scripts.DE.Client.Network
             _SendDatagram(packet);
         }
 
-        private void _SendDatagram(ArraySegment<byte> packet) => _Socket.SendNonBlocking(packet);
+        private void _SendDatagram(ArraySegment<byte> packet)
+        {
+            if (_Socket.SendNonBlocking(packet))
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                Statistics.Up.Record(packet.Count);
+#endif
+            }
+        }
 
         private void _DisposeSocket()
         {
@@ -597,7 +661,14 @@ namespace Assets.Scripts.DE.Client.Network
         private readonly object _LifecycleLock = new object();
         private readonly object _PendingSendPayloadsLock = new object();
         private readonly object _PendingSessionEventsLock = new object();
-        private readonly Queue<byte[]> _PendingSendPayloads = new Queue<byte[]>();
+        private struct PendingPayload
+        {
+            public byte[] Data;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            public long Enqueued;
+#endif
+        }
+        private readonly Queue<PendingPayload> _PendingSendPayloads = new();
         private readonly Queue<SessionEvent> _PendingSessionEvents = new Queue<SessionEvent>();
         private readonly AutoResetEvent _WorkerWakeEvent = new AutoResetEvent(false);
         private Thread _WorkerThread;
@@ -613,6 +684,9 @@ namespace Assets.Scripts.DE.Client.Network
                 Payload = payload;
             }
 
+            #if UNITY_EDITOR || DEVELOPMENT_BUILD
+            public long Enqueued;
+#endif
             public SessionEventType Type;
             public byte[] Payload;
         }

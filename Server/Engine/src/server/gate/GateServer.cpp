@@ -644,6 +644,13 @@ namespace de::server::engine
 			return;
 		}
 
+		if (messageId == static_cast<std::uint32_t>(network::MessageID::CS::NetworkStatsReq))
+		{
+			if (GetClusterConfig().env.environment == "dev")
+				clientNetwork_->ReplyNetworkStats(sessionId, data);
+			return;
+		}
+
 		if (messageId == static_cast<std::uint32_t>(network::MessageID::CS::LogoutReq))
 		{
 			auto* managedRuntimeService = GetManagedRuntimeService();

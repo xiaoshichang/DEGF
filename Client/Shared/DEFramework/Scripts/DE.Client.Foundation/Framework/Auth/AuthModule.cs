@@ -433,6 +433,9 @@ namespace Assets.Scripts.DE.Client.Framework
                 }
 
                 _ReceiveBuffer.RemoveRange(0, frameLength);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                NetworkModule.Instance.RecordReceivedFrame(frameLength);
+#endif
                 _HandleReceivedFrame(header, payload);
                 if (!_IsCurrentRequest(requestId) || _State == AuthState.Idle)
                 {
@@ -464,6 +467,13 @@ namespace Assets.Scripts.DE.Client.Framework
                 return;
             }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (header.MessageId == (uint)MessageDef.MessageID.CS.NetworkStatsRsp)
+            {
+                NetworkModule.Instance.ReceiveStatistics(payload);
+                return;
+            }
+#endif
             if (header.MessageId == (uint)MessageDef.MessageID.CS.HandShakeRsp)
             {
                 _HandleHandShakeRsp(payload);

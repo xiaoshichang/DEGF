@@ -188,7 +188,15 @@ namespace de::server::engine::network
 		return true;
 	}
 
-	int ClientNetwork::SendRawPacket(const ClientNetworkSession& session, const char* data, int size)
+	void ClientNetwork::ReplyNetworkStats(SessionId sessionId, const std::vector<std::byte>& request)
+	{
+		auto& session = *FindSession(sessionId);
+		auto response = session.statistics.Reply(*session.GetKcp(), request);
+		if (!response.empty())
+			SendFrame(session, static_cast<std::uint32_t>(MessageID::CS::NetworkStatsRsp), response);
+	}
+
+	int ClientNetwork::SendRawPacket(ClientNetworkSession& session, const char* data, int size)
 	{
 		if (!socket_.is_open() || data == nullptr || size <= 0)
 		{
@@ -208,6 +216,7 @@ namespace de::server::engine::network
 			return -1;
 		}
 
+		session.statistics.udpSent.Record(sent);
 		return static_cast<int>(sent);
 	}
 
@@ -344,6 +353,7 @@ namespace de::server::engine::network
 		}
 
 		auto* kcp = session->GetKcp();
+		session->statistics.udpReceived.Record(bytesTransferred);
 		const int inputResult = ikcp_input(kcp, receiveBuffer_.data(), static_cast<long>(bytesTransferred));
 		if (inputResult < 0)
 		{
@@ -354,6 +364,7 @@ namespace de::server::engine::network
 		}
 
 		ikcp_update(kcp, GetCurrentMs());
+		session->statistics.Update(*kcp);
 		HandleKcpReceive(*session);
 		StartReceive();
 	}
@@ -425,6 +436,7 @@ namespace de::server::engine::network
 				return;
 			}
 
+			session.statistics.messagesReceived.Record(frameLength);
 			if (session.GetSessionState() != ClientNetworkSessionState::Connected)
 			{
 				if (header.messageId != static_cast<std::uint32_t>(MessageID::CS::HandShakeReq))
@@ -516,6 +528,7 @@ namespace de::server::engine::network
 			return false;
 		}
 		auto frame = BuildClientFrame(messageId, data);
+		session.statistics.messagesSent.Record(frame.size());
 		auto* kcp = session.GetKcp();
 		// One owner-thread call queues the entire frame without interleaving. Each KCP message has frg=0;
 		// the existing length-prefixed application parser restores frames from these ordered chunks.
@@ -533,6 +546,7 @@ namespace de::server::engine::network
 			offset += chunkSize;
 		}
 
+		session.statistics.Update(*kcp);
 		ikcp_update(kcp, GetCurrentMs());
 		if (messageId == static_cast<std::uint32_t>(MessageID::CS::LoginRsp))
 		{
@@ -577,6 +591,7 @@ namespace de::server::engine::network
 		{
 			(void)sessionId;
 			ikcp_update(session->GetKcp(), current);
+			session->statistics.Update(*session->GetKcp());
 		}
 	}
 

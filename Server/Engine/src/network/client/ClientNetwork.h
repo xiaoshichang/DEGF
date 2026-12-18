@@ -51,7 +51,8 @@ namespace de::server::engine::network
 		bool Send(SessionId sessionId, std::uint32_t messageId, const std::vector<std::byte>& data);
 		bool ActiveDisconnect(SessionId sessionId);
 
-		int SendRawPacket(const ClientNetworkSession& session, const char* data, int size);
+		void ReplyNetworkStats(SessionId sessionId, const std::vector<std::byte>& request);
+		int SendRawPacket(ClientNetworkSession& session, const char* data, int size);
 
 	private:
 		using Endpoint = asio::ip::udp::endpoint;

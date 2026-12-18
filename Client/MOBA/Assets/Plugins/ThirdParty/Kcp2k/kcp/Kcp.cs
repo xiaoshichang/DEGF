@@ -55,6 +55,10 @@ namespace kcp2k
         internal uint interval;
         internal uint ts_flush;      // last flush timestamp in milliseconds
         internal uint xmit;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        // DEGF diagnostics. Count data segments, not UDP datagrams or ACKs.
+        internal ulong originalSegments, fastRetransmits, timeoutRetransmits;
+#endif
         internal uint nodelay;       // not a bool. original Kcp has '<2 else' check.
         internal bool updated;
         internal uint ts_probe;      // probe timestamp
@@ -320,6 +324,10 @@ namespace kcp2k
                 // if the message requires no fragmentation, then
                 // seg.frg becomes 1-0-1 = 0
                 seg.frg = (uint)(count - i - 1);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                // Flush replaces ts before the first transmission.
+                seg.ts = current;
+#endif
                 snd_queue.Enqueue(seg);
                 offset += size;
                 len -= size;
@@ -849,6 +857,9 @@ namespace kcp2k
                 {
                     needsend = true;
                     segment.xmit++;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    ++originalSegments;
+#endif
                     segment.rto = rx_rto;
                     segment.resendts = current + (uint)segment.rto + rtomin;
                 }
@@ -858,6 +869,9 @@ namespace kcp2k
                     needsend = true;
                     segment.xmit++;
                     xmit++;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    ++timeoutRetransmits;
+#endif
                     if (nodelay == 0)
                     {
                         segment.rto += Math.Max(segment.rto, rx_rto);
@@ -877,6 +891,9 @@ namespace kcp2k
                     {
                         needsend = true;
                         segment.xmit++;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                        ++fastRetransmits;
+#endif
                         segment.fastack = 0;
                         segment.resendts = current + (uint)segment.rto;
                         change++;

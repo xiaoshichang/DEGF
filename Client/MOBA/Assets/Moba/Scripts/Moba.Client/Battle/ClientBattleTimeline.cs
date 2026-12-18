@@ -10,7 +10,7 @@ namespace Moba.Client
         private const double PauseSeconds = 1.0;
         private const double LeadIncreasePerSecond = 1.5;
         private const double LeadDecreasePerSecond = 0.75;
-        private readonly BattleBufferController _buffers = new BattleBufferController();
+        private readonly BattleBufferSizeController _bufferSizing = new BattleBufferSizeController();
         private const int MicrosecondsPerSecond = 1_000_000;
         private NetworkClock _clock;
         private double _predictionFrame;
@@ -25,9 +25,13 @@ namespace Moba.Client
         public bool HasServerTime { get; private set; }
         public double EstimatedServerFrame { get; private set; }
         internal ClientBattleNetworkStats NetworkStats { get; } = new ClientBattleNetworkStats();
-        public bool AdaptiveBufferEnabled => _buffers.Enabled;
-        public double TargetInputBufferFrames => _buffers.InputFrames;
-        public double TargetRenderBufferFrames => _buffers.RenderFrames;
+        public bool AdaptiveBufferSizingEnabled => _bufferSizing.Enabled;
+
+        /// <summary>上行目标缓冲大小，在半 RTT 基线之外额外预留的帧数。</summary>
+        public double TargetInputBufferFrames => _bufferSizing.InputFrames;
+
+        /// <summary>下行目标缓冲大小，相对最新已应用权威帧预留的播放帧数。</summary>
+        public double TargetRenderBufferFrames => _bufferSizing.RenderFrames;
 
         /// <summary>本人预测目标。仅在校时有效且已有权威基准时可用，不代表已模拟到此帧。</summary>
         public bool IsPredictionReady { get; private set; }
@@ -61,7 +65,13 @@ namespace Moba.Client
             UpdateTargets(0, 0);
         }
 
-        internal void ToggleAdaptiveBuffer() => _buffers.Reset(!_buffers.Enabled);
+        internal void SetAdaptiveBufferSizing(bool enabled)
+        {
+            if (_bufferSizing.Enabled != enabled)
+            {
+                _bufferSizing.Reset(enabled);
+            }
+        }
 
         // 在本轮确认出队之前划清统计边界。正常网络抖动仍采样，只有本地长暂停或校时切换才重建窗口。
         internal void BeginUpdate(double seconds, uint lastSentCommandSeq)
@@ -70,7 +80,7 @@ namespace Moba.Client
             if (seconds >= PauseSeconds || HasServerTime != _clock.IsSynchronized)
             {
                 NetworkStats.ResetWindows(lastSentCommandSeq, _clock.IsSynchronized ? _clock.EstimatedServerTime : 0);
-                _buffers.Reset(_buffers.Enabled);
+                _bufferSizing.Reset(_bufferSizing.Enabled);
             }
         }
 
@@ -82,7 +92,7 @@ namespace Moba.Client
             if (gap || resumed)
             {
                 NetworkStats.ClearSnapshots(resumed && _clock.IsSynchronized ? _clock.EstimatedServerTime : 0);
-                _buffers.ResetRender();
+                _bufferSizing.ResetRender();
             }
             if (_clock.IsSynchronized)
             {
@@ -142,7 +152,7 @@ namespace Moba.Client
             }
 
             ulong latest = sync.LastAppliedServerFrameID;
-            _buffers.Advance(elapsedSeconds, NetworkStats);
+            _bufferSizing.Advance(elapsedSeconds, NetworkStats);
             UpdateTargets(latest, elapsedSeconds);
             if (latest != 0)
             {
@@ -213,7 +223,7 @@ namespace Moba.Client
             _clock = null;
             _snapshotSilenceSeconds = 0;
             NetworkStats.UnInit();
-            _buffers.Reset(true);
+            _bufferSizing.Reset(true);
             BattleStartTimeUs = 0;
             HasServerTime = false;
             EstimatedServerFrame = 0;

@@ -1,0 +1,62 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using Assets.Scripts.DE.Client.Framework;
+using Assets.Scripts.DE.Client.UI;
+using UnityEngine.Scripting;
+
+namespace Moba.Client
+{
+    /// <summary>只修改当前客户端的联机对局。由 GMModule 扫描注册，命令不经过战斗输入或服务端。</summary>
+    internal static class BattleDebugCommands
+    {
+        private const string NoBattle = "No active online battle.";
+        private static ClientBattle Current => (GameInstance.Instance as MobaGameInstance)?.CurrentBattle;
+
+        [Preserve, GMCommand("Set local movement prediction (on/off).", "battle.debug.prediction")]
+        private static string Prediction(bool enabled)
+        {
+            var battle = Current;
+            if (battle?.Timeline.IsInitialized != true)
+            {
+                return NoBattle;
+            }
+            battle.Prediction.Enabled = enabled;
+            return enabled ? "Prediction requested." : "Prediction disabled.";
+        }
+
+        [Preserve, GMCommand("Set local position smoothing (on/off).", "battle.debug.smoothing")]
+        private static string Smoothing(bool enabled)
+        {
+            var battle = Current;
+            if (battle?.Timeline.IsInitialized != true)
+            {
+                return NoBattle;
+            }
+            battle.Presentation.Correction.SetEnabled(enabled);
+            return enabled ? "Position smoothing enabled." : "Position smoothing disabled.";
+        }
+
+        [Preserve, GMCommand("Set adaptive input and render buffer sizing (on/off).", "battle.debug.Adaptive")]
+        private static string Adaptive(bool enabled)
+        {
+            var battle = Current;
+            if (battle?.Timeline.IsInitialized != true)
+            {
+                return NoBattle;
+            }
+            battle.Timeline.SetAdaptiveBufferSizing(enabled);
+            return enabled ? "Adaptive buffer sizing enabled." : "Fixed input and render buffer sizes: 1 frame each.";
+        }
+
+        [Preserve, GMCommand("Show or hide the battle network graphs (on/off).", "battle.debug.net")]
+        private static string Network(bool enabled)
+        {
+            if (Current?.Timeline.IsInitialized != true || UIModule.Instance.PeekPanel() is not BattlePanel panel)
+            {
+                return NoBattle;
+            }
+            panel.SetNetworkPanel(enabled);
+            return enabled ? "Network panel shown." : "Network panel hidden.";
+        }
+    }
+}
+#endif

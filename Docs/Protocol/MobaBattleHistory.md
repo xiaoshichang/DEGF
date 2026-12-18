@@ -44,7 +44,7 @@
 
 `OldestServerFrameID` 与 `LastAppliedServerFrameID` 标识可查区间。查询使用服务端帧号，客户端 `CurrentFrameID` 独立推进。
 `TryGetFrame` 返回 [AuthoritativeFrameInfo](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/AuthoritativeFrameInfo.cs) 只读视图，保留 `ServerFrameID`、`ServerTimeUs` 和 `LastProcessedCommandSeq`，并通过 `Heroes` 按席位访问状态。
-快照头的 `InputArrivalMargin` 只在确认推进时参与[链路统计](../MobaNetworkTiming.md#网络抖动统计与自适应缓冲)。余量和发送时基线均不写入权威历史，重放不更新统计。
+快照头的 `InputArrivalMargin` 只在确认推进时参与[链路统计](../MobaNetworkTiming.md#网络抖动统计与自适应缓冲大小调节)。余量和发送时基线均不写入权威历史，重放不更新统计。
 
 ```csharp
 if (battle.FrameStateSync.TryGetFrame(serverFrameID, out var frame))

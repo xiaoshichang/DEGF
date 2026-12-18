@@ -13,9 +13,13 @@ namespace Moba.Client
 
         internal bool Enabled { get; private set; } = true;
 
-        internal void Toggle()
+        internal void SetEnabled(bool enabled)
         {
-            Enabled = !Enabled;
+            if (Enabled == enabled)
+            {
+                return;
+            }
+            Enabled = enabled;
             Reset();
         }
 

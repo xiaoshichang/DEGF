@@ -1,4 +1,5 @@
 using Assets.Scripts.DE.Client.Asset;
+using Assets.Scripts.DE.Client.Network;
 using Assets.Scripts.DE.Client.UI;
 using DE.Share.DataFramework;
 using Moba.Battle;
@@ -13,6 +14,32 @@ namespace Moba.Client
     public sealed class BattlePanel : MobaPanel
     {
         private AssetLoadHandle _icon;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        private BattleNetworkPanel _networkPanel;
+
+        internal void SetNetworkPanel(bool visible)
+        {
+            if (visible && _networkPanel == null)
+            {
+                var node = new GameObject("BattleNetworkPanel", typeof(RectTransform), typeof(CanvasRenderer), typeof(CanvasGroup));
+                // 调试层负责排序，BattlePanel 仍在 OnHide 释放面板。性能读数和 GM 控制台绘制在曲线上方。
+                node.transform.SetParent(UIModule.Instance.DebugInfoLayerNode.transform, false);
+                node.transform.SetAsFirstSibling();
+                var group = node.GetComponent<CanvasGroup>();
+                group.ignoreParentGroups = true; // 沿用网络面板自身的透明度，避免叠加调试层的淡化。
+                group.blocksRaycasts = false;
+                _networkPanel = node.AddComponent<BattleNetworkPanel>();
+                _networkPanel.Init(Game.CurrentBattle, Game.GetGameSystem<NetworkTimeSync>().Clock, Status.font);
+            }
+            else if (!visible && _networkPanel != null)
+            {
+                _networkPanel.gameObject.SetActive(false);
+                Destroy(_networkPanel.gameObject);
+                _networkPanel = null;
+            }
+        }
+#endif
 
         protected override void Bind()
         {
@@ -35,6 +62,9 @@ namespace Moba.Client
 
         protected override void OnHide()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            SetNetworkPanel(false);
+#endif
             _icon?.Release();
             _icon = null;
             base.OnHide();

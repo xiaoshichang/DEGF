@@ -158,30 +158,14 @@ namespace Moba.Client
                 _marker.gameObject.SetActive(_markerLife > 0);
             }
             var cameras = CameraModule.Instance;
-            if (!InputModule.Instance.CanReadInput || !cameras.IsReady(_camera))
+            // GM 控制台使用 uGUI 输入框。输入命令中的空格和 S 不能触发镜头跟随或停止移动。
+            var selected = EventSystem.current?.currentSelectedGameObject;
+            if (!InputModule.Instance.CanReadInput || !cameras.IsReady(_camera)
+                || (selected != null && selected.TryGetComponent<UnityEngine.UI.InputField>(out var field) && field.isFocused))
             {
                 _dragging = false;
                 return;
             }
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (Input.GetKeyDown(KeyCode.F8))
-            {
-                _owner.Prediction.Enabled = !_owner.Prediction.Enabled;
-                Debug.Log($"Local movement prediction requested: {_owner.Prediction.Enabled}");
-            }
-            if (Input.GetKeyDown(KeyCode.F9))
-            {
-                var correction = _owner.Presentation.Correction;
-                correction.Toggle();
-                Debug.Log($"Local position smoothing: {correction.Enabled}");
-            }
-            if (Input.GetKeyDown(KeyCode.F10))
-            {
-                var timeline = _owner.Timeline;
-                timeline.ToggleAdaptiveBuffer();
-                Debug.Log($"Adaptive battle buffering: {timeline.AdaptiveBufferEnabled}");
-            }
-#endif
             if (Input.GetKeyDown(KeyCode.Space))
             {
                 _dragging = false;

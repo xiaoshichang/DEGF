@@ -2,8 +2,8 @@ using System;
 
 namespace Moba.Client
 {
-    /// <summary>只从两个独立窗口决定目标帧数。替换策略时不需要处理确认、回放或推进时间轴。</summary>
-    internal sealed class BattleBufferController
+    /// <summary>根据上下行独立样本自适应调节缓冲大小。替换策略时不需要处理确认、回放或推进时间轴。</summary>
+    internal sealed class BattleBufferSizeController
     {
         private const double InitialFrames = 1;
         private const double EvaluationSeconds = 1;

@@ -14,6 +14,7 @@
 | --- | --- |
 | Avatar | [跨 Game 迁移](Avatar/AvatarEntityImmigrationDesign.md) · [主动退出与会话边界](Avatar/ActiveLogoutDesign.md) |
 | Client | [启动与入场](Client/ClientStartup.md) · [实体与切图](Client/ClientEntities.md) · [MMO 碰撞层](Client/ClientLayers.md) |
+| Client | [KCP 弱网模拟与 GM 指令](Client/NetworkSimulation.md) |
 | Data | [配置表接入](Data/DataProjects.md) · [数据框架设计](Data/DataFrameworkDesign.md) |
 | MOBA | [房间与战斗生命周期](MobaDemo.md#房间与战斗生命周期) · [双端共享战斗逻辑](MobaDemo.md#双端共享战斗逻辑) · [编译共享源码](Infrastructure.md#moba-战斗逻辑库) |
 | MOBA | [战斗网络面板读图指南](MobaNetworkPanel.md) · [网络时间轴设计与调优](MobaNetworkTiming.md) |

@@ -16,6 +16,11 @@ namespace Assets.Scripts.DE.Client.Network
 
         public bool IsConnected => _Session != null && _Session.IsRegistered;
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal NetworkSimulator Simulator => IsConnected ? _Session.Simulator : null;
+        public NetworkSimulationStatus SimulationStatus => Simulator?.Status ?? default;
+#endif
+
         public void Init()
         {
             Log.Info = message => DELogger.Info("KCP", message);

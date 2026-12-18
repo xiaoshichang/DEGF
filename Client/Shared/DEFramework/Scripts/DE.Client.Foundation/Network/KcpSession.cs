@@ -32,12 +32,19 @@ namespace Assets.Scripts.DE.Client.Network
         private const uint KcpInterval = 10;
         private const int WorkerIdleWaitMilliseconds = 1;
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal NetworkSimulator Simulator { get; }
+#endif
+
         public KcpSession(EndPoint endPoint, uint conv, KcpSessionCallback callback)
         {
             _EndPoint = endPoint;
             _Conv = conv;
             _Callback = callback;
             _State = KcpSessionState.Created;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Simulator = new NetworkSimulator(_Stopwatch, _WorkerWakeEvent, _SendDatagram, _InputKcpPacket);
+#endif
         }
 
         public bool IsRegistered
@@ -182,18 +189,43 @@ namespace Assets.Scripts.DE.Client.Network
 
         private void _WorkerLoop()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            try
+            {
+                _RunWorker();
+            }
+            finally
+            {
+                Simulator.Clear();
+            }
+#else
+            _RunWorker();
+#endif
+        }
+
+        private void _RunWorker()
+        {
             while (_ShouldWorkerContinue())
             {
                 bool didWork = false;
 
                 try
                 {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    Simulator.BeginUpdate();
+#endif
                     didWork |= _ProcessIncomingPacketsOnWorker();
                     if (!_ShouldWorkerContinue())
                     {
                         break;
                     }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    if (Simulator.Settings.Enabled)
+                    {
+                        Simulator.DeliverIncoming();
+                    }
+#endif
                     didWork |= _DispatchReceivedMessagesOnWorker();
                     if (!_ShouldWorkerContinue())
                     {
@@ -207,6 +239,12 @@ namespace Assets.Scripts.DE.Client.Network
                     }
 
                     _Kcp.Update((uint)_Stopwatch.ElapsedMilliseconds);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    if (Simulator.Settings.Enabled)
+                    {
+                        Simulator.DeliverOutgoing();
+                    }
+#endif
                 }
                 catch (SocketException exception)
                 {
@@ -258,18 +296,27 @@ namespace Assets.Scripts.DE.Client.Network
                     continue;
                 }
 
-                var inputResult = _Kcp.Input(segment.Array, segment.Offset, segment.Count);
-                if (inputResult < 0)
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (Simulator.Settings.Enabled)
                 {
-                    DELogger.Error(
-                        LogTag,
-                        "Kcp input failed, remoteEndPoint=" + _RemoteEndPoint + ", conv=" + _Conv + ", error=" + inputResult + ".");
-                    _DisconnectFromWorker();
-                    return false;
+                    Simulator.Receive(segment);
+                    continue;
                 }
+#endif
+                _InputKcpPacket(segment);
             }
 
             return didWork;
+        }
+
+        private void _InputKcpPacket(ArraySegment<byte> segment)
+        {
+            var result = _Kcp.Input(segment.Array, segment.Offset, segment.Count);
+            if (result < 0)
+            {
+                // 直接收到和模拟器延迟释放的数据报都由工作线程统一处理失败和断开。
+                throw new InvalidOperationException("Kcp input failed, error=" + result + ".");
+            }
         }
 
         private bool _FlushSendQueueOnWorker()
@@ -513,8 +560,18 @@ namespace Assets.Scripts.DE.Client.Network
                 return;
             }
 
-            _Socket.SendNonBlocking(new ArraySegment<byte>(buffer, 0, size));
+            var packet = new ArraySegment<byte>(buffer, 0, size);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (Simulator.Settings.Enabled)
+            {
+                Simulator.Send(packet);
+                return;
+            }
+#endif
+            _SendDatagram(packet);
         }
+
+        private void _SendDatagram(ArraySegment<byte> packet) => _Socket.SendNonBlocking(packet);
 
         private void _DisposeSocket()
         {

@@ -24,6 +24,28 @@ namespace Assets.Scripts.DE.Client.Network
 
         public NetworkClock Clock { get; } = new NetworkClock();
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        private int _lastReply;
+        private int _lastAccepted;
+
+        // 只在调试查询时格式化。请求、回包和采纳分开，便于区分链路超时与时间戳校验失败。
+        public string DebugSequences => $"Clock  req {_sequence}  reply {_lastReply}  valid {_lastAccepted}";
+
+        internal string DebugStatus
+        {
+            get
+            {
+                if (GameInstance.PlayerAvatar?.IsClientWorldInitialized != true || !AuthModule.Instance.IsAuthenticated)
+                {
+                    return "Clock waiting for world";
+                }
+                long now = MonotonicTime.NowMicroseconds;
+                string age = _source == Guid.Empty ? "--" : $"{(now - _lastSample) / 1000}ms";
+                return $"{DebugSequences}  {(_waiting ? "pending" : "idle")}  age {age}";
+            }
+        }
+#endif
+
         /// <summary>随 GameInstance 监听路由变化，等待本人世界快照应用后开始采样。</summary>
         public override void Initialize()
         {
@@ -63,6 +85,9 @@ namespace Assets.Scripts.DE.Client.Network
 
         internal void Receive(int sequence, ulong sent, Guid source, ulong receivedByGame, ulong sentByGame, long now)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            _lastReply = sequence;
+#endif
             if (!_waiting || sequence != _sequence || sent != (ulong)_sentAt)
             {
                 return;
@@ -82,6 +107,9 @@ namespace Assets.Scripts.DE.Client.Network
             _lastSample = now;
             Clock.AdvanceTo(now);
             Clock.AddSample(_sentAt, (long)receivedByGame, (long)sentByGame);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            _lastAccepted = sequence;
+#endif
             long interval = !Clock.IsSynchronized ? BootstrapInterval : Clock.Jitter >= JitterThreshold ? UnstableInterval : NormalInterval;
             _nextSend = _sentAt + interval;
         }

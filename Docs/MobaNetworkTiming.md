@@ -450,6 +450,10 @@ InputArrivalMargin = TargetFrameID − EarliestFrameID
 
 ## 弱网与移动联调
 
+MOBA [本地 Gate 配置](../Server/MOBA/Config/local-dev.json) 使用 `noCongestionWindow: true`，与客户端一样关闭 KCP 动态拥塞窗口。仍受发送窗口和对端接收窗口限制，保留确认、快速重传和超时重传。修改后须重启本地集群。此选项用于受控的本地弱网联调，真实带宽受限时要另行评估发送速率和拥塞控制。
+
+每秒 30 份快照，按每份占一个 KCP 段、往返 180 ms 估算，维持下行至少需要约 6 个在途段，其他 RPC 和重传还要占用容量。动态拥塞窗口在超时重传后可能降至 1，若长期发不完，快照与校时回复会在 Gate 同一条可靠有序连接上排队。`Backlog 0` 只说明客户端已消化收到的快照。校时回复超过 2 秒即失效，连续 10 秒没有有效样本会回到 `SYNCING`。
+
 用两个客户端进入同一场战斗。A 模拟弱网并控制本人，B 保持正常连接，观察 A 在其他玩家视角中的移动。只在 A 执行下面的命令。公共模拟参数和队列边界见[客户端 KCP 弱网模拟](Client/NetworkSimulation.md)。
 
 1. 进入战斗后依次执行 `net.debug.reset`、`battle.debug.net on`、`battle.debug.trace on`。等到 `LIVE`、`Pred ON`，先记录正常网络下的直行、绕墙、快速反向和按 S 停止。可关掉网络面板继续录制。

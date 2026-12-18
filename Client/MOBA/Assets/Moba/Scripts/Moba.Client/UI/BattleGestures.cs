@@ -6,6 +6,7 @@ using UnityEngine.UI;
 namespace Moba.Client
 {
     /// <summary>手势归属只在按下时确定。按钮在本层之上，由 UGUI 独立处理。</summary>
+    [DefaultExecutionOrder(-100)]
     internal sealed class BattleGestures : Image, IPointerDownHandler, IPointerUpHandler,
         IInitializePotentialDragHandler, IDragHandler
     {
@@ -75,7 +76,7 @@ namespace Moba.Client
             }
             else
             {
-                if (_move.HasValue)
+                if (_move.HasValue || _battle.FrameStateSync.IsStopped)
                 {
                     return;
                 }
@@ -88,26 +89,31 @@ namespace Moba.Client
 
         public void OnDrag(PointerEventData e)
         {
-            if (e.pointerId == _move)
+            if (e.pointerId == _move && e.pointerId != PointerInputModule.kMouseLeftId)
             {
-                RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, e.position, null, out var local);
-                var delta = local - _origin;
-                _knob.anchoredPosition = Vector2.ClampMagnitude(delta, Radius);
-                float threshold = _battle.Input.StickDirection == Vector2.zero ? 14 : 9;
-                if (delta.sqrMagnitude < threshold * threshold)
-                {
-                    _battle.Input.StickDirection = Vector2.zero;
-                    return;
-                }
-                var camera = CameraModule.Instance.OutputCamera.transform;
-                var right = new Vector2(camera.right.x, camera.right.z).normalized;
-                var forward = new Vector2(camera.forward.x, camera.forward.z).normalized;
-                _battle.Input.StickDirection = (right * delta.x + forward * delta.y).normalized;
+                MoveStick(e.position);
             }
             else if (e.pointerId == _look)
             {
                 ObserveMap(e.position);
             }
+        }
+
+        private void MoveStick(Vector2 screen)
+        {
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, screen, null, out var local);
+            var delta = local - _origin;
+            _knob.anchoredPosition = Vector2.ClampMagnitude(delta, Radius);
+            float threshold = _battle.Input.StickDirection == Vector2.zero ? 14 : 9;
+            if (delta.sqrMagnitude < threshold * threshold)
+            {
+                _battle.Input.ReleaseStick();
+                return;
+            }
+            var camera = CameraModule.Instance.OutputCamera.transform;
+            var right = new Vector2(camera.right.x, camera.right.z).normalized;
+            var forward = new Vector2(camera.forward.x, camera.forward.z).normalized;
+            _battle.Input.StickDirection = (right * delta.x + forward * delta.y).normalized;
         }
 
         private void ObserveMap(Vector2 screen) => Scene.Observe(_map.WorldPoint(screen));
@@ -116,8 +122,8 @@ namespace Moba.Client
         {
             if (_move == e.pointerId)
             {
-                _move = null;
-                ResetStick();
+                ReleaseMove();
+                return;
             }
             else if (_look == e.pointerId)
             {
@@ -131,11 +137,26 @@ namespace Moba.Client
             Scene.TouchActive = _move.HasValue || _look.HasValue;
         }
 
+        private void ReleaseMove()
+        {
+            _move = null;
+            ResetStick();
+            Scene.TouchActive = _look.HasValue;
+        }
+
         private void ResetStick()
         {
             _stick.anchoredPosition = Rest;
             _knob.anchoredPosition = Vector2.zero;
-            _battle.Input.StickDirection = Vector2.zero;
+            _battle.Input.ReleaseStick();
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused && (_move.HasValue || _look.HasValue))
+            {
+                Cancel();
+            }
         }
 
         private void Update()
@@ -147,6 +168,22 @@ namespace Moba.Client
             if (!InputModule.Instance.CanReadInput || !EventSystem.current.isFocused)
             {
                 Cancel();
+            }
+            else if (_move.HasValue && _battle.FrameStateSync.IsStopped)
+            {
+                ReleaseMove();
+            }
+            // 由 UGUI 决定归属。左键被摇杆捕获后在战斗更新前采样，不依赖 EventSystem 和游戏 Update 的先后顺序。
+            else if (_move == PointerInputModule.kMouseLeftId)
+            {
+                if (Input.GetMouseButton(0))
+                {
+                    MoveStick(Input.mousePosition);
+                }
+                else
+                {
+                    ReleaseMove();
+                }
             }
         }
 

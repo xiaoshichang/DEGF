@@ -23,7 +23,7 @@
 
 | 顺序 | 字段 | 编码 | 含义 |
 | --- | --- | --- | --- |
-| 1 | `CommandSeq` | VarUInt32，1～5 字节 | 非零序号，移动、停止、攻击和技能共用 |
+| 1 | `CommandSeq` | VarUInt32，1～5 字节 | 非零序号，方向输入、攻击和技能共用 |
 | 2 | `TargetFrameID` | VarUInt64，1～10 字节 | 建议执行帧，零表示按收包时刻调度 |
 | 3 | `CommandType` | Byte | 操作类型。具体取值由玩法定义 |
 | 4 | `Payload` | 剩余所有字节 | 业务参数，可为空，无第二个长度前缀 |
@@ -38,28 +38,29 @@
 
 ## 移动与停止
 
-[BattleMovementCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleMovementCodec.cs) 约定以下两种指令。
-它们共用本人的 `CommandSeq`，均由 `BattleMovementSystem.ProcessCommand` 在逻辑帧开始前处理。
+[BattleMovementCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleMovementCodec.cs) 只定义一种移动指令 `MoveDirection = 3`，由 `BattleMovementSystem.ProcessCommand` 在逻辑帧开始前处理。
+参数固定为逻辑 X、Y 两个有符号字节，各分量范围 −127～127。零向量表示停止。
 
-| 类型 | 参数格式 | 完整示例 |
+| 操作 | 参数 | 完整示例 |
 | --- | --- | --- |
-| `Move = 1` | 大端 Int32 X、Y，各为米数乘 10,000，分量在 [−100, 100] 米内 | `01 00 01 00 00 4E 20 FF FF D8 F0`，序号 1，按收包时刻调度，目标 (2, −1) |
-| `Stop = 2` | 无参数 | `02 00 02`，序号 2，按收包时刻调度，停在执行时的权威位置 |
+| 起步或转向 | `(90, −90)` | `01 00 03 5A A6`，序号 1，按收包时刻调度，方向 (90, −90) |
+| 回中或松手 | `(0, 0)` | `02 00 03 00 00`，序号 2，按收包时刻调度，停在执行时的权威位置 |
 
-服务器以主控英雄的实际位置和半径调用[导航系统](../MobaNavigation.md)，以新路径覆盖旧路径。客户端不提交当前位置、速度或拐点。
-点击障碍会修正终点。目标等于当前位置时清空路径。同帧多条有效指令按序替换路径，随后只推进一次移动。
-未知类型、参数长度不符、越界或结果超过 128 个拐点时保留原路径，按业务拒绝确认。
+双端只对非零方向做定点归一化。零方向清空方向、路径和积分余数，保留朝向。服务器根据主控英雄的权威位置、速度和半径执行[移动与滑墙](../MobaNavigation.md#导航与移动)，客户端不提交位置、速度或位移。
+同帧有效指令按序切换方向或停止，随后只推进一次移动。未知类型（包括已移除的类型 1 和 2）、长度错误或分量越界按业务拒绝确认，保留原状态。
+会话失效或被替换时清空旧队列，在处理新会话首步前清除旧移动。解除主控绑定也会停止移动。保持方向期间无需发包，不能因收不到新指令而停步。
 
 ## 客户端发送
 
 [ClientBattleInput](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattleInput.cs) 由 `ClientBattle.Input` 持有。
 客户端要求本人已完整入房、当前对局仍然有效且 `Players.TryGetLocalEntityId` 成功。
 
-- 只在操作产生时立即发送。没有新操作时继续原路径或保持停止，不填空帧、不重复目标、不等目标帧才发送。
+- 将摇杆世界单位方向的分量乘 127 并四舍五入。起步立即提交，持续转向每个逻辑步只取最新值，量化值相同不重复发送。回中、松手和取消时丢弃尚未发送的转向并立即提交 `MoveDirection(0, 0)`。
+- 本地队满保留最新摇杆意图。所有在途输入确认后，用同帧权威方向校准已提交值。若两者不同，按新序号提交当前意图，零方向也遵循这一规则。
 - [本人预测](../MobaNetworkTiming.md#本人寻路与移动预测)运行时使用[时间轴建议值](../MobaNetworkTiming.md#上行目标帧与稀疏输入)，其他情况传零。内部重载可显式传入 `targetFrameID`，发送和缓存使用同一份建议帧。
 - 每个新对局从序号 1 开始。`LastSentCommandSeq` 初始为零，只在本地 RPC 提交成功后推进。
 - `BattleInputCodec.TryEncode` 的缓存重载同时返回消息数组和引用其参数区的 `BattleInput`。提交成功后将指令包装为 `ClientBattleInputRecord` 加入 `PendingCommands`。
-- 未确认指令达到 128 条时暂停提交，待确认腾出空间后可继续提交。已提交的指令不会被覆盖或重发。
+- 所有方向共用 128 条未确认队列容量。快照接收异常停止后释放摇杆并禁止新方向。已提交的指令不会被覆盖或重发。
 - 返回 `false` 时输出序号为零，不占用候选序号。序号到达 `uint.MaxValue` 后继续提交会抛出 `OverflowException`，不回绕。
 - 在当前客户端生命周期中，离房或更换本人会结束旧对局。旧 `ClientBattle` 引用无法在新对局发送指令。
 

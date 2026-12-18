@@ -1,7 +1,7 @@
 # DEGF
 
 在 `main` 上维护 MMO 和 MOBA 两个 Demo。MMO 保留原有角色、地图、登录、移动和玩法。
-[MOBA](Docs/MobaDemo.md) 已接入登录大厅、5v5 自定义房间、聊天、选角就绪和开局 AI 补位。开局后可在[单路地图](Docs/MobaNavigation.md)右键移动、按 S 停止。服务器负责寻路和移动，客户端按权威姿态显示十名英雄。
+[MOBA](Docs/MobaDemo.md) 已接入登录大厅、5v5 自定义房间、聊天、选角就绪和开局 AI 补位。开局后可在[单路地图](Docs/MobaNavigation.md)用左侧摇杆移动，松手停止。客户端预测本人移动，服务器按方向和地形推进并同步十名英雄的状态。
 
 | 模块 | MMO | MOBA |
 | --- | --- | --- |

@@ -119,8 +119,8 @@ namespace Moba.Client
                 + $"<pos=34%>Received  {sync.LastReceivedServerFrameID}<pos=68%>Applied  {sync.LastAppliedServerFrameID}\n"
                 + $"Predict  {(predicting ? timeline.PredictionFrameID.ToString() : "--")}"
                 + $"<pos=34%>Sim  {(predicting ? _battle.CurrentFrameID.ToString() : "--")}<pos=68%>Render  {timeline.RenderFrameID}";
-            _inputs.text = $"Sent  {input.LastSentCommandSeq}<pos=25%>ACK  {sync.LastProcessedCommandSeq}"
-                + $"<pos=50%>Pending  {input.PendingCommands.Count}<pos=75%>Click  {input.LastMoveClick}";
+            _inputs.text = $"Sent  {input.LastSentCommandSeq}<pos=34%>ACK  {sync.LastProcessedCommandSeq}"
+                + $"<pos=68%>Pending  {input.PendingCommands.Count}";
             string late = hasInput ? stats.InputLateRate.ToString("P1") : "--";
             _stats.text = $"Input samples  {stats.InputSampleCount}/64<pos=34%>Late inputs  {late}<pos=68%>Snapshot samples  {stats.SnapshotSampleCount}/120\n"
                 + $"Underruns  {stats.RenderUnderrunCount}<pos=34%>Wait total  {stats.RenderUnderrunSeconds:F2} s"

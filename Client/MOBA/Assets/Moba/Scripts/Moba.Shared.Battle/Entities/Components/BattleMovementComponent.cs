@@ -3,7 +3,7 @@ using FixedNumerics;
 
 namespace Moba.Battle
 {
-    /// <summary>路径不含起点。权威和预测使用同一份定点积分逻辑，代理直接还原帧末状态。</summary>
+    /// <summary>方向和路径共用定点积分逻辑，代理直接还原帧末状态。</summary>
     public sealed class BattleMovementComponent : BattleComponent
     {
         private BattleMovementState _state;
@@ -16,31 +16,69 @@ namespace Moba.Battle
         protected override void OnInit()
         {
             _state.Speed = BattleMovementSystem.DefaultSpeed;
-            _state.SetPath(0, Owner.GetComponent<BattleTransformComponent>().Position, Array.Empty<FixedVector2>());
         }
 
         // 还原不触发换路，也不清除段进度和积分余数。
         internal void RestoreState(in BattleMovementState state) => _state = state;
 
+        internal void Stop(ulong frameID)
+        {
+            _state.Stop();
+            Owner.ChangedFrameID = frameID;
+        }
+
+        internal void SetDirection(sbyte x, sbyte y, ulong frameID)
+        {
+            _state.SetDirection(x, y);
+            Owner.ChangedFrameID = frameID;
+        }
+
         internal void SetPath(FixedVector2 position, FixedVector2[] path, ulong frameID)
         {
-            if (!IsMoving || path.Length == 0)
+            if (path.Length == 0)
             {
-                _state.Remainder = 0;
+                Stop(frameID);
+                return;
+            }
+            if (path.Length > BattleMovementCodec.MaxCorners)
+            {
+                return;
             }
             // 同一英雄同一帧的多次改点只发布最后一条路径。
             _state.SetPath(frameID, position, path);
             Owner.ChangedFrameID = frameID;
         }
 
-        internal void Advance(BattleTransformComponent transform, ulong frameID)
+        internal void Advance(BattleTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius, ulong frameID)
         {
             var total = _state.Speed + _state.Remainder;
             var distance = total / BattleInstance.FrameRate;
             _state.Remainder = total - distance * BattleInstance.FrameRate;
             Owner.ChangedFrameID = frameID;
 
-            while (distance > 0 && IsMoving)
+            if (_state.Mode == BattleMovementMode.Direction)
+            {
+                AdvanceDirection(transform, navigation, radius, distance);
+                return;
+            }
+            AdvancePath(transform, distance);
+        }
+
+        private void AdvanceDirection(BattleTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius, FixedPoint distance)
+        {
+            // 朝向只跟随输入。墙面限制实际位移，原地顶墙时仍允许转身。
+            transform.Direction = _state.UnitDirection;
+            var start = transform.Position;
+            var end = navigation.MoveAndSlide(start, _state.UnitDirection * distance, radius);
+            if (end != start)
+            {
+                transform.SetPosition(end);
+            }
+        }
+
+        private void AdvancePath(BattleTransformComponent transform, FixedPoint distance)
+        {
+            while (distance > 0)
             {
                 var origin = _state.SegmentOrigin;
                 var target = _state.Path[_state.NextCorner];
@@ -61,6 +99,11 @@ namespace Moba.Battle
                 distance -= length - _state.Traveled;
                 ++_state.NextCorner;
                 _state.Traveled = 0;
+                if (_state.NextCorner == _state.Path.Length)
+                {
+                    _state.Stop();
+                    return;
+                }
             }
         }
     }

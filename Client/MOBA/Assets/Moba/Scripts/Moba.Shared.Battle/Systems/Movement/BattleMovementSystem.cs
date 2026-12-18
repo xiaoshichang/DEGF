@@ -1,10 +1,8 @@
-using System;
-using FixedNumerics;
 using FixedTick;
 
 namespace Moba.Battle
 {
-    /// <summary>权威与预测实体共用寻路和移动。代理只接收已验证的权威状态。</summary>
+    /// <summary>权威与预测实体共用方向和路径移动。代理只接收已验证的权威状态。</summary>
     public sealed class BattleMovementSystem : BattleSystem, IBattleFixedTick
     {
         public const int DefaultSpeed = 7;
@@ -26,24 +24,16 @@ namespace Moba.Battle
         /// <summary>驱动层在推进该帧前调用，执行者来自当前主控绑定。</summary>
         public void ProcessCommand(FixedFrameContext frame, BattleEntityId id, BattleInput input)
         {
-            if (!_entities.TryGetEntity(id, out var entity) || entity is not BattleHero hero || !hero.IsSimulated)
+            if (input.CommandType == BattleMovementCodec.MoveDirection && BattleMovementCodec.TryReadDirection(input.Payload.Span, out var x, out var y))
             {
-                return;
-            }
-            var position = hero.Transform.Position;
-            if (input.CommandType == BattleMovementCodec.Stop && input.Payload.IsEmpty)
-            {
-                hero.Movement.SetPath(position, Array.Empty<FixedVector2>(), frame.FrameID);
-            }
-            else if (input.CommandType == BattleMovementCodec.Move && BattleMovementCodec.TryReadTarget(input.Payload.Span, out var target))
-            {
-                var path = _navigation.FindPath(position, target, hero.Collision.Radius);
-                if (path.Length <= BattleMovementCodec.MaxCorners)
-                {
-                    hero.Movement.SetPath(position, path, frame.FrameID);
-                }
+                FindMovement(id)?.SetDirection(x, y, frame.FrameID);
             }
         }
+
+        public void Stop(BattleEntityId id, ulong frameID) => FindMovement(id)?.Stop(frameID);
+
+        private BattleMovementComponent FindMovement(BattleEntityId id) =>
+            _entities.TryGetEntity(id, out var entity) && entity is BattleHero hero && hero.IsSimulated ? hero.Movement : null;
 
         public void FixedTick(in FixedFrameContext context)
         {
@@ -52,7 +42,7 @@ namespace Moba.Battle
             {
                 if (entities[i] is BattleHero hero && hero.IsSimulated && hero.Movement.IsMoving)
                 {
-                    hero.Movement.Advance(hero.Transform, context.FrameID);
+                    hero.Movement.Advance(hero.Transform, _navigation, hero.Collision.Radius, context.FrameID);
                 }
             }
         }

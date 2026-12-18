@@ -34,6 +34,9 @@ namespace Moba.Client
         {
         }
 
+        /// <summary>本人和远端英雄模型的最大转速（度/秒）。仅影响显示，不延迟逻辑转向和移动。</summary>
+        public float TurnSpeedDegreesPerSecond { get; set; } = 1440f;
+
         /// <summary>为本局建立独立的视图绑定集合。</summary>
         internal void Init(ClientBattle owner)
         {
@@ -122,14 +125,15 @@ namespace Moba.Client
             ulong id = timeline.RenderFrameID;
             if (sync.TryGetFrame(id, out var from))
             {
-                // 首份全量、播放耗尽或正好位于帧边界时，只需当前一帧。
+                // 整数帧也按相邻位置判断是否在走。首份全量或播放耗尽时保持末端姿态。
                 var to = from;
                 float alpha = 0;
-                if (timeline.RenderAlpha > 0 && sync.TryGetFrame(id + 1, out var next))
+                if (sync.TryGetFrame(id + 1, out var next))
                 {
                     to = next;
                     alpha = (float)timeline.RenderAlpha;
                 }
+                float maxTurnDegrees = Mathf.Max(0f, TurnSpeedDegreesPerSecond) * Time.unscaledDeltaTime;
                 for (int i = 0; i < from.Heroes.Length; i++)
                 {
                     bool local = prediction.IsActive && i == prediction.LocalSlot;
@@ -140,7 +144,7 @@ namespace Moba.Client
                     {
                         pose.position = Correction.Apply(pose.position, prediction.CurrentState, _navigation);
                     }
-                    _scene.ApplyPose(i, pose, moving);
+                    _scene.ApplyPose(i, pose, moving, maxTurnDegrees);
                 }
             }
             _scene.Render();

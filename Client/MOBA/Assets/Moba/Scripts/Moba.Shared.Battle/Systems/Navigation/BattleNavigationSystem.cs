@@ -7,7 +7,7 @@ using static Moba.Battle.BattleNavigationMap;
 
 namespace Moba.Battle
 {
-    /// <summary>单局静态地形导航。网格只用于净空和寻路，最终路径保留可达的精确点击坐标。</summary>
+    /// <summary>单局静态地形导航。方向移动、寻路和表现插值共用按半径烘焙的净空网格。</summary>
     public sealed class BattleNavigationSystem : BattleSystem
     {
         private readonly Dictionary<FixedPoint, BattleNavigationMap> _grids = new();
@@ -66,11 +66,36 @@ namespace Moba.Battle
 
         public bool CanMove(FixedVector2 start, FixedVector2 end, FixedPoint radius) => ClearLine(_grids[radius], start, end);
 
-        /// <summary>按穿过格线的时刻遍历。交叉相乘比较，恰好经过角点时两个侧格都必须可走。</summary>
-        private static bool ClearLine(BattleNavigationMap grid, FixedVector2 start, FixedVector2 end)
+        /// <summary>先走到墙边，再将剩余位移投影到墙面。滑动遇到第二面墙时收住另一轴。</summary>
+        internal FixedVector2 MoveAndSlide(FixedVector2 start, FixedVector2 step, FixedPoint radius)
         {
+            var grid = _grids[radius];
+            var end = start + step;
+            if (Trace(grid, start, end, out var slide))
+            {
+                return end;
+            }
+            if (slide == start || Trace(grid, start, slide, out var corner))
+            {
+                return slide;
+            }
+            // 帧间按直线插值，最终线段也必须满足禁止切角的规则。
+            return ClearLine(grid, start, corner) ? corner : start;
+        }
+
+        private static bool ClearLine(BattleNavigationMap grid, FixedVector2 start, FixedVector2 end) =>
+            grid.CanStand(Cell(end.X), Cell(end.Y)) && Trace(grid, start, end, out _);
+
+        // 网格左闭右开。正向撞到上界时退一个定点刻度，负向撞到下界时可直接停在边界上。
+        private static FixedPoint WallLimit(int cell, int sign) =>
+            sign > 0 ? Edge(cell + 1) - FixedPoint.FromRatio(1, Precision) : Edge(cell);
+
+        /// <summary>按穿过格线的时刻遍历。首次碰撞只裁掉越过墙面的法向分量，保留切向终点。</summary>
+        private static bool Trace(BattleNavigationMap grid, FixedVector2 start, FixedVector2 end, out FixedVector2 slide)
+        {
+            slide = start;
             int x = Cell(start.X), y = Cell(start.Y), tx = Cell(end.X), ty = Cell(end.Y);
-            if (!grid.CanStand(x, y) || !grid.CanStand(tx, ty))
+            if (!grid.CanStand(x, y))
             {
                 return false;
             }
@@ -83,24 +108,26 @@ namespace Moba.Battle
             {
                 long crossX = x == tx ? long.MaxValue : nx * dy;
                 long crossY = y == ty ? long.MaxValue : ny * dx;
-                if (crossX == crossY && (!grid.CanStand(x + sx, y) || !grid.CanStand(x, y + sy)))
+                bool enterX = crossX <= crossY, enterY = crossY <= crossX;
+                int nextX = enterX ? x + sx : x, nextY = enterY ? y + sy : y;
+
+                // 同时穿越两条格线时先判断两个侧格。单侧受阻沿该面滑动，正撞角点不任选一侧。
+                bool hitX = crossX == crossY && !grid.CanStand(nextX, y);
+                bool hitY = crossX == crossY && !grid.CanStand(x, nextY);
+                if (!hitX && !hitY && !grid.CanStand(nextX, nextY))
                 {
+                    hitX = enterX;
+                    hitY = enterY;
+                }
+                if (hitX || hitY)
+                {
+                    slide = new FixedVector2(hitX ? WallLimit(x, sx) : end.X, hitY ? WallLimit(y, sy) : end.Y);
                     return false;
                 }
-                if (crossX <= crossY)
-                {
-                    x += sx;
-                    nx += Step;
-                }
-                if (crossY <= crossX)
-                {
-                    y += sy;
-                    ny += Step;
-                }
-                if (!grid.CanStand(x, y))
-                {
-                    return false;
-                }
+                x = nextX;
+                y = nextY;
+                nx += enterX ? Step : 0;
+                ny += enterY ? Step : 0;
             }
             return true;
         }

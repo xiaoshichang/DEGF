@@ -31,12 +31,6 @@ namespace Moba.Client
         private NetworkTimeSync _sync;
         private int _seconds = -1;
         private int _ping = -2;
-#if UNITY_EDITOR
-        private TMP_Text _tips;
-        private Vector2 _lastDirection;
-        private const string GestureHint = "Drag stick to preview direction    /    Hold minimap to look";
-#endif
-
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private BattleNetworkPanel _networkPanel;
 
@@ -102,10 +96,7 @@ namespace Moba.Client
             Label(Disc(Body, BattleControlGraphic.Kind.Skill, bottomRight, new(-356, 100), 114), "1", 34, Color.white);
             Label(Disc(Body, BattleControlGraphic.Kind.Skill, bottomRight, new(-287, 261), 114), "2", 34, Color.white);
             Label(Disc(Body, BattleControlGraphic.Kind.Skill, bottomRight, new(-123, 346), 114), "3", 34, Color.white);
-#if UNITY_EDITOR
-            _tips = Find<TMP_Text>("Legend/Tips");
-            _tips.text = GestureHint;
-#else
+#if !UNITY_EDITOR
             Find<RectTransform>("Legend").gameObject.SetActive(false);
 #endif
         }
@@ -199,21 +190,6 @@ namespace Moba.Client
             {
                 _map.Refresh(CameraModule.Instance.OutputCamera, scene.LocalPosition);
             }
-#if UNITY_EDITOR
-            var direction = battle.Input.StickDirection;
-            if (_lastDirection != direction)
-            {
-                _lastDirection = direction;
-                if (direction == Vector2.zero)
-                {
-                    _tips.text = GestureHint;
-                }
-                else
-                {
-                    _tips.SetText("Stick preview    X {0:2}    Y {1:2}", direction.x, direction.y);
-                }
-            }
-#endif
             int seconds = (int)(battle.FrameStateSync.LastAppliedServerFrameID / BattleInstance.FrameRate);
             if (_seconds != seconds)
             {

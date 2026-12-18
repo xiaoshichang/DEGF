@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Assets.Scripts.DE.Client.Framework;
 using FixedTick;
 using Moba.Battle;
+using UnityEngine;
 
 namespace Moba.Client
 {
@@ -28,6 +29,8 @@ namespace Moba.Client
         private readonly Queue<ClientBattleInputRecord> _pending = new Queue<ClientBattleInputRecord>(Capacity);
         private readonly ClientBattle _owner;
         private uint _lastPredictedCommandSeq;
+        private (sbyte X, sbyte Y) _submitted;
+        private ulong _lastSampleFrameID;
 
         internal ClientBattleInput(ClientBattle owner)
         {
@@ -37,11 +40,54 @@ namespace Moba.Client
         /// <summary>按提交顺序保留本局尚未确认的输入。</summary>
         public IReadOnlyCollection<ClientBattleInputRecord> PendingCommands => _pending;
         public uint LastSentCommandSeq { get; private set; }
-        /// <summary>当前摇杆在逻辑 XY 平面上的单位方向。回中为零，不参与指令提交或重放。</summary>
-        public UnityEngine.Vector2 StickDirection { get; internal set; }
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-        internal string LastMoveClick { get; set; } = "--";
-#endif
+        /// <summary>触点只更新世界方向。预测和重放仅消费成功提交的量化指令。</summary>
+        public Vector2 StickDirection { get; internal set; }
+
+        // 失焦后可能不再收到下一次 Update，释放时立即同步零方向。
+        internal void ReleaseStick()
+        {
+            StickDirection = default;
+            SubmitMovement(default);
+        }
+
+        // 起步和停止不等换帧，转向只采当前逻辑步前最后一次拖动。未校时时用权威帧节流。
+        internal void UpdateMovement()
+        {
+            if (_owner.FrameStateSync.IsStopped)
+            {
+                ReleaseStick();
+                return;
+            }
+            var timeline = _owner.Timeline;
+            ulong frame = timeline.IsPredictionReady ? timeline.PredictionFrameID : _owner.FrameStateSync.LastAppliedServerFrameID;
+            bool newStep = frame != _lastSampleFrameID;
+            _lastSampleFrameID = frame;
+            if (!newStep && _submitted != default && StickDirection != Vector2.zero)
+            {
+                return;
+            }
+            SubmitMovement(((sbyte)Mathf.RoundToInt(StickDirection.x * 127), (sbyte)Mathf.RoundToInt(StickDirection.y * 127)));
+        }
+
+        private void SubmitMovement((sbyte X, sbyte Y) direction)
+        {
+            if (direction == _submitted)
+            {
+                return;
+            }
+            // 时间轴刚跨过帧边界时，这一步尚未模拟，转向可以在本步生效。
+            var timeline = _owner.Timeline;
+            ulong target = 0;
+            if (_owner.Prediction.IsActive && timeline.IsPredictionReady)
+            {
+                target = timeline.PredictionFrameID > _owner.CurrentFrameID ? timeline.PredictionFrameID : timeline.InputTargetFrameID;
+            }
+            var payload = BattleMovementCodec.WriteDirection(direction.X, direction.Y);
+            if (SendCommand(target, BattleMovementCodec.MoveDirection, payload, out _))
+            {
+                _submitted = direction;
+            }
+        }
 
         /// <summary>只有本人已开始预测才建议执行帧。未启用时仍由服务器按收到操作的时刻调度。</summary>
         public bool SendCommand(byte commandType, ReadOnlySpan<byte> payload, out uint commandSeq)
@@ -54,7 +100,7 @@ namespace Moba.Client
         internal bool SendCommand(ulong targetFrameID, byte commandType, ReadOnlySpan<byte> payload, out uint commandSeq)
         {
             commandSeq = 0;
-            if (_pending.Count == Capacity || GameInstance.Instance is not MobaGameInstance game || !ReferenceEquals(game.CurrentBattle, _owner)
+            if (_pending.Count >= Capacity || GameInstance.Instance is not MobaGameInstance game || !ReferenceEquals(game.CurrentBattle, _owner)
                 || game.RoomPlayer is not { } player || !_owner.Players.TryGetLocalEntityId(out _))
             {
                 return false;
@@ -68,6 +114,11 @@ namespace Moba.Client
             }
 
             ulong baseline = targetFrameID == 0 ? 0 : _owner.Timeline.BaseInputTargetFrameID;
+            if (baseline != 0 && targetFrameID == _owner.Timeline.PredictionFrameID)
+            {
+                // 在推进前提交到当前步，半 RTT 基线也取当前步，避免低估所需上行缓冲。
+                --baseline;
+            }
             _pending.Enqueue(new ClientBattleInputRecord(input, baseline));
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             _owner.Traffic.Inputs.Record(message.Length);
@@ -104,7 +155,7 @@ namespace Moba.Client
             }
         }
 
-        internal void Acknowledge(uint commandSeq, sbyte margin)
+        internal void Acknowledge(uint commandSeq, sbyte margin, BattleFrameState frame)
         {
             while (_pending.Count > 0 && _pending.Peek().Input.CommandSeq <= commandSeq)
             {
@@ -115,12 +166,22 @@ namespace Moba.Client
                     _owner.NetworkStats.RecordInput(record, margin);
                 }
             }
+
+            // 累计确认也包含被拒绝的操作。没有更新的在途输入时，以同帧权威意图为准，下一次采样可补发。
+            if (_pending.Count == 0 && _owner.Players.TryGetLocalEntityId(out var id))
+            {
+                var hero = (BattleHero)_owner.Battle.GetSystem<BattleEntitySystem>().GetEntity(id);
+                var movement = frame.Heroes[hero.Seat.SeatId - 1].Movement;
+                _submitted = (movement.DirectionX, movement.DirectionY);
+            }
         }
 
         internal void UnInit()
         {
             _pending.Clear();
             StickDirection = default;
+            _submitted = default;
+            _lastSampleFrameID = 0;
             _lastPredictedCommandSeq = 0;
             LastSentCommandSeq = 0;
         }

@@ -16,7 +16,7 @@ namespace Moba.Client
         internal static Pose Sample(in BattleHeroState from, in BattleHeroState to, float alpha,
             BattleNavigationSystem navigation, out bool moving)
         {
-            moving = from.IsMoving;
+            moving = from.Position != to.Position;
             var start = ToPose(from.Position, from.Direction);
             if (alpha <= 0)
             {
@@ -52,7 +52,6 @@ namespace Moba.Client
                 }
             }
 
-            moving = from.Position != to.Position;
             var rotation = Quaternion.Slerp(start.rotation, Quaternion.LookRotation(ToWorld(to.Direction)), alpha);
             return new Pose(position, rotation);
         }
@@ -61,6 +60,10 @@ namespace Moba.Client
         private static ReadOnlySpan<FixedVector2> PassedCorners(in BattleHeroState from, in BattleHeroState to)
         {
             var path = to.Movement;
+            if (path.Mode != BattleMovementMode.Path)
+            {
+                return default;
+            }
             int first = 0;
             if (from.Movement.PathID == path.PathID)
             {

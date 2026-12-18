@@ -10,6 +10,7 @@ internal sealed class PlayerInputQueue
     private readonly ServerMOBAAvatar _avatar;
     private readonly Queue<(ulong ScheduledFrameID, BattleInput Input, sbyte Margin)> _pending = new(Capacity);
     private ulong _sessionId;
+    private bool _stopPreviousSession;
     private uint _lastReceivedSeq;
     private ulong _lastEligibleFrameID;
     private uint _lastProcessedSeq;
@@ -31,6 +32,8 @@ internal sealed class PlayerInputQueue
     {
         if (_sessionId != sessionId)
         {
+            // 新会话可能在旧会话失效后的首次逻辑步之前就发来指令。收包只换队列，停步留给模拟。
+            _stopPreviousSession = _sessionId != 0;
             Clear();
             _sessionId = sessionId;
         }
@@ -59,13 +62,19 @@ internal sealed class PlayerInputQueue
         }
     }
 
-    public void Process(FixedFrameContext context, Action<FixedFrameContext, BattleEntityId, BattleInput>? handler)
+    public void Process(FixedFrameContext context, BattleMovementSystem movement, Action<FixedFrameContext, BattleEntityId, BattleInput>? handler)
     {
         if (_sessionId == 0)
         {
             return;
         }
-        if (!IsCurrentSession(_sessionId))
+        bool valid = IsCurrentSession(_sessionId);
+        if (_stopPreviousSession || !valid)
+        {
+            movement.Stop(EntityId, context.FrameID);
+            _stopPreviousSession = false;
+        }
+        if (!valid)
         {
             Clear();
             return;

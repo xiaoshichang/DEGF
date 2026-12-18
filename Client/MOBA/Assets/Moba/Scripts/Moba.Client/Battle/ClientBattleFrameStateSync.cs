@@ -112,7 +112,7 @@ namespace Moba.Client
                 if (ack > LastProcessedCommandSeq)
                 {
                     LastProcessedCommandSeq = ack;
-                    _owner.Input.Acknowledge(ack, snapshot.InputArrivalMargin);
+                    _owner.Input.Acknowledge(ack, snapshot.InputArrivalMargin, _staging);
                 }
                 ServerTimeUs = snapshot.ServerTimeUs;
                 // 空差异也有独立的帧末时间和确认号。禁止从正在模拟的实体回采基准。

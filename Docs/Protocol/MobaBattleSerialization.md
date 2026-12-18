@@ -102,7 +102,7 @@ VarUInt32 和 VarUInt64 最多分别占 5 和 10 字节。小编号、数量或�
 
 当刻度可精确还原时，单分量量化误差最多为半个刻度。U = 100 时为 0.005。
 选择 U 时同时核对地图边界、最大速度、允许偏差和定点数精度。过细的刻度可能导致多个网络整数还原为同一个逻辑值。
-[本人预测](../MobaNetworkTiming.md#本人寻路与移动预测)从发送成功的指令参数中解码量化后的目标点，保证双方使用相同输入。可续算的[移动状态](MobaBattleFrameSnapshot.md#移动状态)还需保留段进度与积分余数。
+[本人预测](../MobaNetworkTiming.md#本人寻路与移动预测)从发送成功的指令参数中解码量化后的摇杆方向，保证双方使用相同输入。可续算的[移动状态](MobaBattleFrameSnapshot.md#移动状态)还需保留模式、方向或路径进度，以及积分余数。
 
 ## 数组和变化掩码
 
@@ -140,35 +140,17 @@ VarUInt32 和 VarUInt64 最多分别占 5 和 10 字节。小编号、数量或�
 
 ## 完整载荷示例
 
-[移动指令](MobaBattleInput.md#移动与停止)由 `BattleInputCodec` 处理公共头，`BattleMovementCodec` 处理坐标。
-序号占 1～5 字节，建议执行帧占 1～10 字节，类型占 1 字节，坐标占 8 字节。移动指令长 11～24 字节，停止指令长 3～16 字节。
-M4-04 起两端都必须编解码建议帧，旧格式没有此字段。以下示例引用 `Moba.Battle`。
+[移动指令](MobaBattleInput.md#移动与停止)由 `BattleInputCodec` 处理公共头，`BattleMovementCodec` 处理量化方向。
+序号占 1～5 字节，建议执行帧占 1～10 字节，类型占 1 字节，方向占 2 字节。`MoveDirection` 长 5～18 字节，停止时方向参数为 `00 00`。
 
-```csharp
-// 客户端提交目的地。ClientBattleInput 分配序号并写入公共头。
-static bool SendTarget(Moba.Client.ClientBattle battle, FixedNumerics.FixedVector2 target, out uint sequence)
-{
-    return battle.Input.SendCommand(BattleMovementCodec.Move, BattleMovementCodec.WriteTarget(target), out sequence);
-}
-
-// 服务端检查类型和参数。进入寻路前必须成功解码。
-static bool TryReadTarget(BattleInput input, out FixedNumerics.FixedVector2 target)
-{
-    target = default;
-    return input.CommandType == BattleMovementCodec.Move && BattleMovementCodec.TryReadTarget(input.Payload.Span, out target);
-}
-```
-
-常规发送入口暂时写入 `00`，序号 300、目标点 (2, −1) 的指令为 `AC 02 00 01 00 00 4E 20 FF FF D8 F0`，共 12 字节。
-若在编码时指定建议执行帧 200，完整指令为 `AC 02 C8 01 01 00 00 4E 20 FF FF D8 F0`，共 13 字节。
+以序号 300、建议执行帧 200、方向 (90, −90) 为例，完整指令为 `AC 02 C8 01 03 5A A6`，共 7 字节。
 
 | 字节偏移 | 字节 | 解释 |
 | --- | --- | --- |
 | 0～1 | `AC 02` | VarUInt32 序号 300 |
 | 2～3 | `C8 01` | VarUInt64 建议执行帧 200 |
-| 4 | `01` | 类型 1 |
-| 5～8 | `00 00 4E 20` | Int32 值 20000，除以 10,000 得到 2 |
-| 9～12 | `FF FF D8 F0` | Int32 值 −10000，除以 10,000 得到 −1 |
+| 4 | `03` | MoveDirection |
+| 5～6 | `5A A6` | SByte X、Y，由 `WriteDirection` 编码、`TryReadDirection` 解码 |
 
 执行者由 `ServerBattle.Input.CommandHandler` 的第二个参数提供。解析失败时直接拒绝该条指令，不能使用输出。
 状态下行通过共享 `BattleFrameStateCodec.Capture` 和 `TryDecode` 采集与重建。帧头、路径基准及定点积分示例见[逐帧快照格式](MobaBattleFrameSnapshot.md#移动状态)。

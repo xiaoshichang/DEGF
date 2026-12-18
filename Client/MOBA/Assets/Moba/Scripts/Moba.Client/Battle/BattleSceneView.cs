@@ -4,7 +4,6 @@ using System.IO;
 using Assets.Scripts.DE.Client.Asset;
 using Assets.Scripts.DE.Client.Framework;
 using DE.Share.DataFramework;
-using FixedNumerics;
 using Moba.Battle;
 using Moba.Share.Data;
 using UnityEngine;
@@ -35,8 +34,6 @@ namespace Moba.Client
         private int _localSlot;
 #endif
         private Transform _focus;
-        private Transform _marker;
-        private float _markerLife;
         private bool _follow = true;
         private bool _dragging;
         private Vector3 _dragStart;
@@ -127,8 +124,6 @@ namespace Moba.Client
                     Ring(root, gold, .73f, .08f);
                 }
             }
-            _marker = Ring(_root.transform, gold, .65f, .09f);
-            _marker.gameObject.SetActive(false);
             _focus = new GameObject("Camera focus").transform;
             _focus.SetParent(_root.transform, false);
             _focus.position = _local.position;
@@ -147,7 +142,7 @@ namespace Moba.Client
             CameraModule.Instance.ActivateCamera(_camera, BlendParam.Cut);
         }
 
-        private static Transform Ring(Transform parent, Material material, float radius, float width)
+        private static void Ring(Transform parent, Material material, float radius, float width)
         {
             var ring = new GameObject("Indicator").AddComponent<LineRenderer>();
             ring.transform.SetParent(parent, false);
@@ -163,14 +158,14 @@ namespace Moba.Client
                 float angle = 2 * Mathf.PI * i / ring.positionCount;
                 ring.SetPosition(i, new Vector3(radius * Mathf.Cos(angle), .045f, radius * Mathf.Sin(angle)));
             }
-            return ring.transform;
         }
 
-        /// <summary>模型和动画使用同一个播放时刻，镜头在所有英雄更新后跟随。</summary>
-        internal void ApplyPose(int slot, Pose pose, bool moving)
+        /// <summary>从上次显示的朝向转向采样目标，每个渲染帧仅推进一次，预测重放不消耗转角。</summary>
+        internal void ApplyPose(int slot, Pose pose, bool moving, float maxTurnDegrees)
         {
             var view = _views[slot];
-            view.Root.SetLocalPositionAndRotation(pose.position, pose.rotation);
+            var rotation = Quaternion.RotateTowards(view.Root.localRotation, pose.rotation, maxTurnDegrees);
+            view.Root.SetLocalPositionAndRotation(pose.position, rotation);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (slot == _localSlot && _owner.MovementTrace.Recording)
             {
@@ -180,30 +175,17 @@ namespace Moba.Client
             view.Model.SetFloat(Speed, moving ? 1 : 0);
         }
 
-        /// <summary>每个渲染帧只采集一次点击。指令立即发送，在目标预测步执行本地寻路。</summary>
+        /// <summary>更新跟随镜头，保留中键拖动、滚轮缩放和空格回跟。</summary>
         internal void Render()
         {
             if (_follow)
             {
                 _focus.position = _local.position;
             }
-            if (_markerLife > 0)
-            {
-                _markerLife -= Time.unscaledDeltaTime;
-                _marker.localScale = Vector3.one * (.35f + _markerLife * 2);
-                _marker.gameObject.SetActive(_markerLife > 0);
-            }
-            // GM 控制台使用 uGUI 输入框。输入命令中的空格和 S 不能触发镜头跟随或停止移动。
             var selected = EventSystem.current?.currentSelectedGameObject;
-            bool click = Input.GetMouseButtonDown(1);
-            string blocked = !InputModule.Instance.CanReadInput ? "Disabled"
-                : !CameraReady ? "Camera"
-                : TouchActive || Input.GetMouseButton(0) || Input.touchCount > 0 ? "Touch"
-                : selected != null && selected.activeInHierarchy && selected.TryGetComponent<UnityEngine.UI.InputField>(out var field)
-                    && field.isFocused ? "Typing" : null;
-            if (blocked != null)
+            if (!InputModule.Instance.CanReadInput || !CameraReady || TouchActive || Input.GetMouseButton(0) || Input.touchCount > 0
+                || selected != null && selected.activeInHierarchy && selected.TryGetComponent<UnityEngine.UI.InputField>(out var field) && field.isFocused)
             {
-                RecordClick(click, blocked);
                 _dragging = false;
                 return;
             }
@@ -211,20 +193,14 @@ namespace Moba.Client
             {
                 Follow();
             }
-            if (Input.GetKeyDown(KeyCode.S))
-            {
-                _owner.Input.SendCommand(BattleMovementCodec.Stop, ReadOnlySpan<byte>.Empty, out _);
-            }
             bool startDrag = Input.GetMouseButtonDown(2);
             _dragging &= Input.GetMouseButton(2);
-            if (!click && !startDrag && !_dragging && Input.mouseScrollDelta.y == 0)
+            if (!startDrag && !_dragging && Input.mouseScrollDelta.y == 0)
             {
                 return;
             }
-            // 右键按下时 EventSystem 可能还没更新悬停对象，按本帧位置判定。
-            if ((click || startDrag || Input.mouseScrollDelta.y != 0) && OverUI())
+            if ((startDrag || Input.mouseScrollDelta.y != 0) && OverUI())
             {
-                RecordClick(click, "UI");
                 return;
             }
             if (Input.mouseScrollDelta.y != 0)
@@ -234,7 +210,6 @@ namespace Moba.Client
             var ray = CameraModule.Instance.OutputCamera.ScreenPointToRay(Input.mousePosition);
             if (!Ground.Raycast(ray, out float distance))
             {
-                RecordClick(click, "No ground");
                 return;
             }
             var point = ray.GetPoint(distance);
@@ -248,19 +223,6 @@ namespace Moba.Client
             {
                 Observe(_focus.position + _dragStart - point);
             }
-            if (click)
-            {
-                const int limit = BattleNavigationMap.HalfExtent;
-                var target = new FixedVector2((FixedPoint)Mathf.Clamp(point.x, -limit, limit), (FixedPoint)Mathf.Clamp(point.z, -limit, limit));
-                bool sent = _owner.Input.SendCommand(BattleMovementCodec.Move, BattleMovementCodec.WriteTarget(target), out _);
-                RecordClick(click, sent ? "Sent" : "Rejected");
-                if (sent)
-                {
-                    _marker.position = point;
-                    _markerLife = .35f;
-                    _marker.gameObject.SetActive(true);
-                }
-            }
         }
 
         private bool OverUI()
@@ -272,18 +234,6 @@ namespace Moba.Client
             bool blocked = _hits.Count > 0;
             _hits.Clear();
             return blocked;
-        }
-
-        // 只保留最近一次右键的结果，方便在关闭 GM 后区分输入被拦截和发送后未确认。
-        [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
-        private void RecordClick(bool click, string result)
-        {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (click)
-            {
-                _owner.Input.LastMoveClick = result;
-            }
-#endif
         }
 
         /// <summary>先释放视图引用和镜头，再销毁场景并归还资源句柄。兼容加载中断。</summary>

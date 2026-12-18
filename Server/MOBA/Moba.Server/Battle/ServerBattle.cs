@@ -80,7 +80,7 @@ public sealed class ServerBattle
 
     private void OnFixedTick(FixedFrameContext context)
     {
-        Input.ProcessInputs(context);
+        Input.ProcessInputs(context, Battle.GetSystem<BattleMovementSystem>());
         if (!Battle.IsInitialized)
         {
             return;

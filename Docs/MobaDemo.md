@@ -9,20 +9,20 @@ MOBA 已接入登录、大厅和 5v5 自定义房间。房主开局时，服务�
 
 ## 编辑器手游操作
 
-[M5-01～04](MobaDevelopmentPlan.md#m5-手游化与流畅移动) 已接入横屏战斗界面、摇杆方向和镜头观察。**当前摇杆只输出方向，英雄仍用右键点地移动。** 在 Unity Game 视图选择 16:9 或更宽的横屏比例，登录和房间文本仍用键盘输入。
+[M5-01～08](MobaDevelopmentPlan.md#m5-手游化与流畅移动) 已接入横屏战斗界面、摇杆移动和镜头观察。在 Unity Game 视图选择 16:9 或更宽的横屏比例，登录和房间文本仍用键盘输入。
 
 | 操作 | 效果 |
 | --- | --- |
-| 左键在左下区域按住并拖动 | 按下处为摇杆中心。拖出死区后底部显示逻辑方向 X、Y，回中、释放或失焦后清零 |
+| 左键在左下区域按住并拖动 | 按下处为摇杆中心。拖出死区后按屏幕方向全速移动。回中、释放或失焦时停止，恢复焦点后重新按下 |
 | 左键按住或拖动小地图 | 小地图紧贴安全区左上角。金色标记表示本人，浅色框表示镜头视口。按住查看对应位置，松开恢复跟随 |
 | 右上角 `MENU` → `Leave Room` | 结束当前对局并离房。右下角普攻和三个技能键仅占位 |
 
-[触点处理](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleGestures.cs)按落指区域分配手势，拖过其他区域不换手。方向写入 `CurrentBattle.Input.StickDirection`，由镜头前、右轴在地面的投影换算。摇杆和观察均不发战斗指令。
+[触点处理](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleGestures.cs)按落指区域分配手势，拖过其他区域不换手。方向写入 `CurrentBattle.Input.StickDirection`，由镜头前、右轴在地面的投影换算。起步、转向和停止才提交[移动指令](Protocol/MobaBattleInput.md#移动与停止)。小地图观察不改变移动方向。
 [战斗镜头](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleSceneView.cs)偏航 45°、俯角 55°。沿世界 X 轴的单路在画面中由左下通向右上，切换阵营不翻转。
 [小地图](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleMinimap.cs)按局从导航格绘制，按相同的偏航角旋转。本人位置、镜头四角的地面投影和按住观察共用底图坐标。
 
-没有触控手势且菜单关闭时，右键点击地面移动，按 S 停止。滚轮缩放，中键拖动镜头，空格恢复跟随。点击标记表示已提交的目标，最终落点由服务器裁定。
-点击墙内会修正目标，点击墙后可达位置会绕行。计划在 M5-08 摇杆接管移动时移除右键点地移动，保留共享寻路供 AI 使用。
+没有触控手势且菜单关闭时，滚轮缩放，中键拖动镜头，空格恢复跟随。右键点地和 S 键不再控制英雄。
+斜推向墙时英雄面朝摇杆方向沿墙滑动。正顶墙或卡角时停住，转离即可继续。共享寻路保留给后续 AI。
 联机战斗默认开启[本人移动预测](MobaNetworkTiming.md#本人寻路与移动预测)和[本人表现平滑修正](MobaNetworkTiming.md#本人表现平滑修正)。
 Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)控制预测、平滑、自适应缓冲大小调节和网络面板。
 
@@ -332,7 +332,8 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 3. [ClientBattlePrediction](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattlePrediction.cs) 每轮最多从最新权威帧[恢复和重放](MobaNetworkTiming.md#本人校正与重放)一次，再按 30 Hz 向前推进最多 4 步。
    每步先按序执行到期输入，再运行共享模拟并保留相邻状态。重模拟最多 32 步，不占用正向预算。逻辑校正立即生效，表现层从重模拟前后相同的采样时刻计算偏差。
 4. [BattlePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattlePresentation.cs) 按相邻预测状态插值本人。代理通过 `TryGetFrame` 只读查询相邻权威帧，按 `RenderFrameID` 和 `RenderAlpha` [插值播放](MobaNetworkTiming.md#下行姿态缓冲与播放)。没有预测逻辑步也更新一次表现。
-   本人插值位置叠加经过导航检查的显示偏移。旧偏移每轮只衰减一次，正常移动和朝向仍用原插值，偏移不参与动画移动判定。
+   本人插值位置叠加经过导航检查的显示偏移。旧偏移每轮只衰减一次，偏移不参与动画移动判定。
+   本人和远端模型共用 `BattlePresentation.TurnSpeedDegreesPerSecond`，默认每秒 1440°。每个渲染帧按实际经过时间从上一次显示朝向转向采样朝向。逻辑转向和位移立即生效。
 5. [BattleSceneView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleSceneView.cs) 按席位更新英雄根节点、待机与跑步动画，随后按最终显示位置更新跟随镜头和点击反馈。
    每个渲染帧只采集一次操作，按[移动与停止](Protocol/MobaBattleInput.md#移动与停止)提交。结束时释放视图、镜头、地图与资源句柄。
 

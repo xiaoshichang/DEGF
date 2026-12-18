@@ -76,6 +76,7 @@ namespace Moba.Client
                 Timeline.BeginUpdate(deltaTime, Input.LastSentCommandSeq);
                 FrameStateSync.ApplyPending();
                 Timeline.Advance(deltaTime, FrameStateSync);
+                Input.UpdateMovement();
                 Presentation.Correction.Advance((float)deltaTime);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 Traffic.Update();

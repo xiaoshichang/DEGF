@@ -22,12 +22,14 @@ public sealed class ServerBattleInput
         _ordered = null;
     }
 
-    internal void RemovePlayer(Guid avatarId)
+    internal BattleEntityId RemovePlayer(Guid avatarId)
     {
         // 当前帧的遍历快照仍可能持有该队列，必须同时撤销待执行指令。
-        _queues[avatarId].Clear();
+        var queue = _queues[avatarId];
+        queue.Clear();
         _queues.Remove(avatarId);
         _ordered = null;
+        return queue.EntityId;
     }
 
     internal void Receive(ServerMOBAAvatar avatar, ulong earliestFrameID, byte[] message)
@@ -38,13 +40,13 @@ public sealed class ServerBattleInput
         }
     }
 
-    internal void ProcessInputs(FixedFrameContext context)
+    internal void ProcessInputs(FixedFrameContext context, BattleMovementSystem movement)
     {
         // 只在绑定变化后重建顺序，处理回调中的解绑不改变本次遍历。
         _ordered ??= _queues.Values.OrderBy(queue => queue.EntityId.Value).ToArray();
         foreach (var queue in _ordered)
         {
-            queue.Process(context, CommandHandler);
+            queue.Process(context, movement, CommandHandler);
         }
     }
 

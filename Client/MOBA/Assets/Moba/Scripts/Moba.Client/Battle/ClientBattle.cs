@@ -30,6 +30,9 @@ namespace Moba.Client
         public ClientBattleFrameStateSync FrameStateSync { get; }
         public ClientBattlePrediction Prediction { get; }
         public BattlePresentation Presentation { get; } = new BattlePresentation();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal BattleMovementTrace MovementTrace { get; } = new BattleMovementTrace();
+#endif
         public int FrameRate => _clock.FrameRate;
         public ulong CurrentFrameID => Battle.CurrentFrameID;
         public long PendingFrames => Timeline.IsInitialized ? Prediction.PendingFrames : _clock.PendingFrames;
@@ -73,6 +76,9 @@ namespace Moba.Client
                 FrameStateSync.ApplyPending();
                 Timeline.Advance(deltaTime, FrameStateSync);
                 Presentation.Correction.Advance((float)deltaTime);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                MovementTrace.BeginUpdate();
+#endif
                 Prediction.Advance(MaxFramesPerUpdate);
             }
             else
@@ -110,6 +116,9 @@ namespace Moba.Client
         {
             _onFixedTick = null;
             _clock.Reset();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            MovementTrace.Clear();
+#endif
             Presentation.UnInit();
             Prediction.UnInit();
             Timeline.UnInit();

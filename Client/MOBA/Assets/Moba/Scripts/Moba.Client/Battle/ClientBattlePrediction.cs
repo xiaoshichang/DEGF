@@ -120,6 +120,9 @@ namespace Moba.Client
             // 基准已领先或跨度过大时，放弃旧进度，从新基准按正常预算追赶。未确认输入仍在原队列。
             if (frame.ServerFrameID > previousFrameID || previousFrameID - frame.ServerFrameID > MaxResimulationFrames)
             {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                _owner.MovementTrace.RecordRebase();
+#endif
                 _owner.Presentation.Correction.Reset();
                 InterpolationAlpha = 0;
                 return;
@@ -130,6 +133,9 @@ namespace Moba.Client
             {
                 SimulateFrame(new FixedFrameContext(_owner.CurrentFrameID + 1, BattleInstance.FrameRate));
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            _owner.MovementTrace.RecordReplay((int)(previousFrameID - frame.ServerFrameID));
+#endif
 
             if (historyReset)
             {

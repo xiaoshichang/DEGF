@@ -2,13 +2,15 @@
 
 在 Unity 编辑器或开发构建中进入联机战斗，按反引号打开 GM 控制台，输入 `battle.debug.net on`，按回车后收起控制台。用 `battle.debug.net off` 关闭。其他开关见[战斗 GM 指令](MobaDemo.md#战斗-gm-指令)。
 
+用 `net.debug.stats on` 切换到[底层网络链路面板](Client/NetworkStatistics.md)，查看客户端和 Gate 的 KCP RTT、排队与重传。两个页面互斥，切换时清空图表历史，战斗统计持续采集。
+
 ## 对照截图读数
 
 ![MOBA 战斗网络面板，已应用第 22171 帧，输入窗口为空，快照窗口已满](Images/MobaNetworkPanel.png)
 
 **这次采样时，快照已全部应用，本人模拟已追上预测目标，本局尚未记录到播放耗尽。** 当前还没有发送过战斗指令，因此无法判断输入迟到率。图中 `LIVE / Pred ON / Smooth ON / Sizing AUTO` 表示已建立权威基准，本人预测、位置平滑和自适应缓冲大小调节均已开启。
 
-以顶部的 `Applied 22171` 为基准，按截图从左到右、从上到下读。截图拍摄于补全坐标网格之前，字段和计算方式与当前面板一致。战斗每秒推进 30 个逻辑帧，图例保留有限的小数位，以下换算取近似值。
+以顶部的 `Applied 22171` 为基准，按截图从左到右、从上到下读。截图早于网格、模拟器状态和移动校正统计的补充，八张图的计算方式不变。战斗每秒推进 30 个逻辑帧，图例保留有限的小数位，以下换算取近似值。
 
 | 图表 | 截图中可以读出什么 |
 | --- | --- |
@@ -30,7 +32,7 @@
 | 看到的现象 | 先看哪几个数 | 如何区分 |
 | --- | --- | --- |
 | 点击后迟迟没有反应 | `Sent` → `ACK` → `Pending` | 点击没有产生新的 `Sent`，先查本地输入和发送。序号已增加但待确认数持续增长，再查服务端处理与快照回传 |
-| 本人移动后经常被拉回 | `Pred`、`Late inputs`、`P05`、`Catch-up` | 迟到增加且到达余量为负，建议帧偏早。若迟到少但追帧积压，先查客户端模拟。面板没有直接测量位置校正距离 |
+| 本人移动后经常被拉回 | `Pred`、`Late inputs`、`P05`、`Catch-up` | 迟到增加且到达余量为负，建议帧偏早。若迟到少但追帧积压，先查客户端模拟。结合底部 Last / peak 判断位置校正距离 |
 | 其他角色走走停停 | `Available`、`Underruns`、`Wait total` | 余量周期性下降很常见。触底次数和等待秒数一起增加，才有明确的播放等待证据 |
 | 所有角色都停了 | 同步状态、`Received`、`Applied`、`Backlog`、`FPS` | 收帧在走而应用落后，查客户端提交。两者都停且画面仍刷新，查 Game 出帧和下行。出现 `STOPPED` 先查客户端错误日志 |
 | 画面流畅但远端动作偏晚 | `Server` 与 `Render` 的曲线间距、`SNAPSHOT DELAY`、`Available` | 快照本身可用得晚，或已经有快照但播放保留得多，都会拉大间距 |
@@ -46,9 +48,13 @@
 
 ## 顶部状态与帧号
 
+启用[弱网模拟](Client/NetworkSimulation.md)后，顶部增加一行橙色 `SIMULATION`。例如 `UP 20ms +0-10ms 1%` 表示上行固定增加 20 ms，再随机增加 0～10 ms，随机丢包率为 1%。`DOWN` 表示下行。临时事件附带 `HOLD` 或 `BLACKOUT` 的剩余毫秒数。这里显示配置参数，实际往返时间看 NETWORK。短于面板采样间隔的事件可能没有显示，可用 `net.debug.status` 核对丢弃计数。
+
+`TRACE REC` 表示正在录制本人的移动轨迹。录制与面板显示独立，关闭面板不会停止录制。用 `battle.debug.trace off` [导出对照数据](MobaNetworkTiming.md#移动轨迹导出)。
+
 | 状态 | 含义与判断 |
 | --- | --- |
-| `SYNCING` | 客户端尚未获得有效的 Game 校时。首次同步需要 3 个有效样本，此时没有可靠的服务器时间估计 |
+| `SYNCING` | 客户端尚未获得有效的 Game 校时。首次同步需要 3 个有效样本。此时标题临时显示校时请求、回包和采纳序号 `Clock req / reply / valid`，详细判断见[弱网下检查校时](Client/NetworkSimulation.md#弱网下检查校时) |
 | `WAITING` | 校时已有效，还没有成功应用首份权威快照 |
 | `LIVE` | 已校时且已有权威基准。暂时收不到新快照仍可能显示此状态，结合 `Received` 是否继续增长判断 |
 | `STOPPED` | 快照同步已停止。搜索日志 `Snapshot sync stopped at server frame`，检查帧序、队列字节数、时间、确认号或解码错误 |
@@ -69,6 +75,11 @@
 | `Sent` | 本局本人最近成功提交的输入序号 | 有新操作才增长。角色沿路径持续移动时保持不变很正常 |
 | `ACK` | 已应用快照携带的服务端累计处理序号 | 可一次跨过多条输入。确认表示服务端已处理到这里，包含被拒绝的输入，不保证操作产生预期效果 |
 | `Pending` | 本地仍待确认的输入条数 | 发送后上升、确认后下降。短暂非零很常见，长期只升不降需检查确认链路。本地队列满 128 条后无法继续提交 |
+| `Click` | 最近一次右键移动的本地处理结果，初始为 `--` | `Sent` 表示提交成功，`Rejected` 表示提交失败。按 S 停止移动不会覆盖此项 |
+
+右键点击地图后若 `Sent` 序号不变，先看 `Click`。`Disabled` 表示窗口失焦或全局输入被禁用，`Camera` 表示镜头还没就绪，`Typing` 表示输入框仍在编辑，`UI` 表示指针被界面拦截，`No ground` 表示射线没有交到地面。持续显示 `--` 说明战斗视图还没有读到右键按下事件。
+
+`SYNCING / Pred WAIT` 期间仍可下达移动指令，此时建议执行帧为 0，由服务器按收包时刻调度，本人等待权威状态更新。模拟丢包发生在本地提交之后。若 `Sent` 已增长而 `ACK` 长时间不动，再看 `Pending`、快照进度和 `net.debug.status`。
 
 左上角另有[框架性能读数](../Client/Shared/DEFramework/Scripts/DE.Client.Foundation/UI/UIModule.DebugLayer.cs)。`FPS` 是约 0.2 秒内 Unity 的平均渲染帧率，下降表示本地刷新变慢。`Memory` 是 Unity Profiler 报告的已分配内存，按 1024² 字节折算。加载资源时可升高，回收后可下降。反复进出战斗后若基线持续升高，再做内存分析。两项都独立于网络采样。
 
@@ -184,6 +195,9 @@
 | `Underruns` | 本局起播后从有余量到触及末端的累计次数 | 每次触底加 1，持续等待不重复计次。本局内不下降 |
 | `Wait total` | 本局因耗尽累计等待的秒数 | 包括首次触底后剩余的时间和后续等待。次数不变但秒数增长，表示同一次等待仍在持续。起播等待、长暂停和同步停止不计 |
 | `Catch-up` | 预测开启时的 `max(0, Predict 整数帧 − Sim)` | 上升表示正向模拟落后，下降表示在追赶。每轮最多正向推进 4 帧，权威恢复时最多重模拟 32 帧，两者预算独立 |
+| `Last replay` | 上一次权威恢复时重模拟的逻辑帧数 | 数值大表示要从基准向前重算更多帧。权威帧已超前或跨度超过上限时直接重新起步，显示 0。预测未接管时显示 `--` |
+| `Corrections` | 本局同一插值时刻重放前后的位置出现非零差值的次数 | 用两次读数的增量除以观察秒数得到每秒校正次数。关闭平滑仍计数。重建基准而无法对齐时不计 |
+| `Last / peak` | 最近一次非零位置误差和本局最大值，单位米 | 记录加入平滑偏移之前的距离。最近值可下降，峰值只增不减。两者都不能直接代表屏幕上的跳动幅度 |
 
 **为什么 Sent、ACK 和 Input samples 不一定相同？** 累计确认跨过多条时，只有与确认号对应的最后一条有机会计入。零建议帧、超出服务端前视上限 4 帧、队满拒绝、缺少发送基线和重复确认均不计。关闭预测后新操作仍能确认，但不会提供新的有效建议帧样本。
 
@@ -201,6 +215,6 @@
 
 ## 实现入口
 
-- [面板采样和绘图](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleNetworkPanel.cs) · [网络时钟](../Client/Shared/DEFramework/Scripts/DE.Client.Foundation/Network/NetworkClock.cs) · [时间轴推进](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattleTimeline.cs)
+- [公共图表](../Client/Shared/DEFramework/Scripts/DE.Client.Foundation/UI/NetworkGraphPanel.cs) · [战斗面板采样](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleNetworkPanel.cs) · [网络时钟](../Client/Shared/DEFramework/Scripts/DE.Client.Foundation/Network/NetworkClock.cs) · [时间轴推进](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattleTimeline.cs)
 - [服务端输入到达余量](../Server/MOBA/Moba.Server/Battle/PlayerInputQueue.cs) · [客户端确认与采样](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattleNetworkStats.cs) · [分位数](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleSampleWindow.cs)
 - [缓冲大小调节](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleBufferSizeController.cs) · [表现调速](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleRenderTimeScaleController.cs) · [网络时间轴设计与调优](MobaNetworkTiming.md)

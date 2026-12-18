@@ -25,6 +25,9 @@ namespace Moba.Client
         private ClientBattle _owner;
         private CameraRig _camera;
         private Transform _local;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        private int _localSlot;
+#endif
         private Transform _focus;
         private Transform _marker;
         private float _markerLife;
@@ -94,6 +97,9 @@ namespace Moba.Client
                 if (hero.Id == localId)
                 {
                     _local = root;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    _localSlot = hero.Seat.SeatId - 1;
+#endif
                     Ring(root, gold, .73f, .08f);
                 }
             }
@@ -141,6 +147,12 @@ namespace Moba.Client
         {
             var view = _views[slot];
             view.Root.SetLocalPositionAndRotation(pose.position, pose.rotation);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (slot == _localSlot && _owner.MovementTrace.Recording)
+            {
+                _owner.MovementTrace.Capture(_owner, slot, pose.position);
+            }
+#endif
             view.Model.SetFloat(Speed, moving ? 1 : 0);
         }
 
@@ -160,9 +172,14 @@ namespace Moba.Client
             var cameras = CameraModule.Instance;
             // GM 控制台使用 uGUI 输入框。输入命令中的空格和 S 不能触发镜头跟随或停止移动。
             var selected = EventSystem.current?.currentSelectedGameObject;
-            if (!InputModule.Instance.CanReadInput || !cameras.IsReady(_camera)
-                || (selected != null && selected.TryGetComponent<UnityEngine.UI.InputField>(out var field) && field.isFocused))
+            bool click = Input.GetMouseButtonDown(1);
+            string blocked = !InputModule.Instance.CanReadInput ? "Disabled"
+                : !cameras.IsReady(_camera) ? "Camera"
+                : selected != null && selected.activeInHierarchy && selected.TryGetComponent<UnityEngine.UI.InputField>(out var field)
+                    && field.isFocused ? "Typing" : null;
+            if (blocked != null)
             {
+                RecordClick(click, blocked);
                 _dragging = false;
                 return;
             }
@@ -178,6 +195,7 @@ namespace Moba.Client
             }
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
             {
+                RecordClick(click, "UI");
                 return;
             }
             if (Input.mouseScrollDelta.y != 0)
@@ -187,6 +205,7 @@ namespace Moba.Client
             var ray = cameras.OutputCamera.ScreenPointToRay(Input.mousePosition);
             if (!Ground.Raycast(ray, out float distance))
             {
+                RecordClick(click, "No ground");
                 return;
             }
             var point = ray.GetPoint(distance);
@@ -202,17 +221,31 @@ namespace Moba.Client
                 var p = _focus.position + _dragStart - point;
                 _focus.position = new Vector3(Mathf.Clamp(p.x, -80, 80), 0, Mathf.Clamp(p.z, -18, 18));
             }
-            if (Input.GetMouseButtonDown(1))
+            if (click)
             {
                 const int limit = BattleNavigationMap.HalfExtent;
                 var target = new FixedVector2((FixedPoint)Mathf.Clamp(point.x, -limit, limit), (FixedPoint)Mathf.Clamp(point.z, -limit, limit));
-                if (_owner.Input.SendCommand(BattleMovementCodec.Move, BattleMovementCodec.WriteTarget(target), out _))
+                bool sent = _owner.Input.SendCommand(BattleMovementCodec.Move, BattleMovementCodec.WriteTarget(target), out _);
+                RecordClick(click, sent ? "Sent" : "Rejected");
+                if (sent)
                 {
                     _marker.position = point;
                     _markerLife = .35f;
                     _marker.gameObject.SetActive(true);
                 }
             }
+        }
+
+        // 只保留最近一次右键的结果，方便在关闭 GM 后区分输入被拦截和发送后未确认。
+        [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+        private void RecordClick(bool click, string result)
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (click)
+            {
+                _owner.Input.LastMoveClick = result;
+            }
+#endif
         }
 
         /// <summary>先释放视图引用和镜头，再销毁场景并归还资源句柄。兼容加载中断。</summary>

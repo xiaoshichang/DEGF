@@ -24,12 +24,14 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 | `battle.debug.smoothing on` / `off` | 开 | 本人表现平滑修正。关闭可直接观察预测校正跳变，逻辑仍立即校正 |
 | `battle.debug.Adaptive on` / `off` | 开 | 自适应缓冲大小调节。关闭后上下行目标固定为各 1 帧，继续统计 |
 | `battle.debug.net on` / `off` | 关 | 显示或隐藏全屏半透明网络面板。关闭只释放面板和曲线历史 |
+| `battle.debug.trace on` / `off` | 关 | 在当前对局记录本人移动，关闭时导出最近 8192 个表现样本的 CSV。离开战斗前执行关闭 |
 
 [指令](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleDebugCommands.cs)也接受 `1` / `0`。重复设置相同值不重置当前状态。只影响当前客户端的本局战斗，局外执行不会改变下局默认值。普通发行构建不包含这些调试命令和面板。
 
 [网络面板](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleNetworkPanel.cs)挂在 `DebugInfoLayer` 的第一个子节点位置，覆盖业务 UI，位于性能读数和 GM 控制台下方。面板使用独立透明度，不拦截鼠标。
 [BattlePanel](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattlePanel.cs) 按需创建网络面板，在执行 `battle.debug.net off` 或战斗面板隐藏时销毁它。
 八组曲线随画布宽度排成双列或单列，共用最近 12 秒的时间轴，每秒采样 10 次。各字段、曲线升降和排查示例见[战斗网络面板读图指南](MobaNetworkPanel.md)。
+通过公共[弱网模拟器](Client/NetworkSimulation.md)的 `net.debug` 指令配置当前连接。模拟器和[链路统计](Client/NetworkStatistics.md)按连接管理，战斗面板、移动录制和校正统计按局管理。登录后用 `net.debug.stats on` 查看底层链路，战斗中用 `battle.debug.net on` 切回战斗页。操作顺序与对照场景见[弱网与移动联调](MobaNetworkTiming.md#弱网与移动联调)。
 
 ## 已有流程
 

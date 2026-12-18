@@ -25,6 +25,9 @@ namespace Moba.Client
         private BattleSceneView _scene;
         private BattleNavigationSystem _navigation;
         internal BattleRenderCorrection Correction { get; } = new BattleRenderCorrection();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        private BattleMovementTrace _trace;
+#endif
 
         internal BattlePresentation()
         {
@@ -36,6 +39,9 @@ namespace Moba.Client
             _bindings = new Dictionary<Transform, Binding>();
             if (owner.Players.TryGetLocalEntityId(out var localId))
             {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                _trace = owner.MovementTrace;
+#endif
                 _navigation = owner.Battle.GetSystem<BattleNavigationSystem>();
                 _scene = new BattleSceneView();
                 _scene.Init(owner, localId);
@@ -75,13 +81,20 @@ namespace Moba.Client
         /// <summary>用同一插值进度采样校正前后的路径。正常移动和已有的显示偏移均不参与差值计算。</summary>
         internal void OnPredictionCorrected(in BattleHeroState oldPrevious, in BattleHeroState oldCurrent, ClientBattlePrediction prediction, float alpha)
         {
-            if (!Correction.Enabled || _scene == null)
+            if (_scene == null)
             {
                 return;
             }
             var before = SamplePosition(oldPrevious, oldCurrent, alpha);
             var after = SamplePosition(prediction.PreviousState, prediction.CurrentState, alpha);
-            Correction.AddCorrection(before, after, prediction.CurrentState.CollisionRadius, _navigation);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // 关闭平滑进行对照时仍记录校正前后的同一时刻。
+            _trace.RecordCorrection(Vector3.Distance(before, after));
+#endif
+            if (Correction.Enabled)
+            {
+                Correction.AddCorrection(before, after, prediction.CurrentState.CollisionRadius, _navigation);
+            }
         }
 
         private Vector3 SamplePosition(in BattleHeroState from, in BattleHeroState to, float alpha)
@@ -137,6 +150,9 @@ namespace Moba.Client
         {
             Correction.Reset();
             _scene?.UnInit();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            _trace = null;
+#endif
             _scene = null;
             _navigation = null;
             _bindings = null;

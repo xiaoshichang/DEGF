@@ -47,6 +47,17 @@ namespace Moba.Client
             return enabled ? "Adaptive buffer sizing enabled." : "Fixed input and render buffer sizes: 1 frame each.";
         }
 
+        [Preserve, GMCommand("Record local movement (on) or export the trace as CSV (off).", "battle.debug.trace")]
+        private static string Trace(bool enabled)
+        {
+            var battle = Current;
+            if (battle?.Timeline.IsInitialized != true)
+            {
+                return NoBattle;
+            }
+            return enabled ? battle.MovementTrace.Start() : battle.MovementTrace.Export(battle.BattleId);
+        }
+
         [Preserve, GMCommand("Show or hide the battle network graphs (on/off).", "battle.debug.net")]
         private static string Network(bool enabled)
         {

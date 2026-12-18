@@ -20,22 +20,14 @@ namespace Moba.Client
 
         internal void SetNetworkPanel(bool visible)
         {
-            if (visible && _networkPanel == null)
+            if (visible && (_networkPanel == null || !_networkPanel.isActiveAndEnabled))
             {
-                var node = new GameObject("BattleNetworkPanel", typeof(RectTransform), typeof(CanvasRenderer), typeof(CanvasGroup));
-                // 调试层负责排序，BattlePanel 仍在 OnHide 释放面板。性能读数和 GM 控制台绘制在曲线上方。
-                node.transform.SetParent(UIModule.Instance.DebugInfoLayerNode.transform, false);
-                node.transform.SetAsFirstSibling();
-                var group = node.GetComponent<CanvasGroup>();
-                group.ignoreParentGroups = true; // 沿用网络面板自身的透明度，避免叠加调试层的淡化。
-                group.blocksRaycasts = false;
-                _networkPanel = node.AddComponent<BattleNetworkPanel>();
-                _networkPanel.Init(Game.CurrentBattle, Game.GetGameSystem<NetworkTimeSync>().Clock, Status.font);
+                _networkPanel = NetworkGraphPanel.Open<BattleNetworkPanel>();
+                _networkPanel.Init(Game.CurrentBattle, Game.GetGameSystem<NetworkTimeSync>(), Status.font);
             }
             else if (!visible && _networkPanel != null)
             {
-                _networkPanel.gameObject.SetActive(false);
-                Destroy(_networkPanel.gameObject);
+                _networkPanel.Close();
                 _networkPanel = null;
             }
         }

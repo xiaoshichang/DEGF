@@ -37,6 +37,9 @@ namespace Moba.Client
         /// <summary>按提交顺序保留本局尚未确认的输入。</summary>
         public IReadOnlyCollection<ClientBattleInputRecord> PendingCommands => _pending;
         public uint LastSentCommandSeq { get; private set; }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal string LastMoveClick { get; set; } = "--";
+#endif
 
         /// <summary>只有本人已开始预测才建议执行帧。未启用时仍由服务器按收到操作的时刻调度。</summary>
         public bool SendCommand(byte commandType, ReadOnlySpan<byte> payload, out uint commandSeq)

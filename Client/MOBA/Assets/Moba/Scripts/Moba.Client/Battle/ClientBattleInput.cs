@@ -67,6 +67,9 @@ namespace Moba.Client
 
             ulong baseline = targetFrameID == 0 ? 0 : _owner.Timeline.BaseInputTargetFrameID;
             _pending.Enqueue(new ClientBattleInputRecord(input, baseline));
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            _owner.Traffic.Inputs.Record(message.Length);
+#endif
             LastSentCommandSeq = next;
             commandSeq = next;
             return true;

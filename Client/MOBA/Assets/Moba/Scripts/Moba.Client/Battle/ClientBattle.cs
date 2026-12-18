@@ -31,6 +31,7 @@ namespace Moba.Client
         public ClientBattlePrediction Prediction { get; }
         public BattlePresentation Presentation { get; } = new BattlePresentation();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal ClientBattleTrafficStats Traffic { get; } = new();
         internal BattleMovementTrace MovementTrace { get; } = new BattleMovementTrace();
 #endif
         public int FrameRate => _clock.FrameRate;
@@ -77,6 +78,7 @@ namespace Moba.Client
                 Timeline.Advance(deltaTime, FrameStateSync);
                 Presentation.Correction.Advance((float)deltaTime);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+                Traffic.Update();
                 MovementTrace.BeginUpdate();
 #endif
                 Prediction.Advance(MaxFramesPerUpdate);

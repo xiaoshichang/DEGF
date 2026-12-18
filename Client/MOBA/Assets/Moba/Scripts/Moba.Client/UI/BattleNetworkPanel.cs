@@ -8,7 +8,9 @@ namespace Moba.Client
 {
     internal sealed class BattleNetworkPanel : NetworkGraphPanel
     {
+        protected override float HeaderHeight => 170;
         protected override float FooterHeight => 94;
+        private TMP_Text _traffic;
         private ClientBattle _battle;
         private NetworkTimeSync _timeSync;
         private TMP_Text _title;
@@ -26,6 +28,7 @@ namespace Moba.Client
 
         protected override Plot[] CreatePlots()
         {
+            _traffic = Label("", 18, Muted);
             _title = Label("BATTLE NETWORK   /   12 s   /   10 Hz", 22, Palette[0]);
             _state = Label("", 19, Color.white, TextAlignmentOptions.Right);
             _frames = Label("", 21, Color.white);
@@ -47,6 +50,7 @@ namespace Moba.Client
 
         protected override void LayoutLabels(float left, float summary, Vector2 size)
         {
+            Place(_traffic, left, 137, summary, 26);
             Place(_title, left, 5, summary * .45f, 29);
             Place(_state, left + summary * .45f, 5, summary * .55f, 29);
             Place(_frames, left, 34, summary, 51);
@@ -122,6 +126,14 @@ namespace Moba.Client
                 + $"<pos=68%>Catch-up  {(predicting ? _battle.PendingFrames + " f" : "--")}\n"
                 + $"Last replay  {(predicting ? trace.LastReplay + " f" : "--")}<pos=34%>Corrections  {trace.Corrections}"
                 + $"<pos=68%>Last / peak  {trace.LastDistance:F3} / {trace.PeakDistance:F3} m";
+
+            var traffic = _battle.Traffic;
+            var up = traffic.Inputs.Value;
+            var down = traffic.Snapshots.Value;
+            _traffic.text = up.Ready
+                ? $"Input  {up.PerSecond:F1}/s  {up.BytesPerSecond:F0} B/s    Snapshot  {down.PerSecond:F1}/s  {down.BytesPerSecond / 1024:F2} KiB/s"
+                    + $"    Avg / max  {down.AverageBytes:F0} / {down.MaxBytes} B    Full / delta  {traffic.Full} / {traffic.Delta}"
+                : "Battle traffic  --";
         }
     }
 }

@@ -70,6 +70,9 @@ namespace Moba.Client
                 return;
             }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            _owner.Traffic.Received(snapshot.Type, message.Length);
+#endif
             _pending.Enqueue((snapshot, message.Length));
             _pendingBytes += message.Length;
             LastReceivedServerFrameID = snapshot.ServerFrameID;

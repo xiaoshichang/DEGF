@@ -123,7 +123,7 @@ Windows 启动脚本为每个节点创建独立控制台，按 GM、Login、Gate
 窗口标题由启动脚本统一设置，保留 `DEGF-MMO-` 或 `DEGF-MOBA-` 前缀，供窗口排列和关闭时识别所属 Demo。
 DEServer 运行时关闭当前控制台的快速编辑，避免鼠标选中文字时同步日志阻塞节点主线程。
 如果旧版节点的控制台已进入选中状态，按 Esc 取消选区。已超时的登录需要重新发起。
-日志和性能采样文件分别在该 Demo 的 `Scripts/logs` 和 `Scripts/performance`。启动命令和 Dashboard 地址见[项目首页](../README.md)。
+`logging.rootDir` 和 `performance.outputDir` 的相对路径均以所加载的配置文件所在目录为基准。默认配置将日志和性能记录分别写入各自 Demo 的 `Scripts/logs` 和 `Scripts/performance`。例如，加载 `Server/MOBA/Config/local-dev.json` 时，`../Scripts/logs` 指向 `Server/MOBA/Scripts/logs`。启动命令和 Dashboard 地址见[项目首页](../README.md)。
 
 ## 编码规范
 

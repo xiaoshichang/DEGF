@@ -2,6 +2,7 @@
 
 #include <boost/json.hpp>
 
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -168,8 +169,10 @@ namespace de::server::engine::config
 			GetString(root.at("env").as_object(), "id"),
 			GetString(root.at("env").as_object(), "environment")
 		};
+		const auto logRoot = std::filesystem::path(configPath).parent_path()
+			/ std::filesystem::u8path(GetString(root.at("logging").as_object(), "rootDir"));
 		clusterConfig.logging = LoggingConfig{
-			GetString(root.at("logging").as_object(), "rootDir"),
+			logRoot.lexically_normal().string(),
 			GetString(root.at("logging").as_object(), "minLevel"),
 			GetInt(root.at("logging").as_object(), "flushIntervalMs"),
 			GetLoggingEnableFile(root.at("logging").as_object()),

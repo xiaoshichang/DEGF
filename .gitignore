@@ -1,3 +1,8 @@
+# Runtime output from older server builds
+/Server/Scripts/logs/
+/Server/Scripts/performance/
+
+# Per-demo runtime output and launcher caches
 /Server/*/Scripts/logs/
 /Server/*/Scripts/performance/
 /Server/*/Scripts/__pycache__/

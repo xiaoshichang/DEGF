@@ -8,6 +8,7 @@ namespace Moba.Client
 {
     internal sealed class BattleNetworkPanel : NetworkGraphPanel
     {
+        internal static bool AnyGraphVisible => Current != null;
         protected override float HeaderHeight => 170;
         protected override float FooterHeight => 94;
         private TMP_Text _traffic;

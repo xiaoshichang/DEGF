@@ -37,6 +37,8 @@ namespace Moba.Client
         /// <summary>按提交顺序保留本局尚未确认的输入。</summary>
         public IReadOnlyCollection<ClientBattleInputRecord> PendingCommands => _pending;
         public uint LastSentCommandSeq { get; private set; }
+        /// <summary>当前摇杆在逻辑 XY 平面上的单位方向。回中为零，不参与指令提交或重放。</summary>
+        public UnityEngine.Vector2 StickDirection { get; internal set; }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal string LastMoveClick { get; set; } = "--";
 #endif
@@ -118,6 +120,7 @@ namespace Moba.Client
         internal void UnInit()
         {
             _pending.Clear();
+            StickDirection = default;
             _lastPredictedCommandSeq = 0;
             LastSentCommandSeq = 0;
         }

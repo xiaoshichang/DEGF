@@ -1,0 +1,174 @@
+using Assets.Scripts.DE.Client.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace Moba.Client
+{
+    /// <summary>手势归属只在按下时确定。按钮在本层之上，由 UGUI 独立处理。</summary>
+    internal sealed class BattleGestures : Image, IPointerDownHandler, IPointerUpHandler,
+        IInitializePotentialDragHandler, IDragHandler
+    {
+        private const float Radius = 88;
+        private static readonly Vector2 Rest = new(186, 166);
+        private ClientBattle _battle;
+        private BattleSceneView Scene => _battle.Presentation.Scene;
+        private RectTransform _mapRect;
+        private BattleMinimap _map;
+        private RectTransform _stick;
+        private RectTransform _knob;
+        private int? _move;
+        private int? _look;
+        private Vector2 _origin;
+
+        internal void Bind(ClientBattle battle, RectTransform mapRect, BattleMinimap map,
+            RectTransform stick, RectTransform knob)
+        {
+            _battle = battle;
+            _mapRect = mapRect;
+            _map = map;
+            _stick = stick;
+            _knob = knob;
+            ResetStick();
+        }
+
+        internal void Unbind()
+        {
+            Cancel();
+            _map = null;
+            _battle = null;
+        }
+
+        // 仅小地图和摇杆拦截键鼠，左下空白区只接收左键或触摸。
+        public override bool Raycast(Vector2 screen, Camera eventCamera)
+        {
+            if (_battle == null || !base.Raycast(screen, eventCamera))
+            {
+                return false;
+            }
+            if (RectTransformUtility.RectangleContainsScreenPoint(_mapRect, screen)
+                || RectTransformUtility.RectangleContainsScreenPoint(_stick, screen))
+            {
+                return true;
+            }
+            return (Input.GetMouseButton(0) || Input.touchCount > 0)
+                && RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, screen, eventCamera, out var local)
+                && local.x < 0 && local.y < 0;
+        }
+
+        public void OnInitializePotentialDrag(PointerEventData e) => e.useDragThreshold = false;
+
+        public void OnPointerDown(PointerEventData e)
+        {
+            if (e.button != PointerEventData.InputButton.Left || !InputModule.Instance.CanReadInput || !Scene.CameraReady)
+            {
+                return;
+            }
+            if (RectTransformUtility.RectangleContainsScreenPoint(_mapRect, e.position))
+            {
+                if (_look.HasValue)
+                {
+                    return;
+                }
+                _look = e.pointerId;
+                ObserveMap(e.position);
+            }
+            else
+            {
+                if (_move.HasValue)
+                {
+                    return;
+                }
+                _move = e.pointerId;
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, e.position, null, out _origin);
+                _stick.anchoredPosition = _origin - rectTransform.rect.min;
+            }
+            Scene.TouchActive = true;
+        }
+
+        public void OnDrag(PointerEventData e)
+        {
+            if (e.pointerId == _move)
+            {
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, e.position, null, out var local);
+                var delta = local - _origin;
+                _knob.anchoredPosition = Vector2.ClampMagnitude(delta, Radius);
+                float threshold = _battle.Input.StickDirection == Vector2.zero ? 14 : 9;
+                if (delta.sqrMagnitude < threshold * threshold)
+                {
+                    _battle.Input.StickDirection = Vector2.zero;
+                    return;
+                }
+                var camera = CameraModule.Instance.OutputCamera.transform;
+                var right = new Vector2(camera.right.x, camera.right.z).normalized;
+                var forward = new Vector2(camera.forward.x, camera.forward.z).normalized;
+                _battle.Input.StickDirection = (right * delta.x + forward * delta.y).normalized;
+            }
+            else if (e.pointerId == _look)
+            {
+                ObserveMap(e.position);
+            }
+        }
+
+        private void ObserveMap(Vector2 screen) => Scene.Observe(_map.WorldPoint(screen));
+
+        public void OnPointerUp(PointerEventData e)
+        {
+            if (_move == e.pointerId)
+            {
+                _move = null;
+                ResetStick();
+            }
+            else if (_look == e.pointerId)
+            {
+                _look = null;
+                Scene.Follow();
+            }
+            else
+            {
+                return;
+            }
+            Scene.TouchActive = _move.HasValue || _look.HasValue;
+        }
+
+        private void ResetStick()
+        {
+            _stick.anchoredPosition = Rest;
+            _knob.anchoredPosition = Vector2.zero;
+            _battle.Input.StickDirection = Vector2.zero;
+        }
+
+        private void Update()
+        {
+            if (!_move.HasValue && !_look.HasValue)
+            {
+                return;
+            }
+            if (!InputModule.Instance.CanReadInput || !EventSystem.current.isFocused)
+            {
+                Cancel();
+            }
+        }
+
+        private void Cancel()
+        {
+            // 离房时对局可能先于面板清理，不能再访问已经销毁的镜头。
+            if (_battle?.Presentation.Scene != null)
+            {
+                ResetStick();
+                if (_look.HasValue)
+                {
+                    Scene.Follow();
+                }
+                Scene.TouchActive = false;
+            }
+            _move = _look = null;
+        }
+
+        protected override void OnDisable()
+        {
+            Cancel();
+            base.OnDisable();
+        }
+    }
+}

@@ -23,6 +23,7 @@ namespace Moba.Client
 
         private Dictionary<Transform, Binding> _bindings;
         private BattleSceneView _scene;
+        internal BattleSceneView Scene => _scene;
         private BattleNavigationSystem _navigation;
         internal BattleRenderCorrection Correction { get; } = new BattleRenderCorrection();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD

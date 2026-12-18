@@ -16,10 +16,16 @@ namespace Moba.Client
     /// <summary>客户端持有地图、英雄视图与镜头。逻辑 XY 平面对应 Unity XZ 平面。</summary>
     internal sealed class BattleSceneView
     {
+        // 单路沿世界 +X 从蓝方通向红方。双方共用左下到右上的视角。
+        internal const float CameraYaw = 45f;
+        private const int HalfWidth = 80;
+        private const int HalfHeight = 18;
         private const string MapFolder = "Moba/Asb/Map/";
         private static readonly int Speed = Animator.StringToHash("Speed");
         private static readonly Plane Ground = new Plane(Vector3.up, Vector3.zero);
         private readonly List<AssetLoadHandle> _handles = new();
+        private readonly List<RaycastResult> _hits = new();
+        private PointerEventData _mouse;
         private readonly (Transform Root, Animator Model)[] _views = new (Transform, Animator)[BattleSeat.Capacity];
         private GameObject _root;
         private ClientBattle _owner;
@@ -34,6 +40,24 @@ namespace Moba.Client
         private bool _follow = true;
         private bool _dragging;
         private Vector3 _dragStart;
+
+        internal Vector3 LocalPosition => _local.position;
+        internal bool CameraReady => CameraModule.Instance.IsReady(_camera);
+        internal bool TouchActive { get; set; }
+
+        internal void Observe(Vector3 point)
+        {
+            _follow = false;
+            _focus.position = new Vector3(Mathf.Clamp(point.x, -HalfWidth, HalfWidth), 0,
+                Mathf.Clamp(point.z, -HalfHeight, HalfHeight));
+        }
+
+        internal void Follow()
+        {
+            _dragging = false;
+            _follow = true;
+            _focus.position = _local.position;
+        }
 
         internal static BattleNavigationMap LoadMap()
         {
@@ -109,8 +133,8 @@ namespace Moba.Client
             _focus.SetParent(_root.transform, false);
             _focus.position = _local.position;
             var settings = CameraSettings.Default;
-            settings.Yaw = 24;
-            settings.Pitch = 52;
+            settings.Yaw = CameraYaw;
+            settings.Pitch = 55;
             settings.Distance = 21;
             settings.MinDistance = 14;
             settings.MaxDistance = 28;
@@ -169,12 +193,12 @@ namespace Moba.Client
                 _marker.localScale = Vector3.one * (.35f + _markerLife * 2);
                 _marker.gameObject.SetActive(_markerLife > 0);
             }
-            var cameras = CameraModule.Instance;
             // GM 控制台使用 uGUI 输入框。输入命令中的空格和 S 不能触发镜头跟随或停止移动。
             var selected = EventSystem.current?.currentSelectedGameObject;
             bool click = Input.GetMouseButtonDown(1);
             string blocked = !InputModule.Instance.CanReadInput ? "Disabled"
-                : !cameras.IsReady(_camera) ? "Camera"
+                : !CameraReady ? "Camera"
+                : TouchActive || Input.GetMouseButton(0) || Input.touchCount > 0 ? "Touch"
                 : selected != null && selected.activeInHierarchy && selected.TryGetComponent<UnityEngine.UI.InputField>(out var field)
                     && field.isFocused ? "Typing" : null;
             if (blocked != null)
@@ -185,15 +209,20 @@ namespace Moba.Client
             }
             if (Input.GetKeyDown(KeyCode.Space))
             {
-                _dragging = false;
-                _follow = true;
-                _focus.position = _local.position;
+                Follow();
             }
             if (Input.GetKeyDown(KeyCode.S))
             {
                 _owner.Input.SendCommand(BattleMovementCodec.Stop, ReadOnlySpan<byte>.Empty, out _);
             }
-            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+            bool startDrag = Input.GetMouseButtonDown(2);
+            _dragging &= Input.GetMouseButton(2);
+            if (!click && !startDrag && !_dragging && Input.mouseScrollDelta.y == 0)
+            {
+                return;
+            }
+            // 右键按下时 EventSystem 可能还没更新悬停对象，按本帧位置判定。
+            if ((click || startDrag || Input.mouseScrollDelta.y != 0) && OverUI())
             {
                 RecordClick(click, "UI");
                 return;
@@ -202,24 +231,22 @@ namespace Moba.Client
             {
                 _camera.Zoom(-Input.mouseScrollDelta.y * 1.5f);
             }
-            var ray = cameras.OutputCamera.ScreenPointToRay(Input.mousePosition);
+            var ray = CameraModule.Instance.OutputCamera.ScreenPointToRay(Input.mousePosition);
             if (!Ground.Raycast(ray, out float distance))
             {
                 RecordClick(click, "No ground");
                 return;
             }
             var point = ray.GetPoint(distance);
-            if (Input.GetMouseButtonDown(2))
+            if (startDrag)
             {
                 _dragging = true;
                 _dragStart = point;
                 _follow = false;
             }
-            _dragging &= Input.GetMouseButton(2);
             if (_dragging)
             {
-                var p = _focus.position + _dragStart - point;
-                _focus.position = new Vector3(Mathf.Clamp(p.x, -80, 80), 0, Mathf.Clamp(p.z, -18, 18));
+                Observe(_focus.position + _dragStart - point);
             }
             if (click)
             {
@@ -234,6 +261,17 @@ namespace Moba.Client
                     _marker.gameObject.SetActive(true);
                 }
             }
+        }
+
+        private bool OverUI()
+        {
+            var events = EventSystem.current;
+            _mouse ??= new PointerEventData(events);
+            _mouse.position = Input.mousePosition;
+            events.RaycastAll(_mouse, _hits);
+            bool blocked = _hits.Count > 0;
+            _hits.Clear();
+            return blocked;
         }
 
         // 只保留最近一次右键的结果，方便在关闭 GM 后区分输入被拦截和发送后未确认。

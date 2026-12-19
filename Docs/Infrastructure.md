@@ -98,6 +98,9 @@ dotnet build Client/MOBA/MOBA.sln -c Debug
 - `Data/MMO/Excel` 和 `Data/MOBA/Excel` 存放双端配置表。加载与缓存机制属于 `DE.Share.DataFramework`，框架与 Demo 的行定义分别放在各自数据工程中。
 - 数据工程可依赖 DataFramework，不依赖实体或业务逻辑层。共享代码需兼容 Unity，不引入服务端专用 API 或 Unity 引擎依赖。
 - `DataRuntime` 按单线程使用。后台预热必须完成后再访问数据或关闭运行时，每张表的 Provider 由工厂独立创建。
+- ExcelDataReader 3.8.0 在构造读取配置时就会请求 Windows-1252 编码。两个客户端各自的 `Assets/Plugins` 保留 Unity 2022.3.62f3c1
+  的 `Editor/Data/MonoBleedingEdge/lib/mono/unityaot-linux` 中的 `I18N.dll` 和 `I18N.West.dll`，仅供 Player 使用。
+  [link.xml](../Client/Shared/DEFramework/Scripts/DE.Share.DataFramework/link.xml) 保留反射加载的编码实现。升级 Unity 时需同时核对这两个库。
 
 配置行和插件更新见[数据表接入](Data/DataProjects.md)。加载策略、缓存和关闭顺序见[数据框架](Data/DataFrameworkDesign.md)。
 

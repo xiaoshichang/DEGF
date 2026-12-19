@@ -1,5 +1,6 @@
 using Assets.Scripts.DE.Client.Framework;
 using Assets.Scripts.DE.Client.UI;
+using System;
 using TMPro;
 using UnityEngine.UI;
 
@@ -8,6 +9,7 @@ namespace Moba.Client
     [PanelMeta("Moba/Asb/UI/LoginPanel.prefab")]
     public sealed class LoginPanel : MobaPanel
     {
+        private TMP_InputField _address;
         private TMP_InputField _account;
         private TMP_InputField _password;
         private Button _login;
@@ -15,6 +17,8 @@ namespace Moba.Client
         protected override void Bind()
         {
             base.Bind();
+            _address = Find<TMP_InputField>("LoginAddress");
+            _address.SetTextWithoutNotify(AuthModule.Instance.LoginUrl);
             _account = Find<TMP_InputField>("Account");
             _password = Find<TMP_InputField>("Password");
             _password.contentType = TMP_InputField.ContentType.Password;
@@ -27,7 +31,27 @@ namespace Moba.Client
         {
             base.OnShow(arg);
             Status.text = AuthModule.Instance.LastLogoutResult is { Confirmed: false } result ? result.Reason : string.Empty;
-            _login.interactable = !AuthModule.Instance.IsBusy;
+            _address.interactable = _login.interactable = !AuthModule.Instance.IsBusy;
+        }
+
+        // 简写地址沿用场景的协议、端口和鉴权路径，完整 URL 则直接交给鉴权模块。
+        private static string LoginAddress(string text, string defaultUrl)
+        {
+            var value = text.Trim();
+            if (value.Length == 0 || value == defaultUrl)
+            {
+                return null;
+            }
+            if (value.Contains("://"))
+            {
+                return value;
+            }
+            var endpoint = new Uri(defaultUrl);
+            if (!value.Contains(':'))
+            {
+                value += ":" + endpoint.Port;
+            }
+            return endpoint.Scheme + "://" + value + endpoint.PathAndQuery;
         }
 
         private void Login()
@@ -36,7 +60,9 @@ namespace Moba.Client
             {
                 return;
             }
-            _login.interactable = false;
+            string address = LoginAddress(_address.text, AuthModule.Instance.LoginUrl);
+            _address.SetTextWithoutNotify(address ?? AuthModule.Instance.LoginUrl);
+            _address.interactable = _login.interactable = false;
             AuthModule.Instance.Login(_account.text, _password.text,
                 onStateChanged: state => Status.text = state switch
                 {
@@ -49,8 +75,9 @@ namespace Moba.Client
                 onFailed: error =>
                 {
                     Status.text = error;
-                    _login.interactable = true;
-                });
+                    _address.interactable = _login.interactable = true;
+                },
+                loginUrlOverride: address);
             _password.text = string.Empty;
         }
     }

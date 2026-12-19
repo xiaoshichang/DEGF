@@ -1,4 +1,3 @@
-using Assets.Scripts.DE.Client.Asset;
 using Assets.Scripts.DE.Client.Framework;
 using Assets.Scripts.DE.Client.Network;
 using Assets.Scripts.DE.Client.UI;
@@ -17,7 +16,6 @@ namespace Moba.Client
     public sealed class BattlePanel : MobaPanel
     {
         protected override bool StretchBody => true;
-        private AssetLoadHandle _icon;
         private BattleGestures _gestures;
         private BattleMinimap _map;
         private RectTransform _mapRect;
@@ -163,13 +161,13 @@ namespace Moba.Client
             _performanceHome = _performance.anchoredPosition;
             var battle = Game.CurrentBattle;
             _sync = Game.GetGameSystem<NetworkTimeSync>();
-            _map = new BattleMinimap(_mapRect, battle.Battle.GetSystem<BattleNavigationSystem>().Map);
+            var scene = battle.Presentation.Scene;
+            _map = new BattleMinimap(_mapRect, battle.Battle.GetSystem<BattleNavigationSystem>().Map, scene);
             _gestures.enabled = true;
             _gestures.Bind(battle, _mapRect, _map, _stick, _knob);
             var seat = (BattleSeat)arg;
             var row = DataRuntime.GetTable<HeroDataTable>().GetRow(DataTableKey.FromInt32(seat.HeroId));
-            _icon = AssetModule.Instance.LoadAssetAsync<Sprite>(row.IconPath);
-            Find<Image>("Player/Icon").sprite = _icon.WaitForCompletion<Sprite>();
+            Find<Image>("Player/Icon").sprite = scene.HeroIcon(scene.LocalSlot);
             Find<TMP_Text>("Player/Name").text = row.Name;
             var team = Find<TMP_Text>("Player/Team");
             team.text = (seat.TeamId == 1 ? "Blue" : "Red") + "   /   Slot " + seat.SeatId;
@@ -189,7 +187,7 @@ namespace Moba.Client
             if (scene.CameraReady)
             {
                 var camera = CameraModule.Instance.OutputCamera;
-                _map.Refresh(camera, scene.LocalPosition);
+                _map.Refresh(camera, scene);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 // 镜头已完成本帧 LateUpdate，记录与小地图视口相同的画面。
                 if (battle.MovementTrace.Recording)
@@ -237,8 +235,6 @@ namespace Moba.Client
             _map?.Dispose();
             _map = null;
             Find<Image>("Player/Icon").sprite = null;
-            _icon?.Release();
-            _icon = null;
             base.OnHide();
         }
     }

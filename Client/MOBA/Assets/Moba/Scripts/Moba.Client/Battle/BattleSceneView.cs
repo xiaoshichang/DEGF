@@ -26,12 +26,13 @@ namespace Moba.Client
         private readonly List<AssetLoadHandle> _handles = new();
         private readonly List<RaycastResult> _hits = new();
         private PointerEventData _mouse;
-        private readonly (Transform Root, Animator Model, double RunUntil)[] _views = new (Transform, Animator, double)[BattleSeat.Capacity];
+        private readonly (Transform Root, Animator Model, Sprite Icon, double RunUntil)[] _views =
+            new (Transform, Animator, Sprite, double)[BattleSeat.Capacity];
         private GameObject _root;
         private CameraRig _camera;
         private Transform _local;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal int LocalSlot { get; private set; }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal Vector3 LocalForward => _local.forward;
         internal Vector3 CameraFocus => _focus.position;
 #endif
@@ -43,6 +44,8 @@ namespace Moba.Client
         private Vector3 _dragStart;
 
         internal Vector3 LocalPosition => _local.position;
+        internal Vector3 HeroPosition(int slot) => _views[slot].Root.position;
+        internal Sprite HeroIcon(int slot) => _views[slot].Icon;
         internal bool CameraReady => CameraModule.Instance.IsReady(_camera);
         internal bool TouchActive { get; set; }
 
@@ -105,31 +108,30 @@ namespace Moba.Client
             var red = Load<Material>(MapFolder + "Dusk.mat");
             var gold = Load<Material>(MapFolder + "Brass.mat");
             var table = DataRuntime.GetTable<HeroDataTable>();
-            var models = new Dictionary<int, GameObject>();
+            var assets = new Dictionary<int, (GameObject Prefab, Sprite Icon)>();
             foreach (BattleHero hero in owner.Battle.GetSystem<BattleEntitySystem>().Entities)
             {
                 int id = hero.Seat.HeroId;
-                if (!models.TryGetValue(id, out var prefab))
+                if (!assets.TryGetValue(id, out var heroAssets))
                 {
-                    prefab = Load<GameObject>(table.GetRow(DataTableKey.FromInt32(id)).PrefabPath);
-                    models.Add(id, prefab);
+                    var row = table.GetRow(DataTableKey.FromInt32(id));
+                    heroAssets = (Load<GameObject>(row.PrefabPath), Load<Sprite>(row.IconPath));
+                    assets.Add(id, heroAssets);
                 }
                 var root = new GameObject($"Hero {hero.Id.Value}").transform;
                 root.SetParent(_root.transform, false);
-                var model = Object.Instantiate(prefab, root, false);
+                var model = Object.Instantiate(heroAssets.Prefab, root, false);
                 model.transform.localScale *= 1.12f;
                 var animator = model.GetComponent<Animator>();
                 animator.applyRootMotion = false;
-                _views[hero.Seat.SeatId - 1] = (root, animator, 0);
+                _views[hero.Seat.SeatId - 1] = (root, animator, heroAssets.Icon, 0);
                 var pose = BattleHeroPose.ToPose(hero.Transform.Position, hero.Transform.Direction);
                 root.SetLocalPositionAndRotation(pose.position, pose.rotation);
                 Ring(root, hero.Seat.TeamId == 1 ? blue : red, .59f, .055f);
                 if (hero.Id == localId)
                 {
                     _local = root;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
                     LocalSlot = hero.Seat.SeatId - 1;
-#endif
                     Ring(root, gold, .73f, .08f);
                 }
             }

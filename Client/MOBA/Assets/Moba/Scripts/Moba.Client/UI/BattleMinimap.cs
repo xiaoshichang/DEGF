@@ -14,9 +14,9 @@ namespace Moba.Client
         private readonly RawImage _terrain;
         private readonly float _scale;
         private readonly RectTransform[] _edges = new RectTransform[4];
-        private readonly RectTransform _hero;
+        private readonly RectTransform[] _heroes = new RectTransform[BattleSeat.Capacity];
 
-        internal BattleMinimap(RectTransform root, BattleNavigationMap map)
+        internal BattleMinimap(RectTransform root, BattleNavigationMap map, BattleSceneView scene)
         {
             // 45° 旋转后，长边与短边在方形视图上各投影原长的 1/√2。
             _scale = root.rect.width * Mathf.Sqrt(2f) / (Width + Height);
@@ -28,18 +28,28 @@ namespace Moba.Client
             _terrain.texture = DrawTerrain(map);
             for (int i = 0; i < _edges.Length; ++i)
             {
-                _edges[i] = Rectangle(_terrain.transform, "Viewport", new Color32(255, 248, 221, 245));
+                _edges[i] = CreateImage<Image>(_terrain.transform, "Viewport", new Color32(255, 248, 221, 245));
             }
-            _hero = Rectangle(_terrain.transform, "Local hero", new Color32(15, 25, 38, 255));
-            _hero.sizeDelta = Vector2.one * 13;
-            Rectangle(_hero, "Gold", new Color32(255, 208, 90, 255)).sizeDelta = Vector2.one * 9;
+            // 抵消底图旋转。按实际位置允许重叠，本人始终画在最上层。
+            for (int slot = 0; slot < _heroes.Length; ++slot)
+            {
+                var color = slot == scene.LocalSlot ? new Color32(255, 208, 90, 255)
+                    : slot < BattleSeat.TeamSize ? new Color32(82, 201, 255, 255) : new Color32(255, 96, 87, 255);
+                var frame = CreateImage<MinimapDisc>(_terrain.transform, $"Hero {slot + 1}", color);
+                frame.localRotation = Quaternion.Inverse(_terrain.rectTransform.localRotation);
+                frame.sizeDelta = Vector2.one * 14;
+                CreateImage<MinimapDisc>(frame, "Icon", Color.white, scene.HeroIcon(slot)).sizeDelta = Vector2.one * 11;
+                _heroes[slot] = frame;
+            }
+            _heroes[scene.LocalSlot].SetAsLastSibling();
         }
 
-        private static RectTransform Rectangle(Transform parent, string name, Color32 color)
+        private static RectTransform CreateImage<T>(Transform parent, string name, Color32 color, Sprite sprite = null) where T : Image
         {
-            var image = new GameObject(name, typeof(RectTransform)).AddComponent<Image>();
+            var image = new GameObject(name, typeof(RectTransform)).AddComponent<T>();
             image.rectTransform.SetParent(parent, false);
             image.color = color;
+            image.sprite = sprite;
             image.raycastTarget = false;
             return image.rectTransform;
         }
@@ -77,9 +87,12 @@ namespace Moba.Client
 
         private Vector2 LocalPoint(Vector3 world) => new(world.x * _scale, world.z * _scale);
 
-        internal void Refresh(Camera camera, Vector3 heroPosition)
+        internal void Refresh(Camera camera, BattleSceneView scene)
         {
-            _hero.anchoredPosition = LocalPoint(heroPosition);
+            for (int slot = 0; slot < _heroes.Length; ++slot)
+            {
+                _heroes[slot].anchoredPosition = LocalPoint(scene.HeroPosition(slot));
+            }
             // 透视镜头的四角投影为梯形。交给 RectMask2D 裁边，避免逐点限幅改变边线斜率。
             var bottomLeft = Corner(0, 0);
             var bottomRight = Corner(1, 0);

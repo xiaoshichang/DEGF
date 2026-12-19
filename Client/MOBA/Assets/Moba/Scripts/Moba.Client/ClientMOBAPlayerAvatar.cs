@@ -7,8 +7,8 @@ namespace Moba.Client
     [Preserve]
     public partial class ClientMOBAPlayerAvatar : ClientPlayerAvatar, IRoomMember
     {
-        [EntityProperty(EntityPropertyFlag.AllClients)]
-        private string __PlayerName = string.Empty;
+        [EntityProperty(EntityPropertyFlag.AllClients | EntityPropertyFlag.Persistent)]
+        private string __Name = string.Empty;
 
         [EntityProperty(EntityPropertyFlag.AllClients)]
         private int __SeatId;

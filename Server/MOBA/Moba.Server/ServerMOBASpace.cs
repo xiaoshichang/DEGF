@@ -102,7 +102,7 @@ public partial class ServerMOBASpace : ServerSpace
     private void PublishRoom()
     {
         var members = AvatarManageCmpt.Avatars;
-        string ownerName = members.Count == 0 ? string.Empty : ((ServerMOBAAvatar)members[OwnerId]).PlayerName;
+        string ownerName = members.Count == 0 ? string.Empty : ((ServerMOBAAvatar)members[OwnerId]).Name;
         if (!ServerStubCaller.Call(nameof(MobaRoomStub), nameof(MobaRoomStub.UpdateRoom),
             MailBox, RoomName, OwnerId, ownerName, members.Count, Capacity, BattleId))
         {

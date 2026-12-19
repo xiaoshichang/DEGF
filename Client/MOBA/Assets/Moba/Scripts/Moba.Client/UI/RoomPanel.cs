@@ -153,14 +153,14 @@ namespace Moba.Client
         {
             seat.interactable = member == null;
             int heroId = member?.HeroId ?? 0;
-            string name = member?.PlayerName ?? "Open";
+            string name = member?.Name ?? "Open";
             if (member?.Guid == _room.OwnerId)
             {
                 name += "  [Host]";
             }
             if (member?.Guid == Player.Guid)
             {
-                name += "  [You]";
+                name = "[You]  " + name;
             }
             seat.transform.Find("Name").GetComponent<TMP_Text>().text = name;
             seat.transform.Find("Role").GetComponent<TMP_Text>().text = heroId == 0

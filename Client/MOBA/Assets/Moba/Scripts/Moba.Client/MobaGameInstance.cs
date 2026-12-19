@@ -35,9 +35,9 @@ namespace Moba.Client
 
         /// <summary>使用指定标识启动本地空局。联机入口必须使用服务器的完整开局数据。</summary>
         public ClientBattle StartBattle(Guid battleId, Action<FixedFrameContext> onFixedTick = null)
-            => StartBattle(new BattleInitData(battleId), onFixedTick);
+            => StartBattle(new BattleInitData(battleId), Array.Empty<string>(), onFixedTick);
 
-        internal ClientBattle StartBattle(BattleInitData initData, Action<FixedFrameContext> onFixedTick = null)
+        internal ClientBattle StartBattle(BattleInitData initData, string[] names, Action<FixedFrameContext> onFixedTick = null)
         {
             var player = RoomPlayer;
             if (player == null)
@@ -53,10 +53,9 @@ namespace Moba.Client
             CurrentBattle = battle;
             try
             {
-                if (battle.Players.TryGetLocalEntityId(out var id))
+                if (battle.Players.TryGetLocalEntityId(out _))
                 {
-                    var hero = (BattleHero)battle.Battle.GetSystem<BattleEntitySystem>().GetEntity(id);
-                    if (UIModule.Instance.PushPanel<BattlePanel>(hero.Seat) == null)
+                    if (UIModule.Instance.PushPanel<BattlePanel>(names) == null)
                     {
                         throw new InvalidOperationException("Cannot open the battle panel.");
                     }

@@ -5,8 +5,8 @@ namespace Moba;
 
 public partial class ServerMOBAAvatar : ServerAvatar
 {
-    [EntityProperty(EntityPropertyFlag.AllClients)]
-    private string __PlayerName = string.Empty;
+    [EntityProperty(EntityPropertyFlag.AllClients | EntityPropertyFlag.Persistent)]
+    private string __Name = string.Empty;
 
     [EntityProperty(EntityPropertyFlag.AllClients)]
     private int __SeatId;
@@ -17,11 +17,14 @@ public partial class ServerMOBAAvatar : ServerAvatar
     [EntityProperty(EntityPropertyFlag.AllClients)]
     private bool __Ready;
 
-    /// <summary>用角色 ID 生成稳定的显示名，不向其他成员暴露登录账号。</summary>
+    /// <summary>新角色默认使用完整 GUID，保留存档或跨 Game 迁移恢复的名字。</summary>
     protected override void PostInitialize()
     {
         base.PostInitialize();
-        PlayerName = "Player-" + Guid.ToString("N")[..6];
+        if (string.IsNullOrEmpty(Name))
+        {
+            Name = Guid.ToString("N");
+        }
     }
 
     /// <summary>结束会话前取消尚未完成的目录请求，避免回调访问已释放的 Avatar。</summary>

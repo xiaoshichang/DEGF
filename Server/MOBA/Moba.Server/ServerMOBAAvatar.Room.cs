@@ -15,6 +15,23 @@ public partial class ServerMOBAAvatar
         && ImmigateCmpt.ImmigrationState == AvatarImmigrationState.Real;
 
     [ServerRpc]
+    public void Rename(string name)
+    {
+        if (!InLobby || _request != null)
+        {
+            NotifyRoomError("You can only rename your character in the lobby.");
+            return;
+        }
+        name = name.Trim();
+        if (name.Length is < 1 or > 32 || name.Any(char.IsControl))
+        {
+            NotifyRoomError("Names must be 1 to 32 characters without control characters.");
+            return;
+        }
+        Name = name;
+    }
+
+    [ServerRpc]
     public void RequestRoomList()
     {
         if (InLobby && !ServerStubCaller.Call(nameof(MobaRoomStub), nameof(MobaRoomStub.ListRooms), MailBox, SessionCmpt.ClientSessionId))
@@ -176,7 +193,7 @@ public partial class ServerMOBAAvatar
         _nextChatTime = now + 500;
         foreach (var member in room.AvatarManageCmpt.Avatars.Values)
         {
-            member.CallClient("ReceiveRoomChat", roomId, PlayerName, text);
+            member.CallClient("ReceiveRoomChat", roomId, Name, text);
         }
     }
 

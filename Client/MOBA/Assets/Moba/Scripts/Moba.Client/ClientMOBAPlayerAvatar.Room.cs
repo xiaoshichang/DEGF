@@ -79,7 +79,26 @@ namespace Moba.Client
                     RoomError = "A hero in this match is missing from the local hero table.";
                     return;
                 }
-                game.StartBattle(initData);
+                // 房间在开局后冻结阵容，按 AvatarId 取已同步的名字，战斗 UI 不持有房间实体。
+                var names = new string[BattleSeat.Capacity];
+                foreach (var hero in initData.Heroes)
+                {
+                    var seat = hero.Seat;
+                    if (seat.IsAI)
+                    {
+                        names[seat.SeatId - 1] = $"AI-{seat.SeatId:00}";
+                    }
+                    else if (SpaceCmpt.Space.Entities.TryGetValue(seat.AvatarId, out var entity) && entity is IRoomMember member)
+                    {
+                        names[seat.SeatId - 1] = member.Name;
+                    }
+                    else
+                    {
+                        RoomError = "A player in this match is missing from the room.";
+                        return;
+                    }
+                }
+                game.StartBattle(initData, names);
             }
         }
 

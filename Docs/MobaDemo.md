@@ -4,7 +4,8 @@ MOBA 已接入登录、大厅和 5v5 自定义房间。房主开局时，服务�
 开局后进入[单路地图](MobaNavigation.md)。双方共用固定视角，蓝方基地在左下，红方基地在右上。金色外圈标记本人，蓝红内圈表示阵营。真人可以控制自己的英雄，AI 当前在出生点待机。
 
 启动 [MOBA 集群](../README.md) 后，打开 [Runtime 场景](../Client/MOBA/Assets/Scenes/Runtime.unity) 登录。
-本地配置关闭数据库时，账号和密码都需非空。房主创建房间后，其他玩家可用不同账号登录、刷新列表并加入。
+本地配置关闭数据库时，账号和密码都需非空。登录后可在大厅顶部的 `Player Name` 输入名字，点击 `Rename` 或按回车提交。
+房主创建房间后，其他玩家可用不同账号登录、刷新列表并加入。
 每位真人都要选角并就绪，包括房主。只有房主一人时也能开局，其余 9 席由 AI 补齐。
 
 ## 编辑器手游操作
@@ -19,6 +20,7 @@ MOBA 已接入登录、大厅和 5v5 自定义房间。房主开局时，服务�
 
 [触点处理](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleGestures.cs)按落指区域分配手势，拖过其他区域不换手。方向写入 `CurrentBattle.Input.StickDirection`，由镜头前、右轴在地面的投影换算。起步、转向和停止才提交[移动指令](Protocol/MobaBattleInput.md#移动与停止)。小地图观察不改变移动方向。
 [战斗镜头](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleSceneView.cs)偏航 45°、俯角 55°。沿世界 X 轴的单路在画面中由左下通向右上，切换阵营不翻转。
+[战斗面板](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattlePanel.cs)按镜头最终位置投影每个英雄的头顶状态牌。本人名字为金色，其他英雄按阵营显示蓝色或红色。状态牌不拦截触摸。
 [小地图](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleMinimap.cs)按局从导航格绘制，按相同的偏航角旋转。双方英雄头像裁成圆形并保持正向，跟随场景中的显示位置，靠近时允许重叠。头像、镜头四角的地面投影和按住观察共用底图坐标。
 
 没有触控手势且菜单关闭时，滚轮缩放，中键拖动镜头，空格恢复跟随。右键点地和 S 键不再控制英雄。
@@ -120,6 +122,7 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 | 操作 | 请求 | 返回与状态来源 |
 | --- | --- | --- |
 | 进入大厅、手动刷新 | `RequestRoomList()` | `ReceiveRoomList(byte[][])` 替换当前目录摘要 |
+| 大厅改名 | `Rename(name)` | 服务端通过 `Name` 属性同步结果，失败走 `ReceiveRoomError` |
 | 建房、加入 | `CreateRoom(name)`、`JoinRoom(roomId)` | 成功走框架入场快照，失败走 `ReceiveRoomError` 或 `NotifySpaceEnterFailed` |
 | 离房 | `LeaveRoom(roomId)` | 本人走 `OnLeaveSpace`，其余成员收到消失通知 |
 | 聊天 | `SendRoomChat(roomId, text)` | `ReceiveRoomChat(roomId, sender, text)`，发送者取自当前 Avatar |
@@ -140,7 +143,10 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 | 聊天 | 当前房间 | 校验成员身份、长度和频率后通过 RPC 向房内广播，不保存聊天历史 |
 | 开局和结束 | 房主请求，服务端房间裁决 | 按房间和 `BattleId` 匹配开局与结束通知 |
 
-显示名取 Avatar ID 的前六位并加上 `Player-` 前缀。聊天去除首尾空白后限 1～120 个字符，每人至少间隔 500 ms。
+角色名 `Name` 默认为 Avatar 的完整 GUID（32 位，无连字符）。仅允许在大厅改名，建房或加入请求处理期间也不能修改。
+服务端去除首尾空白后要求 1～32 个字符，禁止控制字符。名字随 Avatar 跨 Game 迁移，启用数据库时随角色存档。
+开局时客户端按席位的 `AvatarId` 从房间快照取得真人名字，AI 使用 `AI-01` 到 `AI-10` 对应的席位名。会话接管也先恢复房间再获取阵容。
+聊天去除首尾空白后限 1～120 个字符，每人至少间隔 500 ms。
 服务器不保存消息，客户端仅保留当前房间最近 32 条。
 
 ### 英雄表与资源

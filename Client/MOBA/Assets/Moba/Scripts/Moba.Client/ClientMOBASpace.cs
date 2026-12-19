@@ -9,7 +9,7 @@ namespace Moba.Client
     public interface IRoomMember
     {
         Guid Guid { get; }
-        string PlayerName { get; }
+        string Name { get; }
         int SeatId { get; }
         int HeroId { get; }
         bool Ready { get; }

@@ -1,21 +1,20 @@
 using Assets.Scripts.DE.Client.Framework;
 using Assets.Scripts.DE.Client.Network;
 using Assets.Scripts.DE.Client.UI;
-using DE.Share.DataFramework;
 using Moba.Battle;
-using Moba.Share.Data;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Moba.Client
 {
-    // ApplicationRoot 在默认顺序的 LateUpdate 更新镜头，随后按最终画面投影小地图。
+    // ApplicationRoot 在默认顺序的 LateUpdate 更新镜头，随后按最终画面投影头顶状态牌和小地图。
     [DefaultExecutionOrder(100)]
     [PanelMeta("Moba/Asb/UI/BattlePanel.prefab")]
     public sealed class BattlePanel : MobaPanel
     {
         protected override bool StretchBody => true;
+        private readonly RectTransform[] _billboards = new RectTransform[BattleSeat.Capacity];
         private BattleGestures _gestures;
         private BattleMinimap _map;
         private RectTransform _mapRect;
@@ -62,6 +61,19 @@ namespace Moba.Client
             surface.anchorMax = Vector2.one;
             _gestures = surface.gameObject.AddComponent<BattleGestures>();
             _gestures.color = Color.clear;
+
+            var billboards = Create(Body, "Billboards", center, Vector2.zero, Vector2.zero);
+            billboards.SetAsFirstSibling();
+            for (int slot = 0; slot < _billboards.Length; ++slot)
+            {
+                var plate = Create(billboards, $"Hero {slot + 1}", center, Vector2.zero, new(172, 26));
+                plate.pivot = new(.5f, 0);
+                Fill(plate, navy);
+                var label = Label(plate, "", 18, Color.white);
+                ConfigureName(label);
+                plate.gameObject.SetActive(false);
+                _billboards[slot] = plate;
+            }
 
             var frame = Create(Body, "Map frame", topLeft, Vector2.zero, new(244, 244));
             frame.pivot = topLeft;
@@ -165,13 +177,57 @@ namespace Moba.Client
             _map = new BattleMinimap(_mapRect, battle.Battle.GetSystem<BattleNavigationSystem>().Map, scene);
             _gestures.enabled = true;
             _gestures.Bind(battle, _mapRect, _map, _stick, _knob);
-            var seat = (BattleSeat)arg;
-            var row = DataRuntime.GetTable<HeroDataTable>().GetRow(DataTableKey.FromInt32(seat.HeroId));
+            var names = (string[])arg;
+            var heroes = battle.Battle.GetSystem<BattleInitDataSystem>().Heroes;
+            for (int slot = 0; slot < _billboards.Length; ++slot)
+            {
+                var plate = _billboards[slot];
+                var label = plate.GetComponentInChildren<TMP_Text>(true);
+                label.text = names[slot];
+                label.color = slot == scene.LocalSlot ? new Color32(255, 219, 152, 255) : TeamColor(heroes[slot].Seat);
+                float width = Mathf.Min(160, label.preferredWidth);
+                label.rectTransform.sizeDelta = new(width, 26);
+                plate.sizeDelta = new(width + 12, 26);
+            }
+            _billboards[scene.LocalSlot].SetAsLastSibling();
+            var seat = heroes[scene.LocalSlot].Seat;
             Find<Image>("Player/Icon").sprite = scene.HeroIcon(scene.LocalSlot);
-            Find<TMP_Text>("Player/Name").text = row.Name;
+            var playerName = Find<TMP_Text>("Player/Name");
+            ConfigureName(playerName);
+            playerName.text = names[scene.LocalSlot];
             var team = Find<TMP_Text>("Player/Team");
             team.text = (seat.TeamId == 1 ? "Blue" : "Red") + "   /   Slot " + seat.SeatId;
-            team.color = seat.TeamId == 1 ? new Color(.36f, .87f, 1) : new Color(1, .52f, .41f);
+            team.color = TeamColor(seat);
+        }
+
+        private static Color TeamColor(BattleSeat seat) => seat.TeamId == 1 ? new Color(.36f, .87f, 1) : new Color(1, .52f, .41f);
+
+        private static void ConfigureName(TMP_Text label)
+        {
+            label.richText = false;
+            label.parseCtrlCharacters = false;
+            label.enableWordWrapping = false;
+            label.overflowMode = TextOverflowModes.Ellipsis;
+        }
+
+        private void RefreshBillboards(Camera camera, BattleSceneView scene)
+        {
+            var viewport = camera.pixelRect;
+            for (int slot = 0; slot < _billboards.Length; ++slot)
+            {
+                var plate = _billboards[slot];
+                var screen = camera.WorldToScreenPoint(scene.HeroPosition(slot) + Vector3.up * 2.6f);
+                bool visible = screen.z > 0 && viewport.Contains(screen);
+                if (plate.gameObject.activeSelf != visible)
+                {
+                    plate.gameObject.SetActive(visible);
+                }
+                if (visible)
+                {
+                    RectTransformUtility.ScreenPointToLocalPointInRectangle(Body, screen, null, out var point);
+                    plate.anchoredPosition = point;
+                }
+            }
         }
 
         protected override void LateUpdate()
@@ -187,6 +243,7 @@ namespace Moba.Client
             if (scene.CameraReady)
             {
                 var camera = CameraModule.Instance.OutputCamera;
+                RefreshBillboards(camera, scene);
                 _map.Refresh(camera, scene);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 // 镜头已完成本帧 LateUpdate，记录与小地图视口相同的画面。

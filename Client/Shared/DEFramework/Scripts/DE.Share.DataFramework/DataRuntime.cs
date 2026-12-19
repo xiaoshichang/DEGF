@@ -66,13 +66,22 @@ namespace DE.Share.DataFramework
                 throw new InvalidOperationException($"Table name '{describe.TableName}' is already used by '{existingType.FullName}' and cannot be used by '{type.FullName}'.");
             }
             _TableNames.Add(describe.TableName, type);
-            var table = DataTableFactory<TTable>.Load(_ProviderFactory, _RootDirectory);
-            if (table == null || !ReferenceEquals(table.Describe, describe))
+            try
             {
-                throw new InvalidOperationException("The table loader must return a table with its factory description.");
+                var table = DataTableFactory<TTable>.Load(_ProviderFactory, _RootDirectory);
+                if (table == null || !ReferenceEquals(table.Describe, describe))
+                {
+                    throw new InvalidOperationException("The table loader must return a table with its factory description.");
+                }
+                _Tables.Add(type, table);
+                return table;
             }
-            _Tables.Add(type, table);
-            return table;
+            catch
+            {
+                // 加载时保留表名以阻止重入，失败后释放，避免后续访问掩盖原始错误。
+                _TableNames.Remove(describe.TableName);
+                throw;
+            }
         }
 
         /// <summary>

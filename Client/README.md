@@ -9,6 +9,65 @@ MMO 和 MOBA 在编辑器与开发构建中登录后可执行 `net.debug.stats o
 
 两个客户端在编辑器与开发构建中共用[弱网模拟器](../Docs/Client/NetworkSimulation.md)，可通过 `net.debug` 为当前连接独立配置上下行 UDP 延迟、抖动、丢包和突发事件。
 
+## 客户端打包与构建报告
+
+打开任一原始工程，在 `DEGF → Build` 中选择 `Build Android Debug`、`Build Android Release`、`Build Windows Debug` 或 `Build Windows Release`。
+也可以关闭目标工程的编辑器后，从仓库根目录调用该工程下的 BAT。两个参数依次为目标平台和构建模式。
+
+```bat
+Client\MOBA\build_client.bat Android Debug
+Client\MOBA\build_client.bat Android Release
+Client\MOBA\build_client.bat Windows Debug
+Client\MOBA\build_client.bat Windows Release
+
+Client\MMO\build_client.bat Android Debug
+Client\MMO\build_client.bat Android Release
+Client\MMO\build_client.bat Windows Debug
+Client\MMO\build_client.bat Windows Release
+```
+
+首次构建前按上文建立共享源码链接。BAT 读取工程的 Unity 版本，默认查找 Unity Hub 在 Program Files 下安装的编辑器，
+通过 `-batchmode -executeMethod` 直接调用与菜单相同的 `ClientBuilder.Build<平台><模式>` 方法并返回 Unity 退出码。
+自定义安装可设置环境变量 `UNITY_EDITOR` 指向 Unity.exe。Android 需要安装对应的 Android Build Support、SDK、NDK 和 OpenJDK。
+Debug 启用 Development Build 与脚本调试。Release 关闭两者。Windows 使用 Mono x64，Android 使用 IL2CPP，在同一个 APK 中包含 ARMv7 和 ARM64，并在核对产物时检查两种架构的原生库。
+HTTP 仅在开发包允许。真机需要为场景登录 URL 和服务端 Gate 的公开地址配置可达主机，Release 登录需 HTTPS。
+
+每次从菜单或 BAT 构建都会在当前 Unity 工程的 `Builds/<平台>-<模式>-<产品名>-<yyyyMMdd-HHmmss-ffffff>/` 中独立保存日志和产物。
+时间戳取本次构建的本地启动时间。以 MOBA 的 Android Debug 构建为例，APK 文件名保持不变。
+
+```text
+Builds/Android-Debug-DEGFMOBA-20261219-202834-526212/
+├── log/
+│   ├── BuildReport.html
+│   └── Unity.log
+└── output/
+    ├── DEGFMOBA.apk
+    ├── AssetBundles/Android/
+    └── StreamingAssets/
+```
+
+下表路径相对单次构建目录。完整打包按依赖顺序执行，遇错中止，命令行返回非零退出码。
+
+| 阶段 | 输入与输出 |
+| --- | --- |
+| 场景 | 读取 Build Settings 中已启用的场景，保持原有顺序 |
+| Excel | 从仓库 `Data/<工程名>/Excel` 复制 .xlsx 到 `output/StreamingAssets/Excel`，跳过 Excel 锁文件 |
+| Asb | 收集各 `Assets/**/Asb/` 下的源资源，排除 StreamingAssets，按目标平台生成 `output/AssetBundles/<平台>/degf_client_assets` 和 Unity 清单 |
+| 随包清单 | 在 `output/StreamingAssets/files.txt` 中记录本次表格和资源包的包内相对路径 |
+| Player | 通过 BuildPlayerProcessor 将清单和对应文件加入 `StreamingAssets/DEGF`，APK 或 EXE 位于 `output/` |
+| 报告 | Unity 生成 `log/BuildReport.html`，批处理模式下还将截至构建结束的编辑器日志保存到 `log/Unity.log` |
+
+单独构建资源可用 `DEGF → Asset → Build AssetBundle`，目录中的模式为 `AssetBundle`，与完整打包共用收集和构建节点。
+Windows 编辑器切换到 AssetBundle 模式时，从本工程最近生成了 Windows 资源包的构建目录加载。
+Windows Player 直接使用随包文件。Android 启动时按清单将文件释放到 `persistentDataPath/DEGF`，完成后初始化数据和资源模块。
+
+构建入口、资源包构建、依赖图与报告模板集中在 [Unity 编辑器构建目录](Shared/DEFramework/Scripts/DE.Client.Editor/Editor/Build/)。
+每个节点开始时，C# 会将进度写入同一份 HTML。构建中刷新页面可查看最新进度，若 Unity 意外退出，报告保留最后进入的节点并显示“未完成”。
+浏览器离线打开 HTML 即可查看依赖图。箭头由依赖指向使用它的步骤，同层节点依次执行。
+点击节点或耗时条可查看输入、输出、错误和跳过原因。报告默认选中失败步骤，成功时选中耗时最长的步骤。
+报告从 Unity 进入构建方法时开始记录。若启动或脚本编译失败，尚未进入构建方法，请查看对应的启动日志
+`%TEMP%\DEGFMOBA-Unity.log` 或 `%TEMP%\DEGFMMO-Unity.log`。同一工程下次调用 BAT 时会覆盖该临时文件。
+
 ## 业务入口和程序集
 
 两个工程都由各自的 Bootstrap 注册业务程序集和 `GameInstance` 工厂。[MMO](../Docs/MmoDemo.md) 接入登录、输入和场景系统。

@@ -109,7 +109,8 @@ namespace Assets.Scripts.DE.Client.UI
 
         private void _EnsureEventSystem()
         {
-            var eventSystem = EventSystem.current;
+            // ApplicationRoot.Awake 可能先于场景 EventSystem.OnEnable 执行。
+            var eventSystem = EventSystem.current != null ? EventSystem.current : Object.FindObjectOfType<EventSystem>();
             if (eventSystem == null)
             {
                 _EventSystemNode = new GameObject("EventSystem", typeof(EventSystem));

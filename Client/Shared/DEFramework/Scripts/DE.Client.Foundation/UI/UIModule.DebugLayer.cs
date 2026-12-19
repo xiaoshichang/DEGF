@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Assets.Scripts.DE.Client.Core;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Profiling;
 using UnityEngine.UI;
 
@@ -128,7 +129,8 @@ namespace Assets.Scripts.DE.Client.UI
 
         public void OnInputFieldEndEdit(string _)
         {
-            if (!Input.GetKeyDown(KeyCode.Return) && !Input.GetKeyDown(KeyCode.KeypadEnter))
+            var keyboard = Keyboard.current;
+            if (keyboard == null || !(keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame))
             {
                 return;
             }
@@ -151,7 +153,7 @@ namespace Assets.Scripts.DE.Client.UI
                 _FocusCommandInput();
             }
 
-            if (!Input.GetKeyDown(_ToggleHotKey))
+            if (Keyboard.current?.backquoteKey.wasPressedThisFrame != true)
             {
                 return;
             }
@@ -404,7 +406,6 @@ namespace Assets.Scripts.DE.Client.UI
             _CommandInputField.Select();
         }
 
-        private readonly KeyCode _ToggleHotKey = KeyCode.BackQuote;
         private GameObject _PanelNode;
         private InputField _CommandInputField;
         private RectTransform _LogContentNode;

@@ -163,16 +163,16 @@ finally
 }
 ```
 
-UIModule 在项目的 EventSystem 上安装 PlayerInputModule，并保留原 StandaloneInputModule 的输入配置；清理时恢复原来启用的模块。
-Awake 阶段只记录旧模块，接管延后到 PlayerInputModule.Start，确保场景模块已完成 OnEnable 并缓存 EventSystem。
-只有 EventSystem 已激活的旧模块才执行 DeactivateModule，清理时仅恢复实际由本次接管禁用的模块。
-该模块约束触屏、鼠标和键盘／手柄导航，禁止输入时清理按下、拖动、悬停和选中状态，不补发点击或提交。
-禁用期间的输入不排队，尚未抬起的触屏输入需先释放再接受新触摸。
+MMO 和 MOBA 的 Runtime 场景只保留 EventSystem。UIModule 在初始化时安装继承自 InputSystemUIInputModule 的 PlayerInputModule，
+用 Input System 的默认 UI 动作分发触摸、鼠标和键盘／手柄导航。PlayerTextInput 为 UGUI 和 TMP 输入框提供触屏检测、输入法组合文本和候选窗口位置。
+禁止输入或失焦时停用 UI 动作，清空指针和选中状态。若正在分发事件，则在本次分发结束后清理。
+重新允许输入并获得焦点后，等触点和鼠标左键释放再接收新操作。
 输入许可由底层输入模块统一检查，业务消费经过筛选的输入，不在各个按钮、GM 命令或游戏逻辑中独立判断。
 其他底层输入模块可订阅 PlayerInputEnabledChanged 清理持续输入状态。
 InputModule 由 ApplicationRoot 在 UIModule 之后初始化，封装 UI 输入许可、窗口焦点及鼠标捕获；Demo 不引用 UIModule 的读取许可。
-玩法动作通过 `InputSystem → InputModule / PlayerInputActions → Unity Input System` 查询，不直接读取设备。
-Input System 使用 1.11.2，以兼容当前 Cinemachine 3.1.8 使用的输入 API；Active Input Handling 设为 Both，保留旧 UI 模块和 GM 输入。
+MMO 玩法动作通过 `InputSystem → InputModule / PlayerInputActions → Unity Input System` 查询。
+MOBA 战斗界面按指针 ID 区分摇杆和小地图，镜头与摇杆的鼠标采样使用 Input System 设备，并遵守 InputModule 的输入许可。
+两个工程都使用 Input System 1.11.2，Active Input Handling 设为 Input System Package (New)。
 安装或修改 Active Input Handling 后需要重启 Unity 编辑器；刷新资源并重新生成 IDE 工程后再执行客户端编译。
 `DE.Client.Foundation/Framework/PlayerInput` 与 Camera 同级；InputModule 管理动作实例集合和应用级输入状态，PlayerInputActions 复制业务模板并消费应用输入许可。
 禁用或失焦立即停用动作，恢复后连续轴按当前设备状态读取，不回放禁用期间的事件；InputSystem 不依赖鉴权状态。
@@ -182,13 +182,12 @@ Move 绑定 WASD 和手柄左摇杆，MouseLook 绑定鼠标位移，StickLook �
 当前北通 `HID::BETOP CONTROLLER` 的右摇杆采用 Z / Rz 双轴，使用模拟 2DVector 组合（Right=Z、Down=Rz）及摇杆死区。
 该双轴映射只匹配这一设备布局，不将其他 Joystick 的附加轴假定为右摇杆；其他型号需按 Input Debugger 暴露的控件补充绑定。
 摇杆使用 Input System 的默认死区，移动保留模拟幅度；同时输入时由 Move 动作选择幅度较大的绑定，不将两种设备输入相加。
-这一阶段 UI 仍由现有 PlayerInputModule 驱动，未迁移到 InputSystemUIInputModule，也未提供改键界面。
 
 InputSystem 位于 Demo.Client/GameplaySystems/Input，只提供 Move、MouseLook、StickLook 等动作查询。
 InputSystem 初始化时启用动作，动作查询直接使用 PlayerInputActions 的统一许可；UI 限制和焦点由 InputModule 管理。
 系统清理时释放动作和鼠标捕获，登录及退出状态不参与动作启用判断。
 初始化及调用顺序由所属玩法流程保证，资源加载失败和部分初始化清理仍保留必要处理。
-UnityEngine.Input 的直接查询不会被引擎停用，GM 原有的直接键盘读取保留原行为。网络、加载、UI 动画及已开始的业务流程继续运行。
+GM 面板通过 Keyboard.current 读取反引号、主键盘回车和数字键盘回车。网络、加载、UI 动画及已开始的业务流程继续运行。
 
 Demo 本人的 MovementCmpt 为纯客户端组件，消费 Move 动作处理位移和角色朝向，不参与属性树，也不处理镜头输入或鼠标捕获。
 CameraSystem.Update 消费 InputSystem 的镜头动作；最后注册的 EntityUpdateSystem 通过实体自身 Update 驱动移动。

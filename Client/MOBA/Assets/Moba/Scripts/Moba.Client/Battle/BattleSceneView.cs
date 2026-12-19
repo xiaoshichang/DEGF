@@ -8,6 +8,7 @@ using Moba.Battle;
 using Moba.Share.Data;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using Object = UnityEngine.Object;
 
 namespace Moba.Client
@@ -198,31 +199,42 @@ namespace Moba.Client
                     : _local.position;
             }
             var selected = EventSystem.current?.currentSelectedGameObject;
-            if (!InputModule.Instance.CanReadInput || !CameraReady || TouchActive || Input.GetMouseButton(0) || Input.touchCount > 0
-                || selected != null && selected.activeInHierarchy && selected.TryGetComponent<UnityEngine.UI.InputField>(out var field) && field.isFocused)
+            var mouse = Mouse.current;
+            if (!InputModule.Instance.CanReadInput || !CameraReady || TouchActive || mouse?.leftButton.isPressed == true
+                || Touchscreen.current?.primaryTouch.press.isPressed == true
+                || selected != null && selected.activeInHierarchy &&
+                    (selected.TryGetComponent<UnityEngine.UI.InputField>(out var field) && field.isFocused
+                    || selected.TryGetComponent<TMPro.TMP_InputField>(out var tmp) && tmp.isFocused))
             {
                 _dragging = false;
                 return;
             }
-            if (Input.GetKeyDown(KeyCode.Space))
+            if (Keyboard.current?.spaceKey.wasPressedThisFrame == true)
             {
                 Follow();
             }
-            bool startDrag = Input.GetMouseButtonDown(2);
-            _dragging &= Input.GetMouseButton(2);
-            if (!startDrag && !_dragging && Input.mouseScrollDelta.y == 0)
+            if (mouse == null)
+            {
+                _dragging = false;
+                return;
+            }
+            bool startDrag = mouse.middleButton.wasPressedThisFrame;
+            _dragging &= mouse.middleButton.isPressed;
+            float scroll = mouse.scroll.y.ReadValue();
+            if (!startDrag && !_dragging && scroll == 0)
             {
                 return;
             }
-            if ((startDrag || Input.mouseScrollDelta.y != 0) && OverUI())
+            var position = mouse.position.ReadValue();
+            if ((startDrag || scroll != 0) && OverUI(position))
             {
                 return;
             }
-            if (Input.mouseScrollDelta.y != 0)
+            if (scroll != 0)
             {
-                _camera.Zoom(-Input.mouseScrollDelta.y * 1.5f);
+                _camera.Zoom(-scroll * 1.5f);
             }
-            var ray = CameraModule.Instance.OutputCamera.ScreenPointToRay(Input.mousePosition);
+            var ray = CameraModule.Instance.OutputCamera.ScreenPointToRay(position);
             if (!Ground.Raycast(ray, out float distance))
             {
                 return;
@@ -240,11 +252,11 @@ namespace Moba.Client
             }
         }
 
-        private bool OverUI()
+        private bool OverUI(Vector2 position)
         {
             var events = EventSystem.current;
             _mouse ??= new PointerEventData(events);
-            _mouse.position = Input.mousePosition;
+            _mouse.position = position;
             events.RaycastAll(_mouse, _hits);
             bool blocked = _hits.Count > 0;
             _hits.Clear();

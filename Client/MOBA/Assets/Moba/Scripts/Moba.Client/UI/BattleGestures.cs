@@ -1,6 +1,8 @@
 using Assets.Scripts.DE.Client.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 namespace Moba.Client
@@ -19,6 +21,7 @@ namespace Moba.Client
         private RectTransform _stick;
         private RectTransform _knob;
         private int? _move;
+        private Mouse _moveMouse;
         private int? _look;
         private Vector2 _origin;
 
@@ -52,7 +55,7 @@ namespace Moba.Client
             {
                 return true;
             }
-            return (Input.GetMouseButton(0) || Input.touchCount > 0)
+            return (Mouse.current?.leftButton.isPressed == true || Touchscreen.current?.primaryTouch.press.isPressed == true)
                 && RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, screen, eventCamera, out var local)
                 && local.x < 0 && local.y < 0;
         }
@@ -81,6 +84,7 @@ namespace Moba.Client
                     return;
                 }
                 _move = e.pointerId;
+                _moveMouse = ((ExtendedPointerEventData)e).device as Mouse;
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, e.position, null, out _origin);
                 _stick.anchoredPosition = _origin - rectTransform.rect.min;
             }
@@ -89,7 +93,11 @@ namespace Moba.Client
 
         public void OnDrag(PointerEventData e)
         {
-            if (e.pointerId == _move && e.pointerId != PointerInputModule.kMouseLeftId)
+            if (e.button != PointerEventData.InputButton.Left)
+            {
+                return;
+            }
+            if (e.pointerId == _move && _moveMouse == null)
             {
                 MoveStick(e.position);
             }
@@ -127,6 +135,10 @@ namespace Moba.Client
 
         public void OnPointerUp(PointerEventData e)
         {
+            if (e.button != PointerEventData.InputButton.Left)
+            {
+                return;
+            }
             if (_move == e.pointerId)
             {
                 ReleaseMove();
@@ -147,6 +159,7 @@ namespace Moba.Client
         private void ReleaseMove()
         {
             _move = null;
+            _moveMouse = null;
             ResetStick();
             Scene.TouchActive = _look.HasValue;
         }
@@ -181,11 +194,11 @@ namespace Moba.Client
                 ReleaseMove();
             }
             // 由 UGUI 决定归属。左键被摇杆捕获后在战斗更新前采样，不依赖 EventSystem 和游戏 Update 的先后顺序。
-            else if (_move == PointerInputModule.kMouseLeftId)
+            else if (_moveMouse != null)
             {
-                if (Input.GetMouseButton(0))
+                if (_moveMouse.added && _moveMouse.leftButton.isPressed)
                 {
-                    MoveStick(Input.mousePosition);
+                    MoveStick(_moveMouse.position.ReadValue());
                 }
                 else
                 {
@@ -207,6 +220,7 @@ namespace Moba.Client
                 Scene.TouchActive = false;
             }
             _move = _look = null;
+            _moveMouse = null;
         }
 
         protected override void OnDisable()

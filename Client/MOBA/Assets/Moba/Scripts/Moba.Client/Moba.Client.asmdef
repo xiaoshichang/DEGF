@@ -6,6 +6,7 @@
         "DE.Share.Foundation",
         "Moba.Shared.Battle",
         "Moba.Share.Data",
+        "Unity.InputSystem",
         "DE.Share.DataFramework",
         "Unity.TextMeshPro",
         "UnityEngine.UI"

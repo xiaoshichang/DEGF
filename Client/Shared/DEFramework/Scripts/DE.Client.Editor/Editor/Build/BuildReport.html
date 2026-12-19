@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEGF · 构建报告</title>
+<style>
+*{box-sizing:border-box}
+:root{font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif;color:#1b293a;background:#f3f5f8;--line:#dbe1e8;--muted:#58697d}
+body{margin:0}
+main{max-width:1440px;margin:auto;padding:30px 4vw}
+header,.row,.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin-bottom:20px}
+h1,h2,h3,p{margin:0}
+h1{font-size:28px;letter-spacing:-.7px}
+h2{font-size:16px}
+h3{font-size:13px;color:var(--muted);margin:18px 0 6px}
+small,time,.muted{font-size:12px;color:var(--muted)}
+strong,code,.duration{font-variant-numeric:tabular-nums}
+.brand{font:bold 12px monospace;letter-spacing:2px;color:#23619c;margin-bottom:8px}
+.kpi{display:flex;gap:24px;align-items:center}
+.kpi strong{display:block;font-size:21px}
+.panel{border:1px solid var(--line);background:white;border-radius:14px;overflow:hidden}
+.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(330px,1fr);gap:18px;align-items:start}
+.top{padding:15px 20px;border-bottom:1px solid var(--line)}
+#chart{overflow:auto;background:radial-gradient(#dce2eb .8px,transparent .9px) 0 0/18px 18px,#fafbfc}
+#map{min-width:570px;position:relative;padding:22px 14px;display:flex;flex-direction:column;gap:34px}
+.level{display:flex;justify-content:center;gap:14px}
+svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ok{--tone:#11765c;--bg:#e3f5ed}
+.failed{--tone:#b32639;--bg:#ffeaed}
+.running{--tone:#205da5;--bg:#e3efff}
+.pending,.skipped{--tone:#647184;--bg:#e9eef3}
+.badge{font-size:12px;color:var(--tone);background:var(--bg);padding:3px 9px;border-radius:6px;font-weight:600}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+.node,.space{width:30%;max-width:205px;min-width:160px;position:relative}
+.node{padding:10px 12px;text-align:left;border-radius:10px;background:white;border:1px solid #cfd8e3;box-shadow:0 2px 4px #24395509}
+.node:hover{border-color:#457eb8}
+.node[aria-pressed=true]{border-color:#2064b0;box-shadow:0 0 0 3px #2673c521}
+.node.failed{border-color:#ca384b}
+.node b{font-size:14px}
+.node .row{gap:4px;margin-top:7px}
+.duration{font:12px ui-monospace,Consolas,monospace}
+#detail{padding:20px;min-width:0}
+#detail h2{font-size:20px}
+pre{font:12px/1.7 Consolas,"Microsoft YaHei",monospace;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+pre{margin:0;background:#f5f7fa;border-radius:8px;padding:12px;max-height:310px}
+pre.bad{background:#fff1f1;color:#952239}
+.link{font-size:13px;color:#175b9e;margin-right:15px;text-decoration:underline;text-underline-offset:3px}
+#times{margin-top:18px;padding:16px 20px}
+.bar{display:grid;grid-template-columns:9em 1fr 7em;gap:14px;align-items:center;width:100%;text-align:left;padding:5px 0;font-size:13px}
+.bar:hover{background:#f4f7fb}
+.track{background:#edf1f5;height:8px;border-radius:4px;overflow:hidden}
+.fill{height:100%;background:var(--tone);border-radius:4px}
+.bar .duration{text-align:right}
+#log{overflow-wrap:anywhere;padding-top:12px}
+@media(max-width:960px){.grid{grid-template-columns:1fr}main{padding:18px}.kpi{gap:18px}#map{min-width:560px}}
+@media print{main{padding:0}.grid{display:block}pre{max-height:none}#detail{break-before:page}.panel{border:none}}
+</style>
+<main>
+<header>
+<div><div class="brand">DEGF / CLIENT BUILD</div><h1 id="title"></h1><time id="date"></time></div>
+<div class="kpi"><div><small>构建结果</small><strong id="result"></strong></div>
+<div><small>总耗时</small><strong id="total"></strong></div><div><small>成功 / 总步骤</small><strong id="count"></strong></div></div>
+</header>
+<div class="grid">
+<section class="panel">
+<div class="top"><h2>构建依赖图</h2><small>箭头指向后续步骤 · 点击节点查看详情</small></div>
+<div id="chart"><div id="map"><svg id="edges" aria-hidden="true"></svg></div></div>
+</section>
+<aside class="panel"><div class="top"><h2>步骤详情</h2><span id="position" class="muted"></span></div>
+<div id="detail" aria-live="polite"></div></aside>
+</div>
+<section class="panel" id="times"><div class="row"><h2>步骤耗时</h2><small>按执行顺序排列 · 条形长度相对最慢步骤</small></div></section>
+<div id="log" class="muted"></div>
+</main>
+<script type="application/json" id="data">__DEGF_DATA__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const data=JSON.parse($("data").textContent), steps=data.steps;
+const names={ok:"成功",failed:"失败",skipped:"跳过",running:"执行中",pending:"待执行"};
+const byName=new Map(steps.map(s=>[s.name,s]));
+function element(host,tag,text,cls=""){
+  const el=document.createElement(tag);
+  if(text!==null) el.textContent=text;
+  el.className=cls;
+  host.appendChild(el);
+  return el;
+}
+function duration(ms){
+  if(ms<1000) return ms.toFixed(1)+" ms";
+  if(ms<60000) return (ms/1000).toFixed(2)+" s";
+  return Math.floor(ms/60000)+" min "+Math.floor(ms%60000/1000)+" s";
+}
+const elapsed=s=>s.state==="ok"||s.state==="failed"?duration(s.ms):"—";
+const failed=steps.find(s=>s.state==="failed");
+const running=steps.find(s=>s.state==="running");
+const slowest=steps.reduce((a,b)=>(a.ms||0)>=(b.ms||0)?a:b);
+document.title=$("title").textContent=[data.project,data.platform,data.mode].join(" · ");
+$("date").textContent=data.started;
+$("total").textContent=duration(data.ms);
+$("count").textContent=steps.filter(s=>s.state==="ok").length+" / "+steps.length;
+$("result").textContent=failed?"失败":running?"未完成":"成功";
+$("result").style.color=failed?"#b32639":running?"#205da5":"#11765c";
+if(data.log) $("log").textContent="Unity 日志  "+data.log;
+function select(s){
+  const panel=$("detail");
+  panel.replaceChildren();
+  for(const other of steps) other.node.setAttribute("aria-pressed",other===s);
+  $("position").textContent=s.id+" / "+steps.length;
+  const title=element(panel,"div",null,"row");
+  element(title,"h2",s.name);
+  element(title,"span",names[s.state]+" · "+elapsed(s),"badge "+s.state);
+  if(s.error){
+    element(panel,"h3",s.state==="failed"?"错误":"跳过原因");
+    element(panel,"pre",s.error,s.state==="failed"?"bad":"");
+  }
+  for(const [label,links] of [["直接依赖",s.deps],["后续步骤",steps.filter(t=>t.deps.includes(s.name)).map(t=>t.name)]]){
+    element(panel,"h3",label);
+    if(!links.length) element(panel,"span","无","muted");
+    for(const name of links) element(panel,"button",name,"link").onclick=()=>select(byName.get(name));
+  }
+  for(const [label,lines] of [["输入",s.inputs],["输出",s.outputs]]){
+    element(panel,"h3",label+" · "+lines.length);
+    element(panel,"pre",lines.length?lines.join("\n"):"—");
+  }
+}
+const levels=[],edges=[];
+steps.forEach((s,index)=>{
+  s.id=index+1;
+  const parents=s.deps.map(n=>byName.get(n));
+  s.depth=Math.max(0,...parents.map(p=>p.depth+1));
+  if(!levels[s.depth]) levels[s.depth]=element($("map"),"div",null,"level");
+  s.node=element(levels[s.depth],"button",null,"node "+s.state);
+  element(s.node,"b",s.name);
+  const row=element(s.node,"div",null,"row");
+  element(row,"span",names[s.state],"badge "+s.state);
+  element(row,"span",elapsed(s),"duration");
+  s.node.onclick=()=>select(s);
+  for(const parent of parents){
+    const chain=[parent.node];
+    for(let i=parent.depth+1;i<s.depth;i++){
+      const spacer=element(levels[i],"div",null,"space");
+      levels[i].prepend(spacer);
+      chain.push(spacer);
+    }
+    edges.push([...chain,s.node]);
+  }
+  const bar=element($("times"),"button",null,"bar "+s.state);
+  element(bar,"span",s.name);
+  const track=element(bar,"div",null,"track");
+  const fill=element(track,"div",null,"fill");
+  fill.style.width=((s.ms||0)/Math.max(slowest.ms,1)*100)+"%";
+  element(bar,"span",elapsed(s),"duration");
+  bar.onclick=()=>{select(s);$("detail").scrollIntoView({block:"nearest"})};
+});
+function draw(){
+  const svg=$("edges"),base=svg.getBoundingClientRect();
+  svg.replaceChildren();
+  for(const chain of edges){
+    const points=chain.map(n=>n.getBoundingClientRect());
+    const x=r=>r.left-base.left+r.width/2;
+    let prev=points[0],d="M "+x(prev)+" "+(prev.bottom-base.top);
+    for(const next of points.slice(1)){
+      const y=(next.top+prev.bottom)/2-base.top;
+      d+=" C "+x(prev)+" "+y+" "+x(next)+" "+y+" "+x(next)+" "+(next.top-base.top-5);
+      if(next!==points.at(-1)) d+=" V "+(next.bottom-base.top);
+      prev=next;
+    }
+    const path=document.createElementNS(svg.namespaceURI,"path");
+    path.setAttribute("d",d+" m -4 -2 l 4 6 4 -6");
+    path.setAttribute("fill","none");
+    path.setAttribute("stroke","#71869d");
+    path.setAttribute("stroke-width","1.6");
+    svg.appendChild(path);
+  }
+}
+new ResizeObserver(draw).observe($("map"));
+select(failed||running||slowest);
+</script>
+</html>

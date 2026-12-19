@@ -1,8 +1,5 @@
 using Assets.Scripts.DE.Client.Asset;
-using System;
-using System.IO;
 using UnityEditor;
-using UnityEngine;
 
 namespace Assets.Scripts.DE.Client.Editor.Asset
 {
@@ -17,13 +14,19 @@ namespace Assets.Scripts.DE.Client.Editor.Asset
         [MenuItem(BuildWindowsMenu)]
         public static void BuildWindowsAssetBundle()
         {
-            BuildAssetBundleForTarget(BuildTarget.StandaloneWindows64, "Windows");
+            AssetBundleBuilder.Build(BuildTarget.StandaloneWindows64, "Windows");
+        }
+
+        [MenuItem(RootMenu + "Build AssetBundle/Android")]
+        public static void BuildAndroidAssetBundle()
+        {
+            AssetBundleBuilder.Build(BuildTarget.Android, "Android");
         }
 
         [MenuItem(BuildIosMenu)]
         public static void BuildIosAssetBundle()
         {
-            BuildAssetBundleForTarget(BuildTarget.iOS, "iOS");
+            AssetBundleBuilder.Build(BuildTarget.iOS, "iOS");
         }
 
         [MenuItem(UseAssetDatabaseMenu)]
@@ -69,43 +72,6 @@ namespace Assets.Scripts.DE.Client.Editor.Asset
             var providerMode = AssetModule.GetConfiguredProviderMode();
             Menu.SetChecked(UseAssetDatabaseMenu, providerMode == AssetProviderMode.AssetDatabase);
             Menu.SetChecked(UseAssetBundleMenu, providerMode == AssetProviderMode.AssetBundle);
-        }
-
-        private static void BuildAssetBundleForTarget(BuildTarget buildTarget, string platformDirectoryName)
-        {
-            try
-            {
-                var outputDirectory = Path.Combine(
-                    AssetPathUtility.GetStreamingAssetBundleRootDirectory(),
-                    platformDirectoryName);
-                Directory.CreateDirectory(outputDirectory);
-
-                IAssetBundleBuildStrategy buildStrategy = new SingleBundleBuildStrategy();
-                var builds = buildStrategy.CollectBuilds();
-                var manifest = BuildPipeline.BuildAssetBundles(
-                    outputDirectory,
-                    builds,
-                    BuildAssetBundleOptions.None,
-                    buildTarget);
-
-                if (manifest == null)
-                {
-                    Debug.LogError("BuildPipeline.BuildAssetBundles returned null.");
-                    return;
-                }
-
-                AssetDatabase.Refresh();
-                Debug.Log(
-                    "AssetBundle build finished. Target="
-                    + buildTarget
-                    + ", output="
-                    + outputDirectory);
-            }
-            catch (Exception exception)
-            {
-                Debug.LogException(exception);
-                EditorUtility.DisplayDialog("Build AssetBundle Failed", exception.Message, "OK");
-            }
         }
     }
 }

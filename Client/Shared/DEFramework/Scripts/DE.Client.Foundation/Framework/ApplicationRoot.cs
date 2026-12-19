@@ -6,10 +6,12 @@ using DE.Client.Entities;
 using DE.Share.DataFramework;
 using DE.Share.DataFramework.DataProvider;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using UnityEngine;
+using UnityEngine.Networking;
 
 namespace Assets.Scripts.DE.Client.Framework
 {
@@ -136,7 +138,10 @@ namespace Assets.Scripts.DE.Client.Framework
         {
             DataRuntime.Initialize(() => new ExcelDataProvider());
             _DataRuntimeInitialized = true;
-            DataRuntime.SetRootDirectory(Path.GetFullPath(Path.Combine(Application.dataPath, _DataRoot)));
+            var directory = Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.WindowsPlayer
+                ? Path.Combine(AssetPathUtility.PackagedRoot, "Excel")
+                : Path.Combine(Application.dataPath, _DataRoot);
+            DataRuntime.SetRootDirectory(Path.GetFullPath(directory));
         }
 
         private void _UninitDataRuntime()
@@ -245,13 +250,52 @@ namespace Assets.Scripts.DE.Client.Framework
             DELogger.Info("ApplicationRoot Awake");
 
             _CollectAssemblies();
+            if (Application.platform == RuntimePlatform.Android)
+            {
+                StartCoroutine(_ExtractAndroidFiles());
+                return;
+            }
+            _InitModules();
+        }
+
+        // APK 内的 StreamingAssets 是 URL。先释放本次构建清单中的文件，再启动同步读取文件的模块。
+        private IEnumerator _ExtractAndroidFiles()
+        {
+            var source = Application.streamingAssetsPath + "/DEGF/";
+            using var index = UnityWebRequest.Get(source + "files.txt");
+            yield return index.SendWebRequest();
+            if (index.result != UnityWebRequest.Result.Success)
+            {
+                DELogger.Error(nameof(ApplicationRoot), index.url + ": " + index.error);
+                yield break;
+            }
+            foreach (var path in index.downloadHandler.text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var destination = Path.Combine(AssetPathUtility.PackagedRoot, path);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                using var request = new UnityWebRequest(source + path, UnityWebRequest.kHttpVerbGET);
+                request.downloadHandler = new DownloadHandlerFile(destination) { removeFileOnAbort = true };
+                yield return request.SendWebRequest();
+                if (request.result != UnityWebRequest.Result.Success)
+                {
+                    DELogger.Error(nameof(ApplicationRoot), request.url + ": " + request.error);
+                    yield break;
+                }
+            }
+            _InitModules();
+        }
+
+        private void _InitModules()
+        {
             _InitDataRuntime();
             _InitAssetModule();
             _InitUIModule();
             _InitInputModule();
             _InitNetworkModule();
             _InitAuthModule();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             _InitGMModule();
+#endif
             _InitCameraModule();
             _InitGameInstance();
         }

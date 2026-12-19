@@ -24,7 +24,9 @@ namespace Assets.Scripts.DE.Client.Asset
             var bundlePath = AssetPathUtility.GetStreamingAssetBundlePath();
             if (!File.Exists(bundlePath))
             {
-                _bundleLoadError = "AssetBundle file does not exist: " + bundlePath + ".";
+                _bundleLoadError = bundlePath == null
+                    ? "No AssetBundle in Builds. Build " + AssetPathUtility.GetRuntimePlatformDirectoryName() + " via DEGF/Asset/Build AssetBundle."
+                    : "AssetBundle file does not exist: " + bundlePath + ".";
                 DELogger.Error("AssetModule", _bundleLoadError);
                 return;
             }

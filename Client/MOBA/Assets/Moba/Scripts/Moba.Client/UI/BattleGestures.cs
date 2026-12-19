@@ -10,7 +10,7 @@ namespace Moba.Client
     internal sealed class BattleGestures : Image, IPointerDownHandler, IPointerUpHandler,
         IInitializePotentialDragHandler, IDragHandler
     {
-        private const float Radius = 88;
+        internal const float Radius = 88;
         private static readonly Vector2 Rest = new(186, 166);
         private ClientBattle _battle;
         private BattleSceneView Scene => _battle.Presentation.Scene;
@@ -104,7 +104,9 @@ namespace Moba.Client
             RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, screen, null, out var local);
             var delta = local - _origin;
             _knob.anchoredPosition = Vector2.ClampMagnitude(delta, Radius);
-            float threshold = _battle.Input.StickDirection == Vector2.zero ? 14 : 9;
+            var previous = _battle.Input.StickDirection;
+            var thresholds = _battle.Input.StickThresholds;
+            float threshold = previous == Vector2.zero ? thresholds.StartRadius : thresholds.ReleaseRadius;
             if (delta.sqrMagnitude < threshold * threshold)
             {
                 _battle.Input.ReleaseStick();
@@ -113,7 +115,12 @@ namespace Moba.Client
             var camera = CameraModule.Instance.OutputCamera.transform;
             var right = new Vector2(camera.right.x, camera.right.z).normalized;
             var forward = new Vector2(camera.forward.x, camera.forward.z).normalized;
-            _battle.Input.StickDirection = (right * delta.x + forward * delta.y).normalized;
+            var direction = (right * delta.x + forward * delta.y).normalized;
+            // 和上次接受的方向比较，缓慢连续画圈也能累积到转向阈值。
+            if (previous == Vector2.zero || Vector2.Angle(previous, direction) >= thresholds.TurnDegrees)
+            {
+                _battle.Input.StickDirection = direction;
+            }
         }
 
         private void ObserveMap(Vector2 screen) => Scene.Observe(_map.WorldPoint(screen));
@@ -128,7 +135,7 @@ namespace Moba.Client
             else if (_look == e.pointerId)
             {
                 _look = null;
-                Scene.Follow();
+                Scene.Follow(smooth: true);
             }
             else
             {

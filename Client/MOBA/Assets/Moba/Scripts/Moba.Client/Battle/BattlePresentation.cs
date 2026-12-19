@@ -89,8 +89,8 @@ namespace Moba.Client
             {
                 return;
             }
-            var before = SamplePosition(oldPrevious, oldCurrent, alpha);
-            var after = SamplePosition(prediction.PreviousState, prediction.CurrentState, alpha);
+            var before = BattleHeroPose.SamplePosition(oldPrevious, oldCurrent, alpha, _navigation);
+            var after = BattleHeroPose.SamplePosition(prediction.PreviousState, prediction.CurrentState, alpha, _navigation);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             // 关闭平滑进行对照时仍记录校正前后的同一时刻。
             _trace.RecordCorrection(Vector3.Distance(before, after));
@@ -99,11 +99,6 @@ namespace Moba.Client
             {
                 Correction.AddCorrection(before, after, prediction.CurrentState.CollisionRadius, _navigation);
             }
-        }
-
-        private Vector3 SamplePosition(in BattleHeroState from, in BattleHeroState to, float alpha)
-        {
-            return alpha >= 1 ? BattleHeroPose.ToWorld(to.Position) : BattleHeroPose.Sample(from, to, alpha, _navigation, out _).position;
         }
 
         /// <summary>每个渲染帧仅写入表现对象，插值结果不回写逻辑状态。</summary>
@@ -126,24 +121,21 @@ namespace Moba.Client
             if (sync.TryGetFrame(id, out var from))
             {
                 // 整数帧也按相邻位置判断是否在走。首份全量或播放耗尽时保持末端姿态。
-                var to = from;
-                float alpha = 0;
-                if (sync.TryGetFrame(id + 1, out var next))
-                {
-                    to = next;
-                    alpha = (float)timeline.RenderAlpha;
-                }
+                bool hasNext = sync.TryGetFrame(id + 1, out var next);
                 float maxTurnDegrees = Mathf.Max(0f, TurnSpeedDegreesPerSecond) * Time.unscaledDeltaTime;
                 for (int i = 0; i < from.Heroes.Length; i++)
                 {
                     bool local = prediction.IsActive && i == prediction.LocalSlot;
-                    var pose = local
-                        ? BattleHeroPose.Sample(prediction.PreviousState, prediction.CurrentState, localAlpha, _navigation, out bool moving)
-                        : BattleHeroPose.Sample(from.Heroes[i], to.Heroes[i], alpha, _navigation, out moving);
+                    var previous = local ? prediction.PreviousState : from.Heroes[i];
+                    var current = local ? prediction.CurrentState : hasNext ? next.Heroes[i] : previous;
+                    float alpha = local ? localAlpha : (float)timeline.RenderAlpha;
+                    var pose = BattleHeroPose.Sample(previous, current, alpha, _navigation, local);
                     if (local && Correction.Enabled)
                     {
                         pose.position = Correction.Apply(pose.position, prediction.CurrentState, _navigation);
                     }
+                    // 缓冲耗尽时尚不知道下一步有无位移，不能把重复采样当成主动停步。
+                    bool? moving = local || hasNext ? previous.Position != current.Position : null;
                     _scene.ApplyPose(i, pose, moving, maxTurnDegrees);
                 }
             }

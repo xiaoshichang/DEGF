@@ -188,7 +188,15 @@ namespace Moba.Client
             var scene = battle.Presentation.Scene;
             if (scene.CameraReady)
             {
-                _map.Refresh(CameraModule.Instance.OutputCamera, scene.LocalPosition);
+                var camera = CameraModule.Instance.OutputCamera;
+                _map.Refresh(camera, scene.LocalPosition);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                // 镜头已完成本帧 LateUpdate，记录与小地图视口相同的画面。
+                if (battle.MovementTrace.Recording)
+                {
+                    battle.MovementTrace.Capture(battle, scene, camera);
+                }
+#endif
             }
             int seconds = (int)(battle.FrameStateSync.LastAppliedServerFrameID / BattleInstance.FrameRate);
             if (_seconds != seconds)

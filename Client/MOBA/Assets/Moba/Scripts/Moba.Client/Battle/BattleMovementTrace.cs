@@ -33,9 +33,12 @@ namespace Moba.Client
             internal uint Sent, Ack;
             internal int Underruns, Replay;
             internal bool Predicting, Smooth, Rebased;
-            internal float Correction;
+            internal float Correction, FrameMs;
             internal BattleHeroState Authority, Prediction;
-            internal Vector3 Display;
+            internal Vector2 Stick;
+            internal Vector3 Display, Forward, Camera, Focus;
+            internal float? LogicSpeed;
+            internal bool Sliding;
         }
 
         internal void BeginUpdate()
@@ -76,7 +79,7 @@ namespace Moba.Client
             return "Recording movement. Use battle.debug.trace off to export before leaving.";
         }
 
-        internal void Capture(ClientBattle battle, int slot, Vector3 display)
+        internal void Capture(ClientBattle battle, BattleSceneView scene, Camera camera)
         {
             var sync = battle.FrameStateSync;
             if (!sync.TryGetFrame(sync.LastAppliedServerFrameID, out var latest))
@@ -85,9 +88,12 @@ namespace Moba.Client
             }
             var timeline = battle.Timeline;
             var prediction = battle.Prediction;
-            _samples[_next] = new Sample
+            int slot = scene.LocalSlot;
+            ref var sample = ref _samples[_next];
+            sample = new Sample
             {
                 Time = Time.realtimeSinceStartupAsDouble - _startTime,
+                FrameMs = Time.unscaledDeltaTime * 1000,
                 Applied = latest.ServerFrameID,
                 Received = sync.LastReceivedServerFrameID,
                 Sent = battle.Input.LastSentCommandSeq,
@@ -110,10 +116,33 @@ namespace Moba.Client
                 Correction = _correction,
                 Authority = latest.Heroes[slot],
                 Prediction = prediction.CurrentState,
-                Display = display
+                Stick = battle.Input.StickDirection,
+                Display = scene.LocalPosition,
+                Forward = scene.LocalForward,
+                Camera = camera.transform.position,
+                Focus = scene.CameraFocus
             };
+            // 刚恢复到权威基准时，预测插值的两个端点相同，实际步长应从相邻权威帧读取。
+            if (prediction.IsActive && battle.CurrentFrameID > latest.ServerFrameID)
+            {
+                MeasureStep(ref sample, prediction.PreviousState, prediction.CurrentState);
+            }
+            else if (sync.TryGetFrame(latest.ServerFrameID - 1, out var previous))
+            {
+                MeasureStep(ref sample, previous.Heroes[slot], latest.Heroes[slot]);
+            }
             _next = (_next + 1) % Capacity;
             _count = Math.Min(_count + 1, Capacity);
+        }
+
+        // 用同一时间轴相邻两帧的实际位移，排除渲染插值和网络校正。横向偏差容许两个定点刻度的截断。
+        private static void MeasureStep(ref Sample sample, in BattleHeroState from, in BattleHeroState to)
+        {
+            var delta = BattleHeroPose.ToWorld(to.Position - from.Position);
+            sample.LogicSpeed = delta.magnitude * BattleInstance.FrameRate;
+            var facing = BattleHeroPose.ToWorld(to.Direction);
+            sample.Sliding = to.Movement.Mode == BattleMovementMode.Direction
+                && Mathf.Abs(delta.x * facing.z - delta.z * facing.x) > 2f / BattleNavigationMap.Precision;
         }
 
         internal string Export(Guid battleId)
@@ -129,10 +158,13 @@ namespace Moba.Client
                 {
                     writer.WriteLine("seconds,received,applied,sent,ack,predict,sim,extra,lead,render,available,ema,target,scale,underruns,waitSeconds,"
                         + "smooth,replayFrames,rebased,correctionM,authX,authZ,authPathID,authNext,authBlocked,authRemaining,"
-                        + "simX,simZ,simPathID,simNext,simBlocked,simRemaining,displayX,displayZ");
+                        + "simX,simZ,simPathID,simNext,simBlocked,simRemaining,displayX,displayZ,"
+                        + "frameMs,stickX,stickZ,logicDirX,logicDirZ,modelDirX,modelDirZ,logicMps,sliding,displayMps,"
+                        + "focusX,focusZ,cameraX,cameraY,cameraZ");
                     for (int i = 0; i < _count; ++i)
                     {
-                        ref readonly var s = ref _samples[(_next + Capacity - _count + i) % Capacity];
+                        int index = (_next + Capacity - _count + i) % Capacity;
+                        ref readonly var s = ref _samples[index];
                         writer.Write(FormattableString.Invariant($"{s.Time:F6},{s.Received},{s.Applied},{s.Sent},{s.Ack},"));
                         writer.Write(s.Predicting ? FormattableString.Invariant($"{s.Predict},{s.Sim},{s.Extra:F4},{s.Lead:F4},") : ",,,,");
                         writer.Write(FormattableString.Invariant($"{s.Render:F4},{s.Available:F4},{s.Smoothed:F4},{s.Target:F4},"));
@@ -147,7 +179,17 @@ namespace Moba.Client
                         {
                             writer.Write(",,,,,,");
                         }
-                        writer.WriteLine(FormattableString.Invariant($"{s.Display.x:F6},{s.Display.z:F6}"));
+                        writer.Write(FormattableString.Invariant($"{s.Display.x:F6},{s.Display.z:F6},{s.FrameMs:F3},{s.Stick.x:F5},{s.Stick.y:F5},"));
+                        var facing = BattleHeroPose.ToWorld(s.Predicting ? s.Prediction.Direction : s.Authority.Direction);
+                        writer.Write(FormattableString.Invariant($"{facing.x:F5},{facing.z:F5},{s.Forward.x:F5},{s.Forward.z:F5},"));
+                        writer.Write(s.LogicSpeed.HasValue ? FormattableString.Invariant($"{s.LogicSpeed:F4},{s.Sliding},") : ",,");
+                        ref readonly var prev = ref _samples[(index + Capacity - 1) % Capacity];
+                        if (i > 0 && s.Time > prev.Time)
+                        {
+                            double speed = Vector3.Distance(prev.Display, s.Display) / (s.Time - prev.Time);
+                            writer.Write(FormattableString.Invariant($"{speed:F4}"));
+                        }
+                        writer.WriteLine(FormattableString.Invariant($",{s.Focus.x:F5},{s.Focus.z:F5},{s.Camera.x:F5},{s.Camera.y:F5},{s.Camera.z:F5}"));
                     }
                 }
                 _samples = null;

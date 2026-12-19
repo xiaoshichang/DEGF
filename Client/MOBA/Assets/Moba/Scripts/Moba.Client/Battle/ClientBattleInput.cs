@@ -42,6 +42,7 @@ namespace Moba.Client
         public uint LastSentCommandSeq { get; private set; }
         /// <summary>触点只更新世界方向。预测和重放仅消费成功提交的量化指令。</summary>
         public Vector2 StickDirection { get; internal set; }
+        internal (float StartRadius, float ReleaseRadius, float TurnDegrees) StickThresholds { get; set; } = (14, 9, 1);
 
         // 失焦后可能不再收到下一次 Update，释放时立即同步零方向。
         internal void ReleaseStick()

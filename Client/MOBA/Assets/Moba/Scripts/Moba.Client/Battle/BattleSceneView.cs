@@ -17,6 +17,7 @@ namespace Moba.Client
     {
         // 单路沿世界 +X 从蓝方通向红方。双方共用左下到右上的视角。
         internal const float CameraYaw = 45f;
+        private const float ReturnDuration = 0.15f;
         private const int HalfWidth = 80;
         private const int HalfHeight = 18;
         private const string MapFolder = "Moba/Asb/Map/";
@@ -25,16 +26,19 @@ namespace Moba.Client
         private readonly List<AssetLoadHandle> _handles = new();
         private readonly List<RaycastResult> _hits = new();
         private PointerEventData _mouse;
-        private readonly (Transform Root, Animator Model)[] _views = new (Transform, Animator)[BattleSeat.Capacity];
+        private readonly (Transform Root, Animator Model, double RunUntil)[] _views = new (Transform, Animator, double)[BattleSeat.Capacity];
         private GameObject _root;
-        private ClientBattle _owner;
         private CameraRig _camera;
         private Transform _local;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-        private int _localSlot;
+        internal int LocalSlot { get; private set; }
+        internal Vector3 LocalForward => _local.forward;
+        internal Vector3 CameraFocus => _focus.position;
 #endif
         private Transform _focus;
         private bool _follow = true;
+        private Vector3 _returnFrom;
+        private double _returnEnd;
         private bool _dragging;
         private Vector3 _dragStart;
 
@@ -45,15 +49,21 @@ namespace Moba.Client
         internal void Observe(Vector3 point)
         {
             _follow = false;
+            _returnEnd = 0;
             _focus.position = new Vector3(Mathf.Clamp(point.x, -HalfWidth, HalfWidth), 0,
                 Mathf.Clamp(point.z, -HalfHeight, HalfHeight));
         }
 
-        internal void Follow()
+        internal void Follow(bool smooth = false)
         {
             _dragging = false;
             _follow = true;
-            _focus.position = _local.position;
+            _returnFrom = _focus.position;
+            _returnEnd = smooth ? Time.unscaledTimeAsDouble + ReturnDuration : 0;
+            if (!smooth)
+            {
+                _focus.position = _local.position;
+            }
         }
 
         internal static BattleNavigationMap LoadMap()
@@ -90,7 +100,6 @@ namespace Moba.Client
         /// <summary>英雄视图仅绑定逻辑根节点，模型动画不能覆盖逻辑姿态。</summary>
         internal void Init(ClientBattle owner, BattleEntityId localId)
         {
-            _owner = owner;
             _root = Object.Instantiate(Load<GameObject>(MapFolder + "Lane.prefab"));
             var blue = Load<Material>(MapFolder + "Dawn.mat");
             var red = Load<Material>(MapFolder + "Dusk.mat");
@@ -111,7 +120,7 @@ namespace Moba.Client
                 model.transform.localScale *= 1.12f;
                 var animator = model.GetComponent<Animator>();
                 animator.applyRootMotion = false;
-                _views[hero.Seat.SeatId - 1] = (root, animator);
+                _views[hero.Seat.SeatId - 1] = (root, animator, 0);
                 var pose = BattleHeroPose.ToPose(hero.Transform.Position, hero.Transform.Direction);
                 root.SetLocalPositionAndRotation(pose.position, pose.rotation);
                 Ring(root, hero.Seat.TeamId == 1 ? blue : red, .59f, .055f);
@@ -119,7 +128,7 @@ namespace Moba.Client
                 {
                     _local = root;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                    _localSlot = hero.Seat.SeatId - 1;
+                    LocalSlot = hero.Seat.SeatId - 1;
 #endif
                     Ring(root, gold, .73f, .08f);
                 }
@@ -161,18 +170,18 @@ namespace Moba.Client
         }
 
         /// <summary>从上次显示的朝向转向采样目标，每个渲染帧仅推进一次，预测重放不消耗转角。</summary>
-        internal void ApplyPose(int slot, Pose pose, bool moving, float maxTurnDegrees)
+        internal void ApplyPose(int slot, Pose pose, bool? moving, float maxTurnDegrees)
         {
-            var view = _views[slot];
+            ref var view = ref _views[slot];
             var rotation = Quaternion.RotateTowards(view.Root.localRotation, pose.rotation, maxTurnDegrees);
             view.Root.SetLocalPositionAndRotation(pose.position, rotation);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (slot == _localSlot && _owner.MovementTrace.Recording)
+            // 只在缺少远端样本时短暂延续跑步。已知的松手、顶墙和卡角立即切回待机。
+            double now = Time.unscaledTimeAsDouble;
+            if (moving.HasValue)
             {
-                _owner.MovementTrace.Capture(_owner, slot, pose.position);
+                view.RunUntil = moving.Value ? now + 1.0 / BattleInstance.FrameRate : 0;
             }
-#endif
-            view.Model.SetFloat(Speed, moving ? 1 : 0);
+            view.Model.SetFloat(Speed, now < view.RunUntil ? 1 : 0);
         }
 
         /// <summary>更新跟随镜头，保留中键拖动、滚轮缩放和空格回跟。</summary>
@@ -180,7 +189,11 @@ namespace Moba.Client
         {
             if (_follow)
             {
-                _focus.position = _local.position;
+                // 回跟目标每帧取校正后的本人位置，结束后直接跟随，不给正常走位叠加阻尼。
+                float remaining = (float)(_returnEnd - Time.unscaledTimeAsDouble);
+                _focus.position = remaining > 0
+                    ? Vector3.Lerp(_returnFrom, _local.position, Mathf.SmoothStep(0, 1, 1 - remaining / ReturnDuration))
+                    : _local.position;
             }
             var selected = EventSystem.current?.currentSelectedGameObject;
             if (!InputModule.Instance.CanReadInput || !CameraReady || TouchActive || Input.GetMouseButton(0) || Input.touchCount > 0
@@ -255,7 +268,6 @@ namespace Moba.Client
                 handle.Release();
             }
             _handles.Clear();
-            _owner = null;
         }
     }
 }

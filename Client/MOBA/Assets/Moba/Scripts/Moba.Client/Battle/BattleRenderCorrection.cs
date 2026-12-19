@@ -35,28 +35,26 @@ namespace Moba.Client
             }
             // 校正点和最终显示位置可能相隔几个正向步，先检查校正时刻的累计偏移。
             _smoother.AddOffset(delta);
-            var offset = _smoother.Offset;
-            if (delta.sqrMagnitude > MaxOffset * MaxOffset || offset.sqrMagnitude > MaxOffset * MaxOffset
-                || (offset.sqrMagnitude > 0 && !navigation.CanMove(ToGround(after), ToGround(after + offset), radius)))
+            if (delta.sqrMagnitude > MaxOffset * MaxOffset || _smoother.Offset.sqrMagnitude > MaxOffset * MaxOffset)
             {
                 Reset();
+                return;
             }
+            ConstrainOffset(after, radius, navigation);
         }
 
         internal Vector3 Apply(Vector3 position, in BattleHeroState hero, BattleNavigationSystem navigation)
         {
-            Vector3 offset = _smoother.Offset;
-            if (hero.Movement.IsBlocked || offset.sqrMagnitude > MaxOffset * MaxOffset)
+            if (hero.Movement.IsBlocked || _smoother.Offset.sqrMagnitude > MaxOffset * MaxOffset)
             {
                 Reset();
             }
-            else if (offset.sqrMagnitude > 0)
+            else if (_smoother.Offset.sqrMagnitude > 0)
             {
-                // 英雄可能已绕过墙角。每次显示都检查偏移线段和上一显示位置到候选点的线段。
-                Vector3 candidate = position + offset;
-                var end = ToGround(candidate);
-                if (navigation.CanMove(ToGround(position), end, hero.CollisionRadius)
-                    && (!_lastDisplayed.HasValue || navigation.CanMove(ToGround(_lastDisplayed.Value), end, hero.CollisionRadius)))
+                // 英雄可能已绕过墙角。裁剪后的候选点也不能从上一次显示位置切过障碍。
+                ConstrainOffset(position, hero.CollisionRadius, navigation);
+                Vector3 candidate = position + _smoother.Offset;
+                if (!_lastDisplayed.HasValue || navigation.CanMove(ToGround(_lastDisplayed.Value), ToGround(candidate), hero.CollisionRadius))
                 {
                     position = candidate;
                 }
@@ -67,6 +65,27 @@ namespace Moba.Client
             }
             _lastDisplayed = position;
             return position;
+        }
+
+        // 用和逻辑移动相同的墙面裁剪规则，只修改显示误差，保留沿墙方向的平滑速度。
+        private void ConstrainOffset(Vector3 origin, FixedPoint radius, BattleNavigationSystem navigation)
+        {
+            Vector3 offset = _smoother.Offset;
+            var start = ToGround(origin);
+            var end = ToGround(origin + offset);
+            var clipped = navigation.MoveAndSlide(start, end - start, radius);
+            if (clipped != end)
+            {
+                if (clipped.X != end.X)
+                {
+                    offset.x = clipped.X.ToFloat() - origin.x;
+                }
+                if (clipped.Y != end.Y)
+                {
+                    offset.z = clipped.Y.ToFloat() - origin.z;
+                }
+                _smoother.ClipOffset(offset);
+            }
         }
 
         private static FixedVector2 ToGround(Vector3 point) => new FixedVector2((FixedPoint)point.x, (FixedPoint)point.z);

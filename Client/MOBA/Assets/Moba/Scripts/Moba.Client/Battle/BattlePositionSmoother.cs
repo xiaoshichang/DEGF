@@ -26,6 +26,19 @@ namespace Moba.Client
             }
         }
 
+        internal void ClipOffset(Vector3 value)
+        {
+            if (value.x != Offset.x)
+            {
+                _velocity.x = 0;
+            }
+            if (value.z != Offset.z)
+            {
+                _velocity.z = 0;
+            }
+            SetOffset(value);
+        }
+
         private void SetOffset(Vector3 value)
         {
             if (value.sqrMagnitude <= Epsilon * Epsilon)

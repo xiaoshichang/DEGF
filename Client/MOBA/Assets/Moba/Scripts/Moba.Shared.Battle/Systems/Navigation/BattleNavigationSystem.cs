@@ -67,7 +67,7 @@ namespace Moba.Battle
         public bool CanMove(FixedVector2 start, FixedVector2 end, FixedPoint radius) => ClearLine(_grids[radius], start, end);
 
         /// <summary>先走到墙边，再将剩余位移投影到墙面。滑动遇到第二面墙时收住另一轴。</summary>
-        internal FixedVector2 MoveAndSlide(FixedVector2 start, FixedVector2 step, FixedPoint radius)
+        public FixedVector2 MoveAndSlide(FixedVector2 start, FixedVector2 step, FixedPoint radius)
         {
             var grid = _grids[radius];
             var end = start + step;

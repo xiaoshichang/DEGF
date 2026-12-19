@@ -120,7 +120,8 @@ namespace Assets.Scripts.DE.Client.Framework
             string password,
             Action<AuthState> onStateChanged = null,
             Action<AuthAccountInfo> onSucceeded = null,
-            Action<string> onFailed = null)
+            Action<string> onFailed = null,
+            string loginUrlOverride = null)
         {
             if (!_IsInitialized)
             {
@@ -161,7 +162,8 @@ namespace Assets.Scripts.DE.Client.Framework
             _PendingFailedCallback = onFailed;
             var requestId = Guid.NewGuid();
             _PendingRequestId = requestId;
-            if (!Uri.TryCreate(LoginUrl, UriKind.Absolute, out var loginUri)
+            if (!Uri.TryCreate(loginUrlOverride ?? LoginUrl, UriKind.Absolute, out var loginUri)
+                || loginUri.UserInfo.Length != 0 || loginUri.Port == 0
                 || (loginUri.Scheme != Uri.UriSchemeHttp && loginUri.Scheme != Uri.UriSchemeHttps))
             {
                 _FailAuth("Login failed because LoginUrl must be an absolute HTTP or HTTPS URL.");
@@ -189,7 +191,7 @@ namespace Assets.Scripts.DE.Client.Framework
             HttpRequest.PostAsync(
                 loginUri.AbsoluteUri,
                 requestBody,
-                response => _HandleAuthHttpResponse(requestId, loginUri, response),
+                response => _HandleAuthHttpResponse(requestId, loginUri, loginUrlOverride != null, response),
                 timeoutSeconds: LoginStageTimeoutSeconds);
         }
 
@@ -198,7 +200,7 @@ namespace Assets.Scripts.DE.Client.Framework
             return _IsInitialized && requestId != Guid.Empty && requestId == _PendingRequestId;
         }
 
-        private void _HandleAuthHttpResponse(Guid requestId, Uri loginUri, HttpResponse response)
+        private void _HandleAuthHttpResponse(Guid requestId, Uri loginUri, bool overrideLogin, HttpResponse response)
         {
             if (!_IsCurrentRequest(requestId) || _State != AuthState.HttpAuthenticating)
             {
@@ -263,6 +265,14 @@ namespace Assets.Scripts.DE.Client.Framework
                 return;
             }
 
+            // 联调时仅替换回环 Gate 的主机，保留服务端分配的端口和独立部署的 Gate 地址。
+            string gateHost = responseDto.clientHost;
+            if (overrideLogin && (string.Equals(gateHost, "localhost", StringComparison.OrdinalIgnoreCase)
+                || IPAddress.TryParse(gateHost, out var ip) && IPAddress.IsLoopback(ip)))
+            {
+                gateHost = loginUri.DnsSafeHost;
+            }
+
             _AdmissionToken = admissionToken;
             _CurrentAccountInfo = new AuthAccountInfo
             {
@@ -272,7 +282,7 @@ namespace Assets.Scripts.DE.Client.Framework
                 Conv = responseDto.conv,
                 AuthHost = loginUri.Host,
                 AuthPort = loginUri.Port,
-                ClientHost = responseDto.clientHost,
+                ClientHost = gateHost,
                 ClientPort = responseDto.clientPort,
             };
 

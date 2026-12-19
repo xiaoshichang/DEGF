@@ -1,0 +1,5 @@
+<linker>
+  <!-- ExcelReaderConfiguration 构造时先请求 1252，再应用 FallbackEncoding。Unity 通过反射查找以下类型。 -->
+  <assembly fullname="I18N" preserve="all" />
+  <assembly fullname="I18N.West" preserve="all" />
+</linker>

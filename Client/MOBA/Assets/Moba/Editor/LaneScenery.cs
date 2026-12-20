@@ -1,5 +1,6 @@
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
 namespace Moba.Editor
@@ -94,6 +95,16 @@ namespace Moba.Editor
                     default:
                         Rocks(p, b.size.x, b.size.z);
                         break;
+                }
+            }
+
+            // 这里只包含静态布景。实体在开局时单独创建，保留模型自身的投影设置。
+            foreach (var renderer in _root.GetComponentsInChildren<Renderer>(true))
+            {
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                if (PrefabUtility.IsPartOfPrefabInstance(renderer))
+                {
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
                 }
             }
         }

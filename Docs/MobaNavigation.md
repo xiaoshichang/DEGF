@@ -13,12 +13,16 @@
 
 | 盒子名称 | 用途 |
 | --- | --- |
-| `Lane`、`Base` | 标记主路和基地，可重叠。地面图案由 [Lane.shader](../Client/MOBA/Assets/Moba/Asb/Map/Lane.shader) 绘制，调整道路、河道或出生区布局时同步修改着色器和出生点 |
+| `Lane`、`Base` | 标记主路和基地，可重叠。调整道路、河道或出生区布局时同步更新 [Lane.png](../Client/MOBA/Assets/Moba/Asb/Map/Lane.png) 和对应的出生点 |
 | `Wall Rock` | 生成障碍岩石和少量灌木 |
 | `Wall Rim` | 封闭场地外围，生成岩石和林带 |
 | `Wall Beacon`、`Wall Fountain` | 标记灯塔和喷泉的占地区域 |
 
 [LaneScenery](../Client/MOBA/Assets/Moba/Editor/LaneScenery.cs) 在编辑期按固定种子布景，不消耗对局随机流。Unity 场景物件不参加局内碰撞或寻路。
+
+地面使用 [Riverstone.mat](../Client/MOBA/Assets/Moba/Asb/Map/Riverstone.mat) 和静态贴图。4096 × 1024 的贴图覆盖 X 为 ±100 米、Z 为 ±25 米的区域，外围使用 Clamp 延伸边缘颜色。Unity 内置 Plane 的 U、V 分别沿负 X、负 Z 增长，因此源图右侧对应蓝方基地。地图烘焙会复用该材质，不会重绘贴图。
+
+地图烘焙时关闭所有静态布景的投影。Windows 上只有战斗实体模型投射实时阴影，[地面着色器](../Client/MOBA/Assets/Moba/Asb/Map/Lane.shader) 将主光阴影叠加到贴图上。Android 关闭实时阴影，地面直接显示贴图，英雄脚下使用模拟阴影。
 
 ## 双端地图格式
 

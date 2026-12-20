@@ -26,16 +26,13 @@ namespace Moba.Editor
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (mat == null)
             {
-                mat = new Material(Shader.Find(name == "Riverstone" ? "Moba/Riverstone" : "Universal Render Pipeline/Lit"));
-                if (name != "Riverstone")
+                mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                mat.color = tint;
+                mat.SetFloat("_Smoothness", .16f);
+                if (glow)
                 {
-                    mat.color = tint;
-                    mat.SetFloat("_Smoothness", .16f);
-                    if (glow)
-                    {
-                        mat.EnableKeyword("_EMISSION");
-                        mat.SetColor("_EmissionColor", tint.linear * 1.8f);
-                    }
+                    mat.EnableKeyword("_EMISSION");
+                    mat.SetColor("_EmissionColor", tint.linear * 1.8f);
                 }
                 AssetDatabase.CreateAsset(mat, path);
             }
@@ -72,7 +69,8 @@ namespace Moba.Editor
 
         public void Build(BoxCollider[] boxes)
         {
-            Piece(PrimitiveType.Plane, Material("Riverstone", Color.white), Vector3.zero, Vector3.one * 20);
+            var ground = AssetDatabase.LoadAssetAtPath<Material>(LaneBaker.Folder + "Riverstone.mat");
+            Piece(PrimitiveType.Plane, ground, Vector3.zero, Vector3.one * 20);
             foreach (var box in boxes)
             {
                 if (!box.name.StartsWith("Wall "))

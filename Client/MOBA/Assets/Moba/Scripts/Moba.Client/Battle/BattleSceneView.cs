@@ -108,6 +108,9 @@ namespace Moba.Client
             var blue = Load<Material>(MapFolder + "Dawn.mat");
             var red = Load<Material>(MapFolder + "Dusk.mat");
             var gold = Load<Material>(MapFolder + "Brass.mat");
+            var shadow = Application.platform == RuntimePlatform.Android
+                ? Load<Material>(MapFolder + "HeroShadow.mat") : null;
+            var quad = shadow != null ? Resources.GetBuiltinResource<Mesh>("Quad.fbx") : null;
             var table = DataRuntime.GetTable<HeroDataTable>();
             var assets = new Dictionary<int, (GameObject Prefab, Sprite Icon)>();
             foreach (BattleHero hero in owner.Battle.GetSystem<BattleEntitySystem>().Entities)
@@ -128,6 +131,10 @@ namespace Moba.Client
                 _views[hero.Seat.SeatId - 1] = (root, animator, heroAssets.Icon, 0);
                 var pose = BattleHeroPose.ToPose(hero.Transform.Position, hero.Transform.Direction);
                 root.SetLocalPositionAndRotation(pose.position, pose.rotation);
+                if (shadow != null)
+                {
+                    AddShadow(root, quad, shadow);
+                }
                 Ring(root, hero.Seat.TeamId == 1 ? blue : red, .59f, .055f);
                 if (hero.Id == localId)
                 {
@@ -152,6 +159,20 @@ namespace Moba.Client
             _camera = CameraModule.Instance.CreateCamera("Battle", settings);
             _camera.SetTargets(_focus, _focus);
             CameraModule.Instance.ActivateCamera(_camera, BlendParam.Cut);
+        }
+
+        private static void AddShadow(Transform parent, Mesh quad, Material material)
+        {
+            // 贴近战场平面，位于阵营圈下方，跟随逻辑根节点而非模型动画。
+            var shadow = new GameObject("Hero Shadow");
+            shadow.transform.SetParent(parent, false);
+            shadow.transform.SetLocalPositionAndRotation(new Vector3(0, .015f, 0), Quaternion.Euler(90, 0, 0));
+            shadow.transform.localScale = new Vector3(1.12f, .98f, 1);
+            shadow.AddComponent<MeshFilter>().sharedMesh = quad;
+            var renderer = shadow.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
         }
 
         private static void Ring(Transform parent, Material material, float radius, float width)

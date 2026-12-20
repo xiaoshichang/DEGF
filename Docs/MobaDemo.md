@@ -18,6 +18,14 @@ Android Debug 包在登录页的 `Login server` 中预填场景地址。手机�
 手动覆盖登录地址时，若 Login 返回回环 Gate 地址，客户端使用本次登录主机和服务端分配的 KCP 端口。
 其他 Gate 地址仍按服务端返回值连接。默认本地集群需要手机能访问电脑的 TCP 14100 及 UDP 14000、14001。
 
+## Android 战斗画质
+
+MOBA 的 Android Debug 和 Release 默认使用 [Android 画质档](../Client/MOBA/ProjectSettings/QualitySettings.asset)。
+该档沿用 Medium 的模型和纹理设置，通过 [UniversalRP_Android](../Client/MOBA/Assets/Settings/UniversalRP_Android.asset) 关闭实时阴影、HDR 和附加光源，保留主方向光，渲染比例为 1.0。Windows 仍使用原有的 Ultra 画质档。
+
+Android 玩家和 AI 英雄共用 [HeroShadow 材质](../Client/MOBA/Assets/Moba/Asb/Map/HeroShadow.mat)。
+脚底的柔边椭圆随英雄根节点移动，位于阵营圈内。进行真机性能对比时，在相同镜头和阵容下查看 Profiler 的整帧耗时和 `MainLightShadow` 阶段。
+
 ## 编辑器手游操作
 
 [M5-01～09](MobaDevelopmentPlan.md#m5-手游化与流畅移动) 已接入横屏战斗界面、摇杆移动和镜头观察。在 Unity Game 视图选择 16:9 或更宽的横屏比例，登录和房间文本仍用键盘输入。

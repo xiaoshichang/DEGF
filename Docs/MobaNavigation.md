@@ -20,7 +20,7 @@
 
 [LaneScenery](../Client/MOBA/Assets/Moba/Editor/LaneScenery.cs) 在编辑期按固定种子布景，不消耗对局随机流。Unity 场景物件不参加局内碰撞或寻路。
 
-地面使用 [Riverstone.mat](../Client/MOBA/Assets/Moba/Asb/Map/Riverstone.mat) 和静态贴图。4096 × 1024 的贴图覆盖 X 为 ±100 米、Z 为 ±25 米的区域，外围使用 Clamp 延伸边缘颜色。Unity 内置 Plane 的 U、V 分别沿负 X、负 Z 增长，因此源图右侧对应蓝方基地。地图烘焙会复用该材质，不会重绘贴图。
+地面使用 [Riverstone.mat](../Client/MOBA/Assets/Moba/Asb/Map/Riverstone.mat) 和静态贴图。8192 × 2048 的贴图覆盖 X 为 ±100 米、Z 为 ±25 米的区域，外围使用 Clamp 延伸边缘颜色。中路石桥的铺装宽约 16 米，导航区域仍由场景中的地形盒定义。Unity 内置 Plane 的 U、V 分别沿负 X、负 Z 增长，因此源图右侧对应蓝方基地。地图烘焙会复用该材质，不会重绘贴图。
 
 地图烘焙时关闭所有静态布景的投影。Windows 上只有战斗实体模型投射实时阴影，[地面着色器](../Client/MOBA/Assets/Moba/Asb/Map/Lane.shader) 将主光阴影叠加到贴图上。Android 关闭实时阴影，地面直接显示贴图，英雄脚下使用模拟阴影。
 

@@ -29,7 +29,7 @@
 | `Clear()` | 所有旧帧号失效，下一次写入可以从新帧号开始。普通模式清除值和引用，复用模式保留对象和其中的内容 |
 
 例如第 100 帧首次收到全量，第 163 帧应用后历史刚好写满。应用第 164 帧后可查 101～164，查询 100 返回 `false`。
-两种写入方式不能混用。同步层用复用模式预分配 64 个 [BattleAuthoritativeFrame](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAuthoritativeFrame.cs) 和对应的英雄数组。
+两种写入方式不能混用。同步层用复用模式预分配 64 个 [BattleAuthoritativeFrame](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Logic/BattleAuthoritativeFrame.cs) 和对应的英雄数组。
 另有一份用于解码的暂存帧。第 164 帧复用第 100 帧的槽位，`Commit` 将校验通过的暂存帧与槽位里的旧帧交换，旧帧供下一次解码复用。
 
 ## 权威帧提交
@@ -43,7 +43,7 @@
    移动模式、量化方向和积分余数按值保存。同一路径的拐点只读共享，游标和进度按值保存。历史不持有实体、组件或原始快照数组。
 
 `OldestServerFrameID` 与 `LastAppliedServerFrameID` 标识可查区间。查询使用服务端帧号，客户端 `CurrentFrameID` 独立推进。
-`TryGetFrame` 返回 [AuthoritativeFrameInfo](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/AuthoritativeFrameInfo.cs) 只读视图，保留 `ServerFrameID`、`ServerTimeUs` 和 `LastProcessedCommandSeq`，并通过 `Heroes` 按席位访问状态。
+`TryGetFrame` 返回 [AuthoritativeFrameInfo](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Logic/AuthoritativeFrameInfo.cs) 只读视图，保留 `ServerFrameID`、`ServerTimeUs` 和 `LastProcessedCommandSeq`，并通过 `Heroes` 按席位访问状态。
 快照头的 `InputArrivalMargin` 只在确认推进时参与[链路统计](../MobaNetworkTiming.md#网络抖动统计与自适应缓冲大小调节)。余量和发送时基线均不写入权威历史，重放不更新统计。
 
 ```csharp

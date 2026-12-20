@@ -227,6 +227,6 @@
 
 ## 实现入口
 
-- [公共图表](../Client/Shared/DEFramework/Scripts/DE.Client.Foundation/UI/NetworkGraphPanel.cs) · [战斗面板采样](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleNetworkPanel.cs) · [网络时钟](../Client/Shared/DEFramework/Scripts/DE.Client.Foundation/Network/NetworkClock.cs) · [时间轴推进](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattleTimeline.cs)
-- [服务端输入到达余量](../Server/MOBA/Moba.Server/Battle/PlayerInputQueue.cs) · [客户端确认与采样](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattleNetworkStats.cs) · [分位数](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleSampleWindow.cs)
-- [缓冲大小调节](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleBufferSizeController.cs) · [表现调速](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleRenderTimeScaleController.cs) · [网络时间轴设计与调优](MobaNetworkTiming.md)
+- [公共图表](../Client/Shared/DEFramework/Scripts/DE.Client.Foundation/UI/NetworkGraphPanel.cs) · [战斗面板采样](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleNetworkPanel.cs) · [网络时钟](../Client/Shared/DEFramework/Scripts/DE.Client.Foundation/Network/NetworkClock.cs) · [时间轴推进](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/ClientBattleTimeline.cs)
+- [服务端输入到达余量](../Server/MOBA/Moba.Server/Battle/PlayerInputQueue.cs) · [客户端确认与采样](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/ClientBattleNetworkStats.cs) · [分位数](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/BattleSampleWindow.cs)
+- [缓冲大小调节](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/BattleBufferSizeController.cs) · [表现调速](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/BattleRenderTimeScaleController.cs) · [网络时间轴设计与调优](MobaNetworkTiming.md)

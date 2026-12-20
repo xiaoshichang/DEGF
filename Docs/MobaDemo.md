@@ -37,7 +37,7 @@ Android 玩家和 AI 英雄共用 [HeroShadow 材质](../Client/MOBA/Assets/Moba
 | 右上角 `MENU` → `Leave Room` | 结束当前对局并离房。右下角普攻和三个技能键仅占位 |
 
 [触点处理](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleGestures.cs)按落指区域分配手势，拖过其他区域不换手。方向写入 `CurrentBattle.Input.StickDirection`，由镜头前、右轴在地面的投影换算。起步、转向和停止才提交[移动指令](Protocol/MobaBattleInput.md#移动与停止)。小地图观察不改变移动方向。
-[战斗镜头](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleSceneView.cs)偏航 45°、俯角 55°。沿世界 X 轴的单路在画面中由左下通向右上，切换阵营不翻转。
+[战斗镜头](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleSceneView.cs)偏航 45°、俯角 55°。沿世界 X 轴的单路在画面中由左下通向右上，切换阵营不翻转。
 [战斗面板](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattlePanel.cs)按镜头最终位置投影每个英雄的头顶状态牌。本人名字为金色，其他英雄按阵营显示蓝色或红色。状态牌不拦截触摸。
 [小地图](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleMinimap.cs)按局从导航格绘制，按相同的偏航角旋转。双方英雄头像裁成圆形并保持正向，跟随场景中的显示位置，靠近时允许重叠。头像、镜头四角的地面投影和按住观察共用底图坐标。
 
@@ -61,7 +61,7 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 
 摇杆半径为 88，回中半径须大于零并小于起步半径。与上次接受的方向夹角不足阈值时只更新摇杆图形。慢转会累积角度，回中和松手始终立即提交零方向。用 `battle.debug.movement 14 9 0 1440` 可关闭角度过滤做对照。
 
-[开关指令](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleDebugCommands.cs)也接受 `1` / `0`。重复设置相同值不重置当前状态。只影响当前客户端的本局战斗，局外执行不会改变下局默认值。普通发行构建不包含这些调试命令和面板。
+[开关指令](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Diagnostics/BattleDebugCommands.cs)也接受 `1` / `0`。重复设置相同值不重置当前状态。只影响当前客户端的本局战斗，局外执行不会改变下局默认值。普通发行构建不包含这些调试命令和面板。
 
 [网络面板](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleNetworkPanel.cs)挂在 `DebugInfoLayer` 的第一个子节点位置，覆盖业务 UI，位于性能读数和 GM 控制台下方。面板使用独立透明度，不拦截鼠标。
 [BattlePanel](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattlePanel.cs) 按需创建网络面板，在执行 `battle.debug.net off` 或战斗面板隐藏时销毁它。
@@ -349,6 +349,15 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 ## 客户端逻辑帧与表现插值
 
+[Battle](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle) 根目录的 `ClientBattle.cs` 负责对局生命周期和每帧的调用顺序。其余脚本按职责分目录。
+
+| 目录 | 职责 |
+| --- | --- |
+| [Logic](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Logic) | 玩家绑定、输入、权威快照与历史、本人预测和重放 |
+| [Presentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation) | 场景与镜头、英雄姿态插值、显示位置校正和平滑 |
+| [Timing](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing) | 对局时间轴、网络采样、缓冲目标和播放速率 |
+| [Diagnostics](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Diagnostics) | 调试命令、移动轨迹和战斗流量统计 |
+
 收包后，`MobaGameInstance.Update()` 先调用基类更新局外系统，再驱动当前战斗。MOBA 不注册 `EntityUpdateSystem`。
 战斗更新异常会记录本地帧号并结束当前战斗。
 
@@ -356,12 +365,12 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 1. [ClientBattle](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattle.cs) 每轮联机更新先应用最多 64 份快照。每份成功的快照都将同步进度和英雄状态一起写入本局历史。空差异占一帧，无新快照时不重复采样。
 2. `ClientBattle.Timeline` 每个渲染帧更新一次。校时有效且已应用全量后计算本人预测目标。远端播放只读取已应用的连续历史，按[缓冲余量动态调速](MobaNetworkTiming.md#表现时间动态调整)。
-3. [ClientBattlePrediction](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattlePrediction.cs) 每轮最多从最新权威帧[恢复和重放](MobaNetworkTiming.md#本人校正与重放)一次，再按 30 Hz 向前推进最多 4 步。
+3. [ClientBattlePrediction](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Logic/ClientBattlePrediction.cs) 每轮最多从最新权威帧[恢复和重放](MobaNetworkTiming.md#本人校正与重放)一次，再按 30 Hz 向前推进最多 4 步。
    每步先按序执行到期输入，再运行共享模拟并保留相邻状态。重模拟最多 32 步，不占用正向预算。逻辑校正立即生效，表现层从重模拟前后相同的采样时刻计算偏差。
-4. [BattlePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattlePresentation.cs) 按相邻预测状态插值本人。代理通过 `TryGetFrame` 只读查询相邻权威帧，按 `RenderFrameID` 和 `RenderAlpha` [插值播放](MobaNetworkTiming.md#下行姿态缓冲与播放)。没有预测逻辑步也更新一次表现。
+4. [BattlePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePresentation.cs) 按相邻预测状态插值本人。代理通过 `TryGetFrame` 只读查询相邻权威帧，按 `RenderFrameID` 和 `RenderAlpha` [插值播放](MobaNetworkTiming.md#下行姿态缓冲与播放)。没有预测逻辑步也更新一次表现。
    本人插值位置叠加经过导航检查的显示偏移。旧偏移每轮只衰减一次，偏移不参与动画移动判定。
    本人和远端模型共用 `BattlePresentation.TurnSpeedDegreesPerSecond`，默认每秒 1440°。本人直接向当前预测朝向转动，远端向播放时刻的插值朝向转动。每个渲染帧只应用一次转速上限。逻辑转向和位移立即生效。
-5. [BattleSceneView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleSceneView.cs) 按席位更新英雄根节点、待机与跑步动画，随后直接跟随本人最终显示位置。只有小地图松手时平滑回跟，空格立即回跟。
+5. [BattleSceneView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleSceneView.cs) 按席位更新英雄根节点、待机与跑步动画，随后直接跟随本人最终显示位置。只有小地图松手时平滑回跟，空格立即回跟。
    每个渲染帧只采集一次操作，按[移动与停止](Protocol/MobaBattleInput.md#移动与停止)提交。结束时释放视图、镜头、地图与资源句柄。
 
 联机时 `CurrentFrameID`、`PendingFrames` 和 `InterpolationAlpha` 分别表示已模拟帧、待追帧数和本人预测插值进度。预测未运行时模拟帧号不推进。独立本地空局保留 `FixedTickClock`，通过 `Presentation.Bind(target, readPose)` 注册的对象按相邻本地步插值，释放前调用 `Unbind(target)`。

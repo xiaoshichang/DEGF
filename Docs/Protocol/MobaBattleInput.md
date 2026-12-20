@@ -52,7 +52,7 @@
 
 ## 客户端发送
 
-[ClientBattleInput](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattleInput.cs) 由 `ClientBattle.Input` 持有。
+[ClientBattleInput](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Logic/ClientBattleInput.cs) 由 `ClientBattle.Input` 持有。
 客户端要求本人已完整入房、当前对局仍然有效且 `Players.TryGetLocalEntityId` 成功。
 
 - 将摇杆世界单位方向的分量乘 127 并四舍五入。起步立即提交，持续转向每个逻辑步只取最新值，量化值相同不重复发送。回中、松手和取消时丢弃尚未发送的转向并立即提交 `MoveDirection(0, 0)`。

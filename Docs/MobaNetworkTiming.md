@@ -107,7 +107,7 @@ flowchart TD
 服务端从这里开始调度，客户端收到开局包时绑定本局起点和已有的 [NetworkClock](Foundation/NetworkTime.md)。网络传输和加载耗时不会改变起点。
 每份[快照的帧末时间](Protocol/MobaBattleFrameSnapshot.md#服务端帧末)必须与该起点及帧号一致。
 
-[ClientBattleTimeline](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattleTimeline.cs) 在每个渲染帧提交快照后、推进预测前更新一次。
+[ClientBattleTimeline](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/ClientBattleTimeline.cs) 在每个渲染帧提交快照后、推进预测前更新一次。
 设 `S` 为 `NetworkClock.EstimatedServerTime`，`F` 为最后成功应用的 `ServerFrameID`，尚未应用时取 0。时间和 RTT 均用微秒。
 
 ```text
@@ -141,15 +141,15 @@ flowchart TD
 M4-02 沿用[逐帧差异链](Protocol/MobaBattleFrameSnapshot.md#客户端接收与应用)。网络回调只入队。客户端在每轮更新开始时应用权威状态并确认输入，播放延迟不影响确认。
 
 **采集。** `ClientBattleFrameStateSync` 从快照和上一份权威状态重建十个席位的帧末状态，与权威进度一起提交。
-[FrameHistory<T>](Protocol/MobaBattleHistory.md#连续帧历史) 预分配 64 个 [BattleAuthoritativeFrame](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAuthoritativeFrame.cs) 并循环复用。
+[FrameHistory<T>](Protocol/MobaBattleHistory.md#连续帧历史) 预分配 64 个 [BattleAuthoritativeFrame](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Logic/BattleAuthoritativeFrame.cs) 并循环复用。
 同一轮应用第 101、102 帧时，两帧都可单独回查。空差异也写入一帧，无新快照时不写入。
 每个席位保存姿态、碰撞半径和完整移动状态。方向与路径模式在速度为正且没有移动限制时继续推进。顶墙时保留方向，动画根据实际位移判断。
 
-**播放。** [BattlePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattlePresentation.cs) 通过 `TryGetFrame` 读取权威帧的只读视图，仅在渲染时转换成 Unity 姿态。
+**播放。** [BattlePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePresentation.cs) 通过 `TryGetFrame` 读取权威帧的只读视图，仅在渲染时转换成 Unity 姿态。
 根据 `RenderFrameID` 和 `RenderAlpha` 选择端点，播放在 101.4 时取第 101、102 帧，插值系数为 0.4。
 所有代理使用相同的播放时刻。启用本人预测后，本人单独采样预测状态。插值结果只写入 Unity 视图，不影响逻辑位置、碰撞体和路径。
 
-| 场景 | [BattleHeroPose](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleHeroPose.cs) 的处理 |
+| 场景 | [BattleHeroPose](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleHeroPose.cs) 的处理 |
 | --- | --- |
 | 直线段 | 位置线性插值，本人使用最新预测朝向，代理按播放进度做球面插值。每个渲染帧再按 `TurnSpeedDegreesPerSecond` 限速转向一次 |
 | 经过拐点 | 同一路径按相邻帧的游标差取出经过的拐点。若换路起点与前帧位置相同，则从新路径首段开始取点，按折线累计路程分段插值 |
@@ -167,7 +167,7 @@ M4-03 的调速器跟踪 `TargetRenderBufferFrames`，初值为 1 帧。在最�
 
 #### 推进与采样
 
-[ClientBattleTimeline](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattleTimeline.cs) 每个渲染帧在本轮快照全部提交后执行一次。
+[ClientBattleTimeline](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/ClientBattleTimeline.cs) 每个渲染帧在本轮快照全部提交后执行一次。
 
 1. 用本地经过的秒数乘以 30 和当前倍率推进播放位置。以最新已应用帧为上限，实际剩余帧数记为 `RenderBufferedFrames`。
 2. 最新已应用帧号未变时只累计采样间隔，保持原倍率。一次提交多份快照时只取最终余量，空差异也会推进帧号。
@@ -178,7 +178,7 @@ M4-03 的调速器跟踪 `TargetRenderBufferFrames`，初值为 1 帧。在最�
 
 #### 调速算法
 
-[BattleRenderTimeScaleController](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleRenderTimeScaleController.cs) 维护滤波值和表现时间倍率。
+[BattleRenderTimeScaleController](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/BattleRenderTimeScaleController.cs) 维护滤波值和表现时间倍率。
 `ClientBattleTimeline.RenderTimeScale` 读取控制器的 `TimeScale`，只缩放表现时间轴的推进量，独立于 Unity 全局的 `Time.timeScale`。
 `Reset` 用实际余量建立基准并将倍率设为 1。`Sample` 仅接收余量、目标值和距上次采样的秒数。
 后续可直接替换该类内部的滤波或控制算法，采样时机、历史查询和播放边界仍由时间轴管理。
@@ -317,7 +317,7 @@ M4-04 已扩展[输入协议](Protocol/MobaBattleInput.md)。摇杆起步、回�
 **M4-06 正向预测。** 自 M4-07 起每局默认开启。开发时使用 `battle.debug.prediction on` 或 `battle.debug.prediction off`，下一轮更新生效。
 开关 `Enabled` 表示希望启用，`IsActive` 表示正在预测。校时有效、权威同步正常、已有完整权威帧且有本人绑定时才能接管。
 
-1. **提交与定位。** 每轮先应用快照、推进累计确认，再更新时间轴。首次接管时，[ClientBattlePrediction](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattlePrediction.cs) 将本人切为预测实体，
+1. **提交与定位。** 每轮先应用快照、推进累计确认，再更新时间轴。首次接管时，[ClientBattlePrediction](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Logic/ClientBattlePrediction.cs) 将本人切为预测实体，
    调用 `RestoreFrame` 从最新权威帧末恢复本人和帧号。初始插值两端相同。已有方向或路径直接续算，其他英雄维持代理模式。
 2. **推进。** 持续预测时先完成下文的[校正与重放](#本人校正与重放)，再从 `CurrentFrameID + 1` 逐帧追到 `PredictionFrameID`。固定 30 Hz，每轮正向最多 4 步。每步按序处理[到期输入](Protocol/MobaBattleInput.md#客户端发送)，再执行一次共享 `FixedTick`。
    按量化方向推进，停止清除方向和路径，没有新操作就保持当前状态。单步末尾采集状态。外部回调、发包及 Unity 表现都在单步之外。
@@ -375,7 +375,7 @@ M4-04 已扩展[输入协议](Protocol/MobaBattleInput.md)。摇杆起步、回�
 
 #### 平滑算法和直接对齐
 
-[BattlePositionSmoother](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattlePositionSmoother.cs) 封装偏移、修正速度和 `Vector3.SmoothDamp`。
+[BattlePositionSmoother](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePositionSmoother.cs) 封装偏移、修正速度和 `Vector3.SmoothDamp`。
 它把偏移推向零。连续修正保留已有速度，反向误差可以抵消。偏移足够小就将偏移和速度一起清零。
 更换算法时保留 `AddOffset`、`Advance`、`Offset` 和 `Reset` 的语义即可，无需改动重放、导航或显示流程。
 
@@ -386,7 +386,7 @@ M4-04 已扩展[输入协议](Protocol/MobaBattleInput.md)。摇杆起步、回�
 | `Epsilon` | 0.005 米 | 剩余偏移长度小于等于此值时清零 |
 | `MaxOffset` | 0.7 米 | 单次误差或累计偏移超过此值时直接对齐 |
 
-[BattleRenderCorrection](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleRenderCorrection.cs) 管理显示规则。加入偏差时和每次显示前，用英雄半径和 [MoveAndSlide](MobaNavigation.md#导航与移动) 裁剪受到墙面限制的偏移。被裁剪的轴清除平滑速度，另一轴继续收敛。
+[BattleRenderCorrection](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleRenderCorrection.cs) 管理显示规则。加入偏差时和每次显示前，用英雄半径和 [MoveAndSlide](MobaNavigation.md#导航与移动) 裁剪受到墙面限制的偏移。被裁剪的轴清除平滑速度，另一轴继续收敛。
 如果上一显示位置到候选点的连线仍然切过障碍，清除偏移并直接采用基础姿态。显示修正只影响本人模型与跟随镜头。
 
 以下情况也清除偏移、修正速度和旧显示位置。
@@ -403,9 +403,9 @@ M4-04 已扩展[输入协议](Protocol/MobaBattleInput.md)。摇杆起步、回�
 
 | 职责 | 入口 | 更换算法时的边界 |
 | --- | --- | --- |
-| 采样和观测 | [ClientBattleNetworkStats](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattleNetworkStats.cs) | 读取 `ClientBattle.NetworkStats`。每个方向独立使用[定长窗口](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleSampleWindow.cs)，覆盖最老样本，查询时才排序预分配的副本 |
-| 选择目标 | [BattleBufferSizeController](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleBufferSizeController.cs) | 输入为时间增量和统计，输出为上下行目标帧数。分位数选择、阈值和升降规则在这里替换 |
-| 时间轴推进 | [ClientBattleTimeline](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattleTimeline.cs) | 上行限制总提前量的变化速度，下行将目标交给原有的表现调速器。两者都不改已发出的指令、权威历史或固定步长 |
+| 采样和观测 | [ClientBattleNetworkStats](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/ClientBattleNetworkStats.cs) | 读取 `ClientBattle.NetworkStats`。每个方向独立使用[定长窗口](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/BattleSampleWindow.cs)，覆盖最老样本，查询时才排序预分配的副本 |
+| 选择目标 | [BattleBufferSizeController](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/BattleBufferSizeController.cs) | 输入为时间增量和统计，输出为上下行目标帧数。分位数选择、阈值和升降规则在这里替换 |
+| 时间轴推进 | [ClientBattleTimeline](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/ClientBattleTimeline.cs) | 上行限制总提前量的变化速度，下行将目标交给原有的表现调速器。两者都不改已发出的指令、权威历史或固定步长 |
 
 ### 上行采样
 

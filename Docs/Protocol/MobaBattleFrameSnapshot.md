@@ -1,7 +1,7 @@
 # MOBA 状态帧同步
 
 [ServerBattleFrameStateSync](../../Server/MOBA/Moba.Server/Battle/ServerBattleFrameStateSync.cs) 和
-[ClientBattleFrameStateSync](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Logic/ClientBattleFrameStateSync.cs)
+[ClientBattleFrameStateSync](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Sync/ClientBattleFrameStateSync.cs)
 分别由 `ServerBattle.FrameStateSync` 和 `ClientBattle.FrameStateSync` 持有。两端启动相同 `BattleId` 的战斗后，通过
 [Avatar RPC](RpcAndSystemCommand.md#moba-battle-messages) 单向下发状态。收到状态不会启动战斗。
 

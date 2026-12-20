@@ -353,9 +353,9 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 | 目录 | 职责 |
 | --- | --- |
-| [Logic](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Logic) | 玩家绑定、输入、权威快照与历史、本人预测和重放 |
+| [Logic](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Logic) | 玩家绑定、输入、本人预测和重放 |
 | [Presentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation) | 场景与镜头、英雄姿态插值、显示位置校正和平滑 |
-| [Timing](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing) | 对局时间轴、网络采样、缓冲目标和播放速率 |
+| [Sync](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Sync) | 权威快照同步与历史、对局时间轴、网络采样、缓冲目标和播放速率 |
 | [Diagnostics](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Diagnostics) | 调试命令、移动轨迹和战斗流量统计 |
 
 收包后，`MobaGameInstance.Update()` 先调用基类更新局外系统，再驱动当前战斗。MOBA 不注册 `EntityUpdateSystem`。

@@ -107,7 +107,7 @@ flowchart TD
 服务端从这里开始调度，客户端收到开局包时绑定本局起点和已有的 [NetworkClock](Foundation/NetworkTime.md)。网络传输和加载耗时不会改变起点。
 每份[快照的帧末时间](Protocol/MobaBattleFrameSnapshot.md#服务端帧末)必须与该起点及帧号一致。
 
-[ClientBattleTimeline](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/ClientBattleTimeline.cs) 在每个渲染帧提交快照后、推进预测前更新一次。
+[ClientBattleTimeline](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Sync/ClientBattleTimeline.cs) 在每个渲染帧提交快照后、推进预测前更新一次。
 设 `S` 为 `NetworkClock.EstimatedServerTime`，`F` 为最后成功应用的 `ServerFrameID`，尚未应用时取 0。时间和 RTT 均用微秒。
 
 ```text
@@ -141,7 +141,7 @@ flowchart TD
 M4-02 沿用[逐帧差异链](Protocol/MobaBattleFrameSnapshot.md#客户端接收与应用)。网络回调只入队。客户端在每轮更新开始时应用权威状态并确认输入，播放延迟不影响确认。
 
 **采集。** `ClientBattleFrameStateSync` 从快照和上一份权威状态重建十个席位的帧末状态，与权威进度一起提交。
-[FrameHistory<T>](Protocol/MobaBattleHistory.md#连续帧历史) 预分配 64 个 [BattleAuthoritativeFrame](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Logic/BattleAuthoritativeFrame.cs) 并循环复用。
+[FrameHistory<T>](Protocol/MobaBattleHistory.md#连续帧历史) 预分配 64 个 [BattleAuthoritativeFrame](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Sync/BattleAuthoritativeFrame.cs) 并循环复用。
 同一轮应用第 101、102 帧时，两帧都可单独回查。空差异也写入一帧，无新快照时不写入。
 每个席位保存姿态、碰撞半径和完整移动状态。方向与路径模式在速度为正且没有移动限制时继续推进。顶墙时保留方向，动画根据实际位移判断。
 
@@ -167,7 +167,7 @@ M4-03 的调速器跟踪 `TargetRenderBufferFrames`，初值为 1 帧。在最�
 
 #### 推进与采样
 
-[ClientBattleTimeline](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/ClientBattleTimeline.cs) 每个渲染帧在本轮快照全部提交后执行一次。
+[ClientBattleTimeline](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Sync/ClientBattleTimeline.cs) 每个渲染帧在本轮快照全部提交后执行一次。
 
 1. 用本地经过的秒数乘以 30 和当前倍率推进播放位置。以最新已应用帧为上限，实际剩余帧数记为 `RenderBufferedFrames`。
 2. 最新已应用帧号未变时只累计采样间隔，保持原倍率。一次提交多份快照时只取最终余量，空差异也会推进帧号。
@@ -178,7 +178,7 @@ M4-03 的调速器跟踪 `TargetRenderBufferFrames`，初值为 1 帧。在最�
 
 #### 调速算法
 
-[BattleRenderTimeScaleController](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/BattleRenderTimeScaleController.cs) 维护滤波值和表现时间倍率。
+[BattleRenderTimeScaleController](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Sync/BattleRenderTimeScaleController.cs) 维护滤波值和表现时间倍率。
 `ClientBattleTimeline.RenderTimeScale` 读取控制器的 `TimeScale`，只缩放表现时间轴的推进量，独立于 Unity 全局的 `Time.timeScale`。
 `Reset` 用实际余量建立基准并将倍率设为 1。`Sample` 仅接收余量、目标值和距上次采样的秒数。
 后续可直接替换该类内部的滤波或控制算法，采样时机、历史查询和播放边界仍由时间轴管理。
@@ -403,9 +403,9 @@ M4-04 已扩展[输入协议](Protocol/MobaBattleInput.md)。摇杆起步、回�
 
 | 职责 | 入口 | 更换算法时的边界 |
 | --- | --- | --- |
-| 采样和观测 | [ClientBattleNetworkStats](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/ClientBattleNetworkStats.cs) | 读取 `ClientBattle.NetworkStats`。每个方向独立使用[定长窗口](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/BattleSampleWindow.cs)，覆盖最老样本，查询时才排序预分配的副本 |
-| 选择目标 | [BattleBufferSizeController](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/BattleBufferSizeController.cs) | 输入为时间增量和统计，输出为上下行目标帧数。分位数选择、阈值和升降规则在这里替换 |
-| 时间轴推进 | [ClientBattleTimeline](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Timing/ClientBattleTimeline.cs) | 上行限制总提前量的变化速度，下行将目标交给原有的表现调速器。两者都不改已发出的指令、权威历史或固定步长 |
+| 采样和观测 | [ClientBattleNetworkStats](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Sync/ClientBattleNetworkStats.cs) | 读取 `ClientBattle.NetworkStats`。每个方向独立使用[定长窗口](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Sync/BattleSampleWindow.cs)，覆盖最老样本，查询时才排序预分配的副本 |
+| 选择目标 | [BattleBufferSizeController](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Sync/BattleBufferSizeController.cs) | 输入为时间增量和统计，输出为上下行目标帧数。分位数选择、阈值和升降规则在这里替换 |
+| 时间轴推进 | [ClientBattleTimeline](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Sync/ClientBattleTimeline.cs) | 上行限制总提前量的变化速度，下行将目标交给原有的表现调速器。两者都不改已发出的指令、权威历史或固定步长 |
 
 ### 上行采样
 

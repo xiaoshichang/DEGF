@@ -145,11 +145,11 @@ M4-02 沿用[逐帧差异链](Protocol/MobaBattleFrameSnapshot.md#客户端接�
 同一轮应用第 101、102 帧时，两帧都可单独回查。空差异也写入一帧，无新快照时不写入。
 每个席位保存姿态、碰撞半径和完整移动状态。方向与路径模式在速度为正且没有移动限制时继续推进。顶墙时保留方向，动画根据实际位移判断。
 
-**播放。** [BattlePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePresentation.cs) 通过 `TryGetFrame` 读取权威帧的只读视图，仅在渲染时转换成 Unity 姿态。
+**播放。** [ClientBattle](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattle.cs) 通过 `TryGetFrame` 读取权威帧，借助 [BattlePresentationFrame](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePresentationFrame.cs) 将只读样本交给[表现层](MobaPresentation.md)，仅在渲染时转换成 Unity 姿态。
 根据 `RenderFrameID` 和 `RenderAlpha` 选择端点，播放在 101.4 时取第 101、102 帧，插值系数为 0.4。
 所有代理使用相同的播放时刻。启用本人预测后，本人单独采样预测状态。插值结果只写入 Unity 视图，不影响逻辑位置、碰撞体和路径。
 
-| 场景 | [BattleHeroPose](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleHeroPose.cs) 的处理 |
+| 场景 | [BattleHeroPose](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroPose.cs) 的处理 |
 | --- | --- |
 | 直线段 | 位置线性插值，本人使用最新预测朝向，代理按播放进度做球面插值。每个渲染帧再按 `TurnSpeedDegreesPerSecond` 限速转向一次 |
 | 经过拐点 | 同一路径按相邻帧的游标差取出经过的拐点。若换路起点与前帧位置相同，则从新路径首段开始取点，按折线累计路程分段插值 |
@@ -366,7 +366,7 @@ M4-04 已扩展[输入协议](Protocol/MobaBattleInput.md)。摇杆起步、回�
 #### 如何计算偏移
 
 1. 每轮联机更新使用本地单调时钟的实际秒数推进一次已有偏移。即使没有逻辑步也会推进，补帧和重模拟不会加快衰减。
-2. `Reconcile` 在恢复前保留相邻两个预测状态。重模拟回到 P 后、继续正向推进前，`BattlePresentation.OnPredictionCorrected` 用同一时刻分别采样旧路径和新路径。
+2. `Reconcile` 在恢复前保留相邻两个预测状态。重模拟回到 P 后、继续正向推进前，`ClientBattle.OnPredictionCorrected` 通知 `BattleHeroPresentation` 用同一时刻分别采样旧路径和新路径。
 3. 本轮仍显示 P − 1 到 P 之间的姿态时，两次采样使用同一插值进度。若本轮还会越过 P，或 F 已等于 P，则直接比较 P 的帧末位置。目标回退时沿用已显示的进度。
 4. 将旧采样位置减去新采样位置，差值加到剩余偏移。两次采样都不带表现偏移，避免把旧偏移或正常移动重复算入。新加入的误差从下一轮开始衰减。
 
@@ -375,7 +375,7 @@ M4-04 已扩展[输入协议](Protocol/MobaBattleInput.md)。摇杆起步、回�
 
 #### 平滑算法和直接对齐
 
-[BattlePositionSmoother](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePositionSmoother.cs) 封装偏移、修正速度和 `Vector3.SmoothDamp`。
+[BattlePositionSmoother](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattlePositionSmoother.cs) 封装偏移、修正速度和 `Vector3.SmoothDamp`。
 它把偏移推向零。连续修正保留已有速度，反向误差可以抵消。偏移足够小就将偏移和速度一起清零。
 更换算法时保留 `AddOffset`、`Advance`、`Offset` 和 `Reset` 的语义即可，无需改动重放、导航或显示流程。
 
@@ -386,7 +386,7 @@ M4-04 已扩展[输入协议](Protocol/MobaBattleInput.md)。摇杆起步、回�
 | `Epsilon` | 0.005 米 | 剩余偏移长度小于等于此值时清零 |
 | `MaxOffset` | 0.7 米 | 单次误差或累计偏移超过此值时直接对齐 |
 
-[BattleRenderCorrection](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleRenderCorrection.cs) 管理显示规则。加入偏差时和每次显示前，用英雄半径和 [MoveAndSlide](MobaNavigation.md#导航与移动) 裁剪受到墙面限制的偏移。被裁剪的轴清除平滑速度，另一轴继续收敛。
+[BattleRenderCorrection](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleRenderCorrection.cs) 管理显示规则。加入偏差时和每次显示前，用英雄半径和 [MoveAndSlide](MobaNavigation.md#导航与移动) 裁剪受到墙面限制的偏移。被裁剪的轴清除平滑速度，另一轴继续收敛。
 如果上一显示位置到候选点的连线仍然切过障碍，清除偏移并直接采用基础姿态。显示修正只影响本人模型与跟随镜头。
 
 以下情况也清除偏移、修正速度和旧显示位置。

@@ -49,7 +49,7 @@ namespace Moba.Client
             {
                 return NoBattle;
             }
-            battle.Presentation.Correction.SetEnabled(enabled);
+            battle.Presentation.Heroes.SmoothingEnabled = enabled;
             return enabled ? "Position smoothing enabled." : "Position smoothing disabled.";
         }
 

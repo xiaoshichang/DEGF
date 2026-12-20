@@ -104,7 +104,7 @@ namespace Moba.Client
 
             string mode = sync.IsStopped ? "STOPPED" : !timed ? "SYNCING" : !hasFrame ? "WAITING" : "LIVE";
             string pred = !prediction.Enabled ? "OFF" : predicting ? "ON" : "WAIT";
-            string smooth = _battle.Presentation.Correction.Enabled ? "ON" : "OFF";
+            string smooth = _battle.Presentation.Heroes.SmoothingEnabled ? "ON" : "OFF";
             string sizing = timeline.AdaptiveBufferSizingEnabled ? "AUTO" : "FIXED";
             var sim = NetworkModule.Instance.SimulationStatus;
             _simulation.text = sim.Settings.Enabled

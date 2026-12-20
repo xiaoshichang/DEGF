@@ -1,0 +1,63 @@
+# MOBA 战斗表现层
+
+[客户端战斗流程](MobaDemo.md#客户端逻辑帧与表现插值) · [预测和远端播放](MobaNetworkTiming.md) · [基础战斗与对局闭环](MobaDevelopmentPlan.md#m6-基础战斗与对局闭环)
+
+## 职责与粒度
+
+**逻辑决定发生了什么，表现决定在当前播放时刻如何呈现。** 位置、碰撞、命中和存活等玩法状态归战斗逻辑。转向限速、校正偏移、动画过渡和镜头焦点只影响画面。逻辑 XY 对应 Unity XZ，禁止从模型位置、动画回调或特效结束时间推导玩法结果。
+
+一局一个 [ClientBattle](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattle.cs)，由它协调逻辑、同步和表现。[BattlePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePresentation.cs) 管理场景模块的生命周期和每帧调用顺序。模块按共同的输入、更新时机和资源生命周期划分。一个逻辑系统可以影响多种表现，一个视图也可以组合多个逻辑组件的数据。
+
+| 模块 | 数据来源与对应粒度 | 负责写入 |
+| --- | --- | --- |
+| [Scene](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Scene/BattleSceneView.cs) | 每局一个场景，加载地图预制体，持有本局资源句柄 | 地图根节点及其销毁 |
+| [Heroes](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroPresentation.cs) | 每局一份英雄列表，按席位读取开局名单和帧状态 | 视图映射、姿态采样、本人显示偏移 |
+| [BattleHeroView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroView.cs) | 每个英雄实例一个，接收最终姿态和移动状态 | 根节点、模型动画、阵营圈、本人圈和模拟阴影 |
+| [Camera](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattleCamera.cs) | 每局一个镜头，接收本人最终显示位置和本地观察操作 | 焦点、拖动、回跟与缩放 |
+| [BattlePoseBindings](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePoseBindings.cs) | 每个独立本地对象绑定一个姿态读取函数 | 对应的本地 Transform，和联机英雄分开更新 |
+| [战斗 UI](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattlePanel.cs) | 由 UI 系统管理面板，读取名单、图标、显示位置、镜头和对局读数 | 名牌、小地图、计时和本地控件 |
+
+**身份与资源分开管理。** 本局实体用 `BattleEntityId` 标识。当前英雄名单固定，已校验的 `SeatId - 1` 可直接索引英雄状态与视图。相同 `HeroId` 只共用预制体和图标，各自持有模型、动画和显示状态。阵营圈和阴影随模型生灭，无需各自注册更新。动态单位不能占用英雄席位。
+
+## 通信与时序
+
+```mermaid
+flowchart TD
+    Input[本地手势] -->|移动意图| ClientBattleInput --> Prediction[本人预测和共享模拟]
+    Prediction -->|预测状态和校正通知| ClientBattle
+    Sync[权威帧历史和时间轴] -->|相邻状态和播放进度| ClientBattle
+    ClientBattle -->|BattlePresentationFrame| BattlePresentation
+    BattlePresentation -->|本地插值进度| BattlePoseBindings
+    BattlePresentation -->|相邻状态和插值进度| Heroes[BattleHeroPresentation]
+    Heroes -->|姿态和移动状态| BattleHeroView
+    Heroes -->|本人最终显示位置| BattleCamera
+    Input -->|观察和回跟| BattleCamera
+    Heroes -->|显示位置和图标| HUD[名牌与小地图]
+    BattleCamera -->|镜头投影| HUD
+```
+
+1. **开局**　`ClientBattle` 读取导航数据并释放字节资源，完成共享模拟和玩家绑定。表现层接收英雄名单、主控 ID 和导航查询依赖。先建场景，再建英雄，最后让镜头对准本人。无主控的本地空局只建立本地绑定。
+2. **同步和校正**　每轮先应用快照、推进时间轴并采集输入，旧显示偏移衰减一次。预测接管、停止或重建基准时，`ClientBattle.OnPredictionReset` 清除旧偏移。可对齐的重放结束后，`OnPredictionCorrected` 在正向补帧前用相同插值进度比较新旧路径。校正只改变显示偏移，重放期间不写视图、不触发外部表现。
+3. **正向推进**　每个首次通知的逻辑步结束后采集本地绑定的相邻姿态。若回调已经结束对局，停止本轮更新。
+4. **显示**　每轮只调用一次 `Render`，即使没有推进逻辑步。[BattlePresentationFrame](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePresentationFrame.cs) 用 `readonly ref struct` 传递只读样本，权威帧切片仅供本次同步调用使用。本人预测激活时取相邻预测状态和本地进度，其余英雄按远端时间轴采样。缺少下一帧时保持端点，移动状态暂时未知。镜头读取校正后的本人位置，面板在 `LateUpdate` 用同一画面的镜头和位置投影名牌与小地图。
+5. **结束或加载中断**　先释放镜头，解除英雄与导航引用，再销毁场景根节点并归还句柄，清空本地绑定。外部拥有的绑定对象由调用方在释放前 `Unbind`。下局重新创建表现状态。
+
+跨模块优先使用有明确调用方的同步方法。逻辑和同步模块不访问 Unity 视图，表现模块不持有预测器、可写实体或历史窗口。导航只用于查询可行路径和裁剪显示偏移。[手势](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleGestures.cs) 将移动意图交给 `ClientBattleInput`，观察、回跟和缩放只交给镜头。UI 和诊断读取最终显示值，不另算插值或改写模型。
+
+## 后续战斗功能的接入规则
+
+以下按 M6 的玩法约定划分职责。当前只实现上表中的模块，事件协议和下列玩法尚未接入。
+
+新增需求先判断数据由谁维护、何时更新、何时销毁。随已有单位同步更新和释放的外观放在单位视图内。拥有独立生命周期或播放时机的对象交给单独模块，由 `BattlePresentation` 明确安排顺序。例如投射物可能在施法者死亡后继续飞行，应独立于施法者模型。批量单位由模块统一遍历，避免给每个对象挂独立的 `Update` 或每帧复制整份快照。
+
+| 玩法 | 表现粒度 | 通信与生命周期 |
+| --- | --- | --- |
+| 小兵、塔、水晶 | 按实体 ID 管理可见实例，按单位类型集中更新 | 根据可见状态创建、更新、回收。静态地图只保留地形和装饰，可摧毁建筑由单位视图管理 |
+| 普攻、技能、目标选择 | 每个单位维护当前动作，瞄准指示器只属于本机操作 | 施法阶段和起止帧驱动动画进度。松手提交输入，本机可预演起手，取消或拒绝时撤销预演 |
+| 投射物和命中 | 有独立轨迹的投射物按实例显示，命中特效、飘字和音效按事件播放 | 轨迹跟随帧状态，命中取权威事件。客户端碰撞或特效结束不能触发伤害 |
+| Buff、血条、死亡与复活 | 持续效果附着于单位，HUD 消费相同的可见状态 | 按状态恢复血量、层数、剩余时间和存活外观。死亡音效等瞬时反馈单独消费 |
+| 战争迷雾 | 共享一份服务端允许展示的单位集合 | 失去视野时同步移除模型、附着效果、名牌和小地图标记。重新可见按新状态建立，禁止从旧位置插值泄露路径 |
+
+**持续状态可重建，瞬时事件只消费一次。** 以后接入 `BattleEvent` 时，按播放时间跨过的帧区间顺序消费。一次跨多帧要覆盖中间事件，停留同一帧或预测重放不重复触发。事件需要本局内稳定的标识，例如权威帧号与帧内序号。全量重建时恢复持续状态并对齐消费进度，跳过已过期的瞬时反馈。
+
+例如本机预演普攻起手后，可按输入序号将确认与预演关联，避免确认时再次起手。伤害数字等待命中事件，血条取对应播放时刻的生命值。即使同一帧多次命中，也不能用血量差倒推出事件次数。

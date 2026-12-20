@@ -1,5 +1,7 @@
 using System;
 using System.Diagnostics;
+using System.IO;
+using Assets.Scripts.DE.Client.Asset;
 using Assets.Scripts.DE.Client.Network;
 using FixedTick;
 using Moba.Battle;
@@ -45,14 +47,15 @@ namespace Moba.Client
             BattleId = initData.BattleId;
             try
             {
-                Battle.Init(initData, BattleSceneView.LoadMap(), BattleEntitySimulationMode.Proxy);
+                Battle.Init(initData, LoadMap(), BattleEntitySimulationMode.Proxy);
                 FrameStateSync.Init();
                 Players.Init(localAvatarId, initData.Heroes);
                 if (initData.Heroes.Count != 0)
                 {
                     Timeline.Init(initData.BattleStartTimeUs, clock);
                 }
-                Presentation.Init(this);
+                Players.TryGetLocalEntityId(out var localId);
+                Presentation.Init(initData.Heroes, localId, Battle.GetSystem<BattleNavigationSystem>());
                 _onFixedTick = onFixedTick;
                 _lastTimestamp = Stopwatch.GetTimestamp();
             }
@@ -60,6 +63,25 @@ namespace Moba.Client
             {
                 UnInit();
                 throw;
+            }
+        }
+
+        private static BattleNavigationMap LoadMap()
+        {
+            var handle = AssetModule.Instance.LoadAssetAsync<UnityEngine.TextAsset>("Moba/Asb/Map/Lane.bytes");
+            try
+            {
+                var data = handle.WaitForCompletion<UnityEngine.TextAsset>();
+                if (data == null)
+                {
+                    throw new InvalidDataException($"Cannot load navigation map. {handle.Error}");
+                }
+                using var stream = new MemoryStream(data.bytes, false);
+                return BattleNavigationMap.Read(stream);
+            }
+            finally
+            {
+                handle.Release();
             }
         }
 
@@ -77,7 +99,7 @@ namespace Moba.Client
                 FrameStateSync.ApplyPending();
                 Timeline.Advance(deltaTime, FrameStateSync);
                 Input.UpdateMovement();
-                Presentation.Correction.Advance((float)deltaTime);
+                Presentation.Heroes.AdvanceCorrection((float)deltaTime);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 Traffic.Update();
                 MovementTrace.BeginUpdate();
@@ -98,8 +120,39 @@ namespace Moba.Client
             }
             if (Battle.IsInitialized)
             {
-                Presentation.Render(Timeline, FrameStateSync, Prediction, (float)InterpolationAlpha);
+                RenderPresentation();
             }
+        }
+
+        private void RenderPresentation()
+        {
+            ReadOnlySpan<BattleHeroState> from = default;
+            ReadOnlySpan<BattleHeroState> next = default;
+            ulong id = Timeline.RenderFrameID;
+            if (Timeline.IsInitialized && FrameStateSync.TryGetFrame(id, out var frame))
+            {
+                from = frame.Heroes;
+                if (FrameStateSync.TryGetFrame(id + 1, out var following))
+                {
+                    next = following.Heroes;
+                }
+            }
+            var sample = new BattlePresentationFrame(from, next, (float)Timeline.RenderAlpha,
+                Prediction.IsActive ? Prediction.LocalSlot : -1, Prediction.PreviousState, Prediction.CurrentState,
+                (float)InterpolationAlpha);
+            Presentation.Render(sample);
+        }
+
+        internal void OnPredictionReset() => Presentation.Heroes.ResetCorrection();
+
+        // 重放结束后立即比较同一时刻的两条路径，后续正向步会覆盖这对预测状态。
+        internal void OnPredictionCorrected(in BattleHeroState oldPrevious, in BattleHeroState oldCurrent, float alpha)
+        {
+            float distance = Presentation.Heroes.OnPredictionCorrected(oldPrevious, oldCurrent,
+                Prediction.PreviousState, Prediction.CurrentState, alpha);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            MovementTrace.RecordCorrection(distance);
+#endif
         }
 
         // 正向推进才通知外部。回调若结束当前对局，不再补帧或采样姿态。

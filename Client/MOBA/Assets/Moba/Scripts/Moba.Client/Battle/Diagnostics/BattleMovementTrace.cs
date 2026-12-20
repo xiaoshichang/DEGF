@@ -79,8 +79,9 @@ namespace Moba.Client
             return "Recording movement. Use battle.debug.trace off to export before leaving.";
         }
 
-        internal void Capture(ClientBattle battle, BattleSceneView scene, Camera camera)
+        internal void Capture(ClientBattle battle, Camera camera)
         {
+            var views = battle.Presentation.Heroes;
             var sync = battle.FrameStateSync;
             if (!sync.TryGetFrame(sync.LastAppliedServerFrameID, out var latest))
             {
@@ -88,7 +89,7 @@ namespace Moba.Client
             }
             var timeline = battle.Timeline;
             var prediction = battle.Prediction;
-            int slot = scene.LocalSlot;
+            int slot = views.LocalSlot;
             ref var sample = ref _samples[_next];
             sample = new Sample
             {
@@ -110,17 +111,17 @@ namespace Moba.Client
                 Scale = timeline.RenderTimeScale,
                 Underruns = battle.NetworkStats.RenderUnderrunCount,
                 Wait = battle.NetworkStats.RenderUnderrunSeconds,
-                Smooth = battle.Presentation.Correction.Enabled,
+                Smooth = views.SmoothingEnabled,
                 Replay = _replay,
                 Rebased = _rebased,
                 Correction = _correction,
                 Authority = latest.Heroes[slot],
                 Prediction = prediction.CurrentState,
                 Stick = battle.Input.StickDirection,
-                Display = scene.LocalPosition,
-                Forward = scene.LocalForward,
+                Display = views.LocalPosition,
+                Forward = views.LocalForward,
                 Camera = camera.transform.position,
-                Focus = scene.CameraFocus
+                Focus = battle.Presentation.Camera.CameraFocus
             };
             // 刚恢复到权威基准时，预测插值的两个端点相同，实际步长应从相邻权威帧读取。
             if (prediction.IsActive && battle.CurrentFrameID > latest.ServerFrameID)

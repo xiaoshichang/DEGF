@@ -163,7 +163,7 @@ namespace Moba.Client
         {
             bool open = !_leave.gameObject.activeSelf;
             _gestures.enabled = !open;
-            Game.CurrentBattle.Presentation.Scene.TouchActive = open;
+            Game.CurrentBattle.Presentation.Camera.TouchActive = open;
             _leave.gameObject.SetActive(open);
         }
 
@@ -173,8 +173,8 @@ namespace Moba.Client
             _performanceHome = _performance.anchoredPosition;
             var battle = Game.CurrentBattle;
             _sync = Game.GetGameSystem<NetworkTimeSync>();
-            var scene = battle.Presentation.Scene;
-            _map = new BattleMinimap(_mapRect, battle.Battle.GetSystem<BattleNavigationSystem>().Map, scene);
+            var views = battle.Presentation.Heroes;
+            _map = new BattleMinimap(_mapRect, battle.Battle.GetSystem<BattleNavigationSystem>().Map, views);
             _gestures.enabled = true;
             _gestures.Bind(battle, _mapRect, _map, _stick, _knob);
             var names = (string[])arg;
@@ -184,17 +184,17 @@ namespace Moba.Client
                 var plate = _billboards[slot];
                 var label = plate.GetComponentInChildren<TMP_Text>(true);
                 label.text = names[slot];
-                label.color = slot == scene.LocalSlot ? new Color32(255, 219, 152, 255) : TeamColor(heroes[slot].Seat);
+                label.color = slot == views.LocalSlot ? new Color32(255, 219, 152, 255) : TeamColor(heroes[slot].Seat);
                 float width = Mathf.Min(160, label.preferredWidth);
                 label.rectTransform.sizeDelta = new(width, 26);
                 plate.sizeDelta = new(width + 12, 26);
             }
-            _billboards[scene.LocalSlot].SetAsLastSibling();
-            var seat = heroes[scene.LocalSlot].Seat;
-            Find<Image>("Player/Icon").sprite = scene.HeroIcon(scene.LocalSlot);
+            _billboards[views.LocalSlot].SetAsLastSibling();
+            var seat = heroes[views.LocalSlot].Seat;
+            Find<Image>("Player/Icon").sprite = views.HeroIcon(views.LocalSlot);
             var playerName = Find<TMP_Text>("Player/Name");
             ConfigureName(playerName);
-            playerName.text = names[scene.LocalSlot];
+            playerName.text = names[views.LocalSlot];
             var team = Find<TMP_Text>("Player/Team");
             team.text = (seat.TeamId == 1 ? "Blue" : "Red") + "   /   Slot " + seat.SeatId;
             team.color = TeamColor(seat);
@@ -210,13 +210,13 @@ namespace Moba.Client
             label.overflowMode = TextOverflowModes.Ellipsis;
         }
 
-        private void RefreshBillboards(Camera camera, BattleSceneView scene)
+        private void RefreshBillboards(Camera camera, BattleHeroPresentation views)
         {
             var viewport = camera.pixelRect;
             for (int slot = 0; slot < _billboards.Length; ++slot)
             {
                 var plate = _billboards[slot];
-                var screen = camera.WorldToScreenPoint(scene.HeroPosition(slot) + Vector3.up * 2.6f);
+                var screen = camera.WorldToScreenPoint(views.HeroPosition(slot) + Vector3.up * 2.6f);
                 bool visible = screen.z > 0 && viewport.Contains(screen);
                 if (plate.gameObject.activeSelf != visible)
                 {
@@ -239,17 +239,17 @@ namespace Moba.Client
             {
                 return;
             }
-            var scene = battle.Presentation.Scene;
-            if (scene.CameraReady)
+            var views = battle.Presentation.Heroes;
+            if (battle.Presentation.Camera.CameraReady)
             {
                 var camera = CameraModule.Instance.OutputCamera;
-                RefreshBillboards(camera, scene);
-                _map.Refresh(camera, scene);
+                RefreshBillboards(camera, views);
+                _map.Refresh(camera, views);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 // 镜头已完成本帧 LateUpdate，记录与小地图视口相同的画面。
                 if (battle.MovementTrace.Recording)
                 {
-                    battle.MovementTrace.Capture(battle, scene, camera);
+                    battle.MovementTrace.Capture(battle, camera);
                 }
 #endif
             }

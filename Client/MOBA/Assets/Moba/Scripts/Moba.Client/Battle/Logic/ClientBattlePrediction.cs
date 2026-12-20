@@ -41,6 +41,7 @@ namespace Moba.Client
                 {
                     // 即使本轮没有新快照，也要让本人逻辑位置和碰撞体回到最近权威状态。
                     Stop();
+                    _owner.OnPredictionReset();
                     _owner.Battle.ApplyProxyState(latest.State);
                 }
                 return;
@@ -96,7 +97,7 @@ namespace Moba.Client
             _hero = (BattleHero)battle.GetSystem<BattleEntitySystem>().GetEntity(id);
             _commandHandler = battle.GetSystem<BattleMovementSystem>().ProcessCommand;
             _hero.SetPredicted(true);
-            _owner.Presentation.Correction.Reset();
+            _owner.OnPredictionReset();
             Restore(frame);
         }
 
@@ -123,7 +124,7 @@ namespace Moba.Client
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 _owner.MovementTrace.RecordRebase();
 #endif
-                _owner.Presentation.Correction.Reset();
+                _owner.OnPredictionReset();
                 InterpolationAlpha = 0;
                 return;
             }
@@ -139,13 +140,13 @@ namespace Moba.Client
 
             if (historyReset)
             {
-                _owner.Presentation.Correction.Reset();
+                _owner.OnPredictionReset();
                 return;
             }
 
             // 在正向推进之前比较。基准已到原预测帧时，重建后只有该帧末可以与旧结果对齐。
             float alpha = frame.ServerFrameID == previousFrameID ? 1f : (float)GetInterpolationAlpha();
-            _owner.Presentation.OnPredictionCorrected(oldPrevious, oldCurrent, this, alpha);
+            _owner.OnPredictionCorrected(oldPrevious, oldCurrent, alpha);
         }
 
         // 单步只执行输入、共享模拟和状态采集。发包、外部回调和渲染均留在单步之外。
@@ -159,7 +160,6 @@ namespace Moba.Client
 
         private void Stop()
         {
-            _owner.Presentation.Correction.Reset();
             _hero.SetPredicted(false);
             _hero = null;
             _commandHandler = null;

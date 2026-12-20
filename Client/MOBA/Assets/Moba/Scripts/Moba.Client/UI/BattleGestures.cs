@@ -15,7 +15,7 @@ namespace Moba.Client
         internal const float Radius = 88;
         private static readonly Vector2 Rest = new(186, 166);
         private ClientBattle _battle;
-        private BattleSceneView Scene => _battle.Presentation.Scene;
+        private BattleCamera ViewCamera => _battle.Presentation.Camera;
         private RectTransform _mapRect;
         private BattleMinimap _map;
         private RectTransform _stick;
@@ -64,7 +64,7 @@ namespace Moba.Client
 
         public void OnPointerDown(PointerEventData e)
         {
-            if (e.button != PointerEventData.InputButton.Left || !InputModule.Instance.CanReadInput || !Scene.CameraReady)
+            if (e.button != PointerEventData.InputButton.Left || !InputModule.Instance.CanReadInput || !ViewCamera.CameraReady)
             {
                 return;
             }
@@ -88,7 +88,7 @@ namespace Moba.Client
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, e.position, null, out _origin);
                 _stick.anchoredPosition = _origin - rectTransform.rect.min;
             }
-            Scene.TouchActive = true;
+            ViewCamera.TouchActive = true;
         }
 
         public void OnDrag(PointerEventData e)
@@ -131,7 +131,7 @@ namespace Moba.Client
             }
         }
 
-        private void ObserveMap(Vector2 screen) => Scene.Observe(_map.WorldPoint(screen));
+        private void ObserveMap(Vector2 screen) => ViewCamera.Observe(_map.WorldPoint(screen));
 
         public void OnPointerUp(PointerEventData e)
         {
@@ -147,13 +147,13 @@ namespace Moba.Client
             else if (_look == e.pointerId)
             {
                 _look = null;
-                Scene.Follow(smooth: true);
+                ViewCamera.Follow(smooth: true);
             }
             else
             {
                 return;
             }
-            Scene.TouchActive = _move.HasValue || _look.HasValue;
+            ViewCamera.TouchActive = _move.HasValue || _look.HasValue;
         }
 
         private void ReleaseMove()
@@ -161,7 +161,7 @@ namespace Moba.Client
             _move = null;
             _moveMouse = null;
             ResetStick();
-            Scene.TouchActive = _look.HasValue;
+            ViewCamera.TouchActive = _look.HasValue;
         }
 
         private void ResetStick()
@@ -210,14 +210,14 @@ namespace Moba.Client
         private void Cancel()
         {
             // 离房时对局可能先于面板清理，不能再访问已经销毁的镜头。
-            if (_battle?.Presentation.Scene != null)
+            if (_battle?.Presentation.Camera != null)
             {
                 ResetStick();
                 if (_look.HasValue)
                 {
-                    Scene.Follow();
+                    ViewCamera.Follow();
                 }
-                Scene.TouchActive = false;
+                ViewCamera.TouchActive = false;
             }
             _move = _look = null;
             _moveMouse = null;

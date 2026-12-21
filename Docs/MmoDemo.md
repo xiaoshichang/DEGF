@@ -12,6 +12,13 @@ MMO 保留 `Demo.*` 程序集名。客户端打开 [Runtime 场景](../Client/MM
 4. [LoadingInstance](../Client/MMO/Assets/Demo/Scripts/Demo.Client/GameplaySystems/Scene/Loading/LoadingInstance.cs) 按依赖组织切图。
    切图中断时，旧回调失效，资源仍由所属组件释放。详细规则见[实体与空间切换](Client/ClientEntities.md)。
 
+## 画质和目标帧率
+
+仅在登录页可调整。点击 `Quality` 按钮循环切换 Low、Medium、High、Ultra，点击帧率按钮循环切换目标帧率。点击 `Recommended` 同时恢复两项推荐值。每次点击立即生效并保存在本机。
+
+[DemoBootstrap](../Client/MMO/Assets/Demo/Scripts/Demo.Client/Application/DemoBootstrap.cs) 向[公共画质模块](../Client/README.md#应用画质) 注册推荐策略。
+Android 提供 30、60 FPS，Windows 提供 30、60、120 FPS 和 VSync。各档位使用 MMO 工程内的 [Unity Quality](../Client/MMO/ProjectSettings/QualitySettings.asset) 和 [URP 资源](../Client/MMO/Assets/Settings)。
+
 ## MMO 实体扩展
 
 `ServerMMOAvatar` 和 `ServerMMOSpace` 分别继承 `ServerAvatarWithMovement` 和 `ServerSpaceWithMovement`。

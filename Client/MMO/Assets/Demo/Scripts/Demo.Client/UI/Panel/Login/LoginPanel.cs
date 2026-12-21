@@ -1,6 +1,7 @@
 using Assets.Scripts.DE.Client.Core;
 using Assets.Scripts.DE.Client.Framework;
 using Assets.Scripts.DE.Client.UI;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -22,6 +23,7 @@ namespace Assets.Scripts.Demo.Client.UI
                 return;
             }
 
+            _CreateGraphicsControls();
             _LoginButton.onClick.AddListener(_OnLoginButtonClicked);
             var statusNode = new GameObject("LoginStatus", typeof(RectTransform), typeof(TextMeshProUGUI));
             statusNode.transform.SetParent(transform, false);
@@ -33,6 +35,55 @@ namespace Assets.Scripts.Demo.Client.UI
             statusRect.anchorMin = new Vector2(0.1f, 0.02f);
             statusRect.anchorMax = new Vector2(0.9f, 0.16f);
             statusRect.offsetMin = statusRect.offsetMax = Vector2.zero;
+        }
+
+        private void _CreateGraphicsControls()
+        {
+            var quality = QualityModule.Instance;
+            var rates = quality.FrameRates.ToList();
+
+            Button CreateButton(string name, float x, float width)
+            {
+                var button = Instantiate(_LoginButton, transform);
+                button.name = name;
+                var rect = (RectTransform)button.transform;
+                rect.anchoredPosition = new Vector2(x, -380);
+                rect.sizeDelta = new Vector2(width, 56);
+                return button;
+            }
+
+            var level = CreateButton("Quality", 156, 240);
+            var fps = CreateButton("FrameRate", 398, 212);
+            var reset = CreateButton("Recommended", 616, 192);
+            reset.GetComponentInChildren<TMP_Text>().text = "Recommended";
+
+            void Refresh()
+            {
+                var current = quality.Current;
+                level.GetComponentInChildren<TMP_Text>().text = $"Quality: {current.Level}";
+                fps.GetComponentInChildren<TMP_Text>().text = current.Fps == 0 ? "VSync" : $"{current.Fps} FPS";
+            }
+
+            level.onClick.AddListener(() =>
+            {
+                var current = quality.Current;
+                var next = current.Level == GraphicsLevel.Ultra ? GraphicsLevel.Low : current.Level + 1;
+                quality.Apply(next, current.Fps);
+                Refresh();
+            });
+            fps.onClick.AddListener(() =>
+            {
+                var current = quality.Current;
+                int next = (rates.IndexOf(current.Fps) + 1) % rates.Count;
+                quality.Apply(current.Level, rates[next]);
+                Refresh();
+            });
+            reset.onClick.AddListener(() =>
+            {
+                quality.Reset();
+                Refresh();
+            });
+            Refresh();
         }
 
         protected override void OnShow(object arg)

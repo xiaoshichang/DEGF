@@ -13,6 +13,13 @@ namespace Demo.Client.Application
             ApplicationRoot.RegisterGameplay(
                 typeof(DemoGameInstance).Assembly,
                 () => new DemoGameInstance());
+            QualityModule.RegisterRecommendation(device => device.Tier switch
+            {
+                DeviceTier.Low => (GraphicsLevel.Low, device.IsAndroid ? 30 : 60),
+                DeviceTier.Medium => (GraphicsLevel.Medium, device.IsAndroid ? 30 : 60),
+                DeviceTier.High => (GraphicsLevel.High, 60),
+                _ => device.IsAndroid ? (GraphicsLevel.High, 60) : (GraphicsLevel.Ultra, 120)
+            });
         }
     }
 }

@@ -115,7 +115,9 @@ Demo 通过 `ApplicationRoot.RegisterGameplay` 注册业务程序集和 `GameIns
 
 ### 应用画质
 
-需要设备分级的工程在 Bootstrap 调用 `QualityModule.RegisterRecommendation`，传入从设备信息到推荐画质和帧率的函数。应用加载业务资源前为已注册的工程创建 [QualityModule](Shared/DEFramework/Scripts/DE.Client.Foundation/Framework/Quality/QualityModule.cs)。MOBA 已接入，MMO 继续使用工程默认配置。
+需要设备分级的工程在 Bootstrap 调用 `QualityModule.RegisterRecommendation`，传入从设备信息到推荐画质和帧率的函数。应用加载业务资源前为已注册的工程创建 [QualityModule](Shared/DEFramework/Scripts/DE.Client.Foundation/Framework/Quality/QualityModule.cs)。
+
+[MMO](../Docs/MmoDemo.md#画质和目标帧率) 和 [MOBA](../Docs/MobaDemo.md#画质和目标帧率) 各自维护登录页的画质控件。两者都只能在登录页调整画质和目标帧率。
 
 启动时在日志中搜索 `QualityModule` 可查看设备信息、分级依据、Unity 画质和 URP 参数。`Startup source` 为 `Recommended` 时使用本次推荐组合，为 `PlayerPrefs` 时沿用本地保存的组合，为 `ProjectDefault` 时使用工程默认配置。帧率参数是目标值，实际帧率需在运行中测量。
 

@@ -109,6 +109,21 @@ ApplicationRoot 及应用 Module 保留在 `Framework` 或其原有模块目录�
 Demo 通过 `ApplicationRoot.RegisterGameplay` 注册业务程序集和 `GameInstance` 工厂，Foundation 不引用 Demo 类型。
 新增游戏类型相关的通用功能放入 Features，具体游戏业务放入对应游戏的程序集。
 
+### 应用画质
+
+需要设备分级的工程在 Bootstrap 调用 `QualityModule.RegisterRecommendation`，传入从设备信息到推荐画质和帧率的函数。应用加载业务资源前为已注册的工程创建 [QualityModule](Shared/DEFramework/Scripts/DE.Client.Foundation/Framework/Quality/QualityModule.cs)。MOBA 已接入，MMO 继续使用工程默认配置。
+
+启动时在日志中搜索 `QualityModule` 可查看设备信息、分级依据、Unity 画质和 URP 参数。`Startup source` 为 `Recommended` 时使用本次推荐组合，为 `PlayerPrefs` 时沿用本地保存的组合，为 `ProjectDefault` 时使用工程默认配置。帧率参数是目标值，实际帧率需在运行中测量。
+
+| 控制方 | 职责 |
+| --- | --- |
+| 公共框架 | [采集硬件并估算设备等级](Shared/DEFramework/Scripts/DE.Client.Foundation/Framework/Quality/DeviceInfo.cs)，按平台和档位名称选择 Unity Quality，设置限帧或垂直同步，按应用和平台保存选择，配置改变时触发 `Changed` |
+| 各 Demo | 定义推荐组合，维护各档位的 Unity Quality 和 URP 资源，提供设置界面和业务表现。例如 [MOBA](../Docs/MobaDemo.md#画质和目标帧率) 的模拟阴影由英雄视图创建 |
+
+首次启动保存推荐值，后续启动优先使用本地选择。重设时取当前版本的推荐值。画质和帧率分别选择，不随账号和对局变化。每个平台的档位名由 `Android` 或 `Windows` 加 `Low`、`Medium`、`High` 或 `Ultra` 组成。
+
+Windows 编辑器的 Play 模式使用本机设备信息、Windows 画质预设和桌面帧率选项。Android 客户端在手机启动时按真机硬件分级，并单独保存画质和帧率选择。
+
 在 Unity 中刷新资源并重新生成 IDE 项目文件后，可分别构建 `MMO/MMO.sln` 和 `MOBA/MOBA.sln`。
 启动注册的回归验证位于 Unity Test Runner 的 EditMode 测试 `Demo.Client.Tests.GameplayRegistrationTests`。
 

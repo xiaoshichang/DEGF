@@ -288,6 +288,7 @@ namespace Assets.Scripts.DE.Client.Framework
         private void _InitModules()
         {
             _InitDataRuntime();
+            QualityModule.Instance = QualityModule.Create();
             _InitAssetModule();
             _InitUIModule();
             _InitInputModule();
@@ -363,6 +364,7 @@ namespace Assets.Scripts.DE.Client.Framework
                 _UninitInputModule();
                 _UninitUIModule();
                 _UninitAssetModule();
+                QualityModule.Instance = null;
                 _UninitDataRuntime();
                 _UninitLogger();
             }

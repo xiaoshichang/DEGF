@@ -142,6 +142,8 @@ LoginUrl 可配置，客户端不再枚举 Gate 或访问 Gate 的 HTTP 鉴权�
 
 ## Loading 与玩家输入
 
+新增页面、弹窗或 HUD 前，请先看[客户端输入系统与 UI 开发规范](../Docs/Client/ClientInput.md)，了解输入优先级、动作绑定和持续操作的清理方式。
+
 `UIModule.Loading.cs` 管理 Loading 实例。`LoadingLayer` 的排序为 350，位于 NotificationLayer（300）上方、ScreenTransferLayer（400）下方；
 转场遮罩可以覆盖 Loading。每次打开的视图直接挂在 LoadingLayer 下，不增加 LoadingRoot 或 InputBlocker，不参与 Panel 栈。
 

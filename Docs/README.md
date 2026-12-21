@@ -14,6 +14,7 @@
 | --- | --- |
 | Avatar | [跨 Game 迁移](Avatar/AvatarEntityImmigrationDesign.md) · [主动退出与会话边界](Avatar/ActiveLogoutDesign.md) |
 | Client | [启动与入场](Client/ClientStartup.md) · [实体与切图](Client/ClientEntities.md) · [MMO 碰撞层](Client/ClientLayers.md) |
+| Client | [客户端输入系统与 UI 开发规范](Client/ClientInput.md) |
 | Client | [网络链路统计与读图指南](Client/NetworkStatistics.md) |
 | Client | [KCP 弱网模拟与 GM 指令](Client/NetworkSimulation.md) |
 | Data | [配置表接入](Data/DataProjects.md) · [数据框架设计](Data/DataFrameworkDesign.md) |

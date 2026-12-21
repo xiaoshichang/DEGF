@@ -19,8 +19,9 @@ namespace Assets.Scripts.DE.Client.Framework
 
         public static InputModule Instance { get; internal set; }
         private bool HasInput => _uiModule != null && _hasFocus && _uiModule.CanPlayerInput;
-        /// <summary>无界面动作集接管时，默认玩法动作可读。</summary>
-        public bool CanReadInput => HasInput && _screens.Count == 0;
+        public bool IsEditingText => _uiModule.IsEditingText;
+        /// <summary>独占界面和文本编辑暂停玩法，普通 HUD 不接管输入。</summary>
+        public bool CanReadInput => HasInput && _screens.Count == 0 && !IsEditingText;
         /// <summary>当前应用允许输入，并且仍持有锁定光标的鼠标捕获。</summary>
         public bool IsMouseLookEnabled => CanReadInput && _mouseLookEnabled && Cursor.lockState == CursorLockMode.Locked;
 
@@ -41,15 +42,24 @@ namespace Assets.Scripts.DE.Client.Framework
         /// <summary>创建独立动作副本并登记到应用输入模块，调用方负责在玩法清理时 Dispose。</summary>
         /// <param name="template">业务持有的动作配置资源；创建副本不会修改模板。</param>
         /// <returns>初始未启用的动作副本，业务通过 SetEnabled 设置自己的许可。</returns>
-        public PlayerInputActions CreateActions(InputActionAsset template)
+        /// <param name="gameplayMap">由业务指定的玩法动作组。</param>
+        public PlayerInputActions CreateActions(InputActionAsset template, string gameplayMap = "Gameplay")
         {
             if (_uiModule == null)
             {
                 throw new InvalidOperationException("InputModule must initialize before creating actions.");
             }
-            var actions = new PlayerInputActions(template, this);
+            var actions = new PlayerInputActions(template, gameplayMap, this);
             _actions.Add(actions);
             return actions;
+        }
+
+        internal void ToggleGM(InputAction.CallbackContext context)
+        {
+            if (HasInput && (_uiModule.GMInput.IsActive || !IsEditingText))
+            {
+                _uiModule.ToggleGM();
+            }
         }
 
         internal void RemoveActions(PlayerInputActions actions) => _actions.Remove(actions);
@@ -57,12 +67,18 @@ namespace Assets.Scripts.DE.Client.Framework
         // 只有最上层界面接收操作。下层界面可在切换场景时提前销毁。
         internal void Push(UIActionSet screen)
         {
+            // 网络回调可能在 GM 打开期间切换业务面板，保持调试层的输入优先级。
+            if (_screens.Count > 0 && _screens[^1] == _uiModule.GMInput)
+            {
+                _screens.Insert(_screens.Count - 1, screen);
+                return;
+            }
             if (_screens.Count > 0)
             {
                 _screens[^1].SetActive(false);
-                _uiModule.ResetPointers();
             }
             _screens.Add(screen);
+            _uiModule.ResetPointers();
             _RefreshInputState();
         }
 

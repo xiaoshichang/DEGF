@@ -67,6 +67,7 @@ namespace Assets.Scripts.DE.Client.UI
             _UninitPlayerInput();
 
             _PerformanceDataPanelController = null;
+            GMInput = null;
             _GMPanelController = null;
             _ScreenTransferLayerController = null;
             _DebugInfoLayerNode = null;

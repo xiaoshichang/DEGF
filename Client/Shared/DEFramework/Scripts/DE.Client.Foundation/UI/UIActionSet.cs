@@ -13,6 +13,7 @@ namespace Assets.Scripts.DE.Client.UI
     public sealed class UIActionSet : MonoBehaviour
     {
         private readonly List<InputAction> _actions = new();
+        private readonly List<(InputAction Action, Action<InputAction.CallbackContext> Handler)> _bindings = new();
         private InputModule _input;
         private CanvasGroup _group;
         public bool IsActive { get; private set; }
@@ -21,6 +22,7 @@ namespace Assets.Scripts.DE.Client.UI
         private void Awake()
         {
             _group = GetComponent<CanvasGroup>();
+            _group.interactable = _group.blocksRaycasts = false;
             _input = InputModule.Instance;
         }
 
@@ -37,6 +39,25 @@ namespace Assets.Scripts.DE.Client.UI
             foreach (var action in _actions)
             {
                 action.Dispose();
+            }
+        }
+
+        /// <summary>只在当前界面有控制权时订阅快捷键。文本编辑由输入框处理。</summary>
+        public void Bind(InputAction action, Button button, UnityAction execute)
+        {
+            button.onClick.AddListener(execute);
+            void OnPerformed(InputAction.CallbackContext context)
+            {
+                if (!_input.IsEditingText && button.isActiveAndEnabled && button.IsInteractable())
+                {
+                    execute();
+                }
+            }
+            _bindings.Add((action, OnPerformed));
+            if (IsActive)
+            {
+                action.performed += OnPerformed;
+                action.Enable();
             }
         }
 
@@ -59,7 +80,7 @@ namespace Assets.Scripts.DE.Client.UI
             {
                 Bind(name, shortcut).performed += _ =>
                 {
-                    if (button.isActiveAndEnabled && button.IsInteractable())
+                    if (!_input.IsEditingText && button.isActiveAndEnabled && button.IsInteractable())
                     {
                         execute();
                     }
@@ -75,6 +96,19 @@ namespace Assets.Scripts.DE.Client.UI
             }
             IsActive = active;
             _group.interactable = _group.blocksRaycasts = active;
+            foreach (var (action, handler) in _bindings)
+            {
+                if (active)
+                {
+                    action.performed += handler;
+                    action.Enable();
+                }
+                else
+                {
+                    action.performed -= handler;
+                    action.Disable();
+                }
+            }
             foreach (var action in _actions)
             {
                 if (active)

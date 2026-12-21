@@ -1,6 +1,8 @@
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using TMPro;
 
 namespace Assets.Scripts.DE.Client.UI
 {
@@ -48,6 +50,17 @@ namespace Assets.Scripts.DE.Client.UI
                 _PlayerInputModule?.SuspendInput();
             }
             PlayerInputEnabledChanged?.Invoke(CanPlayerInput);
+        }
+
+        // 选中输入框并不一定在编辑，例如按 Esc 结束编辑后仍可能保持选中。
+        internal bool IsEditingText
+        {
+            get
+            {
+                var selected = EventSystem.current?.currentSelectedGameObject;
+                return selected != null && (selected.TryGetComponent<InputField>(out var field) && field.isFocused
+                    || selected.TryGetComponent<TMP_InputField>(out var tmp) && tmp.isFocused);
+            }
         }
 
         // 换层时清除旧指针和键盘焦点，沿用输入模块已有的回调延迟清理。

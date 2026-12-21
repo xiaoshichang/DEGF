@@ -9,6 +9,11 @@ namespace Assets.Scripts.DE.Client.Framework
     {
         private InputActionAsset _asset;
         private InputModule _module;
+        private readonly InputActionMap _gameplay;
+        private InputAction _toggleGM;
+
+        /// <summary>玩法被界面、失焦或业务暂停时，立即释放持续操作。</summary>
+        public event Action Cancelled;
         /// <summary>调用方设置的业务许可，与 InputModule 的应用许可共同决定动作是否可读。</summary>
         private bool _enabled;
 
@@ -17,8 +22,9 @@ namespace Assets.Scripts.DE.Client.Framework
 
         /// <summary>由应用输入系统创建动作副本；资源模板始终由调用方管理。</summary>
         /// <param name="template">用于复制的业务动作配置。</param>
+        /// <param name="gameplayMap">只由玩法许可控制的动作组名称。</param>
         /// <param name="module">登记并管理本动作副本的应用输入模块。</param>
-        internal PlayerInputActions(InputActionAsset template, InputModule module)
+        internal PlayerInputActions(InputActionAsset template, string gameplayMap, InputModule module)
         {
             if (template == null)
             {
@@ -27,6 +33,23 @@ namespace Assets.Scripts.DE.Client.Framework
             _module = module;
             _asset = UnityEngine.Object.Instantiate(template);
             _asset.Disable();
+            _gameplay = _asset.FindActionMap(gameplayMap);
+            if (_gameplay == null)
+            {
+                UnityEngine.Object.Destroy(_asset);
+                throw new ArgumentException($"Missing gameplay map: {gameplayMap}", nameof(gameplayMap));
+            }
+        }
+
+        /// <summary>界面借用会话的动作，资源由本实例统一释放。</summary>
+        public InputAction FindAction(string path) => _asset.FindAction(path, true);
+
+        /// <summary>调试开关独立于玩法和界面动作，由各项目指定绑定。</summary>
+        public void BindGM(string path)
+        {
+            _toggleGM = FindAction(path);
+            _toggleGM.performed += _module.ToggleGM;
+            _toggleGM.Enable();
         }
 
         /// <summary>读取二维动作值；禁用时统一返回零。</summary>
@@ -57,20 +80,25 @@ namespace Assets.Scripts.DE.Client.Framework
             }
             if (CanReadInput)
             {
-                _asset.Enable();
+                _gameplay.Enable();
             }
-            else
+            else if (_gameplay.enabled)
             {
-                _asset.Disable();
+                _gameplay.Disable();
+                Cancelled?.Invoke();
             }
         }
 
         /// <summary>先停止并销毁动作副本，再从应用输入系统注销；可重复清理。</summary>
         public void Dispose()
         {
-            _enabled = false;
             if (_asset != null)
             {
+                SetEnabled(false);
+                if (_toggleGM != null)
+                {
+                    _toggleGM.performed -= _module.ToggleGM;
+                }
                 _asset.Disable();
                 UnityEngine.Object.Destroy(_asset);
                 _asset = null;

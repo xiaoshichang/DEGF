@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Text;
 using Assets.Scripts.DE.Client.Core;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.Profiling;
 using UnityEngine.UI;
 
@@ -96,7 +95,6 @@ namespace Assets.Scripts.DE.Client.UI
                 _PanelNode.SetActive(false);
             }
 
-            _AppendLocalLog("[GM] Press ` to toggle GM panel.");
             Application.logMessageReceivedThreaded += _OnLogMessageReceived;
         }
 
@@ -123,19 +121,7 @@ namespace Assets.Scripts.DE.Client.UI
             }
 
             _CommandInputField.text = string.Empty;
-            _CommandInputField.ActivateInputField();
-            _CommandInputField.Select();
-        }
-
-        public void OnInputFieldEndEdit(string _)
-        {
-            var keyboard = Keyboard.current;
-            if (keyboard == null || !(keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame))
-            {
-                return;
-            }
-
-            SendCurrentCommand();
+            _FocusCommandInputNextFrame = true;
         }
 
         private void OnDestroy()
@@ -152,30 +138,12 @@ namespace Assets.Scripts.DE.Client.UI
                 _FocusCommandInputNextFrame = false;
                 _FocusCommandInput();
             }
-
-            if (Keyboard.current?.backquoteKey.wasPressedThisFrame != true)
-            {
-                return;
-            }
-
-            _TogglePanelVisibility();
         }
 
-        private void _TogglePanelVisibility()
+        internal void Toggle()
         {
-            if (_PanelNode == null)
-            {
-                return;
-            }
-
-            var shouldShow = !_PanelNode.activeSelf;
-            _PanelNode.SetActive(shouldShow);
-            if (!shouldShow || _CommandInputField == null)
-            {
-                return;
-            }
-
-            _FocusCommandInputNextFrame = true;
+            _PanelNode.SetActive(!_PanelNode.activeSelf);
+            _FocusCommandInputNextFrame = _PanelNode.activeSelf;
         }
 
         private void _OnLogMessageReceived(string condition, string stackTrace, LogType logType)
@@ -441,6 +409,9 @@ namespace Assets.Scripts.DE.Client.UI
         /// Controller responsible for displaying the GM panel and dispatching GM commands.
         /// </summary>
         private GMPanelController _GMPanelController;
+        internal UIActionSet GMInput { get; private set; }
+
+        internal void ToggleGM() => _GMPanelController.Toggle();
 
         /// <summary>
         /// Raised when a GM command is dispatched. The argument is the GM command text.
@@ -673,10 +644,12 @@ namespace Assets.Scripts.DE.Client.UI
             _GMPanelController.Bind(gmPanelNode, inputField, logContentRectTransform, scrollRect);
             _GMPanelController.GMCommandDispatched += _HandleGMCommandDispatched;
             _GMPanelController.Init();
+            // 调试层创建早于 InputModule。先隐藏面板，首次打开时才登记动作集。
+            GMInput = gmPanelNode.AddComponent<UIActionSet>();
 
             var sendButton = sendButtonNode.GetComponent<Button>();
             sendButton.onClick.AddListener(_GMPanelController.SendCurrentCommand);
-            inputField.onEndEdit.AddListener(_GMPanelController.OnInputFieldEndEdit);
+            inputField.onSubmit.AddListener(_ => _GMPanelController.SendCurrentCommand());
         }
 
         private void _HandleGMCommandDispatched(string gmCommand)

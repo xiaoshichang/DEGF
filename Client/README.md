@@ -186,7 +186,9 @@ MMO 和 MOBA 的 Runtime 场景只保留 EventSystem。UIModule 在初始化时�
 其他底层输入模块可订阅 PlayerInputEnabledChanged 清理持续输入状态。
 InputModule 由 ApplicationRoot 在 UIModule 之后初始化，封装 UI 输入许可、窗口焦点及鼠标捕获；Demo 不引用 UIModule 的读取许可。
 MMO 玩法动作通过 `InputSystem → InputModule / PlayerInputActions → Unity Input System` 查询。
-MOBA 战斗界面按指针 ID 区分摇杆和小地图，镜头与摇杆的鼠标采样使用 Input System 设备，并遵守 InputModule 的输入许可。
+界面用 [UIActionSet](Shared/DEFramework/Scripts/DE.Client.Foundation/UI/UIActionSet.cs) 声明自己的动作。按钮和快捷键可绑定同一操作，连续操作通过返回的 `InputAction` 读取。纯展示层无需创建动作集。
+动作集随界面显隐登记和移除。InputModule 只启用最上层动作集，下层动作和对应的 CanvasGroup 暂停接收输入。切换时清除旧指针和选中项，全局禁用及窗口失焦仍然优先。所有界面动作集退出后，默认玩法动作按原许可恢复。
+MOBA 战斗界面按指针 ID 区分摇杆和小地图，用 `Cancelled` 释放持续手势。后续界面只需绑定自己的操作，无需了解下层的输入状态。
 两个工程都使用 Input System 1.11.2，Active Input Handling 设为 Input System Package (New)。
 安装或修改 Active Input Handling 后需要重启 Unity 编辑器；刷新资源并重新生成 IDE 工程后再执行客户端编译。
 `DE.Client.Foundation/Framework/PlayerInput` 与 Camera 同级；InputModule 管理动作实例集合和应用级输入状态，PlayerInputActions 复制业务模板并消费应用输入许可。

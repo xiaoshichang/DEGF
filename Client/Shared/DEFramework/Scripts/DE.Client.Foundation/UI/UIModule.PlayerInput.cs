@@ -50,6 +50,9 @@ namespace Assets.Scripts.DE.Client.UI
             PlayerInputEnabledChanged?.Invoke(CanPlayerInput);
         }
 
+        // 换层时清除旧指针和键盘焦点，沿用输入模块已有的回调延迟清理。
+        internal void ResetPointers() => _PlayerInputModule.SuspendInput();
+
         private void _InitPlayerInput(EventSystem eventSystem)
         {
             _PlayerInputCanvasGroup = _RootNode.GetComponent<CanvasGroup>();

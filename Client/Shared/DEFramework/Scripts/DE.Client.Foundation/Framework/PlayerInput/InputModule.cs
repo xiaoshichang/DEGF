@@ -10,6 +10,7 @@ namespace Assets.Scripts.DE.Client.Framework
     public sealed class InputModule
     {
         private readonly List<PlayerInputActions> _actions = new List<PlayerInputActions>();
+        private readonly List<UIActionSet> _screens = new();
         private UIModule _uiModule;
         private bool _hasFocus;
         private bool _mouseLookEnabled;
@@ -17,8 +18,9 @@ namespace Assets.Scripts.DE.Client.Framework
         private bool _previousCursorVisible;
 
         public static InputModule Instance { get; internal set; }
-        /// <summary>应用输入许可：UI 未禁止输入且窗口拥有焦点，不包含具体玩法的登录或会话状态。</summary>
-        public bool CanReadInput => _uiModule != null && _hasFocus && _uiModule.CanPlayerInput;
+        private bool HasInput => _uiModule != null && _hasFocus && _uiModule.CanPlayerInput;
+        /// <summary>无界面动作集接管时，默认玩法动作可读。</summary>
+        public bool CanReadInput => HasInput && _screens.Count == 0;
         /// <summary>当前应用允许输入，并且仍持有锁定光标的鼠标捕获。</summary>
         public bool IsMouseLookEnabled => CanReadInput && _mouseLookEnabled && Cursor.lockState == CursorLockMode.Locked;
 
@@ -52,6 +54,33 @@ namespace Assets.Scripts.DE.Client.Framework
 
         internal void RemoveActions(PlayerInputActions actions) => _actions.Remove(actions);
 
+        // 只有最上层界面接收操作。下层界面可在切换场景时提前销毁。
+        internal void Push(UIActionSet screen)
+        {
+            if (_screens.Count > 0)
+            {
+                _screens[^1].SetActive(false);
+                _uiModule.ResetPointers();
+            }
+            _screens.Add(screen);
+            _RefreshInputState();
+        }
+
+        internal void Remove(UIActionSet screen)
+        {
+            int index = _screens.IndexOf(screen);
+            if (index < 0)
+            {
+                return;
+            }
+            _screens.RemoveAt(index);
+            if (index == _screens.Count)
+            {
+                _uiModule.ResetPointers();
+                _RefreshInputState();
+            }
+        }
+
         /// <summary>每帧先于玩法系统应用输入许可，窗口失焦或 UI 禁用时释放鼠标捕获。</summary>
         public void Update()
         {
@@ -68,6 +97,10 @@ namespace Assets.Scripts.DE.Client.Framework
 
         private void _RefreshInputState()
         {
+            if (_screens.Count > 0)
+            {
+                _screens[^1].SetActive(HasInput);
+            }
             if (!CanReadInput)
             {
                 SetMouseLookEnabled(false);
@@ -106,6 +139,11 @@ namespace Assets.Scripts.DE.Client.Framework
         public void UnInit()
         {
             SetMouseLookEnabled(false);
+            if (_screens.Count > 0)
+            {
+                _screens[^1].SetActive(false);
+                _screens.Clear();
+            }
             while (_actions.Count > 0)
             {
                 _actions[_actions.Count - 1].Dispose();

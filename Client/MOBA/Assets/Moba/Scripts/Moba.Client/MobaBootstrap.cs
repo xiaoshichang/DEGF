@@ -11,6 +11,7 @@ namespace Moba.Client
         private static void RegisterGameplay()
         {
             ApplicationRoot.RegisterGameplay(typeof(MobaGameInstance).Assembly, () => new MobaGameInstance());
+            QualityModule.RegisterRecommendation(MobaQuality.Recommend);
         }
     }
 }

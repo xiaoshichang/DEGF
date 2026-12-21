@@ -87,13 +87,21 @@ namespace Moba.Client
             Place(_layout.Find<RectTransform>("Player"), topLeft, new(369, -38));
             _performance = (RectTransform)UIModule.Instance.DebugInfoLayerNode.transform.Find("PerformanceDataPanel");
 
-            var info = Create(_layout.Body, "Match", topRight, new(-290, -53), new(222, 60));
+            var info = Create(_layout.Body, "Match", topRight, new(-224, -53), new(222, 60));
             Fill(info, navy);
             _clock = _layout.Label(info, "", 27, Color.white, -51);
             _latency = _layout.Label(info, "", 21, new Color32(126, 237, 198, 255), 54);
-            var menu = Create(_layout.Body, "Menu", topRight, new(-90, -53), new(144, 68));
-            GraphicsDialog.Bind(_layout, actions, menu, "MENU", AddSettingsActions);
+            var menu = Create(_layout.Body, "Menu", topRight, new(-61, -53), new(84, 68));
+            var background = Fill(menu, navy);
+            background.raycastTarget = true;
+            _layout.Label(menu, "MENU", 19, gold);
+            var toggle = menu.gameObject.AddComponent<Button>();
+            toggle.targetGraphic = background;
+            actions.Bind("Menu", toggle, ToggleMenu);
             _leave = _layout.Find<Button>("Leave");
+            Place((RectTransform)_leave.transform, topRight, new(-104, -133));
+            ((RectTransform)_leave.transform).sizeDelta = new(168, 68);
+            actions.Bind("LeaveRoom", _leave, () => Send(_layout.Status, "LeaveRoom", Game.CurrentSpaceEntity.Guid));
             _leave.gameObject.SetActive(false);
 
             _stick = Disc(_layout.Body, BattleControlGraphic.Kind.Stick, Vector2.zero, Vector2.zero, 218);
@@ -117,13 +125,11 @@ namespace Moba.Client
             return rect;
         }
 
-        private void AddSettingsActions(RectTransform card, UIActionSet actions)
+        private void ToggleMenu()
         {
-            var leave = Instantiate(_leave, card);
-            Place((RectTransform)leave.transform, Vector2.one, new(-121, -56));
-            ((RectTransform)leave.transform).sizeDelta = new(168, 62);
-            actions.Bind("LeaveRoom", leave, () => Send(_layout.Status, "LeaveRoom", Game.CurrentSpaceEntity.Guid));
-            leave.gameObject.SetActive(true);
+            bool open = !_leave.gameObject.activeSelf;
+            _gestures.enabled = !open;
+            _leave.gameObject.SetActive(open);
         }
 
         protected override void OnShow(object arg)
@@ -133,6 +139,7 @@ namespace Moba.Client
             _sync = Game.GetGameSystem<NetworkTimeSync>();
             var views = battle.Presentation.Heroes;
             _map = new BattleMinimap(_mapRect, battle.Battle.GetSystem<BattleNavigationSystem>().Map, views);
+            _gestures.enabled = true;
             _gestures.Bind(battle, _mapRect, _map, _stick, _knob);
             var names = (string[])arg;
             var heroes = battle.Battle.GetSystem<BattleInitDataSystem>().Heroes;
@@ -244,6 +251,7 @@ namespace Moba.Client
             SetNetworkPanel(false);
 #endif
             _gestures.Unbind();
+            _leave.gameObject.SetActive(false);
             _map?.Dispose();
             _map = null;
             _layout.Find<Image>("Player/Icon").sprite = null;

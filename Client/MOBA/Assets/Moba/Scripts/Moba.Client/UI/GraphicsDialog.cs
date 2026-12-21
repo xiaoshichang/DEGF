@@ -1,4 +1,3 @@
-using System;
 using Assets.Scripts.DE.Client.Framework;
 using Assets.Scripts.DE.Client.UI;
 using TMPro;
@@ -17,21 +16,13 @@ namespace Moba.Client
         private RectTransform _graphicsCard;
 
         private PanelLayout _layout;
-        private Action<RectTransform, UIActionSet> _addActions;
 
         internal static void Bind(PanelLayout layout, UIActionSet actions)
         {
             var button = Create(layout.Body, "Graphics", Vector2.right, new(-104, 38), new(168, 64));
-            Bind(layout, actions, button, "GRAPHICS", null);
-        }
-
-        internal static void Bind(PanelLayout layout, UIActionSet actions, RectTransform rect, string caption,
-            Action<RectTransform, UIActionSet> addActions)
-        {
             var dialog = layout.gameObject.AddComponent<GraphicsDialog>();
             dialog._layout = layout;
-            dialog._addActions = addActions;
-            actions.Bind("Graphics", dialog.ButtonLabel(rect, caption, Navy, Gold), dialog.OpenSettings, "<Keyboard>/f2");
+            actions.Bind("Graphics", dialog.ButtonLabel(button, "GRAPHICS", Navy, Gold), dialog.OpenSettings, "<Keyboard>/f2");
         }
 
         private Button ButtonLabel(RectTransform rect, string text, Color background, Color foreground)
@@ -91,7 +82,6 @@ namespace Moba.Client
             }
 
             Title("Graphics", 218, 36, Gold);
-            _addActions?.Invoke(_graphicsCard, actions);
             Title($"Recommended    {module.Recommended.Level}   /   {Fps(module.Recommended.Fps)}", 159, 22, Color.white);
             Title("QUALITY", 97, 19, Gold);
             Title("FRAME RATE", -51, 19, Gold);

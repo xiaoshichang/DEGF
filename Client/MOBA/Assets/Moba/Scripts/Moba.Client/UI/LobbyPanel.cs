@@ -25,7 +25,6 @@ namespace Moba.Client
         {
             _layout = PanelLayout.Attach(gameObject);
             var actions = gameObject.AddComponent<UIActionSet>();
-            GraphicsDialog.Bind(_layout, actions);
             _roomName = _layout.Find<TMP_InputField>("RoomName");
             BindRename(actions);
             actions.Bind("Logout", _layout.Find<Button>("Logout"), () => AuthModule.Instance.Logout());

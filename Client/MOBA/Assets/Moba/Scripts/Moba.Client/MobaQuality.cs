@@ -1,4 +1,5 @@
 using Assets.Scripts.DE.Client.Framework;
+using Assets.Scripts.DE.Client.UI;
 using UnityEngine.Scripting;
 
 namespace Moba.Client
@@ -29,24 +30,25 @@ namespace Moba.Client
         private static string Info() => QualityModule.Instance.GetInfo();
 
         [Preserve, GMCommand("Set Low, Medium, High or Ultra.", "quality.level")]
-        private static string Level(GraphicsLevel level)
-        {
-            var quality = QualityModule.Instance;
-            return quality.Apply(level, quality.Current.Fps) ? Info() : "Unsupported graphics level.";
-        }
+        private static string Level(GraphicsLevel level) => Apply(level, QualityModule.Instance.Current.Fps);
 
         [Preserve, GMCommand("Set target FPS (Desktop 0 = VSync).", "quality.fps")]
-        private static string Fps(int fps)
-        {
-            var quality = QualityModule.Instance;
-            return quality.Apply(quality.Current.Level, fps) ? Info() : "Unsupported target FPS.";
-        }
+        private static string Fps(int fps) => Apply(QualityModule.Instance.Current.Level, fps);
 
         [Preserve, GMCommand("Restore the recommended graphics settings.", "quality.reset")]
         private static string Reset()
         {
-            QualityModule.Instance.Reset();
-            return Info();
+            var recommended = QualityModule.Instance.Recommended;
+            return Apply(recommended.Level, recommended.Fps);
+        }
+
+        private static string Apply(GraphicsLevel level, int fps)
+        {
+            if (UIModule.Instance.PeekPanel() is not LoginPanel)
+            {
+                return "Graphics settings can only be changed on the login screen.";
+            }
+            return QualityModule.Instance.Apply(level, fps) ? Info() : "Unsupported graphics level or target FPS.";
         }
 #endif
     }

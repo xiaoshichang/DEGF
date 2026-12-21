@@ -20,7 +20,7 @@ Android Debug 包在登录页的 `Login server` 中预填场景地址。手机�
 
 ## 画质和目标帧率
 
-登录、大厅和房间从右下角 `GRAPHICS` 进入，战斗中从右上角 `MENU` 进入。键盘可按 F2。选择画质和帧率后点 `Apply` 或按 F10 保存，`Cancel` 或 Esc 放弃修改。`Reset` 将待应用选项恢复到推荐值。战斗中打开设置会松开摇杆并取消镜头操作，对局继续运行。
+仅在登录页可点击右下角 `GRAPHICS` 或按 F2 打开设置。选择画质和帧率后点 `Apply` 或按 F10 保存，`Cancel` 或 Esc 放弃修改。`Reset` 将待应用选项恢复到推荐值。
 
 [公共画质模块](../Client/README.md#应用画质) 应用 [MOBA 推荐策略](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/MobaQuality.cs)。硬件分级是初始估计，尚未逐机校准。未识别的 GPU 默认按 Medium 推荐。Android 可选 30、60 FPS，Windows 可选 30、60、120 FPS 或 VSync。仅渲染帧率受设置影响，战斗逻辑保持 30 Hz。
 
@@ -40,7 +40,7 @@ Android Debug 包在登录页的 `Login server` 中预填场景地址。手机�
 | High | 0.9 / 2× | 1.0 / 4× | 1 / 1 |
 | Ultra | 1.0 / 4× | 1.0 / 4× | 0 / 0 |
 
-编辑器和开发包可用 `quality.info` 查看设备、分级依据和当前设置，`quality.level High`、`quality.fps 60` 和 `quality.reset` 会立即应用并保存。桌面端 `quality.fps 0` 表示跟随显示器。
+编辑器和开发包可随时用 `quality.info` 查看设备、分级依据和当前设置。`quality.level High`、`quality.fps 60` 和 `quality.reset` 仅在登录页可用，执行后立即应用并保存。桌面端 `quality.fps 0` 表示跟随显示器。
 
 Android 玩家和 AI 英雄共用 [HeroShadow 材质](../Client/MOBA/Assets/Moba/Asb/Map/HeroShadow.mat)。
 脚底的柔边椭圆随英雄根节点移动，位于阵营圈内。进行真机性能对比时，在相同镜头和阵容下查看 Profiler 的整帧耗时和 `MainLightShadow` 阶段。

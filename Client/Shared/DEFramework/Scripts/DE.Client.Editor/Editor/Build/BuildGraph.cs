@@ -26,7 +26,8 @@ namespace Assets.Scripts.DE.Client.Editor.Build
     [Serializable]
     internal sealed class BuildGraph
     {
-        public string project = new DirectoryInfo(Application.dataPath).Parent.Name;
+        public string project;
+        public string ProjectDirectory { get; }
         public string platform;
         public string mode;
         public string started;
@@ -39,11 +40,14 @@ namespace Assets.Scripts.DE.Client.Editor.Build
 
         public BuildGraph(string platform, string mode)
         {
+            ProjectDirectory = Environment.GetEnvironmentVariable(AndroidBuild.SourceVariable)
+                ?? Directory.GetParent(Application.dataPath).FullName;
+            project = new DirectoryInfo(ProjectDirectory).Name;
             this.platform = platform;
             this.mode = mode;
             var start = DateTimeOffset.Now;
             started = start.ToString("yyyy-MM-dd HH:mm:ss zzz");
-            var build = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Builds",
+            var build = Path.Combine(ProjectDirectory, "Builds",
                 $"{platform}-{mode}-{Application.productName}-{start:yyyyMMdd-HHmmss-ffffff}");
             _logDirectory = Path.Combine(build, "log");
             OutputDirectory = Path.Combine(build, "output");
@@ -60,7 +64,7 @@ namespace Assets.Scripts.DE.Client.Editor.Build
                     throw new BuildFailedException("Missing Unity build support: " + target);
                 }
                 if (EditorUserBuildSettings.activeBuildTarget != target &&
-                    (Application.isBatchMode || !EditorUserBuildSettings.SwitchActiveBuildTarget(group, target)))
+                    (target == BuildTarget.Android || Application.isBatchMode || !EditorUserBuildSettings.SwitchActiveBuildTarget(group, target)))
                 {
                     throw new BuildFailedException("Cannot activate build target: " + target);
                 }

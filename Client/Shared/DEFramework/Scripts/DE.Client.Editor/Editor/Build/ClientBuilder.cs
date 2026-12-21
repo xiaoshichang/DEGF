@@ -14,6 +14,25 @@ namespace Assets.Scripts.DE.Client.Editor.Build
 {
     public static class ClientBuilder
     {
+#if UNITY_EDITOR_WIN && UNITY_ANDROID
+        // 旧版原地打包可能让主工程停留在 Android。待编辑器完成加载或退出 Play 后再切回。
+        [InitializeOnLoadMethod]
+        private static void InitializeWindowsTarget()
+        {
+            if (!Application.isBatchMode)
+                EditorApplication.update += RestoreWindowsTarget;
+        }
+
+        private static void RestoreWindowsTarget()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating)
+                return;
+            EditorApplication.update -= RestoreWindowsTarget;
+            if (!EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64))
+                Debug.LogError("Unable to switch the editor to Windows x64.");
+        }
+#endif
+
         [MenuItem("DEGF/Build/Build Android Debug")]
         public static void BuildAndroidDebug() => Build(BuildTarget.Android, true);
 
@@ -26,12 +45,18 @@ namespace Assets.Scripts.DE.Client.Editor.Build
         [MenuItem("DEGF/Build/Build Windows Release")]
         public static void BuildWindowsRelease() => Build(BuildTarget.StandaloneWindows64, false);
 
+        public static void BuildAndroidAssetBundle() => AssetBundleBuilder.Build(BuildTarget.Android, "Android");
+
         private static void Build(BuildTarget target, bool development)
         {
             bool android = target == BuildTarget.Android;
+            if (android && !Application.isBatchMode)
+            {
+                AndroidBuild.Launch(development ? nameof(BuildAndroidDebug) : nameof(BuildAndroidRelease));
+                return;
+            }
             var graph = new BuildGraph(android ? "Android" : "Windows", development ? "Debug" : "Release");
-            var project = Directory.GetParent(Application.dataPath).FullName;
-            var excel = Path.GetFullPath(Path.Combine(project, "..", "..", "Data", graph.project, "Excel"));
+            var excel = Path.GetFullPath(Path.Combine(graph.ProjectDirectory, "..", "..", "Data", graph.project, "Excel"));
             var staging = Path.Combine(graph.OutputDirectory, "StreamingAssets");
             var output = Path.Combine(graph.OutputDirectory, Application.productName + (android ? ".apk" : ".exe"));
             var files = new Dictionary<string, string>();

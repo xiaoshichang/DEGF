@@ -1,4 +1,5 @@
 using Assets.Scripts.DE.Client.Asset;
+using Assets.Scripts.DE.Client.Editor.Build;
 using UnityEditor;
 
 namespace Assets.Scripts.DE.Client.Editor.Asset
@@ -20,7 +21,7 @@ namespace Assets.Scripts.DE.Client.Editor.Asset
         [MenuItem(RootMenu + "Build AssetBundle/Android")]
         public static void BuildAndroidAssetBundle()
         {
-            AssetBundleBuilder.Build(BuildTarget.Android, "Android");
+            AndroidBuild.Launch(nameof(ClientBuilder.BuildAndroidAssetBundle));
         }
 
         [MenuItem(BuildIosMenu)]

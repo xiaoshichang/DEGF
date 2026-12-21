@@ -198,18 +198,27 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 ### 英雄表与资源
 
 双端 [HeroDataRow](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/HeroDataRow.cs) 映射 [英雄表](../Data/MOBA/Excel/HeroData.xlsx)。
-工作表名为 `HeroData`，列为 `HeroID`、`Name`、`PrefabPath`、`IconPath`、`CollisionRadius`。主键为正整数，0 保留给未选角状态。
-MOBA 的配置、局内逻辑和表现统一以米为长度单位，字段名省略单位后缀。首版四个角色的碰撞半径均为 `0.5`。服务器读取后直接转为定点数，客户端使用下发值。
-选角按钮按表中 ID 排序，服务器检查 ID 是否存在，允许重复选角。更换英雄取消就绪。战斗中禁止换座、选角和修改就绪。
+工作表名为 `HeroData`，`HeroID` 为正整数主键，0 保留给未选角状态。`Name` 是房间显示的英文名，`Title` 和 `Role` 记录中文称号与职业。`PrefabPath`、`IconPath` 使用 `Moba/Asb/Character` 下的逻辑路径。
+十个角色的 `CollisionRadius` 均为 0.5 米。服务器读取后直接转为定点数，客户端使用下发值。
+选角按钮按表中 ID 升序排列，每行五个。服务器检查 ID 是否存在，允许重复选角。更换英雄取消就绪。战斗中禁止换座、选角和修改就绪。
 
 | HeroID | 角色 | 本工程资源 |
 | --- | --- | --- |
-| 1001 | 战士 Warrior | [Warrior](../Client/MOBA/Assets/Moba/Asb/Character/Warrior) |
-| 1002 | 弓手 Archer | [Archer](../Client/MOBA/Assets/Moba/Asb/Character/Archer) |
-| 1003 | 法师 Mage | [Mage](../Client/MOBA/Assets/Moba/Asb/Character/Mage) |
-| 1004 | 商人 Merchant | [Merchant](../Client/MOBA/Assets/Moba/Asb/Character/Merchant) |
+| 1001 | 磐盾 · 守护坦克 | [Warrior](../Client/MOBA/Assets/Moba/Asb/Character/Warrior) |
+| 1002 | 风弦 · 游击射手 | [Archer](../Client/MOBA/Assets/Moba/Asb/Character/Archer) |
+| 1003 | 雷烛 · 连锁法师 | [Mage](../Client/MOBA/Assets/Moba/Asb/Character/Mage) |
+| 1004 | 铜壶 · 炼金药商 | [Merchant](../Client/MOBA/Assets/Moba/Asb/Character/Merchant) |
+| 1005 | 断契 · 处决斗士 | [Headsman](../Client/MOBA/Assets/Moba/Asb/Character/Headsman) |
+| 1006 | 假面 · 诡术刺客 | [Jester](../Client/MOBA/Assets/Moba/Asb/Character/Jester) |
+| 1007 | 铆钉 · 阵地工程师 | [Engineer](../Client/MOBA/Assets/Moba/Asb/Character/Engineer) |
+| 1008 | 晨钟 · 祈愈祭司 | [Priest](../Client/MOBA/Assets/Moba/Asb/Character/Priest) |
+| 1009 | 星帷 · 梦境术士 | [Oracle](../Client/MOBA/Assets/Moba/Asb/Character/Oracle) |
+| 1010 | 行云 · 破阵武僧 | [Monk](../Client/MOBA/Assets/Moba/Asb/Character/Monk) |
 
-模型、动画、头像和材质取自 MMO 的四套角色资源，MOBA 维护独立副本。英雄表使用 `Moba/Asb/Character` 下的逻辑路径。
+角色表还保存生命与法力上限（`MaxHealth`、`MaxMana`）、攻击与法强（`AttackDamage`、`AbilityPower`）、双抗（`Armor`、`MagicResist`）、移速（`MoveSpeed`，米/秒）、普攻射程（`AttackRange`，米）、攻击间隔与前摇（`AttackIntervalFrames`、`AttackWindupFrames`，30 Hz 逻辑帧）。这些初值供 M6 战斗接入，当前移动仍使用共享移动系统的默认速度。
+
+MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自预制体的待机姿势，选角、席位和小地图共用同一张图。新增角色沿用 Polygon Fantasy Kingdom 骨架，祭司和术士共用 Mage 控制器，其他四名新增角色共用 Warrior 控制器。
+[技能美术资源](../Client/MOBA/Assets/Moba/Asb/SkillArt) 中的 Props 放置手持物、投射物、战旗和器械，Effects 存放基础粒子。道具使用本工程的角色材质，部分网格与英雄共用。粒子中的循环、范围与节奏需由后续技能表现接入时调整，命中判定由战斗逻辑负责。
 
 ### 5v5 席位与 AI 补位
 

@@ -65,13 +65,16 @@ namespace Moba.Client
 
         private void BindHeroes()
         {
+            const int columns = 5;
             var first = _layout.Find<Button>("Hero");
+            var template = (RectTransform)first.transform;
+            var step = template.sizeDelta + new Vector2(7, 6);
             foreach (var row in DataRuntime.GetTable<HeroDataTable>().GetRows().OrderBy(row => row.Id.AsInt32()))
             {
                 int id = row.Id.AsInt32();
                 var button = _heroes.Count == 0 ? first : Instantiate(first, _layout.Body);
-                var origin = ((RectTransform)first.transform).anchoredPosition;
-                ((RectTransform)button.transform).anchoredPosition = origin + Vector2.right * (_heroes.Count * 182);
+                var offset = new Vector2(_heroes.Count % columns * step.x, -(_heroes.Count / columns) * step.y);
+                ((RectTransform)button.transform).anchoredPosition = template.anchoredPosition + offset;
                 button.transform.Find("Label").GetComponent<TMP_Text>().text = row.Name;
                 button.onClick.AddListener(() => _layout.ShowResult(Player.SelectHero(id)));
                 _heroes.Add(id, button);

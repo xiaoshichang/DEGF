@@ -1,0 +1,26 @@
+{
+  "id": 1003,
+  "name": "Mage",
+  "title": "雷烛",
+  "role": "连锁法师",
+  "attributes": {
+    "maxHealth": 940,
+    "maxMana": 600,
+    "attackDamage": 48,
+    "abilityPower": 100,
+    "armor": 20,
+    "magicResist": 32,
+    "moveSpeed": 6.8,
+    "attackRange": 6.5,
+    "attackIntervalSeconds": 1.1,
+    "attackWindupSeconds": 0.3,
+    "collisionRadius": 0.5
+  },
+  "basicAttack": {
+    "type": "Ranged"
+  },
+  "presentation": {
+    "prefabPath": "Moba/Asb/Character/Mage/Mage.prefab",
+    "iconPath": "Moba/Asb/Character/Mage/Icon.png"
+  }
+}

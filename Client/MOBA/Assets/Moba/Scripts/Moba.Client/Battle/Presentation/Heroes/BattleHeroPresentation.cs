@@ -1,7 +1,6 @@
 using System.Collections.Generic;
-using DE.Share.DataFramework;
+using Assets.Scripts.DE.Client.Framework;
 using Moba.Battle;
-using Moba.Share.Data;
 using UnityEngine;
 
 namespace Moba.Client
@@ -37,15 +36,15 @@ namespace Moba.Client
             var shadow = Application.platform == RuntimePlatform.Android
                 ? scene.Load<Material>(BattleSceneView.MapFolder + "HeroShadow.mat") : null;
             var quad = shadow != null ? Resources.GetBuiltinResource<Mesh>("Quad.fbx") : null;
-            var table = DataRuntime.GetTable<HeroDataTable>();
+            var configs = ((MobaGameInstance)GameInstance.Instance).Heroes;
             var assets = new Dictionary<int, (GameObject Prefab, Sprite Icon)>();
             foreach (var hero in heroes)
             {
                 int id = hero.Seat.HeroId;
                 if (!assets.TryGetValue(id, out var heroAssets))
                 {
-                    var row = table.GetRow(DataTableKey.FromInt32(id));
-                    heroAssets = (scene.Load<GameObject>(row.PrefabPath), scene.Load<Sprite>(row.IconPath));
+                    var presentation = configs[id].Presentation;
+                    heroAssets = (scene.Load<GameObject>(presentation.PrefabPath), scene.Load<Sprite>(presentation.IconPath));
                     assets.Add(id, heroAssets);
                 }
                 int slot = hero.Seat.SeatId - 1;

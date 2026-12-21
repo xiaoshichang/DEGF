@@ -1,0 +1,26 @@
+{
+  "id": 1009,
+  "name": "Oracle",
+  "title": "星帷",
+  "role": "梦境术士",
+  "attributes": {
+    "maxHealth": 960,
+    "maxMana": 580,
+    "attackDamage": 48,
+    "abilityPower": 95,
+    "armor": 22,
+    "magicResist": 34,
+    "moveSpeed": 7,
+    "attackRange": 6.5,
+    "attackIntervalSeconds": 1.0666666666666667,
+    "attackWindupSeconds": 0.26666666666666666,
+    "collisionRadius": 0.5
+  },
+  "basicAttack": {
+    "type": "Ranged"
+  },
+  "presentation": {
+    "prefabPath": "Moba/Asb/Character/Oracle/Oracle.prefab",
+    "iconPath": "Moba/Asb/Character/Oracle/Icon.png"
+  }
+}

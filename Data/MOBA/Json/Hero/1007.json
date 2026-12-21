@@ -1,0 +1,26 @@
+{
+  "id": 1007,
+  "name": "Engineer",
+  "title": "铆钉",
+  "role": "阵地工程师",
+  "attributes": {
+    "maxHealth": 1100,
+    "maxMana": 520,
+    "attackDamage": 62,
+    "abilityPower": 75,
+    "armor": 34,
+    "magicResist": 28,
+    "moveSpeed": 6.7,
+    "attackRange": 5.5,
+    "attackIntervalSeconds": 1.0,
+    "attackWindupSeconds": 0.26666666666666666,
+    "collisionRadius": 0.5
+  },
+  "basicAttack": {
+    "type": "Ranged"
+  },
+  "presentation": {
+    "prefabPath": "Moba/Asb/Character/Engineer/Engineer.prefab",
+    "iconPath": "Moba/Asb/Character/Engineer/Icon.png"
+  }
+}

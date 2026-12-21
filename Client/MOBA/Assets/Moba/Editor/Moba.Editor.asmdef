@@ -1,5 +1,5 @@
 {
     "name": "Moba.Editor",
-    "references": ["Moba.Shared.Battle"],
+    "references": ["Moba.Shared.Battle", "Moba.Share.Data"],
     "includePlatforms": ["Editor"]
 }

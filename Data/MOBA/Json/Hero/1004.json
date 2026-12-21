@@ -1,0 +1,26 @@
+{
+  "id": 1004,
+  "name": "Merchant",
+  "title": "铜壶",
+  "role": "炼金药商",
+  "attributes": {
+    "maxHealth": 1080,
+    "maxMana": 540,
+    "attackDamage": 55,
+    "abilityPower": 80,
+    "armor": 30,
+    "magicResist": 30,
+    "moveSpeed": 7,
+    "attackRange": 6,
+    "attackIntervalSeconds": 1.0,
+    "attackWindupSeconds": 0.26666666666666666,
+    "collisionRadius": 0.5
+  },
+  "basicAttack": {
+    "type": "Ranged"
+  },
+  "presentation": {
+    "prefabPath": "Moba/Asb/Character/Merchant/Merchant.prefab",
+    "iconPath": "Moba/Asb/Character/Merchant/Icon.png"
+  }
+}

@@ -83,7 +83,7 @@ Windows Player 直接使用随包文件。Android 启动时按清单将文件释
 | `DE.Client.Features` | 某一类游戏可以复用的功能，例如移动控制、特定类型的镜头策略 | 依赖 Foundation 和双端共享程序集 |
 | `DE.Client.Editor` | 框架的 Unity 编辑器工具 | 依赖 Foundation，仅在 Editor 编译 |
 | `Moba.Shared.Battle` | 定点数、碰撞、随机数、固定帧时钟、战斗实例与导航移动 | 仅依赖标准类库 |
-| `Moba.Share.Data` | 双端英雄表定义 | 依赖 DE.Share.DataFramework |
+| `Moba.Share.Data` | 双端英雄 JSON 定义与加载 | 依赖 DE.Share.DataFramework |
 | `Moba.Client` | 登录、大厅、房间和战斗面板，[地图与英雄表现](../Docs/MobaNavigation.md)、输入和表现插值 | 依赖 Foundation、共享程序集、Moba.Share.Data 和 Moba.Shared.Battle |
 | `Demo.Client` | MMO 业务逻辑及启动注册 | 依赖 Foundation、Features、共享程序集、Input System 和 Cinemachine |
 

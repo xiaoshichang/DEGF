@@ -1,9 +1,7 @@
 using System;
 using System.Linq;
 using Assets.Scripts.DE.Client.Framework;
-using DE.Share.DataFramework;
 using DE.Share.Rpc;
-using Moba.Share.Data;
 using Moba.Battle;
 
 namespace Moba.Client
@@ -88,10 +86,9 @@ namespace Moba.Client
                     RoomError = "Invalid match data or missing player slot.";
                     return;
                 }
-                var rows = DataRuntime.GetTable<HeroDataTable>().GetRows();
-                if (initData.Heroes.Any(hero => !rows.Any(row => row.Id.AsInt32() == hero.Seat.HeroId)))
+                if (initData.Heroes.Any(hero => !game.Heroes.ContainsKey(hero.Seat.HeroId)))
                 {
-                    RoomError = "A hero in this match is missing from the local hero table.";
+                    RoomError = "A hero in this match is missing from the local hero configurations.";
                     return;
                 }
                 // 房间在开局后冻结阵容，按 AvatarId 取已同步的名字，战斗 UI 不持有房间实体。

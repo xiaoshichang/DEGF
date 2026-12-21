@@ -1,6 +1,5 @@
 using DE.Server.Entities;
 using DE.Server.NativeBridge;
-using DE.Share.DataFramework;
 using DE.Share.Entities;
 using DE.Share.Foundation;
 using FixedNumerics;
@@ -12,7 +11,8 @@ namespace Moba;
 
 public partial class ServerMOBASpace : ServerSpace
 {
-    private readonly int[] _heroIds;
+    private static readonly Lazy<SortedList<int, HeroConfig>> HeroConfigs = new(HeroConfigLoader.LoadAll);
+    private readonly SortedList<int, HeroConfig> _heroes;
     private readonly string _name;
 
     [EntityProperty(EntityPropertyFlag.AllClients)]
@@ -32,11 +32,7 @@ public partial class ServerMOBASpace : ServerSpace
     public ServerMOBASpace(string name) : base(new SpaceInitializer { MaxPlayers = BattleSeat.Capacity })
     {
         _name = name;
-        _heroIds = DataRuntime.GetTable<HeroDataTable>().GetRows().Select(row => row.Id.AsInt32()).Order().ToArray();
-        if (_heroIds.Length == 0 || _heroIds[0] <= 0)
-        {
-            throw new InvalidOperationException("HeroData must provide positive hero IDs.");
-        }
+        _heroes = HeroConfigs.Value;
     }
 
     /// <summary>房间公开信息随空间快照提供，首位入场的玩家成为房主。</summary>
@@ -112,7 +108,7 @@ public partial class ServerMOBASpace : ServerSpace
 
     private bool IsVacant(int seatId) => !AvatarManageCmpt.Avatars.Values.Cast<ServerMOBAAvatar>().Any(p => p.SeatId == seatId);
 
-    internal bool IsValidHero(int id) => _heroIds.Contains(id);
+    internal bool IsValidHero(int id) => _heroes.ContainsKey(id);
 
     internal void ChooseSeat(ServerMOBAAvatar player, int seatId)
     {
@@ -129,15 +125,14 @@ public partial class ServerMOBASpace : ServerSpace
     private BattleInitData BuildInitData(BattleEntityIdAllocator entityIds)
     {
         var players = AvatarManageCmpt.Avatars.Values.Cast<ServerMOBAAvatar>().ToDictionary(p => p.SeatId);
-        var table = DataRuntime.GetTable<HeroDataTable>();
         var heroes = new HeroInitData[Capacity];
         for (int i = 0; i < heroes.Length; ++i)
         {
             int id = i + 1;
             var seat = players.TryGetValue(id, out var player)
                 ? new BattleSeat(id, player.Guid, player.HeroId)
-                : new BattleSeat(id, Guid.Empty, _heroIds[i % _heroIds.Length]);
-            var radius = (FixedPoint)table.GetRow(DataTableKey.FromInt32(seat.HeroId)).CollisionRadius;
+                : new BattleSeat(id, Guid.Empty, _heroes.Keys[i % _heroes.Count]);
+            var radius = (FixedPoint)_heroes[seat.HeroId].Attributes.CollisionRadius;
             if (radius <= FixedPoint.Zero || radius >= FixedPoint.One)
             {
                 throw new InvalidOperationException($"Hero {seat.HeroId} requires a collision radius greater than 0 and less than 1 for this formation.");

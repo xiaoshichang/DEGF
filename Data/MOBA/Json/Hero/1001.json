@@ -1,0 +1,26 @@
+{
+  "id": 1001,
+  "name": "Warrior",
+  "title": "磐盾",
+  "role": "守护坦克",
+  "attributes": {
+    "maxHealth": 1650,
+    "maxMana": 400,
+    "attackDamage": 70,
+    "abilityPower": 0,
+    "armor": 60,
+    "magicResist": 45,
+    "moveSpeed": 6.5,
+    "attackRange": 1.9,
+    "attackIntervalSeconds": 1.1,
+    "attackWindupSeconds": 0.3,
+    "collisionRadius": 0.5
+  },
+  "basicAttack": {
+    "type": "Melee"
+  },
+  "presentation": {
+    "prefabPath": "Moba/Asb/Character/Warrior/Warrior.prefab",
+    "iconPath": "Moba/Asb/Character/Warrior/Icon.png"
+  }
+}

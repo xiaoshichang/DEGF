@@ -3,9 +3,7 @@ using System.Linq;
 using Assets.Scripts.DE.Client.Asset;
 using Assets.Scripts.DE.Client.Framework;
 using Assets.Scripts.DE.Client.UI;
-using DE.Share.DataFramework;
 using Moba.Battle;
-using Moba.Share.Data;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -69,9 +67,9 @@ namespace Moba.Client
             var first = _layout.Find<Button>("Hero");
             var template = (RectTransform)first.transform;
             var step = template.sizeDelta + new Vector2(7, 6);
-            foreach (var row in DataRuntime.GetTable<HeroDataTable>().GetRows().OrderBy(row => row.Id.AsInt32()))
+            foreach (var row in Game.Heroes.Values)
             {
-                int id = row.Id.AsInt32();
+                int id = row.Id;
                 var button = _heroes.Count == 0 ? first : Instantiate(first, _layout.Body);
                 var offset = new Vector2(_heroes.Count % columns * step.x, -(_heroes.Count / columns) * step.y);
                 ((RectTransform)button.transform).anchoredPosition = template.anchoredPosition + offset;
@@ -83,10 +81,10 @@ namespace Moba.Client
 
         private void LoadIcons()
         {
-            foreach (var row in DataRuntime.GetTable<HeroDataTable>().GetRows())
+            foreach (var row in Game.Heroes.Values)
             {
-                var button = _heroes[row.Id.AsInt32()];
-                var handle = AssetModule.Instance.LoadAssetAsync<Sprite>(row.IconPath);
+                var button = _heroes[row.Id];
+                var handle = AssetModule.Instance.LoadAssetAsync<Sprite>(row.Presentation.IconPath);
                 _icons.Add(handle);
                 button.transform.Find("Icon").GetComponent<Image>().sprite = handle.WaitForCompletion<Sprite>();
             }
@@ -168,7 +166,7 @@ namespace Moba.Client
             }
             seat.transform.Find("Name").GetComponent<TMP_Text>().text = name;
             seat.transform.Find("Role").GetComponent<TMP_Text>().text = heroId == 0
-                ? string.Empty : DataRuntime.GetTable<HeroDataTable>().GetRow(DataTableKey.FromInt32(heroId)).Name;
+                ? string.Empty : Game.Heroes[heroId].Name;
             var icon = seat.transform.Find("Icon").GetComponent<Image>();
             icon.enabled = heroId != 0;
             icon.sprite = heroId == 0 ? null : _heroes[heroId].transform.Find("Icon").GetComponent<Image>().sprite;

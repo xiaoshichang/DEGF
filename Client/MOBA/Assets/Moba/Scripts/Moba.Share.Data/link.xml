@@ -1,0 +1,4 @@
+<linker>
+  <!-- JSON 的成员由 DataContractJsonSerializer 反射访问。 -->
+  <assembly fullname="Moba.Share.Data" preserve="all" />
+</linker>

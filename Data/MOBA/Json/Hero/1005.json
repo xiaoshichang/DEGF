@@ -1,0 +1,26 @@
+{
+  "id": 1005,
+  "name": "Headsman",
+  "title": "断契",
+  "role": "处决斗士",
+  "attributes": {
+    "maxHealth": 1430,
+    "maxMana": 400,
+    "attackDamage": 96,
+    "abilityPower": 0,
+    "armor": 44,
+    "magicResist": 32,
+    "moveSpeed": 6.8,
+    "attackRange": 2.2,
+    "attackIntervalSeconds": 1.0666666666666667,
+    "attackWindupSeconds": 0.3333333333333333,
+    "collisionRadius": 0.5
+  },
+  "basicAttack": {
+    "type": "Melee"
+  },
+  "presentation": {
+    "prefabPath": "Moba/Asb/Character/Headsman/Headsman.prefab",
+    "iconPath": "Moba/Asb/Character/Headsman/Icon.png"
+  }
+}

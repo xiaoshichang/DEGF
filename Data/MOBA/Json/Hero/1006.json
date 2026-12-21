@@ -1,0 +1,26 @@
+{
+  "id": 1006,
+  "name": "Jester",
+  "title": "假面",
+  "role": "诡术刺客",
+  "attributes": {
+    "maxHealth": 1020,
+    "maxMana": 360,
+    "attackDamage": 86,
+    "abilityPower": 0,
+    "armor": 26,
+    "magicResist": 28,
+    "moveSpeed": 7.6,
+    "attackRange": 1.7,
+    "attackIntervalSeconds": 0.7666666666666667,
+    "attackWindupSeconds": 0.16666666666666666,
+    "collisionRadius": 0.5
+  },
+  "basicAttack": {
+    "type": "Melee"
+  },
+  "presentation": {
+    "prefabPath": "Moba/Asb/Character/Jester/Jester.prefab",
+    "iconPath": "Moba/Asb/Character/Jester/Icon.png"
+  }
+}

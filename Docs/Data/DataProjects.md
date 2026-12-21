@@ -90,9 +90,10 @@ PrefabPath 和 IconPath 均相对于 Unity Assets，分别指向角色 Prefab �
 
 [JsonConfigAttribute](../../Client/Shared/DEFramework/Scripts/DE.Share.DataFramework/Json/JsonConfigAttribute.cs) 标记每个文件对应的配置类型。
 [JsonConfigGenerator](../../Server/Framework/DE.Share.DataTableSG/Json/JsonConfigGenerator.cs) 与 Excel 生成器在同一个分析器 DLL 中，生成同命名空间的 `<配置类名>Loader`。
+示例见 [HeroConfig](../../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/HeroConfig.cs) 和[英雄校验](../../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/HeroConfig.Validation.cs)。
 
 - 类型使用顶层 `public sealed partial class`，无基类和泛型参数。`[JsonConfig("Hero", Key = nameof(Id))]` 指定相对于 `Json` 的目录及公开的整数主键，省略 `Key` 时使用 `Id`。同一程序集内目录不能重名。
-- [JsonConfigStore](../../Client/Shared/DEFramework/Scripts/DE.Share.DataFramework/Json/JsonConfigStore.cs) 使用 `DataContractJsonSerializer`。通过 `DataContract` 与 `DataMember(Name = "...", IsRequired = true)` 指定 JSON 字段名和必填项。使用 Unity 裁剪时保留反射访问的配置类型。
+- [JsonConfigStore](../../Client/Shared/DEFramework/Scripts/DE.Share.DataFramework/Json/JsonConfigStore.cs) 使用 `DataContractJsonSerializer`。通过 `DataContract` 与 `DataMember(Name = "...", IsRequired = true)` 指定 JSON 字段名和必填项。使用 Unity 裁剪时保留反射访问的配置类型，参考 [MOBA link.xml](../../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/link.xml)。
 - 每个文件以正整数主键命名。缺少必填成员、根对象的必填引用为空、文件名与主键不符或业务规则不通过时直接报错。业务类可实现 `partial void ValidateConfig()`，通过 `InvalidDataException` 报告错误。校验只读，不补默认值或改写输入。
 - 运行时从 `DataRuntime.RootDirectory` 同级的 `Json` 目录加载。编辑器显式传入项目数据目录（例如 `Data/MOBA` 的绝对路径），无需先启动游戏。生成器只生成 C# 入口，JSON 仍在读取时解析。
 
@@ -171,8 +172,8 @@ SpaceDataTable warmed = await System.Threading.Tasks.Task.Run(
 
 ## 集群启动配置
 
-MOBA 的 `Server/MOBA/Config/local-dev.json` 指向 `../../../Data/MOBA/Excel`，包含 `NpcData.xlsx` 和 [HeroData.xlsx](../../Data/MOBA/Excel/HeroData.xlsx)。
-英雄表按 `HeroID` 索引，双端使用 `Moba.Share.Data`。动态房间容量由创建参数指定，MOBA 无需空间表。
+MOBA 的 `Server/MOBA/Config/local-dev.json` 指向 `../../../Data/MOBA/Excel`，包含 `NpcData.xlsx`。
+[英雄 JSON](../../Data/MOBA/Json/Hero) 由 `Moba.Share.Data` 从 `DataRuntime.RootDirectory` 的同级目录 `Json/Hero` 读取，按正整数 ID 排序，使用[英雄编辑器](../MobaDemo.md#英雄配置与资源)维护。动态房间容量由创建参数指定，MOBA 无需空间表。
 
 MMO 集群 JSON 顶层通过 `dataRoot` 指定数据目录。`Server/MMO/Config/local-dev.json` 已配置：
 

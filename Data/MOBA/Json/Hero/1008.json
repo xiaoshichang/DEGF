@@ -1,0 +1,26 @@
+{
+  "id": 1008,
+  "name": "Priest",
+  "title": "晨钟",
+  "role": "祈愈祭司",
+  "attributes": {
+    "maxHealth": 990,
+    "maxMana": 660,
+    "attackDamage": 45,
+    "abilityPower": 90,
+    "armor": 24,
+    "magicResist": 38,
+    "moveSpeed": 6.9,
+    "attackRange": 6,
+    "attackIntervalSeconds": 1.0666666666666667,
+    "attackWindupSeconds": 0.26666666666666666,
+    "collisionRadius": 0.5
+  },
+  "basicAttack": {
+    "type": "Ranged"
+  },
+  "presentation": {
+    "prefabPath": "Moba/Asb/Character/Priest/Priest.prefab",
+    "iconPath": "Moba/Asb/Character/Priest/Icon.png"
+  }
+}

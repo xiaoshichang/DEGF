@@ -1,0 +1,26 @@
+{
+  "id": 1010,
+  "name": "Monk",
+  "title": "行云",
+  "role": "破阵武僧",
+  "attributes": {
+    "maxHealth": 1290,
+    "maxMana": 360,
+    "attackDamage": 82,
+    "abilityPower": 0,
+    "armor": 40,
+    "magicResist": 36,
+    "moveSpeed": 7.4,
+    "attackRange": 1.8,
+    "attackIntervalSeconds": 0.8333333333333334,
+    "attackWindupSeconds": 0.2,
+    "collisionRadius": 0.5
+  },
+  "basicAttack": {
+    "type": "Melee"
+  },
+  "presentation": {
+    "prefabPath": "Moba/Asb/Character/Monk/Monk.prefab",
+    "iconPath": "Moba/Asb/Character/Monk/Icon.png"
+  }
+}

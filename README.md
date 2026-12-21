@@ -9,7 +9,7 @@
 | 客户端业务 | `Assets/Demo/Scripts` | `Assets/Moba/Scripts` |
 | 服务端解决方案 | [mmo-server.sln](Server/MMO/mmo-server.sln) | [moba-server.sln](Server/MOBA/moba-server.sln) |
 | 服务端业务程序集 | `Demo.Server` | `Moba.Server` |
-| 双端配置表 | [Data/MMO/Excel](Data/MMO/Excel) | [Data/MOBA/Excel](Data/MOBA/Excel) |
+| 双端配置表 | [Data/MMO/Excel](Data/MMO/Excel) | [Data/MOBA](Data/MOBA) |
 | 本地集群 | [MMO 配置](Server/MMO/Config/local-dev.json) | [MOBA 配置](Server/MOBA/Config/local-dev.json) |
 | 登录 HTTP 端口 | 4100 | 14100 |
 | 性能监控 | [MMO Dashboard](http://127.0.0.1:5101/performance/dashboard) | [MOBA Dashboard](http://127.0.0.1:15101/performance/dashboard) |

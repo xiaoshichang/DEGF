@@ -9,7 +9,7 @@
 | 原生引擎、网络节点和集群脚本公共实现 | [Server/Engine](../Server/Engine) |
 | .NET 服务端框架、双端源码链接工程和生成器 | [Server/Framework](../Server/Framework) |
 | MMO 业务 | [客户端](../Client/MMO/Assets/Demo)、[服务器](../Server/MMO)、[配置表](../Data/MMO/Excel) |
-| MOBA 业务 | [客户端](../Client/MOBA/Assets/Moba)、[服务器](../Server/MOBA)、[配置表](../Data/MOBA/Excel) |
+| MOBA 业务 | [客户端](../Client/MOBA/Assets/Moba)、[服务器](../Server/MOBA)、[配置](../Data/MOBA) |
 | 长期维护的设计和操作说明 | [Docs](./)、[客户端说明](../Client/README.md) |
 
 ## 客户端与双端共享源码
@@ -30,7 +30,7 @@
 
 - MMO 源码位于 `Client/MMO/Assets/Demo/Scripts`，包含 `Demo.Client` 和 `Demo.Share.Data`。
 - Foundation 不依赖 Features 或 Demo。Features 可依赖 Foundation。框架层不引用 Demo 业务或 Demo 数据类型。
-- MOBA 英雄表定义位于 `Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data`，服务端 `Moba.Share.Data` 链接相同源码。
+- MOBA 英雄 JSON 定义位于 `Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data`，服务端 `Moba.Share.Data` 链接相同源码。
 - MOBA 客户端驱动和表现位于 `Client/MOBA/Assets/Moba/Scripts/Moba.Client`。同级 `Moba.Shared.Battle` 存放双端共享源码。
   Unity 和服务端[分别编译](Infrastructure.md#moba-战斗逻辑库)，共享代码不依赖 Unity、DEGF 或客户端表现层。
 - 两个 Demo 通过 `ApplicationRoot.RegisterGameplay` 注册业务程序集和 `GameInstance` 工厂，框架不直接创建 Demo 类型。
@@ -65,7 +65,7 @@
 | 解决方案 | [mmo-server.sln](../Server/MMO/mmo-server.sln) | [moba-server.sln](../Server/MOBA/moba-server.sln) |
 | 业务代码 | [Demo.Server](../Server/MMO/Demo.Server) | [Moba.Server](../Server/MOBA/Moba.Server) |
 | 共享战斗工程 | 无 | [Moba.Shared.Battle](../Server/MOBA/Moba.Shared.Battle) |
-| 业务数据 | [Demo.Share.Data](../Server/MMO/Demo.Share.Data) | 当前只引用框架数据工程 |
+| 业务数据 | [Demo.Share.Data](../Server/MMO/Demo.Share.Data) | [Moba.Share.Data](../Server/MOBA/Moba.Share.Data) |
 | 集群配置 | [Config](../Server/MMO/Config) | [Config](../Server/MOBA/Config) |
 | 启停入口 | [Scripts](../Server/MMO/Scripts) | [Scripts](../Server/MOBA/Scripts) |
 

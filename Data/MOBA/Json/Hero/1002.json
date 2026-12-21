@@ -1,0 +1,26 @@
+{
+  "id": 1002,
+  "name": "Archer",
+  "title": "风弦",
+  "role": "游击射手",
+  "attributes": {
+    "maxHealth": 980,
+    "maxMana": 420,
+    "attackDamage": 90,
+    "abilityPower": 0,
+    "armor": 24,
+    "magicResist": 24,
+    "moveSpeed": 7.2,
+    "attackRange": 8,
+    "attackIntervalSeconds": 0.8,
+    "attackWindupSeconds": 0.2,
+    "collisionRadius": 0.5
+  },
+  "basicAttack": {
+    "type": "Ranged"
+  },
+  "presentation": {
+    "prefabPath": "Moba/Asb/Character/Archer/Archer.prefab",
+    "iconPath": "Moba/Asb/Character/Archer/Icon.png"
+  }
+}

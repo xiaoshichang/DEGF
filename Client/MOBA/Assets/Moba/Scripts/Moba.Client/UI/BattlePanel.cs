@@ -101,7 +101,7 @@ namespace Moba.Client
             _leave = _layout.Find<Button>("Leave");
             Place((RectTransform)_leave.transform, topRight, new(-104, -133));
             ((RectTransform)_leave.transform).sizeDelta = new(168, 68);
-            actions.Bind("LeaveRoom", _leave, () => Send(_layout.Status, "LeaveRoom", Game.CurrentSpaceEntity.Guid));
+            actions.Bind("LeaveRoom", _leave, () => _layout.ShowResult(Player.LeaveRoom()));
             _leave.gameObject.SetActive(false);
 
             _stick = Disc(_layout.Body, BattleControlGraphic.Kind.Stick, Vector2.zero, Vector2.zero, 218);

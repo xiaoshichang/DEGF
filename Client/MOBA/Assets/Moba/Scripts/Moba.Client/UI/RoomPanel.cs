@@ -34,11 +34,11 @@ namespace Moba.Client
             actions.Bind("Logout", _layout.Find<Button>("Logout"), () => AuthModule.Instance.Logout());
             _room = (ClientMOBASpace)Game.CurrentSpaceEntity;
             _layout.Find<TMP_Text>("Title").text = _room.RoomName;
-            actions.Bind("Leave", _layout.Find<Button>("Leave"), () => Send(_layout.Status, "LeaveRoom", _room.Guid));
+            actions.Bind("Leave", _layout.Find<Button>("Leave"), () => _layout.ShowResult(Player.LeaveRoom()));
             _ready = _layout.Find<Button>("Ready");
-            actions.Bind("Ready", _ready, () => Send(_layout.Status, "SetReady", _room.Guid, Player.Ready ? 0 : 1), "<Keyboard>/f5");
+            actions.Bind("Ready", _ready, () => _layout.ShowResult(Player.ToggleReady()), "<Keyboard>/f5");
             _start = _layout.Find<Button>("Start");
-            actions.Bind("Start", _start, () => Send(_layout.Status, "RequestStartBattle", _room.Guid));
+            actions.Bind("Start", _start, () => _layout.ShowResult(Player.RequestStartBattle()));
             _message = _layout.Find<TMP_InputField>("Message");
             _message.onSubmit.AddListener(_ => SendChat());
             actions.Bind("Send", _layout.Find<Button>("Send"), SendChat);
@@ -58,7 +58,7 @@ namespace Moba.Client
                 var offset = new Vector2(i / BattleSeat.TeamSize * 792, -(i % BattleSeat.TeamSize) * 72);
                 ((RectTransform)seat.transform).anchoredPosition = ((RectTransform)first.transform).anchoredPosition + offset;
                 seat.transform.Find("Number").GetComponent<TMP_Text>().text = (i % BattleSeat.TeamSize + 1).ToString("00");
-                actions.Bind("Seat", seat, () => Send(_layout.Status, "ChooseSeat", _room.Guid, seatId));
+                actions.Bind("Seat", seat, () => _layout.ShowResult(Player.ChooseSeat(seatId)));
                 _seats[i] = seat;
             }
         }
@@ -73,7 +73,7 @@ namespace Moba.Client
                 var origin = ((RectTransform)first.transform).anchoredPosition;
                 ((RectTransform)button.transform).anchoredPosition = origin + Vector2.right * (_heroes.Count * 182);
                 button.transform.Find("Label").GetComponent<TMP_Text>().text = row.Name;
-                actions.Bind("SelectHero", button, () => Send(_layout.Status, "SelectHero", _room.Guid, id));
+                actions.Bind("SelectHero", button, () => _layout.ShowResult(Player.SelectHero(id)));
                 _heroes.Add(id, button);
             }
         }
@@ -117,7 +117,7 @@ namespace Moba.Client
 
         private void SendChat()
         {
-            if (!string.IsNullOrWhiteSpace(_message.text) && Send(_layout.Status, "SendRoomChat", _room.Guid, _message.text))
+            if (!string.IsNullOrWhiteSpace(_message.text) && _layout.ShowResult(Player.SendRoomChat(_message.text)))
             {
                 _message.text = string.Empty;
             }

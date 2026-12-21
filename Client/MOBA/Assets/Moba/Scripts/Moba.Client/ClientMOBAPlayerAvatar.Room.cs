@@ -37,6 +37,21 @@ namespace Moba.Client
         internal RoomSummary[] Rooms { get; private set; } = Array.Empty<RoomSummary>();
         internal string RoomError { get; set; } = string.Empty;
 
+        internal bool RequestRoomList() => CallServer("RequestRoomList");
+        internal bool CreateRoom(string name) => CallServer("CreateRoom", name);
+        internal bool JoinRoom(Guid roomId) => CallServer("JoinRoom", roomId);
+        internal bool Rename(string name) => CallServer("Rename", name);
+
+        // 只向已完成入场的当前房间发请求，房间标识和协议参数由本人统一填写。
+        private bool InRoom => ((MobaGameInstance)GameInstance.Instance).RoomPlayer == this;
+
+        internal bool ToggleReady() => InRoom && CallServer("SetReady", SpaceCmpt.Space.Guid, Ready ? 0 : 1);
+        internal bool ChooseSeat(int seatId) => InRoom && CallServer("ChooseSeat", SpaceCmpt.Space.Guid, seatId);
+        internal bool SelectHero(int heroId) => InRoom && CallServer("SelectHero", SpaceCmpt.Space.Guid, heroId);
+        internal bool RequestStartBattle() => InRoom && CallServer("RequestStartBattle", SpaceCmpt.Space.Guid);
+        internal bool LeaveRoom() => InRoom && CallServer("LeaveRoom", SpaceCmpt.Space.Guid);
+        internal bool SendRoomChat(string message) => InRoom && CallServer("SendRoomChat", SpaceCmpt.Space.Guid, message);
+
         [ClientRpc]
         public void ReceiveRoomList(byte[][] summaries)
         {

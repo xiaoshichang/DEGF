@@ -1,5 +1,4 @@
 using Assets.Scripts.DE.Client.Framework;
-using TMPro;
 
 namespace Moba.Client
 {
@@ -8,11 +7,10 @@ namespace Moba.Client
         internal static MobaGameInstance Game => (MobaGameInstance)GameInstance.Instance;
         internal static ClientMOBAPlayerAvatar Player => (ClientMOBAPlayerAvatar)Game.PlayerAvatar;
 
-        internal static bool Send(TMP_Text status, string method, params object[] args)
+        internal static bool ShowResult(this PanelLayout layout, bool sent)
         {
             Player.RoomError = string.Empty;
-            bool sent = Player.CallServer(method, args);
-            status.text = sent ? string.Empty : "Could not send the request. Check your connection.";
+            layout.Status.text = sent ? string.Empty : "Could not send the request. Check your connection.";
             return sent;
         }
     }

@@ -28,8 +28,8 @@ namespace Moba.Client
             _roomName = _layout.Find<TMP_InputField>("RoomName");
             BindRename(actions);
             actions.Bind("Logout", _layout.Find<Button>("Logout"), () => AuthModule.Instance.Logout());
-            actions.Bind("Create", _layout.Find<Button>("Create"), () => Send(_layout.Status, "CreateRoom", _roomName.text));
-            actions.Bind("Refresh", _layout.Find<Button>("Refresh"), () => Send(_layout.Status, "RequestRoomList"), "<Keyboard>/f5");
+            actions.Bind("Create", _layout.Find<Button>("Create"), () => _layout.ShowResult(Player.CreateRoom(_roomName.text)));
+            actions.Bind("Refresh", _layout.Find<Button>("Refresh"), () => _layout.ShowResult(Player.RequestRoomList()), "<Keyboard>/f5");
             actions.Bind("Prev", _layout.Find<Button>("Prev"), () => ShowPage(_page - 1), "<Keyboard>/pageUp");
             actions.Bind("Next", _layout.Find<Button>("Next"), () => ShowPage(_page + 1), "<Keyboard>/pageDown");
             var first = _layout.Find<Button>("RoomRow");
@@ -38,7 +38,7 @@ namespace Moba.Client
                 int row = i;
                 var button = i == 0 ? first : Instantiate(first, _layout.Body);
                 ((RectTransform)button.transform).anchoredPosition = ((RectTransform)first.transform).anchoredPosition + Vector2.down * (i * 78);
-                actions.Bind("JoinRoom", button, () => Send(_layout.Status, "JoinRoom", _rooms[_page * PageSize + row].Id));
+                actions.Bind("JoinRoom", button, () => _layout.ShowResult(Player.JoinRoom(_rooms[_page * PageSize + row].Id)));
                 _rows[i] = button;
             }
         }
@@ -73,7 +73,7 @@ namespace Moba.Client
         {
             if (_rename.interactable)
             {
-                Send(_layout.Status, "Rename", _playerName.text);
+                _layout.ShowResult(Player.Rename(_playerName.text));
             }
         }
 
@@ -112,7 +112,7 @@ namespace Moba.Client
                 {
                     _waitingForWorld = false;
                     UpdateRenameButton();
-                    Send(_layout.Status, "RequestRoomList");
+                    _layout.ShowResult(Player.RequestRoomList());
                 }
             }
             if (_savedName != Player.Name)

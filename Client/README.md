@@ -12,7 +12,7 @@ MMO 和 MOBA 在编辑器与开发构建中登录后可执行 `net.debug.stats o
 ## 客户端打包与构建报告
 
 打开任一原始工程，在 `DEGF → Build` 中选择 `Build Android Debug`、`Build Android Release`、`Build Windows Debug` 或 `Build Windows Release`。
-也可以关闭目标工程的编辑器后，从仓库根目录调用该工程下的 BAT。两个参数依次为目标平台和构建模式。
+也可以从仓库根目录调用该工程下的 BAT。两个参数依次为目标平台和构建模式。Android 构建可以保留原工程的编辑器窗口，Windows BAT 仍需先关闭对应工程。
 
 ```bat
 Client\MOBA\build_client.bat Android Debug
@@ -27,12 +27,16 @@ Client\MMO\build_client.bat Windows Release
 ```
 
 首次构建前按上文建立共享源码链接。BAT 读取工程的 Unity 版本，默认查找 Unity Hub 在 Program Files 下安装的编辑器，
-通过 `-batchmode -executeMethod` 直接调用与菜单相同的 `ClientBuilder.Build<平台><模式>` 方法并返回 Unity 退出码。
+通过 `-batchmode -executeMethod` 调用与菜单相同的 `ClientBuilder.Build<平台><模式>` 方法并返回 Unity 退出码。
 自定义安装可设置环境变量 `UNITY_EDITOR` 指向 Unity.exe。Android 需要安装对应的 Android Build Support、SDK、NDK 和 OpenJDK。
 Debug 启用 Development Build 与脚本调试。Release 关闭两者。Windows 使用 Mono x64，Android 使用 IL2CPP，在同一个 APK 中包含 ARMv7 和 ARM64，并在核对产物时检查两种架构的原生库。
 HTTP 仅在开发包允许。真机需要为场景登录 URL 和服务端 Gate 的公开地址配置可达主机，Release 登录需 HTTPS。
 
-每次从菜单或 BAT 构建都会在当前 Unity 工程的 `Builds/<平台>-<模式>-<产品名>-<yyyyMMdd-HHmmss-ffffff>/` 中独立保存日志和产物。
+Windows 编辑器使用 Windows x64 构建目标。旧工程若停在 Android，编辑器加载脚本并退出 Play 后会自动切回 Windows x64。
+
+Android 客户端和 Android AssetBundle 都通过 [AndroidBuild](Shared/DEFramework/Scripts/DE.Client.Editor/Editor/Build/AndroidBuild.cs) 在独立 Unity 进程中构建。Android BAT 使用 .NET 10 SDK 运行同一份 C# 入口。构建前请保存要打包的场景和资源。启动器将磁盘上的 `Assets`、`Packages`、`ProjectSettings` 同步到 `Client/.local/Android/<工程名>/`，展开共享脚本链接。这个目录由启动器维护，首次构建需要完整导入，此后复用独立的 Android 缓存。构建图启动前的错误可查看该目录下的 `Unity.log`。
+
+每次从菜单或 BAT 构建都会在原工程的 `Builds/<平台>-<模式>-<产品名>-<yyyyMMdd-HHmmss-ffffff>/` 中独立保存日志和产物。
 时间戳取本次构建的本地启动时间。以 MOBA 的 Android Debug 构建为例，APK 文件名保持不变。
 
 ```text

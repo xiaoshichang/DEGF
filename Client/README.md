@@ -199,8 +199,9 @@ UGUI 或 TMP 输入框编辑时暂停玩法和普通快捷键，保留点击和�
 安装或修改 Active Input Handling 后需要重启 Unity 编辑器；刷新资源并重新生成 IDE 工程后再执行客户端编译。
 `DE.Client.Foundation/Framework/PlayerInput` 与 Camera 同级；InputModule 管理动作实例集合和应用级输入状态，PlayerInputActions 复制业务模板并消费应用输入许可。
 禁用或失焦立即停用动作，恢复后连续轴按当前设备状态读取，不回放禁用期间的事件；InputSystem 不依赖鉴权状态。
-Demo 动作配置位于 `Assets/Demo/Asb/Input/DemoInputActions.inputactions`，可在 Unity Input Actions 编辑器中修改；沿用 AssetModule 加载和句柄释放。
-Move 绑定 WASD 和手柄左摇杆，MouseLook 绑定鼠标位移，StickLook 绑定右摇杆，Scroll 绑定滚轮，LookHold 绑定鼠标右键，Cancel 绑定 Escape。
+[MMO 动作配置](MMO/Assets/Demo/Asb/Input/DemoInputActions.inputactions) 和 [MOBA 动作配置](MOBA/Assets/Moba/Asb/Input/MobaInputActions.inputactions) 分别在各自的 Unity 工程中编辑，通过 AssetModule 加载和释放。
+创建会话动作副本时，MMO 指定玩法组 Gameplay，MOBA 指定 Battle。界面快捷键从该副本获取，界面关闭时解除订阅。
+MMO 的 Move 绑定 WASD 和手柄左摇杆，MouseLook 绑定鼠标位移，StickLook 绑定右摇杆，Scroll 绑定滚轮，LookHold 绑定鼠标右键，Cancel 绑定 Escape。
 通用 HID 手柄可能被 Input System 识别为 Joystick，而不是 Gamepad；Move 同时绑定 `<Joystick>/stick`。
 当前北通 `HID::BETOP CONTROLLER` 的右摇杆采用 Z / Rz 双轴，使用模拟 2DVector 组合（Right=Z、Down=Rz）及摇杆死区。
 该双轴映射只匹配这一设备布局，不将其他 Joystick 的附加轴假定为右摇杆；其他型号需按 Input Debugger 暴露的控件补充绑定。

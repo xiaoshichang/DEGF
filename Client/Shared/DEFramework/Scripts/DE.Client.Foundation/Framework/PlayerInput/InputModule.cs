@@ -19,6 +19,7 @@ namespace Assets.Scripts.DE.Client.Framework
 
         public static InputModule Instance { get; internal set; }
         private bool HasInput => _uiModule != null && _hasFocus && _uiModule.CanPlayerInput;
+        internal UIActionSet TopScreen => _screens.Count == 0 ? null : _screens[^1];
         public bool IsEditingText => _uiModule.IsEditingText;
         /// <summary>独占界面和文本编辑暂停玩法，普通 HUD 不接管输入。</summary>
         public bool CanReadInput => HasInput && _screens.Count == 0 && !IsEditingText;
@@ -41,9 +42,9 @@ namespace Assets.Scripts.DE.Client.Framework
 
         /// <summary>创建独立动作副本并登记到应用输入模块，调用方负责在玩法清理时 Dispose。</summary>
         /// <param name="template">业务持有的动作配置资源；创建副本不会修改模板。</param>
-        /// <returns>初始未启用的动作副本，业务通过 SetEnabled 设置自己的许可。</returns>
         /// <param name="gameplayMap">由业务指定的玩法动作组。</param>
-        public PlayerInputActions CreateActions(InputActionAsset template, string gameplayMap = "Gameplay")
+        /// <returns>初始未启用的动作副本，业务通过 SetEnabled 设置自己的许可。</returns>
+        public PlayerInputActions CreateActions(InputActionAsset template, string gameplayMap)
         {
             if (_uiModule == null)
             {
@@ -68,15 +69,12 @@ namespace Assets.Scripts.DE.Client.Framework
         internal void Push(UIActionSet screen)
         {
             // 网络回调可能在 GM 打开期间切换业务面板，保持调试层的输入优先级。
-            if (_screens.Count > 0 && _screens[^1] == _uiModule.GMInput)
+            if (TopScreen == _uiModule.GMInput)
             {
                 _screens.Insert(_screens.Count - 1, screen);
                 return;
             }
-            if (_screens.Count > 0)
-            {
-                _screens[^1].SetActive(false);
-            }
+            TopScreen?.SetActive(false);
             _screens.Add(screen);
             _uiModule.ResetPointers();
             _RefreshInputState();
@@ -113,10 +111,7 @@ namespace Assets.Scripts.DE.Client.Framework
 
         private void _RefreshInputState()
         {
-            if (_screens.Count > 0)
-            {
-                _screens[^1].SetActive(HasInput);
-            }
+            TopScreen?.SetActive(HasInput);
             if (!CanReadInput)
             {
                 SetMouseLookEnabled(false);
@@ -155,11 +150,8 @@ namespace Assets.Scripts.DE.Client.Framework
         public void UnInit()
         {
             SetMouseLookEnabled(false);
-            if (_screens.Count > 0)
-            {
-                _screens[^1].SetActive(false);
-                _screens.Clear();
-            }
+            TopScreen?.SetActive(false);
+            _screens.Clear();
             while (_actions.Count > 0)
             {
                 _actions[_actions.Count - 1].Dispose();

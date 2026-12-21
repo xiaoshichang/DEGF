@@ -1,3 +1,4 @@
+using Assets.Scripts.DE.Client.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
@@ -31,6 +32,13 @@ namespace Assets.Scripts.DE.Client.UI
             try
             {
                 base.Process();
+                // UGUI 的自动导航可能跨过透明遮罩，不能让焦点留在下层 HUD。
+                var screen = InputModule.Instance.TopScreen;
+                var selected = eventSystem.currentSelectedGameObject;
+                if (screen != null && selected != null && !selected.transform.IsChildOf(screen.transform))
+                {
+                    eventSystem.SetSelectedGameObject(null);
+                }
             }
             finally
             {

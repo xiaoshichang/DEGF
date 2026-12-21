@@ -1,8 +1,5 @@
-using System.Collections.Generic;
 using Assets.Scripts.DE.Client.Framework;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 
 namespace Moba.Client
 {
@@ -15,8 +12,6 @@ namespace Moba.Client
         private const int HalfWidth = 80;
         private const int HalfHeight = 18;
         private static readonly Plane Ground = new Plane(Vector3.up, Vector3.zero);
-        private readonly List<RaycastResult> _hits = new();
-        private PointerEventData _mouse;
         private CameraRig _camera;
         private Vector3 _localPosition;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -30,7 +25,6 @@ namespace Moba.Client
         private Vector3 _dragStart;
 
         internal bool CameraReady => CameraModule.Instance.IsReady(_camera);
-        internal bool TouchActive { get; set; }
 
         internal void Observe(Vector3 point)
         {
@@ -73,7 +67,7 @@ namespace Moba.Client
             CameraModule.Instance.ActivateCamera(_camera, BlendParam.Cut);
         }
 
-        /// <summary>更新跟随镜头，保留中键拖动、滚轮缩放和空格回跟。</summary>
+        /// <summary>每轮跟随最终显示位置。拖动、缩放和回跟由战斗界面的动作集驱动。</summary>
         internal void Render(Vector3 localPosition)
         {
             _localPosition = localPosition;
@@ -85,35 +79,14 @@ namespace Moba.Client
                     ? Vector3.Lerp(_returnFrom, _localPosition, Mathf.SmoothStep(0, 1, 1 - remaining / ReturnDuration))
                     : _localPosition;
             }
-            var selected = EventSystem.current?.currentSelectedGameObject;
-            var mouse = Mouse.current;
-            if (!InputModule.Instance.CanReadInput || !CameraReady || TouchActive || mouse?.leftButton.isPressed == true
-                || Touchscreen.current?.primaryTouch.press.isPressed == true
-                || selected != null && selected.activeInHierarchy &&
-                    (selected.TryGetComponent<UnityEngine.UI.InputField>(out var field) && field.isFocused
-                    || selected.TryGetComponent<TMPro.TMP_InputField>(out var tmp) && tmp.isFocused))
-            {
-                _dragging = false;
-                return;
-            }
-            if (Keyboard.current?.spaceKey.wasPressedThisFrame == true)
-            {
-                Follow();
-            }
-            if (mouse == null)
-            {
-                _dragging = false;
-                return;
-            }
-            bool startDrag = mouse.middleButton.wasPressedThisFrame;
-            _dragging &= mouse.middleButton.isPressed;
-            float scroll = mouse.scroll.y.ReadValue();
+        }
+
+        internal void StopDrag() => _dragging = false;
+
+        internal void PanAndZoom(Vector2 position, bool startDrag, bool held, float scroll)
+        {
+            _dragging &= held;
             if (!startDrag && !_dragging && scroll == 0)
-            {
-                return;
-            }
-            var position = mouse.position.ReadValue();
-            if ((startDrag || scroll != 0) && OverUI(position))
             {
                 return;
             }
@@ -137,17 +110,6 @@ namespace Moba.Client
             {
                 Observe(_focus.position + _dragStart - point);
             }
-        }
-
-        private bool OverUI(Vector2 position)
-        {
-            var events = EventSystem.current;
-            _mouse ??= new PointerEventData(events);
-            _mouse.position = position;
-            events.RaycastAll(_mouse, _hits);
-            bool blocked = _hits.Count > 0;
-            _hits.Clear();
-            return blocked;
         }
 
         internal void UnInit()

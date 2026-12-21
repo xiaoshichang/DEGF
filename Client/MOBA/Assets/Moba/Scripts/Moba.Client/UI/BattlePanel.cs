@@ -5,15 +5,17 @@ using Moba.Battle;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using static Moba.Client.PanelLayout;
+using static Moba.Client.RoomActions;
 
 namespace Moba.Client
 {
     // ApplicationRoot 在默认顺序的 LateUpdate 更新镜头，随后按最终画面投影头顶状态牌和小地图。
     [DefaultExecutionOrder(100)]
     [PanelMeta("Moba/Asb/UI/BattlePanel.prefab")]
-    public sealed class BattlePanel : MobaPanel
+    public sealed class BattlePanel : PanelBase
     {
-        protected override bool StretchBody => true;
+        private PanelLayout _layout;
         private readonly RectTransform[] _billboards = new RectTransform[BattleSeat.Capacity];
         private BattleGestures _gestures;
         private BattleMinimap _map;
@@ -36,7 +38,7 @@ namespace Moba.Client
             if (visible && (_networkPanel == null || !_networkPanel.isActiveAndEnabled))
             {
                 _networkPanel = NetworkGraphPanel.Open<BattleNetworkPanel>();
-                _networkPanel.Init(Game.CurrentBattle, Game.GetGameSystem<NetworkTimeSync>(), Status.font);
+                _networkPanel.Init(Game.CurrentBattle, Game.GetGameSystem<NetworkTimeSync>(), _layout.Status.font);
             }
             else if (!visible && _networkPanel != null)
             {
@@ -48,90 +50,61 @@ namespace Moba.Client
 
         protected override void Bind()
         {
-            base.Bind();
+            _layout = PanelLayout.Attach(gameObject, stretch: true);
+            var actions = gameObject.AddComponent<UIActionSet>();
             var topLeft = Vector2.up;
             var topRight = Vector2.one;
             var bottomRight = Vector2.right;
             var center = new Vector2(.5f, .5f);
             var navy = new Color32(10, 27, 45, 218);
             var gold = new Color32(255, 219, 152, 255);
-            var surface = Create(Body, "Touch", center, Vector2.zero, Vector2.zero);
+            var surface = Create(_layout.Body, "Touch", center, Vector2.zero, Vector2.zero);
             surface.SetAsFirstSibling();
             surface.anchorMin = Vector2.zero;
             surface.anchorMax = Vector2.one;
             _gestures = surface.gameObject.AddComponent<BattleGestures>();
+            _gestures.BindActions(actions);
             _gestures.color = Color.clear;
 
-            var billboards = Create(Body, "Billboards", center, Vector2.zero, Vector2.zero);
+            var billboards = Create(_layout.Body, "Billboards", center, Vector2.zero, Vector2.zero);
             billboards.SetAsFirstSibling();
             for (int slot = 0; slot < _billboards.Length; ++slot)
             {
                 var plate = Create(billboards, $"Hero {slot + 1}", center, Vector2.zero, new(172, 26));
                 plate.pivot = new(.5f, 0);
                 Fill(plate, navy);
-                var label = Label(plate, "", 18, Color.white);
+                var label = _layout.Label(plate, "", 18, Color.white);
                 ConfigureName(label);
                 plate.gameObject.SetActive(false);
                 _billboards[slot] = plate;
             }
 
-            var frame = Create(Body, "Map frame", topLeft, Vector2.zero, new(244, 244));
+            var frame = Create(_layout.Body, "Map frame", topLeft, Vector2.zero, new(244, 244));
             frame.pivot = topLeft;
             Fill(frame, navy);
             _mapRect = Create(frame, "Map", center, Vector2.zero, new(234, 234));
             _mapRect.gameObject.AddComponent<RectMask2D>();
-            Place(Find<RectTransform>("Player"), topLeft, new(369, -38));
+            Place(_layout.Find<RectTransform>("Player"), topLeft, new(369, -38));
             _performance = (RectTransform)UIModule.Instance.DebugInfoLayerNode.transform.Find("PerformanceDataPanel");
 
-            var info = Create(Body, "Match", topRight, new(-224, -53), new(222, 60));
+            var info = Create(_layout.Body, "Match", topRight, new(-290, -53), new(222, 60));
             Fill(info, navy);
-            _clock = Label(info, "", 27, Color.white, -51);
-            _latency = Label(info, "", 21, new Color32(126, 237, 198, 255), 54);
-            var menu = Create(Body, "Menu", topRight, new(-61, -53), new(84, 68));
-            var background = Fill(menu, navy);
-            background.raycastTarget = true;
-            Label(menu, "MENU", 19, gold);
-            var toggle = menu.gameObject.AddComponent<Button>();
-            toggle.targetGraphic = background;
-            toggle.onClick.AddListener(ToggleMenu);
-            _leave = Find<Button>("Leave");
-            Place((RectTransform)_leave.transform, topRight, new(-104, -133));
-            ((RectTransform)_leave.transform).sizeDelta = new(168, 68);
-            _leave.onClick.AddListener(() => Send("LeaveRoom", Game.CurrentSpaceEntity.Guid));
+            _clock = _layout.Label(info, "", 27, Color.white, -51);
+            _latency = _layout.Label(info, "", 21, new Color32(126, 237, 198, 255), 54);
+            var menu = Create(_layout.Body, "Menu", topRight, new(-90, -53), new(144, 68));
+            GraphicsDialog.Bind(_layout, actions, menu, "MENU", AddSettingsActions);
+            _leave = _layout.Find<Button>("Leave");
             _leave.gameObject.SetActive(false);
 
-            _stick = Disc(Body, BattleControlGraphic.Kind.Stick, Vector2.zero, Vector2.zero, 218);
+            _stick = Disc(_layout.Body, BattleControlGraphic.Kind.Stick, Vector2.zero, Vector2.zero, 218);
             _knob = Disc(_stick, BattleControlGraphic.Kind.Knob, center, Vector2.zero, 80);
-            Label(Disc(Body, BattleControlGraphic.Kind.Attack, bottomRight, new(-152, 142), 174), "ATK", 32, gold);
-            Label(Disc(Body, BattleControlGraphic.Kind.Skill, bottomRight, new(-356, 100), 114), "1", 34, Color.white);
-            Label(Disc(Body, BattleControlGraphic.Kind.Skill, bottomRight, new(-287, 261), 114), "2", 34, Color.white);
-            Label(Disc(Body, BattleControlGraphic.Kind.Skill, bottomRight, new(-123, 346), 114), "3", 34, Color.white);
+            _layout.Label(Disc(_layout.Body, BattleControlGraphic.Kind.Attack, bottomRight, new(-152, 142), 174), "ATK", 32, gold);
+            _layout.Label(Disc(_layout.Body, BattleControlGraphic.Kind.Skill, bottomRight, new(-356, 100), 114), "1", 34, Color.white);
+            _layout.Label(Disc(_layout.Body, BattleControlGraphic.Kind.Skill, bottomRight, new(-287, 261), 114), "2", 34, Color.white);
+            _layout.Label(Disc(_layout.Body, BattleControlGraphic.Kind.Skill, bottomRight, new(-123, 346), 114), "3", 34, Color.white);
 #if !UNITY_EDITOR
-            Find<RectTransform>("Legend").gameObject.SetActive(false);
+            _layout.Find<RectTransform>("Legend").gameObject.SetActive(false);
 #endif
-        }
-
-        private static RectTransform Create(Transform parent, string name, Vector2 anchor, Vector2 offset, Vector2 size)
-        {
-            var rect = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
-            rect.SetParent(parent, false);
-            rect.sizeDelta = size;
-            Place(rect, anchor, offset);
-            return rect;
-        }
-
-        private static void Place(RectTransform rect, Vector2 anchor, Vector2 offset)
-        {
-            rect.anchorMin = rect.anchorMax = anchor;
-            rect.anchoredPosition = offset;
-        }
-
-        private static Image Fill(RectTransform rect, Color color)
-        {
-            var image = rect.gameObject.AddComponent<Image>();
-            image.color = color;
-            image.raycastTarget = false;
-            return image;
         }
 
         private static RectTransform Disc(Transform parent, BattleControlGraphic.Kind kind, Vector2 anchor,
@@ -144,38 +117,22 @@ namespace Moba.Client
             return rect;
         }
 
-        private TMP_Text Label(RectTransform parent, string text, float size, Color color, float offset = 0)
+        private void AddSettingsActions(RectTransform card, UIActionSet actions)
         {
-            var area = parent.rect.size;
-            if (offset != 0) area.x *= .5f;
-            var rect = Create(parent, "Label", new(.5f, .5f), new(offset, 0), area);
-            var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            label.font = Status.font;
-            label.fontSize = size;
-            label.alignment = TextAlignmentOptions.Center;
-            label.color = color;
-            label.raycastTarget = false;
-            label.text = text;
-            return label;
-        }
-
-        private void ToggleMenu()
-        {
-            bool open = !_leave.gameObject.activeSelf;
-            _gestures.enabled = !open;
-            Game.CurrentBattle.Presentation.Camera.TouchActive = open;
-            _leave.gameObject.SetActive(open);
+            var leave = Instantiate(_leave, card);
+            Place((RectTransform)leave.transform, Vector2.one, new(-121, -56));
+            ((RectTransform)leave.transform).sizeDelta = new(168, 62);
+            actions.Bind("LeaveRoom", leave, () => Send(_layout.Status, "LeaveRoom", Game.CurrentSpaceEntity.Guid));
+            leave.gameObject.SetActive(true);
         }
 
         protected override void OnShow(object arg)
         {
-            base.OnShow(arg);
             _performanceHome = _performance.anchoredPosition;
             var battle = Game.CurrentBattle;
             _sync = Game.GetGameSystem<NetworkTimeSync>();
             var views = battle.Presentation.Heroes;
             _map = new BattleMinimap(_mapRect, battle.Battle.GetSystem<BattleNavigationSystem>().Map, views);
-            _gestures.enabled = true;
             _gestures.Bind(battle, _mapRect, _map, _stick, _knob);
             var names = (string[])arg;
             var heroes = battle.Battle.GetSystem<BattleInitDataSystem>().Heroes;
@@ -191,11 +148,11 @@ namespace Moba.Client
             }
             _billboards[views.LocalSlot].SetAsLastSibling();
             var seat = heroes[views.LocalSlot].Seat;
-            Find<Image>("Player/Icon").sprite = views.HeroIcon(views.LocalSlot);
-            var playerName = Find<TMP_Text>("Player/Name");
+            _layout.Find<Image>("Player/Icon").sprite = views.HeroIcon(views.LocalSlot);
+            var playerName = _layout.Find<TMP_Text>("Player/Name");
             ConfigureName(playerName);
             playerName.text = names[views.LocalSlot];
-            var team = Find<TMP_Text>("Player/Team");
+            var team = _layout.Find<TMP_Text>("Player/Team");
             team.text = (seat.TeamId == 1 ? "Blue" : "Red") + "   /   Slot " + seat.SeatId;
             team.color = TeamColor(seat);
         }
@@ -224,15 +181,14 @@ namespace Moba.Client
                 }
                 if (visible)
                 {
-                    RectTransformUtility.ScreenPointToLocalPointInRectangle(Body, screen, null, out var point);
+                    RectTransformUtility.ScreenPointToLocalPointInRectangle(_layout.Body, screen, null, out var point);
                     plate.anchoredPosition = point;
                 }
             }
         }
 
-        protected override void LateUpdate()
+        private void LateUpdate()
         {
-            base.LateUpdate();
             PositionPerformance();
             var battle = Game.CurrentBattle;
             if (battle == null || _map == null)
@@ -278,7 +234,7 @@ namespace Moba.Client
             }
 #endif
             // 性能读数属于独立的调试层，按战斗画布的缩放对齐到英雄信息下方。
-            _performance.position = Body.TransformPoint(Body.rect.xMin + 256, Body.rect.yMax - 88, 0);
+            _performance.position = _layout.Body.TransformPoint(_layout.Body.rect.xMin + 256, _layout.Body.rect.yMax - 88, 0);
         }
 
         protected override void OnHide()
@@ -288,11 +244,9 @@ namespace Moba.Client
             SetNetworkPanel(false);
 #endif
             _gestures.Unbind();
-            _leave.gameObject.SetActive(false);
             _map?.Dispose();
             _map = null;
-            Find<Image>("Player/Icon").sprite = null;
-            base.OnHide();
+            _layout.Find<Image>("Player/Icon").sprite = null;
         }
     }
 }

@@ -18,10 +18,29 @@ Android Debug 包在登录页的 `Login server` 中预填场景地址。手机�
 手动覆盖登录地址时，若 Login 返回回环 Gate 地址，客户端使用本次登录主机和服务端分配的 KCP 端口。
 其他 Gate 地址仍按服务端返回值连接。默认本地集群需要手机能访问电脑的 TCP 14100 及 UDP 14000、14001。
 
-## Android 战斗画质
+## 画质和目标帧率
 
-MOBA 的 Android Debug 和 Release 默认使用 [Android 画质档](../Client/MOBA/ProjectSettings/QualitySettings.asset)。
-该档沿用 Medium 的模型和纹理设置，通过 [UniversalRP_Android](../Client/MOBA/Assets/Settings/UniversalRP_Android.asset) 关闭实时阴影、HDR 和附加光源，保留主方向光，渲染比例为 1.0。Windows 仍使用原有的 Ultra 画质档。
+登录、大厅和房间从右下角 `GRAPHICS` 进入，战斗中从右上角 `MENU` 进入。键盘可按 F2。选择画质和帧率后点 `Apply` 或按 F10 保存，`Cancel` 或 Esc 放弃修改。`Reset` 将待应用选项恢复到推荐值。战斗中打开设置会松开摇杆并取消镜头操作，对局继续运行。
+
+[公共画质模块](../Client/README.md#应用画质) 应用 [MOBA 推荐策略](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/MobaQuality.cs)。硬件分级是初始估计，尚未逐机校准。未识别的 GPU 默认按 Medium 推荐。Android 可选 30、60 FPS，Windows 可选 30、60、120 FPS 或 VSync。仅渲染帧率受设置影响，战斗逻辑保持 30 Hz。
+
+| 设备等级 | Android 首选 | Windows 首选 |
+| --- | --- | --- |
+| Low | Low 30 | Low 60 |
+| Medium | Medium 30 | Medium 60 |
+| High | High 60 | High 60 |
+| Ultra | High 60 | Ultra 120 |
+
+[画质档位](../Client/MOBA/ProjectSettings/QualitySettings.asset) 对应各自的 [URP 配置](../Client/MOBA/Assets/Settings)。下表的缩放指 3D 渲染比例，纹理限制为全局 Mipmap 跳过的最高层数。Android 各档关闭实时阴影、HDR 和附加光源，Windows 各档保留实体实时阴影。
+
+| 画质 | Android 缩放 / MSAA | Windows 缩放 / MSAA | 纹理限制 Android / Windows |
+| --- | --- | --- | --- |
+| Low | 0.65 / 关闭 | 0.8 / 关闭 | 2 / 1 |
+| Medium | 0.8 / 关闭 | 0.9 / 2× | 1 / 1 |
+| High | 0.9 / 2× | 1.0 / 4× | 1 / 1 |
+| Ultra | 1.0 / 4× | 1.0 / 4× | 0 / 0 |
+
+编辑器和开发包可用 `quality.info` 查看设备、分级依据和当前设置，`quality.level High`、`quality.fps 60` 和 `quality.reset` 会立即应用并保存。桌面端 `quality.fps 0` 表示跟随显示器。
 
 Android 玩家和 AI 英雄共用 [HeroShadow 材质](../Client/MOBA/Assets/Moba/Asb/Map/HeroShadow.mat)。
 脚底的柔边椭圆随英雄根节点移动，位于阵营圈内。进行真机性能对比时，在相同镜头和阵容下查看 Profiler 的整帧耗时和 `MainLightShadow` 阶段。
@@ -32,6 +51,8 @@ Android 玩家和 AI 英雄共用 [HeroShadow 材质](../Client/MOBA/Assets/Moba
 
 | 操作 | 效果 |
 | --- | --- |
+| F5 | 登录界面提交登录，大厅刷新房间列表，房间内切换准备状态 |
+| Page Up / Page Down | 在大厅翻页 |
 | 左键在左下区域按住并拖动 | 按下处为摇杆中心。拖出死区后按屏幕方向全速移动。回中、释放或失焦时停止，恢复焦点后重新按下 |
 | 左键按住或拖动小地图 | 小地图紧贴安全区左上角。蓝、红框头像区分阵营，本人头像用金框置顶，浅色框表示镜头视口。按住查看对应位置，松手后用 0.15 秒平滑回到正在移动的本人。再次按下可中断回跟 |
 | 右上角 `MENU` → `Leave Room` | 结束当前对局并离房。右下角普攻和三个技能键仅占位 |

@@ -7,8 +7,9 @@ using UnityEngine.UI;
 namespace Moba.Client
 {
     [PanelMeta("Moba/Asb/UI/LoginPanel.prefab")]
-    public sealed class LoginPanel : MobaPanel
+    public sealed class LoginPanel : PanelBase
     {
+        private PanelLayout _layout;
         private TMP_InputField _address;
         private TMP_InputField _account;
         private TMP_InputField _password;
@@ -16,23 +17,26 @@ namespace Moba.Client
 
         protected override void Bind()
         {
-            base.Bind();
-            _address = Find<TMP_InputField>("LoginAddress");
+            _layout = PanelLayout.Attach(gameObject);
+            var actions = gameObject.AddComponent<UIActionSet>();
+            GraphicsDialog.Bind(_layout, actions);
+            _address = _layout.Find<TMP_InputField>("LoginAddress");
             _address.SetTextWithoutNotify(AuthModule.Instance.LoginUrl);
-            _account = Find<TMP_InputField>("Account");
-            _password = Find<TMP_InputField>("Password");
+            _account = _layout.Find<TMP_InputField>("Account");
+            _password = _layout.Find<TMP_InputField>("Password");
             _password.contentType = TMP_InputField.ContentType.Password;
-            _login = Find<Button>("Login");
-            _login.onClick.AddListener(Login);
+            _login = _layout.Find<Button>("Login");
+            actions.Bind("SignIn", _login, Login, "<Keyboard>/f5");
             _password.onSubmit.AddListener(_ => Login());
         }
 
         protected override void OnShow(object arg)
         {
-            base.OnShow(arg);
-            Status.text = AuthModule.Instance.LastLogoutResult is { Confirmed: false } result ? result.Reason : string.Empty;
+            _layout.Status.text = AuthModule.Instance.LastLogoutResult is { Confirmed: false } result ? result.Reason : string.Empty;
             _address.interactable = _login.interactable = !AuthModule.Instance.IsBusy;
         }
+
+        protected override void OnHide() { }
 
         // 简写地址沿用场景的协议、端口和鉴权路径，完整 URL 则直接交给鉴权模块。
         private static string LoginAddress(string text, string defaultUrl)
@@ -64,7 +68,7 @@ namespace Moba.Client
             _address.SetTextWithoutNotify(address ?? AuthModule.Instance.LoginUrl);
             _address.interactable = _login.interactable = false;
             AuthModule.Instance.Login(_account.text, _password.text,
-                onStateChanged: state => Status.text = state switch
+                onStateChanged: state => _layout.Status.text = state switch
                 {
                     AuthState.HttpAuthenticating => "Signing in...",
                     AuthState.KcpConnecting or AuthState.HandShaking => "Connecting...",
@@ -74,7 +78,7 @@ namespace Moba.Client
                 onSucceeded: _ => UIModule.Instance.PushPanel<LobbyPanel>(),
                 onFailed: error =>
                 {
-                    Status.text = error;
+                    _layout.Status.text = error;
                     _address.interactable = _login.interactable = true;
                 },
                 loginUrlOverride: address);

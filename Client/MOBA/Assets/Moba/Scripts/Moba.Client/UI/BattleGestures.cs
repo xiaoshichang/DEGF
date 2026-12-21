@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using Assets.Scripts.DE.Client.Framework;
+using Assets.Scripts.DE.Client.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -15,6 +17,12 @@ namespace Moba.Client
         internal const float Radius = 88;
         private static readonly Vector2 Rest = new(186, 166);
         private ClientBattle _battle;
+        private UIActionSet _actions;
+        private InputAction _follow;
+        private InputAction _drag;
+        private InputAction _zoom;
+        private readonly List<RaycastResult> _hits = new();
+        private PointerEventData _mouse;
         private BattleCamera ViewCamera => _battle.Presentation.Camera;
         private RectTransform _mapRect;
         private BattleMinimap _map;
@@ -24,6 +32,15 @@ namespace Moba.Client
         private Mouse _moveMouse;
         private int? _look;
         private Vector2 _origin;
+
+        internal void BindActions(UIActionSet actions)
+        {
+            _actions = actions;
+            _actions.Cancelled += Cancel;
+            _follow = actions.Bind("Follow", "<Keyboard>/space");
+            _drag = actions.Bind("Pan", "<Mouse>/middleButton");
+            _zoom = actions.Bind("Zoom", "<Mouse>/scroll/y", InputActionType.Value);
+        }
 
         internal void Bind(ClientBattle battle, RectTransform mapRect, BattleMinimap map,
             RectTransform stick, RectTransform knob)
@@ -64,7 +81,7 @@ namespace Moba.Client
 
         public void OnPointerDown(PointerEventData e)
         {
-            if (e.button != PointerEventData.InputButton.Left || !InputModule.Instance.CanReadInput || !ViewCamera.CameraReady)
+            if (e.button != PointerEventData.InputButton.Left || !_actions.IsActive || !ViewCamera.CameraReady)
             {
                 return;
             }
@@ -88,7 +105,7 @@ namespace Moba.Client
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, e.position, null, out _origin);
                 _stick.anchoredPosition = _origin - rectTransform.rect.min;
             }
-            ViewCamera.TouchActive = true;
+            ViewCamera.StopDrag();
         }
 
         public void OnDrag(PointerEventData e)
@@ -149,11 +166,6 @@ namespace Moba.Client
                 _look = null;
                 ViewCamera.Follow(smooth: true);
             }
-            else
-            {
-                return;
-            }
-            ViewCamera.TouchActive = _move.HasValue || _look.HasValue;
         }
 
         private void ReleaseMove()
@@ -161,7 +173,6 @@ namespace Moba.Client
             _move = null;
             _moveMouse = null;
             ResetStick();
-            ViewCamera.TouchActive = _look.HasValue;
         }
 
         private void ResetStick()
@@ -171,25 +182,18 @@ namespace Moba.Client
             _battle.Input.ReleaseStick();
         }
 
-        private void OnApplicationFocus(bool focused)
-        {
-            if (!focused && (_move.HasValue || _look.HasValue))
-            {
-                Cancel();
-            }
-        }
-
         private void Update()
         {
-            if (!_move.HasValue && !_look.HasValue)
+            if (!_actions.IsActive || _battle == null)
             {
                 return;
             }
-            if (!InputModule.Instance.CanReadInput || !EventSystem.current.isFocused)
+            if (!_move.HasValue && !_look.HasValue)
             {
-                Cancel();
+                ReadCameraActions();
+                return;
             }
-            else if (_move.HasValue && _battle.FrameStateSync.IsStopped)
+            if (_move.HasValue && _battle.FrameStateSync.IsStopped)
             {
                 ReleaseMove();
             }
@@ -207,17 +211,59 @@ namespace Moba.Client
             }
         }
 
+        private void ReadCameraActions()
+        {
+            var mouse = Mouse.current;
+            var selected = EventSystem.current.currentSelectedGameObject;
+            if (!ViewCamera.CameraReady || mouse?.leftButton.isPressed == true
+                || Touchscreen.current?.primaryTouch.press.isPressed == true
+                || selected != null && (selected.TryGetComponent<InputField>(out var field) && field.isFocused
+                    || selected.TryGetComponent<TMPro.TMP_InputField>(out var tmp) && tmp.isFocused))
+            {
+                ViewCamera.StopDrag();
+                return;
+            }
+            if (_follow.WasPressedThisFrame())
+            {
+                ViewCamera.Follow();
+            }
+            if (mouse == null)
+            {
+                ViewCamera.StopDrag();
+                return;
+            }
+            bool startDrag = _drag.WasPressedThisFrame();
+            float scroll = _zoom.ReadValue<float>();
+            var position = mouse.position.ReadValue();
+            if ((startDrag || scroll != 0) && OverUI(position))
+            {
+                return;
+            }
+            ViewCamera.PanAndZoom(position, startDrag, _drag.IsPressed(), scroll);
+        }
+
+        private bool OverUI(Vector2 position)
+        {
+            var events = EventSystem.current;
+            _mouse ??= new PointerEventData(events);
+            _mouse.position = position;
+            events.RaycastAll(_mouse, _hits);
+            bool blocked = _hits.Count > 0;
+            _hits.Clear();
+            return blocked;
+        }
+
         private void Cancel()
         {
             // 离房时对局可能先于面板清理，不能再访问已经销毁的镜头。
             if (_battle?.Presentation.Camera != null)
             {
                 ResetStick();
+                ViewCamera.StopDrag();
                 if (_look.HasValue)
                 {
                     ViewCamera.Follow();
                 }
-                ViewCamera.TouchActive = false;
             }
             _move = _look = null;
             _moveMouse = null;

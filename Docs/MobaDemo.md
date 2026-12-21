@@ -216,7 +216,7 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 | 1009 | 星帷 · 梦境术士 | [Oracle](../Client/MOBA/Assets/Moba/Asb/Character/Oracle) |
 | 1010 | 行云 · 破阵武僧 | [Monk](../Client/MOBA/Assets/Moba/Asb/Character/Monk) |
 
-`attributes` 保存 [11 项基础属性](MobaHeroAttributes.md)，普攻间隔和前摇分别为 `attackIntervalSeconds` 和 `attackWindupSeconds`。`basicAttack.type` 区分近战 `Melee` 和远程 `Ranged`。属性初值供 M6 后续战斗接入，当前移动仍使用共享移动系统的默认速度。
+`attributes` 保存 [11 项基础属性](MobaHeroAttributes.md)，普攻间隔和前摇分别为 `attackIntervalSeconds` 和 `attackWindupSeconds`。`basicAttack.type` 区分近战 `Melee` 和远程 `Ranged`。服务端开局时冻结属性，英雄移动使用本单位的有效移速。
 
 在 Unity 的 **MOBA → 英雄编辑器** 打开[专用窗口](../Client/MOBA/Assets/Moba/Editor/HeroEditorWindow.cs)，按 ID、名字或职业搜索，修改属性、普攻方式和资源后点击“保存 JSON”。ID 与文件名固定。外部修改后可重新加载当前文件或重新扫描目录。保存只更新源文件，客户端重新进入运行模式、服务端重启后加载新值，已发布的客户端需重新打包。
 
@@ -232,7 +232,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
   AI 按席位顺序循环使用升序英雄 ID，`AvatarId` 为空。AI 不创建局外 Avatar、连接或输入队列，不参与房主转移和就绪校验。
 - 房间从本局分配器按席位取 ID，生成随机种子和出生姿态。原型阵型的蓝、红队分别在 X = −65、+65 处面向对方，队内 Y 依次为 −4、−2、0、2、4。
   同队相邻中心间隔 2 米，此阵型要求 `0 < CollisionRadius < 1`，确保初始碰撞体互不接触。
-- 服务端一次编码[开局数据](Protocol/MobaBattleSerialization.md#开局数据)，同一局向各真人发送相同的 456 字节，包含本局统一的 `BattleStartTimeUs`。客户端检查房间、本人席位和本地英雄配置后才启动。
+- 服务端一次编码[开局数据](Protocol/MobaBattleSerialization.md#开局数据)，同一局向各真人发送相同的 856 字节，包含本局统一的 `BattleStartTimeUs` 和各席位基础属性。客户端检查房间、本人席位和本地英雄配置后才启动。
   接管会话从空间快照取得对局 ID，通过 `RequestBattleLineup(roomId, battleId)` 取得原始开局包。发送成功后仅该成员下一份快照从全量开始。
   开局包只描述第 0 帧，不能恢复进行中的动态玩法状态。
 - 结束对局清空阵容及真人就绪状态，保留仍在房间内的真人席位和选择。下次开局重新补位。
@@ -282,21 +282,24 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 3 | `BattleCollisionSystem` | 创建[碰撞世界](Foundation/CollisionWorld.md)，管理碰撞体到实体 ID 的映射 |
 | 4 | `BattleEntitySystem` | 建立实体索引和有序集合，第二阶段才创建英雄 |
 | 5 | `BattleNavigationSystem` | 注册静态墙体、校验出生点，提供[目标修正、直线检测和寻路](MobaNavigation.md) |
-| 6 | `BattleMovementSystem` | 处理移动与停止，按逻辑帧推进英雄 |
+| 6 | `BattleManaSystem` | 在每个整秒为有生命的权威英雄回复 8 点法力，上限封顶 |
+| 7 | `BattleMovementSystem` | 处理移动与停止，按逻辑帧推进英雄 |
 
 系统通过 `Battle.GetSystem<T>()` 获取。仅实现 `IBattleFixedTick` 的系统按注册顺序参与每个逻辑步，全部执行完成后才提交帧号。
-当前只有移动系统逐帧执行。[模拟模式](MobaNetworkTiming.md#权威状态与模拟状态分离)由实体持有，服务端全部为 `Authority`，客户端初始化时全部为 `Proxy`，预测就绪后仅本人为 `Prediction`。
+[模拟模式](MobaNetworkTiming.md#权威状态与模拟状态分离)由实体持有，服务端全部为 `Authority`，客户端初始化时全部为 `Proxy`，预测就绪后仅本人为 `Prediction`。
 各系统只推进参与模拟的实体。相同种子还需要相同的取值顺序和参数才能复现结果，表现层不得消耗局内随机流。
 
 `BattleEntitySystem.Entities` 按创建顺序遍历，`GetEntity` 和 `TryGetEntity` 按 ID 查询。真人和 AI 均为
 [BattleHero](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleHero.cs)，阵营与英雄配置来自冻结的 `Seat`。
-每名英雄依次初始化姿态、碰撞和移动组件，支持通过 `GetComponent<T>()` 访问，组件不单独逐帧更新。
+每名英雄依次初始化属性、资源、姿态、碰撞和移动组件，支持通过 `GetComponent<T>()` 访问，组件不单独逐帧更新。
 
+- `BattleAttributeSet` 统一保存当前生命、当前法力、上限及其他战斗属性。`BattleAttributeComponent` 负责即时写入、可撤销修正和属性通知，详见[运行时读写](MobaHeroAttributes.md#运行时读写)。
+- `BattleResourceComponent` 负责扣血、治疗、扣蓝、回蓝和带原因的业务通知，直接读取属性集。客户端从快照静默还原属性集，预测期间只推进移动。
 - `BattleTransformComponent` 持有定点位置和朝向。调用 `SetPosition` 时，碰撞组件会同步移动圆形碰撞体。
 - `BattleCollisionComponent` 用出生点和半径注册单位层碰撞体，销毁时解除位置订阅并注销碰撞体。查询只提供几何结果，当前不处理推挤或伤害。
 - `BattleMovementComponent` 以 `BattleMovementState` 保存路径、游标、段进度、积分余数、速度和移动限制。换路和推进时标记所属实体的 `ChangedFrameID`。
-- `BattleProperty` 独立于 DEGF 属性。席位和半径标为 `Initial`，位置、朝向和移动状态标为 `Sync`。引用和碰撞句柄仅在本端有效。
-  标记只描述用途。开局和移动状态均显式编解码，尚未生成属性差异、自动同步或回放逻辑。
+- `BattleProperty` 独立于 DEGF 属性。席位和半径标为 `Initial`，位置、朝向、移动、有效属性和当前资源标为 `Sync`。引用和碰撞句柄仅在本端有效。
+  标记只描述用途。开局和状态快照均显式编解码。
 
 结束时先按创建逆序销毁实体，每个实体逆序清理组件，再逆序关闭系统。初始化失败沿用相同的清理入口，包含部分初始化的系统或实体。
 

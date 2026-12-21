@@ -47,6 +47,7 @@ namespace Moba.Battle
                 RegisterSystem(new BattleCollisionSystem());
                 RegisterSystem(new BattleEntitySystem(initialMode));
                 RegisterSystem(new BattleNavigationSystem(map));
+                RegisterSystem(new BattleManaSystem());
                 RegisterSystem(new BattleMovementSystem());
 
                 foreach (var system in _systems)

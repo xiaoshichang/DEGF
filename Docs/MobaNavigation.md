@@ -52,7 +52,7 @@ Unity XZ 对应逻辑 XY，单位为米。每轴格号为 `floor((坐标 + 100) 
 - **净空**　按整个格子到原始墙体的最近距离判断，相切也标为阻挡。仅保留与地图中心相连的区域。默认半径直接用文件中的网格，其他半径按原始矩形每局各烘焙一次。开局校验十个出生点。碰撞世界注册[原始墙体](Foundation/CollisionWorld.md#单位与地形)，不重复扩张。
 - **路径目标**　寻路时保留可通行目标的精确坐标。目标不可达时向外逐圈找最近的可达格心，距离相同取行优先索引较小者。
 - **直达与绕行**　逐格检查线段，经过角点时两个侧格必须都可通行。直达跳过 A*，否则按直走 10、斜走 14 搜索八邻域，同样禁止切角。依次按预计总成本、剩余估价、格号决定出队顺序。回溯后合并共线段，再用相同的直线判定跳过可省略的拐点。
-- **移动**　[BattleMovementSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleMovementSystem.cs) 只为参与模拟的实体处理[移动与停止](Protocol/MobaBattleInput.md#移动与停止)。默认速度 7 米/秒，按 30 Hz 积分，保留除法余数。单位之间允许穿过。
+- **移动**　[BattleMovementSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleMovementSystem.cs) 只为参与模拟的实体处理[移动与停止](Protocol/MobaBattleInput.md#移动与停止)。按英雄有效移速（米/秒）以 30 Hz 积分，变速保留除法余数和路径进度。单位之间允许穿过。
 - **方向移动**　零方向立即停止并保留朝向。非零方向用定点数归一化，逻辑朝向跟随摇杆方向，模型按转速上限转身，正面顶墙时也能转向。
 - **贴墙滑动**　`MoveAndSlide` 与 `CanMove` 共用按英雄半径烘焙的网格和线段检查。以最先碰到的格边确定墙面法线，将法向位移限制到墙边，保留原切向位移。滑动遇到第二面墙时限制另一轴，禁止穿过墙角。
 - **路径移动**　保留寻路与路径拉直供 AI 使用。拐点只读共享，从段起点计算累计距离，跨段时继续消耗剩余距离。到达终点或主动停止时切回静止。

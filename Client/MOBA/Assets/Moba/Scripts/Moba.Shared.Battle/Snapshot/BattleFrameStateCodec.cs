@@ -9,7 +9,7 @@ namespace Moba.Battle
     public sealed class BattleFrameStateCodec
     {
         private const int PosePrecision = 10000;
-        private const int MaxHeroBytes = 16 + BattleMovementCodec.MaxStateBytes;
+        private const int MaxHeroBytes = 16 + BattleMovementCodec.MaxStateBytes + BattleAttributeCodec.MaxStateBytes;
         private readonly BattleInstance _battle;
         private readonly BattleInitData _init;
 
@@ -52,6 +52,7 @@ namespace Moba.Battle
                 writer.WriteVector2Int32(state.Position, PosePrecision);
                 writer.WriteVector2Int32(state.Direction, PosePrecision);
                 BattleMovementCodec.WriteState(ref writer, state.Movement, full, frameID);
+                BattleAttributeCodec.WriteState(ref writer, state.Attributes, full, hero.AttributeComponent.ChangedFrameID == frameID);
             }
             return writer.WrittenSpan.ToArray();
         }
@@ -100,7 +101,12 @@ namespace Moba.Battle
                         {
                             return false;
                         }
-                        destination.HeroStates[i] = new BattleHeroState(position, direction, _init.Heroes[i].CollisionRadius, movement);
+                        if (!BattleAttributeCodec.TryReadState(ref reader, full, _init.Heroes[i].Attributes, destination.HeroStates[i].Attributes,
+                            movement.Speed, out var attributes))
+                        {
+                            return false;
+                        }
+                        destination.HeroStates[i] = new BattleHeroState(position, direction, movement, attributes);
                     }
                     reader.RequireEnd();
                 }

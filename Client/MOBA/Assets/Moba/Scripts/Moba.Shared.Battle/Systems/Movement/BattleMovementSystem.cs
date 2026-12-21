@@ -5,7 +5,6 @@ namespace Moba.Battle
     /// <summary>权威与预测实体共用方向和路径移动。代理只接收已验证的权威状态。</summary>
     public sealed class BattleMovementSystem : BattleSystem, IBattleFixedTick
     {
-        public const int DefaultSpeed = 7;
         private BattleNavigationSystem _navigation;
         private BattleEntitySystem _entities;
 

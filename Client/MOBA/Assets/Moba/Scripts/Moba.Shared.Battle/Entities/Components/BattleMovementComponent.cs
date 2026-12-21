@@ -13,10 +13,14 @@ namespace Moba.Battle
         public ReadOnlySpan<FixedVector2> RemainingPath => _state.RemainingPath;
         public bool IsMoving => _state.IsMoving;
 
+        /// <summary>出生时直接使用本单位的有效移速。</summary>
         protected override void OnInit()
         {
-            _state.Speed = BattleMovementSystem.DefaultSpeed;
+            _state.Speed = Owner.GetComponent<BattleAttributeComponent>().Set.MoveSpeed.CurrentValue;
         }
+
+        // 属性提交统一标记实体。变速不重置方向、路径、积分余数或停步状态。
+        internal void SetSpeed(FixedPoint speed) => _state.Speed = speed;
 
         // 还原不触发换路，也不清除段进度和积分余数。
         internal void RestoreState(in BattleMovementState state) => _state = state;

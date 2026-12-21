@@ -8,7 +8,7 @@ namespace Moba.Battle
     public static class BattleInitDataCodec
     {
         private const int Precision = 10000;
-        private const int HeroBytes = 16 + 4 + 4 + 8 + 8 + 4;
+        private const int HeroBytes = 16 + 4 + 4 + 8 + 8 + 11 * 4;
         public const int MessageBytes = 8 + 8 + BattleSeat.Capacity * HeroBytes;
 
         public static byte[] Encode(BattleInitData data)
@@ -28,7 +28,18 @@ namespace Moba.Battle
                 writer.WriteUInt32(hero.EntityId.Value);
                 writer.WriteVector2Int32(hero.SpawnPosition, Precision);
                 writer.WriteVector2Int32(hero.SpawnDirection, Precision);
-                writer.WriteFixedInt32(hero.CollisionRadius, Precision);
+                var a = hero.Attributes;
+                writer.WriteInt32(a.MaxHealth);
+                writer.WriteInt32(a.MaxMana);
+                writer.WriteInt32(a.AttackDamage);
+                writer.WriteInt32(a.AbilityPower);
+                writer.WriteInt32(a.Armor);
+                writer.WriteInt32(a.MagicResist);
+                writer.WriteFixedInt32(a.MoveSpeed, Precision);
+                writer.WriteFixedInt32(a.AttackRange, Precision);
+                writer.WriteFixedInt32(a.AttackIntervalSeconds, Precision);
+                writer.WriteFixedInt32(a.AttackWindupSeconds, Precision);
+                writer.WriteFixedInt32(a.CollisionRadius, Precision);
             }
             return message;
         }
@@ -49,8 +60,21 @@ namespace Moba.Battle
             {
                 var seat = new BattleSeat(i + 1, new Guid(reader.ReadBytes(16)), reader.ReadInt32());
                 var id = new BattleEntityId(reader.ReadUInt32());
-                heroes[i] = new HeroInitData(seat, id, reader.ReadVector2Int32(Precision),
-                    reader.ReadVector2Int32(Precision), reader.ReadFixedInt32(Precision));
+                var position = reader.ReadVector2Int32(Precision);
+                var direction = reader.ReadVector2Int32(Precision);
+                var attributes = new BattleAttributeValues(reader.ReadInt32(), reader.ReadInt32())
+                {
+                    AttackDamage = reader.ReadInt32(),
+                    AbilityPower = reader.ReadInt32(),
+                    Armor = reader.ReadInt32(),
+                    MagicResist = reader.ReadInt32(),
+                    MoveSpeed = reader.ReadFixedInt32(Precision),
+                    AttackRange = reader.ReadFixedInt32(Precision),
+                    AttackIntervalSeconds = reader.ReadFixedInt32(Precision),
+                    AttackWindupSeconds = reader.ReadFixedInt32(Precision),
+                    CollisionRadius = reader.ReadFixedInt32(Precision)
+                };
+                heroes[i] = new HeroInitData(seat, id, position, direction, attributes);
             }
             try
             {

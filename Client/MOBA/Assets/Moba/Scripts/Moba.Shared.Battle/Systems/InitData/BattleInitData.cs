@@ -44,7 +44,7 @@ namespace Moba.Battle
                 var seat = hero.Seat;
                 if (seat.SeatId != i + 1 || seat.HeroId <= 0 || (!seat.IsAI && !players.Add(seat.AvatarId))
                     || !hero.EntityId.IsValid || !entities.Add(hero.EntityId)
-                    || hero.SpawnDirection == FixedVector2.Zero || hero.CollisionRadius <= FixedPoint.Zero)
+                    || hero.SpawnDirection == FixedVector2.Zero || !hero.Attributes.IsValidBase)
                 {
                     throw new InvalidDataException($"Invalid hero at seat {i + 1}.");
                 }

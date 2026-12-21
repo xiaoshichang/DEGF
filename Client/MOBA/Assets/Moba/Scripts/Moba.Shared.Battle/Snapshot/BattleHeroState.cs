@@ -8,16 +8,20 @@ namespace Moba.Battle
     {
         public FixedVector2 Position { get; }
         public FixedVector2 Direction { get; }
-        public FixedPoint CollisionRadius { get; }
+        public FixedPoint CollisionRadius => Attributes.CollisionRadius;
+        public BattleAttributeValues Attributes { get; }
+        public int Health => Attributes.Health;
+        public int Mana => Attributes.Mana;
         public BattleMovementState Movement { get; }
         public ReadOnlySpan<FixedVector2> RemainingPath => Movement.RemainingPath;
         public bool IsMoving => Movement.IsMoving;
 
-        internal BattleHeroState(FixedVector2 position, FixedVector2 direction, FixedPoint collisionRadius, in BattleMovementState movement)
+        internal BattleHeroState(FixedVector2 position, FixedVector2 direction, in BattleMovementState movement,
+            in BattleAttributeValues attributes)
         {
             Position = position;
             Direction = direction;
-            CollisionRadius = collisionRadius;
+            Attributes = attributes;
             Movement = movement;
         }
     }

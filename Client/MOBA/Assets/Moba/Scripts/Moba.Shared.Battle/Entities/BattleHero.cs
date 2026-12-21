@@ -11,12 +11,17 @@ namespace Moba.Battle
         public BattleTransformComponent Transform { get; }
         public BattleCollisionComponent Collision { get; }
         public BattleMovementComponent Movement { get; } = new();
+        public BattleAttributeComponent AttributeComponent { get; }
+        public BattleAttributeSet Attributes => AttributeComponent.Set;
+        public BattleResourceComponent Resources { get; } = new();
 
-        public BattleHeroState CaptureState() => new BattleHeroState(Transform.Position, Transform.Direction, Collision.Radius, Movement.State);
+        public BattleHeroState CaptureState() =>
+            new BattleHeroState(Transform.Position, Transform.Direction, Movement.State, AttributeComponent.State);
 
         internal override void RestoreState(BattleFrameState frame)
         {
             ref readonly var state = ref frame.Heroes[Seat.SeatId - 1];
+            AttributeComponent.RestoreState(state.Attributes);
             if (Transform.Position != state.Position)
             {
                 // 复用位置变更通知，同步更新本局碰撞体。
@@ -29,13 +34,16 @@ namespace Moba.Battle
         internal BattleHero(in HeroInitData hero) : base(hero.EntityId)
         {
             Seat = hero.Seat;
+            AttributeComponent = new BattleAttributeComponent(hero.Attributes, Movement, Resources);
             Transform = new BattleTransformComponent(hero.SpawnPosition, hero.SpawnDirection);
             Collision = new BattleCollisionComponent(hero.CollisionRadius);
         }
 
-        /// <summary>先建立逻辑姿态，碰撞体才能在正确的出生点注册。</summary>
+        /// <summary>资源与移动依赖基础属性，碰撞注册依赖出生姿态。</summary>
         protected override void OnInit()
         {
+            AddComponent(AttributeComponent);
+            AddComponent(Resources);
             AddComponent(Transform);
             AddComponent(Collision);
             AddComponent(Movement);

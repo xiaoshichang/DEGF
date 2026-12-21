@@ -132,16 +132,14 @@ public partial class ServerMOBASpace : ServerSpace
             var seat = players.TryGetValue(id, out var player)
                 ? new BattleSeat(id, player.Guid, player.HeroId)
                 : new BattleSeat(id, Guid.Empty, _heroes.Keys[i % _heroes.Count]);
-            var radius = (FixedPoint)_heroes[seat.HeroId].Attributes.CollisionRadius;
-            if (radius <= FixedPoint.Zero || radius >= FixedPoint.One)
-            {
-                throw new InvalidOperationException($"Hero {seat.HeroId} requires a collision radius greater than 0 and less than 1 for this formation.");
-            }
+            var a = _heroes[seat.HeroId].Attributes;
+            var attributes = BattleAttributeValues.FromConfig(a.MaxHealth, a.MaxMana, a.AttackDamage, a.AbilityPower, a.Armor, a.MagicResist,
+                a.MoveSpeed, a.AttackRange, a.AttackIntervalSeconds, a.AttackWindupSeconds, a.CollisionRadius);
 
             int facing = seat.TeamId == 1 ? 1 : -1;
             int offset = (i % BattleSeat.TeamSize - BattleSeat.TeamSize / 2) * 2;
             var position = new FixedVector2(-65 * facing, offset);
-            heroes[i] = new HeroInitData(seat, entityIds.Allocate(), position, new FixedVector2(facing, 0), radius);
+            heroes[i] = new HeroInitData(seat, entityIds.Allocate(), position, new FixedVector2(facing, 0), attributes);
         }
         return new BattleInitData(Guid.NewGuid(), (ulong)Random.Shared.NextInt64(), MonotonicTime.NowMicroseconds, heroes);
     }

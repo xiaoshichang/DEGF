@@ -21,7 +21,58 @@ DEGF · MOBA　/　英雄属性与结算规则　/　10 名英雄，30 个主动
 | 身上效果 | 护盾、属性加减、异常、免疫、标记、周期效果和链接 | 每份效果保留来源、目标、技能、实例和时限。按需记录层数、余量、下次触发时间 |
 | 当次结算 | 该次穿透、暴击、原始伤害、盾吸收、实际扣血、击杀归属 | 由一次出手或命中产生。已经飞出的箭保存自己的出手值，不能回写英雄面板 |
 
-**当前工程边界。** `BattleHero` 已有席位、变换、碰撞和移动组件，`BattleHeroState` 保存位置、朝向、半径和移动状态。下文的资源、战斗属性、技能和效果是 M6 要补齐的内容。英雄配置中的名称、称号、职业、模型和头像用于选择与展示，职业名称不参与数值计算。
+**当前工程边界。** `BattleHero` 已装配属性、资源、变换、碰撞和移动组件，`BattleHeroState` 保存已结算的属性、当前资源和运动状态。技能、Buff、护盾、伤害减免和死亡流程仍属于后续工作。职业名称不参与数值计算。
+
+### 运行时读写
+
+属性层参考 Unreal GAS 的 [FGameplayAttributeData](https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Plugins/GameplayAbilities/FGameplayAttributeData)
+和 [FGameplayModifierInfo](https://dev.epicgames.com/documentation/unreal-engine/API/Plugins/GameplayAbilities/FGameplayModifierInfo)。共享战斗库保留整数与定点数、权威写入和即时计算。
+
+| 入口 | 责任 |
+| --- | --- |
+| [BattleAttributeSet](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeSet.cs) | `hero.Attributes` 持有当前生命 `Health`、当前法力 `Mana` 和 14 项面板属性。每项都有 `Id`、`BaseValue`、`CurrentValue` 和 `Changed` |
+| [BattleAttributeComponent](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeComponent.cs) | `hero.AttributeComponent` 统一提交即时变化和按来源管理的修正，负责属性通知与快照同步 |
+| [BattleResourceComponent](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleResourceComponent.cs) | `hero.Resources` 负责资源结算和带原因的业务通知。当前量与缺失量直接从属性集读取或计算 |
+| [BattleAttributeAggregator](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeModifier.cs) | 每次提交按目标属性汇总仍生效的修正，包含被替换来源中已删除的属性。相同属性只计算一次 |
+
+**即时结算**。开局时属性集按上限初始化生命和法力。`hero.Resources.CurrentHealth` 与 `hero.Attributes.Health.CurrentValue` 读取同一个值，法力同理。
+通过 `hero.Resources` 的 `LoseHealth`、`Heal`、`TrySpendMana`、`RestoreMana` 执行扣血、治疗、扣蓝、回蓝。`MissingHealth` 和 `MissingMana` 按有效上限与当前量计算。
+生命和法力只接受即时结算，`BaseValue` 与 `CurrentValue` 同步变化。客户端从快照静默还原两者。法力不足时整笔扣费失败。
+
+```csharp
+// 假设初始法力为 400 / 400
+bool spent = hero.Resources.TrySpendMana(20);
+int current = hero.Attributes.Mana.CurrentValue; // 380，与 hero.Resources.CurrentMana 相同
+int maximum = hero.Attributes.MaxMana.CurrentValue; // 400
+```
+
+**可撤销修正**。每条修正只传入目标属性、运算和数值。每个非零来源号在目标单位内独立。下例两项同时生效，只修改最大生命的当前值。
+
+```csharp
+var maxHealth = hero.Attributes.MaxHealth;
+hero.AttributeComponent.ApplyBatch(
+    new BattleAttributeChange(1, new BattleAttributeModifier(maxHealth.Id, BattleModifierOp.AddBase, 500)),
+    new BattleAttributeChange(2, new BattleAttributeModifier(maxHealth.Id, BattleModifierOp.MultiplyAdditive, FixedPoint.FromRatio(3, 100))));
+int basis = maxHealth.BaseValue;        // 磐盾 1650
+int current = maxHealth.CurrentValue;   // 2214
+hero.AttributeComponent.RemoveSource(1); // 只剩 1.03 倍，当前上限为 1699
+```
+
+沿用 GAS 的[修正运算顺序](https://dev.epicgames.com/documentation/unreal-engine/API/Plugins/GameplayAbilities/EGameplayModOp__Type?application_version=5.8)，当前开放三种运算。
+
+| 运算 | 可写属性 | 数值示例 |
+| --- | --- | --- |
+| `AddBase` | 最大生命、攻击力、双抗、攻速加成、韧性 | 固定加 500 传 500。攻速加成增加 30 个百分点传 0.30。贡献在乘法前累加，撤销时基础值不变 |
+| `MultiplyAdditive` | 最大生命、移动速度加速 | 传比例增量，提高 3% 传 0.03。倍率从 1 开始累加，1 + 0.30 + 0.15 = 1.45 |
+| `MultiplyCompound` | 移动速度减速、受治疗倍率 | 减速 45% 传 0.55，重伤 35% 传 0.65。分别取最强一项后乘在最后 |
+
+`ReplaceSource` 整份替换同一来源，修改多个来源使用 `ApplyBatch`。同一来源内，目标属性和运算都相同的重复条目会报错。
+不同来源的普通修正按运算叠加。减速和重伤各取最低的剩余倍率。技能设计中的同名增益、同名减抗互斥留给后续效果系统处理。
+
+写入时由 `PreAttributeChange` 计算候选值、检查范围并更新派生间隔。整批通过后，属性集在 `PostAttributeChange` 中同步移动状态并按新生命上限裁减超出量。
+随后按属性发布 `Changed(oldValue, newValue)`。仅换来源而数值相同时不发通知。回调中禁止重入修改同一单位。
+关注数值时订阅 `hero.Attributes.Health.Changed` 或 `hero.Attributes.Mana.Changed`。需要变化原因时订阅随后发布的 `hero.Resources.HealthChanged` 或 `hero.Resources.ManaChanged`。
+例如已有 2100 / 2150 生命，撤掉 +500 后首次通知即可读到 1650 / 1650，生命变化原因为 `MaxHealthReduced`。
 
 ## 02　英雄配置中的 11 项战斗属性
 
@@ -92,7 +143,7 @@ DEGF · MOBA　/　英雄属性与结算规则　/　10 名英雄，30 个主动
 
 | 属性 | 计算模式与公式 | 当前来源、撤销与例值 |
 |---|---|---|
-| 最大生命 | **固定上限**。生命上限 = 基础最大生命，必须大于 0 | 断契受伤或获得护盾后上限仍为 1430。A1 的盾量和 H3 的复起量读取上限，两者都不改变上限 |
+| 最大生命 | ⌊(基础最大生命 + 固定修正之和) × (1 + 百分比修正之和)⌋，结果必须大于 0 | 上限提高不回血，下降只裁掉超出量，资源变化原因是 `MaxHealthReduced`。磐盾同时获得 +500 与 +3% 后为 2214，撤掉 +500 后为 1699 |
 | 最大法力 | **固定上限**。法力上限 = 基础最大法力，必须大于 0 | 断契开启 E2 后当前法力从 400 降为 380，上限仍为 400。充能、冷却和回蓝都不改变上限 |
 | 攻击力 AD | **固定增减**。有效 AD = 基础 AD + 生效的固定攻击力之和。若存在百分比项，按上式再乘 | 断契 E2 开启为 96 + 25 = 121，关闭或续费失败恢复 96。已施加的流血保留原出手 AD。J1 暴击不改 AD |
 | 法术强度 AP | **当前固定**。有效 AP = 基础 AP。技能原始量 = 技能基础量 + AP × 技能系数 | 目前无 AP 修正。晨钟 90 AP 使 H1 首段为 119.5，H2 盾量为 154。重伤改变实际治疗，AP 和盾量均不变 |

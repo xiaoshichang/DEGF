@@ -86,6 +86,24 @@ Demo 的 `Character/CharacterDataRow.cs` 使用 `[DataTable("CharacterData", Key
 PrefabPath 和 IconPath 均相对于 Unity Assets，分别指向角色 Prefab 和 Sprite 头像；服务端可使用角色编号但不加载这些 Unity 资源。
 客户端通过 `GetRow(DataTableKey.FromInt32(characterID))` 查询角色配置，模型和头像共用同一行。
 
+## JSON 配置与生成的 Loader
+
+[JsonConfigAttribute](../../Client/Shared/DEFramework/Scripts/DE.Share.DataFramework/Json/JsonConfigAttribute.cs) 标记每个文件对应的配置类型。
+[JsonConfigGenerator](../../Server/Framework/DE.Share.DataTableSG/Json/JsonConfigGenerator.cs) 与 Excel 生成器在同一个分析器 DLL 中，生成同命名空间的 `<配置类名>Loader`。
+
+- 类型使用顶层 `public sealed partial class`，无基类和泛型参数。`[JsonConfig("Hero", Key = nameof(Id))]` 指定相对于 `Json` 的目录及公开的整数主键，省略 `Key` 时使用 `Id`。同一程序集内目录不能重名。
+- [JsonConfigStore](../../Client/Shared/DEFramework/Scripts/DE.Share.DataFramework/Json/JsonConfigStore.cs) 使用 `DataContractJsonSerializer`。通过 `DataContract` 与 `DataMember(Name = "...", IsRequired = true)` 指定 JSON 字段名和必填项。使用 Unity 裁剪时保留反射访问的配置类型。
+- 每个文件以正整数主键命名。缺少必填成员、根对象的必填引用为空、文件名与主键不符或业务规则不通过时直接报错。业务类可实现 `partial void ValidateConfig()`，通过 `InvalidDataException` 报告错误。校验只读，不补默认值或改写输入。
+- 运行时从 `DataRuntime.RootDirectory` 同级的 `Json` 目录加载。编辑器显式传入项目数据目录（例如 `Data/MOBA` 的绝对路径），无需先启动游戏。生成器只生成 C# 入口，JSON 仍在读取时解析。
+
+| 生成的入口 | 用途 |
+| --- | --- |
+| `GetDirectory`、`GetFilePath`、`EnumerateFiles` | 定位目录和文件，供编辑器逐项显示错误 |
+| `Read(path)`、`Load(id)`、`LoadAll()` | 按路径、主键或整个目录读取。整批加载按 ID 排序，空目录或任一文件错误时失败 |
+| `Validate(config)` | 返回错误说明，通过时返回 null |
+| `Deserialize(json)`、`Serialize(config)` | 在内存中读写 JSON，同样执行校验 |
+| `Save(config, dataRoot)` | 校验后在目标目录写临时文件，再替换或创建对应 ID 的 JSON |
+
 ## 读取配置表
 
 例如从仓库根目录运行：

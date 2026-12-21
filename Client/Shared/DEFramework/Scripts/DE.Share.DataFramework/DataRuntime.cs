@@ -18,6 +18,10 @@ namespace DE.Share.DataFramework
         private static Func<IDataProvider> _ProviderFactory;
         private static string _RootDirectory;
 
+        /// <summary>当前配置表根目录，供业务定位同一数据包中的其他配置。</summary>
+        public static string RootDirectory => _RootDirectory
+            ?? throw new InvalidOperationException("Call SetRootDirectory before accessing the data root.");
+
         /// <summary>The factory must return a new independently owned provider for each table.</summary>
         public static void Initialize(Func<IDataProvider> providerFactory)
         {

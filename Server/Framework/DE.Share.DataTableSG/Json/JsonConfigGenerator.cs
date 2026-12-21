@@ -1,0 +1,120 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
+
+namespace DE.Share.DataTableSG
+{
+    [Generator]
+    public sealed class JsonConfigGenerator : ISourceGenerator
+    {
+        public void Initialize(GeneratorInitializationContext context)
+        {
+        }
+
+        public void Execute(GeneratorExecutionContext context)
+        {
+            var marker = context.Compilation.GetTypeByMetadataName("DE.Share.DataFramework.JsonConfigAttribute");
+            if (marker == null) return;
+
+            var configs = new List<(INamedTypeSymbol Type, string Directory, string Key)>();
+            var seen = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
+            foreach (var tree in context.Compilation.SyntaxTrees)
+            {
+                var model = context.Compilation.GetSemanticModel(tree);
+                foreach (var declaration in tree.GetRoot(context.CancellationToken).DescendantNodes().OfType<TypeDeclarationSyntax>())
+                {
+                    if (declaration.AttributeLists.Count == 0 ||
+                        !(model.GetDeclaredSymbol(declaration, context.CancellationToken) is INamedTypeSymbol type) || !seen.Add(type))
+                    {
+                        continue;
+                    }
+                    var attribute = type.GetAttributes().FirstOrDefault(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, marker));
+                    if (attribute == null) continue;
+
+                    string directory = attribute.ConstructorArguments.FirstOrDefault().Value as string ?? string.Empty;
+                    string key = "Id";
+                    foreach (var argument in attribute.NamedArguments)
+                    {
+                        if (argument.Key == "Key") key = argument.Value.Value as string ?? string.Empty;
+                    }
+                    if (Validate(context, type, directory, key)) configs.Add((type, directory, key));
+                }
+            }
+
+            foreach (var group in configs.GroupBy(c => c.Directory, StringComparer.OrdinalIgnoreCase))
+            {
+                if (group.Count() > 1)
+                {
+                    foreach (var config in group)
+                    {
+                        Report(context, config.Type, GeneratorDiagnostics.DuplicateJsonDirectory, config.Directory);
+                    }
+                    continue;
+                }
+                var (type, directory, key) = group.Single();
+                string hint = type.ToDisplayString().Replace("@", "") + "Loader.g.cs";
+                context.AddSource(hint, SourceText.From(JsonConfigEmitter.Emit(type, directory, key), Encoding.UTF8));
+            }
+        }
+
+        private static bool Validate(GeneratorExecutionContext context, INamedTypeSymbol type, string directory, string key)
+        {
+            if (type.ContainingType != null || type.Arity != 0 || type.DeclaredAccessibility != Accessibility.Public ||
+                !type.IsSealed || type.IsStatic || type.BaseType?.SpecialType != SpecialType.System_Object ||
+                type.DeclaringSyntaxReferences.Any(r => !(r.GetSyntax(context.CancellationToken) is ClassDeclarationSyntax c)
+                    || !c.Modifiers.Any(SyntaxKind.PartialKeyword)))
+            {
+                return Report(context, type, GeneratorDiagnostics.InvalidJsonConfig, type.Name);
+            }
+            if (!RowValidator.IsValidSource(directory) || directory.Contains("\\") || directory.Any(char.IsControl))
+            {
+                return Report(context, type, GeneratorDiagnostics.InvalidSource, type.Name);
+            }
+            var member = type.GetMembers(key).FirstOrDefault();
+            if (member == null || member.IsStatic || member.DeclaredAccessibility != Accessibility.Public ||
+                !IsIntKey(member) || !IsSerialized(type, member))
+            {
+                return Report(context, type, GeneratorDiagnostics.InvalidJsonKey, type.Name, key);
+            }
+            string loader = type.Name + "Loader";
+            if (type.ContainingNamespace.GetMembers(loader).Any())
+            {
+                return Report(context, type, GeneratorDiagnostics.GeneratedConflict, loader);
+            }
+            if (type.GetMembers(JsonConfigEmitter.ValidateName).Length != 0)
+            {
+                return Report(context, type, GeneratorDiagnostics.GeneratedConflict, JsonConfigEmitter.ValidateName);
+            }
+            return true;
+        }
+
+        private static bool IsIntKey(ISymbol member) => member switch
+        {
+            IFieldSymbol f => !f.IsReadOnly && f.Type.SpecialType == SpecialType.System_Int32,
+            IPropertySymbol p => !p.IsIndexer && p.GetMethod?.DeclaredAccessibility == Accessibility.Public &&
+                p.SetMethod != null && p.Type.SpecialType == SpecialType.System_Int32,
+            _ => false
+        };
+
+        private static bool IsSerialized(INamedTypeSymbol type, ISymbol member)
+        {
+            if (type.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "System.Runtime.Serialization.DataContractAttribute"))
+            {
+                return member.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == JsonConfigEmitter.DataMember);
+            }
+            return !member.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "System.Runtime.Serialization.IgnoreDataMemberAttribute")
+                && (!(member is IPropertySymbol p) || p.SetMethod?.DeclaredAccessibility == Accessibility.Public);
+        }
+
+        private static bool Report(GeneratorExecutionContext context, INamedTypeSymbol type, DiagnosticDescriptor rule, params object[] args)
+        {
+            context.ReportDiagnostic(Diagnostic.Create(rule, type.Locations.FirstOrDefault(), args));
+            return false;
+        }
+    }
+}

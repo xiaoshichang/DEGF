@@ -206,7 +206,7 @@ namespace DE.Share.DataTableSG
         }
 
         // Keep this lexical check aligned with DataTableDescribe's platform-independent source validation.
-        private static bool IsValidSource(string sourceName)
+        internal static bool IsValidSource(string sourceName)
         {
             if (string.IsNullOrWhiteSpace(sourceName) || sourceName.IndexOfAny(new[] { ':', '*', '?', '"', '<', '>', '|', '\0' }) >= 0)
             {

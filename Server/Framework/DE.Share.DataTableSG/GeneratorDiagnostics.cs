@@ -25,6 +25,13 @@ namespace DE.Share.DataTableSG
         public static readonly DiagnosticDescriptor InvalidPolicy = Create("DSG010", "Invalid data table policy",
             "Data policy '{0}' on row '{1}' has invalid value '{2}'; {3}");
 
+        public static readonly DiagnosticDescriptor InvalidJsonConfig = Create("DSG011", "Invalid JSON config declaration",
+            "JSON config '{0}' must be a top-level, public sealed partial class without generic parameters or a base class");
+        public static readonly DiagnosticDescriptor InvalidJsonKey = Create("DSG012", "Invalid JSON config key",
+            "JSON config '{0}' must have a serialized public int field or readable property named '{1}'");
+        public static readonly DiagnosticDescriptor DuplicateJsonDirectory = Create("DSG013", "Duplicate JSON config directory",
+            "JSON directory '{0}' is used by multiple config types in this compilation");
+
         private static DiagnosticDescriptor Create(string id, string title, string message)
         {
             return new DiagnosticDescriptor(id, title, message, "DE.Share.DataTableSG", DiagnosticSeverity.Error, true);

@@ -56,7 +56,7 @@ namespace Assets.Scripts.DE.Client.Editor.Build
                 return;
             }
             var graph = new BuildGraph(android ? "Android" : "Windows", development ? "Debug" : "Release");
-            var excel = Path.GetFullPath(Path.Combine(graph.ProjectDirectory, "..", "..", "Data", graph.project, "Excel"));
+            var data = Path.GetFullPath(Path.Combine(graph.ProjectDirectory, "..", "..", "Data", graph.project));
             var staging = Path.Combine(graph.OutputDirectory, "StreamingAssets");
             var output = Path.Combine(graph.OutputDirectory, Application.productName + (android ? ".apk" : ".exe"));
             var files = new Dictionary<string, string>();
@@ -80,26 +80,35 @@ namespace Assets.Scripts.DE.Client.Editor.Build
                 step.outputs.AddRange(options.scenes);
             }, prepare);
 
-            var tables = graph.Add("复制 Excel", step =>
+            var tables = graph.Add("复制配置", step =>
             {
-                step.inputs.Add(excel);
-                foreach (var file in Directory.EnumerateFiles(excel, "*.xlsx", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal))
+                void CopyFiles(string folder, string pattern)
                 {
-                    if (Path.GetFileName(file).StartsWith("~$", StringComparison.Ordinal))
+                    var source = Path.Combine(data, folder);
+                    step.inputs.Add(source);
+                    foreach (var file in Directory.EnumerateFiles(source, pattern, SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal))
                     {
-                        continue;
+                        if (Path.GetFileName(file).StartsWith("~$", StringComparison.Ordinal))
+                        {
+                            continue;
+                        }
+                        var path = Path.GetRelativePath(data, file).Replace('\\', '/');
+                        step.inputs.Add(file);
+                        var destination = Path.Combine(staging, path);
+                        Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                        File.Copy(file, destination, true);
+                        files.Add(path, destination);
+                        step.outputs.Add(destination);
                     }
-                    var path = "Excel/" + Path.GetRelativePath(excel, file).Replace('\\', '/');
-                    step.inputs.Add(file);
-                    var destination = Path.Combine(staging, path);
-                    Directory.CreateDirectory(Path.GetDirectoryName(destination));
-                    File.Copy(file, destination, true);
-                    files.Add(path, destination);
-                    step.outputs.Add(destination);
                 }
+                CopyFiles("Excel", "*.xlsx");
                 if (step.outputs.Count == 0)
                 {
-                    throw new BuildFailedException("No Excel files in " + excel);
+                    throw new BuildFailedException("No Excel files in " + Path.Combine(data, "Excel"));
+                }
+                if (Directory.Exists(Path.Combine(data, "Json")))
+                {
+                    CopyFiles("Json", "*.json");
                 }
             }, prepare);
 

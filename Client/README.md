@@ -55,9 +55,9 @@ Builds/Android-Debug-DEGFMOBA-20261219-202834-526212/
 | 阶段 | 输入与输出 |
 | --- | --- |
 | 场景 | 读取 Build Settings 中已启用的场景，保持原有顺序 |
-| Excel | 从仓库 `Data/<工程名>/Excel` 复制 .xlsx 到 `output/StreamingAssets/Excel`，跳过 Excel 锁文件 |
+| 配置 | 从 `Data/<工程名>` 复制 `Excel` 内的 .xlsx 和可选 `Json` 内的 .json 到 `output/StreamingAssets` 对应子目录，跳过锁文件 |
 | Asb | 收集各 `Assets/**/Asb/` 下的源资源，排除 StreamingAssets，按目标平台生成 `output/AssetBundles/<平台>/degf_client_assets` 和 Unity 清单 |
-| 随包清单 | 在 `output/StreamingAssets/files.txt` 中记录本次表格和资源包的包内相对路径 |
+| 随包清单 | 在 `output/StreamingAssets/files.txt` 中记录本次配置和资源包的包内相对路径 |
 | Player | 通过 BuildPlayerProcessor 将清单和对应文件加入 `StreamingAssets/DEGF`，APK 或 EXE 位于 `output/` |
 | 报告 | Unity 生成 `log/BuildReport.html`，批处理模式下还将截至构建结束的编辑器日志保存到 `log/Unity.log` |
 

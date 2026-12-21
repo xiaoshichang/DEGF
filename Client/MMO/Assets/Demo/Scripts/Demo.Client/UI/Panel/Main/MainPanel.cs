@@ -120,21 +120,29 @@ namespace Assets.Scripts.Demo.Client.UI
             rect.sizeDelta = new Vector2(180, 44);
             _mapButton.onClick.AddListener(() =>
             {
-                bool show = !_mapList.activeSelf;
-                if (show)
-                {
-                    _RefreshMap();
-                }
-                _mapList.SetActive(show);
+                _RefreshMap();
+                _mapList.SetActive(true);
             });
 
-            _mapList = new GameObject("MapList", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
+            // 全屏透明背景接住列表外的点击，关闭时不会同时触发 HUD。
+            _mapList = new GameObject("MapOverlay", typeof(RectTransform), typeof(Image), typeof(Button));
+            _mapList.SetActive(false);
             _mapList.transform.SetParent(transform, false);
+            _mapList.AddComponent<UIActionSet>();
+            _mapList.GetComponent<Image>().color = Color.clear;
+            _mapList.GetComponent<Button>().onClick.AddListener(() => _mapList.SetActive(false));
             rect = (RectTransform)_mapList.transform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+
+            var list = new GameObject("MapList", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
+            list.transform.SetParent(rect, false);
+            rect = (RectTransform)list.transform;
             rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
             rect.anchoredPosition = new Vector2(-216, -76);
             rect.sizeDelta = new Vector2(480, 420);
-            _mapList.GetComponent<Image>().color = new Color(0.08f, 0.12f, 0.18f, 0.98f);
+            list.GetComponent<Image>().color = new Color(0.08f, 0.12f, 0.18f, 0.98f);
             var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
             viewport.transform.SetParent(rect, false);
             var viewportRect = (RectTransform)viewport.transform;
@@ -154,12 +162,11 @@ namespace Assets.Scripts.Demo.Client.UI
             layout.childControlHeight = true;
             layout.childForceExpandHeight = false;
             content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            var scroll = _mapList.GetComponent<ScrollRect>();
+            var scroll = list.GetComponent<ScrollRect>();
             scroll.viewport = viewportRect;
             scroll.content = _mapContent;
             scroll.horizontal = false;
             scroll.movementType = ScrollRect.MovementType.Clamped;
-            _mapList.SetActive(false);
         }
 
         private static Button _CreateMapButton(string name, Transform parent, string caption)

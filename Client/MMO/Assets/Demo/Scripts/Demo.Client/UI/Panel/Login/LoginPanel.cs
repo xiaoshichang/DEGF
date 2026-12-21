@@ -13,6 +13,7 @@ namespace Assets.Scripts.Demo.Client.UI
     {
         protected override void Bind()
         {
+            gameObject.AddComponent<UIActionSet>();
             _AccountInputField = UIUtils.FindChildComponent<TMP_InputField>(transform, "AccountInputField");
             _PasswordInputField = UIUtils.FindChildComponent<TMP_InputField>(transform, "PasswordInputField");
             _LoginButton = UIUtils.FindChildComponent<Button>(transform, "Button");

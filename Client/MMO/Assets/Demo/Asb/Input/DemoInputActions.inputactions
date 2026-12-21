@@ -227,6 +227,34 @@
                     "isPartOfComposite": true
                 }
             ]
+        },
+        {
+            "name": "Debug",
+            "id": "7b450139-6433-4b23-bca7-00095ffccada",
+            "actions": [
+                {
+                    "name": "ToggleGM",
+                    "type": "Button",
+                    "id": "4d5d968b-1560-4ea5-8177-956ef558044d",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "b9a3663f-ccef-4e2f-b231-1d38ed09033d",
+                    "path": "<Keyboard>/backquote",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "ToggleGM",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
         }
     ],
     "controlSchemes": []

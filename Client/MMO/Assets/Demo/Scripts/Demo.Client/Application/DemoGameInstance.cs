@@ -29,9 +29,10 @@ namespace Demo.Client.Application
             UIModule.Instance.PushPanel<LoginPanel>();
         }
     
-        /// <summary>由框架先停止系统和切图，再清理全部实体，最后解除业务系统引用。</summary>
+        /// <summary>先清理面板，再由框架停止系统和切图，再清理全部实体，最后解除业务系统引用。</summary>
         public override void UnInit()
         {
+            UIModule.Instance.ClearPanels();
             base.UnInit();
             SpaceSceneSystem = null;
             CameraSystem = null;

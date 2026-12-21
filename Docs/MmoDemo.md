@@ -12,6 +12,11 @@ MMO 保留 `Demo.*` 程序集名。客户端打开 [Runtime 场景](../Client/MM
 4. [LoadingInstance](../Client/MMO/Assets/Demo/Scripts/Demo.Client/GameplaySystems/Scene/Loading/LoadingInstance.cs) 按依赖组织切图。
    切图中断时，旧回调失效，资源仍由所属组件释放。详细规则见[实体与空间切换](Client/ClientEntities.md)。
 
+## 玩家输入
+
+[MMO 动作配置](../Client/MMO/Assets/Demo/Asb/Input/DemoInputActions.inputactions) 分别配置 Gameplay 和 Debug。登录页独占输入，进入游戏后常驻 HUD 与移动、镜头共存。
+展开地图列表时暂停玩法并释放鼠标捕获，点击列表外关闭。反引号打开或关闭 GM 面板。
+
 ## 画质和目标帧率
 
 仅在登录页可调整。点击 `Quality` 按钮循环切换 Low、Medium、High、Ultra，点击帧率按钮循环切换目标帧率。点击 `Recommended` 同时恢复两项推荐值。每次点击立即生效并保存在本机。

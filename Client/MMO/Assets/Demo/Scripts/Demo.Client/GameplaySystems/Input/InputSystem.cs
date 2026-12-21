@@ -47,7 +47,8 @@ namespace Demo.Client.GameplaySystems.Input
             {
                 throw new InvalidOperationException("Demo input actions load failed: " + _actionAssetHandle.Error);
             }
-            _actions = _inputModule.CreateActions(_actionAssetHandle.GetAsset<InputActionAsset>());
+            _actions = _inputModule.CreateActions(_actionAssetHandle.GetAsset<InputActionAsset>(), "Gameplay");
+            _actions.BindGM("Debug/ToggleGM");
             _actions.SetEnabled(true);
         }
 

@@ -67,7 +67,7 @@ namespace Moba.Client
             CameraModule.Instance.ActivateCamera(_camera, BlendParam.Cut);
         }
 
-        /// <summary>每轮跟随最终显示位置。拖动、缩放和回跟由战斗界面的动作集驱动。</summary>
+        /// <summary>每轮跟随最终显示位置。拖动、缩放和回跟由本局输入控制器驱动。</summary>
         internal void Render(Vector3 localPosition)
         {
             _localPosition = localPosition;

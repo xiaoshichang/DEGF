@@ -1,0 +1,294 @@
+{
+    "name": "MobaInputActions",
+    "maps": [
+        {
+            "name": "Login",
+            "id": "dbbb81ba-ace6-4a44-b14e-1b5905fdc748",
+            "actions": [
+                {
+                    "name": "SignIn",
+                    "type": "Button",
+                    "id": "9233f86d-9041-4461-b709-99bdc4b25561",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "Graphics",
+                    "type": "Button",
+                    "id": "c4e1af79-3874-47df-9c5f-8082317decb7",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "6b04e6d2-df8f-43ea-bb09-b6924d715e54",
+                    "path": "<Keyboard>/f5",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "SignIn",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "028746e4-092b-48db-9e6c-5bf9f8f2a9e7",
+                    "path": "<Keyboard>/f2",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Graphics",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
+        },
+        {
+            "name": "Graphics",
+            "id": "d0be8ee8-a9cc-4ddb-a6b4-cbd5dff147ab",
+            "actions": [
+                {
+                    "name": "Apply",
+                    "type": "Button",
+                    "id": "417ad2d5-ab18-411a-b04e-cf2567bfeca2",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "Cancel",
+                    "type": "Button",
+                    "id": "d9df628c-099f-4038-8537-c0cb5ae5aa9a",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "42b91ba1-256a-40dd-9082-6826d01c37cd",
+                    "path": "<Keyboard>/f10",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Apply",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "498deee8-c521-4777-a444-e743e5766b8a",
+                    "path": "<Keyboard>/escape",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Cancel",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
+        },
+        {
+            "name": "Lobby",
+            "id": "cb475d1c-eb5c-4486-8578-d4d636aee282",
+            "actions": [
+                {
+                    "name": "Refresh",
+                    "type": "Button",
+                    "id": "48f8bdd4-a1b1-46e3-90b3-98f633e7033d",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "PrevPage",
+                    "type": "Button",
+                    "id": "cf189db1-3172-4d71-9902-48611b31b04b",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "NextPage",
+                    "type": "Button",
+                    "id": "41739f68-d9e8-4e61-a214-1c201774f6b1",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "ffe6406f-28d6-49f6-87c5-3cbaccc9c10f",
+                    "path": "<Keyboard>/f5",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Refresh",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "facc6f05-e2cb-4fa6-b54a-44e6883b1a58",
+                    "path": "<Keyboard>/pageUp",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "PrevPage",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "bf4eb77b-54ba-45df-84a8-f89e610dab7b",
+                    "path": "<Keyboard>/pageDown",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "NextPage",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
+        },
+        {
+            "name": "Room",
+            "id": "270fc051-f69b-472d-a2ff-4cc7085836d8",
+            "actions": [
+                {
+                    "name": "ToggleReady",
+                    "type": "Button",
+                    "id": "d3fa3bb4-b81d-4988-a8c1-12bc1f832a7b",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "f067764a-5803-4d72-8d86-9299b865b6ba",
+                    "path": "<Keyboard>/f5",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "ToggleReady",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
+        },
+        {
+            "name": "Battle",
+            "id": "5fe2b62b-64cf-4b82-aecd-c5b1337957df",
+            "actions": [
+                {
+                    "name": "Follow",
+                    "type": "Button",
+                    "id": "a87cc650-bac9-473a-ba13-60fe4cea9433",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "Pan",
+                    "type": "Button",
+                    "id": "889f27d9-f6ac-4247-8fc3-86f3476436ff",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "Zoom",
+                    "type": "Value",
+                    "id": "4a1752c0-0ee6-4459-899b-5c9a0f5e24d1",
+                    "expectedControlType": "Axis",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": true
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "8727dbe9-2a69-49b7-be23-4b5a8ba6c20c",
+                    "path": "<Keyboard>/space",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Follow",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "253e1756-bfa6-4cfb-ac13-83d01679e5bd",
+                    "path": "<Mouse>/middleButton",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Pan",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "7a5b4005-1373-4fd4-bdcc-6844cb35842a",
+                    "path": "<Mouse>/scroll/y",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Zoom",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
+        },
+        {
+            "name": "Debug",
+            "id": "3eb0d160-5549-4262-adbd-8dbecd8a333f",
+            "actions": [
+                {
+                    "name": "ToggleGM",
+                    "type": "Button",
+                    "id": "579a0365-9d1e-4fe0-a544-3a68320bdaa0",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "1cca7206-cbf8-47a7-94ae-23c430b6f20b",
+                    "path": "<Keyboard>/backquote",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "ToggleGM",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
+        }
+    ],
+    "controlSchemes": []
+}

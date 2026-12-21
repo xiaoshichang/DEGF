@@ -31,24 +31,24 @@ namespace Moba.Client
         {
             _layout = PanelLayout.Attach(gameObject);
             var actions = gameObject.AddComponent<UIActionSet>();
-            actions.Bind("Logout", _layout.Find<Button>("Logout"), () => AuthModule.Instance.Logout());
+            _layout.Find<Button>("Logout").onClick.AddListener(() => AuthModule.Instance.Logout());
             _room = (ClientMOBASpace)Game.CurrentSpaceEntity;
             _layout.Find<TMP_Text>("Title").text = _room.RoomName;
-            actions.Bind("Leave", _layout.Find<Button>("Leave"), () => _layout.ShowResult(Player.LeaveRoom()));
+            _layout.Find<Button>("Leave").onClick.AddListener(() => _layout.ShowResult(Player.LeaveRoom()));
             _ready = _layout.Find<Button>("Ready");
-            actions.Bind("Ready", _ready, () => _layout.ShowResult(Player.ToggleReady()), "<Keyboard>/f5");
+            actions.Bind(Game.Input.ToggleReady, _ready, () => _layout.ShowResult(Player.ToggleReady()));
             _start = _layout.Find<Button>("Start");
-            actions.Bind("Start", _start, () => _layout.ShowResult(Player.RequestStartBattle()));
+            _start.onClick.AddListener(() => _layout.ShowResult(Player.RequestStartBattle()));
             _message = _layout.Find<TMP_InputField>("Message");
             _message.onSubmit.AddListener(_ => SendChat());
-            actions.Bind("Send", _layout.Find<Button>("Send"), SendChat);
+            _layout.Find<Button>("Send").onClick.AddListener(SendChat);
             _scroll = _layout.Find<ScrollRect>("Chat");
             _chat = _scroll.content.GetComponent<TMP_Text>();
-            BindSeats(actions);
-            BindHeroes(actions);
+            BindSeats();
+            BindHeroes();
         }
 
-        private void BindSeats(UIActionSet actions)
+        private void BindSeats()
         {
             var first = _layout.Find<Button>("Seat");
             for (int i = 0; i < _seats.Length; i++)
@@ -58,12 +58,12 @@ namespace Moba.Client
                 var offset = new Vector2(i / BattleSeat.TeamSize * 792, -(i % BattleSeat.TeamSize) * 72);
                 ((RectTransform)seat.transform).anchoredPosition = ((RectTransform)first.transform).anchoredPosition + offset;
                 seat.transform.Find("Number").GetComponent<TMP_Text>().text = (i % BattleSeat.TeamSize + 1).ToString("00");
-                actions.Bind("Seat", seat, () => _layout.ShowResult(Player.ChooseSeat(seatId)));
+                seat.onClick.AddListener(() => _layout.ShowResult(Player.ChooseSeat(seatId)));
                 _seats[i] = seat;
             }
         }
 
-        private void BindHeroes(UIActionSet actions)
+        private void BindHeroes()
         {
             var first = _layout.Find<Button>("Hero");
             foreach (var row in DataRuntime.GetTable<HeroDataTable>().GetRows().OrderBy(row => row.Id.AsInt32()))
@@ -73,7 +73,7 @@ namespace Moba.Client
                 var origin = ((RectTransform)first.transform).anchoredPosition;
                 ((RectTransform)button.transform).anchoredPosition = origin + Vector2.right * (_heroes.Count * 182);
                 button.transform.Find("Label").GetComponent<TMP_Text>().text = row.Name;
-                actions.Bind("SelectHero", button, () => _layout.ShowResult(Player.SelectHero(id)));
+                button.onClick.AddListener(() => _layout.ShowResult(Player.SelectHero(id)));
                 _heroes.Add(id, button);
             }
         }

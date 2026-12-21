@@ -1,0 +1,123 @@
+using System;
+using System.Collections.Generic;
+using Assets.Scripts.DE.Client.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+
+namespace Moba.Client
+{
+    /// <summary>本局的操作入口。战斗输入只接收世界方向，镜头只接收观察和拖动指令。</summary>
+    internal sealed class BattleInputController
+    {
+        private readonly ClientBattle _battle;
+        private readonly PlayerInputActions _actions;
+        private readonly InputAction _follow;
+        private readonly InputAction _drag;
+        private readonly InputAction _zoom;
+        private readonly List<RaycastResult> _hits = new();
+        private PointerEventData _mouse;
+        private BattleCamera ViewCamera => _battle.Presentation.Camera;
+
+        internal bool CanControl => _actions.CanReadInput && ViewCamera.CameraReady;
+        internal bool MovementStopped => _battle.FrameStateSync.IsStopped;
+        internal event Action Cancelled;
+
+        internal BattleInputController(ClientBattle battle, MobaInputSystem input)
+        {
+            _battle = battle;
+            _actions = input.Actions;
+            _follow = input.Follow;
+            _drag = input.Pan;
+            _zoom = input.Zoom;
+            _actions.Cancelled += Cancel;
+            _actions.SetEnabled(true);
+        }
+
+        internal void MoveStick(Vector2 delta)
+        {
+            var previous = _battle.Input.StickDirection;
+            var thresholds = _battle.Input.StickThresholds;
+            float threshold = previous == Vector2.zero ? thresholds.StartRadius : thresholds.ReleaseRadius;
+            if (delta.sqrMagnitude < threshold * threshold)
+            {
+                _battle.Input.ReleaseStick();
+                return;
+            }
+            var camera = CameraModule.Instance.OutputCamera.transform;
+            var right = new Vector2(camera.right.x, camera.right.z).normalized;
+            var forward = new Vector2(camera.forward.x, camera.forward.z).normalized;
+            var direction = (right * delta.x + forward * delta.y).normalized;
+            // 和上次接受的方向比较，缓慢连续画圈也能累积到转向阈值。
+            if (previous == Vector2.zero || Vector2.Angle(previous, direction) >= thresholds.TurnDegrees)
+            {
+                _battle.Input.StickDirection = direction;
+            }
+        }
+
+        internal void ReleaseStick() => _battle.Input.ReleaseStick();
+
+        internal void BeginGesture() => ViewCamera.StopDrag();
+
+        internal void ObserveMap(Vector3 point) => ViewCamera.Observe(point);
+
+        internal void EndObserve(bool smooth) => ViewCamera.Follow(smooth);
+
+        /// <summary>在本轮逻辑帧采样前读取镜头动作，触摸和左键手势优先。</summary>
+        internal void Update()
+        {
+            if (!CanControl)
+            {
+                return;
+            }
+            var mouse = Mouse.current;
+            if (mouse?.leftButton.isPressed == true || Touchscreen.current?.primaryTouch.press.isPressed == true)
+            {
+                ViewCamera.StopDrag();
+                return;
+            }
+            if (_follow.WasPressedThisFrame())
+            {
+                ViewCamera.Follow();
+            }
+            if (mouse == null)
+            {
+                ViewCamera.StopDrag();
+                return;
+            }
+            bool startDrag = _drag.WasPressedThisFrame();
+            float scroll = _zoom.ReadValue<float>();
+            var position = mouse.position.ReadValue();
+            if ((startDrag || scroll != 0) && OverUI(position))
+            {
+                return;
+            }
+            ViewCamera.PanAndZoom(position, startDrag, _drag.IsPressed(), scroll);
+        }
+
+        private bool OverUI(Vector2 position)
+        {
+            var events = EventSystem.current;
+            _mouse ??= new PointerEventData(events);
+            _mouse.position = position;
+            events.RaycastAll(_mouse, _hits);
+            bool blocked = _hits.Count > 0;
+            _hits.Clear();
+            return blocked;
+        }
+
+        private void Cancel()
+        {
+            ViewCamera.StopDrag();
+            // 由持有触点的手势层统一松开摇杆或结束观察，与正常抬手走同一条路径。
+            Cancelled?.Invoke();
+        }
+
+        /// <summary>在释放镜头和指令队列之前停用本局动作。</summary>
+        internal void UnInit()
+        {
+            _actions.SetEnabled(false);
+            _actions.Cancelled -= Cancel;
+        }
+    }
+}

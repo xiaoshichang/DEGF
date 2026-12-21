@@ -13,6 +13,7 @@ namespace Moba.Client
     {
         /// <summary>当前房间内正在运行的战斗。开局前和结束后为空。</summary>
         public ClientBattle CurrentBattle { get; private set; }
+        internal MobaInputSystem Input { get; private set; }
 
         /// <summary>入房快照恢复完成后，才允许当前玩家开局和收发战斗消息。</summary>
         internal ClientMOBAPlayerAvatar RoomPlayer =>
@@ -24,6 +25,7 @@ namespace Moba.Client
         public override void Init()
         {
             base.Init();
+            Input = AddGameSystem(new MobaInputSystem());
             AddGameSystem(new NetworkTimeSync());
             UIModule.Instance.PushPanel<LoginPanel>();
             CurrentSpaceChanged += OnRoomChanged;
@@ -49,7 +51,7 @@ namespace Moba.Client
                 throw new InvalidOperationException("A battle is already running.");
             }
             var battle = new ClientBattle();
-            battle.Init(initData, player.Guid, GetGameSystem<NetworkTimeSync>().Clock, onFixedTick);
+            battle.Init(initData, player.Guid, GetGameSystem<NetworkTimeSync>().Clock, Input, onFixedTick);
             CurrentBattle = battle;
             try
             {
@@ -137,6 +139,7 @@ namespace Moba.Client
             SpaceEntered -= OnRoomEntered;
             CurrentSpaceChanged -= OnRoomChanged;
             base.UnInit();
+            Input = null;
         }
 
         private void OnRoomEntered(ClientSpaceTransition transition)

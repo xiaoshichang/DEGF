@@ -24,7 +24,7 @@ namespace Moba.Client
         private Vector2 _performanceHome;
         private RectTransform _stick;
         private RectTransform _knob;
-        private Button _leave;
+        private GameObject _menu;
         private TMP_Text _clock;
         private TMP_Text _latency;
         private NetworkTimeSync _sync;
@@ -51,7 +51,6 @@ namespace Moba.Client
         protected override void Bind()
         {
             _layout = PanelLayout.Attach(gameObject, stretch: true);
-            var actions = gameObject.AddComponent<UIActionSet>();
             var topLeft = Vector2.up;
             var topRight = Vector2.one;
             var bottomRight = Vector2.right;
@@ -63,7 +62,6 @@ namespace Moba.Client
             surface.anchorMin = Vector2.zero;
             surface.anchorMax = Vector2.one;
             _gestures = surface.gameObject.AddComponent<BattleGestures>();
-            _gestures.BindActions(actions);
             _gestures.color = Color.clear;
 
             var billboards = Create(_layout.Body, "Billboards", center, Vector2.zero, Vector2.zero);
@@ -97,12 +95,23 @@ namespace Moba.Client
             _layout.Label(menu, "MENU", 19, gold);
             var toggle = menu.gameObject.AddComponent<Button>();
             toggle.targetGraphic = background;
-            actions.Bind("Menu", toggle, ToggleMenu);
-            _leave = _layout.Find<Button>("Leave");
-            Place((RectTransform)_leave.transform, topRight, new(-104, -133));
-            ((RectTransform)_leave.transform).sizeDelta = new(168, 68);
-            actions.Bind("LeaveRoom", _leave, () => _layout.ShowResult(Player.LeaveRoom()));
-            _leave.gameObject.SetActive(false);
+            toggle.onClick.AddListener(() => _menu.SetActive(!_menu.activeSelf));
+
+            // 展开离房菜单时挡住战斗区域，保留原位置的 MENU 按钮供关闭。
+            var overlay = Create(_layout.Body, "BattleMenu", center, Vector2.zero, Vector2.zero);
+            overlay.anchorMin = Vector2.zero;
+            overlay.anchorMax = Vector2.one;
+            _menu = overlay.gameObject;
+            _menu.SetActive(false);
+            Fill(overlay, Color.clear).raycastTarget = true;
+            _menu.AddComponent<UIActionSet>();
+            var leave = _layout.Find<Button>("Leave");
+            var leaveRect = (RectTransform)leave.transform;
+            leaveRect.SetParent(overlay, false);
+            Place(leaveRect, topRight, new(-104, -133));
+            leaveRect.sizeDelta = new(168, 68);
+            leave.onClick.AddListener(() => _layout.ShowResult(Player.LeaveRoom()));
+            leave.gameObject.SetActive(true);
 
             _stick = Disc(_layout.Body, BattleControlGraphic.Kind.Stick, Vector2.zero, Vector2.zero, 218);
             _knob = Disc(_stick, BattleControlGraphic.Kind.Knob, center, Vector2.zero, 80);
@@ -110,6 +119,8 @@ namespace Moba.Client
             _layout.Label(Disc(_layout.Body, BattleControlGraphic.Kind.Skill, bottomRight, new(-356, 100), 114), "1", 34, Color.white);
             _layout.Label(Disc(_layout.Body, BattleControlGraphic.Kind.Skill, bottomRight, new(-287, 261), 114), "2", 34, Color.white);
             _layout.Label(Disc(_layout.Body, BattleControlGraphic.Kind.Skill, bottomRight, new(-123, 346), 114), "3", 34, Color.white);
+            overlay.SetAsLastSibling();
+            menu.SetAsLastSibling();
 #if !UNITY_EDITOR
             _layout.Find<RectTransform>("Legend").gameObject.SetActive(false);
 #endif
@@ -125,13 +136,6 @@ namespace Moba.Client
             return rect;
         }
 
-        private void ToggleMenu()
-        {
-            bool open = !_leave.gameObject.activeSelf;
-            _gestures.enabled = !open;
-            _leave.gameObject.SetActive(open);
-        }
-
         protected override void OnShow(object arg)
         {
             _performanceHome = _performance.anchoredPosition;
@@ -139,8 +143,7 @@ namespace Moba.Client
             _sync = Game.GetGameSystem<NetworkTimeSync>();
             var views = battle.Presentation.Heroes;
             _map = new BattleMinimap(_mapRect, battle.Battle.GetSystem<BattleNavigationSystem>().Map, views);
-            _gestures.enabled = true;
-            _gestures.Bind(battle, _mapRect, _map, _stick, _knob);
+            _gestures.Bind(battle.Controls, _mapRect, _map, _stick, _knob);
             var names = (string[])arg;
             var heroes = battle.Battle.GetSystem<BattleInitDataSystem>().Heroes;
             for (int slot = 0; slot < _billboards.Length; ++slot)
@@ -251,7 +254,7 @@ namespace Moba.Client
             SetNetworkPanel(false);
 #endif
             _gestures.Unbind();
-            _leave.gameObject.SetActive(false);
+            _menu.SetActive(false);
             _map?.Dispose();
             _map = null;
             _layout.Find<Image>("Player/Icon").sprite = null;

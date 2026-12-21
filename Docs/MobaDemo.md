@@ -45,6 +45,12 @@ Android Debug 包在登录页的 `Login server` 中预填场景地址。手机�
 Android 玩家和 AI 英雄共用 [HeroShadow 材质](../Client/MOBA/Assets/Moba/Asb/Map/HeroShadow.mat)。
 脚底的柔边椭圆随英雄根节点移动，位于阵营圈内。进行真机性能对比时，在相同镜头和阵容下查看 Profiler 的整帧耗时和 `MainLightShadow` 阶段。
 
+## 操作配置
+
+[MOBA 动作资源](../Client/MOBA/Assets/Moba/Asb/Input/MobaInputActions.inputactions) 由 [MobaInputSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Input/MobaInputSystem.cs) 随会话加载和释放。
+登录、画质弹窗、大厅和房间各自绑定快捷键。编辑文本时保留输入框提交，暂停普通快捷键。大厅和房间按钮通过玩家对象发起请求。
+战斗 HUD 与 Battle 动作组共存。展开离房菜单或 GM 面板会立即松开摇杆、结束小地图观察并停止镜头拖动，对局继续运行。
+
 ## 编辑器手游操作
 
 [M5-01～09](MobaDevelopmentPlan.md#m5-手游化与流畅移动) 已接入横屏战斗界面、摇杆移动和镜头观察。在 Unity Game 视图选择 16:9 或更宽的横屏比例，登录和房间文本仍用键盘输入。
@@ -57,7 +63,8 @@ Android 玩家和 AI 英雄共用 [HeroShadow 材质](../Client/MOBA/Assets/Moba
 | 左键按住或拖动小地图 | 小地图紧贴安全区左上角。蓝、红框头像区分阵营，本人头像用金框置顶，浅色框表示镜头视口。按住查看对应位置，松手后用 0.15 秒平滑回到正在移动的本人。再次按下可中断回跟 |
 | 右上角 `MENU` → `Leave Room` | 结束当前对局并离房。右下角普攻和三个技能键仅占位 |
 
-[触点处理](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleGestures.cs)按落指区域分配手势，拖过其他区域不换手。方向写入 `CurrentBattle.Input.StickDirection`，由镜头前、右轴在地面的投影换算。起步、转向和停止才提交[移动指令](Protocol/MobaBattleInput.md#移动与停止)。小地图观察不改变移动方向。
+[触点处理](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleGestures.cs)按落指区域分配手势，拖过其他区域不换手。
+[战斗输入控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleInputController.cs) 按镜头朝向换算摇杆方向，写入 `CurrentBattle.Input.StickDirection`。起步、转向和停止才提交[移动指令](Protocol/MobaBattleInput.md#移动与停止)。小地图观察不改变移动方向。
 [战斗镜头](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattleCamera.cs)偏航 45°、俯角 55°。沿世界 X 轴的单路在画面中由左下通向右上，切换阵营不翻转。
 [战斗面板](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattlePanel.cs)按镜头最终位置投影每个英雄的头顶状态牌。本人名字为金色，其他英雄按阵营显示蓝色或红色。状态牌不拦截触摸。
 [小地图](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleMinimap.cs)按局从导航格绘制，按相同的偏航角旋转。双方英雄头像裁成圆形并保持正向，跟随场景中的显示位置，靠近时允许重叠。头像、镜头四角的地面投影和按住观察共用底图坐标。

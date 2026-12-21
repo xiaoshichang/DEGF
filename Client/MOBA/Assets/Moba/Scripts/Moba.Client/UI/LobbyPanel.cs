@@ -26,24 +26,24 @@ namespace Moba.Client
             _layout = PanelLayout.Attach(gameObject);
             var actions = gameObject.AddComponent<UIActionSet>();
             _roomName = _layout.Find<TMP_InputField>("RoomName");
-            BindRename(actions);
-            actions.Bind("Logout", _layout.Find<Button>("Logout"), () => AuthModule.Instance.Logout());
-            actions.Bind("Create", _layout.Find<Button>("Create"), () => _layout.ShowResult(Player.CreateRoom(_roomName.text)));
-            actions.Bind("Refresh", _layout.Find<Button>("Refresh"), () => _layout.ShowResult(Player.RequestRoomList()), "<Keyboard>/f5");
-            actions.Bind("Prev", _layout.Find<Button>("Prev"), () => ShowPage(_page - 1), "<Keyboard>/pageUp");
-            actions.Bind("Next", _layout.Find<Button>("Next"), () => ShowPage(_page + 1), "<Keyboard>/pageDown");
+            BindRename();
+            _layout.Find<Button>("Logout").onClick.AddListener(() => AuthModule.Instance.Logout());
+            _layout.Find<Button>("Create").onClick.AddListener(() => _layout.ShowResult(Player.CreateRoom(_roomName.text)));
+            actions.Bind(Game.Input.Refresh, _layout.Find<Button>("Refresh"), () => _layout.ShowResult(Player.RequestRoomList()));
+            actions.Bind(Game.Input.PrevPage, _layout.Find<Button>("Prev"), () => ShowPage(_page - 1));
+            actions.Bind(Game.Input.NextPage, _layout.Find<Button>("Next"), () => ShowPage(_page + 1));
             var first = _layout.Find<Button>("RoomRow");
             for (int i = 0; i < _rows.Length; ++i)
             {
                 int row = i;
                 var button = i == 0 ? first : Instantiate(first, _layout.Body);
                 ((RectTransform)button.transform).anchoredPosition = ((RectTransform)first.transform).anchoredPosition + Vector2.down * (i * 78);
-                actions.Bind("JoinRoom", button, () => _layout.ShowResult(Player.JoinRoom(_rooms[_page * PageSize + row].Id)));
+                button.onClick.AddListener(() => _layout.ShowResult(Player.JoinRoom(_rooms[_page * PageSize + row].Id)));
                 _rows[i] = button;
             }
         }
 
-        private void BindRename(UIActionSet actions)
+        private void BindRename()
         {
             var caption = _layout.Find<TMP_Text>("Player");
             caption.rectTransform.anchoredPosition = new(495, -30);
@@ -58,7 +58,7 @@ namespace Moba.Client
             _rename.name = "Rename";
             ((RectTransform)_rename.transform).anchoredPosition = new(1210, -27);
             _rename.GetComponentInChildren<TMP_Text>().text = "Rename";
-            actions.Bind("Rename", _rename, Rename);
+            _rename.onClick.AddListener(Rename);
             _playerName.onSubmit.AddListener(_ => Rename());
             _playerName.onValueChanged.AddListener(_ => UpdateRenameButton());
         }

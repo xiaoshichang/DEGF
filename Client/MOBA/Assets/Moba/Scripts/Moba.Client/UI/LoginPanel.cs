@@ -19,14 +19,15 @@ namespace Moba.Client
         {
             _layout = PanelLayout.Attach(gameObject);
             var actions = gameObject.AddComponent<UIActionSet>();
-            GraphicsDialog.Bind(_layout, actions);
+            var input = GameInstance.Instance.GetGameSystem<MobaInputSystem>();
+            GraphicsDialog.Bind(_layout, actions, input);
             _address = _layout.Find<TMP_InputField>("LoginAddress");
             _address.SetTextWithoutNotify(AuthModule.Instance.LoginUrl);
             _account = _layout.Find<TMP_InputField>("Account");
             _password = _layout.Find<TMP_InputField>("Password");
             _password.contentType = TMP_InputField.ContentType.Password;
             _login = _layout.Find<Button>("Login");
-            actions.Bind("SignIn", _login, Login, "<Keyboard>/f5");
+            actions.Bind(input.SignIn, _login, Login);
             _password.onSubmit.AddListener(_ => Login());
         }
 

@@ -27,6 +27,7 @@ namespace Moba.Client
         public BattleInstance Battle { get; } = new BattleInstance();
         public ClientBattlePlayers Players { get; } = new ClientBattlePlayers();
         public ClientBattleInput Input { get; }
+        internal BattleInputController Controls { get; private set; }
         public ClientBattleTimeline Timeline { get; } = new ClientBattleTimeline();
         public ClientBattleNetworkStats NetworkStats => Timeline.NetworkStats;
         public ClientBattleFrameStateSync FrameStateSync { get; }
@@ -42,7 +43,7 @@ namespace Moba.Client
         public double InterpolationAlpha => Timeline.IsInitialized ? Prediction.InterpolationAlpha : _clock.InterpolationAlpha;
 
         /// <summary>初始化共享模拟和表现绑定，准备完成后开始累计本局时间。</summary>
-        internal void Init(BattleInitData initData, Guid localAvatarId, NetworkClock clock, Action<FixedFrameContext> onFixedTick)
+        internal void Init(BattleInitData initData, Guid localAvatarId, NetworkClock clock, MobaInputSystem input, Action<FixedFrameContext> onFixedTick)
         {
             BattleId = initData.BattleId;
             try
@@ -56,6 +57,10 @@ namespace Moba.Client
                 }
                 Players.TryGetLocalEntityId(out var localId);
                 Presentation.Init(initData.Heroes, localId, Battle.GetSystem<BattleNavigationSystem>());
+                if (localId.IsValid)
+                {
+                    Controls = new BattleInputController(this, input);
+                }
                 _onFixedTick = onFixedTick;
                 _lastTimestamp = Stopwatch.GetTimestamp();
             }
@@ -98,6 +103,7 @@ namespace Moba.Client
                 Timeline.BeginUpdate(deltaTime, Input.LastSentCommandSeq);
                 FrameStateSync.ApplyPending();
                 Timeline.Advance(deltaTime, FrameStateSync);
+                Controls?.Update();
                 Input.UpdateMovement();
                 Presentation.Heroes.AdvanceCorrection((float)deltaTime);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -175,6 +181,8 @@ namespace Moba.Client
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             MovementTrace.Clear();
 #endif
+            Controls?.UnInit();
+            Controls = null;
             Presentation.UnInit();
             Prediction.UnInit();
             Timeline.UnInit();

@@ -16,13 +16,15 @@ namespace Moba.Client
         private RectTransform _graphicsCard;
 
         private PanelLayout _layout;
+        private MobaInputSystem _input;
 
-        internal static void Bind(PanelLayout layout, UIActionSet actions)
+        internal static void Bind(PanelLayout layout, UIActionSet actions, MobaInputSystem input)
         {
             var button = Create(layout.Body, "Graphics", Vector2.right, new(-104, 38), new(168, 64));
             var dialog = layout.gameObject.AddComponent<GraphicsDialog>();
             dialog._layout = layout;
-            actions.Bind("Graphics", dialog.ButtonLabel(button, "GRAPHICS", Navy, Gold), dialog.OpenSettings, "<Keyboard>/f2");
+            dialog._input = input;
+            actions.Bind(input.Graphics, dialog.ButtonLabel(button, "GRAPHICS", Navy, Gold), dialog.OpenSettings);
         }
 
         private Button ButtonLabel(RectTransform rect, string text, Color background, Color foreground)
@@ -90,7 +92,7 @@ namespace Moba.Client
                 var level = (GraphicsLevel)i;
                 var rect = Row(level.ToString(), (i - 1.5f) * 198, 35, 182);
                 levels[i] = ButtonLabel(rect, level.ToString(), Navy, Color.white);
-                actions.Bind(level.ToString(), levels[i], () => { draft.Level = level; Refresh(); });
+                levels[i].onClick.AddListener(() => { draft.Level = level; Refresh(); });
             }
             float step = 792f / rates.Count;
             for (int i = 0; i < rates.Count; i++)
@@ -98,22 +100,22 @@ namespace Moba.Client
                 int rate = rates[i];
                 var rect = Row(Fps(rate), (i + .5f) * step - 396, -111, step - 16);
                 frames[i] = ButtonLabel(rect, Fps(rate), Navy, Color.white);
-                actions.Bind(Fps(rate), frames[i], () => { draft.Fps = rate; Refresh(); });
+                frames[i].onClick.AddListener(() => { draft.Fps = rate; Refresh(); });
             }
             Refresh();
 
-            actions.Bind("Reset", ButtonLabel(Row("Reset", -286, -210, 204), "Reset", Navy, Gold), () =>
+            ButtonLabel(Row("Reset", -286, -210, 204), "Reset", Navy, Gold).onClick.AddListener(() =>
             {
                 draft = module.Recommended;
                 Refresh();
             });
-            actions.Bind("Cancel", ButtonLabel(Row("Cancel", 63, -210, 206), "Cancel", Navy, Color.white),
-                CloseSettings, "<Keyboard>/escape");
-            actions.Bind("Apply", ButtonLabel(Row("Apply", 286, -210, 204), "Apply", Gold, Navy), () =>
+            actions.Bind(_input.Cancel, ButtonLabel(Row("Cancel", 63, -210, 206), "Cancel", Navy, Color.white),
+                CloseSettings);
+            actions.Bind(_input.Apply, ButtonLabel(Row("Apply", 286, -210, 204), "Apply", Gold, Navy), () =>
             {
                 module.Apply(draft.Level, draft.Fps);
                 CloseSettings();
-            }, "<Keyboard>/f10");
+            });
         }
 
         private void CloseSettings()

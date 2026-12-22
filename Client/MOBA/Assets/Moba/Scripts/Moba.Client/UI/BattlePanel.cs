@@ -17,6 +17,8 @@ namespace Moba.Client
     {
         private PanelLayout _layout;
         private readonly RectTransform[] _billboards = new RectTransform[BattleSeat.Capacity];
+        private readonly RectTransform[] _healthBars = new RectTransform[BattleSeat.Capacity];
+        private BattleAttributePreview _attributes;
         private BattleGestures _gestures;
         private BattleMinimap _map;
         private RectTransform _mapRect;
@@ -73,6 +75,13 @@ namespace Moba.Client
                 Fill(plate, navy);
                 var label = _layout.Label(plate, "", 18, Color.white);
                 ConfigureName(label);
+                label.rectTransform.anchoredPosition = new Vector2(0, 5);
+                var track = Create(plate, "Health", new(.5f, 0), new(0, 7), new(90, 8));
+                Fill(track, new Color32(3, 11, 20, 255));
+                var bar = Create(track, "Current", Vector2.zero, Vector2.zero, Vector2.zero);
+                bar.anchorMax = Vector2.one;
+                Fill(bar, Color.white);
+                _healthBars[slot] = bar;
                 plate.gameObject.SetActive(false);
                 _billboards[slot] = plate;
             }
@@ -119,6 +128,11 @@ namespace Moba.Client
             _layout.Label(Disc(_layout.Body, BattleControlGraphic.Kind.Skill, bottomRight, new(-356, 100), 114), "1", 34, Color.white);
             _layout.Label(Disc(_layout.Body, BattleControlGraphic.Kind.Skill, bottomRight, new(-287, 261), 114), "2", 34, Color.white);
             _layout.Label(Disc(_layout.Body, BattleControlGraphic.Kind.Skill, bottomRight, new(-123, 346), 114), "3", 34, Color.white);
+            var portrait = _layout.Find<Image>("Player/Icon");
+            portrait.raycastTarget = true;
+            portrait.raycastPadding = new Vector4(-6, -6, -6, -6);
+            _attributes = portrait.gameObject.AddComponent<BattleAttributePreview>();
+            _attributes.Build(_layout);
             overlay.SetAsLastSibling();
             menu.SetAsLastSibling();
 #if !UNITY_EDITOR
@@ -154,11 +168,14 @@ namespace Moba.Client
                 label.color = slot == views.LocalSlot ? new Color32(255, 219, 152, 255) : TeamColor(heroes[slot].Seat);
                 float width = Mathf.Min(160, label.preferredWidth);
                 label.rectTransform.sizeDelta = new(width, 26);
-                plate.sizeDelta = new(width + 12, 26);
+                plate.sizeDelta = new(Mathf.Max(98, width + 12), 36);
+                _healthBars[slot].GetComponent<Image>().color = slot == views.LocalSlot
+                    ? BattleAttributePreview.HealthColor : TeamColor(heroes[slot].Seat);
             }
             _billboards[views.LocalSlot].SetAsLastSibling();
             var seat = heroes[views.LocalSlot].Seat;
             _layout.Find<Image>("Player/Icon").sprite = views.HeroIcon(views.LocalSlot);
+            _attributes.Bind(battle.Controls, views, Game.Heroes[seat.HeroId].Name);
             var playerName = _layout.Find<TMP_Text>("Player/Name");
             ConfigureName(playerName);
             playerName.text = names[views.LocalSlot];
@@ -193,6 +210,10 @@ namespace Moba.Client
                 {
                     RectTransformUtility.ScreenPointToLocalPointInRectangle(_layout.Body, screen, null, out var point);
                     plate.anchoredPosition = point;
+                    var bar = _healthBars[slot];
+                    float health = views.HealthRatio(slot);
+                    if (bar.anchorMax.x != health)
+                        bar.anchorMax = new Vector2(health, 1);
                 }
             }
         }
@@ -206,6 +227,7 @@ namespace Moba.Client
                 return;
             }
             var views = battle.Presentation.Heroes;
+            _attributes.Refresh();
             if (battle.Presentation.Camera.CameraReady)
             {
                 var camera = CameraModule.Instance.OutputCamera;
@@ -253,6 +275,7 @@ namespace Moba.Client
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             SetNetworkPanel(false);
 #endif
+            _attributes.Unbind();
             _gestures.Unbind();
             _menu.SetActive(false);
             _map?.Dispose();

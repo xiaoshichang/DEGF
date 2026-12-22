@@ -6,7 +6,26 @@ namespace Moba;
 public partial class ServerMOBAAvatar
 {
 #if DEBUG
-    // 只允许本人触发固定的调试序列，客户端不能指定实体、字段或写入值。
+    [ServerRpc]
+    public void RequestBattleAttributeCommand(Guid battleId, string command, int argument, string attribute, string operation, string magnitude)
+    {
+        if (!SessionCmpt.IsClientReady || SpaceCmpt.CurrentSpace is not ServerMOBASpace { CurrentBattle: { } battle }
+            || !battle.Players.TryGetControlledEntityId(battleId, this, out var id)
+            || !battle.Battle.GetSystem<BattleEntitySystem>().TryGetEntity(id, out var entity) || entity is not BattleHero hero)
+            return;
+
+        try
+        {
+            string result = BattleAttributeCommands.Execute(hero, command, argument, attribute, operation, magnitude);
+            CallClient("ReceiveBattleAttributeResult", battleId, 0, result);
+        }
+        catch (Exception ex) when (ex is ArgumentException or OverflowException)
+        {
+            CallClient("ReceiveBattleAttributeResult", battleId, 1, ex.Message);
+        }
+    }
+
+    // 同步检查只允许本人触发固定的调试序列。
     [ServerRpc]
     public void RequestBattlePropertyCheck(Guid battleId, int requestId)
     {

@@ -10,6 +10,7 @@ namespace Moba.Battle
         public FixedPoint CollisionRadius => SyncAttributes.CollisionRadius;
         public BattleAttributeValues Attributes => SyncAttributes;
         public int Health => SyncAttributes.Health;
+        public int MaxHealth => SyncAttributes.MaxHealth;
         public int Mana => SyncAttributes.Mana;
         public BattleMovementValues Movement => SyncMovement;
         public bool IsMoving => Movement.Locomotion == BattleLocomotionState.Run;

@@ -5,7 +5,7 @@ using UnityEngine.Scripting;
 
 namespace Moba.Client
 {
-    /// <summary>由 GMModule 扫描注册。属性检查由当前主控玩家发往服务器，其余开关只作用于本机。</summary>
+    /// <summary>由 GMModule 扫描注册。属性检查和修改发往服务器，表现开关只作用于本机。</summary>
     internal static class BattleDebugCommands
     {
         private const string NoBattle = "No active online battle.";
@@ -19,6 +19,39 @@ namespace Moba.Client
                 return NoBattle;
             }
             return Current.PropertyCheck.Start(Current, player);
+        }
+
+        [Preserve, GMCommand("Replace one modifier: sourceId attribute operation magnitude (e.g. 1 MaxHealth AddBase 500).", "battle.attr.add")]
+        private static string Add(int sourceId, string attribute, string operation, string magnitude)
+            => SendAttributeCommand("add", sourceId, attribute, operation, magnitude);
+
+        [Preserve, GMCommand("Remove a modifier by source ID.", "battle.attr.remove")]
+        private static string Remove(int sourceId) => SendAttributeCommand("remove", sourceId);
+
+        [Preserve, GMCommand("List current attributes and active modifiers.", "battle.attr.list")]
+        private static string ListAttributes() => SendAttributeCommand("list", 0);
+
+        [Preserve, GMCommand("Lose health directly, before damage rules are available.", "battle.resource.damage")]
+        private static string Damage(int amount) => SendAttributeCommand("damage", amount);
+
+        [Preserve, GMCommand("Heal by an amount before healing modifiers.", "battle.resource.heal")]
+        private static string Heal(int amount) => SendAttributeCommand("heal", amount);
+
+        [Preserve, GMCommand("Spend mana if sufficient.", "battle.resource.spendMana")]
+        private static string SpendMana(int amount) => SendAttributeCommand("spendMana", amount);
+
+        [Preserve, GMCommand("Restore mana up to the maximum.", "battle.resource.restoreMana")]
+        private static string RestoreMana(int amount) => SendAttributeCommand("restoreMana", amount);
+
+        private static string SendAttributeCommand(string command, int argument, string attribute = "", string operation = "", string magnitude = "")
+        {
+            var battle = Current;
+            if (battle?.Timeline.IsInitialized != true || battle.FrameStateSync.IsStopped || !battle.Players.TryGetLocalEntityId(out _)
+                || GameInstance.Instance is not MobaGameInstance { RoomPlayer: { } player })
+                return NoBattle;
+
+            return player.CallServer("RequestBattleAttributeCommand", battle.BattleId, command, argument, attribute, operation, magnitude)
+                ? $"Sent {command} to the battle server." : "Failed to send attribute command.";
         }
 
         [Preserve, GMCommand("Tune stick start/release radii, direction threshold and model turn speed.", "battle.debug.movement")]

@@ -1,4 +1,5 @@
 using System;
+using Assets.Scripts.DE.Client.Core;
 using Assets.Scripts.DE.Client.Framework;
 using DE.Share.Rpc;
 
@@ -7,6 +8,18 @@ namespace Moba.Client
     public partial class ClientMOBAPlayerAvatar
     {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+        // RPC 回执只用于控制台，英雄属性仍由权威快照还原。
+        [ClientRpc]
+        public void ReceiveBattleAttributeResult(Guid battleId, int errorCode, string message)
+        {
+            if (GameInstance.Instance is not MobaGameInstance game || !ReferenceEquals(game.RoomPlayer, this)
+                || game.CurrentBattle?.BattleId != battleId)
+                return;
+
+            if (errorCode == 0) DELogger.Info("battle.attr", message);
+            else DELogger.Error("battle.attr", message);
+        }
+
         [ClientRpc]
         public void ReceiveBattlePropertyCheck(Guid battleId, int requestId, ulong firstFrame)
         {

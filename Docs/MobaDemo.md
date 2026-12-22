@@ -61,12 +61,13 @@ Android 玩家和 AI 英雄共用 [HeroShadow 材质](../Client/MOBA/Assets/Moba
 | Page Up / Page Down | 在大厅翻页 |
 | 左键在左下区域按住并拖动 | 按下处为摇杆中心。拖出死区后按屏幕方向全速移动。回中、释放或失焦时停止，恢复焦点后重新按下 |
 | 左键按住或拖动小地图 | 小地图紧贴安全区左上角。蓝、红框头像区分阵营，本人头像用金框置顶，浅色框表示镜头视口。按住查看对应位置，松手后用 0.15 秒平滑回到正在移动的本人。再次按下可中断回跟 |
+| 按住小地图右侧的本人头像 | 显示[自身属性](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleAttributePreview.cs)，松开原触点或失焦即收起。生命和法力显示当前值与上限，其余 12 项显示有效值，时间为秒，距离为米 |
 | 右上角 `MENU` → `Leave Room` | 结束当前对局并离房。右下角普攻和三个技能键仅占位 |
 
 [触点处理](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleGestures.cs)按落指区域分配手势，拖过其他区域不换手。
 [战斗输入控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleInputController.cs) 按镜头朝向换算摇杆方向，写入 `CurrentBattle.Input.StickDirection`。起步、转向和停止才提交[移动指令](Protocol/MobaBattleInput.md#移动与停止)。小地图观察不改变移动方向。
 [战斗镜头](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattleCamera.cs)偏航 45°、俯角 55°。沿世界 X 轴的单路在画面中由左下通向右上，切换阵营不翻转。
-[战斗面板](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattlePanel.cs)按镜头最终位置投影每个英雄的头顶状态牌。本人名字为金色，其他英雄按阵营显示蓝色或红色。状态牌不拦截触摸。
+[战斗面板](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattlePanel.cs)按镜头最终位置投影每个英雄的头顶状态牌。本人名字为金色、血条为绿色，其他英雄的名字和血条按阵营显示蓝色或红色。血条宽度按当前生命与有效最大生命的比例更新。状态牌和属性详情不拦截触摸。
 [小地图](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleMinimap.cs)按局从导航格绘制，按相同的偏航角旋转。双方英雄头像裁成圆形并保持正向，跟随场景中的显示位置，靠近时允许重叠。头像、镜头四角的地面投影和按住观察共用底图坐标。
 
 没有触控手势且菜单关闭时，滚轮缩放，中键拖动镜头，空格恢复跟随。右键点地和 S 键不再控制英雄。
@@ -87,6 +88,29 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 | `battle.debug.movement 14 9 1 1440` | 左列为默认值 | 依次调整起步半径、回中半径（界面单位）、摇杆转向阈值（度）和模型转速（度/秒） |
 | `battle.debug.trace on` / `off` | 关 | 在当前对局记录本人移动，关闭时导出最近 8192 个表现样本的 CSV。离开战斗前执行关闭 |
 | `battle.debug.properties` | 手动 | 发起一次属性同步检查。需要编辑器或开发包连接 Debug 服务端，并已收到本人所在对局的权威帧 |
+
+### 实际属性与资源修改
+
+以下命令需要 Unity 编辑器或开发包连接 Debug 服务端。执行 `search battle.attr.` 或 `search battle.resource.` 查看命令。
+服务器从当前对局和发起者的主控关系取得英雄。[修改命令](../Server/MOBA/Moba.Server/Battle/BattleAttributeCommands.cs)调用正式属性和资源接口。控制台回执只提供结果，客户端通过下一次权威快照获得变化。
+
+| 示例 | 效果 |
+| --- | --- |
+| `battle.attr.add 10001 MaxHealth AddBase 500` | 增加 500 最大生命，不补当前生命 |
+| `battle.attr.add 10002 MaxHealth MultiplyAdditive 0.03` | 最大生命提高 3%，先加固定值再计算百分比 |
+| `battle.attr.add 10003 MoveSpeed MultiplyAdditive 0.3` | 加速 30%，静止期间也同步新移速 |
+| `battle.attr.add 10004 MoveSpeed MultiplyCompound 0.55` | 减速 45%，多个减速取最低的剩余倍率 |
+| `battle.attr.add 10005 AttackSpeedBonus AddBase 0.3` | 攻速加成增加 30 个百分点，联动普攻间隔 |
+| `battle.attr.remove 10001` | 撤销指定来源，保留其他来源 |
+| `battle.attr.list` | 查询该英雄的 16 项实际属性与生效修正来源 |
+| `battle.resource.damage 100` | 直接扣除 100 生命，不经过抗性和护盾 |
+| `battle.resource.heal 100` | 按受治疗倍率结算，回执显示实际治疗与溢出 |
+| `battle.resource.spendMana 100` | 尝试消耗 100 法力，不足则整笔失败 |
+| `battle.resource.restoreMana 30` | 回复 30 法力，最多到上限 |
+
+`battle.attr.add` 参数依次为正整数来源 ID、属性名、运算名和数值。相同 ID 整份替换，独立叠加须用不同 ID。数值最多四位小数，允许的属性与运算组合见[属性写入规则](MobaHeroAttributes.md#运行时读写)。资源命令使用正整数。直接扣至 0 生命后普通治疗和回蓝均停止，当前阶段需重新开局恢复。
+
+### 同步机制检查
 
 属性检查通过本人 Avatar 发送 `RequestBattlePropertyCheck`。服务端只接受对局 ID 和请求编号，主控英雄由会话解析，每局同时只执行一轮。
 客户端收到起始帧后，检查一份 Full 和六份连续 Delta，再回读前六份历史，并检查每次预测校正或代理恢复后的本机组件。

@@ -9,9 +9,12 @@ namespace Moba.Client
     internal sealed class BattleHeroPresentation
     {
         private BattleHeroView[] _views;
+        private readonly float[] _healthRatios = new float[BattleSeat.Capacity];
         private BattleNavigationSystem _navigation;
         private readonly BattleRenderCorrection _correction = new BattleRenderCorrection();
 
+        internal BattleAttributeValues LocalAttributes { get; private set; }
+        internal float HealthRatio(int slot) => _healthRatios[slot];
         internal int LocalSlot { get; private set; }
         internal Vector3 LocalPosition => HeroPosition(LocalSlot);
         internal Vector3 HeroPosition(int slot) => _views[slot].Position;
@@ -52,7 +55,9 @@ namespace Moba.Client
                 if (local)
                 {
                     LocalSlot = slot;
+                    LocalAttributes = hero.Attributes;
                 }
+                _healthRatios[slot] = (float)hero.Attributes.Health / hero.Attributes.MaxHealth;
                 _views[slot] = new BattleHeroView(scene.Root, hero, heroAssets.Prefab, heroAssets.Icon,
                     hero.Seat.TeamId == 1 ? blue : red, local ? gold : null, quad, shadow);
             }
@@ -82,6 +87,7 @@ namespace Moba.Client
             {
                 if (i == frame.PredictedSlot)
                 {
+                    SampleAttributes(i, frame.PredictedCurrent);
                     var pose = BattleHeroPose.Sample(frame.PredictedPrevious, frame.PredictedCurrent, frame.LocalAlpha, _navigation, true);
                     if (_correction.Enabled)
                     {
@@ -91,14 +97,25 @@ namespace Moba.Client
                 }
                 else
                 {
+                    // 生命按播放时刻离散切换，不提前显示下个插值端点的扣血。
+                    if (frame.RenderAlpha >= 1) SampleAttributes(i, next[i]);
+                    else SampleAttributes(i, frame.Heroes[i]);
                     var pose = BattleHeroPose.Sample(frame.Heroes[i], next[i], frame.RenderAlpha, _navigation, false);
                     _views[i].ApplyPose(pose, next[i].Movement.Locomotion, maxTurnDegrees);
                 }
             }
         }
 
+        private void SampleAttributes(int slot, in BattleHeroState state)
+        {
+            _healthRatios[slot] = (float)state.Health / state.MaxHealth;
+            if (slot == LocalSlot)
+                LocalAttributes = state.Attributes;
+        }
+
         internal void UnInit()
         {
+            LocalAttributes = default;
             _correction.Reset();
             _views = null;
             _navigation = null;

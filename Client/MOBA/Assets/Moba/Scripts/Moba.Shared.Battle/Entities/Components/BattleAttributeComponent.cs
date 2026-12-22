@@ -10,6 +10,16 @@ namespace Moba.Battle
         private Dictionary<ulong, BattleAttributeModifier[]> _sources = new();
         private bool _notifying;
 
+#if DE_SERVER && DEBUG
+        // 调试查询只读出值副本，不暴露来源字典和可变数组。
+        public IEnumerable<(ulong SourceId, BattleAttributeModifier Modifier)> EnumerateModifiers()
+        {
+            foreach (var pair in _sources)
+                foreach (var modifier in pair.Value)
+                    yield return (pair.Key, modifier);
+        }
+#endif
+
         public void ReplaceSource(ulong sourceId, params BattleAttributeModifier[] modifiers)
         {
             if (modifiers == null || modifiers.Length == 0)

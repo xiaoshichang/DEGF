@@ -133,7 +133,7 @@ namespace Moba.BattlePropertySG
             internal readonly List<Group> Elements = new List<Group>();
             internal readonly List<ISymbol> Setters = new List<ISymbol>();
             internal int MaxBytes;
-            internal readonly StringBuilder Schema = new StringBuilder("MOBA/2;fixed=10000;mask=1;collections=1;init=1;");
+            internal readonly StringBuilder Schema = new StringBuilder("MOBA/2;fixed=10000;mask=1;collections=1;init=2;");
             private readonly List<ISymbol> _path = new List<ISymbol>();
             private readonly HashSet<ISymbol> _stack = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
 

@@ -141,6 +141,11 @@ AC 02 00 00 00 00 00 A7 D8 C0 69 FF 01  快照头
 
 ## 玩法接入约定
 
+编辑器、Development Build 和 Debug 服务端额外编入 [调试属性](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeComponent.Probe.cs)。
+属性组件共 69 个动态位，前 64 位占 8 字节，后 5 位占 1 字节。最大业务载荷为 3,642 字节。
+使用 [battle.debug.properties](../MobaDemo.md#战斗-gm-指令) 检查整数边界、枚举、定点数、向量、泛型值、嵌套结构、未标记成员及集合变化。
+检查依次执行非空全量、更新与扩容、缩容与删除、同帧撤销、清空、插入零值、恢复默认值。其他玩家仍按通常的差异链收包。
+
 - 组件根成员用 `[BattleProperty(BattlePropertyFlag.Sync)]`，固定嵌套对象和结构体内部用无参 `[BattleProperty]` 继承策略。
   未标记成员不采集。已有对象只写同步字段，struct 逐层写回；私有 setter 需要对应类型为 partial。成员读取须对程序集可见。
 - Initial 纳入布局摘要，不占用差异位。开局保留固定字段映射，增加开局值仍须调整 [BattleInitDataCodec](MobaBattleSerialization.md#开局数据)。

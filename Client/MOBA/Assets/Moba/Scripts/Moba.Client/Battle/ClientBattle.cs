@@ -35,6 +35,7 @@ namespace Moba.Client
         public BattlePresentation Presentation { get; } = new BattlePresentation();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal ClientBattleTrafficStats Traffic { get; } = new();
+        internal BattlePropertyCheck PropertyCheck { get; } = new();
         internal BattleMovementTrace MovementTrace { get; } = new BattleMovementTrace();
 #endif
         public int FrameRate => _clock.FrameRate;
@@ -111,6 +112,9 @@ namespace Moba.Client
                 MovementTrace.BeginUpdate();
 #endif
                 Prediction.Advance(MaxFramesPerUpdate);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                PropertyCheck.AfterPrediction(FrameStateSync);
+#endif
             }
             else
             {
@@ -180,6 +184,7 @@ namespace Moba.Client
             _clock.Reset();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             MovementTrace.Clear();
+            PropertyCheck.Cancel();
 #endif
             Controls?.UnInit();
             Controls = null;

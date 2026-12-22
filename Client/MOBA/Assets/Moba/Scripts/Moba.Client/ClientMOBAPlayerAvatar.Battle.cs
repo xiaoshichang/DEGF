@@ -6,6 +6,18 @@ namespace Moba.Client
 {
     public partial class ClientMOBAPlayerAvatar
     {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        [ClientRpc]
+        public void ReceiveBattlePropertyCheck(Guid battleId, int requestId, ulong firstFrame)
+        {
+            if (GameInstance.Instance is MobaGameInstance game && ReferenceEquals(game.RoomPlayer, this)
+                && game.CurrentBattle is { } battle && battle.BattleId == battleId)
+            {
+                battle.PropertyCheck.Accept(requestId, firstFrame);
+            }
+        }
+#endif
+
         internal bool SendBattleInput(Guid battleId, byte[] payload)
         {
             return CallServer("SubmitBattleInput", battleId, payload);

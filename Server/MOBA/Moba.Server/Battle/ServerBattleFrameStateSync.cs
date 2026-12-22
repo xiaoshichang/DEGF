@@ -15,6 +15,41 @@ public sealed class ServerBattleFrameStateSync
 
     private BattleFrameEncoder? _encoder;
 
+#if DEBUG
+    private (ServerMOBAAvatar Player, ulong Session, BattleHero Hero, ulong First)? _check;
+
+    internal ulong BeginPropertyCheck(ServerMOBAAvatar player, BattleHero hero, ulong frame)
+    {
+        if (_check.HasValue)
+        {
+            return 0;
+        }
+        _check = (player, player.SessionCmpt.ClientSessionId, hero, frame + 1);
+        return frame + 1;
+    }
+
+    private void AdvancePropertyCheck(ServerBattle battle)
+    {
+        if (_check is not { } run)
+        {
+            return;
+        }
+        if (!battle.Players.TryGetControlledEntityId(battle.BattleId, run.Player, out var id) || id != run.Hero.Id
+            || run.Player.SessionCmpt.ClientSessionId != run.Session || !run.Player.SessionCmpt.IsClientReady)
+        {
+            run.Hero.Attributes.ResetPropertyProbe();
+            _check = null;
+            return;
+        }
+        int step = checked((int)(battle.CurrentFrameID - run.First));
+        run.Hero.Attributes.ApplyPropertyProbe(step);
+        if (step == BattleAttributeComponent.ProbeSteps - 1)
+        {
+            _check = null;
+        }
+    }
+#endif
+
     /// <summary>最近至少向一名成员成功提交快照的帧号。</summary>
     public ulong LastSnapshotFrameID { get; private set; }
 
@@ -28,6 +63,9 @@ public sealed class ServerBattleFrameStateSync
 
     internal void AfterFixedTick(ServerBattle battle, long serverTimeUs)
     {
+#if DEBUG
+        AdvancePropertyCheck(battle);
+#endif
         _encoder!.PrepareFrame();
         ulong frameID = battle.CurrentFrameID;
         ReadOnlyMemory<byte>? full = null;
@@ -48,6 +86,10 @@ public sealed class ServerBattleFrameStateSync
                 continue;
             }
 
+#if DEBUG
+            // 首个样本包含非空容器，仅为发起者重发一次 Full，其他成员仍接收 Delta。
+            first |= _check is { } run && run.First == frameID && run.Player == player;
+#endif
             var type = first ? BattleFrameSnapshotType.Full : BattleFrameSnapshotType.Delta;
             ref var payload = ref (first ? ref full : ref delta);
             payload ??= _encoder.Encode(type);
@@ -77,6 +119,9 @@ public sealed class ServerBattleFrameStateSync
     {
         _room = null;
         _encoder = null;
+#if DEBUG
+        _check = null;
+#endif
         LastSnapshotFrameID = 0;
         _sent.Clear();
     }

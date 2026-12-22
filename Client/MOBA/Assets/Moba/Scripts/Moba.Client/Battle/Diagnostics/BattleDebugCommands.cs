@@ -5,11 +5,21 @@ using UnityEngine.Scripting;
 
 namespace Moba.Client
 {
-    /// <summary>只修改当前客户端的联机对局。由 GMModule 扫描注册，命令不经过战斗输入或服务端。</summary>
+    /// <summary>由 GMModule 扫描注册。属性检查由当前主控玩家发往服务器，其余开关只作用于本机。</summary>
     internal static class BattleDebugCommands
     {
         private const string NoBattle = "No active online battle.";
         private static ClientBattle Current => (GameInstance.Instance as MobaGameInstance)?.CurrentBattle;
+
+        [Preserve, GMCommand("Verify Full and Delta battle properties over the live connection.", "battle.debug.properties")]
+        private static string Properties()
+        {
+            if (Current?.Timeline.IsInitialized != true || GameInstance.Instance is not MobaGameInstance { RoomPlayer: { } player })
+            {
+                return NoBattle;
+            }
+            return Current.PropertyCheck.Start(Current, player);
+        }
 
         [Preserve, GMCommand("Tune stick start/release radii, direction threshold and model turn speed.", "battle.debug.movement")]
         private static string Movement(float startRadius, float releaseRadius, float turnDegrees, int degreesPerSecond)

@@ -118,6 +118,9 @@ namespace Moba.Client
                 // 空差异也有独立的帧末时间和确认号。禁止从正在模拟的实体回采基准。
                 _history.Add(snapshot.ServerFrameID).Commit(ref _staging, ServerTimeUs, LastProcessedCommandSeq);
                 _owner.Timeline.RecordSnapshot(ServerTimeUs, gap);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                _owner.PropertyCheck.Observe(this, snapshot);
+#endif
             }
         }
 

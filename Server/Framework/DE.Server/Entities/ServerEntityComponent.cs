@@ -1,6 +1,8 @@
+using DE.Share.Rpc;
+
 namespace DE.Server.Entities
 {
-    public abstract partial class ServerEntityComponent
+    public abstract partial class ServerEntityComponent : ServerRpcTarget
     {
         public ServerEntity OwnerEntity { get; private set; }
 

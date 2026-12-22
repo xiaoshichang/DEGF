@@ -265,7 +265,7 @@ namespace DE.Share.EntityRpcSG
 
         private static string GenerateSource(
             INamedTypeSymbol typeSymbol,
-            IReadOnlyCollection<RpcMethodGenerationInfo> rpcMethodInfos
+            IReadOnlyCollection<RpcMethodGenerationInfo> rpcMethods
         )
         {
             var builder = new StringBuilder();
@@ -300,7 +300,9 @@ namespace DE.Share.EntityRpcSG
                 indentLevel++;
             }
 
-            GenerateRpcSource(builder, indentLevel, rpcMethodInfos);
+            var ordered = rpcMethods.OrderBy(info => info.MethodSymbol.Name, StringComparer.Ordinal).ToList();
+            GenerateRpcDispatcher(builder, indentLevel, ordered.Where(info => info.IsServerRpc).ToList(), "InvokeServerRpc");
+            GenerateRpcDispatcher(builder, indentLevel, ordered.Where(info => info.IsClientRpc).ToList(), "InvokeClientRpc");
 
             while (indentLevel > 0)
             {
@@ -312,24 +314,11 @@ namespace DE.Share.EntityRpcSG
             return builder.ToString();
         }
 
-        private static void GenerateRpcSource(
-            StringBuilder builder,
-            int indentLevel,
-            IReadOnlyCollection<RpcMethodGenerationInfo> rpcMethodInfos
-        )
-        {
-            var serverRpcMethods = rpcMethodInfos.Where(info => info.IsServerRpc).OrderBy(info => info.MethodSymbol.Name, StringComparer.Ordinal).ToList();
-            var clientRpcMethods = rpcMethodInfos.Where(info => info.IsClientRpc).OrderBy(info => info.MethodSymbol.Name, StringComparer.Ordinal).ToList();
-
-            GenerateRpcDispatcher(builder, indentLevel, serverRpcMethods, "Server");
-            GenerateRpcDispatcher(builder, indentLevel, clientRpcMethods, "Client");
-        }
-
         private static void GenerateRpcDispatcher(
             StringBuilder builder,
             int indentLevel,
-            IReadOnlyList<RpcMethodGenerationInfo> rpcMethods,
-            string rpcDirection
+            IReadOnlyCollection<RpcMethodGenerationInfo> rpcMethods,
+            string dispatcherName
         )
         {
             if (rpcMethods.Count == 0)
@@ -338,13 +327,11 @@ namespace DE.Share.EntityRpcSG
             }
 
             builder.Append(new string(' ', indentLevel * 4));
-            builder.Append("public static bool __DEGF_RPC_Invoke");
-            builder.Append(rpcDirection);
-            builder.AppendLine("Rpc(object target, uint methodId, global::DE.Share.Rpc.RpcBinaryReader reader)");
+            builder.Append("public override bool ");
+            builder.Append(dispatcherName);
+            builder.AppendLine("(uint methodId, global::DE.Share.Rpc.RpcBinaryReader reader)");
             builder.Append(new string(' ', indentLevel * 4));
             builder.AppendLine("{");
-            builder.Append(new string(' ', (indentLevel + 1) * 4));
-            builder.AppendLine("var entity = (" + rpcMethods[0].MethodSymbol.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + ")target;");
             builder.Append(new string(' ', (indentLevel + 1) * 4));
             builder.AppendLine("switch (methodId)");
             builder.Append(new string(' ', (indentLevel + 1) * 4));
@@ -357,7 +344,7 @@ namespace DE.Share.EntityRpcSG
             builder.Append(new string(' ', (indentLevel + 1) * 4));
             builder.AppendLine("}");
             builder.Append(new string(' ', (indentLevel + 1) * 4));
-            builder.AppendLine("return false;");
+            builder.AppendLine("return base." + dispatcherName + "(methodId, reader);");
             builder.Append(new string(' ', indentLevel * 4));
             builder.AppendLine("}");
             builder.AppendLine();
@@ -393,7 +380,7 @@ namespace DE.Share.EntityRpcSG
             }
 
             builder.Append(new string(' ', (indentLevel + 1) * 4));
-            builder.Append("entity.");
+            builder.Append("this.@");
             builder.Append(methodInfo.MethodSymbol.Name);
             builder.Append('(');
             builder.Append(string.Join(", ", argumentNames));

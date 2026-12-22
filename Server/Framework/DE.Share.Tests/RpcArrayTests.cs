@@ -18,7 +18,7 @@ namespace DE.Share.Tests
             uint methodId = RpcMethodId.Compute("OnEnterSpace", args);
             var reader = new RpcBinaryReader(RpcBinaryWriter.SerializeArguments(args));
 
-            Assert.True(EntryTarget.__DEGF_RPC_InvokeClientRpc(target, methodId, reader));
+            Assert.True(target.InvokeClientRpc(methodId, reader));
 
             Assert.Equal("ServerSpaceEntity", target.SpaceType);
             Assert.Equal(spaceData, target.SpaceData);
@@ -51,7 +51,7 @@ namespace DE.Share.Tests
             Assert.Throws<InvalidOperationException>(() => reader.ReadStringArray());
         }
 
-        private partial class EntryTarget
+        private partial class EntryTarget : ClientRpcTarget
         {
             public string SpaceType;
             public byte[] SpaceData;

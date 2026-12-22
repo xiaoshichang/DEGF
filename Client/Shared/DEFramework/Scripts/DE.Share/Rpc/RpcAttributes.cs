@@ -104,6 +104,18 @@ namespace DE.Share.Rpc
         }
     }
 
+    /// <summary>客户端实体和组件的接收入口。生成的重写只在命中方法后读取参数。</summary>
+    public abstract class ClientRpcTarget
+    {
+        public virtual bool InvokeClientRpc(uint methodId, RpcBinaryReader reader) => false;
+    }
+
+    /// <summary>服务端实体和组件的接收入口。未命中时保留读取位置，供后续组件分发。</summary>
+    public abstract class ServerRpcTarget
+    {
+        public virtual bool InvokeServerRpc(uint methodId, RpcBinaryReader reader) => false;
+    }
+
     [AttributeUsage(AttributeTargets.Method, Inherited = true, AllowMultiple = false)]
     public sealed class ServerRpcAttribute : Attribute
     {

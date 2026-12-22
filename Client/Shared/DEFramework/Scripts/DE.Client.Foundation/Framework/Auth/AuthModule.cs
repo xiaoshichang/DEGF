@@ -690,41 +690,18 @@ namespace Assets.Scripts.DE.Client.Framework
                 && game != null && ReferenceEquals(GameInstance.Instance, game);
         }
 
-        private bool _InvokeGeneratedClientRpc(ClientAvatar avatar, uint methodId, byte[] argsPayload)
+        private static bool _InvokeGeneratedClientRpc(ClientAvatar avatar, uint methodId, byte[] argsPayload)
         {
-            if (_InvokeGeneratedClientRpcOnTarget(avatar, methodId, argsPayload))
+            var reader = new RpcBinaryReader(argsPayload);
+            if (avatar.InvokeClientRpc(methodId, reader))
             {
                 return true;
             }
 
-            foreach (ClientEntityComponent component in avatar.Components)
+            var components = avatar.Components;
+            for (int i = 0; i < components.Count; ++i)
             {
-                if (_InvokeGeneratedClientRpcOnTarget(component, methodId, argsPayload))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private bool _InvokeGeneratedClientRpcOnTarget(object target, uint methodId, byte[] argsPayload)
-        {
-            for (var currentType = target.GetType(); currentType != null; currentType = currentType.BaseType)
-            {
-                var methodInfo = currentType.GetMethod(
-                    "__DEGF_RPC_InvokeClientRpc",
-                    System.Reflection.BindingFlags.Static
-                    | System.Reflection.BindingFlags.Public
-                    | System.Reflection.BindingFlags.NonPublic
-                    | System.Reflection.BindingFlags.DeclaredOnly
-                );
-                if (methodInfo == null)
-                {
-                    continue;
-                }
-
-                if ((bool)methodInfo.Invoke(null, new object[] { target, methodId, new RpcBinaryReader(argsPayload) }))
+                if (components[i].InvokeClientRpc(methodId, reader))
                 {
                     return true;
                 }

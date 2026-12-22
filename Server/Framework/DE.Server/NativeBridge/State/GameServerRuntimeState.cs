@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using Assets.Scripts.DE.Share;
 using DE.Server.Entities;
 using DE.Share.Rpc;
@@ -473,36 +472,16 @@ namespace DE.Server.NativeBridge
 
         private static bool InvokeGeneratedServerRpc(ServerEntity entity, uint methodId, byte[] argsPayload)
         {
-            if (InvokeGeneratedServerRpcOnTarget(entity, methodId, argsPayload))
+            var reader = new RpcBinaryReader(argsPayload);
+            if (entity.InvokeServerRpc(methodId, reader))
             {
                 return true;
             }
 
-            foreach (ServerEntityComponent component in entity.Components)
+            var components = entity.Components;
+            for (int i = 0; i < components.Count; ++i)
             {
-                if (InvokeGeneratedServerRpcOnTarget(component, methodId, argsPayload))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private static bool InvokeGeneratedServerRpcOnTarget(object target, uint methodId, byte[] argsPayload)
-        {
-            for (var currentType = target.GetType(); currentType != null; currentType = currentType.BaseType)
-            {
-                var methodInfo = currentType.GetMethod(
-                    "__DEGF_RPC_InvokeServerRpc",
-                    BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly
-                );
-                if (methodInfo == null)
-                {
-                    continue;
-                }
-
-                if ((bool)methodInfo.Invoke(null, new object[] { target, methodId, new RpcBinaryReader(argsPayload) }))
+                if (components[i].InvokeServerRpc(methodId, reader))
                 {
                     return true;
                 }

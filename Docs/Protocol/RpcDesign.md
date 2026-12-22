@@ -4,7 +4,7 @@
 
 ## 设计结论
 
-第一版 RPC 只支持单向调用，不支持返回值、异常回传、超时、取消和自动重试。所有 RPC 方法必须通过 Attribute 显式暴露。RPC 调用代码和分发代码由独立的 `DE.Share.EntityRpcSG` Source Generator 生成，不采用运行时反射分发作为第一版机制。
+第一版 RPC 只支持单向调用，不支持返回值、异常回传、超时、取消和自动重试。所有 RPC 方法必须通过 Attribute 显式暴露。`DE.Share.EntityRpcSG` 在编译期生成接收端分发代码，运行时通过虚方法调用。
 
 服务器集群路由严格遵守 Game 节点之间不直连的架构约束。任何 Game 到 Game 的 RPC 都必须经过 Gate 转发。
 
@@ -97,8 +97,8 @@ namespace DE.Share.Rpc
 
 | Attribute | 允许目标 | 主要调用方 |
 | --- | --- | --- |
-| `ServerRpc` | Server 端 Avatar、ServerEntity、ServerStubEntity | Client 或 Server |
-| `ClientRpc` | Client 端 Avatar | Server |
+| `ServerRpc` | Server 端 Avatar、ServerEntity、ServerStubEntity 及其组件 | Client 或 Server |
+| `ClientRpc` | Client 端 Avatar 及其组件 | Server |
 
 第一版只保留 `ServerRpc` 和 `ClientRpc`。所有服务端实体上的远程方法都统一标记为 `ServerRpc`，由路由类型决定调用目标是 Avatar、普通 ServerEntity 还是 Stub。
 
@@ -136,62 +136,43 @@ Generator 扫描以下目标：
 
 ### Generator 输出
 
-Generator 对每个含 RPC 方法的 partial 类型生成：
-
-1. RPC 方法元数据表。
-2. `MethodId -> invoke` 的分发 switch。
-3. 强类型发送代理方法。
-4. 参数序列化代码。
-5. 参数反序列化代码。
-
-示例输出形态：
+实体和组件分别继承所属方向的 [ClientRpcTarget 或 ServerRpcTarget](../../Client/Shared/DEFramework/Scripts/DE.Share/Rpc/RpcAttributes.cs)。
+基类虚方法默认返回 `false`。[生成器](../../Server/Framework/DE.Share.EntityRpcSG/EntityRpcGenerator.cs) 为声明 RPC 的 partial 类型生成
+`InvokeClientRpc` 或 `InvokeServerRpc` 的重写。以下服务端示例中的方法编号仅用于演示。
 
 ```csharp
 public partial class ServerMMOAvatar
 {
-    public static void RegisterGeneratedRpc(DE.Share.Rpc.RpcRegistry registry)
+    public override bool InvokeServerRpc(uint methodId, RpcBinaryReader reader)
     {
-        registry.Register(typeof(ServerMMOAvatar), 0x12345678u, InvokeGeneratedRpc);
-    }
-
-    private static bool InvokeGeneratedRpc(object target, uint methodId, RpcBinaryReader reader)
-    {
-        var entity = (ServerMMOAvatar)target;
         switch (methodId)
         {
             case 0x12345678u:
             {
                 var skillId = reader.ReadInt32();
-                entity.UseSkill(skillId);
+                this.UseSkill(skillId);
                 return true;
             }
-            default:
-                return false;
         }
-    }
-
-    public void SendUseSkill(int skillId)
-    {
-        var writer = new RpcBinaryWriter();
-        writer.WriteInt32(skillId);
-        RpcRuntime.SendAvatarServerRpc(this.Guid, 0x12345678u, writer.ToArray());
+        return base.InvokeServerRpc(methodId, reader);
     }
 }
 ```
 
-实际命名需避免污染业务方法名，建议统一使用 `__DEGF_RPC_*` 前缀。
+[客户端](../../Client/Shared/DEFramework/Scripts/DE.Client.Foundation/Framework/Auth/AuthModule.cs)和
+[服务端](../../Server/Framework/DE.Server/NativeBridge/State/GameServerRuntimeState.cs)在各自的寻址、会话检查后，为每条消息创建一个 `RpcBinaryReader`。
+先调用实体的分发入口，派生类未命中时沿基类链继续查找。实体未处理时按装配顺序调用组件，首个命中即结束。
+只有命中的分支可以读取参数。返回 `false` 时必须保持读取位置不变，供后续接收者使用。
 
 ### MethodId 生成
 
-MethodId 必须稳定。建议输入包含：
+生成器和发送端沿用相同的方法签名计算规则。
 
 ```text
-DeclaringType.FullName + "." + MethodName + "(" + ParameterTypeFullNames + ")"
+MethodName + "(" + string.Join(",", parameterTypeNames) + ")"
 ```
 
-然后计算 `uint32` hash。Generator 在同一编译内检测冲突。若冲突，报编译错误，并允许后续增加 Attribute 显式指定 Id。
-
-建议保留 `MethodName` 只用于日志和诊断，不作为执行依据。
+参数类型名按 `RpcMethodId` 的规则规范化，签名计算为非零 `uint32` 编号。声明类型不参与计算。同一实体及其组件应避免暴露重复签名，防止前面的处理者遮蔽后面的处理者。
 
 ## RPC Envelope
 

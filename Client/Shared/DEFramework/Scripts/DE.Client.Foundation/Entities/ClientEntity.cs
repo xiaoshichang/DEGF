@@ -1,4 +1,5 @@
 using DE.Share.Entities;
+using DE.Share.Rpc;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -14,7 +15,7 @@ namespace DE.Client.Entities
         UnInitialized,
     }
 
-    public abstract partial class ClientEntity
+    public abstract partial class ClientEntity : ClientRpcTarget
     {
         [EntityProperty(EntityPropertyFlag.ClientServer | EntityPropertyFlag.AllClients | EntityPropertyFlag.Persistent)]
         private Guid __Guid;

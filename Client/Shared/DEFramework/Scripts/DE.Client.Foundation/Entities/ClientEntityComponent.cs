@@ -1,6 +1,8 @@
+using DE.Share.Rpc;
+
 namespace DE.Client.Entities
 {
-    public abstract partial class ClientEntityComponent
+    public abstract partial class ClientEntityComponent : ClientRpcTarget
     {
         public ClientEntity OwnerEntity { get; private set; }
         /// <summary>默认作为同步属性节点校验；纯客户端组件显式关闭，不参与属性树协议。</summary>

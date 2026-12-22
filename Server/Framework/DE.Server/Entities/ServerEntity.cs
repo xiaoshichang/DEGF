@@ -14,7 +14,7 @@ namespace DE.Server.Entities
         UnInitialized,
     }
 
-    public abstract partial class ServerEntity
+    public abstract partial class ServerEntity : ServerRpcTarget
     {
         [EntityProperty(EntityPropertyFlag.ClientServer | EntityPropertyFlag.AllClients | EntityPropertyFlag.Persistent)]
         private Guid __Guid;

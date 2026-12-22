@@ -237,7 +237,13 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 以风弦为例，`hero.Abilities[AbilitySlot.Skill1]` 返回该实体的 `AbilitySpec`，其中 `AbilityId` 为 100201，`Ability` 指向贯风箭。重复选角时两个槽位各有自己的 `OwnerId`，共享技能定义。
 M6-01 只装配槽位。后续施法阶段使用 `AbilityInstance` 表示单次施法，`AbilityInstanceHandler` 处理该次施法的行为。当前没有施法实例、扣费、冷却推进或命中逻辑。
 
-在 Unity 的 **MOBA → 英雄编辑器** 打开[专用窗口](../Client/MOBA/Assets/Moba/Editor/HeroEditorWindow.cs)，按 ID、名字或职业搜索，修改属性、普攻方式、技能槽和资源后点击“保存 JSON”。技能列表按 ID 排序，展示描述和参数，可定位对应 JSON。英雄 ID 与文件名固定。外部修改后可重新加载当前文件或重新扫描目录。保存只更新源文件，客户端重新进入运行模式、服务端重启后加载新值，已发布的客户端需重新打包。
+在 Unity 的 **MOBA → 英雄编辑器** 打开[英雄窗口](../Client/MOBA/Assets/Moba/Editor/HeroEditorWindow.cs)，按 ID、名字或职业搜索。右侧依次显示头像与模型、英雄信息、基础信息、移动、普通攻击和技能槽。
+
+- 点击槽位中的“选择技能”打开[技能选择器](../Client/MOBA/Assets/Moba/Editor/AbilityPicker.cs)。仅按 ID、名称和描述模糊搜索，可用空格组合关键词。例如“贯箭”可匹配“贯风箭”。点击结果或用方向键和回车确认，Esc 取消。更换槽位后在英雄窗口保存。
+- 点击槽位的“编辑技能”直达[技能编辑器](../Client/MOBA/Assets/Moba/Editor/AbilityEditorWindow.cs)，也可从 **MOBA → 技能编辑器** 打开。在“基础配置”中编辑名称、描述、目标类型、距离、法力、前后摇、冷却和充能。“技能行为”仅预留页签。
+- 两个窗口分别保存对应的 JSON，ID 与文件名固定。修改共享技能会影响所有引用它的英雄。技能保存后英雄窗口刷新预览，并保留正在编辑的英雄内容。若磁盘文件已被外部修改，需先重新加载。
+
+保存只更新源文件。客户端重新进入运行模式、服务端重启后加载新值，已发布的客户端需重新打包。
 
 MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自预制体的待机姿势，选角、席位和小地图共用同一张图。新增角色沿用 Polygon Fantasy Kingdom 骨架，祭司和术士共用 Mage 控制器，其他四名新增角色共用 Warrior 控制器。
 [技能美术资源](../Client/MOBA/Assets/Moba/Asb/SkillArt) 中的 Props 放置手持物、投射物、战旗和器械，Effects 存放基础粒子。道具使用本工程的角色材质，部分网格与英雄共用。粒子中的循环、范围与节奏需由后续技能表现接入时调整，命中判定由战斗逻辑负责。

@@ -12,7 +12,7 @@ namespace Moba.Editor
     public sealed class HeroEditorWindow : EditorWindow
     {
         private static readonly string[] AttackTypes = { "近战", "远程" };
-        private static string DataRoot => Path.GetFullPath(Path.Combine(Application.dataPath, "../../../Data/MOBA"));
+        internal static string DataRoot => Path.GetFullPath(Path.Combine(Application.dataPath, "../../../Data/MOBA"));
 
         private sealed class Entry
         {
@@ -24,7 +24,6 @@ namespace Moba.Editor
 
         private readonly List<Entry> _entries = new();
         private SortedList<int, AbilityConfig> _abilities;
-        private string[] _abilityLabels;
         private Vector2 _listScroll, _formScroll;
         private string _search = "";
         private string _scanError;
@@ -42,6 +41,7 @@ namespace Moba.Editor
         private void OnEnable()
         {
             minSize = new Vector2(720, 520);
+            AbilityEditorWindow.Saved += RefreshAbilities;
             Scan();
             if (_dirty)
             {
@@ -54,6 +54,15 @@ namespace Moba.Editor
             }
         }
 
+        private void OnDisable() => AbilityEditorWindow.Saved -= RefreshAbilities;
+
+        private void RefreshAbilities()
+        {
+            // 更新列表和技能预览，保留当前英雄表单中尚未保存的改动。
+            Scan();
+            Repaint();
+        }
+
         private void Scan()
         {
             _entries.Clear();
@@ -61,7 +70,6 @@ namespace Moba.Editor
             try
             {
                 _abilities = AbilityConfigLoader.LoadAll(DataRoot);
-                _abilityLabels = _abilities.Values.Select(a => $"{a.Id}  {a.Name}").ToArray();
                 foreach (var path in HeroConfigLoader.EnumerateFiles(DataRoot))
                 {
                     var entry = new Entry { Path = path, Label = Path.GetFileName(path) };
@@ -274,13 +282,15 @@ namespace Moba.Editor
             using var scroll = new EditorGUILayout.ScrollViewScope(_formScroll);
             _formScroll = scroll.scrollPosition;
             EditorGUI.BeginChangeCheck();
-            EditorGUILayout.LabelField("基础信息", EditorStyles.boldLabel);
+            DrawPresentation();
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("英雄信息", EditorStyles.boldLabel);
             using (new EditorGUI.DisabledScope(true)) EditorGUILayout.IntField("英雄 ID", _hero.Id);
             _hero.Name = EditorGUILayout.TextField("英文名", _hero.Name);
             _hero.Title = EditorGUILayout.TextField("称号", _hero.Title);
             _hero.Role = EditorGUILayout.TextField("职业", _hero.Role);
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("生存与攻防", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("基础信息", EditorStyles.boldLabel);
             var a = _hero.Attributes;
             a.MaxHealth = EditorGUILayout.IntField("最大生命", a.MaxHealth);
             a.MaxMana = EditorGUILayout.IntField("最大法力", a.MaxMana);
@@ -289,9 +299,11 @@ namespace Moba.Editor
             a.Armor = EditorGUILayout.IntField("护甲", a.Armor);
             a.MagicResist = EditorGUILayout.IntField("魔法抗性", a.MagicResist);
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("移动与普攻", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("移动", EditorStyles.boldLabel);
             a.MoveSpeed = EditorGUILayout.DoubleField("移动速度（米/秒）", a.MoveSpeed);
             a.CollisionRadius = EditorGUILayout.DoubleField("碰撞半径（米）", a.CollisionRadius);
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("普通攻击", EditorStyles.boldLabel);
             var attack = _hero.BasicAttack;
             int current = attack.Type == "Melee" ? 0 : attack.Type == "Ranged" ? 1 : -1;
             int next = EditorGUILayout.Popup("普攻方式", current, AttackTypes);
@@ -299,28 +311,34 @@ namespace Moba.Editor
             a.AttackRange = EditorGUILayout.DoubleField("普攻射程（米）", a.AttackRange);
             a.AttackIntervalSeconds = EditorGUILayout.DoubleField("普攻间隔（秒）", a.AttackIntervalSeconds);
             a.AttackWindupSeconds = EditorGUILayout.DoubleField("普攻前摇（秒）", a.AttackWindupSeconds);
+            if (EditorGUI.EndChangeCheck()) SetDirty(true);
             EditorGUILayout.Space();
             DrawAbilities();
-            EditorGUILayout.Space();
-            EditorGUILayout.LabelField("模型与头像", EditorStyles.boldLabel);
-            var p = _hero.Presentation;
+            string error = ValidationError();
+            if (error != null) EditorGUILayout.HelpBox(error, MessageType.Error);
+        }
+
+        private void DrawPresentation()
+        {
+            EditorGUILayout.LabelField("头像与模型", EditorStyles.boldLabel);
+            var presentation = _hero.Presentation;
+            using var row = new EditorGUILayout.HorizontalScope();
+            var icon = (Sprite)EditorGUILayout.ObjectField(_icon, typeof(Sprite), false, GUILayout.Width(80), GUILayout.Height(80));
+            if (icon != _icon)
+            {
+                _icon = icon;
+                presentation.IconPath = AssetPath(icon);
+            }
+            using var details = new EditorGUILayout.VerticalScope();
+            EditorGUILayout.LabelField("头像", EditorStyles.miniBoldLabel);
+            EditorGUILayout.LabelField(presentation.IconPath, EditorStyles.wordWrappedMiniLabel);
             var prefab = (GameObject)EditorGUILayout.ObjectField("英雄预制体", _prefab, typeof(GameObject), false);
             if (prefab != _prefab)
             {
                 _prefab = prefab;
-                p.PrefabPath = AssetPath(prefab);
+                presentation.PrefabPath = AssetPath(prefab);
             }
-            EditorGUILayout.LabelField(p.PrefabPath, EditorStyles.miniLabel);
-            var icon = (Sprite)EditorGUILayout.ObjectField("头像", _icon, typeof(Sprite), false);
-            if (icon != _icon)
-            {
-                _icon = icon;
-                p.IconPath = AssetPath(icon);
-            }
-            EditorGUILayout.LabelField(p.IconPath, EditorStyles.miniLabel);
-            if (EditorGUI.EndChangeCheck()) SetDirty(true);
-            string error = ValidationError();
-            if (error != null) EditorGUILayout.HelpBox(error, MessageType.Error);
+            EditorGUILayout.LabelField(presentation.PrefabPath, EditorStyles.wordWrappedMiniLabel);
         }
 
         private void DrawAbilities()
@@ -328,16 +346,35 @@ namespace Moba.Editor
             EditorGUILayout.LabelField("技能槽", EditorStyles.boldLabel);
             foreach (var binding in _hero.Abilities)
             {
+                _abilities.TryGetValue(binding.AbilityId, out var ability);
+                using var card = new EditorGUILayout.VerticalScope(EditorStyles.helpBox);
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    int current = _abilities.IndexOfKey(binding.AbilityId);
-                    int next = EditorGUILayout.Popup(binding.Slot, current, _abilityLabels);
-                    if (next != current && next >= 0)
-                        binding.AbilityId = _abilities.Keys[next];
-                    if (GUILayout.Button("定位 JSON", GUILayout.Width(88)))
-                        EditorUtility.RevealInFinder(AbilityConfigLoader.GetFilePath(binding.AbilityId, DataRoot));
+                    GUILayout.Label(binding.Slot, EditorStyles.boldLabel, GUILayout.Width(48));
+                    var rect = EditorGUILayout.GetControlRect(false);
+                    string label = ability == null ? $"选择技能（缺少 {binding.AbilityId}）" : $"{ability.Id}  {ability.Name}    ·    选择技能";
+                    if (GUI.Button(rect, label))
+                    {
+                        AbilityPicker.Show(rect, _abilities.Values, binding.AbilityId, id =>
+                        {
+                            if (id == binding.AbilityId) return;
+                            binding.AbilityId = id;
+                            SetDirty(true);
+                            Repaint();
+                        });
+                    }
+                    using (new EditorGUI.DisabledScope(ability == null))
+                    {
+                        if (GUILayout.Button("编辑技能", GUILayout.Width(72)))
+                        {
+                            AbilityEditorWindow.Open(binding.AbilityId);
+                            GUIUtility.ExitGUI();
+                        }
+                        if (GUILayout.Button("定位 JSON", GUILayout.Width(76)))
+                            EditorUtility.RevealInFinder(AbilityConfigLoader.GetFilePath(binding.AbilityId, DataRoot));
+                    }
                 }
-                if (!_abilities.TryGetValue(binding.AbilityId, out var ability))
+                if (ability == null)
                 {
                     EditorGUILayout.HelpBox($"缺少技能 {binding.AbilityId}，请重新选择。", MessageType.Error);
                     continue;

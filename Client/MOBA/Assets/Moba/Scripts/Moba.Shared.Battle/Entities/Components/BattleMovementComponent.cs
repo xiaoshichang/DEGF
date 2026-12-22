@@ -4,68 +4,90 @@ using FixedNumerics;
 namespace Moba.Battle
 {
     /// <summary>方向和路径共用定点积分逻辑，代理直接还原帧末状态。</summary>
-    public sealed class BattleMovementComponent : BattleComponent
+    public sealed partial class BattleMovementComponent : BattleComponent
     {
         private BattleMovementState _state;
 
-        [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleMovementState State => _state;
         public ReadOnlySpan<FixedVector2> RemainingPath => _state.RemainingPath;
-        public bool IsMoving => _state.IsMoving;
+        public bool IsMoving => Locomotion == BattleLocomotionState.Run;
+
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        public BattleLocomotionState Locomotion { get; private set; }
+
+        // 路径及其积分只归模拟端。方向输入、移速和移动限制用于客户端预测与恢复。
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        internal sbyte DirectionX { get => _state.DirectionX; private set => _state.DirectionX = value; }
+
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        internal sbyte DirectionY { get => _state.DirectionY; private set => _state.DirectionY = value; }
+
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        internal bool IsBlocked { get => _state.IsBlocked; private set => _state.IsBlocked = value; }
+
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        internal FixedPoint Remainder
+        {
+            get => _state.Mode == BattleMovementMode.Direction ? _state.Remainder : 0;
+            private set => _state.Remainder = value;
+        }
+
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        internal FixedPoint Speed { get => _state.Speed; private set => _state.Speed = value; }
+
+        // 所有同步字段写回后再一次性重建方向，避免中间的零向量清除有效余数。
+        internal void RestoreDirection() => _state.RestoreDirection(DirectionX, DirectionY);
 
         /// <summary>出生时直接使用本单位的有效移速。</summary>
         protected override void OnInit()
         {
-            _state.Speed = Owner.GetComponent<BattleAttributeComponent>().Set.MoveSpeed.CurrentValue;
+            _state.Speed = Owner.GetComponent<BattleAttributeComponent>().MoveSpeed.CurrentValue;
         }
 
-        // 属性提交统一标记实体。变速不重置方向、路径、积分余数或停步状态。
+        // 变速不重置方向、路径、积分余数或停步状态。
         internal void SetSpeed(FixedPoint speed) => _state.Speed = speed;
 
-        // 还原不触发换路，也不清除段进度和积分余数。
-        internal void RestoreState(in BattleMovementState state) => _state = state;
+        internal void Stop() => _state.Stop();
 
-        internal void Stop(ulong frameID)
-        {
-            _state.Stop();
-            Owner.ChangedFrameID = frameID;
-        }
-
-        internal void SetDirection(sbyte x, sbyte y, ulong frameID)
-        {
-            _state.SetDirection(x, y);
-            Owner.ChangedFrameID = frameID;
-        }
+        internal void SetDirection(sbyte x, sbyte y) => _state.SetDirection(x, y);
 
         internal void SetPath(FixedVector2 position, FixedVector2[] path, ulong frameID)
         {
             if (path.Length == 0)
             {
-                Stop(frameID);
+                Stop();
                 return;
             }
             if (path.Length > BattleMovementCodec.MaxCorners)
             {
                 return;
             }
-            // 同一英雄同一帧的多次改点只发布最后一条路径。
             _state.SetPath(frameID, position, path);
-            Owner.ChangedFrameID = frameID;
         }
 
-        internal void Advance(BattleTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius, ulong frameID)
+        internal void Advance(BattleTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius)
         {
+            if (!_state.CanAdvance)
+            {
+                Locomotion = BattleLocomotionState.Idle;
+                return;
+            }
+
+            var start = transform.Position;
             var total = _state.Speed + _state.Remainder;
             var distance = total / BattleInstance.FrameRate;
             _state.Remainder = total - distance * BattleInstance.FrameRate;
-            Owner.ChangedFrameID = frameID;
 
             if (_state.Mode == BattleMovementMode.Direction)
             {
                 AdvanceDirection(transform, navigation, radius, distance);
-                return;
             }
-            AdvancePath(transform, distance);
+            else
+            {
+                AdvancePath(transform, distance);
+            }
+            // 只统计主动移动造成的位移。顶墙保持待机，抵达终点的最后一步仍有跑步动作。
+            Locomotion = transform.Position == start ? BattleLocomotionState.Idle : BattleLocomotionState.Run;
         }
 
         private void AdvanceDirection(BattleTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius, FixedPoint distance)

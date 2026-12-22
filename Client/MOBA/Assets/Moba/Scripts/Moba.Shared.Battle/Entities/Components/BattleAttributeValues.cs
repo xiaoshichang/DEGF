@@ -4,24 +4,17 @@ using FixedNumerics;
 namespace Moba.Battle
 {
     /// <summary>独立的属性值副本。开局数据提供基础值，快照提供已结算的有效值。</summary>
-    public struct BattleAttributeValues
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Auto)]
+    public partial struct BattleAttributeValues
     {
-        public int Health { get; internal set; }
-        public int MaxHealth { get; internal set; }
-        public int Mana { get; internal set; }
+        // 动态同步字段由 BattlePropertySG 从属性组件生成。
         public int MaxMana { get; internal set; }
-        public int AttackDamage { get; internal set; }
         public int AbilityPower { get; internal set; }
-        public int Armor { get; internal set; }
-        public int MagicResist { get; internal set; }
         public FixedPoint MoveSpeed { get; internal set; }
         public FixedPoint AttackRange { get; internal set; }
         public FixedPoint AttackIntervalSeconds { get; internal set; }
         public FixedPoint AttackWindupSeconds { get; internal set; }
         public FixedPoint CollisionRadius { get; internal set; }
-        public FixedPoint AttackSpeedBonus { get; internal set; }
-        public FixedPoint Tenacity { get; internal set; }
-        public FixedPoint HealingReceivedMultiplier { get; internal set; }
 
         // 开局只传两个上限，双端由同一入口建立满血、满蓝的初值。
         internal BattleAttributeValues(int maxHealth, int maxMana) : this()

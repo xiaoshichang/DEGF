@@ -40,7 +40,7 @@
 1. 校验时间和确认号，调用 `BattleFrameStateCodec.TryDecode`。全量独立还原十个席位，差异先复制前一权威帧，再覆盖变化席位。空差异也沿用前一权威帧，整个过程不读取本地模拟结果。
 2. 整帧校验通过后，`ApplyProxyState` 只更新代理实体。全量帧跨过旧历史的末尾时，从这份全量开始新的连续记录。缺少前序帧的差异无法应用。
 3. 按有效累计确认清理输入，提交权威帧、帧末时间和累计确认。每个 [BattleHeroState](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleHeroState.cs) 包含定点位置、朝向、碰撞半径和可续算的[移动状态](MobaBattleFrameSnapshot.md#移动状态)。
-   移动模式、量化方向和积分余数按值保存。同一路径的拐点只读共享，游标和进度按值保存。历史不持有实体、组件或原始快照数组。
+   量化方向、方向移动积分余数、速度、移动限制和运动状态按值保存。AI 路径只由服务端模拟持有。历史不持有实体、组件或原始快照数组。
 
 `OldestServerFrameID` 与 `LastAppliedServerFrameID` 标识可查区间。查询使用服务端帧号，客户端 `CurrentFrameID` 独立推进。
 `TryGetFrame` 返回 [AuthoritativeFrameInfo](../../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Sync/AuthoritativeFrameInfo.cs) 只读视图，保留 `ServerFrameID`、`ServerTimeUs` 和 `LastProcessedCommandSeq`，并通过 `Heroes` 按席位访问状态。

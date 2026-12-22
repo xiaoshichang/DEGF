@@ -8,7 +8,9 @@ namespace Moba.Battle
         public const int MaxInputBytes = 1024;
         // 最短快照头含帧号、时间锚点、确认号、到达余量和类型。
         public const int MinStateBytes = 1 + 8 + 1 + 1 + 1;
-        public const int MaxStateBytes = 16 * 1024;
+        public const int MaxStateBytes = 60 * 1024;
+        public const int MaxStateHeaderBytes = 10 + 8 + 5 + 1 + 1;
+        public const int MaxStatePayloadBytes = MaxStateBytes - MaxStateHeaderBytes;
 
         public static bool IsValidInput(byte[] payload) => payload is { Length: >= MinInputBytes and <= MaxInputBytes };
         public static bool IsValidState(byte[] payload) => payload is { Length: >= MinStateBytes and <= MaxStateBytes };

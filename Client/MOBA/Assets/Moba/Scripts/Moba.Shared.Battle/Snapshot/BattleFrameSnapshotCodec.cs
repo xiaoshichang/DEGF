@@ -21,7 +21,7 @@ namespace Moba.Battle
                 return false;
             }
 
-            Span<byte> header = stackalloc byte[10 + 8 + 5 + 1 + 1];
+            Span<byte> header = stackalloc byte[BattleMessageLimits.MaxStateHeaderBytes];
             var writer = new BattleWriter(header);
             writer.WriteVarUInt64(snapshot.ServerFrameID);
             writer.WriteInt64(snapshot.ServerTimeUs);

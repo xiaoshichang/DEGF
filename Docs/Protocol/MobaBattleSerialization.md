@@ -31,7 +31,7 @@
 | `Remaining`、`End` | 剩余未读字节数与是否已经读完 |
 | `RequireEnd()` | 完整消息读完后检查尾部。嵌套字段后还有其他字段时，由最外层调用一次 |
 
-[BattleMessageLimits](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleMessageLimits.cs) 限制输入数组为 3～1,024 字节（含指令头）、状态为 12～16,384 字节（含快照头）。
+[BattleMessageLimits](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleMessageLimits.cs) 限制输入数组为 3～1,024 字节（含指令头）、状态为 12～61,440 字节（含快照头）。
 编码器只知道调用方传入的缓冲区大小。建议按消息最大长度提供切片，避免写完后才发现超出发送上限。较大的状态缓冲区由调用方复用，避免在循环里反复 `stackalloc`。
 
 基础读写直接使用传入内存，无需 `Dispose`。客户端和服务端的发送 API 目前需要精确长度的 `byte[]`，可以在交付时调用 `WrittenSpan.ToArray()`。
@@ -102,7 +102,7 @@ VarUInt32 和 VarUInt64 最多分别占 5 和 10 字节。小编号、数量或�
 
 当刻度可精确还原时，单分量量化误差最多为半个刻度。U = 100 时为 0.005。
 选择 U 时同时核对地图边界、最大速度、允许偏差和定点数精度。过细的刻度可能导致多个网络整数还原为同一个逻辑值。
-[本人预测](../MobaNetworkTiming.md#本人寻路与移动预测)从发送成功的指令参数中解码量化后的摇杆方向，保证双方使用相同输入。可续算的[移动状态](MobaBattleFrameSnapshot.md#移动状态)还需保留模式、方向或路径进度，以及积分余数。
+[本人预测](../MobaNetworkTiming.md#本人寻路与移动预测)从发送成功的指令参数中解码量化后的摇杆方向，保证双方使用相同输入。可续算的[移动状态](MobaBattleFrameSnapshot.md#移动状态)还需保留量化方向、方向移动积分余数、移速、移动限制和运动状态。
 
 ## 数组和变化掩码
 
@@ -153,7 +153,7 @@ VarUInt32 和 VarUInt64 最多分别占 5 和 10 字节。小编号、数量或�
 | 5～6 | `5A A6` | SByte X、Y，由 `WriteDirection` 编码、`TryReadDirection` 解码 |
 
 执行者由 `ServerBattle.Input.CommandHandler` 的第二个参数提供。解析失败时直接拒绝该条指令，不能使用输出。
-状态下行通过共享 `BattleFrameStateCodec.Capture` 和 `TryDecode` 采集与重建。帧头、路径基准及定点积分示例见[逐帧快照格式](MobaBattleFrameSnapshot.md#移动状态)。
+状态下行通过共享 `BattleFrameEncoder.PrepareFrame` 和 `BattleFrameStateCodec.TryDecode` 采集与重建。帧头、运动状态及定点积分示例见[逐帧快照格式](MobaBattleFrameSnapshot.md#移动状态)。
 
 ## 失败处理
 
@@ -184,13 +184,16 @@ VarUInt32 和 VarUInt64 最多分别占 5 和 10 字节。小编号、数量或�
 
 [BattleInitDataCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/InitData/BattleInitDataCodec.cs) 负责
 `OnBattleStarted(roomId, battleId, data)` 的 `data`。外层负责房间、非空对局 ID 和数组长度。开局包不使用实时输入或状态帧的头。
-固定长度为 856 字节（8 + 8 + 10 × 84）。每个席位包含服务端冻结的 11 项基础属性。与旧版 456 字节报文不兼容，双端需同时更新。
+固定长度为 865 字节（1 + 8 + 8 + 8 + 10 × 84）。每个席位包含服务端冻结的 11 项基础属性。双端必须同步更新。
+先校验版本和生成的布局摘要。不同版本或摘要直接拒绝进入，不尝试按旧字段顺序解码。
 
 | 包内偏移 | 字段 | 编码与约束 |
 | ---: | --- | --- |
-| 0 | RandomSeed | UInt64，本局随机种子 |
-| 8 | BattleStartTimeUs | Int64，必须为正。第 0 帧的 Game 单调时间，单位为微秒 |
-| 16 | Heroes | 十条 84 字节席位记录 |
+| 0 | Version | Byte，当前为 2 |
+| 1 | SchemaHash | UInt64，双端由 Moba.BattlePropertySG 对同一份声明生成 |
+| 9 | RandomSeed | UInt64，本局随机种子 |
+| 17 | BattleStartTimeUs | Int64，必须为正。第 0 帧的 Game 单调时间，单位为微秒 |
+| 25 | Heroes | 十条 84 字节席位记录 |
 
 服务端创建本局时只采样一次开局时间。该时间与[网络校时](../Foundation/NetworkTime.md)同源，供服务端调度、[快照帧末校验](MobaBattleFrameSnapshot.md#服务端帧末)和[客户端战斗时间轴](../MobaNetworkTiming.md#三条时间轴)使用。
 
@@ -214,9 +217,10 @@ VarUInt32 和 VarUInt64 最多分别占 5 和 10 字节。小编号、数量或�
 对局后续状态由[权威快照](MobaBattleFrameSnapshot.md)单独承载。
 
 完整示例的种子为 42，第一席真人 ID 为 `00112233-4455-6677-8899-aabbccddeeff`，其余九席为 AI。
-英雄 ID 从 1001 到 1010，实体 ID 从 1 到 10。第一行为种子和开局时间（1,000,000 微秒），随后每两行表示一个席位的身份与姿态、11 项属性。换行不占字节。
+英雄 ID 从 1001 到 1010，实体 ID 从 1 到 10。第一行为版本与布局摘要，第二行为种子和开局时间（1,000,000 微秒），随后每两行表示一个席位的身份与姿态、11 项属性。换行不占字节。
 
 ```text
+02 45 CF 6C 3E 31 ED 19 C5
 00 00 00 00 00 00 00 2A 00 00 00 00 00 0F 42 40
 33 22 11 00 55 44 77 66 88 99 AA BB CC DD EE FF 00 00 03 E9 00 00 00 01 FF F6 14 F0 FF FF 63 C0 00 00 27 10 00 00 00 00
 00 00 06 72 00 00 01 90 00 00 00 46 00 00 00 00 00 00 00 3C 00 00 00 2D 00 00 FD E8 00 00 4A 38 00 00 2A F8 00 00 0B B8 00 00 13 88
@@ -244,4 +248,4 @@ VarUInt32 和 VarUInt64 最多分别占 5 和 10 字节。小编号、数量或�
 
 - 在具体消息文档中记录字段顺序、整数宽度、量化刻度、数组上限、掩码位及允许的总长度。至少给出一个完整字节示例。
 - 固定宽度和紧凑整数不能互换。改变顺序、刻度、掩码含义，或直接在尾部增加字段，都会影响现有读端。需要兼容时由消息层显式区分版本。
-- 基础编解码器不保存对局状态。移动快照的采集和应用绑定到本局，姿态与路径由英雄组件持有。输入序号确认、增量合并和历史缓存见[开发计划](../MobaDevelopmentPlan.md#m2-实时联机与状态同步框架)。
+- 基础编解码器不保存对局状态。移动快照的采集和应用绑定到本局，AI 路径保留在服务端移动组件内。输入序号确认、增量合并和历史缓存见[开发计划](../MobaDevelopmentPlan.md#m2-实时联机与状态同步框架)。

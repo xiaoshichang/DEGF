@@ -142,7 +142,7 @@ namespace Moba.Client
             var delta = BattleHeroPose.ToWorld(to.Position - from.Position);
             sample.LogicSpeed = delta.magnitude * BattleInstance.FrameRate;
             var facing = BattleHeroPose.ToWorld(to.Direction);
-            sample.Sliding = to.Movement.Mode == BattleMovementMode.Direction
+            sample.Sliding = (to.Movement.DirectionX != 0 || to.Movement.DirectionY != 0)
                 && Mathf.Abs(delta.x * facing.z - delta.z * facing.x) > 2f / BattleNavigationMap.Precision;
         }
 
@@ -158,8 +158,8 @@ namespace Moba.Client
                 using (var writer = new StreamWriter(path, false, Encoding.UTF8))
                 {
                     writer.WriteLine("seconds,received,applied,sent,ack,predict,sim,extra,lead,render,available,ema,target,scale,underruns,waitSeconds,"
-                        + "smooth,replayFrames,rebased,correctionM,authX,authZ,authPathID,authNext,authBlocked,authRemaining,"
-                        + "simX,simZ,simPathID,simNext,simBlocked,simRemaining,displayX,displayZ,"
+                        + "smooth,replayFrames,rebased,correctionM,authX,authZ,authDirX,authDirY,authBlocked,authRemainder,authLocomotion,"
+                        + "simX,simZ,simDirX,simDirY,simBlocked,simRemainder,simLocomotion,displayX,displayZ,"
                         + "frameMs,stickX,stickZ,logicDirX,logicDirZ,modelDirX,modelDirZ,logicMps,sliding,displayMps,"
                         + "focusX,focusZ,cameraX,cameraY,cameraZ");
                     for (int i = 0; i < _count; ++i)
@@ -178,7 +178,7 @@ namespace Moba.Client
                         }
                         else
                         {
-                            writer.Write(",,,,,,");
+                            writer.Write(",,,,,,,");
                         }
                         writer.Write(FormattableString.Invariant($"{s.Display.x:F6},{s.Display.z:F6},{s.FrameMs:F3},{s.Stick.x:F5},{s.Stick.y:F5},"));
                         var facing = BattleHeroPose.ToWorld(s.Predicting ? s.Prediction.Direction : s.Authority.Direction);
@@ -206,13 +206,9 @@ namespace Moba.Client
         {
             var p = BattleHeroPose.ToWorld(state.Position);
             var move = state.Movement;
-            writer.Write(FormattableString.Invariant($"{p.x:F6},{p.z:F6},{move.PathID},{move.NextCorner},{move.IsBlocked},"));
-            foreach (var corner in move.RemainingPath)
-            {
-                var point = BattleHeroPose.ToWorld(corner);
-                writer.Write(FormattableString.Invariant($"{point.x:F4}/{point.z:F4} "));
-            }
-            writer.Write(',');
+            double remainder = move.Remainder.ToDouble();
+            writer.Write(FormattableString.Invariant($"{p.x:F6},{p.z:F6},{move.DirectionX},{move.DirectionY},{move.IsBlocked},{remainder:F4},"));
+            writer.Write($"{move.Locomotion},");
         }
 
         internal void Clear()

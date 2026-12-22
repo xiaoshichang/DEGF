@@ -76,9 +76,8 @@ namespace Moba.Client
 
         internal void Render(in BattlePresentationFrame frame, float maxTurnDegrees)
         {
-            // 整数帧也按相邻样本判断移动。首份全量或播放耗尽时保持末端姿态。
-            bool hasNext = !frame.NextHeroes.IsEmpty;
-            var next = hasNext ? frame.NextHeroes : frame.Heroes;
+            // 帧末状态描述本次插值对应的逻辑步。播放耗尽时保持最后的权威状态。
+            var next = frame.NextHeroes.IsEmpty ? frame.Heroes : frame.NextHeroes;
             for (int i = 0; i < frame.Heroes.Length; ++i)
             {
                 if (i == frame.PredictedSlot)
@@ -88,14 +87,12 @@ namespace Moba.Client
                     {
                         pose.position = _correction.Apply(pose.position, frame.PredictedCurrent, _navigation);
                     }
-                    _views[i].ApplyPose(pose, frame.PredictedPrevious.Position != frame.PredictedCurrent.Position, maxTurnDegrees);
+                    _views[i].ApplyPose(pose, frame.PredictedCurrent.Movement.Locomotion, maxTurnDegrees);
                 }
                 else
                 {
                     var pose = BattleHeroPose.Sample(frame.Heroes[i], next[i], frame.RenderAlpha, _navigation, false);
-                    // 缓冲耗尽时尚不知道下一步有无位移，不能把重复采样当成主动停步。
-                    bool? moving = hasNext ? frame.Heroes[i].Position != next[i].Position : null;
-                    _views[i].ApplyPose(pose, moving, maxTurnDegrees);
+                    _views[i].ApplyPose(pose, next[i].Movement.Locomotion, maxTurnDegrees);
                 }
             }
         }

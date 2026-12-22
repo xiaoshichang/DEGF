@@ -9,7 +9,6 @@ namespace Moba.Client
         private static readonly int Speed = Animator.StringToHash("Speed");
         private readonly Transform _root;
         private readonly Animator _model;
-        private double _runUntil;
 
         internal Sprite Icon { get; }
         internal Vector3 Position => _root.position;
@@ -73,17 +72,11 @@ namespace Moba.Client
         }
 
         /// <summary>从上次显示的朝向转向采样目标，每个渲染帧仅推进一次，预测重放不消耗转角。</summary>
-        internal void ApplyPose(Pose pose, bool? moving, float maxTurnDegrees)
+        internal void ApplyPose(Pose pose, BattleLocomotionState locomotion, float maxTurnDegrees)
         {
             var rotation = Quaternion.RotateTowards(_root.localRotation, pose.rotation, maxTurnDegrees);
             _root.SetLocalPositionAndRotation(pose.position, rotation);
-            // 只在缺少远端样本时短暂延续跑步。已知的松手、顶墙和卡角立即切回待机。
-            double now = Time.unscaledTimeAsDouble;
-            if (moving.HasValue)
-            {
-                _runUntil = moving.Value ? now + 1.0 / BattleInstance.FrameRate : 0;
-            }
-            _model.SetFloat(Speed, now < _runUntil ? 1 : 0);
+            _model.SetFloat(Speed, locomotion == BattleLocomotionState.Run ? 1 : 0);
         }
     }
 }

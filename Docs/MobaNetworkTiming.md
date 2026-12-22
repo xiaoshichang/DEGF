@@ -94,7 +94,7 @@ flowchart TD
 | --- | --- | --- |
 | 未来输入 | `ServerBattleInput` 下每个真人独立的 `PlayerInputQueue` | 收到指令时确定可执行范围，按帧和序号消费 |
 | 未确认输入 | `ClientBattleInput` | 提交成功后保存，预测时记录实际执行帧，按权威累计确认移除 |
-| 本人预测状态 | `ClientBattlePrediction` | 只保留相邻两个 `BattleHeroState` 供插值，路径数组只读共享 |
+| 本人预测状态 | `ClientBattlePrediction` | 保留相邻两个 `BattleHeroState` 供插值和动作播放 |
 | 待处理快照 | `ClientBattleFrameStateSync` | FIFO 上限 1 MiB，每次客户端更新开始时按序应用最多 64 份 |
 | 权威状态历史 | `ClientBattleFrameStateSync` | 用一份 `FrameHistory<BattleAuthoritativeFrame>` 保存最近 64 帧的时间、累计确认和英雄状态，表现层只读查询 |
 
@@ -143,7 +143,7 @@ M4-02 沿用[逐帧差异链](Protocol/MobaBattleFrameSnapshot.md#客户端接�
 **采集。** `ClientBattleFrameStateSync` 从快照和上一份权威状态重建十个席位的帧末状态，与权威进度一起提交。
 [FrameHistory<T>](Protocol/MobaBattleHistory.md#连续帧历史) 预分配 64 个 [BattleAuthoritativeFrame](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Sync/BattleAuthoritativeFrame.cs) 并循环复用。
 同一轮应用第 101、102 帧时，两帧都可单独回查。空差异也写入一帧，无新快照时不写入。
-每个席位保存姿态、碰撞半径和完整移动状态。方向与路径模式在速度为正且没有移动限制时继续推进。顶墙时保留方向，动画根据实际位移判断。
+每个席位保存姿态、碰撞半径和移动同步属性。顶墙时保留输入方向，移动逻辑将 Locomotion 设为 Idle。AI 路径只在服务端推进。
 
 **播放。** [ClientBattle](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattle.cs) 通过 `TryGetFrame` 读取权威帧，借助 [BattlePresentationFrame](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePresentationFrame.cs) 将只读样本交给[表现层](MobaPresentation.md)，仅在渲染时转换成 Unity 姿态。
 根据 `RenderFrameID` 和 `RenderAlpha` 选择端点，播放在 101.4 时取第 101、102 帧，插值系数为 0.4。
@@ -152,9 +152,8 @@ M4-02 沿用[逐帧差异链](Protocol/MobaBattleFrameSnapshot.md#客户端接�
 | 场景 | [BattleHeroPose](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroPose.cs) 的处理 |
 | --- | --- |
 | 直线段 | 位置线性插值，本人使用最新预测朝向，代理按播放进度做球面插值。每个渲染帧再按 `TurnSpeedDegreesPerSecond` 限速转向一次 |
-| 经过拐点 | 同一路径按相邻帧的游标差取出经过的拐点。若换路起点与前帧位置相同，则从新路径首段开始取点，按折线累计路程分段插值 |
-| 方向移动或无法确认原路 | 复用导航系统的 `CanMove` 检查两点间直线。能通行才直接插值，否则保留前帧姿态，到达下一帧时切换 |
-| 起步与停止 | 整数帧也按相邻位置判断移动。两帧间有位移时播放跑步动画。代理缺少下一帧时最多延续一个逻辑步的跑步状态，位置不外推。有相邻样本且没有位移时立即切回待机。所有模型更新后再移动跟随点 |
+| 经过墙角 | 复用导航系统的 `CanMove` 检查两点间直线。能通行才直接插值，否则保留前帧位置，到达下一帧时切换 |
+| 起步与停止 | 读取插值目标帧的 Locomotion。本人使用预测结果，代理使用权威结果。代理缺少下一帧时保持最近状态，位置不外推。所有模型更新后再移动跟随点 |
 
 **缓冲边界。** 首份全量前显示出生姿态，只有一份全量时显示该帧。连续历史覆盖下行目标后起播，初值 1 帧需要两份连续状态。
 抵达最新帧时保持该姿态，等待新的连续样本，不向未来外推。跨缺口的全量从新基准重建权威状态历史。
@@ -318,7 +317,7 @@ M4-04 已扩展[输入协议](Protocol/MobaBattleInput.md)。摇杆起步、回�
 开关 `Enabled` 表示希望启用，`IsActive` 表示正在预测。校时有效、权威同步正常、已有完整权威帧且有本人绑定时才能接管。
 
 1. **提交与定位。** 每轮先应用快照、推进累计确认，再更新时间轴。首次接管时，[ClientBattlePrediction](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Logic/ClientBattlePrediction.cs) 将本人切为预测实体，
-   调用 `RestoreFrame` 从最新权威帧末恢复本人和帧号。初始插值两端相同。已有方向或路径直接续算，其他英雄维持代理模式。
+   调用 `RestoreFrame` 从最新权威帧末恢复本人和帧号。初始插值两端相同。已有方向直接续算，其他英雄维持代理模式。
 2. **推进。** 持续预测时先完成下文的[校正与重放](#本人校正与重放)，再从 `CurrentFrameID + 1` 逐帧追到 `PredictionFrameID`。固定 30 Hz，每轮正向最多 4 步。每步按序处理[到期输入](Protocol/MobaBattleInput.md#客户端发送)，再执行一次共享 `FixedTick`。
    按量化方向推进，停止清除方向和路径，没有新操作就保持当前状态。单步末尾采集状态。外部回调、发包及 Unity 表现都在单步之外。
 3. **表现。** 本人在最近两个预测状态间按 `PredictionAlpha` 插值，约滞后一个逻辑步。尚有积压时只显示最后算完的姿态。校时或 RTT 调整使目标回退时暂停推进，插值进度也不倒退。
@@ -331,7 +330,7 @@ M4-04 已扩展[输入协议](Protocol/MobaBattleInput.md)。摇杆起步、回�
 ### 本人校正与重放
 
 **M4-07 每轮只从最新权威帧恢复一次。** 记最新成功提交的权威帧为 F，本轮校正前已经模拟到的帧为 P，时间轴给出的目标帧为 T。
-权威位置相同也可能存在方向、路径或积分余数差异，因此每次有新基准就重新计算，无需比较位置误差或保留完整预测历史。
+权威位置相同也可能存在方向、移速或积分余数差异，因此每次有新基准就重新计算，无需比较位置误差或保留完整预测历史。
 
 1. **提交整批快照。** `ApplyPending` 按序解码、更新代理并处理每份累计确认。即使业务载荷为空，帧号和确认也有效。
    预测运行期间，只有 F 超过 `_lastReconciledServerFrameID` 才调用 `Reconcile`。没有新基准的渲染帧直接执行正常预测。
@@ -360,8 +359,8 @@ M4-04 已扩展[输入协议](Protocol/MobaBattleInput.md)。摇杆起步、回�
 
 ### 本人表现平滑修正
 
-**M4-08 只消除本人预测校正产生的位置差。** M4-07 的逻辑位置、路径、碰撞体和输入进度立即生效。代理仍按权威时间轴插值。
-本人最终显示位置等于预测插值位置加上当前偏移。正常移动、转向和停止不会额外经过位置滤波。模型的转速上限独立于位置校正，动画按插值端点判断移动，跟随镜头读取修正后的模型根节点。
+**M4-08 只消除本人预测校正产生的位置差。** M4-07 的逻辑位置、方向、碰撞体和输入进度立即生效。代理仍按权威时间轴插值。
+本人最终显示位置等于预测插值位置加上当前偏移。正常移动、转向和停止不会额外经过位置滤波。模型的转速上限独立于位置校正，动画读取 Locomotion，跟随镜头读取修正后的模型根节点。
 
 #### 如何计算偏移
 
@@ -483,7 +482,7 @@ MOBA [本地 Gate 配置](../Server/MOBA/Config/local-dev.json) 使用 `noConges
 | `predict`、`sim`、`extra`、`lead` | 本人预测目标整数帧、模拟帧、上行额外目标、当前总提前量。未接管预测时留空 |
 | `render`、`available`、`ema`、`target`、`scale`、`underruns`、`waitSeconds` | 权威播放位置、余量、平滑余量、目标、播放倍率、累计耗尽次数与等待秒数 |
 | `smooth`、`replayFrames`、`rebased`、`correctionM` | 平滑开关、本轮实际重模拟帧数、权威超前或重模拟超限后重新起步、同一插值时刻的校正距离。无可比校正时距离为 0，重新起步单独分析 |
-| `auth*`、`sim*` | 最新权威帧和已模拟帧的本人位置、路径 ID、下一拐点下标、阻挡标记和剩余拐点。坐标按 Unity 地面 X、Z 记录，单位米，拐点按行进顺序以空格分隔，每点为 X/Z |
+| `auth*`、`sim*` | 最新权威帧和已模拟帧的本人位置、量化输入方向、阻挡标记、方向积分余数和 Locomotion。坐标按 Unity 地面 X、Z 记录，单位米 |
 | `displayX`、`displayZ` | 本人经过插值及可选平滑后的最终位置。连续两行的位移结合实际时间差观察局部速度变化 |
 | `frameMs`、`stickX`、`stickZ` | Unity 未缩放渲染帧间隔（毫秒）与经死区、角度过滤的摇杆世界方向。以 `sent` 的增量除以采样时长观察发包频率 |
 | `logicDirX/Z`、`modelDirX/Z` | 逻辑朝向和模型实际朝向。预测开启取当前模拟值，关闭取最新权威值，后者通常领先播放位置 |

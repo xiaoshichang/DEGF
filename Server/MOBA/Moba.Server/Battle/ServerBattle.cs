@@ -43,10 +43,9 @@ public sealed class ServerBattle
         {
             Battle.Init(initData, Lane, BattleEntitySimulationMode.Authority);
             Input.CommandHandler = Battle.GetSystem<BattleMovementSystem>().ProcessCommand;
-            FrameStateSync.CaptureState = new BattleFrameStateCodec(Battle).Capture;
             Players.Init(room, initData.Heroes);
             _onFixedTick = onFixedTick;
-            FrameStateSync.Init(room);
+            FrameStateSync.Init(room, Battle);
             _scheduler = new FixedTickScheduler(room.Guid, BattleInstance.FrameRate, OnFixedTick, onFailure);
             _scheduler.Start(initData.BattleStartTimeUs);
         }

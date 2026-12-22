@@ -30,12 +30,12 @@ DEGF · MOBA　/　英雄属性与结算规则　/　10 名英雄，30 个主动
 
 | 入口 | 责任 |
 | --- | --- |
-| [BattleAttributeSet](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeSet.cs) | `hero.Attributes` 持有当前生命 `Health`、当前法力 `Mana` 和 14 项面板属性。每项都有 `Id`、`BaseValue`、`CurrentValue` 和 `Changed` |
-| [BattleAttributeComponent](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeComponent.cs) | `hero.AttributeComponent` 统一提交即时变化和按来源管理的修正，负责属性通知与快照同步 |
-| [BattleResourceComponent](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleResourceComponent.cs) | `hero.Resources` 负责资源结算和带原因的业务通知。当前量与缺失量直接从属性集读取或计算 |
+| [属性声明](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeComponent.Values.cs) | `hero.Attributes` 持有当前生命 `Health`、当前法力 `Mana` 和 14 项面板属性。每项都有 `Id`、`BaseValue`、`CurrentValue` 和 `Changed` |
+| [BattleAttributeComponent](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeComponent.cs) | `hero.Attributes` 统一提交即时变化和按来源管理的修正，负责属性通知。`BattleAttributeData<T>` 只标记 `CurrentValue`，由 SG 递归生成[状态同步](Protocol/MobaBattleFrameSnapshot.md#玩法接入约定) |
+| [BattleResourceComponent](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleResourceComponent.cs) | `hero.Resources` 负责资源结算和带原因的业务通知。当前量与缺失量直接从属性组件读取或计算 |
 | [BattleAttributeAggregator](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeModifier.cs) | 每次提交按目标属性汇总仍生效的修正，包含被替换来源中已删除的属性。相同属性只计算一次 |
 
-**即时结算**。开局时属性集按上限初始化生命和法力。`hero.Resources.CurrentHealth` 与 `hero.Attributes.Health.CurrentValue` 读取同一个值，法力同理。
+**即时结算**。开局时属性组件按上限初始化生命和法力。`hero.Resources.CurrentHealth` 与 `hero.Attributes.Health.CurrentValue` 读取同一个值，法力同理。
 通过 `hero.Resources` 的 `LoseHealth`、`Heal`、`TrySpendMana`、`RestoreMana` 执行扣血、治疗、扣蓝、回蓝。`MissingHealth` 和 `MissingMana` 按有效上限与当前量计算。
 生命和法力只接受即时结算，`BaseValue` 与 `CurrentValue` 同步变化。客户端从快照静默还原两者。法力不足时整笔扣费失败。
 
@@ -50,12 +50,12 @@ int maximum = hero.Attributes.MaxMana.CurrentValue; // 400
 
 ```csharp
 var maxHealth = hero.Attributes.MaxHealth;
-hero.AttributeComponent.ApplyBatch(
+hero.Attributes.ApplyBatch(
     new BattleAttributeChange(1, new BattleAttributeModifier(maxHealth.Id, BattleModifierOp.AddBase, 500)),
     new BattleAttributeChange(2, new BattleAttributeModifier(maxHealth.Id, BattleModifierOp.MultiplyAdditive, FixedPoint.FromRatio(3, 100))));
 int basis = maxHealth.BaseValue;        // 磐盾 1650
 int current = maxHealth.CurrentValue;   // 2214
-hero.AttributeComponent.RemoveSource(1); // 只剩 1.03 倍，当前上限为 1699
+hero.Attributes.RemoveSource(1); // 只剩 1.03 倍，当前上限为 1699
 ```
 
 沿用 GAS 的[修正运算顺序](https://dev.epicgames.com/documentation/unreal-engine/API/Plugins/GameplayAbilities/EGameplayModOp__Type?application_version=5.8)，当前开放三种运算。
@@ -69,7 +69,7 @@ hero.AttributeComponent.RemoveSource(1); // 只剩 1.03 倍，当前上限为 16
 `ReplaceSource` 整份替换同一来源，修改多个来源使用 `ApplyBatch`。同一来源内，目标属性和运算都相同的重复条目会报错。
 不同来源的普通修正按运算叠加。减速和重伤各取最低的剩余倍率。技能设计中的同名增益、同名减抗互斥留给后续效果系统处理。
 
-写入时由 `PreAttributeChange` 计算候选值、检查范围并更新派生间隔。整批通过后，属性集在 `PostAttributeChange` 中同步移动状态并按新生命上限裁减超出量。
+写入时由 `PreAttributeChange` 计算候选值、检查范围并更新派生间隔。整批通过后，属性组件在 `PostAttributeChange` 中同步移动状态并按新生命上限裁减超出量。
 随后按属性发布 `Changed(oldValue, newValue)`。仅换来源而数值相同时不发通知。回调中禁止重入修改同一单位。
 关注数值时订阅 `hero.Attributes.Health.Changed` 或 `hero.Attributes.Mana.Changed`。需要变化原因时订阅随后发布的 `hero.Resources.HealthChanged` 或 `hero.Resources.ManaChanged`。
 例如已有 2100 / 2150 生命，撤掉 +500 后首次通知即可读到 1650 / 1650，生命变化原因为 `MaxHealthReduced`。

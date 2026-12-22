@@ -4,7 +4,7 @@ using FixedNumerics;
 
 namespace Moba.Battle
 {
-    /// <summary>独立于来源与运算的属性标识。仅用于战斗逻辑，协议字段顺序由编解码器定义。</summary>
+    /// <summary>仅用于战斗逻辑。网络位号由生成器独立分配。</summary>
     public enum BattleAttributeId
     {
         MaxHealth = 1,
@@ -26,10 +26,12 @@ namespace Moba.Battle
     }
 
     /// <summary>基础值包含已结算的即时变化，当前值还包含生效中的修正。</summary>
-    public sealed class BattleAttributeData<T> where T : struct, IEquatable<T>
+    public sealed partial class BattleAttributeData<T> where T : struct, IEquatable<T>
     {
         public BattleAttributeId Id { get; }
         public T BaseValue { get; private set; }
+
+        [BattleProperty]
         public T CurrentValue { get; private set; }
         public event Action<T, T> Changed;
 
@@ -58,31 +60,45 @@ namespace Moba.Battle
         }
     }
 
-    /// <summary>单位属性集负责数值约束、派生值和移速联动。所有写入由属性组件按批次提交。</summary>
-    public sealed class BattleAttributeSet
+    /// <summary>属性值、数值约束与提交后的联动。</summary>
+    public sealed partial class BattleAttributeComponent
     {
         private readonly BattleAttributeValues _basis;
         private readonly BattleMovementComponent _movement;
 
+        [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAttributeData<int> Health { get; }
+        [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAttributeData<int> MaxHealth { get; }
+        [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAttributeData<int> Mana { get; }
+        [BattleProperty(BattlePropertyFlag.Initial)]
         public BattleAttributeData<int> MaxMana { get; }
+        [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAttributeData<int> AttackDamage { get; }
+        [BattleProperty(BattlePropertyFlag.Initial)]
         public BattleAttributeData<int> AbilityPower { get; }
+        [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAttributeData<int> Armor { get; }
+        [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAttributeData<int> MagicResist { get; }
         public BattleAttributeData<FixedPoint> MoveSpeed { get; }
+        [BattleProperty(BattlePropertyFlag.Initial)]
         public BattleAttributeData<FixedPoint> AttackRange { get; }
         public BattleAttributeData<FixedPoint> AttackIntervalSeconds { get; }
+        [BattleProperty(BattlePropertyFlag.Initial)]
         public BattleAttributeData<FixedPoint> AttackWindupSeconds { get; }
         public BattleAttributeData<FixedPoint> CollisionRadius { get; }
+        [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAttributeData<FixedPoint> AttackSpeedBonus { get; }
+        [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAttributeData<FixedPoint> Tenacity { get; }
+        [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAttributeData<FixedPoint> HealingReceivedMultiplier { get; }
 
-        internal BattleAttributeSet(in BattleAttributeValues basis, BattleMovementComponent movement)
+        internal BattleAttributeComponent(in BattleAttributeValues basis, BattleMovementComponent movement, BattleResourceComponent resources)
         {
+            _resources = resources;
             _basis = basis;
             _movement = movement;
             Health = new(BattleAttributeId.Health, basis.Health);
@@ -103,31 +119,27 @@ namespace Moba.Battle
             HealingReceivedMultiplier = new(BattleAttributeId.HealingReceivedMultiplier, basis.HealingReceivedMultiplier);
         }
 
-        internal BattleAttributeValues Capture()
+        internal BattleAttributeValues Basis => _basis;
+
+        // 仅用于权威业务批量提交，快照传输由生成器按声明处理。
+        private BattleAttributeValues CaptureValues()
         {
-            var state = _basis;
-            state.Health = Health.CurrentValue;
-            state.Mana = Mana.CurrentValue;
-            state.MaxHealth = MaxHealth.CurrentValue;
-            state.AttackDamage = AttackDamage.CurrentValue;
-            state.Armor = Armor.CurrentValue;
-            state.MagicResist = MagicResist.CurrentValue;
-            state.MoveSpeed = MoveSpeed.CurrentValue;
-            state.AttackIntervalSeconds = AttackIntervalSeconds.CurrentValue;
-            state.AttackSpeedBonus = AttackSpeedBonus.CurrentValue;
-            state.Tenacity = Tenacity.CurrentValue;
-            state.HealingReceivedMultiplier = HealingReceivedMultiplier.CurrentValue;
-            return state;
+            var values = _basis;
+            values.Capture(this);
+            values.MoveSpeed = MoveSpeed.CurrentValue;
+            values.AttackIntervalSeconds = AttackIntervalSeconds.CurrentValue;
+            return values;
         }
 
-        internal void RestoreState(in BattleAttributeValues state)
+        internal void RestoreDerived(in BattleAttributeValues values)
         {
-            SetCurrentValues(state);
-            Health.SetResourceValue(state.Health);
-            Mana.SetResourceValue(state.Mana);
+            Health.SetResourceValue(values.Health);
+            Mana.SetResourceValue(values.Mana);
+            MoveSpeed.SetCurrentValue(values.MoveSpeed);
+            AttackIntervalSeconds.SetCurrentValue(values.AttackIntervalSeconds);
         }
 
-        internal bool CommitChanges(in BattleAttributeValues previous, in BattleAttributeValues next)
+        private bool CommitChanges(in BattleAttributeValues previous, in BattleAttributeValues next)
         {
             if (!SetCurrentValues(next))
             {
@@ -151,7 +163,7 @@ namespace Moba.Battle
             return changed;
         }
 
-        internal void PublishChanges(in BattleAttributeValues previous)
+        private void PublishChanges(in BattleAttributeValues previous)
         {
             MaxHealth.Publish(previous.MaxHealth);
             AttackDamage.Publish(previous.AttackDamage);
@@ -168,7 +180,7 @@ namespace Moba.Battle
         internal static bool UseStrongest(BattleAttributeId attribute) =>
             attribute is BattleAttributeId.MoveSpeed or BattleAttributeId.HealingReceivedMultiplier;
 
-        internal static void ValidateModifier(ulong sourceId, in BattleAttributeModifier modifier)
+        private static void ValidateModifier(ulong sourceId, in BattleAttributeModifier modifier)
         {
             var value = modifier.Magnitude;
             var op = modifier.Operation;
@@ -191,7 +203,7 @@ namespace Moba.Battle
         }
 
         /// <summary>提交前只处理数值，不执行外部回调。攻速与普攻间隔在同一份候选值上更新。</summary>
-        internal BattleAttributeValues PreAttributeChange(Dictionary<BattleAttributeId, BattleAttributeAggregator> affected,
+        private BattleAttributeValues PreAttributeChange(Dictionary<BattleAttributeId, BattleAttributeAggregator> affected,
             BattleAttributeValues next)
         {
             foreach (var pair in affected)

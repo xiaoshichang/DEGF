@@ -71,7 +71,7 @@ internal sealed class PlayerInputQueue
         bool valid = IsCurrentSession(_sessionId);
         if (_stopPreviousSession || !valid)
         {
-            movement.Stop(EntityId, context.FrameID);
+            movement.Stop(EntityId);
             _stopPreviousSession = false;
         }
         if (!valid)

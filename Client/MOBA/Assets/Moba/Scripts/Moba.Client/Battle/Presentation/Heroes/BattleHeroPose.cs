@@ -1,4 +1,3 @@
-using System;
 using FixedNumerics;
 using Moba.Battle;
 using UnityEngine;
@@ -38,58 +37,8 @@ namespace Moba.Client
             }
 
             var end = ToWorld(to.Position);
-            var corners = PassedCorners(from, to);
-            if (corners.IsEmpty)
-            {
-                // 直线受阻时保持前帧位置，禁止在表现层切过墙角。
-                return navigation.CanMove(from.Position, to.Position, from.CollisionRadius) ? Vector3.Lerp(start, end, alpha) : start;
-            }
-            float distance = 0;
-            var point = start;
-            foreach (var corner in corners)
-            {
-                var next = ToWorld(corner);
-                distance += Vector3.Distance(point, next);
-                point = next;
-            }
-            distance += Vector3.Distance(point, end);
-            return AlongPath(start, corners, end, distance * alpha);
-        }
-
-        // 同一路径按游标差取经过的拐点。换路当帧也可能跨过短段，此时从新路径起点开始。
-        private static ReadOnlySpan<FixedVector2> PassedCorners(in BattleHeroState from, in BattleHeroState to)
-        {
-            var path = to.Movement;
-            if (path.Mode != BattleMovementMode.Path)
-            {
-                return default;
-            }
-            int first = 0;
-            if (from.Movement.PathID == path.PathID)
-            {
-                first = from.Movement.NextCorner;
-            }
-            else if (path.PathStart != from.Position)
-            {
-                return default;
-            }
-            return path.NextCorner > first ? path.Path.Slice(first, path.NextCorner - first) : default;
-        }
-
-        private static Vector3 AlongPath(Vector3 point, ReadOnlySpan<FixedVector2> corners, Vector3 end, float distance)
-        {
-            foreach (var p in corners)
-            {
-                var corner = ToWorld(p);
-                float length = Vector3.Distance(point, corner);
-                if (distance <= length)
-                {
-                    return Vector3.MoveTowards(point, corner, distance);
-                }
-                distance -= length;
-                point = corner;
-            }
-            return Vector3.MoveTowards(point, end, distance);
+            // 只对相邻权威或预测位置插值。直线受阻时保持前帧位置，禁止在表现层切过墙角。
+            return navigation.CanMove(from.Position, to.Position, from.CollisionRadius) ? Vector3.Lerp(start, end, alpha) : start;
         }
     }
 }

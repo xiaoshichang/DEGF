@@ -26,9 +26,6 @@ namespace Moba.Battle
         public BattleEntitySimulationMode SimulationMode { get; private set; }
         public bool IsSimulated => SimulationMode != BattleEntitySimulationMode.Proxy;
 
-        // 各组件在修改同步状态时标记所属实体。采集全量和差异都不清除标记。
-        internal ulong ChangedFrameID { get; set; }
-
         /// <summary>只切换本地模拟范围。主控关系由驱动层决定，切入预测时由驱动层恢复权威基准。</summary>
         public void SetPredicted(bool predicted)
         {

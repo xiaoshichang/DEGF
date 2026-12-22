@@ -25,11 +25,11 @@ namespace Moba.Battle
         {
             if (input.CommandType == BattleMovementCodec.MoveDirection && BattleMovementCodec.TryReadDirection(input.Payload.Span, out var x, out var y))
             {
-                FindMovement(id)?.SetDirection(x, y, frame.FrameID);
+                FindMovement(id)?.SetDirection(x, y);
             }
         }
 
-        public void Stop(BattleEntityId id, ulong frameID) => FindMovement(id)?.Stop(frameID);
+        public void Stop(BattleEntityId id) => FindMovement(id)?.Stop();
 
         private BattleMovementComponent FindMovement(BattleEntityId id) =>
             _entities.TryGetEntity(id, out var entity) && entity is BattleHero hero && hero.IsSimulated ? hero.Movement : null;
@@ -39,9 +39,9 @@ namespace Moba.Battle
             var entities = _entities.Entities;
             for (int i = 0; i < entities.Count; ++i)
             {
-                if (entities[i] is BattleHero hero && hero.IsSimulated && hero.Movement.IsMoving)
+                if (entities[i] is BattleHero hero && hero.IsSimulated)
                 {
-                    hero.Movement.Advance(hero.Transform, _navigation, hero.Collision.Radius, context.FrameID);
+                    hero.Movement.Advance(hero.Transform, _navigation, hero.Collision.Radius);
                 }
             }
         }

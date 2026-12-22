@@ -90,6 +90,14 @@ dotnet build Client/MOBA/MOBA.sln -c Debug
 通过 `-Project MMO` 或 `-Project MOBA` 选择一个工程。脚本只同步 `DE.Share.DataTableSG.dll` 和 `ExcelDataReader.dll`，其他生成器需单独同步。
 不要手改生成的 C# 文件或 Unity 自动生成的工程文件。
 
+[战斗属性生成器](../Server/MOBA/Moba.BattlePropertySG) 由 MOBA 服务端工程以 Analyzer 引用。修改生成器后先编译并更新 Unity 插件，再刷新 MOBA 工程。
+仅修改战斗属性声明时，双端各自从共享源码生成快照，无需复制插件。协议或布局变化时同步更新[开局示例](Protocol/MobaBattleSerialization.md#开局数据)。
+
+```powershell
+dotnet build Server/MOBA/Moba.BattlePropertySG/Moba.BattlePropertySG.csproj -c Debug
+Copy-Item Server/MOBA/Moba.BattlePropertySG/bin/Debug/netstandard2.0/Moba.BattlePropertySG.dll Client/MOBA/Assets/Plugins/ -Force
+```
+
 仓库保留 `DE.Share.Tests`、Unity EditMode 的 `Demo.Client.Tests.GameplayRegistrationTests` 和引擎冒烟测试。
 `Server/Engine/build_test.bat` 会构建 `engine_smoke_tests` 并运行 CTest，当前编译检查不执行该脚本。
 

@@ -13,18 +13,22 @@ public sealed class ServerBattleFrameStateSync
     {
     }
 
-    /// <summary>只读采集本帧公共状态，同一类型每帧最多调用一次。结果在本帧发送结束前保持有效。</summary>
-    public Func<BattleFrameSnapshotType, ReadOnlyMemory<byte>>? CaptureState { get; set; }
+    private BattleFrameEncoder? _encoder;
 
     /// <summary>最近至少向一名成员成功提交快照的帧号。</summary>
     public ulong LastSnapshotFrameID { get; private set; }
 
-    internal void Init(ServerMOBASpace room) => _room = room;
+    internal void Init(ServerMOBASpace room, BattleInstance battle)
+    {
+        _room = room;
+        _encoder = new BattleFrameEncoder(battle);
+    }
 
     internal void RemovePlayer(Guid avatarId) => _sent.Remove(avatarId);
 
     internal void AfterFixedTick(ServerBattle battle, long serverTimeUs)
     {
+        _encoder!.PrepareFrame();
         ulong frameID = battle.CurrentFrameID;
         ReadOnlyMemory<byte>? full = null;
         ReadOnlyMemory<byte>? delta = null;
@@ -46,7 +50,7 @@ public sealed class ServerBattleFrameStateSync
 
             var type = first ? BattleFrameSnapshotType.Full : BattleFrameSnapshotType.Delta;
             ref var payload = ref (first ? ref full : ref delta);
-            payload ??= CaptureState?.Invoke(type) ?? ReadOnlyMemory<byte>.Empty;
+            payload ??= _encoder.Encode(type);
             if (!battle.Battle.IsInitialized)
             {
                 return;
@@ -68,11 +72,11 @@ public sealed class ServerBattleFrameStateSync
         }
     }
 
-    /// <summary>释放房间引用、采集回调和各会话的发送记录。</summary>
+    /// <summary>释放房间引用、快照缓冲区和各会话的发送记录。</summary>
     internal void UnInit()
     {
         _room = null;
-        CaptureState = null;
+        _encoder = null;
         LastSnapshotFrameID = 0;
         _sent.Clear();
     }

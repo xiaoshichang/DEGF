@@ -1,63 +1,86 @@
 using System;
 using System.IO;
-using FixedNumerics;
 using Moba.Battle.Serialization;
 
 namespace Moba.Battle
 {
-    /// <summary>帧载荷按席位组织，组件负责自己的字段。解码只读取开局条件、权威基准和本次载荷。</summary>
-    public sealed class BattleFrameStateCodec
+    /// <summary>每个权威逻辑步仅采集一次。两份公共载荷均从同一对快照生成。</summary>
+    public sealed class BattleFrameEncoder
     {
-        private const int PosePrecision = 10000;
-        private const int MaxHeroBytes = 16 + BattleMovementCodec.MaxStateBytes + BattleAttributeCodec.MaxStateBytes;
         private readonly BattleInstance _battle;
         private readonly BattleInitData _init;
+        private readonly BattleEntitySystem _entities;
+        private readonly BattleHeroState.Changes[] _changes = new BattleHeroState.Changes[BattleSeat.Capacity];
+        private readonly byte[] _buffer = new byte[BattleHeroState.MaxPayloadBytes];
+        private BattleHeroState[] _current = new BattleHeroState[BattleSeat.Capacity];
+        private BattleHeroState[] _previous = new BattleHeroState[BattleSeat.Capacity];
+        private ulong _frameID;
+        private int _changed;
 
-        public BattleFrameStateCodec(BattleInstance battle)
+        public BattleFrameEncoder(BattleInstance battle)
         {
             _battle = battle;
+            _entities = battle.GetSystem<BattleEntitySystem>();
             _init = battle.GetSystem<BattleInitDataSystem>().Data;
         }
 
-        /// <summary>服务端帧末采集。全量与差异共用同一组变化标记，采集顺序不影响结果。</summary>
-        public ReadOnlyMemory<byte> Capture(BattleFrameSnapshotType type)
+        public void PrepareFrame()
         {
-            bool full = type == BattleFrameSnapshotType.Full;
-            ulong frameID = _battle.CurrentFrameID;
-            var entities = _battle.GetSystem<BattleEntitySystem>();
-            int mask = 0;
+            if (_battle.CurrentFrameID != _frameID + 1)
+            {
+                throw new InvalidOperationException("Battle snapshots require consecutive completed frames.");
+            }
+            _frameID = _battle.CurrentFrameID;
+            (_previous, _current) = (_current, _previous);
+            _changed = 0;
             for (int i = 0; i < _init.Heroes.Count; ++i)
             {
-                if (full || entities.GetEntity(_init.Heroes[i].EntityId).ChangedFrameID == frameID)
+                var hero = (BattleHero)_entities.GetEntity(_init.Heroes[i].EntityId);
+                _current[i].CaptureState(hero);
+                if (_frameID > 1)
                 {
-                    mask |= 1 << i;
+                    _changes[i] = _current[i].Compare(_previous[i]);
+                    if (_changes[i].Components.Any)
+                    {
+                        _changed |= 1 << i;
+                    }
                 }
             }
-            if (mask == 0)
+        }
+
+        public ReadOnlyMemory<byte> Encode(BattleFrameSnapshotType type)
+        {
+            bool full = type == BattleFrameSnapshotType.Full;
+            if (_frameID == 0 || (!full && _frameID == 1))
+            {
+                throw new InvalidOperationException("No authoritative baseline for the requested snapshot.");
+            }
+            int seats = full ? (1 << _init.Heroes.Count) - 1 : _changed;
+            if (seats == 0)
             {
                 return ReadOnlyMemory<byte>.Empty;
             }
 
-            Span<byte> buffer = stackalloc byte[2 + BattleSeat.Capacity * MaxHeroBytes];
-            var writer = new BattleWriter(buffer);
-            writer.WriteUInt16((ushort)mask);
+            var writer = new BattleWriter(_buffer);
+            writer.WriteUInt16((ushort)seats);
             for (int i = 0; i < _init.Heroes.Count; ++i)
             {
-                if ((mask & (1 << i)) == 0)
+                if ((seats & (1 << i)) != 0)
                 {
-                    continue;
+                    _current[i].Write(ref writer, _previous[i], _changes[i], full);
                 }
-                var hero = (BattleHero)entities.GetEntity(_init.Heroes[i].EntityId);
-                var state = hero.CaptureState();
-                writer.WriteVector2Int32(state.Position, PosePrecision);
-                writer.WriteVector2Int32(state.Direction, PosePrecision);
-                BattleMovementCodec.WriteState(ref writer, state.Movement, full, frameID);
-                BattleAttributeCodec.WriteState(ref writer, state.Attributes, full, hero.AttributeComponent.ChangedFrameID == frameID);
             }
             return writer.WrittenSpan.ToArray();
         }
+    }
 
-        /// <summary>写入独立暂存区。失败后不发布暂存数据，不修改基准、历史或实体。</summary>
+    /// <summary>仅从开局数据和上一权威帧解码到独立暂存区，失败时不发布。</summary>
+    public sealed class BattleFrameStateCodec
+    {
+        private readonly BattleInitData _init;
+
+        public BattleFrameStateCodec(BattleInstance battle) => _init = battle.GetSystem<BattleInitDataSystem>().Data;
+
         public bool TryDecode(BattleFrameSnapshot snapshot, BattleFrameState previous, BattleFrameState destination)
         {
             bool full = snapshot.Type == BattleFrameSnapshotType.Full;
@@ -73,6 +96,7 @@ namespace Moba.Battle
                 {
                     return false;
                 }
+                // 已发布容器不可变，只有解码到变化字段时才创建新副本。
                 previous.Heroes.CopyTo(destination.HeroStates);
             }
 
@@ -83,7 +107,7 @@ namespace Moba.Battle
                     var reader = new BattleReader(snapshot.Payload.Span);
                     int mask = reader.ReadUInt16();
                     int all = (1 << _init.Heroes.Count) - 1;
-                    if ((mask & ~all) != 0 || (full && mask != all))
+                    if (mask == 0 || (mask & ~all) != 0 || (full && mask != all))
                     {
                         return false;
                     }
@@ -93,20 +117,18 @@ namespace Moba.Battle
                         {
                             continue;
                         }
-                        var position = reader.ReadVector2Int32(PosePrecision);
-                        var direction = reader.ReadVector2Int32(PosePrecision);
-                        var movement = full ? default : destination.HeroStates[i].Movement;
-                        if (!BattleMovementCodec.InMap(position) || direction == FixedVector2.Zero
-                            || !BattleMovementCodec.TryReadState(ref reader, ref movement, full, frameID, position))
+                        ref var state = ref destination.HeroStates[i];
+                        var basis = _init.Heroes[i].Attributes;
+                        if (full)
+                        {
+                            state = default;
+                            state.SyncAttributes = basis;
+                        }
+                        state.Read(ref reader, full);
+                        if (!state.Complete(basis))
                         {
                             return false;
                         }
-                        if (!BattleAttributeCodec.TryReadState(ref reader, full, _init.Heroes[i].Attributes, destination.HeroStates[i].Attributes,
-                            movement.Speed, out var attributes))
-                        {
-                            return false;
-                        }
-                        destination.HeroStates[i] = new BattleHeroState(position, direction, movement, attributes);
                     }
                     reader.RequireEnd();
                 }

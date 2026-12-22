@@ -232,7 +232,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
   AI 按席位顺序循环使用升序英雄 ID，`AvatarId` 为空。AI 不创建局外 Avatar、连接或输入队列，不参与房主转移和就绪校验。
 - 房间从本局分配器按席位取 ID，生成随机种子和出生姿态。原型阵型的蓝、红队分别在 X = −65、+65 处面向对方，队内 Y 依次为 −4、−2、0、2、4。
   同队相邻中心间隔 2 米，此阵型要求 `0 < CollisionRadius < 1`，确保初始碰撞体互不接触。
-- 服务端一次编码[开局数据](Protocol/MobaBattleSerialization.md#开局数据)，同一局向各真人发送相同的 856 字节，包含本局统一的 `BattleStartTimeUs` 和各席位基础属性。客户端检查房间、本人席位和本地英雄配置后才启动。
+- 服务端一次编码[开局数据](Protocol/MobaBattleSerialization.md#开局数据)，同一局向各真人发送相同的 865 字节，包含协议版本、布局摘要、本局统一的 `BattleStartTimeUs` 和各席位基础属性。客户端检查房间、本人席位和本地英雄配置后才启动。
   接管会话从空间快照取得对局 ID，通过 `RequestBattleLineup(roomId, battleId)` 取得原始开局包。发送成功后仅该成员下一份快照从全量开始。
   开局包只描述第 0 帧，不能恢复进行中的动态玩法状态。
 - 结束对局清空阵容及真人就绪状态，保留仍在房间内的真人席位和选择。下次开局重新补位。
@@ -293,13 +293,13 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 [BattleHero](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleHero.cs)，阵营与英雄配置来自冻结的 `Seat`。
 每名英雄依次初始化属性、资源、姿态、碰撞和移动组件，支持通过 `GetComponent<T>()` 访问，组件不单独逐帧更新。
 
-- `BattleAttributeSet` 统一保存当前生命、当前法力、上限及其他战斗属性。`BattleAttributeComponent` 负责即时写入、可撤销修正和属性通知，详见[运行时读写](MobaHeroAttributes.md#运行时读写)。
-- `BattleResourceComponent` 负责扣血、治疗、扣蓝、回蓝和带原因的业务通知，直接读取属性集。客户端从快照静默还原属性集，预测期间只推进移动。
+- `hero.Attributes` 直接返回 `BattleAttributeComponent`，持有生命、法力、上限及其他战斗属性，负责即时写入、可撤销修正和属性通知，详见[运行时读写](MobaHeroAttributes.md#运行时读写)。
+- `BattleResourceComponent` 负责扣血、治疗、扣蓝、回蓝和带原因的业务通知，直接读取属性组件。客户端从快照静默还原属性组件，预测期间只推进移动。
 - `BattleTransformComponent` 持有定点位置和朝向。调用 `SetPosition` 时，碰撞组件会同步移动圆形碰撞体。
 - `BattleCollisionComponent` 用出生点和半径注册单位层碰撞体，销毁时解除位置订阅并注销碰撞体。查询只提供几何结果，当前不处理推挤或伤害。
-- `BattleMovementComponent` 以 `BattleMovementState` 保存路径、游标、段进度、积分余数、速度和移动限制。换路和推进时标记所属实体的 `ChangedFrameID`。
+- `BattleMovementComponent` 以 `BattleMovementState` 保存路径、游标、段进度、积分余数、速度和移动限制。路径数据只参与服务端模拟。方向输入、移动限制、运动状态、方向积分余数和移速通过普通属性掩码同步。
 - `BattleProperty` 独立于 DEGF 属性。席位和半径标为 `Initial`，位置、朝向、移动、有效属性和当前资源标为 `Sync`。引用和碰撞句柄仅在本端有效。
-  标记只描述用途。开局和状态快照均显式编解码。
+  开局使用固定布局。`Moba.BattlePropertySG` 递归展开标记成员，生成[帧快照与差异编解码](Protocol/MobaBattleFrameSnapshot.md#玩法接入约定)。
 
 结束时先按创建逆序销毁实体，每个实体逆序清理组件，再逆序关闭系统。初始化失败沿用相同的清理入口，包含部分初始化的系统或实体。
 
@@ -336,7 +336,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 方向 | 发送或采集入口 | 处理入口 | 载荷大小 |
 | --- | --- | --- | --- |
 | 输入上行 | `ClientBattle.Input.SendCommand(type, payload, out seq)` | `ServerBattle.Input.CommandHandler` | 含指令头共 3～1,024 字节 |
-| 状态下行 | `ServerBattle.FrameStateSync.CaptureState` | `ClientBattleFrameStateSync.ApplyPending` → `BattleFrameStateCodec.TryDecode` | 含快照头共 12～16,384 字节 |
+| 状态下行 | `BattleFrameEncoder.PrepareFrame` → `Encode` | `ClientBattleFrameStateSync.ApplyPending` → `BattleFrameStateCodec.TryDecode` | 含快照头共 12～61,440 字节 |
 
 - **输入**　客户端要求本人已完成入房、当前对局已绑定主控单位。上行只传 `BattleId` 和[编码后的指令](Protocol/MobaBattleInput.md)。
   Gate 确定发送者，Game 核对路由和会话。`ServerMOBAAvatar.SubmitBattleInput` 根据当前房间、对局和主控关系确定执行者，使用服务端记录的会话 ID。

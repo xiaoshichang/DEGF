@@ -9,7 +9,8 @@ namespace Moba.Battle
     {
         private const int Precision = 10000;
         private const int HeroBytes = 16 + 4 + 4 + 8 + 8 + 11 * 4;
-        public const int MessageBytes = 8 + 8 + BattleSeat.Capacity * HeroBytes;
+        private const byte Version = 2;
+        public const int MessageBytes = 1 + 8 + 8 + 8 + BattleSeat.Capacity * HeroBytes;
 
         public static byte[] Encode(BattleInitData data)
         {
@@ -19,6 +20,8 @@ namespace Moba.Battle
             }
             var message = new byte[MessageBytes];
             var writer = new BattleWriter(message);
+            writer.WriteByte(Version);
+            writer.WriteUInt64(BattleHeroState.SchemaHash);
             writer.WriteUInt64(data.RandomSeed);
             writer.WriteInt64(data.BattleStartTimeUs);
             foreach (var hero in data.Heroes)
@@ -53,6 +56,10 @@ namespace Moba.Battle
             }
 
             var reader = new BattleReader(message);
+            if (reader.ReadByte() != Version || reader.ReadUInt64() != BattleHeroState.SchemaHash)
+            {
+                return false;
+            }
             ulong seed = reader.ReadUInt64();
             long battleStartTimeUs = reader.ReadInt64();
             var heroes = new HeroInitData[BattleSeat.Capacity];

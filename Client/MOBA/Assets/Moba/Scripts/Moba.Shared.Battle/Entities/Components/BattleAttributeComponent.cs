@@ -4,29 +4,11 @@ using System.Collections.Generic;
 namespace Moba.Battle
 {
     /// <summary>管理属性修正与即时写入，统一提交和发布变化通知。</summary>
-    public sealed class BattleAttributeComponent : BattleComponent
+    public sealed partial class BattleAttributeComponent : BattleComponent
     {
         private readonly BattleResourceComponent _resources;
         private Dictionary<ulong, BattleAttributeModifier[]> _sources = new();
         private bool _notifying;
-
-        public BattleAttributeSet Set { get; }
-        internal ulong ChangedFrameID { get; private set; }
-
-        [BattleProperty(BattlePropertyFlag.Sync)]
-        public BattleAttributeValues State => Set.Capture();
-
-        internal BattleAttributeComponent(in BattleAttributeValues basis, BattleMovementComponent movement, BattleResourceComponent resources)
-        {
-            _resources = resources;
-            Set = new BattleAttributeSet(basis, movement);
-        }
-
-        /// <summary>代理和预测只还原权威结果，保留每个属性对象及其监听者。</summary>
-        internal void RestoreState(in BattleAttributeValues state)
-        {
-            Set.RestoreState(state);
-        }
 
         public void ReplaceSource(ulong sourceId, params BattleAttributeModifier[] modifiers)
         {
@@ -77,7 +59,7 @@ namespace Moba.Battle
                 for (int i = 0; i < entries.Length; ++i)
                 {
                     var entry = entries[i];
-                    BattleAttributeSet.ValidateModifier(id, entry);
+                    ValidateModifier(id, entry);
                     for (int j = 0; j < i; ++j)
                     {
                         var other = entries[j];
@@ -103,21 +85,21 @@ namespace Moba.Battle
             }
 
             // 先校验整批结果。即使最终值相同也要提交新的来源集合。
-            var previous = State;
-            var next = Set.PreAttributeChange(affected, previous);
+            var previous = CaptureValues();
+            var next = PreAttributeChange(affected, previous);
             _sources = sources;
-            if (!Set.CommitChanges(previous, next))
+            if (!CommitChanges(previous, next))
             {
                 return;
             }
 
-            BeginNotification();
+            _notifying = true;
             try
             {
-                Set.PublishChanges(previous);
-                if (previous.Health != Set.Health.CurrentValue)
+                PublishChanges(previous);
+                if (previous.Health != Health.CurrentValue)
                 {
-                    PublishResourceChange(Set.Health, previous.Health, BattleResourceChangeReason.MaxHealthReduced);
+                    PublishResourceChange(Health, previous.Health, BattleResourceChangeReason.MaxHealthReduced);
                 }
             }
             finally
@@ -134,7 +116,7 @@ namespace Moba.Battle
             }
         }
 
-        /// <summary>资源组件已结算实际变化量。即时更新基础值和当前值，沿用属性同步与重入保护。</summary>
+        /// <summary>资源组件已结算实际变化量。即时更新基础值和当前值，沿用属性通知与重入保护。</summary>
         internal void ApplyResourceChange(BattleAttributeData<int> attribute, int delta, BattleResourceChangeReason reason)
         {
             EnsureWritable();
@@ -144,7 +126,7 @@ namespace Moba.Battle
             }
             int previous = attribute.CurrentValue;
             attribute.SetResourceValue(previous + delta);
-            BeginNotification();
+            _notifying = true;
             try
             {
                 PublishResourceChange(attribute, previous, reason);
@@ -167,13 +149,6 @@ namespace Moba.Battle
             {
                 throw new InvalidOperationException($"Cannot modify attributes of entity {Owner.Id.Value} during notification or outside authority.");
             }
-        }
-
-        private void BeginNotification()
-        {
-            // 驱动先提交指令，再推进系统。CurrentFrameID 在所有系统结束后才递增。
-            Owner.ChangedFrameID = ChangedFrameID = Owner.Battle.CurrentFrameID + 1;
-            _notifying = true;
         }
     }
 }

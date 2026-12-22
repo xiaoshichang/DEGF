@@ -12,14 +12,14 @@ namespace Moba.Battle
         ManaRestored
     }
 
-    /// <summary>负责生命、法力的业务结算和变化原因。所有数值均来自单位属性集。</summary>
+    /// <summary>负责生命、法力的业务结算和变化原因。所有数值均来自属性组件。</summary>
     public sealed class BattleResourceComponent : BattleComponent
     {
         private BattleAttributeComponent _attributes;
-        public int CurrentHealth => _attributes.Set.Health.CurrentValue;
-        public int CurrentMana => _attributes.Set.Mana.CurrentValue;
-        public int MissingHealth => _attributes.Set.MaxHealth.CurrentValue - CurrentHealth;
-        public int MissingMana => _attributes.Set.MaxMana.CurrentValue - CurrentMana;
+        public int CurrentHealth => _attributes.Health.CurrentValue;
+        public int CurrentMana => _attributes.Mana.CurrentValue;
+        public int MissingHealth => _attributes.MaxHealth.CurrentValue - CurrentHealth;
+        public int MissingMana => _attributes.MaxMana.CurrentValue - CurrentMana;
         public event Action<int, int, BattleResourceChangeReason> HealthChanged;
         public event Action<int, int, BattleResourceChangeReason> ManaChanged;
 
@@ -28,7 +28,7 @@ namespace Moba.Battle
 
         internal void PublishChange(BattleAttributeData<int> attribute, int previous, BattleResourceChangeReason reason)
         {
-            var changed = attribute == _attributes.Set.Health ? HealthChanged : ManaChanged;
+            var changed = attribute == _attributes.Health ? HealthChanged : ManaChanged;
             changed?.Invoke(previous, attribute.CurrentValue, reason);
         }
 
@@ -40,7 +40,7 @@ namespace Moba.Battle
                 throw new ArgumentOutOfRangeException(nameof(amount));
             }
             int lost = Math.Min(amount, CurrentHealth);
-            _attributes.ApplyResourceChange(_attributes.Set.Health, -lost, BattleResourceChangeReason.HealthLost);
+            _attributes.ApplyResourceChange(_attributes.Health, -lost, BattleResourceChangeReason.HealthLost);
             return lost;
         }
 
@@ -54,9 +54,9 @@ namespace Moba.Battle
             {
                 return (0, 0);
             }
-            int adjusted = (amount * _attributes.Set.HealingReceivedMultiplier.CurrentValue).ToInt();
+            int adjusted = (amount * _attributes.HealingReceivedMultiplier.CurrentValue).ToInt();
             int applied = Math.Min(adjusted, MissingHealth);
-            _attributes.ApplyResourceChange(_attributes.Set.Health, applied, BattleResourceChangeReason.Healing);
+            _attributes.ApplyResourceChange(_attributes.Health, applied, BattleResourceChangeReason.Healing);
             return (applied, adjusted - applied);
         }
 
@@ -70,7 +70,7 @@ namespace Moba.Battle
             {
                 return false;
             }
-            _attributes.ApplyResourceChange(_attributes.Set.Mana, -amount, BattleResourceChangeReason.ManaSpent);
+            _attributes.ApplyResourceChange(_attributes.Mana, -amount, BattleResourceChangeReason.ManaSpent);
             return true;
         }
 
@@ -81,7 +81,7 @@ namespace Moba.Battle
                 throw new ArgumentOutOfRangeException(nameof(amount));
             }
             int restored = Math.Min(amount, MissingMana);
-            _attributes.ApplyResourceChange(_attributes.Set.Mana, restored, BattleResourceChangeReason.ManaRestored);
+            _attributes.ApplyResourceChange(_attributes.Mana, restored, BattleResourceChangeReason.ManaRestored);
             return restored;
         }
     }

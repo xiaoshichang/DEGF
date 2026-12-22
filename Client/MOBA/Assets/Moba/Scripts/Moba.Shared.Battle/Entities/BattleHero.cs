@@ -11,30 +11,28 @@ namespace Moba.Battle
         public BattleTransformComponent Transform { get; }
         public BattleCollisionComponent Collision { get; }
         public BattleMovementComponent Movement { get; } = new();
-        public BattleAttributeComponent AttributeComponent { get; }
-        public BattleAttributeSet Attributes => AttributeComponent.Set;
+        public BattleAttributeComponent Attributes { get; }
         public BattleResourceComponent Resources { get; } = new();
 
-        public BattleHeroState CaptureState() =>
-            new BattleHeroState(Transform.Position, Transform.Direction, Movement.State, AttributeComponent.State);
+        public BattleHeroState CaptureState()
+        {
+            var state = new BattleHeroState();
+            state.CaptureState(this);
+            return state;
+        }
 
         internal override void RestoreState(BattleFrameState frame)
         {
             ref readonly var state = ref frame.Heroes[Seat.SeatId - 1];
-            AttributeComponent.RestoreState(state.Attributes);
-            if (Transform.Position != state.Position)
-            {
-                // 复用位置变更通知，同步更新本局碰撞体。
-                Transform.SetPosition(state.Position);
-            }
-            Transform.Direction = state.Direction;
-            Movement.RestoreState(state.Movement);
+            state.Restore(this);
+            Movement.RestoreDirection();
+            Attributes.RestoreDerived(state.Attributes);
         }
 
         internal BattleHero(in HeroInitData hero) : base(hero.EntityId)
         {
             Seat = hero.Seat;
-            AttributeComponent = new BattleAttributeComponent(hero.Attributes, Movement, Resources);
+            Attributes = new BattleAttributeComponent(hero.Attributes, Movement, Resources);
             Transform = new BattleTransformComponent(hero.SpawnPosition, hero.SpawnDirection);
             Collision = new BattleCollisionComponent(hero.CollisionRadius);
         }
@@ -42,7 +40,7 @@ namespace Moba.Battle
         /// <summary>资源与移动依赖基础属性，碰撞注册依赖出生姿态。</summary>
         protected override void OnInit()
         {
-            AddComponent(AttributeComponent);
+            AddComponent(Attributes);
             AddComponent(Resources);
             AddComponent(Transform);
             AddComponent(Collision);

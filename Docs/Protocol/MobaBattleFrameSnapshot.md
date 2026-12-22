@@ -11,7 +11,7 @@
 每位接收者的第一个快照为 `Full`，以后第 N 帧的 `Delta` 以上一个权威帧 N−1 为基准。
 帧号同时确定顺序和差异基准，不另传快照序号或基准帧号。
 
-| 服务端帧 | 已在房间的 A | 第 102 帧加入的 B | 该帧采集的公共载荷 |
+| 服务端帧 | 已在房间的 A | 第 102 帧加入的 B | 该帧编码的公共载荷 |
 | --- | --- | --- | --- |
 | 100 | Full | 未加入 | Full |
 | 101 | Delta | 未加入 | Delta |
@@ -39,7 +39,7 @@
 
 **M4-09 修改了全量和差异的公共头，客户端和服务端必须同步更新。** 余量按有符号 8 位补码读写，`80` 表示无样本，`FF` 表示迟到 1 帧，`00` 表示刚好赶上。确认号为零时只允许 `80`。有样本时范围为 −127～4 帧，计算规则见[累计确认](MobaBattleInput.md#累计确认)。
 
-头长 12～25 字节。含头总长最多 16,384 字节，预留最大头长后，业务数据在所有序号下都能使用的预算为 16,359 字节。
+头长 12～25 字节。含头总长最多 61,440 字节（60 KiB），预留最大头长后，业务数据在所有序号下都能使用的预算为 61,415 字节。
 `TryEncode` 按实际头长检查总长度。`TryDecode` 拒绝截断、超长、非法 VarUInt 和无效头字段。解码后 `Payload` 引用本条 RPC 的数组。
 
 沿用[开局示例](MobaBattleSerialization.md#开局数据)的 1,000,000 微秒起点。第 300 帧的逻辑时间锚点为 11,000,000 微秒，累计处理到指令 105。该指令迟到 1 帧，场上没有字段变化。该空差异帧占 13 字节。
@@ -52,8 +52,9 @@ AC 02   00 00 00 00 00 A7 D8 C0   69   FF    01
 ## 服务端帧末
 
 1. `Input.ProcessInputs` 消费已到期的指令，`Battle.FixedTick` 完成当前逻辑步。
-2. `FrameStateSync.AfterFixedTick` 遍历房间成员，跳过未就绪或正在退出的玩家。按接收会话决定发送全量或差异。
-3. `CaptureState(type)` 只读采集当前帧公共数据。相同类型只采集一次，不同玩家的[输入确认号和到达余量](MobaBattleInput.md#累计确认)单独写入各自的头。
+2. `FrameStateSync.AfterFixedTick` 先执行 `BattleFrameEncoder.PrepareFrame`，每个逻辑步只采集一次。即使没有接收者也推进前后两份权威快照。
+3. 遍历已就绪的会话，按需调用 `Encode(type)`。Full 和 Delta 共用同一份当前状态，各自至多编码一次。
+   各成员的[输入确认号和到达余量](MobaBattleInput.md#累计确认)单独写入各自的头。
 4. `SendBattleState` 通过原有 RPC 提交发送。`LastSnapshotFrameID` 记录至少成功提交给一人的最近帧号。最后执行对局的可选帧末回调。
 
 `FixedTickScheduler.GetFrameTimeUs` 从[开局数据](MobaBattleSerialization.md#开局数据)中的 `BattleStartTimeUs` 起算，使用与[网络校时](../Foundation/NetworkTime.md)相同的 Game 单调时间基准。
@@ -83,65 +84,74 @@ ServerTimeUs = BattleStartTimeUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 
 ## 移动状态
 
-M6 在每个席位的移动数据之后追加属性和资源，要求客户端和服务端同步更新。空差异只有公共头，也携带确认号和到达余量。
-[BattleFrameStateCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleFrameStateCodec.cs) 组织帧、席位和姿态。
-[BattleMovementCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleMovementCodec.cs) 负责编解码移动组件。
+[BattleFrameEncoder 与 BattleFrameStateCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleFrameStateCodec.cs)
+负责双缓冲采集、席位掩码和独立暂存解码。状态字段由 [Moba.BattlePropertySG](../../Server/MOBA/Moba.BattlePropertySG) 生成。
+[BattleMovementCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleMovementCodec.cs) 校验量化输入和方向移动的积分余数。
 
-全量按[开局数据](MobaBattleSerialization.md#开局数据)的固定席位包含十名英雄，半径沿用对应席位的开局值。差异只包含 `ChangedFrameID` 为当前帧的英雄。
-任一同步组件修改时标记所属实体，同一帧多次转向只采集最终结果。无变化时差异载荷为空，正常发布帧末时间和确认。
+非空帧先写大端 UInt16 席位掩码，位 0～9 对应席位 1～10。全量固定 `03 FF`，席位按升序写。空差异只有公共头。
+全量逐席写 Attributes、Movement、Transform 的全部动态字段，省略组件与属性掩码。
+差异逐席先写组件掩码 Byte，按低位到高位写变化组件的掩码和绝对值。未选中项继承同一局上一权威帧。
+位号按组件入口名、组件内完整相对路径的 Ordinal 顺序自动分配。下表及字节示例采用不含调试字段的发行布局。
 
-非空载荷以大端 UInt16 掩码开头，位 0～9 对应席位 1～10，高 6 位为零，全量固定 `03 FF`。每个置位席位按升序写下列字段。
-所有定点量使用 10,000 刻度，固定宽度整数使用大端。下列状态可以独立恢复下一步模拟。
-
-| 顺序 | 字段 | 编码与语义 |
+| 组件位 | 内容 | Delta 属性掩码 |
 | --- | --- | --- |
-| 1 | Position、Direction | 4 × Int32，依次为位置 X、Y 和非零朝向 X、Y |
-| 2 | Mode | Byte，0 静止，1 方向移动，2 路径移动 |
-| 3 | Remainder | Int32，积分余数，编码整数范围 0～29，静止时必须为 0 |
-| 4 | Speed | Int32，英雄当前有效移速，米/秒，非负，停步时也同步 |
-| 5 | IsBlocked | Bool，1 表示禁止移动。顶墙不改变此标记 |
-| 6 | 模式参数 | 静止无附加字段。方向和路径字段见下文 |
-| 7 | 属性与资源 | 全量直接写入 36 字节。差异先写 Bool，值为 1 时附带同样的 36 字节 |
+| 0 Attributes | 9 个 Int32，定点属性使用 10,000 刻度 | UInt16，位 0～8 对应下文顺序 |
+| 1 Movement | 方向、移动限制、运动状态、余数与移速 | Byte，位 0～5 对应下文顺序 |
+| 2 Transform | 方向、位置各为 X、Y 两个定点 Int32 | Byte，位 0 Direction，位 1 Position |
 
-**方向移动**附两个有符号字节，分量范围同[方向指令](MobaBattleInput.md#移动与停止)，且不能同时为零。执行 `MoveDirection(0, 0)` 后，快照写入静止模式。朝向跟随量化后的摇杆方向，沿墙滑动时也保持该朝向。即使撞墙或指令已确认，恢复后也能按原意图继续模拟。
+掩码宽度按位数选 1、2、4、8 字节。超过 64 位从低段开始分段，最后一段按需选宽。拒绝未知位和空掩码。
+所有定点字段使用 10,000 刻度，固定宽度整数使用大端。位置须在地图范围内，朝向非零。Movement 和其他组件使用相同的属性掩码。
 
-**路径移动**依次附以下字段。
+| 位 | 字段 | 编码与语义 |
+| --- | --- | --- |
+| 0 | DirectionX | SByte，量化摇杆 X，范围 −127～127 |
+| 1 | DirectionY | SByte，量化摇杆 Y，范围 −127～127 |
+| 2 | IsBlocked | Bool，禁止主动移动时为真。顶墙不改变此标记 |
+| 3 | Locomotion | Byte，当前逻辑步主动移动的结果，0 为 Idle，1 为 Run |
+| 4 | Remainder | Int32，方向移动积分余数，编码整数范围 0～29，零方向时必须为 0 |
+| 5 | Speed | Int32，当前移速，米/秒，非负，停步时也同步 |
 
-| 字段 | 编码与语义 |
-| --- | --- |
-| PathID | VarUInt64，换路帧号，范围 1～当前帧 |
-| NextCorner | Byte，下一拐点的零基索引，小于拐点数 |
-| Traveled | Int32，当前段已走的定点距离 |
-| 路径基准 | 仅全量或 `PathID == ServerFrameID` 时附带。起点 X、Y 为 2 × Int32，随后 Byte 数量 N（1～128），以及 N 个 Int32 坐标对，含终点、不含起点 |
+**方向与路径**　玩家按[方向指令](MobaBattleInput.md#移动与停止)移动，恢复时用量化方向重建单位向量，保留积分余数供预测续算。
+AI 的寻路、路径 ID、起终点、拐点、游标、段进度和路径积分余数仅由模拟端持有。全量和差异均不传输这些数据。
+路径移动时方向输入和同步余数为零，代理按 Transform 的位置和朝向插值。仅路径进度变化不会置位 Movement。
 
-同一路径的差异必须匹配上一权威帧的路径 ID，沿用只读拐点数组，游标和同段进度不得倒退。位置、路径起点和拐点各分量在 [−100, 100] 米内。
-连续路径点不能重合，段内进度必须非负且小于段长，由此算出的位置必须与传入位置一致。到达终点或主动停止都切换为静止。切换模式时丢弃旧模式参数。
+**运动状态**　方向或路径移动实际推进位置时写 Run，抵达终点的最后一步也属于 Run。未推进、顶墙、禁止移动或移速为零时写 Idle。
+客户端按对应逻辑步的 Locomotion 播放动画。姿态校正和其他系统直接修改位置不会触发跑步。
+例如仅第 2 席的 Locomotion 变为 Idle，差异业务数据为 `00 02 02 08 00`，依次表示席位、组件、属性掩码和枚举值。
+
 以 7 米/秒为例，首步可走 0.2333 米，余数为 0.0010。下一步先将余数加回速度再除以 30。转向和变速保留余数，停止清零。
 
-**属性与资源**由 [BattleAttributeCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleAttributeCodec.cs) 编解码。
-依次写入当前生命、当前法力、最大生命、攻击力、护甲、魔抗、攻速加成、韧性和受治疗倍率，均为 Int32，最后三项按 10,000 刻度量化。
-当前资源必须在零与上限之间，最大生命为正，攻速必须能算出正间隔，韧性和受治疗倍率在 0～1 之间。
-沿用开局基础间隔和当前攻速计算普攻间隔，移速直接使用 Speed。差异标记为 0 时沿用上一份权威属性和资源，Speed 必须与上次一致。
-客户端静默还原已结算的结果，不接收修正来源或触发变化事件。
+**属性与资源** 按 Armor、AttackDamage、AttackSpeedBonus、HealingReceivedMultiplier、Health、MagicResist、Mana、MaxHealth、Tenacity 顺序编码。
+生命和法力在零与上限之间，最大生命为正，攻击、护甲和魔抗非负，韧性和受治疗倍率在 0～1 之间。
+解码完所有组件后检查方向输入、积分余数与位置。无论属性组件是否变化，均从 Movement.Speed 取得移速，并由开局基础间隔及攻速重建正的普攻间隔。
+客户端静默还原已结算值，保留监听者，生命和法力同时恢复基础值。来源集合及业务事件不传输。
 
-**字节预算**　初始静止全量为 `2 + 10 × (16 + 10 + 36) = 622` 字节。单席方向移动且属性不变的差异为 31 字节。
-按最长路径 ID 和 128 个拐点计算，最大业务载荷为 `2 + 10 × (16 + 10 + 10 + 1 + 4 + 9 + 128 × 8 + 37) = 11,112` 字节，低于 16,359 字节预算。
+**字节预算**　发行布局 10 名英雄的全量为 `2 + 10 × (36 + 12 + 16) = 642` 字节。
+生成器计算最大差异 `2 + 10 × (1 + 2 + 36 + 1 + 12 + 1 + 16) = 692` 字节。加上最长快照头共 717 字节。
 
-例如第 300 帧、时间 11,000,000 微秒、确认到序号 105，只有 1 号位停止于 (2, −1)，朝向 (1, 0)，速度保持 7，未受限。输入余量沿用上例，含头 42 字节。
+例如第 300 帧，时间 11,000,000 微秒，确认到序号 105，仅 2 号英雄生命变为 800，法力变为 450，含头共 26 字节。
 
 ```text
 AC 02 00 00 00 00 00 A7 D8 C0 69 FF 01  快照头
-00 01                                   席位掩码
-00 00 4E 20 FF FF D8 F0                 位置
-00 00 27 10 00 00 00 00                 朝向
-00 00 00 00 00                          Mode、Remainder
-00 01 11 70 00                          Speed、IsBlocked
-00                                      属性与资源保持不变
+00 02                                   席位 2
+01                                      Attributes
+00 50                                   Health、Mana
+00 00 03 20 00 00 01 C2                 800、450
 ```
 
 ## 玩法接入约定
 
-`ServerBattle.FrameStateSync.CaptureState` 接收 `BattleFrameSnapshotType`，返回 `ReadOnlyMemory<byte>`。
+- 组件根成员用 `[BattleProperty(BattlePropertyFlag.Sync)]`，固定嵌套对象和结构体内部用无参 `[BattleProperty]` 继承策略。
+  未标记成员不采集。已有对象只写同步字段，struct 逐层写回；私有 setter 需要对应类型为 partial。成员读取须对程序集可见。
+- Initial 纳入布局摘要，不占用差异位。开局保留固定字段映射，增加开局值仍须调整 [BattleInitDataCodec](MobaBattleSerialization.md#开局数据)。
+- List 或 Dictionary 声明需指定 `MaxCount`，例如 `[BattleProperty(BattlePropertyFlag.Sync, MaxCount = 8)]`。容器占一个位。
+  支持基础值与含标记成员的 struct，不支持嵌套动态容器。开局或基础字段编码规则变化时应同步更新 SG 的版本标识。
+- Full 的 List 写数量及全部元素。Delta 写最终长度、变化数、递增索引与内容。新增索引必须全部给出，清空写两个零。
+  字典 Key 限定 int、uint、long、ulong，按数值升序。Full 写数量与全部键值，Delta 写操作数，随后逐项写 Byte 操作码、Key 和内容。
+  0 新增写完整元素，1 更新写元素差异，2 删除无内容。集合计数、索引用 VarUInt32，复杂元素内按字段掩码编码。
+- 运行时集合不与快照共享。历史中的集合发布后不再改写，未变化时可沿用，解码差异时复制后更新。禁止重复索引或 Key。
+  容器及最大报文上限在生成时检查，所有席位同时改变同步字段、字典旧键全删和新键全增也计入预算。
+
 客户端通过 `BattleFrameStateCodec.TryDecode(snapshot, previous, destination)` 将整帧写入独立暂存区。后续玩法按以下约定扩展。
 
 - 全量描述当前接收范围内的全部权威字段，差异只携带变化字段的最新绝对值。例如血量从 800 变为 700 时写入 700。

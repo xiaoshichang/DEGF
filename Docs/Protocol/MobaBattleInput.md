@@ -8,7 +8,7 @@
 1. 客户端调用 `battle.Input.SendCommand(type, arguments, out seq)`。输入层分配序号，编码器写入序号、建议执行帧和类型。
 2. `ServerMOBAAvatar.SubmitBattleInput` 使用当前会话和房间定位本局，校验 `BattleId` 和主控关系。Game 在收到该 RPC 时确定最早执行帧。
 3. `ServerBattleInput` 解码公共头。对应玩家的队列过滤旧序号，裁定计划执行帧并排到队尾。此时还没有执行玩法。
-4. 每个服务端逻辑帧先按主控单位编号升序访问各队列，再调用 `BattleInstance.FixedTick`，下发权威快照后进入帧末回调。
+4. 服务端在 `BattleInstance.FixedTick` 内先恢复到期法力，再按主控单位编号升序访问各队列，最后推进移动。下发权威快照后进入帧末回调。
 5. [权威快照](MobaBattleFrameSnapshot.md)携带接收者本人的累计输入确认和到达余量。客户端成功应用后可读取 `battle.FrameStateSync.LastProcessedCommandSeq`，没有独立 ACK 消息。
 
 客户端发送成功、服务端入队、逻辑帧已处理是三个不同的时刻。客户端应用携带处理结果的权威帧后，才清理[已确认的输入](MobaBattleHistory.md)。

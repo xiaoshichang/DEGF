@@ -7,7 +7,7 @@ public partial class ServerMOBAAvatar
 {
 #if DEBUG
     [ServerRpc]
-    public void RequestBattleAttributeCommand(Guid battleId, string command, int argument, string attribute, string operation, string magnitude)
+    public void RequestBattleAttributeCommand(Guid battleId, string command, int amount, string handle, string attribute, string operation, string magnitude)
     {
         if (!SessionCmpt.IsClientReady || SpaceCmpt.CurrentSpace is not ServerMOBASpace { CurrentBattle: { } battle }
             || !battle.Players.TryGetControlledEntityId(battleId, this, out var id)
@@ -16,7 +16,7 @@ public partial class ServerMOBAAvatar
 
         try
         {
-            string result = BattleAttributeCommands.Execute(hero, command, argument, attribute, operation, magnitude);
+            string result = battle.AttributeCommands.Execute(hero, command, amount, handle, attribute, operation, magnitude);
             CallClient("ReceiveBattleAttributeResult", battleId, 0, result);
         }
         catch (Exception ex) when (ex is ArgumentException or OverflowException)

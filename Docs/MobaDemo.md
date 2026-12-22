@@ -96,19 +96,21 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 
 | 示例 | 效果 |
 | --- | --- |
-| `battle.attr.add 10001 MaxHealth AddBase 500` | 增加 500 最大生命，不补当前生命 |
-| `battle.attr.add 10002 MaxHealth MultiplyAdditive 0.03` | 最大生命提高 3%，先加固定值再计算百分比 |
-| `battle.attr.add 10003 MoveSpeed MultiplyAdditive 0.3` | 加速 30%，静止期间也同步新移速 |
-| `battle.attr.add 10004 MoveSpeed MultiplyCompound 0.55` | 减速 45%，多个减速取最低的剩余倍率 |
-| `battle.attr.add 10005 AttackSpeedBonus AddBase 0.3` | 攻速加成增加 30 个百分点，联动普攻间隔 |
-| `battle.attr.remove 10001` | 撤销指定来源，保留其他来源 |
-| `battle.attr.list` | 查询该英雄的 16 项实际属性与生效修正来源 |
+| `battle.attr.add MaxHealth AddBase 500` | 增加 500 最大生命，不补当前生命。回执给出新句柄，例如 `Handle=1` |
+| `battle.attr.add MaxHealth MultiplyAdditive 0.03` | 最大生命提高 3%，先加固定值再计算百分比 |
+| `battle.attr.add MoveSpeed MultiplyAdditive 0.3` | 加速 30%，静止期间也同步新移速 |
+| `battle.attr.add MoveSpeed MultiplyCompound 0.55` | 减速 45%，多个减速取最低的剩余倍率 |
+| `battle.attr.add AttackSpeedBonus AddBase 0.3` | 攻速加成增加 30 个百分点，联动普攻间隔 |
+| `battle.attr.update 1 MaxHealth AddBase 800` | 将句柄 1 的修正替换为增加 800 最大生命，保留其他句柄 |
+| `battle.attr.remove 1` | 撤销句柄 1 的修正 |
+| `battle.attr.list` | 查询该英雄的 16 项实际属性与生效修正，区分 GM 与玩法句柄 |
 | `battle.resource.damage 100` | 直接扣除 100 生命，不经过抗性和护盾 |
 | `battle.resource.heal 100` | 按受治疗倍率结算，回执显示实际治疗与溢出 |
 | `battle.resource.spendMana 100` | 尝试消耗 100 法力，不足则整笔失败 |
 | `battle.resource.restoreMana 30` | 回复 30 法力，最多到上限 |
 
-`battle.attr.add` 参数依次为正整数来源 ID、属性名、运算名和数值。相同 ID 整份替换，独立叠加须用不同 ID。数值最多四位小数，允许的属性与运算组合见[属性写入规则](MobaHeroAttributes.md#运行时读写)。资源命令使用正整数。直接扣至 0 生命后普通治疗和回蓝均停止，当前阶段需重新开局恢复。
+`battle.attr.add` 参数依次为属性名、运算名和数值，每次添加独立的一组修正。`update` 和 `remove` 用回执或列表中的实际编号，只能操作本局当前主控英雄上由 GM 创建的句柄。无效编号直接报错。
+数值最多四位小数，允许的属性与运算组合见[属性写入规则](MobaHeroAttributes.md#运行时读写)。资源命令使用正整数。直接扣至 0 生命后普通治疗和回蓝均停止，当前阶段需重新开局恢复。
 
 ### 同步机制检查
 
@@ -334,7 +336,8 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 6 | `BattleManaSystem` | 在每个整秒为有生命的权威英雄回复 8 点法力，上限封顶 |
 | 7 | `BattleMovementSystem` | 处理移动与停止，按逻辑帧推进英雄 |
 
-系统通过 `Battle.GetSystem<T>()` 获取。仅实现 `IBattleFixedTick` 的系统按注册顺序参与每个逻辑步，全部执行完成后才提交帧号。
+系统通过 `Battle.GetSystem<T>()` 获取。实现 `IBattleFixedTick` 的系统按注册顺序参与每个逻辑步，全部执行完成后才提交帧号。
+服务端初始化时额外传入 `ServerBattleInput`，在回蓝和移动之间消费到期输入。客户端继续由预测驱动重放输入。
 [模拟模式](MobaNetworkTiming.md#权威状态与模拟状态分离)由实体持有，服务端全部为 `Authority`，客户端初始化时全部为 `Proxy`，预测就绪后仅本人为 `Prediction`。
 各系统只推进参与模拟的实体。相同种子还需要相同的取值顺序和参数才能复现结果，表现层不得消耗局内随机流。
 
@@ -426,7 +429,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 1. `StartBattle` 创建驱动并调用 `Init`。双端先调用 `BattleInstance.Init(initData, map, initialMode)` 初始化系统并创建实体，再绑定真人。客户端初始化表现，服务端启动调度。
    只有初始化成功后才设置 `CurrentBattle`。失败调用 `UnInit` 清理已初始化的状态。
-2. 服务端每步先消费到期输入，推进 `BattleInstance.FixedTick` 后下发状态。联机客户端先应用快照，仅在本人预测运行时推进共享模拟。
+2. 服务端在 `BattleInstance.FixedTick` 内依次恢复法力、消费到期输入、推进移动，完成后下发状态。联机客户端先应用快照，仅在本人预测运行时推进共享模拟。
    正向推进后执行可选的帧末回调，重模拟不触发回调。回调可以结束当前战斗，此时停止补帧和表现更新。开局由房间流程发起。
 3. `EndBattle` 先清空 `CurrentBattle`，再调用驱动的 `UnInit`。客户端解除视图绑定，服务端停止调度。两端清除主控关系，最后各自调用 `BattleInstance.UnInit()`。
    清理后保留最终帧号用于日志，原碰撞体 ID 失效。初始化前和清理后均不能推进逻辑帧。

@@ -7,83 +7,101 @@ namespace Moba.Battle
     public sealed partial class BattleAttributeComponent : BattleComponent
     {
         private readonly BattleResourceComponent _resources;
-        private Dictionary<ulong, BattleAttributeModifier[]> _sources = new();
+        // 句柄只保留作用域标记，避免长期持有整个英雄和对局。
+        private readonly object _modifierScope = new();
+        private ulong _lastModifierId;
+        private Dictionary<BattleModifierHandle, BattleAttributeModifier[]> _modifiers = new();
         private bool _notifying;
 
+        /// <summary>实体销毁后，已发出的句柄全部失效。</summary>
+        protected override void OnUnInit() => _modifiers.Clear();
+
 #if DE_SERVER && DEBUG
-        // 调试查询只读出值副本，不暴露来源字典和可变数组。
-        public IEnumerable<(ulong SourceId, BattleAttributeModifier Modifier)> EnumerateModifiers()
+        // 调试查询只读出值副本，不暴露可变数组。
+        public IEnumerable<(BattleModifierHandle Handle, BattleAttributeModifier Modifier)> EnumerateModifiers()
         {
-            foreach (var pair in _sources)
+            foreach (var pair in _modifiers)
                 foreach (var modifier in pair.Value)
                     yield return (pair.Key, modifier);
         }
 #endif
 
-        public void ReplaceSource(ulong sourceId, params BattleAttributeModifier[] modifiers)
-        {
-            if (modifiers == null || modifiers.Length == 0)
-            {
-                throw new ArgumentException("A replacement requires at least one modifier.", nameof(modifiers));
-            }
-            ApplyBatch(new BattleAttributeChange(sourceId, modifiers));
-        }
+        /// <summary>一起生效和撤销的修正共用一个句柄。</summary>
+        public BattleModifierHandle AddModifiers(params BattleAttributeModifier[] modifiers) =>
+            ApplyBatch((ModifierChange.Add, default, modifiers))[0];
 
-        public void RemoveSource(ulong sourceId) => ApplyBatch(new BattleAttributeChange(sourceId));
+        /// <summary>整组替换，保留原句柄。</summary>
+        public void UpdateModifiers(BattleModifierHandle handle, params BattleAttributeModifier[] modifiers) =>
+            ApplyBatch((ModifierChange.Update, handle, modifiers));
 
-        public void ApplyBatch(params BattleAttributeChange[] changes)
+        public void RemoveModifiers(BattleModifierHandle handle) => ApplyBatch((ModifierChange.Remove, handle, null));
+
+        public bool HasModifiers(BattleModifierHandle handle) => _modifiers.ContainsKey(handle);
+
+        internal enum ModifierChange { Add, Update, Remove }
+
+        // 多组修正先在副本上计算，整批通过才提交编号和属性，按请求顺序返回对应句柄。
+        internal BattleModifierHandle[] ApplyBatch(
+            params (ModifierChange Kind, BattleModifierHandle Handle, BattleAttributeModifier[] Modifiers)[] changes)
         {
             EnsureWritable();
             if (changes == null || changes.Length == 0)
             {
-                throw new ArgumentException("An attribute batch requires at least one source.", nameof(changes));
+                throw new ArgumentException("An attribute batch requires at least one change.", nameof(changes));
             }
 
-            var sources = new Dictionary<ulong, BattleAttributeModifier[]>(_sources);
+            var groups = new Dictionary<BattleModifierHandle, BattleAttributeModifier[]>(_modifiers);
             var affected = new Dictionary<BattleAttributeId, BattleAttributeAggregator>();
-            var ids = new HashSet<ulong>();
-            foreach (var change in changes)
+            var handles = new BattleModifierHandle[changes.Length];
+            ulong lastId = _lastModifierId;
+            for (int index = 0; index < changes.Length; ++index)
             {
-                ulong id = change.SourceId;
-                if (id == 0 || change.Modifiers == null || !ids.Add(id))
+                var (kind, handle, modifiers) = changes[index];
+                if (kind == ModifierChange.Add)
                 {
-                    throw new ArgumentException($"Invalid or repeated attribute source {id}.");
+                    handle = new BattleModifierHandle(_modifierScope, checked(++lastId));
                 }
-                // 替换时同时收集新旧属性，避免漏掉被删除的条目。
-                if (sources.TryGetValue(id, out var old))
+                else
                 {
+                    if (!_modifiers.TryGetValue(handle, out var old) || Array.IndexOf(handles, handle, 0, index) >= 0)
+                    {
+                        throw new ArgumentException($"Unknown or repeated modifier handle {handle.Value}.");
+                    }
+                    // 更新时同时收集新旧属性，避免漏掉被删除的条目。
                     foreach (var modifier in old)
                     {
                         Include(affected, modifier.Attribute);
                     }
                 }
-                if (change.Modifiers.Length == 0)
+                handles[index] = handle;
+                if (kind == ModifierChange.Remove)
                 {
-                    if (!sources.Remove(id))
-                    {
-                        throw new ArgumentException($"Unknown attribute source {id}.");
-                    }
+                    groups.Remove(handle);
                     continue;
                 }
-                var entries = (BattleAttributeModifier[])change.Modifiers.Clone();
+                if (modifiers == null || modifiers.Length == 0)
+                {
+                    throw new ArgumentException("Adding or updating requires at least one modifier.", nameof(changes));
+                }
+                var entries = (BattleAttributeModifier[])modifiers.Clone();
                 for (int i = 0; i < entries.Length; ++i)
                 {
                     var entry = entries[i];
-                    ValidateModifier(id, entry);
+                    ValidateModifier(handle, entry);
                     for (int j = 0; j < i; ++j)
                     {
                         var other = entries[j];
                         if (entry.Attribute == other.Attribute && entry.Operation == other.Operation)
                         {
-                            throw new ArgumentException($"Duplicate {entry.Attribute} {entry.Operation} on source {id}.");
+                            throw new ArgumentException($"Duplicate {entry.Attribute} {entry.Operation} on handle {handle.Value}.");
                         }
                     }
                     Include(affected, entry.Attribute);
                 }
-                sources[id] = entries;
+                groups[handle] = entries;
             }
 
-            foreach (var entries in sources.Values)
+            foreach (var entries in groups.Values)
             {
                 foreach (var modifier in entries)
                 {
@@ -94,13 +112,14 @@ namespace Moba.Battle
                 }
             }
 
-            // 先校验整批结果。即使最终值相同也要提交新的来源集合。
+            // 即使最终值相同也要提交句柄和修正。
             var previous = CaptureValues();
             var next = PreAttributeChange(affected, previous);
-            _sources = sources;
+            _lastModifierId = lastId;
+            _modifiers = groups;
             if (!CommitChanges(previous, next))
             {
-                return;
+                return handles;
             }
 
             _notifying = true;
@@ -116,6 +135,7 @@ namespace Moba.Battle
             {
                 _notifying = false;
             }
+            return handles;
         }
 
         private static void Include(Dictionary<BattleAttributeId, BattleAttributeAggregator> affected, BattleAttributeId id)
@@ -155,9 +175,9 @@ namespace Moba.Battle
 
         private void EnsureWritable()
         {
-            if (_notifying || Owner.SimulationMode != BattleEntitySimulationMode.Authority)
+            if (_notifying || Owner?.SimulationMode != BattleEntitySimulationMode.Authority)
             {
-                throw new InvalidOperationException($"Cannot modify attributes of entity {Owner.Id.Value} during notification or outside authority.");
+                throw new InvalidOperationException("Cannot modify attributes during notification or outside an active authority.");
             }
         }
     }

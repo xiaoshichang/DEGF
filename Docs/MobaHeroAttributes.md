@@ -31,9 +31,9 @@ DEGF · MOBA　/　英雄属性与结算规则　/　10 名英雄，30 个主动
 | 入口 | 责任 |
 | --- | --- |
 | [属性声明](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeComponent.Values.cs) | `hero.Attributes` 持有当前生命 `Health`、当前法力 `Mana` 和 14 项面板属性。每项都有 `Id`、`BaseValue`、`CurrentValue` 和 `Changed` |
-| [BattleAttributeComponent](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeComponent.cs) | `hero.Attributes` 统一提交即时变化和按来源管理的修正，负责属性通知。`BattleAttributeData<T>` 只标记 `CurrentValue`，由 SG 递归生成[状态同步](Protocol/MobaBattleFrameSnapshot.md#玩法接入约定) |
+| [BattleAttributeComponent](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeComponent.cs) | `hero.Attributes` 统一提交即时变化和按句柄管理的修正，负责属性通知。`BattleAttributeData<T>` 只标记 `CurrentValue`，由 SG 递归生成[状态同步](Protocol/MobaBattleFrameSnapshot.md#玩法接入约定) |
 | [BattleResourceComponent](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleResourceComponent.cs) | `hero.Resources` 负责资源结算和带原因的业务通知。当前量与缺失量直接从属性组件读取或计算 |
-| [BattleAttributeAggregator](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeModifier.cs) | 每次提交按目标属性汇总仍生效的修正，包含被替换来源中已删除的属性。相同属性只计算一次 |
+| [BattleAttributeAggregator](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeModifier.cs) | 每次提交按目标属性汇总仍生效的修正，更新时也会重算旧组中已删除的属性。相同属性只计算一次 |
 
 **即时结算**。开局时属性组件按上限初始化生命和法力。`hero.Resources.CurrentHealth` 与 `hero.Attributes.Health.CurrentValue` 读取同一个值，法力同理。
 通过 `hero.Resources` 的 `LoseHealth`、`Heal`、`TrySpendMana`、`RestoreMana` 执行扣血、治疗、扣蓝、回蓝。`MissingHealth` 和 `MissingMana` 按有效上限与当前量计算。
@@ -46,17 +46,25 @@ int current = hero.Attributes.Mana.CurrentValue; // 380，与 hero.Resources.Cur
 int maximum = hero.Attributes.MaxMana.CurrentValue; // 400
 ```
 
-**可撤销修正**。每条修正只传入目标属性、运算和数值。每个非零来源号在目标单位内独立。下例两项同时生效，只修改最大生命的当前值。
+**可撤销修正**。每条修正只传入目标属性、运算和数值。一次 `AddModifiers` 返回一个 [BattleModifierHandle](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeModifier.cs)，调用方保存它来管理这一组修正。下例把两项加成分开添加，以便独立撤销。
 
 ```csharp
 var maxHealth = hero.Attributes.MaxHealth;
-hero.Attributes.ApplyBatch(
-    new BattleAttributeChange(1, new BattleAttributeModifier(maxHealth.Id, BattleModifierOp.AddBase, 500)),
-    new BattleAttributeChange(2, new BattleAttributeModifier(maxHealth.Id, BattleModifierOp.MultiplyAdditive, FixedPoint.FromRatio(3, 100))));
+var flat = hero.Attributes.AddModifiers(new BattleAttributeModifier(maxHealth.Id, BattleModifierOp.AddBase, 500));
+var percent = hero.Attributes.AddModifiers(
+    new BattleAttributeModifier(maxHealth.Id, BattleModifierOp.MultiplyAdditive, FixedPoint.FromRatio(3, 100)));
 int basis = maxHealth.BaseValue;        // 磐盾 1650
 int current = maxHealth.CurrentValue;   // 2214
-hero.Attributes.RemoveSource(1); // 只剩 1.03 倍，当前上限为 1699
+hero.Attributes.RemoveModifiers(flat); // 只剩 1.03 倍，当前上限为 1699
+hero.Attributes.UpdateModifiers(percent,
+    new BattleAttributeModifier(maxHealth.Id, BattleModifierOp.MultiplyAdditive, FixedPoint.FromRatio(10, 100))); // 1815
+hero.Attributes.RemoveModifiers(percent); // 1650
 ```
+
+- 一起生效、一起结束的修正一次传入，例如护甲和韧性共用一个句柄。`UpdateModifiers` 整组替换并保留句柄，`RemoveModifiers` 整组撤销。即时资源结算没有句柄。
+- 每个组件独立从 1 递增分配 `Value`，撤销后不复用。句柄比较包含组件作用域，其他英雄和新对局的同号句柄互不相等。跨目标管理时保存目标实体 ID 和句柄。
+- `IsValid` 表示句柄有非零编号。用 `hero.Attributes.HasModifiers(handle)` 查询这组修正是否仍生效。更新或移除默认、已移除或属于其他组件的句柄会报错。
+- 句柄只供权威逻辑管理修正，不记录施法者或击杀归属，不进属性快照。客户端从快照读取有效值。[GM 回执](MobaDemo.md#实际属性与资源修改)只显示编号。
 
 沿用 GAS 的[修正运算顺序](https://dev.epicgames.com/documentation/unreal-engine/API/Plugins/GameplayAbilities/EGameplayModOp__Type?application_version=5.8)，当前开放三种运算。
 
@@ -66,8 +74,8 @@ hero.Attributes.RemoveSource(1); // 只剩 1.03 倍，当前上限为 1699
 | `MultiplyAdditive` | 最大生命、移动速度加速 | 传比例增量，提高 3% 传 0.03。倍率从 1 开始累加，1 + 0.30 + 0.15 = 1.45 |
 | `MultiplyCompound` | 移动速度减速、受治疗倍率 | 减速 45% 传 0.55，重伤 35% 传 0.65。分别取最强一项后乘在最后 |
 
-`ReplaceSource` 整份替换同一来源，修改多个来源使用 `ApplyBatch`。同一来源内，目标属性和运算都相同的重复条目会报错。
-不同来源的普通修正按运算叠加。减速和重伤各取最低的剩余倍率。技能设计中的同名增益、同名减抗互斥留给后续效果系统处理。
+组件内部用 `ApplyBatch` 统一提交。新增或更新空组、同组内重复的属性与运算组合、同一批重复修改一个句柄都会报错。校验失败时保留原值和句柄集合。
+不同组的普通修正按运算叠加。减速和重伤各取最低的剩余倍率。技能设计中的同名增益、同名减抗互斥留给后续效果系统处理。
 
 写入时由 `PreAttributeChange` 计算候选值、检查范围并更新派生间隔。整批通过后，属性组件在 `PostAttributeChange` 中同步移动状态并按新生命上限裁减超出量。
 随后按属性发布 `Changed(oldValue, newValue)`。仅换来源而数值相同时不发通知。回调中禁止重入修改同一单位。

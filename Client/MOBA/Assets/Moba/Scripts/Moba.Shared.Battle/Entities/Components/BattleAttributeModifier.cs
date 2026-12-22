@@ -25,17 +25,24 @@ namespace Moba.Battle
         }
     }
 
-    /// <summary>同一目标内按来源实例号整份替换，空集合撤销来源。</summary>
-    public readonly struct BattleAttributeChange
+    /// <summary>标识一个属性组件上的一组修正。是否仍在生效由该组件的 HasModifiers 判断。</summary>
+    public readonly struct BattleModifierHandle : IEquatable<BattleModifierHandle>
     {
-        internal ulong SourceId { get; }
-        internal BattleAttributeModifier[] Modifiers { get; }
+        private readonly object _scope;
+        public ulong Value { get; }
+        public bool IsValid => Value != 0;
 
-        public BattleAttributeChange(ulong sourceId, params BattleAttributeModifier[] modifiers)
+        internal BattleModifierHandle(object scope, ulong value)
         {
-            SourceId = sourceId;
-            Modifiers = modifiers;
+            _scope = scope;
+            Value = value;
         }
+
+        public bool Equals(BattleModifierHandle other) => _scope == other._scope && Value == other.Value;
+        public override bool Equals(object obj) => obj is BattleModifierHandle other && Equals(other);
+        public override int GetHashCode() => Value.GetHashCode();
+        public static bool operator ==(BattleModifierHandle left, BattleModifierHandle right) => left.Equals(right);
+        public static bool operator !=(BattleModifierHandle left, BattleModifierHandle right) => !left.Equals(right);
     }
 
     /// <summary>按运算聚合单个属性的修正，在本次提交内完成计算。</summary>

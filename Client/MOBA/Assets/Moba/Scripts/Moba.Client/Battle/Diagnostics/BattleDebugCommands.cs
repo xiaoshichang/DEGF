@@ -21,12 +21,16 @@ namespace Moba.Client
             return Current.PropertyCheck.Start(Current, player);
         }
 
-        [Preserve, GMCommand("Replace one modifier: sourceId attribute operation magnitude (e.g. 1 MaxHealth AddBase 500).", "battle.attr.add")]
-        private static string Add(int sourceId, string attribute, string operation, string magnitude)
-            => SendAttributeCommand("add", sourceId, attribute, operation, magnitude);
+        [Preserve, GMCommand("Add a modifier and return its handle (e.g. MaxHealth AddBase 500).", "battle.attr.add")]
+        private static string Add(string attribute, string operation, string magnitude)
+            => SendAttributeCommand("add", 0, "", attribute, operation, magnitude);
 
-        [Preserve, GMCommand("Remove a modifier by source ID.", "battle.attr.remove")]
-        private static string Remove(int sourceId) => SendAttributeCommand("remove", sourceId);
+        [Preserve, GMCommand("Replace a GM modifier (e.g. 1 MaxHealth AddBase 800).", "battle.attr.update")]
+        private static string Update(string handle, string attribute, string operation, string magnitude)
+            => SendAttributeCommand("update", 0, handle, attribute, operation, magnitude);
+
+        [Preserve, GMCommand("Remove a GM modifier by its handle.", "battle.attr.remove")]
+        private static string Remove(string handle) => SendAttributeCommand("remove", 0, handle);
 
         [Preserve, GMCommand("List current attributes and active modifiers.", "battle.attr.list")]
         private static string ListAttributes() => SendAttributeCommand("list", 0);
@@ -43,14 +47,15 @@ namespace Moba.Client
         [Preserve, GMCommand("Restore mana up to the maximum.", "battle.resource.restoreMana")]
         private static string RestoreMana(int amount) => SendAttributeCommand("restoreMana", amount);
 
-        private static string SendAttributeCommand(string command, int argument, string attribute = "", string operation = "", string magnitude = "")
+        private static string SendAttributeCommand(string command, int amount, string handle = "", string attribute = "",
+            string operation = "", string magnitude = "")
         {
             var battle = Current;
             if (battle?.Timeline.IsInitialized != true || battle.FrameStateSync.IsStopped || !battle.Players.TryGetLocalEntityId(out _)
                 || GameInstance.Instance is not MobaGameInstance { RoomPlayer: { } player })
                 return NoBattle;
 
-            return player.CallServer("RequestBattleAttributeCommand", battle.BattleId, command, argument, attribute, operation, magnitude)
+            return player.CallServer("RequestBattleAttributeCommand", battle.BattleId, command, amount, handle, attribute, operation, magnitude)
                 ? $"Sent {command} to the battle server." : "Failed to send attribute command.";
         }
 

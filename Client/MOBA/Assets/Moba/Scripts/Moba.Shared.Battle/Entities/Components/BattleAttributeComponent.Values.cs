@@ -180,7 +180,7 @@ namespace Moba.Battle
         internal static bool UseStrongest(BattleAttributeId attribute) =>
             attribute is BattleAttributeId.MoveSpeed or BattleAttributeId.HealingReceivedMultiplier;
 
-        private static void ValidateModifier(ulong sourceId, in BattleAttributeModifier modifier)
+        private static void ValidateModifier(BattleModifierHandle handle, in BattleAttributeModifier modifier)
         {
             var value = modifier.Magnitude;
             var op = modifier.Operation;
@@ -198,7 +198,7 @@ namespace Moba.Battle
             };
             if (!valid)
             {
-                throw new ArgumentException($"Invalid modifier on source {sourceId}: {modifier.Attribute} {op} {value}.");
+                throw new ArgumentException($"Invalid modifier on handle {handle.Value}: {modifier.Attribute} {op} {value}.");
             }
         }
 

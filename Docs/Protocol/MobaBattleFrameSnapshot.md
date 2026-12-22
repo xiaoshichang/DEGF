@@ -51,7 +51,7 @@ AC 02   00 00 00 00 00 A7 D8 C0   69   FF    01
 
 ## 服务端帧末
 
-1. `Input.ProcessInputs` 消费已到期的指令，`Battle.FixedTick` 完成当前逻辑步。
+1. `Battle.FixedTick` 先恢复到期法力，再由 `ServerBattleInput` 消费已到期的指令，推进移动后提交帧号。
 2. `FrameStateSync.AfterFixedTick` 先执行 `BattleFrameEncoder.PrepareFrame`，每个逻辑步只采集一次。即使没有接收者也推进前后两份权威快照。
 3. 遍历已就绪的会话，按需调用 `Encode(type)`。Full 和 Delta 共用同一份当前状态，各自至多编码一次。
    各成员的[输入确认号和到达余量](MobaBattleInput.md#累计确认)单独写入各自的头。

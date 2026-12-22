@@ -32,7 +32,7 @@ namespace Moba.Battle
         }
 
         /// <summary>先注册并初始化全部系统，再创建开局实体。两个阶段都完成后才允许推进第 1 帧。</summary>
-        public void Init(BattleInitData initData, BattleNavigationMap map, BattleEntitySimulationMode initialMode)
+        public void Init(BattleInitData initData, BattleNavigationMap map, BattleEntitySimulationMode initialMode, IBattleFixedTick input = null)
         {
             if (_systems.Count != 0)
             {
@@ -48,6 +48,11 @@ namespace Moba.Battle
                 RegisterSystem(new BattleEntitySystem(initialMode));
                 RegisterSystem(new BattleNavigationSystem(map));
                 RegisterSystem(new BattleManaSystem());
+                // 权威输入读取本帧恢复后的资源，移动在输入之后积分。客户端仍由预测驱动重放。
+                if (input != null)
+                {
+                    _fixedTickSystems.Add(input);
+                }
                 RegisterSystem(new BattleMovementSystem());
 
                 foreach (var system in _systems)
@@ -118,6 +123,11 @@ namespace Moba.Battle
             foreach (var system in _fixedTickSystems)
             {
                 system.FixedTick(context);
+                // 输入回调可能结束本局，不能继续遍历已清理的系统或提交帧号。
+                if (!IsInitialized)
+                {
+                    return;
+                }
             }
             CurrentFrameID = context.FrameID;
         }

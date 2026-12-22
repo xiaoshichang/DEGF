@@ -30,7 +30,7 @@
 
 - MMO 源码位于 `Client/MMO/Assets/Demo/Scripts`，包含 `Demo.Client` 和 `Demo.Share.Data`。
 - Foundation 不依赖 Features 或 Demo。Features 可依赖 Foundation。框架层不引用 Demo 业务或 Demo 数据类型。
-- MOBA 英雄 JSON 定义位于 `Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data`，服务端 `Moba.Share.Data` 链接相同源码。
+- MOBA 英雄和技能 JSON 定义位于 `Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data`，服务端 `Moba.Share.Data` 链接相同源码。
 - MOBA 客户端驱动和表现位于 `Client/MOBA/Assets/Moba/Scripts/Moba.Client`。同级 `Moba.Shared.Battle` 存放双端共享源码。
   Unity 和服务端[分别编译](Infrastructure.md#moba-战斗逻辑库)，共享代码不依赖 Unity、DEGF 或客户端表现层。
 - 两个 Demo 通过 `ApplicationRoot.RegisterGameplay` 注册业务程序集和 `GameInstance` 工厂，框架不直接创建 Demo 类型。

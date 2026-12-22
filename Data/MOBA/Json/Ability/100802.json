@@ -1,0 +1,13 @@
+{
+  "id": 100802,
+  "name": "清祷",
+  "description": "净化友方目标，短暂免疫可解除的控制并获得魔法盾。",
+  "targetType": "Ally",
+  "castRange": 8,
+  "manaCost": 65,
+  "cooldownSeconds": 14,
+  "castPointSeconds": 0.1,
+  "recoverySeconds": 0.2,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

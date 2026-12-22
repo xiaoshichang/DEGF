@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using Moba.Battle;
 
 namespace Moba.Share.Data
 {
@@ -24,9 +26,9 @@ namespace Moba.Share.Data
             {
                 throw new InvalidDataException("移动速度和普攻射程必须为正数。");
             }
-            if (!(a.CollisionRadius > 0 && a.CollisionRadius < 1))
+            if (!Positive(a.CollisionRadius) || a.CollisionRadius >= 0.99995)
             {
-                throw new InvalidDataException("当前出生阵型要求碰撞半径大于 0 且小于 1 米。");
+                throw new InvalidDataException("当前出生阵型要求碰撞半径量化后大于 0 且小于 1 米。");
             }
             if (!Positive(a.AttackIntervalSeconds) || !(a.AttackWindupSeconds >= 0 && a.AttackWindupSeconds <= a.AttackIntervalSeconds))
             {
@@ -40,9 +42,40 @@ namespace Moba.Share.Data
             {
                 throw new InvalidDataException("模型和头像必须使用 Moba/Asb/ 下的资源路径。");
             }
+            if (Abilities.Length != 3)
+            {
+                throw new InvalidDataException("必须配置 Skill1、Skill2、Skill3 三个技能槽。");
+            }
+            var slots = new HashSet<string>();
+            var ids = new HashSet<int>();
+            foreach (var binding in Abilities)
+            {
+                if (binding == null || binding.Slot is not (nameof(AbilitySlot.Skill1) or nameof(AbilitySlot.Skill2) or nameof(AbilitySlot.Skill3))
+                    || !slots.Add(binding.Slot))
+                {
+                    throw new InvalidDataException($"无效或重复的技能槽「{binding?.Slot}」。");
+                }
+                if (binding.AbilityId <= 0 || !ids.Add(binding.AbilityId))
+                {
+                    throw new InvalidDataException($"{binding.Slot} 的技能 ID {binding.AbilityId} 无效或重复。");
+                }
+            }
         }
 
-        private static bool Positive(double value) => value > 0 && !double.IsInfinity(value);
+        public string ValidateAbilityReferences(IReadOnlyDictionary<int, AbilityConfig> abilities)
+        {
+            foreach (var binding in Abilities)
+            {
+                if (!abilities.TryGetValue(binding.AbilityId, out var ability))
+                    return $"英雄 {Id} 的 {binding.Slot} 引用了不存在的技能 {binding.AbilityId}。";
+                if (ability.ManaCost > Attributes.MaxMana)
+                    return $"英雄 {Id} 的 {binding.Slot} 技能 {binding.AbilityId} 消耗超过最大法力。";
+            }
+            return null;
+        }
+
+        // 与 BattleAttributeValues.FromConfig 的万分位取整一致，拒绝量化后为零或溢出的输入。
+        private static bool Positive(double value) => value >= 0.00005 && value <= int.MaxValue / 10000.0;
 
         private static bool AssetPath(string path) => path != null && path.StartsWith("Moba/Asb/", StringComparison.Ordinal)
             && !path.Contains("..") && !path.Contains("\\");

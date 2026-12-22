@@ -1,0 +1,13 @@
+{
+  "id": 100101,
+  "name": "迎锋壁",
+  "description": "朝指定方向举盾，强化防御并反击正面普攻。",
+  "targetType": "Direction",
+  "castRange": 4,
+  "manaCost": 40,
+  "cooldownSeconds": 10,
+  "castPointSeconds": 0.1,
+  "recoverySeconds": 0.2,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

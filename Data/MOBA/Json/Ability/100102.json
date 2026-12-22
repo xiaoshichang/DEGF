@@ -1,0 +1,13 @@
+{
+  "id": 100102,
+  "name": "喝阵",
+  "description": "嘲讽周围敌人，迫使其追击并攻击自己。",
+  "targetType": "Self",
+  "castRange": 0,
+  "manaCost": 50,
+  "cooldownSeconds": 12,
+  "castPointSeconds": 0.2,
+  "recoverySeconds": 0.2,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Moba.Battle.Serialization;
 
@@ -8,9 +9,9 @@ namespace Moba.Battle
     public static class BattleInitDataCodec
     {
         private const int Precision = 10000;
-        private const int HeroBytes = 16 + 4 + 4 + 8 + 8 + 11 * 4;
-        private const byte Version = 2;
-        public const int MessageBytes = 1 + 8 + 8 + 8 + BattleSeat.Capacity * HeroBytes;
+        private const int HeroBytes = 16 + 4 + 4 + 8 + 8 + 3 * 4;
+        private const byte Version = 3;
+        public const int MessageBytes = 1 + 8 + 8 + 8 + 8 + BattleSeat.Capacity * HeroBytes;
 
         public static byte[] Encode(BattleInitData data)
         {
@@ -22,6 +23,7 @@ namespace Moba.Battle
             var writer = new BattleWriter(message);
             writer.WriteByte(Version);
             writer.WriteUInt64(BattleHeroState.SchemaHash);
+            writer.WriteUInt64(ConfigHash(data.Heroes));
             writer.WriteUInt64(data.RandomSeed);
             writer.WriteInt64(data.BattleStartTimeUs);
             foreach (var hero in data.Heroes)
@@ -31,23 +33,15 @@ namespace Moba.Battle
                 writer.WriteUInt32(hero.EntityId.Value);
                 writer.WriteVector2Int32(hero.SpawnPosition, Precision);
                 writer.WriteVector2Int32(hero.SpawnDirection, Precision);
-                var a = hero.Attributes;
-                writer.WriteInt32(a.MaxHealth);
-                writer.WriteInt32(a.MaxMana);
-                writer.WriteInt32(a.AttackDamage);
-                writer.WriteInt32(a.AbilityPower);
-                writer.WriteInt32(a.Armor);
-                writer.WriteInt32(a.MagicResist);
-                writer.WriteFixedInt32(a.MoveSpeed, Precision);
-                writer.WriteFixedInt32(a.AttackRange, Precision);
-                writer.WriteFixedInt32(a.AttackIntervalSeconds, Precision);
-                writer.WriteFixedInt32(a.AttackWindupSeconds, Precision);
-                writer.WriteFixedInt32(a.CollisionRadius, Precision);
+                writer.WriteInt32(hero.Definition.Skill1.Id);
+                writer.WriteInt32(hero.Definition.Skill2.Id);
+                writer.WriteInt32(hero.Definition.Skill3.Id);
             }
             return message;
         }
 
-        public static bool TryDecode(Guid battleId, ReadOnlySpan<byte> message, out BattleInitData data)
+        public static bool TryDecode(Guid battleId, ReadOnlySpan<byte> message,
+            IReadOnlyDictionary<int, HeroDefinition> definitions, out BattleInitData data)
         {
             data = null;
             if (battleId == Guid.Empty || message.Length != MessageBytes)
@@ -60,6 +54,7 @@ namespace Moba.Battle
             {
                 return false;
             }
+            ulong configHash = reader.ReadUInt64();
             ulong seed = reader.ReadUInt64();
             long battleStartTimeUs = reader.ReadInt64();
             var heroes = new HeroInitData[BattleSeat.Capacity];
@@ -69,19 +64,16 @@ namespace Moba.Battle
                 var id = new BattleEntityId(reader.ReadUInt32());
                 var position = reader.ReadVector2Int32(Precision);
                 var direction = reader.ReadVector2Int32(Precision);
-                var attributes = new BattleAttributeValues(reader.ReadInt32(), reader.ReadInt32())
+                if (!definitions.TryGetValue(seat.HeroId, out var definition) || reader.ReadInt32() != definition.Skill1.Id
+                    || reader.ReadInt32() != definition.Skill2.Id || reader.ReadInt32() != definition.Skill3.Id)
                 {
-                    AttackDamage = reader.ReadInt32(),
-                    AbilityPower = reader.ReadInt32(),
-                    Armor = reader.ReadInt32(),
-                    MagicResist = reader.ReadInt32(),
-                    MoveSpeed = reader.ReadFixedInt32(Precision),
-                    AttackRange = reader.ReadFixedInt32(Precision),
-                    AttackIntervalSeconds = reader.ReadFixedInt32(Precision),
-                    AttackWindupSeconds = reader.ReadFixedInt32(Precision),
-                    CollisionRadius = reader.ReadFixedInt32(Precision)
-                };
-                heroes[i] = new HeroInitData(seat, id, position, direction, attributes);
+                    return false;
+                }
+                heroes[i] = new HeroInitData(seat, id, position, direction, definition);
+            }
+            if (ConfigHash(heroes) != configHash)
+            {
+                return false;
             }
             try
             {
@@ -92,6 +84,49 @@ namespace Moba.Battle
             {
                 return false;
             }
+        }
+
+        // 按席位和槽位顺序比较实际参与模拟的值。排除本地名称、描述、资源路径与未出场的英雄。
+        private static ulong ConfigHash(IReadOnlyList<HeroInitData> heroes)
+        {
+            ulong hash = 14695981039346656037UL;
+            void Add(long value) => hash = unchecked((hash ^ (ulong)value) * 1099511628211UL);
+
+            void AddAbility(Ability ability)
+            {
+                Add(ability.Id);
+                Add((int)ability.TargetType);
+                Add(ability.CastRange.Raw);
+                Add(ability.ManaCost);
+                Add(ability.CooldownSeconds.Raw);
+                Add(ability.CastPointSeconds.Raw);
+                Add(ability.RecoverySeconds.Raw);
+                Add(ability.MaxCharges);
+                Add(ability.RechargeSeconds.Raw);
+            }
+
+            foreach (var hero in heroes)
+            {
+                var definition = hero.Definition;
+                var a = definition.Attributes;
+                Add(definition.Id);
+                Add((int)definition.BasicAttack);
+                Add(a.MaxHealth);
+                Add(a.MaxMana);
+                Add(a.AttackDamage);
+                Add(a.AbilityPower);
+                Add(a.Armor);
+                Add(a.MagicResist);
+                Add(a.MoveSpeed.Raw);
+                Add(a.AttackRange.Raw);
+                Add(a.AttackIntervalSeconds.Raw);
+                Add(a.AttackWindupSeconds.Raw);
+                Add(a.CollisionRadius.Raw);
+                AddAbility(definition.Skill1);
+                AddAbility(definition.Skill2);
+                AddAbility(definition.Skill3);
+            }
+            return hash;
         }
     }
 }

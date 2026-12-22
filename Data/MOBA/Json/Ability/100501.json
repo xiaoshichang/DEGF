@@ -1,0 +1,13 @@
+{
+  "id": 100501,
+  "name": "斧刃外环",
+  "description": "挥斧攻击前方扇形区域，外圈斧刃使敌人流血。",
+  "targetType": "Direction",
+  "castRange": 4,
+  "manaCost": 35,
+  "cooldownSeconds": 6,
+  "castPointSeconds": 0.35,
+  "recoverySeconds": 0.25,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

@@ -1,0 +1,13 @@
+{
+  "id": 100503,
+  "name": "落铡",
+  "description": "根据目标已损生命造成真实伤害，直接击杀可刷新冷却。",
+  "targetType": "Enemy",
+  "castRange": 3,
+  "manaCost": 80,
+  "cooldownSeconds": 30,
+  "castPointSeconds": 0.3,
+  "recoverySeconds": 0.3,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

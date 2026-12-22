@@ -1,0 +1,13 @@
+{
+  "id": 100701,
+  "name": "架弩",
+  "description": "在指定位置架设自动索敌的弩机，替换原有弩机。",
+  "targetType": "Point",
+  "castRange": 6,
+  "manaCost": 60,
+  "cooldownSeconds": 12,
+  "castPointSeconds": 0.3,
+  "recoverySeconds": 0.2,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

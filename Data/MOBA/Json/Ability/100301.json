@@ -1,0 +1,13 @@
+{
+  "id": 100301,
+  "name": "弧光接力",
+  "description": "发射电弧，在尚未命中的敌人之间弹射。",
+  "targetType": "Enemy",
+  "castRange": 8,
+  "manaCost": 45,
+  "cooldownSeconds": 6,
+  "castPointSeconds": 0.2,
+  "recoverySeconds": 0.2,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

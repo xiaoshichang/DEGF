@@ -1,0 +1,13 @@
+{
+  "id": 100901,
+  "name": "碎梦星",
+  "description": "星体命中后使目标睡眠并分裂，碎片减速其他敌人。",
+  "targetType": "Direction",
+  "castRange": 11,
+  "manaCost": 45,
+  "cooldownSeconds": 7,
+  "castPointSeconds": 0.2,
+  "recoverySeconds": 0.15,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

@@ -1,0 +1,13 @@
+{
+  "id": 100202,
+  "name": "封路箭雨",
+  "description": "向指定区域降下箭雨，对区域内的敌人造成伤害和减速。",
+  "targetType": "Point",
+  "castRange": 10,
+  "manaCost": 60,
+  "cooldownSeconds": 10,
+  "castPointSeconds": 0.35,
+  "recoverySeconds": 0.2,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

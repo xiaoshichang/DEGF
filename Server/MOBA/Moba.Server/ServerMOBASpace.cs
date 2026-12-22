@@ -11,8 +11,8 @@ namespace Moba;
 
 public partial class ServerMOBASpace : ServerSpace
 {
-    private static readonly Lazy<SortedList<int, HeroConfig>> HeroConfigs = new(HeroConfigLoader.LoadAll);
-    private readonly SortedList<int, HeroConfig> _heroes;
+    private static readonly Lazy<BattleConfig> Config = new();
+    private readonly IReadOnlyDictionary<int, HeroDefinition> _heroes;
     private readonly string _name;
 
     [EntityProperty(EntityPropertyFlag.AllClients)]
@@ -32,7 +32,7 @@ public partial class ServerMOBASpace : ServerSpace
     public ServerMOBASpace(string name) : base(new SpaceInitializer { MaxPlayers = BattleSeat.Capacity })
     {
         _name = name;
-        _heroes = HeroConfigs.Value;
+        _heroes = Config.Value.Definitions;
     }
 
     /// <summary>房间公开信息随空间快照提供，首位入场的玩家成为房主。</summary>
@@ -131,15 +131,12 @@ public partial class ServerMOBASpace : ServerSpace
             int id = i + 1;
             var seat = players.TryGetValue(id, out var player)
                 ? new BattleSeat(id, player.Guid, player.HeroId)
-                : new BattleSeat(id, Guid.Empty, _heroes.Keys[i % _heroes.Count]);
-            var a = _heroes[seat.HeroId].Attributes;
-            var attributes = BattleAttributeValues.FromConfig(a.MaxHealth, a.MaxMana, a.AttackDamage, a.AbilityPower, a.Armor, a.MagicResist,
-                a.MoveSpeed, a.AttackRange, a.AttackIntervalSeconds, a.AttackWindupSeconds, a.CollisionRadius);
+                : new BattleSeat(id, Guid.Empty, _heroes.Keys.ElementAt(i % _heroes.Count));
 
             int facing = seat.TeamId == 1 ? 1 : -1;
             int offset = (i % BattleSeat.TeamSize - BattleSeat.TeamSize / 2) * 2;
             var position = new FixedVector2(-65 * facing, offset);
-            heroes[i] = new HeroInitData(seat, entityIds.Allocate(), position, new FixedVector2(facing, 0), attributes);
+            heroes[i] = new HeroInitData(seat, entityIds.Allocate(), position, new FixedVector2(facing, 0), _heroes[seat.HeroId]);
         }
         return new BattleInitData(Guid.NewGuid(), (ulong)Random.Shared.NextInt64(), MonotonicTime.NowMicroseconds, heroes);
     }

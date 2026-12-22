@@ -1,0 +1,13 @@
+{
+  "id": 100902,
+  "name": "牵心",
+  "description": "魅惑目标，迫使其沿可行路径靠近自己。",
+  "targetType": "Enemy",
+  "castRange": 7,
+  "manaCost": 60,
+  "cooldownSeconds": 12,
+  "castPointSeconds": 0.2,
+  "recoverySeconds": 0.2,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

@@ -2,7 +2,8 @@
     "name": "Moba.Share.Data",
     "rootNamespace": "Moba.Share.Data",
     "references": [
-        "GUID:f6abea08383143929dd3c2ba6be4858c"
+        "GUID:f6abea08383143929dd3c2ba6be4858c",
+        "GUID:f0249ff60cefabc49927237f5f36dcb0"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

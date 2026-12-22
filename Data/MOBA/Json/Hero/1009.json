@@ -22,5 +22,19 @@
   "presentation": {
     "prefabPath": "Moba/Asb/Character/Oracle/Oracle.prefab",
     "iconPath": "Moba/Asb/Character/Oracle/Icon.png"
-  }
+  },
+  "abilities": [
+    {
+      "slot": "Skill1",
+      "abilityId": 100901
+    },
+    {
+      "slot": "Skill2",
+      "abilityId": 100902
+    },
+    {
+      "slot": "Skill3",
+      "abilityId": 100903
+    }
+  ]
 }

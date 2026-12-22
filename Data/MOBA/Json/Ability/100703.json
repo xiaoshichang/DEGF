@@ -1,0 +1,13 @@
+{
+  "id": 100703,
+  "name": "熔炉炮",
+  "description": "蓄力提高射程和伤害，炮弹延迟落地并击飞中心的敌人。",
+  "targetType": "Point",
+  "castRange": 16,
+  "manaCost": 90,
+  "cooldownSeconds": 28,
+  "castPointSeconds": 0,
+  "recoverySeconds": 0.3,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

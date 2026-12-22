@@ -208,7 +208,7 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 [英雄配置目录](../Data/MOBA/Json/Hero) 中每个英雄使用一份 `<id>.json`。双端和英雄编辑器共用 [HeroConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/HeroConfig.cs) 与 [SG 生成的 HeroConfigLoader](Data/DataProjects.md#json-配置与生成的-loader)。
 [英雄专属校验](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/HeroConfig.Validation.cs) 检查属性范围、普攻方式和资源路径。错误配置会阻止整批加载。编辑器在列表中标出错误文件，选中后显示原因，源文件修正后可重新扫描。表单输入无效时禁止保存。
 文件名与正整数 `id` 一致，0 保留给未选角状态。`name` 是房间显示的英文名，`title` 和 `role` 记录中文称号与职业。`presentation.prefabPath` 和 `presentation.iconPath` 使用相对 Assets 的逻辑路径。
-十个角色的 `attributes.collisionRadius` 均为 0.5 米。服务器读取后直接转为定点数，客户端使用下发值。
+十个角色的 `attributes.collisionRadius` 均为 0.5 米。双端各自将本地属性转换成定点数。
 选角按钮按英雄 ID 升序排列，每行五个。服务器检查 ID 是否存在，允许重复选角。更换英雄取消就绪。战斗中禁止换座、选角和修改就绪。
 
 | HeroID | 角色 | 本工程资源 |
@@ -224,9 +224,20 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 | 1009 | 星帷 · 梦境术士 | [Oracle](../Client/MOBA/Assets/Moba/Asb/Character/Oracle) |
 | 1010 | 行云 · 破阵武僧 | [Monk](../Client/MOBA/Assets/Moba/Asb/Character/Monk) |
 
-`attributes` 保存 [11 项基础属性](MobaHeroAttributes.md)，普攻间隔和前摇分别为 `attackIntervalSeconds` 和 `attackWindupSeconds`。`basicAttack.type` 区分近战 `Melee` 和远程 `Ranged`。服务端开局时冻结属性，英雄移动使用本单位的有效移速。
+`attributes` 保存 [11 项基础属性](MobaHeroAttributes.md)，普攻间隔和前摇分别为 `attackIntervalSeconds` 和 `attackWindupSeconds`。`basicAttack.type` 区分近战 `Melee` 和远程 `Ranged`。英雄移动使用本单位的有效移速。
 
-在 Unity 的 **MOBA → 英雄编辑器** 打开[专用窗口](../Client/MOBA/Assets/Moba/Editor/HeroEditorWindow.cs)，按 ID、名字或职业搜索，修改属性、普攻方式和资源后点击“保存 JSON”。ID 与文件名固定。外部修改后可重新加载当前文件或重新扫描目录。保存只更新源文件，客户端重新进入运行模式、服务端重启后加载新值，已发布的客户端需重新打包。
+[技能配置目录](../Data/MOBA/Json/Ability) 中的 30 份 [AbilityConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/AbilityConfig.cs) 由 SG 生成的 `AbilityConfigLoader` 加载。
+各英雄的 `abilities` 按 `slot` 绑定 `abilityId`。必须各有一个 `Skill1`、`Skill2`、`Skill3`，数组顺序无关。同一英雄的三个 ID 须互异且存在。普攻单独配置。
+`targetType` 支持自身、方向、落点、敌方单体、友方单体和两个敌方目标。自身技能的 `castRange` 为 0，其他技能使用正数米。
+`manaCost` 为首次施放消耗，不能超过英雄最大法力。`cooldownSeconds`、`castPointSeconds`、`recoverySeconds` 分别表示冷却、前摇和后摇。
+`maxCharges` 和 `rechargeSeconds` 表示充能上限和每层恢复时间，未启用充能时两项都为 0。技能距离与时长最多保留四位小数。
+已明确的消耗与充能沿用[英雄属性设计](MobaHeroAttributes.md)，其余距离、时序和消耗为首轮配置值，待技能接入时调整。
+
+客户端启动和服务端首次建房时分别通过 [BattleConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/BattleConfig.cs) 校验引用并创建 `HeroDefinition` 和只读 `Ability`。名称、描述和美术信息留在数据层。
+以风弦为例，`hero.Abilities[AbilitySlot.Skill1]` 返回该实体的 `AbilitySpec`，其中 `AbilityId` 为 100201，`Ability` 指向贯风箭。重复选角时两个槽位各有自己的 `OwnerId`，共享技能定义。
+M6-01 只装配槽位。后续施法阶段使用 `AbilityInstance` 表示单次施法，`AbilityInstanceHandler` 处理该次施法的行为。当前没有施法实例、扣费、冷却推进或命中逻辑。
+
+在 Unity 的 **MOBA → 英雄编辑器** 打开[专用窗口](../Client/MOBA/Assets/Moba/Editor/HeroEditorWindow.cs)，按 ID、名字或职业搜索，修改属性、普攻方式、技能槽和资源后点击“保存 JSON”。技能列表按 ID 排序，展示描述和参数，可定位对应 JSON。英雄 ID 与文件名固定。外部修改后可重新加载当前文件或重新扫描目录。保存只更新源文件，客户端重新进入运行模式、服务端重启后加载新值，已发布的客户端需重新打包。
 
 MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自预制体的待机姿势，选角、席位和小地图共用同一张图。新增角色沿用 Polygon Fantasy Kingdom 骨架，祭司和术士共用 Mage 控制器，其他四名新增角色共用 Warrior 控制器。
 [技能美术资源](../Client/MOBA/Assets/Moba/Asb/SkillArt) 中的 Props 放置手持物、投射物、战旗和器械，Effects 存放基础粒子。道具使用本工程的角色材质，部分网格与英雄共用。粒子中的循环、范围与节奏需由后续技能表现接入时调整，命中判定由战斗逻辑负责。
@@ -240,7 +251,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
   AI 按席位顺序循环使用升序英雄 ID，`AvatarId` 为空。AI 不创建局外 Avatar、连接或输入队列，不参与房主转移和就绪校验。
 - 房间从本局分配器按席位取 ID，生成随机种子和出生姿态。原型阵型的蓝、红队分别在 X = −65、+65 处面向对方，队内 Y 依次为 −4、−2、0、2、4。
   同队相邻中心间隔 2 米，此阵型要求 `0 < CollisionRadius < 1`，确保初始碰撞体互不接触。
-- 服务端一次编码[开局数据](Protocol/MobaBattleSerialization.md#开局数据)，同一局向各真人发送相同的 865 字节，包含协议版本、布局摘要、本局统一的 `BattleStartTimeUs` 和各席位基础属性。客户端检查房间、本人席位和本地英雄配置后才启动。
+- 服务端一次编码[开局数据](Protocol/MobaBattleSerialization.md#开局数据)，同一局向各真人发送相同的 553 字节。静态数据只传英雄 ID 和三个技能 ID。客户端核对协议、布局摘要、配置摘要、房间和本人席位后，使用统一的 `BattleStartTimeUs` 启动。
   接管会话从空间快照取得对局 ID，通过 `RequestBattleLineup(roomId, battleId)` 取得原始开局包。发送成功后仅该成员下一份快照从全量开始。
   开局包只描述第 0 帧，不能恢复进行中的动态玩法状态。
 - 结束对局清空阵容及真人就绪状态，保留仍在房间内的真人席位和选择。下次开局重新补位。
@@ -299,10 +310,11 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 `BattleEntitySystem.Entities` 按创建顺序遍历，`GetEntity` 和 `TryGetEntity` 按 ID 查询。真人和 AI 均为
 [BattleHero](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleHero.cs)，阵营与英雄配置来自冻结的 `Seat`。
-每名英雄依次初始化属性、资源、姿态、碰撞和移动组件，支持通过 `GetComponent<T>()` 访问，组件不单独逐帧更新。
+每名英雄依次初始化属性、资源、技能、姿态、碰撞和移动组件，支持通过 `GetComponent<T>()` 访问，组件不单独逐帧更新。
 
 - `hero.Attributes` 直接返回 `BattleAttributeComponent`，持有生命、法力、上限及其他战斗属性，负责即时写入、可撤销修正和属性通知，详见[运行时读写](MobaHeroAttributes.md#运行时读写)。
 - `BattleResourceComponent` 负责扣血、治疗、扣蓝、回蓝和带原因的业务通知，直接读取属性组件。客户端从快照静默还原属性组件，预测期间只推进移动。
+- `BattleAbilityComponent` 持有三个 [AbilitySpec](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAbilityComponent.cs)。固定槽位由本地定义建立，不进入逐帧快照。
 - `BattleTransformComponent` 持有定点位置和朝向。调用 `SetPosition` 时，碰撞组件会同步移动圆形碰撞体。
 - `BattleCollisionComponent` 用出生点和半径注册单位层碰撞体，销毁时解除位置订阅并注销碰撞体。查询只提供几何结果，当前不处理推挤或伤害。
 - `BattleMovementComponent` 以 `BattleMovementState` 保存路径、游标、段进度、积分余数、速度和移动限制。路径数据只参与服务端模拟。方向输入、移动限制、运动状态、方向积分余数和移速通过普通属性掩码同步。
@@ -446,5 +458,5 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 - 服务端构建 [moba-server.sln](../Server/MOBA/moba-server.sln)。[本地配置](../Server/MOBA/Config/local-dev.json) 加载 `Moba.Server.dll`，登录端口为 14100，GM HTTP 端口为 15101。
 - 服务端部署时保留 `Moba.Shared.Battle.dll` 和配置中预加载的 `Moba.Share.Data.dll`。Unity 直接编译共享源码，无需同步插件，详见[构建说明](Infrastructure.md#moba-战斗逻辑库)。
-- [Data/MOBA/Excel](../Data/MOBA/Excel) 保留 `NpcData.xlsx`。部署时将 [Json/Hero](../Data/MOBA/Json/Hero) 与 Excel 按仓库目录结构一同发布。MOBA 启动、登录、建房和入房均不读取 `SpaceData.xlsx`。
+- [Data/MOBA/Excel](../Data/MOBA/Excel) 保留 `NpcData.xlsx`。部署时将 [Json/Hero](../Data/MOBA/Json/Hero)、[Json/Ability](../Data/MOBA/Json/Ability) 与 Excel 按仓库目录结构一同发布。MOBA 启动、登录、建房和入房均不读取 `SpaceData.xlsx`。
 - 从仓库根目录运行 `python Server/MOBA/Scripts/start_server_cluster.py` 可启动本地集群。构建、停止和监控入口见[项目首页](../README.md)。

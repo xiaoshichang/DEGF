@@ -16,6 +16,14 @@ namespace Moba.Share.Data
         [DataMember(Name = "attributes", Order = 4, IsRequired = true)] public HeroAttributeConfig Attributes;
         [DataMember(Name = "basicAttack", Order = 5, IsRequired = true)] public BasicAttackConfig BasicAttack;
         [DataMember(Name = "presentation", Order = 6, IsRequired = true)] public HeroPresentationConfig Presentation;
+        [DataMember(Name = "abilities", Order = 7, IsRequired = true)] public HeroAbilityConfig[] Abilities;
+    }
+
+    [Serializable, DataContract]
+    public sealed class HeroAbilityConfig
+    {
+        [DataMember(Name = "slot", Order = 0, IsRequired = true)] public string Slot;
+        [DataMember(Name = "abilityId", Order = 1, IsRequired = true)] public int AbilityId;
     }
 
     [Serializable, DataContract]

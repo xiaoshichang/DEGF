@@ -1,0 +1,13 @@
+{
+  "id": 100601,
+  "name": "双程飞刃",
+  "description": "飞刃去程施加刃印，回程追随施法者并再次命中敌人。",
+  "targetType": "Direction",
+  "castRange": 10,
+  "manaCost": 35,
+  "cooldownSeconds": 7,
+  "castPointSeconds": 0.15,
+  "recoverySeconds": 0.15,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

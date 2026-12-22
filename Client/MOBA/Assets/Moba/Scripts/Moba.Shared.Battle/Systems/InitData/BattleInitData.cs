@@ -43,6 +43,7 @@ namespace Moba.Battle
                 var hero = heroes[i];
                 var seat = hero.Seat;
                 if (seat.SeatId != i + 1 || seat.HeroId <= 0 || (!seat.IsAI && !players.Add(seat.AvatarId))
+                    || hero.Definition == null || hero.Definition.Id != seat.HeroId
                     || !hero.EntityId.IsValid || !entities.Add(hero.EntityId)
                     || hero.SpawnDirection == FixedVector2.Zero || !hero.Attributes.IsValidBase)
                 {

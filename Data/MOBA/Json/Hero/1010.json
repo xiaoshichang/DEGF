@@ -22,5 +22,19 @@
   "presentation": {
     "prefabPath": "Moba/Asb/Character/Monk/Monk.prefab",
     "iconPath": "Moba/Asb/Character/Monk/Icon.png"
-  }
+  },
+  "abilities": [
+    {
+      "slot": "Skill1",
+      "abilityId": 101001
+    },
+    {
+      "slot": "Skill2",
+      "abilityId": 101002
+    },
+    {
+      "slot": "Skill3",
+      "abilityId": 101003
+    }
+  ]
 }

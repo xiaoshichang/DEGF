@@ -22,5 +22,19 @@
   "presentation": {
     "prefabPath": "Moba/Asb/Character/Archer/Archer.prefab",
     "iconPath": "Moba/Asb/Character/Archer/Icon.png"
-  }
+  },
+  "abilities": [
+    {
+      "slot": "Skill1",
+      "abilityId": 100201
+    },
+    {
+      "slot": "Skill2",
+      "abilityId": 100202
+    },
+    {
+      "slot": "Skill3",
+      "abilityId": 100203
+    }
+  ]
 }

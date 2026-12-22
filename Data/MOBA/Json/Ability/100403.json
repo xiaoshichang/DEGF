@@ -1,0 +1,13 @@
+{
+  "id": 100403,
+  "name": "兑火",
+  "description": "引爆自己施加的毒素，消耗三层时额外传播一次。",
+  "targetType": "Enemy",
+  "castRange": 8,
+  "manaCost": 75,
+  "cooldownSeconds": 18,
+  "castPointSeconds": 0.15,
+  "recoverySeconds": 0.25,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

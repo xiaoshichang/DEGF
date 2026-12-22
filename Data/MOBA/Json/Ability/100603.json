@@ -1,0 +1,13 @@
+{
+  "id": 100603,
+  "name": "折幕",
+  "description": "闪现至指定位置并短暂不可选中，限时内可返回原点。",
+  "targetType": "Point",
+  "castRange": 6,
+  "manaCost": 70,
+  "cooldownSeconds": 22,
+  "castPointSeconds": 0,
+  "recoverySeconds": 0.1,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

@@ -1,0 +1,13 @@
+{
+  "id": 101002,
+  "name": "截腕",
+  "description": "格挡一次正面攻击并缴械攻击来源。",
+  "targetType": "Direction",
+  "castRange": 3,
+  "manaCost": 35,
+  "cooldownSeconds": 10,
+  "castPointSeconds": 0,
+  "recoverySeconds": 0.1,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

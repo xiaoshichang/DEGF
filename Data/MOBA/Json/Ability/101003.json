@@ -1,0 +1,13 @@
+{
+  "id": 101003,
+  "name": "过山踢",
+  "description": "踢退目标并击飞沿途敌人，目标撞墙后停止移动。",
+  "targetType": "Enemy",
+  "castRange": 2.5,
+  "manaCost": 70,
+  "cooldownSeconds": 24,
+  "castPointSeconds": 0.2,
+  "recoverySeconds": 0.25,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

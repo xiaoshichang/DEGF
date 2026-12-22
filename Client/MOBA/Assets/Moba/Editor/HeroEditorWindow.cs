@@ -23,6 +23,8 @@ namespace Moba.Editor
         }
 
         private readonly List<Entry> _entries = new();
+        private SortedList<int, AbilityConfig> _abilities;
+        private string[] _abilityLabels;
         private Vector2 _listScroll, _formScroll;
         private string _search = "";
         private string _scanError;
@@ -58,6 +60,8 @@ namespace Moba.Editor
             _scanError = null;
             try
             {
+                _abilities = AbilityConfigLoader.LoadAll(DataRoot);
+                _abilityLabels = _abilities.Values.Select(a => $"{a.Id}  {a.Name}").ToArray();
                 foreach (var path in HeroConfigLoader.EnumerateFiles(DataRoot))
                 {
                     var entry = new Entry { Path = path, Label = Path.GetFileName(path) };
@@ -66,6 +70,7 @@ namespace Moba.Editor
                     {
                         var h = HeroConfigLoader.Read(path);
                         entry.Label = $"{h.Id}   {h.Title} · {h.Role}\n{h.Name}";
+                        entry.Error = h.ValidateAbilityReferences(_abilities);
                         entry.Icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/" + h.Presentation.IconPath);
                     }
                     catch (Exception ex)
@@ -144,6 +149,13 @@ namespace Moba.Editor
                     EditorUtility.DisplayDialog("配置已在外部修改", "请先重新加载文件，避免覆盖外部改动。", "确定");
                     return;
                 }
+                // 保存前重新读取磁盘，避免扫描后被删除或修改的技能留下无效引用。
+                string referenceError = _hero.ValidateAbilityReferences(AbilityConfigLoader.LoadAll(DataRoot));
+                if (referenceError != null)
+                {
+                    EditorUtility.DisplayDialog("无法保存", referenceError, "确定");
+                    return;
+                }
                 HeroConfigLoader.Save(_hero, DataRoot);
                 _writeTime = File.GetLastWriteTimeUtc(_path).Ticks;
                 SetDirty(false);
@@ -159,7 +171,8 @@ namespace Moba.Editor
 
         private string ValidationError()
         {
-            var error = HeroConfigLoader.Validate(_hero);
+            if (_scanError != null) return _scanError;
+            var error = HeroConfigLoader.Validate(_hero) ?? _hero.ValidateAbilityReferences(_abilities);
             if (error != null) return error;
             if (_prefab == null || !PrefabUtility.IsPartOfPrefabAsset(_prefab))
                 return "请指定项目中的英雄预制体。";
@@ -287,6 +300,8 @@ namespace Moba.Editor
             a.AttackIntervalSeconds = EditorGUILayout.DoubleField("普攻间隔（秒）", a.AttackIntervalSeconds);
             a.AttackWindupSeconds = EditorGUILayout.DoubleField("普攻前摇（秒）", a.AttackWindupSeconds);
             EditorGUILayout.Space();
+            DrawAbilities();
+            EditorGUILayout.Space();
             EditorGUILayout.LabelField("模型与头像", EditorStyles.boldLabel);
             var p = _hero.Presentation;
             var prefab = (GameObject)EditorGUILayout.ObjectField("英雄预制体", _prefab, typeof(GameObject), false);
@@ -306,6 +321,33 @@ namespace Moba.Editor
             if (EditorGUI.EndChangeCheck()) SetDirty(true);
             string error = ValidationError();
             if (error != null) EditorGUILayout.HelpBox(error, MessageType.Error);
+        }
+
+        private void DrawAbilities()
+        {
+            EditorGUILayout.LabelField("技能槽", EditorStyles.boldLabel);
+            foreach (var binding in _hero.Abilities)
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    int current = _abilities.IndexOfKey(binding.AbilityId);
+                    int next = EditorGUILayout.Popup(binding.Slot, current, _abilityLabels);
+                    if (next != current && next >= 0)
+                        binding.AbilityId = _abilities.Keys[next];
+                    if (GUILayout.Button("定位 JSON", GUILayout.Width(88)))
+                        EditorUtility.RevealInFinder(AbilityConfigLoader.GetFilePath(binding.AbilityId, DataRoot));
+                }
+                if (!_abilities.TryGetValue(binding.AbilityId, out var ability))
+                {
+                    EditorGUILayout.HelpBox($"缺少技能 {binding.AbilityId}，请重新选择。", MessageType.Error);
+                    continue;
+                }
+                EditorGUILayout.LabelField(ability.Description, EditorStyles.wordWrappedMiniLabel);
+                string charges = ability.MaxCharges == 0 ? "" : $"  ·  {ability.MaxCharges} 层，每层 {ability.RechargeSeconds} 秒";
+                EditorGUILayout.LabelField($"{ability.TargetType}  ·  {ability.CastRange} 米  ·  法力 {ability.ManaCost}  ·  "
+                    + $"冷却 {ability.CooldownSeconds} 秒  ·  前后摇 {ability.CastPointSeconds}/{ability.RecoverySeconds} 秒{charges}",
+                    EditorStyles.wordWrappedMiniLabel);
+            }
         }
 
         private static string AssetPath(UnityEngine.Object asset)

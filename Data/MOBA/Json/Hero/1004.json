@@ -22,5 +22,19 @@
   "presentation": {
     "prefabPath": "Moba/Asb/Character/Merchant/Merchant.prefab",
     "iconPath": "Moba/Asb/Character/Merchant/Icon.png"
-  }
+  },
+  "abilities": [
+    {
+      "slot": "Skill1",
+      "abilityId": 100401
+    },
+    {
+      "slot": "Skill2",
+      "abilityId": 100402
+    },
+    {
+      "slot": "Skill3",
+      "abilityId": 100403
+    }
+  ]
 }

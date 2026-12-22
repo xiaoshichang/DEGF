@@ -1,0 +1,13 @@
+{
+  "id": 100203,
+  "name": "跃步连弦",
+  "description": "向指定方向滑步，落地后重置普攻并强化下一击。",
+  "targetType": "Direction",
+  "castRange": 4,
+  "manaCost": 50,
+  "cooldownSeconds": 14,
+  "castPointSeconds": 0,
+  "recoverySeconds": 0.1,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

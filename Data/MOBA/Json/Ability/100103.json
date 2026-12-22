@@ -1,0 +1,13 @@
+{
+  "id": 100103,
+  "name": "撞城",
+  "description": "向前冲锋并推行敌人，撞墙时使其眩晕。",
+  "targetType": "Direction",
+  "castRange": 9,
+  "manaCost": 80,
+  "cooldownSeconds": 28,
+  "castPointSeconds": 0.25,
+  "recoverySeconds": 0.3,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

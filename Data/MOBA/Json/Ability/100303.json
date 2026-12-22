@@ -1,0 +1,13 @@
+{
+  "id": 100303,
+  "name": "雷幕",
+  "description": "持续引导雷幕，周期性打击区域中的敌人。",
+  "targetType": "Point",
+  "castRange": 10,
+  "manaCost": 100,
+  "cooldownSeconds": 30,
+  "castPointSeconds": 0.3,
+  "recoverySeconds": 0.3,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

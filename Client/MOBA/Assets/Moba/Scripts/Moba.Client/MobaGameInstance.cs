@@ -16,7 +16,8 @@ namespace Moba.Client
         /// <summary>当前房间内正在运行的战斗。开局前和结束后为空。</summary>
         public ClientBattle CurrentBattle { get; private set; }
         internal MobaInputSystem Input { get; private set; }
-        internal IReadOnlyDictionary<int, HeroConfig> Heroes { get; private set; }
+        internal BattleConfig Config { get; private set; }
+        internal IReadOnlyDictionary<int, HeroConfig> Heroes => Config.Heroes;
 
         /// <summary>入房快照恢复完成后，才允许当前玩家开局和收发战斗消息。</summary>
         internal ClientMOBAPlayerAvatar RoomPlayer =>
@@ -28,7 +29,7 @@ namespace Moba.Client
         public override void Init()
         {
             base.Init();
-            Heroes = HeroConfigLoader.LoadAll();
+            Config = new BattleConfig();
             Input = AddGameSystem(new MobaInputSystem());
             AddGameSystem(new NetworkTimeSync());
             UIModule.Instance.PushPanel<LoginPanel>();
@@ -144,7 +145,7 @@ namespace Moba.Client
             CurrentSpaceChanged -= OnRoomChanged;
             base.UnInit();
             Input = null;
-            Heroes = null;
+            Config = null;
         }
 
         private void OnRoomEntered(ClientSpaceTransition transition)

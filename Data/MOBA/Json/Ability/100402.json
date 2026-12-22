@@ -1,0 +1,13 @@
+{
+  "id": 100402,
+  "name": "黑市烟幕",
+  "description": "制造烟幕，限制敌人视野并造成致盲。",
+  "targetType": "Point",
+  "castRange": 8,
+  "manaCost": 55,
+  "cooldownSeconds": 13,
+  "castPointSeconds": 0.2,
+  "recoverySeconds": 0.2,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

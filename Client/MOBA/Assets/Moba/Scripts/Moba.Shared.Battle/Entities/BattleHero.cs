@@ -13,6 +13,8 @@ namespace Moba.Battle
         public BattleMovementComponent Movement { get; } = new();
         public BattleAttributeComponent Attributes { get; }
         public BattleResourceComponent Resources { get; } = new();
+        public HeroDefinition Definition { get; }
+        public BattleAbilityComponent Abilities { get; }
 
         public BattleHeroState CaptureState()
         {
@@ -32,6 +34,8 @@ namespace Moba.Battle
         internal BattleHero(in HeroInitData hero) : base(hero.EntityId)
         {
             Seat = hero.Seat;
+            Definition = hero.Definition;
+            Abilities = new BattleAbilityComponent(Id, Definition);
             Attributes = new BattleAttributeComponent(hero.Attributes, Movement, Resources);
             Transform = new BattleTransformComponent(hero.SpawnPosition, hero.SpawnDirection);
             Collision = new BattleCollisionComponent(hero.CollisionRadius);
@@ -42,6 +46,7 @@ namespace Moba.Battle
         {
             AddComponent(Attributes);
             AddComponent(Resources);
+            AddComponent(Abilities);
             AddComponent(Transform);
             AddComponent(Collision);
             AddComponent(Movement);

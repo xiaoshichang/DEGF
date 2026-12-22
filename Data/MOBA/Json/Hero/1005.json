@@ -22,5 +22,19 @@
   "presentation": {
     "prefabPath": "Moba/Asb/Character/Headsman/Headsman.prefab",
     "iconPath": "Moba/Asb/Character/Headsman/Icon.png"
-  }
+  },
+  "abilities": [
+    {
+      "slot": "Skill1",
+      "abilityId": 100501
+    },
+    {
+      "slot": "Skill2",
+      "abilityId": 100502
+    },
+    {
+      "slot": "Skill3",
+      "abilityId": 100503
+    }
+  ]
 }

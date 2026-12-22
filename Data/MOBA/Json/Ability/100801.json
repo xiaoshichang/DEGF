@@ -1,0 +1,13 @@
+{
+  "id": 100801,
+  "name": "续灯",
+  "description": "为友方目标提供即时与持续治疗，即时治疗溢出部分转为护盾。",
+  "targetType": "Ally",
+  "castRange": 8,
+  "manaCost": 45,
+  "cooldownSeconds": 6,
+  "castPointSeconds": 0.2,
+  "recoverySeconds": 0.2,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

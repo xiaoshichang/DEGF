@@ -148,7 +148,7 @@ AC 02 00 00 00 00 00 A7 D8 C0 69 FF 01  快照头
 
 - 组件根成员用 `[BattleProperty(BattlePropertyFlag.Sync)]`，固定嵌套对象和结构体内部用无参 `[BattleProperty]` 继承策略。
   未标记成员不采集。已有对象只写同步字段，struct 逐层写回；私有 setter 需要对应类型为 partial。成员读取须对程序集可见。
-- Initial 纳入布局摘要，不占用差异位。开局保留固定字段映射，增加开局值仍须调整 [BattleInitDataCodec](MobaBattleSerialization.md#开局数据)。
+- Initial 纳入布局摘要，不占用差异位。英雄基础属性与固定技能槽按 ID 从本地配置恢复。增加静态战斗参数时同步更新配置摘要，增加开局传输字段时调整 [BattleInitDataCodec](MobaBattleSerialization.md#开局数据)。
 - List 或 Dictionary 声明需指定 `MaxCount`，例如 `[BattleProperty(BattlePropertyFlag.Sync, MaxCount = 8)]`。容器占一个位。
   支持基础值与含标记成员的 struct，不支持嵌套动态容器。开局或基础字段编码规则变化时应同步更新 SG 的版本标识。
 - Full 的 List 写数量及全部元素。Delta 写最终长度、变化数、递增索引与内容。新增索引必须全部给出，清空写两个零。

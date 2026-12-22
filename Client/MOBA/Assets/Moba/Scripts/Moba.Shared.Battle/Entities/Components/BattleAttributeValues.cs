@@ -16,15 +16,15 @@ namespace Moba.Battle
         public FixedPoint AttackWindupSeconds { get; internal set; }
         public FixedPoint CollisionRadius { get; internal set; }
 
-        // 开局只传两个上限，双端由同一入口建立满血、满蓝的初值。
-        internal BattleAttributeValues(int maxHealth, int maxMana) : this()
+        // 双端按本地定义的两个上限建立满血、满蓝的初值。
+        private BattleAttributeValues(int maxHealth, int maxMana) : this()
         {
             Health = MaxHealth = maxHealth;
             Mana = MaxMana = maxMana;
             HealingReceivedMultiplier = FixedPoint.One;
         }
 
-        // 配置小数只在入局时转换一次，按开局协议的万分位精度取整。
+        // 配置小数只在构造定义时转换一次，按战斗定点数的万分位精度取整。
         private static FixedPoint Quantize(double value) =>
             FixedPoint.FromRatio(checked((int)Math.Round((decimal)value * 10000, MidpointRounding.AwayFromZero)), 10000);
 

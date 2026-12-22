@@ -1,0 +1,13 @@
+{
+  "id": 101001,
+  "name": "换步拳",
+  "description": "消耗一层充能突进并强化普攻，第三次有效命中放大基础普攻伤害。",
+  "targetType": "Direction",
+  "castRange": 4,
+  "manaCost": 25,
+  "cooldownSeconds": 0.4,
+  "castPointSeconds": 0,
+  "recoverySeconds": 0.1,
+  "maxCharges": 2,
+  "rechargeSeconds": 6
+}

@@ -22,5 +22,19 @@
   "presentation": {
     "prefabPath": "Moba/Asb/Character/Jester/Jester.prefab",
     "iconPath": "Moba/Asb/Character/Jester/Icon.png"
-  }
+  },
+  "abilities": [
+    {
+      "slot": "Skill1",
+      "abilityId": 100601
+    },
+    {
+      "slot": "Skill2",
+      "abilityId": 100602
+    },
+    {
+      "slot": "Skill3",
+      "abilityId": 100603
+    }
+  ]
 }

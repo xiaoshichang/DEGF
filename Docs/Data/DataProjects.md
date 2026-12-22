@@ -19,7 +19,7 @@
 | --- | --- | --- |
 | DE.Share.Data | 所有层级 | 无运行时项目引用；ExcelDataReader 3.8.0 用于读取 xlsx |
 | Demo.Share.Data | MMO 客户端、服务端项目层 | DE.Share.Data |
-| Moba.Share.Data | MOBA 客户端、服务端项目层 | DE.Share.DataFramework |
+| Moba.Share.Data | MOBA 客户端、服务端项目层 | DE.Share.DataFramework、Moba.Shared.Battle |
 
 DE.Share 和 DE.Share.Foundation 引用 DE.Share.Data。两端框架的 Foundation、主逻辑工程，以及客户端编辑器工程，显式引用 DE.Share.Data。Demo.Client 和 Demo.Server 还显式引用 Demo.Share.Data；框架层不引用项目层数据。
 
@@ -173,7 +173,7 @@ SpaceDataTable warmed = await System.Threading.Tasks.Task.Run(
 ## 集群启动配置
 
 MOBA 的 `Server/MOBA/Config/local-dev.json` 指向 `../../../Data/MOBA/Excel`，包含 `NpcData.xlsx`。
-[英雄 JSON](../../Data/MOBA/Json/Hero) 由 `Moba.Share.Data` 从 `DataRuntime.RootDirectory` 的同级目录 `Json/Hero` 读取，按正整数 ID 排序，使用[英雄编辑器](../MobaDemo.md#英雄配置与资源)维护。动态房间容量由创建参数指定，MOBA 无需空间表。
+`Moba.Share.Data` 从 `DataRuntime.RootDirectory` 的同级目录读取[英雄 JSON](../../Data/MOBA/Json/Hero) 和[技能 JSON](../../Data/MOBA/Json/Ability)。两类配置各按正整数 ID 排序，使用[英雄编辑器](../MobaDemo.md#英雄配置与资源)维护槽位绑定。动态房间容量由创建参数指定，MOBA 无需空间表。
 
 MMO 集群 JSON 顶层通过 `dataRoot` 指定数据目录。`Server/MMO/Config/local-dev.json` 已配置：
 

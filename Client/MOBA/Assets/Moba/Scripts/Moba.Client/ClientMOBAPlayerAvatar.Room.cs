@@ -80,15 +80,14 @@ namespace Moba.Client
             if (GameInstance.Instance is MobaGameInstance game && game.RoomPlayer == this
                 && SpaceCmpt.Space.Guid == roomId && game.CurrentBattle == null)
             {
-                if (!BattleInitDataCodec.TryDecode(battleId, data, out var initData)
-                    || !initData.Heroes.Any(hero => hero.Seat.AvatarId == Guid))
+                if (!BattleInitDataCodec.TryDecode(battleId, data, game.Config.Definitions, out var initData))
                 {
-                    RoomError = "Invalid match data or missing player slot.";
+                    RoomError = "Invalid match data or incompatible hero and ability configurations.";
                     return;
                 }
-                if (initData.Heroes.Any(hero => !game.Heroes.ContainsKey(hero.Seat.HeroId)))
+                if (!initData.Heroes.Any(hero => hero.Seat.AvatarId == Guid))
                 {
-                    RoomError = "A hero in this match is missing from the local hero configurations.";
+                    RoomError = "Missing player slot in this match.";
                     return;
                 }
                 // 房间在开局后冻结阵容，按 AvatarId 取已同步的名字，战斗 UI 不持有房间实体。

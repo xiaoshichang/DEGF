@@ -1,0 +1,13 @@
+{
+  "id": 100602,
+  "name": "替身戏",
+  "description": "留下替身并隐身加速，利用替身恐惧敌人。",
+  "targetType": "Self",
+  "castRange": 0,
+  "manaCost": 50,
+  "cooldownSeconds": 14,
+  "castPointSeconds": 0,
+  "recoverySeconds": 0.1,
+  "maxCharges": 0,
+  "rechargeSeconds": 0
+}

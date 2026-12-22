@@ -1,0 +1,13 @@
+{
+  "id": 100702,
+  "name": "警戒钉",
+  "description": "放置警戒钉，触发后定身并显形敌人。",
+  "targetType": "Point",
+  "castRange": 7,
+  "manaCost": 25,
+  "cooldownSeconds": 0,
+  "castPointSeconds": 0.15,
+  "recoverySeconds": 0.1,
+  "maxCharges": 2,
+  "rechargeSeconds": 9
+}

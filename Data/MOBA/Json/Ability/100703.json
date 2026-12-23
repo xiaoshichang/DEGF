@@ -29,5 +29,9 @@
         "existingMovement": "Continue"
       }
     ]
+  },
+  "shape": {
+    "radius": 3.5,
+    "innerRadius": 1.5
   }
 }

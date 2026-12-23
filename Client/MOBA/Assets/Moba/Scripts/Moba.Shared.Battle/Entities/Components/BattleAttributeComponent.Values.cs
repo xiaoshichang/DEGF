@@ -83,7 +83,7 @@ namespace Moba.Battle
         [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAttributeData<int> MagicResist { get; }
         public BattleAttributeData<FixedPoint> MoveSpeed { get; }
-        [BattleProperty(BattlePropertyFlag.Initial)]
+        [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAttributeData<FixedPoint> AttackRange { get; }
         public BattleAttributeData<FixedPoint> AttackIntervalSeconds { get; }
         [BattleProperty(BattlePropertyFlag.Initial)]
@@ -156,6 +156,7 @@ namespace Moba.Battle
             changed |= Armor.SetCurrentValue(state.Armor);
             changed |= MagicResist.SetCurrentValue(state.MagicResist);
             changed |= MoveSpeed.SetCurrentValue(state.MoveSpeed);
+            changed |= AttackRange.SetCurrentValue(state.AttackRange);
             changed |= AttackIntervalSeconds.SetCurrentValue(state.AttackIntervalSeconds);
             changed |= AttackSpeedBonus.SetCurrentValue(state.AttackSpeedBonus);
             changed |= Tenacity.SetCurrentValue(state.Tenacity);
@@ -170,6 +171,7 @@ namespace Moba.Battle
             Armor.Publish(previous.Armor);
             MagicResist.Publish(previous.MagicResist);
             MoveSpeed.Publish(previous.MoveSpeed);
+            AttackRange.Publish(previous.AttackRange);
             AttackIntervalSeconds.Publish(previous.AttackIntervalSeconds);
             AttackSpeedBonus.Publish(previous.AttackSpeedBonus);
             Tenacity.Publish(previous.Tenacity);
@@ -192,6 +194,7 @@ namespace Moba.Battle
                 BattleAttributeId.MoveSpeed when op == BattleModifierOp.MultiplyAdditive => value >= 0 && value.Raw <= int.MaxValue,
                 BattleAttributeId.MoveSpeed or BattleAttributeId.HealingReceivedMultiplier =>
                     op == BattleModifierOp.MultiplyCompound && value >= 0 && value <= 1,
+                BattleAttributeId.AttackRange => op == BattleModifierOp.AddBase && value.Raw is >= int.MinValue and <= int.MaxValue,
                 BattleAttributeId.AttackSpeedBonus => op == BattleModifierOp.AddBase && value > -1 && value.Raw <= int.MaxValue,
                 BattleAttributeId.Tenacity => op == BattleModifierOp.AddBase && value >= 0 && value <= 1,
                 _ => false
@@ -237,6 +240,11 @@ namespace Moba.Battle
                         {
                             throw new ArgumentException($"MoveSpeed {next.MoveSpeed} exceeds snapshot precision.");
                         }
+                        break;
+                    case BattleAttributeId.AttackRange:
+                        next.AttackRange = aggregator.Evaluate(AttackRange.BaseValue);
+                        if (next.AttackRange <= 0 || next.AttackRange.Raw > int.MaxValue)
+                            throw new ArgumentException($"Invalid AttackRange {next.AttackRange}.");
                         break;
                     case BattleAttributeId.AttackSpeedBonus:
                         next.AttackSpeedBonus = aggregator.Evaluate(AttackSpeedBonus.BaseValue);

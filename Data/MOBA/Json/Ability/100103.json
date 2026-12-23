@@ -17,5 +17,8 @@
     "tags": [
       "Ability.Skill.Displacement"
     ]
+  },
+  "shape": {
+    "width": 2
   }
 }

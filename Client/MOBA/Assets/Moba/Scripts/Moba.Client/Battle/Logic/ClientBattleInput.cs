@@ -82,6 +82,11 @@ namespace Moba.Client
             return true;
         }
 
+        internal void ForgetHeldAbility(uint sequence)
+        {
+            if (_held.Sequence == sequence) _held = default;
+        }
+
         internal void CancelHeldAbility()
         {
             if (_held.Sequence == 0) return;

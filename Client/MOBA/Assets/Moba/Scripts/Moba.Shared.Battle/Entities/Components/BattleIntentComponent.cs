@@ -34,7 +34,7 @@ namespace Moba.Battle
         }
     }
 
-    /// <summary>每个单位最多保留一个移动意图和一个能力意图。只同步预测需要的手动方向。</summary>
+    /// <summary>每个单位最多保留一个移动意图和一个能力意图。只同步手动方向、单位锁定和按住操作的起始序号。</summary>
     public sealed partial class BattleIntentComponent : BattleComponent
     {
         [BattleProperty(BattlePropertyFlag.Sync)]
@@ -43,8 +43,37 @@ namespace Moba.Battle
         [BattleProperty(BattlePropertyFlag.Sync)]
         internal sbyte DirectionY { get; private set; }
 
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        public AbilitySlot LockedSlot { get; private set; }
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        internal uint TargetId { get; private set; }
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        internal uint SecondTargetId { get; private set; }
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        public uint HeldCommandSeq { get; private set; }
+
         public BattleMoveIntent MoveIntent => new(DirectionX, DirectionY);
-        public BattleAbilityIntent? AbilityIntent { get; internal set; }
+        public BattleTarget LockedTarget => TargetId == 0 ? default : SecondTargetId == 0
+            ? BattleTarget.FromEntity(new(TargetId)) : BattleTarget.FromEntityPair(new(TargetId), new(SecondTargetId));
+
+        private BattleAbilityIntent? _abilityIntent;
+        public BattleAbilityIntent? AbilityIntent
+        {
+            get => _abilityIntent;
+            internal set
+            {
+                _abilityIntent = value;
+                // 预测只处理移动。重放摇杆时不能清除最近一次快照还原的锁定。
+                if (Owner.SimulationMode != BattleEntitySimulationMode.Authority) return;
+                var intent = value.GetValueOrDefault();
+                var target = intent.Target;
+                bool unit = target.EntityId.IsValid && ((BattleHero)Owner).Abilities[intent.Slot].Ability.TargetType != AbilityTargetType.Self;
+                LockedSlot = unit ? intent.Slot : default;
+                TargetId = unit ? target.EntityId.Value : 0;
+                SecondTargetId = target.SecondEntityId.Value;
+                HeldCommandSeq = intent.Type == BattleCommandType.BeginAbility ? intent.BeginCommandSeq : 0;
+            }
+        }
 
         internal void SetMove(in BattleMoveIntent move)
         {

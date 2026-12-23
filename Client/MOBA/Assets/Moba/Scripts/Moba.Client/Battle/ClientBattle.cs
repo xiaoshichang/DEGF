@@ -150,7 +150,9 @@ namespace Moba.Client
             var sample = new BattlePresentationFrame(from, next, (float)Timeline.RenderAlpha,
                 Prediction.IsActive ? Prediction.LocalSlot : -1, Prediction.PreviousState, Prediction.CurrentState,
                 (float)InterpolationAlpha);
-            Presentation.Render(sample);
+            // 最新快照还原与摇杆重放结束后，使用本轮最终姿态刷新预览。
+            Controls?.Abilities?.Update();
+            Presentation.Render(sample, Controls?.Abilities, FrameStateSync);
         }
 
         internal void OnPredictionReset() => Presentation.Heroes.ResetCorrection();

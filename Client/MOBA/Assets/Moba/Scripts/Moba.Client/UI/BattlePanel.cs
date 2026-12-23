@@ -174,7 +174,7 @@ namespace Moba.Client
             hint.gameObject.SetActive(false);
             for (int i = 0; i < _targetMarks.Length; ++i)
             {
-                var mark = Create(_layout.Body, "Picked target", center, Vector2.zero, new(84, 30));
+                var mark = Create(_layout.Body, "Ability target", center, Vector2.zero, new(144, 30));
                 Fill(mark, navy);
                 _targetMarks[i] = _layout.Label(mark, "", 18, gold);
                 mark.gameObject.SetActive(false);
@@ -328,19 +328,20 @@ namespace Moba.Client
             var hint = input.Hint;
             _hint.transform.parent.gameObject.SetActive(hint != null);
             _hint.text = hint ?? "";
-            var selection = input.Selection;
-            bool pair = state.FirstTarget.IsValid || selection.Kind == BattleTargetKind.EntityPair;
-            MarkTarget(battle, _targetMarks[0], selection.EntityId, pair ? "1 / 2" : "PICKED");
-            MarkTarget(battle, _targetMarks[1], selection.SecondEntityId, "2 / 2");
+            var targets = battle.Presentation.Targets;
+            var selection = targets.Labels;
+            bool pair = selection.Kind == BattleTargetKind.EntityPair;
+            MarkTarget(battle, _targetMarks[0], selection.EntityId, pair ? "1 / 2" : targets.Caption, targets.Remaining);
+            MarkTarget(battle, _targetMarks[1], selection.SecondEntityId, "2 / 2", 0);
         }
 
-        private void MarkTarget(ClientBattle battle, TMP_Text label, BattleEntityId id, string text)
+        private void MarkTarget(ClientBattle battle, TMP_Text label, BattleEntityId id, string text, float remaining)
         {
             var mark = (RectTransform)label.transform.parent;
             if (id.IsValid && battle.Battle.GetSystem<BattleEntitySystem>().TryGetEntity(id, out var entity))
             {
                 var plate = _billboards[((BattleHero)entity).Seat.SeatId - 1];
-                label.text = text;
+                label.SetText(text, remaining);
                 mark.anchoredPosition = plate.anchoredPosition + Vector2.up * 44;
                 mark.gameObject.SetActive(plate.gameObject.activeSelf);
             }

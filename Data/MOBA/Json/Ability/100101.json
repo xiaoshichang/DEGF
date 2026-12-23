@@ -29,5 +29,8 @@
         "existingMovement": "Continue"
       }
     ]
+  },
+  "shape": {
+    "angleDegrees": 120
   }
 }

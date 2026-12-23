@@ -104,6 +104,11 @@ namespace Moba.Battle
                 Add((int)ability.TargetType);
                 Add((int)ability.OutOfRangePolicy);
                 Add(ability.CastRange.Raw);
+                Add(ability.Shape.Radius.Raw);
+                Add(ability.Shape.InnerRadius.Raw);
+                Add(ability.Shape.Width.Raw);
+                Add(ability.Shape.AngleDegrees.Raw);
+                Add(ability.Shape.Distance.Raw);
                 Add(ability.ManaCost);
                 Add(ability.CooldownSeconds.Raw);
                 Add(ability.CastPointSeconds.Raw);

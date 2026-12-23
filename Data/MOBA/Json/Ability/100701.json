@@ -12,5 +12,8 @@
   "castPointSeconds": 0.3,
   "recoverySeconds": 0.2,
   "maxCharges": 0,
-  "rechargeSeconds": 0
+  "rechargeSeconds": 0,
+  "shape": {
+    "radius": 6
+  }
 }

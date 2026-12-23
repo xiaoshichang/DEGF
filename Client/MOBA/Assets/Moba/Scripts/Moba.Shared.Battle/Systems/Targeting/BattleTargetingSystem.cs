@@ -99,6 +99,13 @@ namespace Moba.Battle
             }
         }
 
+        // 双选操作尚未凑齐两个目标时，复用正式选敌的单人校验。
+        public BattleTargetResult ValidateFirstEnemy(BattleHero source, AbilitySpec ability, BattleEntityId id)
+        {
+            var failure = CheckUnit(source, id, BattleTargetRelation.Enemy, ability.CastRange);
+            return failure == BattleTargetFailure.None ? Ready(BattleTarget.FromEntity(id)) : Invalid(failure);
+        }
+
         private BattleTargetFailure CheckUnit(BattleHero source, BattleEntityId id, BattleTargetRelation relation, FixedPoint range)
         {
             if (!_entities.TryGetEntity(id, out var entity) || entity is not BattleHero target)

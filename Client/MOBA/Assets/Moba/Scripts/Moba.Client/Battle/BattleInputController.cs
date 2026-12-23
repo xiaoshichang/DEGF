@@ -86,7 +86,6 @@ namespace Moba.Client
         /// <summary>在本轮逻辑帧采样前读取镜头动作，触摸和左键手势优先。</summary>
         internal void Update()
         {
-            Abilities?.Update();
             if (!CanControl)
             {
                 return;

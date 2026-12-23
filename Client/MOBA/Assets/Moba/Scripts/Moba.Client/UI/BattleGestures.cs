@@ -83,7 +83,7 @@ namespace Moba.Client
             }
             else
             {
-                if (_controller.Abilities.BeginPick(e.pointerId)) return;
+                if (_controller.Abilities.BeginPick(e.pointerId, e.position)) return;
                 if (!TryStartMove(e)) return;
             }
             _controller.BeginGesture();
@@ -119,13 +119,21 @@ namespace Moba.Client
             {
                 ObserveMap(e.position);
             }
-            else if (_controller.Abilities?.State is { Selecting: true } state && state.PointerId == e.pointerId && Moved(e))
+            else if (_controller.Abilities?.State is { Selecting: true } state && state.PointerId == e.pointerId)
             {
-                // 左下区域轻点选目标，拖过起步阈值时改由摇杆持有该触点，保留待选技能。
-                _controller.Abilities.EndPick(e.pointerId, e.position, true);
-                if (TryStartMove(e)) MoveStick(e.position);
+                // 只有从摇杆区起步的拖动才转交摇杆。其他区域可以按住调整落点或候选单位。
+                if (Moved(e) && TryStartMove(e))
+                {
+                    _controller.Abilities.EndPick(e.pointerId, e.position, true);
+                    MoveStick(e.position);
+                }
+                else _controller.Abilities.DragPick(e.position, CancelPick(e));
             }
         }
+
+        private bool CancelPick(PointerEventData e) => !Screen.safeArea.Contains(e.position)
+            || RectTransformUtility.RectangleContainsScreenPoint(_mapRect, e.position)
+            || (e.pointerCurrentRaycast.gameObject != null && e.pointerCurrentRaycast.gameObject != gameObject);
 
         private void MoveStick(Vector2 screen)
         {
@@ -155,8 +163,8 @@ namespace Moba.Client
             else if (_controller?.Abilities?.State.Selecting == true)
             {
                 var abilities = _controller.Abilities;
-                if (abilities.State.PointerId == e.pointerId && BattleAbilityButton.Cancelled(e)) abilities.Cancel();
-                else abilities.EndPick(e.pointerId, e.position, Moved(e));
+                if (abilities.State.PointerId == e.pointerId && (BattleAbilityButton.Cancelled(e) || CancelPick(e))) abilities.Cancel();
+                else abilities.EndPick(e.pointerId, e.position, false);
             }
         }
 

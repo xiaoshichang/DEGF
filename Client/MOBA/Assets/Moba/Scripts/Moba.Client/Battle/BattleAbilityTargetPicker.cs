@@ -86,17 +86,15 @@ namespace Moba.Client
             return best.IsValid ? BattleTarget.FromEntity(best) : default;
         }
 
-        internal bool ValidFirst(AbilitySpec spec, BattleEntityId id)
-        {
-            var query = new BattleTargetQuery(_source.Id, _source.Transform.Position, spec.CastRange, BattleTargetRelation.Enemy);
-            return _entities.TryGetEntity(id, out var entity) && entity is BattleHero hero
-                && BattleTargetRules.TryGetCandidateDistance(_source, hero, query, out _);
-        }
+        internal BattleTargetResult FirstEnemy(AbilitySpec spec, BattleEntityId id) =>
+            _targeting.ValidateFirstEnemy(_source, spec, id);
 
-        internal string Error(AbilitySpec spec, in BattleTarget target)
+        internal BattleTargetResult Evaluate(AbilitySpec spec, in BattleTarget target) =>
+            _targeting.ValidateTarget(_source, spec, target);
+
+        internal static string Error(in BattleTargetResult result)
         {
-            if (target.Kind == BattleTargetKind.None) return "No valid target";
-            var result = _targeting.ValidateTarget(_source, spec, target);
+            if (result.Failure == BattleTargetFailure.InvalidTargetType) return "No valid target";
             if (result.Status != BattleTargetStatus.Invalid) return null;
             return result.Failure switch
             {

@@ -25,5 +25,8 @@
         "skill": "Reject"
       }
     ]
+  },
+  "shape": {
+    "radius": 3
   }
 }

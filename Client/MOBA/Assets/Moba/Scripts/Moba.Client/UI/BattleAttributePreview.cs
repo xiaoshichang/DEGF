@@ -105,7 +105,7 @@ namespace Moba.Client
 
             if (_controls.Abilities?.SelectingAlly == true)
             {
-                _controls.Abilities.BeginPick(e.pointerId);
+                _controls.Abilities.BeginPick(e.pointerId, e.position, self: true);
                 return;
             }
             _pointer = e.pointerId;
@@ -123,7 +123,7 @@ namespace Moba.Client
                 else
                 {
                     bool outside = !RectTransformUtility.RectangleContainsScreenPoint((RectTransform)transform, e.position);
-                    abilities.EndPick(e.pointerId, e.position, outside, self: true);
+                    abilities.EndPick(e.pointerId, e.position, outside);
                 }
             }
             if (_pointer == e.pointerId && e.button == PointerEventData.InputButton.Left)

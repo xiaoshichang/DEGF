@@ -102,6 +102,7 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 | `battle.attr.add MaxHealth MultiplyAdditive 0.03` | 最大生命提高 3%，先加固定值再计算百分比 |
 | `battle.attr.add MoveSpeed MultiplyAdditive 0.3` | 加速 30%，静止期间也同步新移速 |
 | `battle.attr.add MoveSpeed MultiplyCompound 0.55` | 减速 45%，多个减速取最低的剩余倍率 |
+| `battle.attr.add AttackRange AddBase 1.5` | 普攻射程增加 1.5 米，联动攻击圈与追击停步距离 |
 | `battle.attr.add AttackSpeedBonus AddBase 0.3` | 攻速加成增加 30 个百分点，联动普攻间隔 |
 | `battle.attr.update 1 MaxHealth AddBase 800` | 将句柄 1 的修正替换为增加 800 最大生命，保留其他句柄 |
 | `battle.attr.remove 1` | 撤销句柄 1 的修正 |
@@ -116,7 +117,7 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 
 ### 战斗技能操作
 
-[按钮](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleAbilityButton.cs)按槽位读取本局技能配置。[本地控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAbilityInputController.cs) 保存手势和预览，确认后提交[标准战斗指令](Protocol/MobaBattleInput.md#客户端发送)。当前可以建立意图和追击，尚未执行技能、扣蓝、更新冷却或绘制完整范围指示器。
+[按钮](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleAbilityButton.cs)按槽位读取本局技能配置。[本地控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAbilityInputController.cs) 保存手势和预览，确认后提交[标准战斗指令](Protocol/MobaBattleInput.md#客户端发送)。本机预览施法范围，提交后显示服务器锁定和追击状态。当前尚未执行技能、扣蓝、更新冷却或判定命中。
 
 | 按钮提示 | 操作 |
 | --- | --- |
@@ -131,7 +132,11 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 
 拖入 CANCEL 后松手放弃，移出可继续调整。等待点选时可点 CANCEL 或原键退出，点其他键可切换。失焦、进入后台、设备断开和关闭面板会收回手势。只有已发出开始指令的操作需要向服务器发送取消。
 
-[单位拾取](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAbilityTargetPicker.cs) 优先命中状态牌，再按屏幕距离和局内实体编号选取合法候选。PICKED 和双目标序号只表示本机选择，权威结果见下方 GM。超距单体按技能配置拒绝或追击，允许限制落点的技能提交原始请求点。
+[单位拾取](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAbilityTargetPicker.cs) 优先命中状态牌，再按屏幕距离和局内实体编号选取合法候选。场景按住时持续更新候选，拖动可调整选择，松手确认。超距单体按技能配置拒绝或追击，允许限制落点的技能预览有效点，提交原始请求点。
+
+[目标标记](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleTargetPresentation.cs)跟随模型的最终显示位置。四角弧线表示候选，断续圆环表示本机已选或等待确认，实线圆环和向内箭头表示服务器锁定。双目标按 1、2 标出，确认后虚线改为实线。FAR 表示距离不足，CHASE 表示已由自动追击控制。数值为按权威位置计算的剩余直线距离，虚线只提示目标方向。按住 ATK 显示当前攻击距离，松手仍由服务器选敌。
+
+[技能范围](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleIndicatorPresentation.cs)只随本机操作绘制。蓝色表示正常预览，琥珀色表示需要追击，红色表示非法或取消。位移、回旋和击退画理论路径，熔炉炮使用最大射程。地形截停、蓄力曲线和实际命中由后续执行逻辑确定。
 
 ### 选敌 GM
 
@@ -322,6 +327,8 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 
 `manaCost` 为首次施放消耗，不能超过英雄最大法力。`cooldownSeconds`、`castPointSeconds`、`recoverySeconds` 分别表示冷却、前摇和后摇。
 `maxCharges` 和 `rechargeSeconds` 表示充能上限和每层恢复时间，未启用充能时两项都为 0。技能距离与时长最多保留四位小数。
+
+`shape` 的距离单位为米。自身圆、地面圆和放置范围填写 `radius`，直线箭头、回旋箭头、矩形和击退填写完整宽度 `width`。击退另填 `distance`，扇形以施法距离为半径，填写完整夹角 `angleDegrees`（0 到 360 度，不含 0）。圆形和扇形可选 `innerRadius` 标出中心区或外圈分界。未使用的尺寸省略或填零。几何尺寸进入共享定义和开局摘要，指示器样式留在本地。
 已明确的消耗与充能沿用[英雄属性设计](MobaHeroAttributes.md)，其余距离、时序和消耗为首轮配置值，待技能接入时调整。
 
 客户端启动和服务端首次建房时分别通过 [BattleConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/BattleConfig.cs) 校验引用并创建 `HeroDefinition` 和只读 `Ability`。名称、描述和美术信息留在数据层。
@@ -333,7 +340,7 @@ M6-01 只装配槽位。后续施法阶段使用 `AbilityInstance` 表示单次�
 在 Unity 的 **MOBA → 英雄编辑器** 打开[英雄窗口](../Client/MOBA/Assets/Moba/Editor/HeroEditorWindow.cs)，按 ID、名字或职业搜索。右侧依次显示头像与模型、英雄信息、基础信息、移动、普通攻击和技能槽。
 
 - 点击槽位中的“选择技能”打开[技能选择器](../Client/MOBA/Assets/Moba/Editor/AbilityPicker.cs)。仅按 ID、名称和描述模糊搜索，可用空格组合关键词。例如“贯箭”可匹配“贯风箭”。点击结果或用方向键和回车确认，Esc 取消。更换槽位后在英雄窗口保存。
-- 点击槽位的“编辑技能”直达[技能编辑器](../Client/MOBA/Assets/Moba/Editor/AbilityEditorWindow.cs)，也可从 **MOBA → 技能编辑器** 打开。在“基础配置”中编辑名称、描述、法力、前后摇、冷却和充能。在“操作方式”中编辑以上四项及施法距离。切换目标后，不兼容的值会保留并报错，手动修正后才能保存。“技能行为”仅预留页签。
+- 点击槽位的“编辑技能”直达[技能编辑器](../Client/MOBA/Assets/Moba/Editor/AbilityEditorWindow.cs)，也可从 **MOBA → 技能编辑器** 打开。在“基础配置”中编辑名称、描述、法力、前后摇、冷却和充能。在“操作方式”中编辑以上四项、施法距离与对应的几何尺寸。切换目标后，不兼容的值会保留并报错，手动修正后才能保存。“技能行为”仅预留页签。
 - 两个窗口分别保存对应的 JSON，ID 与文件名固定。修改共享技能会影响所有引用它的英雄。技能保存后英雄窗口刷新预览，并保留正在编辑的英雄内容。若磁盘文件已被外部修改，需先重新加载。
 
 保存只更新源文件。客户端重新进入运行模式、服务端重启后加载新值，已发布的客户端需重新打包。
@@ -361,7 +368,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 ### 目标选择
 
-[BattleTargetingSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Targeting/BattleTargetingSystem.cs) 提供双端只读查询。服务器在处理指令时使用权威定点位置。客户端暂不预测能力意图，选敌结果、候选列表和路径不进入快照。
+[BattleTargetingSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Targeting/BattleTargetingSystem.cs) 提供双端只读查询。服务器在处理指令时使用权威定点位置。客户端只预览操作，不预测能力意图。单位锁定随普通属性在房间内共享，界面只读取本人锁定。候选列表、瞄准位置和路径不进入快照。
 
 - `ResolveTarget` 首次解析。普攻点选指定敌人，指定目标无效时拒绝。没有点选时先复核当前普攻锁定，再尝试自动搜索。目标相同则保留旧序号。主动技能不会自动改选目标。
 - `TryFindTarget` 以来源判阵营，以查询中心算距离。遍历英雄，过滤阵营、存活、可见、可选中和半径。比较未提前量化的距离平方，等距时取较小的局内实体 ID。当前英雄互见，存活英雄可选中。
@@ -471,7 +478,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 - `BattleAbilityComponent` 为普攻和三个主动技能各持有一个 [AbilitySpec](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAbilityComponent.cs)。固定槽位由本地定义建立，不进入逐帧快照。
 - `BattleTransformComponent` 持有定点位置和朝向。调用 `SetPosition` 时，碰撞组件会同步移动圆形碰撞体。
 - `BattleCollisionComponent` 用出生点和半径注册单位层碰撞体，销毁时解除位置订阅并注销碰撞体。查询只提供几何结果，当前不处理推挤或伤害。
-- `BattleIntentComponent` 保留摇杆方向和待处理的能力请求。只同步手动方向。详见[战斗指令与操作意图](Protocol/MobaBattleInput.md#战斗指令与操作意图)。
+- `BattleIntentComponent` 保留摇杆方向和待处理的能力请求。通过普通属性同步手动方向、锁定槽位、两个目标 ID 和按住操作的开始序号。详见[战斗指令与操作意图](Protocol/MobaBattleInput.md#战斗指令与操作意图)。
 - `BattleMovementComponent` 以 `BattleMovementState` 保存路径、游标、段进度、积分余数、速度和移动限制。路径和追击缓存只参与服务端模拟。控制来源、移动限制、运动状态、方向积分余数和移速通过普通属性掩码同步。
 - `BattleProperty` 独立于 DEGF 属性。席位和半径标为 `Initial`，位置、朝向、移动、有效属性和当前资源标为 `Sync`。引用和碰撞句柄仅在本端有效。
   开局使用固定布局。`Moba.BattlePropertySG` 递归展开标记成员，生成[帧快照与差异编解码](Protocol/MobaBattleFrameSnapshot.md#玩法接入约定)。

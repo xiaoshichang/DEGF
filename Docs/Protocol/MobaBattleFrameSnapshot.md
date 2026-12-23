@@ -95,8 +95,8 @@ ServerTimeUs = BattleStartTimeUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 
 | 组件位 | 内容 | Delta 属性掩码 |
 | --- | --- | --- |
-| 0 Attributes | 9 个 Int32，定点属性使用 10,000 刻度 | UInt16，位 0～8 对应下文顺序 |
-| 1 Intent | 手动摇杆方向，两个 SByte，分量范围 −127～127 | Byte，位 0 DirectionX，位 1 DirectionY |
+| 0 Attributes | 10 个 Int32，定点属性使用 10,000 刻度 | UInt16，位 0～9 对应下文顺序 |
+| 1 Intent | 手动方向、按住操作和单位锁定 | Byte，位 0～5 依次为 DirectionX、DirectionY、HeldCommandSeq、LockedSlot、SecondTargetId、TargetId |
 | 2 Movement | 控制来源、移动限制、运动状态、余数与移速 | Byte，位 0～4 对应下文顺序 |
 | 3 Transform | 方向、位置各为 X、Y 两个定点 Int32 | Byte，位 0 Direction，位 1 Position |
 
@@ -111,7 +111,9 @@ ServerTimeUs = BattleStartTimeUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 | 3 | Remainder | Int32，方向移动积分余数，编码整数范围 0～29，零方向时必须为 0 |
 | 4 | Speed | Int32，当前移速，米/秒，非负，停步时也同步 |
 
-**方向与路径**　仅 Manual 用 Intent 的量化方向重建单位向量，保留 Movement 的积分余数供预测续算。能力意图、寻路、路径 ID、起终点、拐点、游标、段进度和路径积分余数仅由服务端持有。
+**意图**　方向分量为 SByte，范围 −127～127。HeldCommandSeq 为仍在按住的 Begin 序号（UInt32），结束时清零。LockedSlot 为 AbilitySlot（Int32），两个局内实体 ID 为 UInt32。TargetId 为零时无锁定，槽位和第二目标均为零。双目标保留先后顺序，两个 ID 必须不同。单体或双目标由 ID 判断，普攻槽位本身为零。快照头不增加字段。
+
+**方向与路径**　仅 Manual 用 Intent 的量化方向重建单位向量，保留 Movement 的积分余数供预测续算。完整能力意图、寻路、路径 ID、起终点、拐点、游标、段进度和路径积分余数仅由服务端持有。
 追击时方向输入和同步余数为零，本人和代理按权威位置和朝向插值。仅路径进度变化不会置位 Movement。摇杆接管时从零余数起步。
 
 **运动状态**　方向或路径移动实际推进位置时写 Run，抵达终点的最后一步也属于 Run。未推进、顶墙、禁止移动或移速为零时写 Idle。
@@ -120,13 +122,13 @@ ServerTimeUs = BattleStartTimeUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 
 以 7 米/秒为例，首步可走 0.2333 米，余数为 0.0010。下一步先将余数加回速度再除以 30。转向和变速保留余数，停止清零。
 
-**属性与资源** 按 Armor、AttackDamage、AttackSpeedBonus、HealingReceivedMultiplier、Health、MagicResist、Mana、MaxHealth、Tenacity 顺序编码。
-生命和法力在零与上限之间，最大生命为正，攻击、护甲和魔抗非负，韧性和受治疗倍率在 0～1 之间。
+**属性与资源** 按 Armor、AttackDamage、AttackRange、AttackSpeedBonus、HealingReceivedMultiplier、Health、MagicResist、Mana、MaxHealth、Tenacity 顺序编码。
+生命和法力在零与上限之间，最大生命和普攻射程为正，攻击、护甲和魔抗非负，韧性和受治疗倍率在 0～1 之间。
 解码完所有组件后检查方向输入、积分余数与位置。无论属性组件是否变化，均从 Movement.Speed 取得移速，并由开局基础间隔及攻速重建正的普攻间隔。
 客户端静默还原已结算值，保留监听者，生命和法力同时恢复基础值。来源集合及业务事件不传输。
 
-**字节预算**　发行布局 10 名英雄的全量为 `2 + 10 × (36 + 2 + 11 + 16) = 652` 字节。
-生成器计算最大差异 `2 + 10 × (1 + 2 + 36 + 1 + 2 + 1 + 11 + 1 + 16) = 712` 字节。加上最长快照头共 737 字节。
+**字节预算**　发行布局 10 名英雄的全量为 `2 + 10 × (40 + 18 + 11 + 16) = 852` 字节。
+生成器计算最大差异 `2 + 10 × (1 + 2 + 40 + 1 + 18 + 1 + 11 + 1 + 16) = 912` 字节。加上最长快照头共 937 字节。
 
 例如第 300 帧，时间 11,000,000 微秒，确认到序号 105，仅 2 号英雄生命变为 800，法力变为 450，含头共 26 字节。
 
@@ -134,14 +136,14 @@ ServerTimeUs = BattleStartTimeUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 AC 02 00 00 00 00 00 A7 D8 C0 69 FF 01  快照头
 00 02                                   席位 2
 01                                      Attributes
-00 50                                   Health、Mana
+00 A0                                   Health、Mana
 00 00 03 20 00 00 01 C2                 800、450
 ```
 
 ## 玩法接入约定
 
 编辑器、Development Build 和 Debug 服务端额外编入 [调试属性](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeComponent.Probe.cs)。
-属性组件共 69 个动态位，前 64 位占 8 字节，后 5 位占 1 字节。最大业务载荷为 3,652 字节。
+属性组件共 70 个动态位，前 64 位占 8 字节，后 6 位占 1 字节。最大业务载荷为 3,862 字节。
 使用 [battle.debug.properties](../MobaDemo.md#战斗-gm-指令) 检查整数边界、枚举、定点数、向量、泛型值、嵌套结构、未标记成员及集合变化。
 检查依次执行非空全量、更新与扩容、缩容与删除、同帧撤销、清空、插入零值、恢复默认值。其他玩家仍按通常的差异链收包。
 

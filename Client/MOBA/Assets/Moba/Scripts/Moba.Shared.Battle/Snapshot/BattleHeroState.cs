@@ -29,8 +29,10 @@ namespace Moba.Battle
             SyncAttributes.MoveSpeed = Movement.Speed;
             return BattleMovementCodec.InMap(Position) && Direction != FixedVector2.Zero
                 && BattleMovementCodec.IsValid(Movement, MoveIntent)
+                && (SyncIntent.TargetId != 0 || (SyncIntent.SecondTargetId == 0 && SyncIntent.LockedSlot == default))
+                && (SyncIntent.SecondTargetId == 0 || SyncIntent.SecondTargetId != SyncIntent.TargetId)
                 && SyncAttributes.MaxHealth > 0 && Health >= 0 && Health <= SyncAttributes.MaxHealth && Mana >= 0 && Mana <= basis.MaxMana
-                && SyncAttributes.AttackDamage >= 0 && SyncAttributes.Armor >= 0 && SyncAttributes.MagicResist >= 0
+                && SyncAttributes.AttackRange > 0 && SyncAttributes.AttackDamage >= 0 && SyncAttributes.Armor >= 0 && SyncAttributes.MagicResist >= 0
                 && SyncAttributes.Tenacity >= 0 && SyncAttributes.Tenacity <= 1
                 && SyncAttributes.HealingReceivedMultiplier >= 0 && SyncAttributes.HealingReceivedMultiplier <= 1
                 && SyncAttributes.TryUpdateAttackInterval(basis);

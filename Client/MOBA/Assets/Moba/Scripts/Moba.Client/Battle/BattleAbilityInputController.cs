@@ -28,6 +28,24 @@ namespace Moba.Client
         internal bool Aiming => Phase is BattleAbilityInputPhase.Aiming or BattleAbilityInputPhase.Charging;
     }
 
+    /// <summary>只用于本机操作。非法请求也保留原始位置或单位，用于显示错误。</summary>
+    internal readonly struct BattleAbilityPreview
+    {
+        internal readonly BattleAbilityInputState State;
+        internal readonly AbilitySpec Spec;
+        internal readonly BattleTargetResult Result;
+        internal BattleTarget Requested => State.PreviewTarget;
+        internal BattleTarget Effective => Result.Target;
+        internal bool Invalid => Requested.Kind != BattleTargetKind.None && Result.Status == BattleTargetStatus.Invalid;
+
+        internal BattleAbilityPreview(in BattleAbilityInputState state, AbilitySpec spec, BattleTargetResult result)
+        {
+            State = state;
+            Spec = spec;
+            Result = result;
+        }
+    }
+
     /// <summary>一局只允许一项待确认的技能操作，摇杆触点单独持有。</summary>
     internal sealed class BattleAbilityInputController
     {
@@ -40,14 +58,18 @@ namespace Moba.Client
         private string _notice;
         private float _noticeUntil;
         private BattleTarget _submittedTarget;
-        private float _markUntil;
+        private uint _submittedSeq;
+        private Vector2 _pickScreen;
+        private bool _pickSelf;
 
         internal BattleAbilityInputState State => _state;
-        // 短暂标出本机点选的目标。服务器锁定与技能执行由各自的权威状态表达。
-        internal BattleTarget Selection => _state.FirstTarget.IsValid ? _state.PreviewTarget
-            : Time.unscaledTime < _markUntil ? _submittedTarget : default;
+        internal BattleHero Hero => _hero;
+        private bool AwaitingTarget => _submittedSeq > _battle.FrameStateSync.LastProcessedCommandSeq;
+        internal BattleTarget Pending => AwaitingTarget ? _submittedTarget : default;
+        internal BattleAbilityPreview Preview => _state.Phase == BattleAbilityInputPhase.Idle ? default
+            : new(_state, Spec, _state.PreviewTarget.Kind == BattleTargetKind.None ? default : Evaluate(_state.PreviewTarget));
         private AbilitySpec Spec => _hero.Abilities[_state.Slot];
-        private bool CanInput => _battle.Controls?.CanControl == true && !_battle.FrameStateSync.IsStopped
+        internal bool CanInput => _battle.Controls?.CanControl == true && !_battle.FrameStateSync.IsStopped
             && _battle.Players.TryGetLocalEntityId(out var id) && id == _hero.Id && BattleTargetRules.IsAlive(_hero);
         internal bool SelectingAlly => _state.Phase == BattleAbilityInputPhase.SelectingTarget && Spec.Ability.TargetType == AbilityTargetType.Ally;
 
@@ -88,6 +110,7 @@ namespace Moba.Client
                 if (Time.unscaledTime < _noticeUntil) return _notice;
                 return _state.Phase switch
                 {
+                    BattleAbilityInputPhase.Idle when AwaitingTarget && _submittedTarget.Kind == BattleTargetKind.None => "Selecting attack target",
                     BattleAbilityInputPhase.SelectingPoint => "Tap the ground",
                     BattleAbilityInputPhase.SelectingTarget when SelectingAlly => "Select an ally or your portrait",
                     BattleAbilityInputPhase.SelectingTarget when _state.InputMode == AbilityInputMode.SelectPair =>
@@ -116,7 +139,7 @@ namespace Moba.Client
                 return;
             }
             _battle.Controls.BeginGesture();
-            _noticeUntil = _markUntil = 0;
+            _noticeUntil = 0;
             var binding = _slots[(int)slot];
             _state = new BattleAbilityInputState
             {
@@ -133,6 +156,7 @@ namespace Moba.Client
                 PointerId = pointer,
                 PressPosition = position
             };
+            if (binding.Mode == AbilityInputMode.MoveTap) _state.PreviewTarget = MoveTarget();
             if (binding.Mode is not (AbilityInputMode.Hold or AbilityInputMode.Charge)) return;
             if (binding.Mode == AbilityInputMode.Hold)
                 _state.PreviewTarget = BattleTarget.FromDirection(_hero.Transform.Direction);
@@ -168,7 +192,7 @@ namespace Moba.Client
                     return;
                 case AbilityInputMode.Aim:
                 case AbilityInputMode.Charge:
-                    var error = _picker.Error(Spec, _state.PreviewTarget);
+                    var error = BattleAbilityTargetPicker.Error(Evaluate(_state.PreviewTarget));
                     if (error != null)
                     {
                         Cancel();
@@ -182,8 +206,7 @@ namespace Moba.Client
                     Finish(default);
                     return;
                 case AbilityInputMode.MoveTap:
-                    var stick = _battle.Input.StickDirection;
-                    Cast(stick == Vector2.zero ? BattleTarget.FromDirection(_hero.Transform.Direction) : BattleAbilityTargetPicker.Direction(stick));
+                    Cast(MoveTarget());
                     return;
                 case AbilityInputMode.Tap:
                 case AbilityInputMode.Toggle:
@@ -193,47 +216,65 @@ namespace Moba.Client
             }
         }
 
-        internal bool BeginPick(int pointer)
+        private BattleTarget MoveTarget()
+        {
+            var stick = _battle.Input.StickDirection;
+            return stick == Vector2.zero ? BattleTarget.FromDirection(_hero.Transform.Direction) : BattleAbilityTargetPicker.Direction(stick);
+        }
+
+        internal bool BeginPick(int pointer, Vector2 screen, bool self = false)
         {
             if (!_state.Selecting || _state.PointerId.HasValue || !CanInput) return false;
             _state.PointerId = pointer;
+            _pickSelf = self;
             _battle.Controls.BeginGesture();
+            DragPick(screen, false);
             return true;
         }
 
-        internal void EndPick(int pointer, Vector2 screen, bool cancel, bool self = false)
+        internal void DragPick(Vector2 screen, bool cancelling)
+        {
+            _pickScreen = screen;
+            _state.IsCancelling = cancelling;
+            var target = _state.Phase == BattleAbilityInputPhase.SelectingPoint ? BattleAbilityTargetPicker.Ground(screen)
+                : _pickSelf ? BattleTarget.FromEntity(_hero.Id) : _picker.PickUnit(screen, Spec.Ability.TargetType);
+            _state.PreviewTarget = _state.FirstTarget.IsValid && target.Kind == BattleTargetKind.Entity
+                ? BattleTarget.FromEntityPair(_state.FirstTarget, target.EntityId) : target;
+        }
+
+        private BattleTargetResult Evaluate(in BattleTarget target)
+        {
+            if (_state.InputMode == AbilityInputMode.SelectPair && target.Kind == BattleTargetKind.Entity)
+                return _picker.FirstEnemy(Spec, target.EntityId);
+            return _picker.Evaluate(Spec, target);
+        }
+
+        internal void EndPick(int pointer, Vector2 screen, bool cancel)
         {
             if (!_state.Selecting || _state.PointerId != pointer) return;
             _state.PointerId = null;
+            _state.IsCancelling = false;
+            _state.PreviewTarget = default;
             if (cancel || !CanInput || !CheckFirst()) return;
-            var target = _state.Phase == BattleAbilityInputPhase.SelectingPoint ? BattleAbilityTargetPicker.Ground(screen)
-                : self ? BattleTarget.FromEntity(_hero.Id) : _picker.PickUnit(screen, Spec.Ability.TargetType);
-            if (_state.InputMode == AbilityInputMode.SelectPair && target.Kind == BattleTargetKind.Entity)
-            {
-                if (!_state.FirstTarget.IsValid)
-                {
-                    if (!_picker.ValidFirst(Spec, target.EntityId))
-                    {
-                        Notice("Out of range");
-                        return;
-                    }
-                    _state.FirstTarget = target.EntityId;
-                    _state.PreviewTarget = target;
-                    _noticeUntil = 0;
-                    return;
-                }
-                target = BattleTarget.FromEntityPair(_state.FirstTarget, target.EntityId);
-            }
-
-            var error = _picker.Error(Spec, target);
+            DragPick(screen, false);
+            var target = _state.PreviewTarget;
+            _state.PreviewTarget = default;
+            var error = BattleAbilityTargetPicker.Error(Evaluate(target));
             if (error != null) Notice(error);
+            else if (_state.InputMode == AbilityInputMode.SelectPair && !_state.FirstTarget.IsValid)
+            {
+                _state.FirstTarget = target.EntityId;
+                _noticeUntil = 0;
+            }
             else Cast(target);
         }
 
         private bool CheckFirst()
         {
-            if (!_state.FirstTarget.IsValid || _picker.ValidFirst(Spec, _state.FirstTarget)) return true;
+            if (!_state.FirstTarget.IsValid || _picker.FirstEnemy(Spec, _state.FirstTarget).Status == BattleTargetStatus.Ready) return true;
             _state.FirstTarget = default;
+            _state.PointerId = null;
+            _state.IsCancelling = false;
             _state.PreviewTarget = default;
             Notice("First target lost");
             return false;
@@ -243,19 +284,28 @@ namespace Moba.Client
         {
             if (_state.Phase == BattleAbilityInputPhase.Idle) return;
             if (!CanInput) Cancel();
+            else if (_state.BeginCommandSeq != 0 && _state.BeginCommandSeq <= _battle.FrameStateSync.LastProcessedCommandSeq
+                && _hero.Intent.HeldCommandSeq != _state.BeginCommandSeq)
+            {
+                // 权威端已拒绝或打断按住操作，不再发送过期的 Release 或 Cancel。
+                _battle.Input.ForgetHeldAbility(_state.BeginCommandSeq);
+                _state = default;
+                Notice("Ability interrupted");
+            }
             else if (_state.Aiming) _state.PreviewTarget = _picker.Aim(Spec, _state.Offset, Radius);
-            else CheckFirst();
+            else if (_state.InputMode == AbilityInputMode.MoveTap) _state.PreviewTarget = MoveTarget();
+            else if (_state.Selecting && CheckFirst() && _state.PointerId.HasValue) DragPick(_pickScreen, _state.IsCancelling);
         }
 
         private void Cast(BattleTarget target)
         {
             _noticeUntil = 0;
-            if (!_battle.Input.SendCommand(BattleCommand.CastAbility(_state.Slot, target), out _))
+            if (!_battle.Input.SendCommand(BattleCommand.CastAbility(_state.Slot, target), out uint sequence))
                 Notice("Input unavailable");
-            else if (target.Kind is BattleTargetKind.Entity or BattleTargetKind.EntityPair)
+            else if (_state.Slot == AbilitySlot.BasicAttack || target.Kind is BattleTargetKind.Entity or BattleTargetKind.EntityPair)
             {
                 _submittedTarget = target;
-                _markUntil = Time.unscaledTime + .65f;
+                _submittedSeq = sequence;
             }
             _state = default;
         }
@@ -271,7 +321,8 @@ namespace Moba.Client
             if (_state.BeginCommandSeq != 0)
                 _battle.Input.FinishHeldAbility(BattleCommand.CancelAbility(_state.Slot, _state.BeginCommandSeq));
             _state = default;
-            _noticeUntil = _markUntil = 0;
+            _noticeUntil = 0;
+            _submittedSeq = 0;
         }
     }
 }

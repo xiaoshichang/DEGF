@@ -7,6 +7,42 @@ using Moba.Battle;
 
 namespace Moba.Share.Data
 {
+    [Serializable, DataContract]
+    public struct AbilityShapeConfig
+    {
+        [DataMember(Name = "radius", Order = 0, EmitDefaultValue = false)] public double Radius;
+        [DataMember(Name = "innerRadius", Order = 1, EmitDefaultValue = false)] public double InnerRadius;
+        [DataMember(Name = "width", Order = 2, EmitDefaultValue = false)] public double Width;
+        [DataMember(Name = "angleDegrees", Order = 3, EmitDefaultValue = false)] public double AngleDegrees;
+        [DataMember(Name = "distance", Order = 4, EmitDefaultValue = false)] public double Distance;
+
+        internal void Validate(AbilityIndicatorType type, double castRange)
+        {
+            bool circle = type is AbilityIndicatorType.SelfCircle or AbilityIndicatorType.GroundCircle or AbilityIndicatorType.PlacementCircle;
+            bool sector = type == AbilityIndicatorType.Sector;
+            bool strip = type is AbilityIndicatorType.DirectionArrow or AbilityIndicatorType.Rectangle
+                or AbilityIndicatorType.ReturnArrow or AbilityIndicatorType.Knockback;
+            Check("作用半径", Radius, circle);
+            Check("完整宽度", Width, strip);
+            Check("扇形夹角", AngleDegrees, sector);
+            Check("击退距离", Distance, type == AbilityIndicatorType.Knockback);
+            if (AngleDegrees > 360) throw new InvalidDataException("扇形夹角不能超过 360 度。");
+            if (InnerRadius != 0 && (!AbilityConfig.ValidNumber(InnerRadius) || !(circle || sector)
+                || InnerRadius >= (sector ? castRange : Radius)))
+                throw new InvalidDataException("内圈半径只适用于圆形或扇形，须为小于外圈半径的正数，最多四位小数。");
+        }
+
+        private static void Check(string label, double value, bool required)
+        {
+            if (!required && value != 0) throw new InvalidDataException($"当前指示器不使用{label}，请显式清零。");
+            if (required && (!AbilityConfig.ValidNumber(value) || value == 0))
+                throw new InvalidDataException($"{label}须为正数，最多四位小数。");
+        }
+
+        internal AbilityShape Build() => new((FixedPoint)Radius, (FixedPoint)InnerRadius, (FixedPoint)Width,
+            (FixedPoint)AngleDegrees, (FixedPoint)Distance);
+    }
+
     /// <summary>技能静态配置。施法距离用米，时长用秒，充能上限为 0 表示不使用充能。</summary>
     [Serializable, DataContract]
     [JsonConfig("Ability", Key = nameof(Id))]
@@ -27,6 +63,7 @@ namespace Moba.Share.Data
         [DataMember(Name = "maxCharges", Order = 12, IsRequired = true)] public int MaxCharges;
         [DataMember(Name = "rechargeSeconds", Order = 13, IsRequired = true)] public double RechargeSeconds;
         [DataMember(Name = "conflict", Order = 14, EmitDefaultValue = false)] public AbilityConflictConfig Conflict;
+        [DataMember(Name = "shape", Order = 15, EmitDefaultValue = false)] public AbilityShapeConfig Shape;
 
         partial void ValidateConfig()
         {
@@ -37,6 +74,7 @@ namespace Moba.Share.Data
             var target = AbilityOperationOptions.Validate(this);
             if (!ValidNumber(CastRange) || (target == AbilityTargetType.Self ? CastRange != 0 : CastRange == 0))
                 throw new InvalidDataException("自身技能距离必须为 0，其他技能距离必须为正数（米），最多四位小数。");
+            Shape.Validate(Enum.Parse<AbilityIndicatorType>(IndicatorType), CastRange);
             if (ManaCost < 0)
                 throw new InvalidDataException("技能法力消耗不能为负数。");
             if (!ValidNumber(CooldownSeconds) || !ValidNumber(CastPointSeconds) || !ValidNumber(RecoverySeconds) || !ValidNumber(RechargeSeconds))
@@ -46,7 +84,7 @@ namespace Moba.Share.Data
             Conflict?.Validate(this);
         }
 
-        private static bool ValidNumber(double value) =>
+        internal static bool ValidNumber(double value) =>
             value >= 0 && value <= int.MaxValue / 10000.0 && Math.Round(value, 4) == value;
 
         internal Ability CreateAbility()
@@ -59,7 +97,7 @@ namespace Moba.Share.Data
             };
             return new Ability(Id, Enum.Parse<AbilityTargetType>(TargetType), Enum.Parse<AbilityOutOfRangePolicy>(OutOfRangePolicy),
                 trigger, (FixedPoint)CastRange, ManaCost, (FixedPoint)CooldownSeconds, (FixedPoint)CastPointSeconds,
-                (FixedPoint)RecoverySeconds, MaxCharges, (FixedPoint)RechargeSeconds);
+                (FixedPoint)RecoverySeconds, MaxCharges, (FixedPoint)RechargeSeconds, Shape.Build());
         }
     }
 }

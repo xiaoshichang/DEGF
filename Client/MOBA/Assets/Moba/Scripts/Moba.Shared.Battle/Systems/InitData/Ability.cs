@@ -16,6 +16,21 @@ namespace Moba.Battle
 
     public enum AbilityOutOfRangePolicy { Reject, Chase, ClampToRange }
 
+    /// <summary>作用范围的静态尺寸。距离以米为单位，宽度和角度均为完整跨度。</summary>
+    public readonly struct AbilityShape
+    {
+        public readonly FixedPoint Radius, InnerRadius, Width, AngleDegrees, Distance;
+
+        public AbilityShape(FixedPoint radius, FixedPoint innerRadius, FixedPoint width, FixedPoint angleDegrees, FixedPoint distance)
+        {
+            Radius = radius;
+            InnerRadius = innerRadius;
+            Width = width;
+            AngleDegrees = angleDegrees;
+            Distance = distance;
+        }
+    }
+
     /// <summary>双端共享只读定义。普攻的有效射程、前摇和攻击间隔由 AbilitySpec 读取所属单位属性。</summary>
     public sealed class Ability
     {
@@ -30,6 +45,7 @@ namespace Moba.Battle
         public AbilityTargetType TargetType { get; }
         public AbilityOutOfRangePolicy OutOfRangePolicy { get; }
         public FixedPoint CastRange { get; }
+        public AbilityShape Shape { get; }
         public int ManaCost { get; }
         public FixedPoint CooldownSeconds { get; }
         public FixedPoint CastPointSeconds { get; }
@@ -50,7 +66,7 @@ namespace Moba.Battle
 
         public Ability(int id, AbilityTargetType targetType, AbilityOutOfRangePolicy outOfRangePolicy, AbilityInputTrigger inputTrigger,
             FixedPoint castRange, int manaCost, FixedPoint cooldownSeconds,
-            FixedPoint castPointSeconds, FixedPoint recoverySeconds, int maxCharges, FixedPoint rechargeSeconds)
+            FixedPoint castPointSeconds, FixedPoint recoverySeconds, int maxCharges, FixedPoint rechargeSeconds, AbilityShape shape)
         {
             Id = id;
             Type = AbilityType.Skill;
@@ -59,6 +75,7 @@ namespace Moba.Battle
             TargetType = targetType;
             OutOfRangePolicy = outOfRangePolicy;
             CastRange = castRange;
+            Shape = shape;
             ManaCost = manaCost;
             CooldownSeconds = cooldownSeconds;
             CastPointSeconds = castPointSeconds;

@@ -12,5 +12,9 @@
   "castPointSeconds": 0.35,
   "recoverySeconds": 0.25,
   "maxCharges": 0,
-  "rechargeSeconds": 0
+  "rechargeSeconds": 0,
+  "shape": {
+    "angleDegrees": 120,
+    "innerRadius": 2.5
+  }
 }

@@ -206,13 +206,30 @@ namespace Moba.Editor
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("目标与距离", EditorStyles.boldLabel);
             _ability.TargetType = DrawOption("目标类型", _ability.TargetType, AbilityOperationOptions.Targets);
-            _ability.CastRange = EditorGUILayout.DoubleField("施法距离（米）", _ability.CastRange);
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("操作与预览", EditorStyles.boldLabel);
             var target = Enum.Parse<AbilityTargetType>(_ability.TargetType);
             _ability.InputMode = DrawOption("输入方式", _ability.InputMode, AbilityOperationOptions.InputModes, target);
-            _ability.IndicatorType = DrawOption("指示器", _ability.IndicatorType, AbilityOperationOptions.IndicatorTypes, target);
             _ability.OutOfRangePolicy = DrawOption("超距策略", _ability.OutOfRangePolicy, AbilityOperationOptions.OutOfRangePolicies, target);
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("范围与指示器", EditorStyles.boldLabel);
+            _ability.CastRange = EditorGUILayout.DoubleField("施法距离（米）", _ability.CastRange);
+            _ability.IndicatorType = DrawOption("指示器", _ability.IndicatorType, AbilityOperationOptions.IndicatorTypes, target);
+            var type = Enum.Parse<AbilityIndicatorType>(_ability.IndicatorType);
+            ref var shape = ref _ability.Shape;
+            // 切换类型后保留旧值供编辑者手动清除，直到校验通过。
+            bool circle = type is AbilityIndicatorType.SelfCircle or AbilityIndicatorType.GroundCircle or AbilityIndicatorType.PlacementCircle;
+            if (circle || shape.Radius != 0)
+                shape.Radius = EditorGUILayout.DoubleField("作用半径（米）", shape.Radius);
+            if (circle || type == AbilityIndicatorType.Sector || shape.InnerRadius != 0)
+                shape.InnerRadius = EditorGUILayout.DoubleField("内圈半径（米，0 关闭）", shape.InnerRadius);
+            if (type is AbilityIndicatorType.DirectionArrow or AbilityIndicatorType.ReturnArrow or AbilityIndicatorType.Rectangle
+                or AbilityIndicatorType.Knockback || shape.Width != 0)
+                shape.Width = EditorGUILayout.DoubleField("完整宽度（米）", shape.Width);
+            if (type == AbilityIndicatorType.Sector || shape.AngleDegrees != 0)
+                shape.AngleDegrees = EditorGUILayout.DoubleField("扇形夹角（度）", shape.AngleDegrees);
+            if (type == AbilityIndicatorType.Knockback || shape.Distance != 0)
+                shape.Distance = EditorGUILayout.DoubleField("击退距离（米）", shape.Distance);
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("技能描述", EditorStyles.boldLabel);
             EditorGUILayout.LabelField(_ability.Description, EditorStyles.wordWrappedLabel);

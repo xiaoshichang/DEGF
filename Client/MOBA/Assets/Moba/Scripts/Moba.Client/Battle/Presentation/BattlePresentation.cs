@@ -10,6 +10,9 @@ namespace Moba.Client
     {
         private BattlePoseBindings _bindings;
         private BattleSceneView _scene;
+        private BattleIndicatorRenderer _draw;
+        private BattleIndicatorPresentation _indicators;
+        internal BattleTargetPresentation Targets { get; private set; }
         internal BattleHeroPresentation Heroes { get; } = new BattleHeroPresentation();
         internal BattleCamera Camera { get; private set; }
 
@@ -30,6 +33,9 @@ namespace Moba.Client
             _scene = new BattleSceneView();
             _scene.Init();
             Heroes.Init(_scene, heroes, localId, navigation);
+            _draw = new BattleIndicatorRenderer(_scene);
+            _indicators = new BattleIndicatorPresentation(_draw, Heroes);
+            Targets = new BattleTargetPresentation(_draw, Heroes);
             Camera = new BattleCamera();
             Camera.Init(_scene.Root, Heroes.LocalPosition);
         }
@@ -50,7 +56,7 @@ namespace Moba.Client
         internal void CaptureLocalBindings() => _bindings.Capture();
 
         /// <summary>每轮只显示一次。镜头跟随英雄校正后的最终显示位置。</summary>
-        internal void Render(in BattlePresentationFrame frame)
+        internal void Render(in BattlePresentationFrame frame, BattleAbilityInputController input, ClientBattleFrameStateSync sync)
         {
             _bindings.Render(frame.LocalAlpha);
             if (_scene == null)
@@ -60,6 +66,14 @@ namespace Moba.Client
 
             float maxTurnDegrees = Mathf.Max(0f, TurnSpeedDegreesPerSecond) * Time.unscaledDeltaTime;
             Heroes.Render(frame, maxTurnDegrees);
+            if (input != null && input.CanInput)
+            {
+                var preview = input.Preview;
+                _indicators.Render(preview, input.Hero);
+                Targets.Render(input, preview, sync);
+            }
+            else Targets.Clear();
+            _draw.Submit();
             Camera.Render(Heroes.LocalPosition);
         }
 
@@ -67,6 +81,10 @@ namespace Moba.Client
         {
             Camera?.UnInit();
             Camera = null;
+            Targets = null;
+            _indicators = null;
+            _draw?.UnInit();
+            _draw = null;
             Heroes.UnInit();
             _scene?.UnInit();
             _scene = null;

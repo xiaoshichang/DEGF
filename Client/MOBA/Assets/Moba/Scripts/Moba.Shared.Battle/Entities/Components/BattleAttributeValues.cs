@@ -11,7 +11,6 @@ namespace Moba.Battle
         public int MaxMana { get; internal set; }
         public int AbilityPower { get; internal set; }
         public FixedPoint MoveSpeed { get; internal set; }
-        public FixedPoint AttackRange { get; internal set; }
         public FixedPoint AttackIntervalSeconds { get; internal set; }
         public FixedPoint AttackWindupSeconds { get; internal set; }
         public FixedPoint CollisionRadius { get; internal set; }

@@ -9,6 +9,7 @@ namespace Moba.Client
     internal sealed class BattleHeroPresentation
     {
         private BattleHeroView[] _views;
+        private BattleAnimationTimeline _replayAnimations;
         private readonly float[] _healthRatios = new float[BattleSeat.Capacity];
         private BattleNavigationSystem _navigation;
         private readonly BattleRenderCorrection _correction = new BattleRenderCorrection();
@@ -92,7 +93,21 @@ namespace Moba.Client
             LocalSlot = slot;
         }
 
-        internal void Render(in BattlePresentationFrame frame, float maxTurnDegrees, float speed, float? seekTime)
+        internal void InitReplay(BattleReplayFile file) => _replayAnimations = new BattleAnimationTimeline(file, _views);
+
+        internal void RenderReplay(in BattlePresentationFrame frame, int step)
+        {
+            // 位置、朝向和动作都取自同一播放时刻，倒拖不依赖上一轮显示的姿势。
+            for (int i = 0; i < frame.Heroes.Length; ++i)
+            {
+                SampleAttributes(i, frame.Heroes[i]);
+                var pose = BattleHeroPose.Sample(frame.Heroes[i], frame.NextHeroes[i], frame.RenderAlpha, _navigation, false);
+                _views[i].ApplyReplayPose(pose);
+            }
+            _replayAnimations.Sample(step, frame);
+        }
+
+        internal void Render(in BattlePresentationFrame frame, float maxTurnDegrees)
         {
             // 帧末状态描述本次插值对应的逻辑步。播放耗尽时保持最后的权威状态。
             var next = frame.NextHeroes.IsEmpty ? frame.Heroes : frame.NextHeroes;
@@ -128,8 +143,7 @@ namespace Moba.Client
                     if (frame.RenderAlpha >= 1) SampleAttributes(i, next[i]);
                     else SampleAttributes(i, frame.Heroes[i]);
                     var pose = BattleHeroPose.Sample(frame.Heroes[i], next[i], frame.RenderAlpha, _navigation, false);
-                    var locomotion = seekTime.HasValue || speed == 0 ? frame.Heroes[i].Movement.Locomotion : next[i].Movement.Locomotion;
-                    _views[i].ApplyPose(pose, locomotion, maxTurnDegrees, speed, seekTime);
+                    _views[i].ApplyPose(pose, next[i].Movement.Locomotion, maxTurnDegrees);
                 }
             }
         }
@@ -143,6 +157,8 @@ namespace Moba.Client
 
         internal void UnInit()
         {
+            _replayAnimations?.Dispose();
+            _replayAnimations = null;
             LocalAttributes = default;
             ResetCorrection();
             _views = null;

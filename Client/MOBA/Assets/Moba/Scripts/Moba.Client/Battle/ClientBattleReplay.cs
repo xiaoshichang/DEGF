@@ -25,6 +25,7 @@ namespace Moba.Client
             client.Battle.Init(init, _file.Map, BattleEntitySimulationMode.Proxy, client.Input);
             // 初始镜头跟随一号位，不为观察者创建玩家或预测实体。
             client.Presentation.Init(init.Heroes, init.Heroes[0].EntityId, client.Battle.GetSystem<BattleNavigationSystem>());
+            client.Presentation.Heroes.InitReplay(_file);
         }
 
         internal void Toggle()
@@ -44,11 +45,9 @@ namespace Moba.Client
         {
             if (!_seeking && Playing)
                 _position = Math.Min(Count, _position + elapsed * BattleInstance.FrameRate * Speed);
-            bool atEnd = Step == Count && Playing;
-            if (atEnd) Playing = false;
+            if (Step == Count) Playing = false;
 
             var current = _file.Seek(Step);
-            bool jump = _seeking || atEnd;
             if (_current != current)
             {
                 _current = current;
@@ -57,8 +56,7 @@ namespace Moba.Client
 
             var next = Step == Count ? current : _file.Seek(Step + 1);
             var sample = new BattlePresentationFrame(_current.Heroes, next.Heroes, Alpha, -1, default, default, Alpha);
-            float? seekTime = jump ? (float)(_position / BattleInstance.FrameRate) : null;
-            client.Presentation.Render(sample, null, null, Playing ? Speed : 0, seekTime);
+            client.Presentation.Render(sample, null, null, Step);
             _seeking = false;
         }
 

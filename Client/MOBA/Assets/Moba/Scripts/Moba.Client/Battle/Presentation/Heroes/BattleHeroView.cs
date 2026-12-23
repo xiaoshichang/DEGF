@@ -3,15 +3,14 @@ using UnityEngine;
 
 namespace Moba.Client
 {
-    /// <summary>一个席位一个实例。只有这里写入英雄根节点和模型动画。</summary>
+    /// <summary>一个席位一个实例。负责英雄根节点，回放期间由时间轴接管模型动画。</summary>
     internal sealed class BattleHeroView
     {
         private static readonly int Speed = Animator.StringToHash("Speed");
         private readonly Transform _root;
-        private readonly Animator _model;
         private Transform _highlight;
-        private float _speed = 1;
 
+        internal Animator Model { get; }
         internal Sprite Icon { get; }
         internal Vector3 Position => _root.position;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -26,8 +25,8 @@ namespace Moba.Client
             _root.SetParent(parent, false);
             var model = Object.Instantiate(prefab, _root, false);
             model.transform.localScale *= 1.12f;
-            _model = model.GetComponent<Animator>();
-            _model.applyRootMotion = false;
+            Model = model.GetComponent<Animator>();
+            Model.applyRootMotion = false;
             var pose = BattleHeroPose.ToPose(hero.SpawnPosition, hero.SpawnDirection);
             _root.SetLocalPositionAndRotation(pose.position, pose.rotation);
             if (shadow != null)
@@ -82,22 +81,14 @@ namespace Moba.Client
         }
 
         /// <summary>从上次显示的朝向转向采样目标，每个渲染帧仅推进一次，预测重放不消耗转角。</summary>
-        internal void ApplyPose(Pose pose, BattleLocomotionState locomotion, float maxTurnDegrees, float speed = 1, float? seekTime = null)
+        internal void ApplyPose(Pose pose, BattleLocomotionState locomotion, float maxTurnDegrees)
         {
             var rotation = Quaternion.RotateTowards(_root.localRotation, pose.rotation, maxTurnDegrees);
             _root.SetLocalPositionAndRotation(pose.position, rotation);
             bool running = locomotion == BattleLocomotionState.Run;
-            _model.SetFloat(Speed, running ? 1 : 0);
-            if (_speed != speed)
-            {
-                _model.speed = _speed = speed;
-            }
-            if (seekTime.HasValue)
-            {
-                // 录像没有 Animator 过渡历史。跳转时按录像秒数直接采样循环动作。
-                _model.PlayInFixedTime(running ? "Base Layer.Run" : "Base Layer.Idle", 0, seekTime.Value);
-                _model.Update(0);
-            }
+            Model.SetFloat(Speed, running ? 1 : 0);
         }
+
+        internal void ApplyReplayPose(Pose pose) => _root.SetLocalPositionAndRotation(pose.position, pose.rotation);
     }
 }

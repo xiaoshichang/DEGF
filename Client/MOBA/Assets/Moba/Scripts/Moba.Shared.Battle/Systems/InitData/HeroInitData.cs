@@ -13,6 +13,13 @@ namespace Moba.Battle
         public BattleAttributeValues Attributes => Definition.Attributes;
         public FixedPoint CollisionRadius => Attributes.CollisionRadius;
 
+        public static HeroInitData AtSpawn(BattleSeat seat, BattleEntityId id, HeroDefinition definition)
+        {
+            int facing = seat.TeamId == 1 ? 1 : -1;
+            int offset = ((seat.SeatId - 1) % BattleSeat.TeamSize - BattleSeat.TeamSize / 2) * 2;
+            return new HeroInitData(seat, id, new FixedVector2(-65 * facing, offset), new FixedVector2(facing, 0), definition);
+        }
+
         public HeroInitData(BattleSeat seat, BattleEntityId entityId, FixedVector2 spawnPosition, FixedVector2 spawnDirection,
             HeroDefinition definition)
         {

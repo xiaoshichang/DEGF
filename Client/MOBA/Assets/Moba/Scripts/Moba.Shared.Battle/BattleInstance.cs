@@ -13,6 +13,10 @@ namespace Moba.Battle
         private readonly List<BattleSystem> _systems = new();
         private int _initializedCount;
         private bool _isTicking;
+#if DE_SERVER
+        internal BattleRecorder Recorder { get; set; }
+        internal bool IsTicking => _isTicking;
+#endif
 
         public bool IsInitialized { get; private set; }
 

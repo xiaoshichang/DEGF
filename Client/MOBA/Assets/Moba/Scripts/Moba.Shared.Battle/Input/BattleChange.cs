@@ -1,0 +1,49 @@
+using System;
+
+namespace Moba.Battle
+{
+    public enum BattleChangeKind : byte
+    {
+        Damage, Heal, SpendMana, RestoreMana, Add, Update, Remove
+    }
+
+    /// <summary>外部直接作用于权威英雄的修改。录像的编号仅在该局和该单位内有效，不接受网络输入。</summary>
+    public readonly struct BattleChange
+    {
+        public BattleChangeKind Kind { get; }
+        public int Amount { get; }
+        public BattleAttributeModifier Modifier { get; }
+        public ulong Handle { get; }
+
+        public BattleChange(BattleChangeKind kind, int amount = 0, BattleAttributeModifier modifier = default, ulong handle = 0)
+        {
+            Kind = kind;
+            Amount = amount;
+            Modifier = modifier;
+            Handle = handle;
+        }
+
+#if DE_SERVER
+        public BattleModifierHandle Apply(BattleHero hero, BattleModifierHandle source = default)
+        {
+            BattleModifierHandle added = default;
+            var resources = hero.Resources;
+            switch (Kind)
+            {
+                case BattleChangeKind.Damage: resources.LoseHealth(Amount); break;
+                case BattleChangeKind.Heal: resources.Heal(Amount); break;
+                case BattleChangeKind.SpendMana:
+                    if (!resources.TrySpendMana(Amount)) throw new InvalidOperationException("Insufficient mana.");
+                    break;
+                case BattleChangeKind.RestoreMana: resources.RestoreMana(Amount); break;
+                case BattleChangeKind.Add: added = hero.Attributes.AddModifiers(Modifier); break;
+                case BattleChangeKind.Update: hero.Attributes.UpdateModifiers(source, Modifier); break;
+                case BattleChangeKind.Remove: hero.Attributes.RemoveModifiers(source); break;
+                default: throw new ArgumentOutOfRangeException(nameof(Kind));
+            }
+            hero.Battle.Recorder?.Change(hero.Id, new BattleChange(Kind, Amount, Modifier, added.IsValid ? added.Value : source.Value));
+            return added;
+        }
+#endif
+    }
+}

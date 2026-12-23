@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Moba.Shared.Battle/Moba.Shared.Battle.csproj" />
+    <ProjectReference Include="../Moba.Share.Data/Moba.Share.Data.csproj" />
+    <Content Include="../../../Data/MOBA/Json/**/*.json" Link="Data/Json/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../../Client/MOBA/Assets/Moba/Asb/Map/Lane.bytes" Link="Data/Lane.bytes" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

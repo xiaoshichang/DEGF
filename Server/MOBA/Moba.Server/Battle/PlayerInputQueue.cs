@@ -7,7 +7,8 @@ namespace Moba;
 internal sealed class PlayerInputQueue
 {
     private const int Capacity = 64;
-    private readonly ServerMOBAAvatar _avatar;
+    private readonly Func<ulong, bool> _isCurrentSession;
+    private readonly Action<Guid, uint, BattleCommandResult, BattleTargetResult?>? _report;
     private readonly Queue<(ulong ScheduledFrameID, BattleInput Input, sbyte Margin)> _pending = new(Capacity);
     private ulong _sessionId;
     private bool _stopPreviousSession;
@@ -16,17 +17,15 @@ internal sealed class PlayerInputQueue
     private uint _lastProcessedSeq;
     private sbyte _lastMargin = BattleFrameSnapshot.NoInputMargin;
 
-    public PlayerInputQueue(ServerMOBAAvatar avatar, BattleEntityId entityId)
+    public PlayerInputQueue(BattleEntityId entityId, Func<ulong, bool> isCurrentSession,
+        Action<Guid, uint, BattleCommandResult, BattleTargetResult?>? report = null)
     {
-        _avatar = avatar;
+        _isCurrentSession = isCurrentSession;
+        _report = report;
         EntityId = entityId;
     }
 
     public BattleEntityId EntityId { get; }
-
-    private bool IsCurrentSession(ulong sessionId) =>
-        _avatar.IsInitialized && !_avatar.IsLoggingOut && _avatar.SessionCmpt.IsClientReady
-        && _avatar.SessionCmpt.ClientSessionId == sessionId;
 
     public void Enqueue(ulong sessionId, ulong earliestFrameID, BattleInput input)
     {
@@ -68,7 +67,7 @@ internal sealed class PlayerInputQueue
         {
             return;
         }
-        bool valid = IsCurrentSession(_sessionId);
+        bool valid = _isCurrentSession(_sessionId);
         if (_stopPreviousSession || !valid)
         {
             intents.ClearControl(EntityId);
@@ -90,7 +89,7 @@ internal sealed class PlayerInputQueue
             _lastMargin = next.Margin;
 #if DEBUG
             if (next.Input.CommandType != (byte)BattleCommandType.MoveDirection)
-                _avatar.ReportBattleTarget(intents.Battle.GetSystem<BattleInitDataSystem>().BattleId, next.Input.CommandSeq, result, target);
+                _report?.Invoke(intents.Battle.GetSystem<BattleInitDataSystem>().BattleId, next.Input.CommandSeq, result, target);
 #endif
         }
 
@@ -106,7 +105,7 @@ internal sealed class PlayerInputQueue
     {
         commandSeq = 0;
         margin = BattleFrameSnapshot.NoInputMargin;
-        if (!IsCurrentSession(sessionId))
+        if (!_isCurrentSession(sessionId))
         {
             return false;
         }

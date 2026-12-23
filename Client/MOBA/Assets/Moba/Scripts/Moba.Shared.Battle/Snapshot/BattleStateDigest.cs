@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using FixedNumerics;
+#if DE_SERVER
+using System.Linq;
+using ShareLibrary.Randomness;
+#endif
+
+namespace Moba.Battle
+{
+    /// <summary>快照摘要按正式全量编码计算，模拟摘要另含未同步的状态。详细字段仅在定位差异时收集。</summary>
+    public readonly struct BattleStateDigest
+    {
+        public ulong Sync { get; }
+        public ulong Simulation { get; }
+
+        internal BattleStateDigest(ulong sync, ulong simulation)
+        {
+            Sync = sync;
+            Simulation = simulation;
+        }
+
+        public static ulong Hash(ReadOnlySpan<byte> bytes)
+        {
+            ulong hash = 14695981039346656037UL;
+            foreach (byte b in bytes) hash = unchecked((hash ^ b) * 1099511628211UL);
+            return hash;
+        }
+
+        public static ulong MapHash(BattleNavigationMap map)
+        {
+            using var stream = new MemoryStream();
+            map.Write(stream);
+            return Hash(stream.GetBuffer().AsSpan(0, (int)stream.Length));
+        }
+
+#if DE_SERVER
+        public static BattleStateDigest Capture(BattleInstance battle, ReadOnlySpan<byte> full, uint lastEntityId,
+            IDictionary<string, ulong> fields = null)
+        {
+            ulong sync = Hash(full);
+            ulong hash = sync;
+            string prefix = "";
+            void Add(string name, ulong value)
+            {
+                hash = unchecked((hash ^ value) * 1099511628211UL);
+                fields?.Add(prefix + name, value);
+            }
+            void Number(string name, long value) => Add(name, unchecked((ulong)value));
+            void Vector(string name, FixedVector2 value)
+            {
+                Number(fields == null ? name : name + ".X", value.X.Raw);
+                Number(fields == null ? name : name + ".Y", value.Y.Raw);
+            }
+
+            Add("Step", battle.CurrentFrameID);
+            Add("LastEntityId", lastEntityId);
+            var random = battle.GetSystem<BattleRandomSystem>().CaptureState();
+            Add("Random.State", random.State);
+            Add("Random.Increment", random.Increment);
+            foreach (var entity in battle.GetSystem<BattleEntitySystem>().Entities)
+            {
+                var hero = (BattleHero)entity;
+                if (fields != null) prefix = $"Hero[{hero.Id.Value}].";
+                Add("Id", hero.Id.Value);
+                var attributes = hero.Attributes;
+                var state = hero.Movement.State;
+                Vector("Position", hero.Transform.Position);
+                Vector("Direction", hero.Transform.Direction);
+                Number("Health", hero.Resources.CurrentHealth);
+                Number("Mana", hero.Resources.CurrentMana);
+                Number("MaxHealth", attributes.MaxHealth.CurrentValue);
+                Number("AttackDamage", attributes.AttackDamage.CurrentValue);
+                Number("Armor", attributes.Armor.CurrentValue);
+                Number("MagicResist", attributes.MagicResist.CurrentValue);
+                Number("Tenacity", attributes.Tenacity.CurrentValue.Raw);
+                Number("AttackSpeedBonus", attributes.AttackSpeedBonus.CurrentValue.Raw);
+                Number("HealingReceivedMultiplier", attributes.HealingReceivedMultiplier.CurrentValue.Raw);
+                Number("Move.X", hero.Intent.MoveIntent.DirectionX);
+                Number("Move.Y", hero.Intent.MoveIntent.DirectionY);
+                Add("Control", (byte)hero.Movement.Control);
+                Add("Locomotion", (byte)hero.Movement.Locomotion);
+                Add("Mode", (byte)state.Mode);
+                Number("Movement.X", state.DirectionX);
+                Number("Movement.Y", state.DirectionY);
+                Vector("Movement.Unit", state.UnitDirection);
+                Add("Chase.Failure", (byte)hero.Movement.LastChaseFailure);
+                Number("Speed", state.Speed.Raw);
+                Number("Blocked", state.IsBlocked ? 1 : 0);
+                Number("Remainder", state.Remainder.Raw);
+                Add("Intent.Active", hero.Intent.AbilityIntent.HasValue ? 1UL : 0UL);
+                var intent = hero.Intent.AbilityIntent.GetValueOrDefault();
+                Add("Intent.Seq", intent.CommandSeq);
+                Add("Intent.Begin", intent.BeginCommandSeq);
+                Add("Intent.Type", (byte)intent.Type);
+                Add("Intent.Slot", (byte)intent.Slot);
+                Add("Target.Kind", (byte)intent.Target.Kind);
+                Add("Target.First", intent.Target.EntityId.Value);
+                Add("Target.Second", intent.Target.SecondEntityId.Value);
+                Vector("Target.Vector", intent.Target.Vector);
+                Add("Path.ID", state.PathID);
+                Vector("Path.Start", state.PathStart);
+                Number("Path.Traveled", state.Traveled.Raw);
+                Number("Path.Next", state.NextCorner);
+                Number("Path.Count", state.Path.Length);
+                for (int i = 0; i < state.Path.Length; i++)
+                    Vector(fields == null ? "" : $"Path[{i}]", state.Path[i]);
+                var chase = hero.Movement.Chase;
+                Add("Chase.Seq", chase.CommandSeq);
+                Add("Chase.Target", chase.TargetId.Value);
+                Vector("Chase.Last", chase.LastTargetPosition);
+                Vector("Chase.Current", chase.TargetPosition);
+                Number("Chase.Range", chase.LastCastRange.Raw);
+                Number("Chase.Elapsed", chase.RepathElapsed.Raw);
+                Add("LastModifierId", attributes.LastModifierId);
+                if (attributes.LastModifierId == 0) continue;
+                string owner = prefix;
+                int index = 0;
+                foreach (var (handle, modifier) in attributes.EnumerateModifiers().OrderBy(x => x.Handle.Value))
+                {
+                    if (fields != null) prefix = $"Hero[{hero.Id.Value}].Modifiers[{index}].";
+                    Add("Owner", handle.Value);
+                    Add("Attribute", (byte)modifier.Attribute);
+                    Add("Operation", (byte)modifier.Operation);
+                    Number("Magnitude", modifier.Magnitude.Raw);
+                    ++index;
+                }
+                prefix = owner;
+                Number("Modifiers.Count", index);
+            }
+            fields?.Add("FullPayload", sync);
+            return new BattleStateDigest(sync, hash);
+        }
+#endif
+    }
+}

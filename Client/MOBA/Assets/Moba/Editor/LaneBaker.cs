@@ -109,9 +109,13 @@ namespace Moba.Editor
                 DestroyImmediate(_texture);
             }
             using var file = File.OpenRead(LaneBaker.Folder + "Lane.bytes");
-            var map = BattleNavigationMap.Read(file);
+            _texture = CreateTexture(BattleNavigationMap.Read(file));
+        }
+
+        internal static Texture2D CreateTexture(BattleNavigationMap map)
+        {
             const int size = BattleNavigationMap.Size;
-            _texture = new Texture2D(size, size, TextureFormat.RGB24, false) { filterMode = FilterMode.Point };
+            var texture = new Texture2D(size, size, TextureFormat.RGB24, false) { filterMode = FilterMode.Point };
             var pixels = new Color32[size * size];
             for (int y = 0; y < size; ++y)
             {
@@ -125,8 +129,9 @@ namespace Moba.Editor
                         : new Color32(82, 146, 112, 255);
                 }
             }
-            _texture.SetPixels32(pixels);
-            _texture.Apply();
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            return texture;
         }
 
         private void OnGUI()

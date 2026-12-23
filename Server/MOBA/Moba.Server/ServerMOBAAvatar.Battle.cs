@@ -36,7 +36,7 @@ public partial class ServerMOBAAvatar
 
         try
         {
-            string result = battle.AttributeCommands.Execute(hero, command, amount, handle, attribute, operation, magnitude);
+            string result = battle.AttributeCommands.Execute(hero, command, amount, handle, attribute, operation, magnitude, battle.Recorder);
             CallClient("ReceiveBattleAttributeResult", battleId, 0, result);
         }
         catch (Exception ex) when (ex is ArgumentException or OverflowException)

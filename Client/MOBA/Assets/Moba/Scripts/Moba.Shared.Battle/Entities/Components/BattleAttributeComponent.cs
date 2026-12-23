@@ -13,10 +13,12 @@ namespace Moba.Battle
         private Dictionary<BattleModifierHandle, BattleAttributeModifier[]> _modifiers = new();
         private bool _notifying;
 
+        internal ulong LastModifierId => _lastModifierId;
+
         /// <summary>实体销毁后，已发出的句柄全部失效。</summary>
         protected override void OnUnInit() => _modifiers.Clear();
 
-#if DE_SERVER && DEBUG
+#if DE_SERVER
         // 调试查询只读出值副本，不暴露可变数组。
         public IEnumerable<(BattleModifierHandle Handle, BattleAttributeModifier Modifier)> EnumerateModifiers()
         {

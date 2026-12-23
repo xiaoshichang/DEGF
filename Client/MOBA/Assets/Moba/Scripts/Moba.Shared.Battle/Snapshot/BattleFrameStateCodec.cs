@@ -80,6 +80,7 @@ namespace Moba.Battle
         private readonly BattleInitData _init;
 
         public BattleFrameStateCodec(BattleInstance battle) => _init = battle.GetSystem<BattleInitDataSystem>().Data;
+        internal BattleFrameStateCodec(BattleInitData init) => _init = init;
 
         public bool TryDecode(BattleFrameSnapshot snapshot, BattleFrameState previous, BattleFrameState destination)
         {

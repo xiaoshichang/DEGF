@@ -15,7 +15,13 @@ public sealed class ServerBattleInput : BattleSystem
 
     internal void AddPlayer(ServerMOBAAvatar avatar, BattleEntityId entityId)
     {
-        _queues.Add(avatar.Guid, new PlayerInputQueue(avatar, entityId));
+        bool IsCurrentSession(ulong id) => avatar.IsInitialized && !avatar.IsLoggingOut && avatar.SessionCmpt.IsClientReady
+            && avatar.SessionCmpt.ClientSessionId == id;
+        Action<Guid, uint, BattleCommandResult, BattleTargetResult?>? report = null;
+#if DEBUG
+        report = avatar.ReportBattleTarget;
+#endif
+        _queues.Add(avatar.Guid, new PlayerInputQueue(entityId, IsCurrentSession, report));
         _ordered = null;
     }
 

@@ -14,7 +14,8 @@ internal sealed class BattleAttributeCommands
 
     public void Clear() => _handles.Clear();
 
-    public string Execute(BattleHero hero, string command, int amount, string handleText, string attribute, string operation, string magnitude)
+    public string Execute(BattleHero hero, string command, int amount, string handleText, string attribute, string operation, string magnitude,
+        BattleRecorder? recorder)
     {
         var attributes = hero.Attributes;
         var resources = hero.Resources;
@@ -26,6 +27,7 @@ internal sealed class BattleAttributeCommands
             var handle = FindHandle(hero.Id, handleText);
             attributes.RemoveModifiers(handle);
             _handles.Remove((hero.Id, handle.Value));
+            recorder?.Change(hero.Id, new BattleChange(BattleChangeKind.Remove, handle: handle.Value));
             return $"Removed handle {handle.Value}.";
         }
 
@@ -44,6 +46,8 @@ internal sealed class BattleAttributeCommands
                 handle = FindHandle(hero.Id, handleText);
                 attributes.UpdateModifiers(handle, modifier);
             }
+            recorder?.Change(hero.Id, new BattleChange(command == "add" ? BattleChangeKind.Add : BattleChangeKind.Update,
+                modifier: modifier, handle: handle.Value));
             return $"Handle={handle.Value} {modifier.Attribute} {modifier.Operation} {modifier.Magnitude}.";
         }
 
@@ -54,16 +58,20 @@ internal sealed class BattleAttributeCommands
         {
             case "damage":
                 int lost = resources.LoseHealth(amount);
+                recorder?.Change(hero.Id, new BattleChange(BattleChangeKind.Damage, amount));
                 return $"Lost {lost} HP. Health {resources.CurrentHealth}/{attributes.MaxHealth.CurrentValue}.";
             case "heal":
                 var heal = resources.Heal(amount);
+                recorder?.Change(hero.Id, new BattleChange(BattleChangeKind.Heal, amount));
                 return $"Healed {heal.Applied} HP, overflow {heal.Overflow}. Health {resources.CurrentHealth}/{attributes.MaxHealth.CurrentValue}.";
             case "spendMana":
                 if (!resources.TrySpendMana(amount))
                     throw new ArgumentException($"Insufficient mana: {resources.CurrentMana} available, {amount} required.");
+                recorder?.Change(hero.Id, new BattleChange(BattleChangeKind.SpendMana, amount));
                 return $"Spent {amount} MP. Mana {resources.CurrentMana}/{attributes.MaxMana.CurrentValue}.";
             case "restoreMana":
                 int restored = resources.RestoreMana(amount);
+                recorder?.Change(hero.Id, new BattleChange(BattleChangeKind.RestoreMana, amount));
                 return $"Restored {restored} MP. Mana {resources.CurrentMana}/{attributes.MaxMana.CurrentValue}.";
             default:
                 throw new ArgumentException("Unknown battle attribute command.");

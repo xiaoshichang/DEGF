@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Moba.Battle;
@@ -13,8 +14,7 @@ namespace Moba.Editor
     {
         internal static event Action Saved;
         private static string DataRoot => HeroEditorWindow.DataRoot;
-        private static readonly string[] Targets = Enum.GetNames(typeof(AbilityTargetType));
-        private static readonly string[] Tabs = { "基础配置", "技能行为" };
+        private static readonly string[] Tabs = { "基础配置", "操作方式", "技能行为" };
 
         [SerializeField] private AbilityConfig _ability;
         [SerializeField] private long _writeTime;
@@ -62,7 +62,6 @@ namespace Moba.Editor
                 _ability = AbilityConfigLoader.Read(path);
                 _writeTime = writeTime;
                 _readError = null;
-                _tab = 0;
                 _scroll = default;
                 SetDirty(false);
             }
@@ -76,10 +75,7 @@ namespace Moba.Editor
         private void SelectAbility(int id)
         {
             if (_ability?.Id == id)
-            {
-                _tab = 0;
                 return;
-            }
             if (_dirty)
             {
                 int choice = EditorUtility.DisplayDialogComplex("技能配置尚未保存", saveChangesMessage, "保存", "取消", "放弃修改");
@@ -160,16 +156,18 @@ namespace Moba.Editor
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField($"{_ability.Id}   {_ability.Name}", EditorStyles.boldLabel);
-            _tab = GUILayout.Toolbar(_tab, Tabs);
-            if (_tab == 1)
-            {
-                EditorGUILayout.HelpBox("技能行为的编辑方式待定。当前仅支持编辑基础配置。", MessageType.Info);
-                return;
-            }
+            int tab = GUILayout.Toolbar(_tab, Tabs);
+            if (tab != _tab) _scroll = default;
+            _tab = tab;
             using var view = new EditorGUILayout.ScrollViewScope(_scroll);
             _scroll = view.scrollPosition;
             EditorGUI.BeginChangeCheck();
-            DrawConfig();
+            switch (_tab)
+            {
+                case 0: DrawConfig(); break;
+                case 1: DrawOperation(); break;
+                case 2: EditorGUILayout.HelpBox("技能行为的编辑方式待定。", MessageType.Info); break;
+            }
             if (EditorGUI.EndChangeCheck()) SetDirty(true);
             string error = AbilityConfigLoader.Validate(_ability);
             if (error != null) EditorGUILayout.HelpBox(error, MessageType.Error);
@@ -184,9 +182,6 @@ namespace Moba.Editor
             _ability.Description = EditorGUILayout.TextArea(_ability.Description, EditorStyles.textArea, GUILayout.MinHeight(58));
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("施法", EditorStyles.boldLabel);
-            int target = EditorGUILayout.Popup("目标类型", Array.IndexOf(Targets, _ability.TargetType), Targets);
-            _ability.TargetType = Targets[target];
-            _ability.CastRange = EditorGUILayout.DoubleField("施法距离（米）", _ability.CastRange);
             _ability.ManaCost = EditorGUILayout.IntField("法力消耗", _ability.ManaCost);
             _ability.CastPointSeconds = EditorGUILayout.DoubleField("前摇（秒）", _ability.CastPointSeconds);
             _ability.RecoverySeconds = EditorGUILayout.DoubleField("后摇（秒）", _ability.RecoverySeconds);
@@ -195,6 +190,49 @@ namespace Moba.Editor
             _ability.CooldownSeconds = EditorGUILayout.DoubleField("冷却（秒）", _ability.CooldownSeconds);
             _ability.MaxCharges = EditorGUILayout.IntField("充能上限", _ability.MaxCharges);
             _ability.RechargeSeconds = EditorGUILayout.DoubleField("每层恢复时间（秒）", _ability.RechargeSeconds);
+        }
+
+        private void DrawOperation()
+        {
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("目标与距离", EditorStyles.boldLabel);
+            _ability.TargetType = DrawOption("目标类型", _ability.TargetType, AbilityOperationOptions.Targets);
+            _ability.CastRange = EditorGUILayout.DoubleField("施法距离（米）", _ability.CastRange);
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("操作与预览", EditorStyles.boldLabel);
+            var target = Enum.Parse<AbilityTargetType>(_ability.TargetType);
+            _ability.InputMode = DrawOption("输入方式", _ability.InputMode, AbilityOperationOptions.InputModes, target);
+            _ability.IndicatorType = DrawOption("指示器", _ability.IndicatorType, AbilityOperationOptions.IndicatorTypes, target);
+            _ability.OutOfRangePolicy = DrawOption("超距策略", _ability.OutOfRangePolicy, AbilityOperationOptions.OutOfRangePolicies, target);
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("技能描述", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(_ability.Description, EditorStyles.wordWrappedLabel);
+        }
+
+        private static string DrawOption(string label, string current, IReadOnlyList<AbilityOperationOption> options,
+            AbilityTargetType? target = null)
+        {
+            var choices = new List<AbilityOperationOption>();
+            var titles = new List<string>();
+            foreach (var option in options)
+            {
+                if (target.HasValue && !option.Supports(target.Value)) continue;
+                choices.Add(option);
+                titles.Add($"{option.Title}  ({option.Name})");
+            }
+            // 切换目标后保留冲突的原值，由编辑者明确选择替代项。
+            int index = choices.FindIndex(option => option.Name == current);
+            if (index < 0)
+            {
+                index = choices.Count;
+                titles.Add($"不兼容  ({current})");
+            }
+            int selected = EditorGUILayout.Popup(label, index, titles.ToArray());
+            if (selected == choices.Count) return current;
+            var choice = choices[selected];
+            if (choice.Hint != null)
+                EditorGUILayout.HelpBox(choice.Hint, MessageType.Info);
+            return choice.Name;
         }
     }
 }

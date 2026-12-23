@@ -1,8 +1,11 @@
 {
   "id": 100101,
   "name": "迎锋壁",
-  "description": "朝指定方向举盾，强化防御并反击正面普攻。",
+  "description": "按住向前举盾，强化防御并反击正面普攻，松开或盾破时结束。",
   "targetType": "Direction",
+  "inputMode": "Hold",
+  "indicatorType": "Sector",
+  "outOfRangePolicy": "Reject",
   "castRange": 4,
   "manaCost": 40,
   "cooldownSeconds": 10,

@@ -254,7 +254,30 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 
 [技能配置目录](../Data/MOBA/Json/Ability) 中的 30 份 [AbilityConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/AbilityConfig.cs) 由 SG 生成的 `AbilityConfigLoader` 加载。
 各英雄的 `abilities` 按 `slot` 绑定 `abilityId`。必须各有一个 `Skill1`、`Skill2`、`Skill3`，数组顺序无关。同一英雄的三个 ID 须互异且存在。普攻单独配置。
-`targetType` 支持自身、方向、落点、敌方单体、友方单体和两个敌方目标。自身技能的 `castRange` 为 0，其他技能使用正数米。
+技能操作方式由四个必填字段独立配置。自身技能的 `castRange` 为 0，其他技能使用正数米。
+
+| 字段 | 用途 | 示例 |
+| --- | --- | --- |
+| `targetType` | 施法需要的目标 | 自身、方向、落点、敌方单体、友方单体、两个敌方目标 |
+| `inputMode` | 玩家如何提交本次施法 | 点击、移动定向、点选目标、按住维持等，见下表 |
+| `indicatorType` | 瞄准时显示的预览样式 | 方向箭头 `DirectionArrow`、扇形 `Sector`、落点圆形 `GroundCircle`、双目标连线 `TargetPair` |
+| `outOfRangePolicy` | 超出施法距离时的处理方式 | 拒绝 `Reject`、追击单体 `Chase`、限制落点 `ClampToRange` |
+
+| 输入方式 | 玩家操作 | 技能 |
+| --- | --- | --- |
+| 点击释放 `Tap` | 点击技能键提交一次 | 喝阵、替身戏 |
+| 点击开关 `Toggle` | 点击开启，再次点击关闭 | 血契 |
+| 移动定向点击 `MoveTap` | 点击时取移动摇杆方向，摇杆回中时取角色当前朝向 | 跃步连弦、斧刃外环、换步拳 |
+| 按住维持 `Hold` | 按下时锁定当前朝向并生效，松手结束。盾破或格挡成功可提前结束对应技能 | 迎锋壁、截腕 |
+| 点选单体 `SelectTarget` | 点击技能后点选单位或头像 | 弧光接力、封咒、兑火、落铡、续灯、清祷、牵心、过山踢 |
+| 点选双目标 `SelectPair` | 点击技能后依次点选两名不同的敌人 | 同命盘 |
+| 点击地面 `TapPoint` | 点击技能后点选场景中的放置位置 | 架弩、警戒钉、归魂旗 |
+| 拖动瞄准 `Aim` | 拖动技能轮盘预判方向或落点，松手确认 | 撞城、贯风箭、封路箭雨、雷幕、苦藤瓶、黑市烟幕、双程飞刃、折幕、碎梦星 |
+| 按住蓄力 `Charge` | 按住蓄力并调整瞄准，松手或满蓄时释放 | 熔炉炮 |
+
+`inputMode` 描述首次施法的操作。雷幕确认落点后的引导、折幕的二段返回由技能行为处理。蓄力和可用次数的充能分开配置。
+新增选项时，在 [AbilityOperationOptions](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/AbilityOperationOptions.cs) 中为对应维度补充枚举值、中文标题和适用的目标类型，输入方式另附操作说明。编辑器和双端加载器共用这些规则。当前仅保存和校验新增字段，尚未接入战斗操作或表现。
+
 `manaCost` 为首次施放消耗，不能超过英雄最大法力。`cooldownSeconds`、`castPointSeconds`、`recoverySeconds` 分别表示冷却、前摇和后摇。
 `maxCharges` 和 `rechargeSeconds` 表示充能上限和每层恢复时间，未启用充能时两项都为 0。技能距离与时长最多保留四位小数。
 已明确的消耗与充能沿用[英雄属性设计](MobaHeroAttributes.md)，其余距离、时序和消耗为首轮配置值，待技能接入时调整。
@@ -266,7 +289,7 @@ M6-01 只装配槽位。后续施法阶段使用 `AbilityInstance` 表示单次�
 在 Unity 的 **MOBA → 英雄编辑器** 打开[英雄窗口](../Client/MOBA/Assets/Moba/Editor/HeroEditorWindow.cs)，按 ID、名字或职业搜索。右侧依次显示头像与模型、英雄信息、基础信息、移动、普通攻击和技能槽。
 
 - 点击槽位中的“选择技能”打开[技能选择器](../Client/MOBA/Assets/Moba/Editor/AbilityPicker.cs)。仅按 ID、名称和描述模糊搜索，可用空格组合关键词。例如“贯箭”可匹配“贯风箭”。点击结果或用方向键和回车确认，Esc 取消。更换槽位后在英雄窗口保存。
-- 点击槽位的“编辑技能”直达[技能编辑器](../Client/MOBA/Assets/Moba/Editor/AbilityEditorWindow.cs)，也可从 **MOBA → 技能编辑器** 打开。在“基础配置”中编辑名称、描述、目标类型、距离、法力、前后摇、冷却和充能。“技能行为”仅预留页签。
+- 点击槽位的“编辑技能”直达[技能编辑器](../Client/MOBA/Assets/Moba/Editor/AbilityEditorWindow.cs)，也可从 **MOBA → 技能编辑器** 打开。在“基础配置”中编辑名称、描述、法力、前后摇、冷却和充能。在“操作方式”中编辑以上四项及施法距离。切换目标后，不兼容的值会保留并报错，手动修正后才能保存。“技能行为”仅预留页签。
 - 两个窗口分别保存对应的 JSON，ID 与文件名固定。修改共享技能会影响所有引用它的英雄。技能保存后英雄窗口刷新预览，并保留正在编辑的英雄内容。若磁盘文件已被外部修改，需先重新加载。
 
 保存只更新源文件。客户端重新进入运行模式、服务端重启后加载新值，已发布的客户端需重新打包。

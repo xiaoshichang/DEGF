@@ -1,8 +1,11 @@
 {
   "id": 100501,
   "name": "斧刃外环",
-  "description": "挥斧攻击前方扇形区域，外圈斧刃使敌人流血。",
+  "description": "沿移动方向挥斧攻击扇形区域，外圈斧刃使敌人流血。",
   "targetType": "Direction",
+  "inputMode": "MoveTap",
+  "indicatorType": "Sector",
+  "outOfRangePolicy": "Reject",
   "castRange": 4,
   "manaCost": 35,
   "cooldownSeconds": 6,

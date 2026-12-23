@@ -16,21 +16,23 @@ namespace Moba.Share.Data
         [DataMember(Name = "name", Order = 1, IsRequired = true)] public string Name;
         [DataMember(Name = "description", Order = 2, IsRequired = true)] public string Description;
         [DataMember(Name = "targetType", Order = 3, IsRequired = true)] public string TargetType;
-        [DataMember(Name = "castRange", Order = 4, IsRequired = true)] public double CastRange;
-        [DataMember(Name = "manaCost", Order = 5, IsRequired = true)] public int ManaCost;
-        [DataMember(Name = "cooldownSeconds", Order = 6, IsRequired = true)] public double CooldownSeconds;
-        [DataMember(Name = "castPointSeconds", Order = 7, IsRequired = true)] public double CastPointSeconds;
-        [DataMember(Name = "recoverySeconds", Order = 8, IsRequired = true)] public double RecoverySeconds;
-        [DataMember(Name = "maxCharges", Order = 9, IsRequired = true)] public int MaxCharges;
-        [DataMember(Name = "rechargeSeconds", Order = 10, IsRequired = true)] public double RechargeSeconds;
+        [DataMember(Name = "inputMode", Order = 4, IsRequired = true)] public string InputMode;
+        [DataMember(Name = "indicatorType", Order = 5, IsRequired = true)] public string IndicatorType;
+        [DataMember(Name = "outOfRangePolicy", Order = 6, IsRequired = true)] public string OutOfRangePolicy;
+        [DataMember(Name = "castRange", Order = 7, IsRequired = true)] public double CastRange;
+        [DataMember(Name = "manaCost", Order = 8, IsRequired = true)] public int ManaCost;
+        [DataMember(Name = "cooldownSeconds", Order = 9, IsRequired = true)] public double CooldownSeconds;
+        [DataMember(Name = "castPointSeconds", Order = 10, IsRequired = true)] public double CastPointSeconds;
+        [DataMember(Name = "recoverySeconds", Order = 11, IsRequired = true)] public double RecoverySeconds;
+        [DataMember(Name = "maxCharges", Order = 12, IsRequired = true)] public int MaxCharges;
+        [DataMember(Name = "rechargeSeconds", Order = 13, IsRequired = true)] public double RechargeSeconds;
 
         partial void ValidateConfig()
         {
             if (string.IsNullOrWhiteSpace(Name) || string.IsNullOrWhiteSpace(Description))
                 throw new InvalidDataException("技能名称和描述不能为空。");
-            if (!Enum.IsDefined(typeof(AbilityTargetType), TargetType))
-                throw new InvalidDataException($"未知的技能目标类型「{TargetType}」。");
-            if (!ValidNumber(CastRange) || (TargetType == nameof(AbilityTargetType.Self) ? CastRange != 0 : CastRange == 0))
+            var target = AbilityOperationOptions.Validate(this);
+            if (!ValidNumber(CastRange) || (target == AbilityTargetType.Self ? CastRange != 0 : CastRange == 0))
                 throw new InvalidDataException("自身技能距离必须为 0，其他技能距离必须为正数（米），最多四位小数。");
             if (ManaCost < 0)
                 throw new InvalidDataException("技能法力消耗不能为负数。");

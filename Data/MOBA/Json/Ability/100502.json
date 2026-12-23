@@ -1,8 +1,11 @@
 {
   "id": 100502,
   "name": "血契",
-  "description": "开启后持续消耗法力，提升攻击力与攻速并获得吸血，关闭免费。",
+  "description": "点击开启，持续消耗法力，提升攻击力与攻速并获得吸血。再次点击免费关闭。",
   "targetType": "Self",
+  "inputMode": "Toggle",
+  "indicatorType": "None",
+  "outOfRangePolicy": "Reject",
   "castRange": 0,
   "manaCost": 20,
   "cooldownSeconds": 3,

@@ -1,8 +1,11 @@
 {
   "id": 101002,
   "name": "截腕",
-  "description": "格挡一次正面攻击并缴械攻击来源。",
+  "description": "按住防御，格挡一次正面攻击并缴械攻击来源。松开或格挡成功时结束。",
   "targetType": "Direction",
+  "inputMode": "Hold",
+  "indicatorType": "Sector",
+  "outOfRangePolicy": "Reject",
   "castRange": 3,
   "manaCost": 35,
   "cooldownSeconds": 10,

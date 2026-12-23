@@ -1,8 +1,11 @@
 {
   "id": 100203,
   "name": "跃步连弦",
-  "description": "向指定方向滑步，落地后重置普攻并强化下一击。",
+  "description": "沿移动方向滑步，落地后重置普攻并强化下一击。",
   "targetType": "Direction",
+  "inputMode": "MoveTap",
+  "indicatorType": "DashArrow",
+  "outOfRangePolicy": "Reject",
   "castRange": 4,
   "manaCost": 50,
   "cooldownSeconds": 14,

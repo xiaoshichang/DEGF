@@ -12,5 +12,22 @@
   "castPointSeconds": 0,
   "recoverySeconds": 0.1,
   "maxCharges": 0,
-  "rechargeSeconds": 0
+  "rechargeSeconds": 0,
+  "conflict": {
+    "tags": [
+      "Ability.Skill.Defense"
+    ],
+    "intentOverrides": {
+      "move": "Keep"
+    },
+    "phaseOverrides": [
+      {
+        "phase": "Holding",
+        "move": "Allow",
+        "basicAttack": "Reject",
+        "skill": "Reject",
+        "existingMovement": "Continue"
+      }
+    ]
+  }
 }

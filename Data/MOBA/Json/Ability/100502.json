@@ -12,5 +12,11 @@
   "castPointSeconds": 0,
   "recoverySeconds": 0,
   "maxCharges": 0,
-  "rechargeSeconds": 0
+  "rechargeSeconds": 0,
+  "conflict": {
+    "activationGroup": "Independent",
+    "tags": [
+      "Ability.Skill.Toggle"
+    ]
+  }
 }

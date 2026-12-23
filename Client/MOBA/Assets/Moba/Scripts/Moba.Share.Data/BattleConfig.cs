@@ -16,6 +16,7 @@ namespace Moba.Share.Data
         public BattleConfig()
         {
             Abilities = AbilityConfigLoader.LoadAll();
+            var rules = BattleRulesConfigLoader.Load().Compile(Abilities.Values);
             Heroes = HeroConfigLoader.LoadAll();
             var definitions = new SortedList<int, HeroDefinition>();
             var abilities = Abilities.Values.ToDictionary(config => config.Id, config => config.CreateAbility());
@@ -30,7 +31,7 @@ namespace Moba.Share.Data
                     a.MoveSpeed, a.AttackRange, a.AttackIntervalSeconds, a.AttackWindupSeconds, a.CollisionRadius);
                 Ability Resolve(AbilitySlot slot) => abilities[hero.Abilities.Single(binding => binding.Slot == slot.ToString()).AbilityId];
                 definitions.Add(hero.Id, new HeroDefinition(hero.Id, attributes, Enum.Parse<BasicAttackType>(hero.BasicAttack.Type),
-                    Resolve(AbilitySlot.Skill1), Resolve(AbilitySlot.Skill2), Resolve(AbilitySlot.Skill3)));
+                    Resolve(AbilitySlot.Skill1), Resolve(AbilitySlot.Skill2), Resolve(AbilitySlot.Skill3), rules));
             }
             Definitions = definitions;
         }

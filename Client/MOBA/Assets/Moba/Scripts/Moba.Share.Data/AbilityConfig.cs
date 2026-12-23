@@ -26,9 +26,12 @@ namespace Moba.Share.Data
         [DataMember(Name = "recoverySeconds", Order = 11, IsRequired = true)] public double RecoverySeconds;
         [DataMember(Name = "maxCharges", Order = 12, IsRequired = true)] public int MaxCharges;
         [DataMember(Name = "rechargeSeconds", Order = 13, IsRequired = true)] public double RechargeSeconds;
+        [DataMember(Name = "conflict", Order = 14, EmitDefaultValue = false)] public AbilityConflictConfig Conflict;
 
         partial void ValidateConfig()
         {
+            if (Id == Ability.MeleeBasicAttack.Id || Id == Ability.RangedBasicAttack.Id)
+                throw new InvalidDataException($"技能 ID {Id} 已由内置普攻占用。");
             if (string.IsNullOrWhiteSpace(Name) || string.IsNullOrWhiteSpace(Description))
                 throw new InvalidDataException("技能名称和描述不能为空。");
             var target = AbilityOperationOptions.Validate(this);
@@ -40,12 +43,23 @@ namespace Moba.Share.Data
                 throw new InvalidDataException("冷却、前摇、后摇和充能时间必须为非负数（秒），最多四位小数。");
             if (MaxCharges < 0 || (MaxCharges > 0) != (RechargeSeconds > 0))
                 throw new InvalidDataException("充能层数和每层恢复时间须同时为 0 或同时为正数。");
+            Conflict?.Validate(this);
         }
 
         private static bool ValidNumber(double value) =>
             value >= 0 && value <= int.MaxValue / 10000.0 && Math.Round(value, 4) == value;
 
-        internal Ability CreateAbility() => new Ability(Id, Enum.Parse<AbilityTargetType>(TargetType), (FixedPoint)CastRange, ManaCost,
-            (FixedPoint)CooldownSeconds, (FixedPoint)CastPointSeconds, (FixedPoint)RecoverySeconds, MaxCharges, (FixedPoint)RechargeSeconds);
+        internal Ability CreateAbility()
+        {
+            var trigger = InputMode switch
+            {
+                nameof(AbilityInputMode.Hold) => AbilityInputTrigger.Hold,
+                nameof(AbilityInputMode.Charge) => AbilityInputTrigger.Charge,
+                _ => AbilityInputTrigger.Instant
+            };
+            return new Ability(Id, Enum.Parse<AbilityTargetType>(TargetType), Enum.Parse<AbilityOutOfRangePolicy>(OutOfRangePolicy),
+                trigger, (FixedPoint)CastRange, ManaCost, (FixedPoint)CooldownSeconds, (FixedPoint)CastPointSeconds,
+                (FixedPoint)RecoverySeconds, MaxCharges, (FixedPoint)RechargeSeconds);
+        }
     }
 }

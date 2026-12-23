@@ -45,7 +45,6 @@ public sealed class ServerBattle
         try
         {
             Battle.Init(initData, Lane, BattleEntitySimulationMode.Authority, Input);
-            Input.CommandHandler = Battle.GetSystem<BattleMovementSystem>().ProcessCommand;
             Players.Init(room, initData.Heroes);
             _onFixedTick = onFixedTick;
             FrameStateSync.Init(room, Battle);

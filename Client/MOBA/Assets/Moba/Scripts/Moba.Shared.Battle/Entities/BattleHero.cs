@@ -11,6 +11,7 @@ namespace Moba.Battle
         public BattleTransformComponent Transform { get; }
         public BattleCollisionComponent Collision { get; }
         public BattleMovementComponent Movement { get; } = new();
+        public BattleIntentComponent Intent { get; } = new();
         public BattleAttributeComponent Attributes { get; }
         public BattleResourceComponent Resources { get; } = new();
         public HeroDefinition Definition { get; }
@@ -27,7 +28,7 @@ namespace Moba.Battle
         {
             ref readonly var state = ref frame.Heroes[Seat.SeatId - 1];
             state.Restore(this);
-            Movement.RestoreDirection();
+            Movement.RestoreDirection(Intent.MoveIntent);
             Attributes.RestoreDerived(state.Attributes);
         }
 
@@ -35,8 +36,8 @@ namespace Moba.Battle
         {
             Seat = hero.Seat;
             Definition = hero.Definition;
-            Abilities = new BattleAbilityComponent(Id, Definition);
             Attributes = new BattleAttributeComponent(hero.Attributes, Movement, Resources);
+            Abilities = new BattleAbilityComponent(this);
             Transform = new BattleTransformComponent(hero.SpawnPosition, hero.SpawnDirection);
             Collision = new BattleCollisionComponent(hero.CollisionRadius);
         }
@@ -49,6 +50,7 @@ namespace Moba.Battle
             AddComponent(Abilities);
             AddComponent(Transform);
             AddComponent(Collision);
+            AddComponent(Intent);
             AddComponent(Movement);
         }
     }

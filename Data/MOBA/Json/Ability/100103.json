@@ -12,5 +12,10 @@
   "castPointSeconds": 0.25,
   "recoverySeconds": 0.3,
   "maxCharges": 0,
-  "rechargeSeconds": 0
+  "rechargeSeconds": 0,
+  "conflict": {
+    "tags": [
+      "Ability.Skill.Displacement"
+    ]
+  }
 }

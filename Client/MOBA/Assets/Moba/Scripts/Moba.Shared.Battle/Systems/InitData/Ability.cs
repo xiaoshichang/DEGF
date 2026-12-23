@@ -2,15 +2,33 @@ using FixedNumerics;
 
 namespace Moba.Battle
 {
-    public enum AbilitySlot { Skill1 = 1, Skill2, Skill3 }
+    public enum AbilitySlot { BasicAttack = 0, Skill1 = 1, Skill2, Skill3 }
+
+    public enum AbilityType { BasicAttack, Skill }
+
+    public enum AbilityActivationPolicy { Once, Repeat }
+
+    public enum AbilityInputTrigger { Instant, Hold, Charge }
+
+    public enum BasicAttackType { Melee, Ranged }
 
     public enum AbilityTargetType { Self, Direction, Point, Enemy, Ally, EnemyPair }
 
-    /// <summary>共享的只读技能定义。距离用米，时长用秒。名称和描述由表现层按 Id 查询。</summary>
+    public enum AbilityOutOfRangePolicy { Reject, Chase, ClampToRange }
+
+    /// <summary>双端共享只读定义。普攻的有效射程、前摇和攻击间隔由 AbilitySpec 读取所属单位属性。</summary>
     public sealed class Ability
     {
+        public static Ability MeleeBasicAttack { get; } = new(1, BasicAttackType.Melee);
+        public static Ability RangedBasicAttack { get; } = new(2, BasicAttackType.Ranged);
+
         public int Id { get; }
+        public AbilityType Type { get; }
+        public BasicAttackType? AttackType { get; }
+        public AbilityActivationPolicy ActivationPolicy { get; }
+        public AbilityInputTrigger InputTrigger { get; }
         public AbilityTargetType TargetType { get; }
+        public AbilityOutOfRangePolicy OutOfRangePolicy { get; }
         public FixedPoint CastRange { get; }
         public int ManaCost { get; }
         public FixedPoint CooldownSeconds { get; }
@@ -19,11 +37,27 @@ namespace Moba.Battle
         public int MaxCharges { get; }
         public FixedPoint RechargeSeconds { get; }
 
-        public Ability(int id, AbilityTargetType targetType, FixedPoint castRange, int manaCost, FixedPoint cooldownSeconds,
+        private Ability(int id, BasicAttackType attackType)
+        {
+            Id = id;
+            Type = AbilityType.BasicAttack;
+            AttackType = attackType;
+            ActivationPolicy = AbilityActivationPolicy.Repeat;
+            InputTrigger = AbilityInputTrigger.Instant;
+            TargetType = AbilityTargetType.Enemy;
+            OutOfRangePolicy = AbilityOutOfRangePolicy.Chase;
+        }
+
+        public Ability(int id, AbilityTargetType targetType, AbilityOutOfRangePolicy outOfRangePolicy, AbilityInputTrigger inputTrigger,
+            FixedPoint castRange, int manaCost, FixedPoint cooldownSeconds,
             FixedPoint castPointSeconds, FixedPoint recoverySeconds, int maxCharges, FixedPoint rechargeSeconds)
         {
             Id = id;
+            Type = AbilityType.Skill;
+            ActivationPolicy = AbilityActivationPolicy.Once;
+            InputTrigger = inputTrigger;
             TargetType = targetType;
+            OutOfRangePolicy = outOfRangePolicy;
             CastRange = castRange;
             ManaCost = manaCost;
             CooldownSeconds = cooldownSeconds;

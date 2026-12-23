@@ -1,18 +1,30 @@
 using System;
+using FixedNumerics;
 
 namespace Moba.Battle
 {
-    /// <summary>授予某个实体的技能槽。重复选角时仅共享 Ability，每个实体独立持有自己的 Spec。</summary>
+    /// <summary>授予一个单位的能力槽。普攻直接读取当前属性，攻速变化后无需刷新定义或重建槽位。</summary>
     public sealed class AbilitySpec
     {
-        public BattleEntityId OwnerId { get; }
+        private readonly BattleHero _owner;
+
+        public BattleEntityId OwnerId => _owner.Id;
         public AbilitySlot Slot { get; }
         public Ability Ability { get; }
         public int AbilityId => Ability.Id;
 
-        internal AbilitySpec(BattleEntityId ownerId, AbilitySlot slot, Ability ability)
+        public FixedPoint CastRange => Ability.Type == AbilityType.BasicAttack
+            ? _owner.Attributes.AttackRange.CurrentValue : Ability.CastRange;
+        public FixedPoint CastPointSeconds => Ability.Type == AbilityType.BasicAttack
+            ? _owner.Attributes.AttackWindupSeconds.CurrentValue : Ability.CastPointSeconds;
+
+        /// <summary>仅普攻有出手到出手的间隔。普通技能使用自己的冷却。</summary>
+        public FixedPoint? AttackIntervalSeconds => Ability.Type == AbilityType.BasicAttack
+            ? _owner.Attributes.AttackIntervalSeconds.CurrentValue : null;
+
+        internal AbilitySpec(BattleHero owner, AbilitySlot slot, Ability ability)
         {
-            OwnerId = ownerId;
+            _owner = owner;
             Slot = slot;
             Ability = ability;
         }
@@ -20,19 +32,23 @@ namespace Moba.Battle
 
     public sealed class BattleAbilityComponent : BattleComponent
     {
+        private readonly AbilitySpec _basicAttack;
         private readonly AbilitySpec _skill1;
         private readonly AbilitySpec _skill2;
         private readonly AbilitySpec _skill3;
 
-        internal BattleAbilityComponent(BattleEntityId ownerId, HeroDefinition definition)
+        internal BattleAbilityComponent(BattleHero owner)
         {
-            _skill1 = new AbilitySpec(ownerId, AbilitySlot.Skill1, definition.Skill1);
-            _skill2 = new AbilitySpec(ownerId, AbilitySlot.Skill2, definition.Skill2);
-            _skill3 = new AbilitySpec(ownerId, AbilitySlot.Skill3, definition.Skill3);
+            var definition = owner.Definition;
+            _basicAttack = new AbilitySpec(owner, AbilitySlot.BasicAttack, definition.BasicAttack);
+            _skill1 = new AbilitySpec(owner, AbilitySlot.Skill1, definition.Skill1);
+            _skill2 = new AbilitySpec(owner, AbilitySlot.Skill2, definition.Skill2);
+            _skill3 = new AbilitySpec(owner, AbilitySlot.Skill3, definition.Skill3);
         }
 
         public AbilitySpec this[AbilitySlot slot] => slot switch
         {
+            AbilitySlot.BasicAttack => _basicAttack,
             AbilitySlot.Skill1 => _skill1,
             AbilitySlot.Skill2 => _skill2,
             AbilitySlot.Skill3 => _skill3,

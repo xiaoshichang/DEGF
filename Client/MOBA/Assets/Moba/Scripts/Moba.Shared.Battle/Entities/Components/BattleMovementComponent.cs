@@ -15,13 +15,7 @@ namespace Moba.Battle
         [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleLocomotionState Locomotion { get; private set; }
 
-        // 路径及其积分只归模拟端。方向输入、移速和移动限制用于客户端预测与恢复。
-        [BattleProperty(BattlePropertyFlag.Sync)]
-        internal sbyte DirectionX { get => _state.DirectionX; private set => _state.DirectionX = value; }
-
-        [BattleProperty(BattlePropertyFlag.Sync)]
-        internal sbyte DirectionY { get => _state.DirectionY; private set => _state.DirectionY = value; }
-
+        // 路径及其积分只归模拟端。手动方向由意图组件同步。
         [BattleProperty(BattlePropertyFlag.Sync)]
         internal bool IsBlocked { get => _state.IsBlocked; private set => _state.IsBlocked = value; }
 
@@ -36,7 +30,7 @@ namespace Moba.Battle
         internal FixedPoint Speed { get => _state.Speed; private set => _state.Speed = value; }
 
         // 所有同步字段写回后再一次性重建方向，避免中间的零向量清除有效余数。
-        internal void RestoreDirection() => _state.RestoreDirection(DirectionX, DirectionY);
+        internal void RestoreDirection(in BattleMoveIntent move) => _state.RestoreDirection(move.DirectionX, move.DirectionY);
 
         /// <summary>出生时直接使用本单位的有效移速。</summary>
         protected override void OnInit()

@@ -18,8 +18,6 @@ namespace Moba.Share.Data
         GroundCircle, DashPoint, PlacementCircle, TargetCircle, Knockback, TargetPair
     }
 
-    public enum AbilityOutOfRangePolicy { Reject, Chase, ClampToRange }
-
     /// <summary>选项的持久化名称、编辑器标题及所需的目标类型。未限制目标时通用。</summary>
     public sealed class AbilityOperationOption
     {

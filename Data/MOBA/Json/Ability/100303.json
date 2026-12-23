@@ -12,5 +12,18 @@
   "castPointSeconds": 0.3,
   "recoverySeconds": 0.3,
   "maxCharges": 0,
-  "rechargeSeconds": 0
+  "rechargeSeconds": 0,
+  "conflict": {
+    "tags": [
+      "Ability.Skill.Channel"
+    ],
+    "phaseOverrides": [
+      {
+        "phase": "Channeling",
+        "move": "Interrupt",
+        "basicAttack": "Interrupt",
+        "skill": "Reject"
+      }
+    ]
+  }
 }

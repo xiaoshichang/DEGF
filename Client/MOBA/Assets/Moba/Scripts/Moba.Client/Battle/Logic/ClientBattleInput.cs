@@ -30,6 +30,8 @@ namespace Moba.Client
         private readonly ClientBattle _owner;
         private uint _lastPredictedCommandSeq;
         private (sbyte X, sbyte Y) _submitted;
+        private (AbilitySlot Slot, uint Sequence) _held;
+        private bool _cancelHeld;
         private ulong _lastSampleFrameID;
 
         internal ClientBattleInput(ClientBattle owner)
@@ -51,9 +53,17 @@ namespace Moba.Client
             SubmitMovement(default);
         }
 
+        // 失焦只取消本地仍按住的操作。队满时保留取消请求，不能把旧触点关联到下一次按下。
+        internal void CancelHeldAbility()
+        {
+            if (_held.Sequence == 0) return;
+            _cancelHeld = !SendCommand(BattleCommand.CancelAbility(_held.Slot, _held.Sequence), out _);
+        }
+
         // 起步和停止不等换帧，转向只采当前逻辑步前最后一次拖动。未校时时用权威帧节流。
         internal void UpdateMovement()
         {
+            if (_cancelHeld) CancelHeldAbility();
             if (_owner.FrameStateSync.IsStopped)
             {
                 ReleaseStick();
@@ -83,22 +93,18 @@ namespace Moba.Client
             {
                 target = timeline.PredictionFrameID > _owner.CurrentFrameID ? timeline.PredictionFrameID : timeline.InputTargetFrameID;
             }
-            var payload = BattleMovementCodec.WriteDirection(direction.X, direction.Y);
-            if (SendCommand(target, BattleMovementCodec.MoveDirection, payload, out _))
-            {
-                _submitted = direction;
-            }
+            SendCommand(target, BattleCommand.MoveDirection(direction.X, direction.Y), out _);
         }
 
         /// <summary>只有本人已开始预测才建议执行帧。未启用时仍由服务器按收到操作的时刻调度。</summary>
-        public bool SendCommand(byte commandType, ReadOnlySpan<byte> payload, out uint commandSeq)
+        public bool SendCommand(in BattleCommand command, out uint commandSeq)
         {
             ulong targetFrameID = _owner.Prediction.IsActive ? _owner.Timeline.InputTargetFrameID : 0;
-            return SendCommand(targetFrameID, commandType, payload, out commandSeq);
+            return SendCommand(targetFrameID, command, out commandSeq);
         }
 
         /// <summary>本地提交成功后才占用序号。失败返回零，序号耗尽时抛出溢出异常。</summary>
-        internal bool SendCommand(ulong targetFrameID, byte commandType, ReadOnlySpan<byte> payload, out uint commandSeq)
+        private bool SendCommand(ulong targetFrameID, in BattleCommand command, out uint commandSeq)
         {
             commandSeq = 0;
             if (_pending.Count >= Capacity || GameInstance.Instance is not MobaGameInstance game || !ReferenceEquals(game.CurrentBattle, _owner)
@@ -108,7 +114,7 @@ namespace Moba.Client
             }
 
             uint next = checked(LastSentCommandSeq + 1);
-            if (!BattleInputCodec.TryEncode(next, targetFrameID, commandType, payload, out var message, out var input)
+            if (!BattleCommandCodec.TryEncode(next, targetFrameID, command, out var message, out var input)
                 || !player.SendBattleInput(_owner.BattleId, message))
             {
                 return false;
@@ -121,6 +127,18 @@ namespace Moba.Client
                 --baseline;
             }
             _pending.Enqueue(new ClientBattleInputRecord(input, baseline));
+            if (command.Type == BattleCommandType.MoveDirection)
+                _submitted = (command.Movement.DirectionX, command.Movement.DirectionY);
+            else if (command.Type == BattleCommandType.BeginAbility)
+            {
+                _held = (command.Slot, next);
+                _cancelHeld = false;
+            }
+            else if (command.BeginCommandSeq != 0 && _held == (command.Slot, command.BeginCommandSeq))
+            {
+                _held = default;
+                _cancelHeld = false;
+            }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             _owner.Traffic.Inputs.Record(message.Length);
 #endif
@@ -139,7 +157,7 @@ namespace Moba.Client
             {
                 return;
             }
-            var movement = Battle.GetSystem<BattleMovementSystem>();
+            var intents = Battle.GetSystem<BattleIntentSystem>();
             int count = 0;
             foreach (var record in _pending)
             {
@@ -154,7 +172,9 @@ namespace Moba.Client
                 {
                     break;
                 }
-                movement.ProcessCommand(context, _owner.Prediction.LocalEntityId, input);
+                // 能力指令也占用 FIFO 预算，只在权威端建立能力意图。
+                if (input.CommandType == (byte)BattleCommandType.MoveDirection)
+                    intents.ProcessInput(_owner.Prediction.LocalEntityId, input);
                 record.PredictedFrameID = context.FrameID;
                 _lastPredictedCommandSeq = input.CommandSeq;
                 ++count;
@@ -177,8 +197,8 @@ namespace Moba.Client
             if (_pending.Count == 0 && _owner.Players.TryGetLocalEntityId(out var id))
             {
                 var hero = (BattleHero)_owner.Battle.GetSystem<BattleEntitySystem>().GetEntity(id);
-                var movement = frame.Heroes[hero.Seat.SeatId - 1].Movement;
-                _submitted = (movement.DirectionX, movement.DirectionY);
+                var move = frame.Heroes[hero.Seat.SeatId - 1].MoveIntent;
+                _submitted = (move.DirectionX, move.DirectionY);
             }
         }
 
@@ -188,6 +208,8 @@ namespace Moba.Client
             _pending.Clear();
             StickDirection = default;
             _submitted = default;
+            _held = default;
+            _cancelHeld = false;
             _lastSampleFrameID = 0;
             _lastPredictedCommandSeq = 0;
             LastSentCommandSeq = 0;

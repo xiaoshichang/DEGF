@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 
 namespace Moba.Client
 {
-    /// <summary>本局的操作入口。战斗输入只接收世界方向，镜头只接收观察和拖动指令。</summary>
+    /// <summary>采集本局摇杆和镜头操作，失焦时收回持续输入。</summary>
     internal sealed class BattleInputController
     {
         private readonly ClientBattle _battle;
@@ -109,6 +109,7 @@ namespace Moba.Client
         private void Cancel()
         {
             ViewCamera.StopDrag();
+            _battle.Input.CancelHeldAbility();
             // 由持有触点的手势层统一松开摇杆或结束观察，与正常抬手走同一条路径。
             Cancelled?.Invoke();
         }

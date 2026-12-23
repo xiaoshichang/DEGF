@@ -5,10 +5,10 @@
 
 ## 一条指令的路径
 
-1. 客户端调用 `battle.Input.SendCommand(type, arguments, out seq)`。输入层分配序号，编码器写入序号、建议执行帧和类型。
+1. 客户端调用 `battle.Input.SendCommand(command, out seq)`。输入层分配序号，编码器写入序号、建议执行帧、类型和业务参数。
 2. `ServerMOBAAvatar.SubmitBattleInput` 使用当前会话和房间定位本局，校验 `BattleId` 和主控关系。Game 在收到该 RPC 时确定最早执行帧。
 3. `ServerBattleInput` 解码公共头。对应玩家的队列过滤旧序号，裁定计划执行帧并排到队尾。此时还没有执行玩法。
-4. 服务端在 `BattleInstance.FixedTick` 内先恢复到期法力，再按主控单位编号升序访问各队列，最后推进移动。下发权威快照后进入帧末回调。
+4. 服务端在 `BattleInstance.FixedTick` 内先恢复到期法力，再按主控单位编号升序访问各队列。每条到期输入独立仲裁，随后意图系统提交手动方向，移动系统推进一次。下发权威快照后进入帧末回调。
 5. [权威快照](MobaBattleFrameSnapshot.md)携带接收者本人的累计输入确认和到达余量。客户端成功应用后可读取 `battle.FrameStateSync.LastProcessedCommandSeq`，没有独立 ACK 消息。
 
 客户端发送成功、服务端入队、逻辑帧已处理是三个不同的时刻。客户端应用携带处理结果的权威帧后，才清理[已确认的输入](MobaBattleHistory.md)。
@@ -30,15 +30,47 @@
 
 `BattleId` 在外层 RPC 中。服务器决定玩家、会话、执行单位和实际执行帧。
 指令总长为 3～1,024 字节。公共头长 3～16 字节，按实际头长计算可用参数空间，最短头可带 1,021 字节，最长头可带 1,008 字节。
-例如 `AC 02 C8 01 01 00 00 4E 20 FF FF D8 F0` 的序号是 300，建议第 200 帧执行，类型是 1，业务参数为最后 8 字节。
+例如 `AC 02 C8 01 04 00 03 00 00 00 14` 的序号是 300，建议第 200 帧执行，使用第 0 槽普攻请求攻击实体 20。
 详见[编解码示例](MobaBattleSerialization.md#完整载荷示例)。
 
 `TryDecode` 拒绝长度越界、序号为零或缺少类型的指令。序号和建议帧的变长编码若截断、溢出或未使用最短表示，也会拒绝整条指令。这些消息不推进输入进度。
 解码成功时 `Payload` 引用 RPC 分配的本条消息数组，排队期间不复制或改写。具体指令处理函数负责类型、参数长度、值域和游戏规则校验。
 
+## 战斗指令与操作意图
+
+[BattleCommandCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Input/BattleCommandCodec.cs) 在消费时将 `BattleInput` 解码成单次 `BattleCommand`。拒绝未知类型、非法槽位、截断、尾随字节和非法目标参数。业务拒绝不改写原意图，仍参与累计确认。
+
+| 类型字节 | 指令 | 依次编码的参数 |
+| --- | --- | --- |
+| 3 | MoveDirection | X、Y 两个 SByte |
+| 4 | CastAbility | Slot、Target |
+| 5 | BeginAbility | Slot、Target |
+| 6 | ReleaseAbility | Slot、BeginCommandSeq、Target |
+| 7 | CancelAbility | Slot、BeginCommandSeq |
+
+`Slot` 为 Byte，0 表示普攻，1～3 表示三个主动技能。释放和取消携带非零的 VarUInt32 开始序号，必须小于当前指令序号，并匹配当前执行者、槽位和未结束的开始请求。过期或重复收尾不能覆盖新操作。
+
+| Target 首字节 | 后续参数 | 约束 |
+| --- | --- | --- |
+| 0 None | 无 | 自身、未指定目标的普攻、开始蓄力或结束维持 |
+| 1 Direction | 定点 Int32 × 2 | 非零世界方向，万分位 |
+| 2 Point | 定点 Int32 × 2 | 地图内坐标，万分位 |
+| 3 Entity | UInt32 | 非零局内 ID |
+| 4 EntityPair | UInt32 × 2 | 两个不同的非零局内 ID |
+
+例如熔炉炮按下报文 `64 00 05 03 00` 使用序号 100，随后 `69 00 06 03 64 02 00 00 4E 20 FF FF D8 F0` 使用序号 105，关联 100 并提交落点 (2, −1)。
+
+[BattleCommandArbiter](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Intent/BattleCommandArbiter.cs) 校验操作阶段和目标参数，按[当前意图与新操作](../MobaDemo.md#战斗冲突规则)只读决策。意图系统在接受后一次提交，拒绝返回 `ConflictRejected`，不修改已有移动和能力意图。移动与能力各保留一个持久意图。
+
+- Instant 使用 CastAbility。通过仲裁的同目标普攻保留旧请求和序号，其他独占请求替换待处理请求。未指定目标的普攻保留 None。
+- 独立能力仍使用 CastAbility。接受时通过 `IndependentRequested` 按输入顺序交付，不进入能力槽，不跨帧缓存。当前没有技能执行订阅者。
+- Hold 开始时携带方向，松手时不带目标并清除请求。Charge 开始时不带目标，松手后记录最终目标和来源开始序号。取消清除对应的开始请求。同帧开始和松手按 FIFO 顺序处理。
+- 新的非零移动默认清除待处理能力意图，技能可覆盖为保留或拒绝。摇杆回中只清除手动方向，保持方向期间不反复仲裁。匹配的释放和取消直接收尾，不走新技能列。
+- 成功激活后由执行方调用 `OnAbilityActivated`，只有匹配序号的 Once 意图会被消费，Repeat 可继续使用。当前只记录请求，尚未选敌、追击或激活能力。不会因接收指令扣费或进入冷却。
+
 ## 移动与停止
 
-[BattleMovementCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleMovementCodec.cs) 只定义一种移动指令 `MoveDirection = 3`。双端在逻辑帧内的输入阶段调用 `BattleMovementSystem.ProcessCommand`。
+双端在逻辑帧内通过 `BattleIntentSystem.ProcessInput` 处理 `MoveDirection = 3`。
 参数固定为逻辑 X、Y 两个有符号字节，各分量范围 −127～127。零向量表示释放摇杆，没有独立的停止指令。
 
 | 操作 | 参数 | 完整示例 |
@@ -48,7 +80,7 @@
 
 双端只对非零方向做定点归一化。零方向只在方向移动时清除方向和积分余数，保留朝向，不打断路径。服务器根据主控英雄的权威位置、速度和半径执行[移动与滑墙](../MobaNavigation.md#导航与移动)，客户端不提交位置、速度或位移。
 同帧有效指令按序切换方向或停止，随后只推进一次移动。未知类型（包括已移除的类型 1 和 2）、长度错误或分量越界按业务拒绝确认，保留原状态。
-会话失效或被替换时清空旧队列，在处理新会话首步前清除旧移动。解除主控绑定也会停止移动。保持方向期间无需发包，不能因收不到新指令而停步。
+会话失效或被替换时清空旧队列，在处理新会话首步前清除两个意图并停止移动。解除主控绑定同样清理。保持方向期间无需发包，不能因收不到新指令而停步。
 
 ## 客户端发送
 
@@ -76,7 +108,7 @@
 
 1. 依次跳过序号不大于本地消费进度的记录。优先使用最近一次实际执行的 `PredictedFrameID`，尚未执行时使用原始 `TargetFrameID`。
 2. 首条未到期的指令阻塞后续指令。逾期输入和未确认的零目标帧输入在恢复后的首个可用步执行。校时恢复或通过 `battle.debug.prediction on` 重新接管时同样处理。
-3. 双端共用 `BattleInput.MaxCommandsPerFrame`，每人每帧最多处理 8 条。按原始参数执行后更新本地消费序号和实际预测执行帧，不改写建议帧。同一逻辑步内只推进一次移动。
+3. 双端共用 `BattleInput.MaxCommandsPerFrame`，每人每帧最多处理 8 条。能力指令占用预算，只有移动指令参与预测。更新本地消费序号和实际预测执行帧，不改写建议帧。同一逻辑步内只推进一次移动。
 
 例如序号 10 原本在 105 执行，权威帧 107 仍只确认到 9。恢复后，序号 10 最早在 108 重放，若该步可执行则记录 `PredictedFrameID = 108`。
 若 107 已确认到 10，该记录已经出队。即使客户端此前还未执行它，也直接采用权威结果。
@@ -119,10 +151,9 @@ ScheduledFrameID = clamp(TargetFrameID, EarliestFrameID, EarliestFrameID + 4)
 
 ### 玩法处理入口
 
-`battle.Input.CommandHandler` 是服务端单一的同步处理入口。参数依次为 `FixedFrameContext`、权威 `BattleEntityId` 和 `BattleInput`。
-其中 `context.FrameID` 是本次执行帧，输入处理时 `Battle.CurrentFrameID` 仍是上一帧号。
+`PlayerInputQueue` 将绑定的执行者和到期输入交给 [BattleIntentSystem](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Intent/BattleIntentSystem.cs) 的 `ProcessInput`。局内逻辑也可用 `ProcessCommand(executor, commandSeq, command)` 直接提交强类型指令，由调用方保证序号顺序。
 
-- 处理函数正常返回，表示本条指令已作出最终处理。执行成功和业务拒绝都会推进确认，未安装处理函数时按拒绝处理。
+- 处理函数返回 `BattleCommandResult`，接受和业务拒绝都会推进确认。接受仅表示意图层完成本次处理。
 - 未知指令、非法参数或玩法规则不允许时，应在修改状态前拒绝。解析不可信参数时应在具体消息入口处理解码失败。
 - 意外异常继续传给调度器，由原有失败流程结束本局。队列不重试。
 

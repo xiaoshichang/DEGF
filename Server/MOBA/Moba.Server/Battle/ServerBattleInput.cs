@@ -13,9 +13,6 @@ public sealed class ServerBattleInput : BattleSystem
     {
     }
 
-    /// <summary>参数依次为本帧、服务端确定的执行者和指令。正常返回即处理完毕，业务拒绝也确认。未设置时拒绝全部指令。</summary>
-    public Action<FixedFrameContext, BattleEntityId, BattleInput>? CommandHandler { get; set; }
-
     internal void AddPlayer(ServerMOBAAvatar avatar, BattleEntityId entityId)
     {
         _queues.Add(avatar.Guid, new PlayerInputQueue(avatar, entityId));
@@ -42,12 +39,12 @@ public sealed class ServerBattleInput : BattleSystem
 
     public override void FixedTick(in FixedFrameContext context)
     {
-        var movement = Battle.GetSystem<BattleMovementSystem>();
+        var intents = Battle.GetSystem<BattleIntentSystem>();
         // 只在绑定变化后重建顺序，处理回调中的解绑不改变本次遍历。
         _ordered ??= _queues.Values.OrderBy(queue => queue.EntityId.Value).ToArray();
         foreach (var queue in _ordered)
         {
-            queue.Process(context, movement, CommandHandler);
+            queue.Process(context, intents);
         }
     }
 
@@ -62,7 +59,6 @@ public sealed class ServerBattleInput : BattleSystem
     /// <summary>解除本局指令绑定，清空未执行输入。</summary>
     protected override void OnUnInit()
     {
-        CommandHandler = null;
         foreach (var queue in _queues.Values)
         {
             queue.Clear();

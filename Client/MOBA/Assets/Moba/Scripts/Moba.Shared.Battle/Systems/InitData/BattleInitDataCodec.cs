@@ -9,8 +9,8 @@ namespace Moba.Battle
     public static class BattleInitDataCodec
     {
         private const int Precision = 10000;
-        private const int HeroBytes = 16 + 4 + 4 + 8 + 8 + 3 * 4;
-        private const byte Version = 3;
+        private const int HeroBytes = 16 + 4 + 4 + 8 + 8 + 4 * 4;
+        private const byte Version = 4;
         public const int MessageBytes = 1 + 8 + 8 + 8 + 8 + BattleSeat.Capacity * HeroBytes;
 
         public static byte[] Encode(BattleInitData data)
@@ -33,6 +33,7 @@ namespace Moba.Battle
                 writer.WriteUInt32(hero.EntityId.Value);
                 writer.WriteVector2Int32(hero.SpawnPosition, Precision);
                 writer.WriteVector2Int32(hero.SpawnDirection, Precision);
+                writer.WriteInt32(hero.Definition.BasicAttack.Id);
                 writer.WriteInt32(hero.Definition.Skill1.Id);
                 writer.WriteInt32(hero.Definition.Skill2.Id);
                 writer.WriteInt32(hero.Definition.Skill3.Id);
@@ -64,7 +65,8 @@ namespace Moba.Battle
                 var id = new BattleEntityId(reader.ReadUInt32());
                 var position = reader.ReadVector2Int32(Precision);
                 var direction = reader.ReadVector2Int32(Precision);
-                if (!definitions.TryGetValue(seat.HeroId, out var definition) || reader.ReadInt32() != definition.Skill1.Id
+                if (!definitions.TryGetValue(seat.HeroId, out var definition)
+                    || reader.ReadInt32() != definition.BasicAttack.Id || reader.ReadInt32() != definition.Skill1.Id
                     || reader.ReadInt32() != definition.Skill2.Id || reader.ReadInt32() != definition.Skill3.Id)
                 {
                     return false;
@@ -95,7 +97,12 @@ namespace Moba.Battle
             void AddAbility(Ability ability)
             {
                 Add(ability.Id);
+                Add((int)ability.Type);
+                if (ability.AttackType.HasValue) Add((int)ability.AttackType.Value);
+                Add((int)ability.ActivationPolicy);
+                Add((int)ability.InputTrigger);
                 Add((int)ability.TargetType);
+                Add((int)ability.OutOfRangePolicy);
                 Add(ability.CastRange.Raw);
                 Add(ability.ManaCost);
                 Add(ability.CooldownSeconds.Raw);
@@ -110,7 +117,6 @@ namespace Moba.Battle
                 var definition = hero.Definition;
                 var a = definition.Attributes;
                 Add(definition.Id);
-                Add((int)definition.BasicAttack);
                 Add(a.MaxHealth);
                 Add(a.MaxMana);
                 Add(a.AttackDamage);
@@ -122,9 +128,41 @@ namespace Moba.Battle
                 Add(a.AttackIntervalSeconds.Raw);
                 Add(a.AttackWindupSeconds.Raw);
                 Add(a.CollisionRadius.Raw);
+                AddAbility(definition.BasicAttack);
                 AddAbility(definition.Skill1);
                 AddAbility(definition.Skill2);
                 AddAbility(definition.Skill3);
+            }
+            // 只加入本局使用的有效规则，JSON 的行顺序、显式继承与省略字段不影响摘要。
+            void AddIntent(BattleRuleRow<BattleIntentConflict> row)
+            {
+                for (var op = BattleOperation.Move; op <= BattleOperation.Independent; op++) Add((int)row[op]);
+            }
+
+            void AddRules(AbilityConflictRules rules)
+            {
+                Add((int)rules.ActivationGroup);
+                Add((int)rules.Tags);
+                AddIntent(rules.Intent);
+                for (var phase = AbilityPhase.Windup; phase <= AbilityPhase.Recovery; phase++)
+                {
+                    bool present = rules.TryGetAction(phase, out var action);
+                    Add(present ? 1 : 0);
+                    if (!present) continue;
+                    for (var op = BattleOperation.Move; op <= BattleOperation.Independent; op++) Add((int)action.Incoming[op]);
+                    Add((int)action.ExistingMovement);
+                }
+            }
+
+            foreach (var hero in heroes)
+            {
+                var definition = hero.Definition;
+                var rules = definition.ConflictRules;
+                AddIntent(rules.EmptyIntent);
+                AddRules(rules.BasicAttack);
+                AddRules(rules[definition.Skill1]);
+                AddRules(rules[definition.Skill2]);
+                AddRules(rules[definition.Skill3]);
             }
             return hash;
         }

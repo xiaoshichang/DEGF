@@ -1,0 +1,323 @@
+{
+  "intentRules": [
+    {
+      "current": "None",
+      "move": "Keep",
+      "basicAttack": "Replace",
+      "skill": "Replace",
+      "independent": "Keep"
+    },
+    {
+      "current": "BasicAttack",
+      "move": "Clear",
+      "basicAttack": "Replace",
+      "skill": "Replace",
+      "independent": "Keep"
+    },
+    {
+      "current": "Skill",
+      "move": "Clear",
+      "basicAttack": "Replace",
+      "skill": "Replace",
+      "independent": "Keep"
+    }
+  ],
+  "actionRules": [
+    {
+      "abilityType": "BasicAttack",
+      "phase": "Windup",
+      "move": "Interrupt",
+      "basicAttack": "Interrupt",
+      "skill": "Interrupt",
+      "independent": "Allow",
+      "existingMovement": "Suspend"
+    },
+    {
+      "abilityType": "BasicAttack",
+      "phase": "Recovery",
+      "move": "Interrupt",
+      "basicAttack": "Allow",
+      "skill": "Interrupt",
+      "independent": "Allow",
+      "existingMovement": "Continue"
+    },
+    {
+      "abilityType": "Skill",
+      "phase": "Windup",
+      "move": "Reject",
+      "basicAttack": "Reject",
+      "skill": "Reject",
+      "independent": "Allow",
+      "existingMovement": "Suspend"
+    },
+    {
+      "abilityType": "Skill",
+      "phase": "Charging",
+      "move": "Reject",
+      "basicAttack": "Reject",
+      "skill": "Reject",
+      "independent": "Reject",
+      "existingMovement": "Suspend"
+    },
+    {
+      "abilityType": "Skill",
+      "phase": "Holding",
+      "move": "Reject",
+      "basicAttack": "Reject",
+      "skill": "Reject",
+      "independent": "Reject",
+      "existingMovement": "Suspend"
+    },
+    {
+      "abilityType": "Skill",
+      "phase": "Channeling",
+      "move": "Interrupt",
+      "basicAttack": "Interrupt",
+      "skill": "Interrupt",
+      "independent": "Reject",
+      "existingMovement": "Suspend"
+    },
+    {
+      "abilityType": "Skill",
+      "phase": "Dashing",
+      "move": "Reject",
+      "basicAttack": "Reject",
+      "skill": "Reject",
+      "independent": "Reject",
+      "existingMovement": "Suspend"
+    },
+    {
+      "abilityType": "Skill",
+      "phase": "Recovery",
+      "move": "Interrupt",
+      "basicAttack": "Interrupt",
+      "skill": "Interrupt",
+      "independent": "Allow",
+      "existingMovement": "Continue"
+    }
+  ],
+  "statusRules": [
+    {
+      "status": "Root",
+      "block": [
+        "Move",
+        "Displacement"
+      ],
+      "blockedIntent": "Suspend",
+      "interrupt": [
+        "Skill.Dashing"
+      ],
+      "forcedBehavior": "None",
+      "priority": 0,
+      "dispellable": true
+    },
+    {
+      "status": "Silence",
+      "block": [
+        "Skill"
+      ],
+      "blockedIntent": "Clear",
+      "interrupt": [
+        "Skill.Windup",
+        "Skill.Charging",
+        "Skill.Holding",
+        "Skill.Channeling"
+      ],
+      "forcedBehavior": "None",
+      "priority": 0,
+      "dispellable": true
+    },
+    {
+      "status": "Disarm",
+      "block": [
+        "BasicAttack"
+      ],
+      "blockedIntent": "Clear",
+      "interrupt": [
+        "BasicAttack.Windup"
+      ],
+      "forcedBehavior": "None",
+      "priority": 0,
+      "dispellable": true
+    },
+    {
+      "status": "Stun",
+      "block": [
+        "Move",
+        "BasicAttack",
+        "Skill",
+        "Displacement"
+      ],
+      "blockedIntent": "Clear",
+      "interrupt": [
+        "BasicAttack.Windup",
+        "BasicAttack.Recovery",
+        "Skill.Windup",
+        "Skill.Charging",
+        "Skill.Holding",
+        "Skill.Channeling",
+        "Skill.Dashing",
+        "Skill.Recovery"
+      ],
+      "forcedBehavior": "Disable",
+      "priority": 40,
+      "dispellable": true
+    },
+    {
+      "status": "Sleep",
+      "block": [
+        "Move",
+        "BasicAttack",
+        "Skill",
+        "Displacement"
+      ],
+      "blockedIntent": "Clear",
+      "interrupt": [
+        "BasicAttack.Windup",
+        "BasicAttack.Recovery",
+        "Skill.Windup",
+        "Skill.Charging",
+        "Skill.Holding",
+        "Skill.Channeling",
+        "Skill.Dashing",
+        "Skill.Recovery"
+      ],
+      "forcedBehavior": "Disable",
+      "priority": 40,
+      "dispellable": true
+    },
+    {
+      "status": "Fear",
+      "block": [
+        "Move",
+        "BasicAttack",
+        "Skill",
+        "Displacement"
+      ],
+      "blockedIntent": "Clear",
+      "interrupt": [
+        "BasicAttack.Windup",
+        "BasicAttack.Recovery",
+        "Skill.Windup",
+        "Skill.Charging",
+        "Skill.Holding",
+        "Skill.Channeling",
+        "Skill.Dashing",
+        "Skill.Recovery"
+      ],
+      "forcedBehavior": "Fear",
+      "priority": 30,
+      "dispellable": true
+    },
+    {
+      "status": "Charm",
+      "block": [
+        "Move",
+        "BasicAttack",
+        "Skill",
+        "Displacement"
+      ],
+      "blockedIntent": "Clear",
+      "interrupt": [
+        "BasicAttack.Windup",
+        "BasicAttack.Recovery",
+        "Skill.Windup",
+        "Skill.Charging",
+        "Skill.Holding",
+        "Skill.Channeling",
+        "Skill.Dashing",
+        "Skill.Recovery"
+      ],
+      "forcedBehavior": "Charm",
+      "priority": 20,
+      "dispellable": true
+    },
+    {
+      "status": "Taunt",
+      "block": [
+        "Move",
+        "BasicAttack",
+        "Skill",
+        "Displacement"
+      ],
+      "blockedIntent": "Clear",
+      "interrupt": [
+        "BasicAttack.Windup",
+        "BasicAttack.Recovery",
+        "Skill.Windup",
+        "Skill.Charging",
+        "Skill.Holding",
+        "Skill.Channeling",
+        "Skill.Dashing",
+        "Skill.Recovery"
+      ],
+      "forcedBehavior": "Taunt",
+      "priority": 10,
+      "dispellable": true
+    },
+    {
+      "status": "Knockback",
+      "block": [
+        "Move",
+        "BasicAttack",
+        "Skill",
+        "Displacement"
+      ],
+      "blockedIntent": "Clear",
+      "interrupt": [
+        "BasicAttack.Windup",
+        "BasicAttack.Recovery",
+        "Skill.Windup",
+        "Skill.Charging",
+        "Skill.Holding",
+        "Skill.Channeling",
+        "Skill.Dashing",
+        "Skill.Recovery"
+      ],
+      "forcedBehavior": "ForcedMovement",
+      "priority": 50,
+      "dispellable": false
+    },
+    {
+      "status": "Knockup",
+      "block": [
+        "Move",
+        "BasicAttack",
+        "Skill",
+        "Displacement"
+      ],
+      "blockedIntent": "Clear",
+      "interrupt": [
+        "BasicAttack.Windup",
+        "BasicAttack.Recovery",
+        "Skill.Windup",
+        "Skill.Charging",
+        "Skill.Holding",
+        "Skill.Channeling",
+        "Skill.Dashing",
+        "Skill.Recovery"
+      ],
+      "forcedBehavior": "ForcedMovement",
+      "priority": 50,
+      "dispellable": false
+    },
+    {
+      "status": "Slow",
+      "block": [],
+      "blockedIntent": "Keep",
+      "interrupt": [],
+      "forcedBehavior": "None",
+      "priority": 0,
+      "dispellable": true
+    },
+    {
+      "status": "Blind",
+      "block": [],
+      "blockedIntent": "Keep",
+      "interrupt": [],
+      "forcedBehavior": "None",
+      "priority": 0,
+      "dispellable": true
+    }
+  ]
+}

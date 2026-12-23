@@ -62,7 +62,7 @@ internal sealed class PlayerInputQueue
         }
     }
 
-    public void Process(FixedFrameContext context, BattleMovementSystem movement, Action<FixedFrameContext, BattleEntityId, BattleInput>? handler)
+    public void Process(FixedFrameContext context, BattleIntentSystem intents)
     {
         if (_sessionId == 0)
         {
@@ -71,7 +71,7 @@ internal sealed class PlayerInputQueue
         bool valid = IsCurrentSession(_sessionId);
         if (_stopPreviousSession || !valid)
         {
-            movement.ClearMovement(EntityId);
+            intents.ClearControl(EntityId);
             _stopPreviousSession = false;
         }
         if (!valid)
@@ -84,7 +84,8 @@ internal sealed class PlayerInputQueue
         for (int i = 0; i < BattleInput.MaxCommandsPerFrame && _pending.TryPeek(out var next) && next.ScheduledFrameID <= context.FrameID; ++i)
         {
             _pending.Dequeue();
-            handler?.Invoke(context, EntityId, next.Input);
+            // 执行者来自玩家绑定。业务拒绝也推进累计确认，不能重试或阻塞后续指令。
+            intents.ProcessInput(EntityId, next.Input);
             _lastProcessedSeq = next.Input.CommandSeq;
             _lastMargin = next.Margin;
         }

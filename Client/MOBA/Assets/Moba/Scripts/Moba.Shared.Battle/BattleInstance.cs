@@ -39,6 +39,7 @@ namespace Moba.Battle
             RegisterSystem(new BattleManaSystem());
 #endif
             RegisterSystem(input);
+            RegisterSystem(new BattleIntentSystem());
             RegisterSystem(new BattleMovementSystem());
         }
 

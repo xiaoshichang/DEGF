@@ -13,6 +13,7 @@ namespace Moba.Battle
         public int MaxHealth => SyncAttributes.MaxHealth;
         public int Mana => SyncAttributes.Mana;
         public BattleMovementValues Movement => SyncMovement;
+        public BattleMoveIntent MoveIntent => new(SyncIntent.DirectionX, SyncIntent.DirectionY);
         public bool IsMoving => Movement.Locomotion == BattleLocomotionState.Run;
 
         internal void CaptureState(BattleHero hero)
@@ -27,7 +28,7 @@ namespace Moba.Battle
         {
             SyncAttributes.MoveSpeed = Movement.Speed;
             return BattleMovementCodec.InMap(Position) && Direction != FixedVector2.Zero
-                && BattleMovementCodec.IsValid(Movement)
+                && BattleMovementCodec.IsValid(Movement, MoveIntent)
                 && SyncAttributes.MaxHealth > 0 && Health >= 0 && Health <= SyncAttributes.MaxHealth && Mana >= 0 && Mana <= basis.MaxMana
                 && SyncAttributes.AttackDamage >= 0 && SyncAttributes.Armor >= 0 && SyncAttributes.MagicResist >= 0
                 && SyncAttributes.Tenacity >= 0 && SyncAttributes.Tenacity <= 1

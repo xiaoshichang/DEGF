@@ -142,7 +142,7 @@ namespace Moba.Client
             var delta = BattleHeroPose.ToWorld(to.Position - from.Position);
             sample.LogicSpeed = delta.magnitude * BattleInstance.FrameRate;
             var facing = BattleHeroPose.ToWorld(to.Direction);
-            sample.Sliding = (to.Movement.DirectionX != 0 || to.Movement.DirectionY != 0)
+            sample.Sliding = !to.MoveIntent.IsZero
                 && Mathf.Abs(delta.x * facing.z - delta.z * facing.x) > 2f / BattleNavigationMap.Precision;
         }
 
@@ -207,7 +207,7 @@ namespace Moba.Client
             var p = BattleHeroPose.ToWorld(state.Position);
             var move = state.Movement;
             double remainder = move.Remainder.ToDouble();
-            writer.Write(FormattableString.Invariant($"{p.x:F6},{p.z:F6},{move.DirectionX},{move.DirectionY},{move.IsBlocked},{remainder:F4},"));
+            writer.Write(FormattableString.Invariant($"{p.x:F6},{p.z:F6},{state.MoveIntent.DirectionX},{state.MoveIntent.DirectionY},{move.IsBlocked},{remainder:F4},"));
             writer.Write($"{move.Locomotion},");
         }
 

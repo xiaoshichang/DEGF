@@ -69,7 +69,7 @@ public sealed class ServerBattleFrameStateSync
         AdvancePropertyCheck(battle);
 #endif
         _encoder!.PrepareFrame();
-        battle.RecordFrame(_encoder);
+        battle.RecordFrame();
         ulong frameID = battle.CurrentFrameID;
         ReadOnlyMemory<byte>? full = null;
         ReadOnlyMemory<byte>? delta = null;

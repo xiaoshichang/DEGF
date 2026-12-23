@@ -1,0 +1,29 @@
+{
+  "format": "contract",
+  "intent": "验证选敌 GM 只读查询不改变追击。",
+  "flow": "锁定较远敌人后，查询候选列表和当前追击详情。",
+  "expected": "候选按距离排序并排除圈外单位，原目标、路径和意图保持不变。",
+  "milestones": ["M6-04"],
+  "debugOnly": true,
+  "initial": {
+    "seed": 100,
+    "duration": 0.1,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 6, "heroId": 1002, "position": [6, 0]},
+      {"seat": 7, "heroId": 1002, "position": [-3, 0]},
+      {"seat": 8, "heroId": 1002, "position": [-10, 0]}
+    ]
+  },
+  "inputs": [
+    {"op": "schedule", "commands": [{"actor": 1, "at": 0, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}]},
+    {"op": "start"},
+    {"op": "complete"},
+    {"op": "gm", "action": "targets", "as": "sorted"},
+    {"op": "gm", "action": "details", "as": "details"}
+  ],
+  "checks": {
+    "sorted": {"contains": ["Candidates=[Entity(7)", "Entity(6)"], "excludes": ["Entity(8)"]},
+    "details": {"details": {"contains": ["MovementControl=Chase", "Status=RequiresChase Target=Entity(6)"]}, "showsPath": true, "unchanged": true}
+  }
+}

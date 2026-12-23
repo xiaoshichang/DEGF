@@ -1,0 +1,43 @@
+{
+  "format": "contract",
+  "intent": "核对权威驱动的时间、装配和对局隔离。",
+  "flow": "从同一场景启动两局，分别完整执行和推进至 1 秒，检查回蓝和十席能力归属。",
+  "expected": "两局互不推进，1 秒均完成 30 步且法力为 388，倒退被拒绝，各槽归属正确。",
+  "milestones": ["M6-04"],
+  "initial": {
+    "duration": 1,
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]}
+    ],
+    "setup": [
+      {"actor": 1, "op": "SpendMana", "amount": 20}
+    ]
+  },
+  "inputs": [
+    {"op": "scene", "action": "watch", "actor": 1, "at": 0, "until": 0, "mana": 380},
+    {"op": "scene", "action": "watch", "actor": 1, "at": 0.01, "until": 0.96, "mana": 380},
+    {"op": "scene", "action": "watch", "actor": 1, "at": 1, "until": 1, "mana": 388},
+    {"op": "start", "name": "a"},
+    {"op": "start", "name": "b"},
+    {"op": "select", "name": "a"},
+    {"op": "complete"},
+    {"op": "scene", "action": "inspect", "as": "lineup"},
+    {"op": "state", "as": "mana"},
+    {"op": "select", "name": "b"},
+    {"op": "scene", "action": "inspect", "as": "separate"},
+    {"op": "scene", "action": "clock", "at": 0, "as": "initial"},
+    {"op": "scene", "action": "clock", "at": 1, "as": "second"},
+    {"op": "state", "as": "same"},
+    {"op": "scene", "action": "clock", "at": 0, "as": "rewind"}
+  ],
+  "checks": {
+    "lineup": {"seats": 10, "owners": true},
+    "mana": {"mana": 388},
+    "separate": {"frame": 0},
+    "initial": 0,
+    "second": 30,
+    "same": {"mana": 388},
+    "rewind": {"throws": "ArgumentOutOfRangeException"}
+  }
+}

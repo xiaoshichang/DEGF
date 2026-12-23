@@ -1,0 +1,62 @@
+{
+  "intent": "验证风弦的「封路箭雨」在第 2 技能槽的输入和目标解析，预期配置为地面圆形。",
+  "flow": "提交轮盘选定的射程内落点 (2, 1)。",
+  "expected": "回执和施法意图都保留落点 (2, 1)，不锁定单位。",
+  "duration": 0.1,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      { "seat": 1, "heroId": 1002, "position": [0, 0] },
+      { "seat": 2, "heroId": 1001, "position": [-2, 0] },
+      { "seat": 6, "heroId": 1002, "position": [2, 0] },
+      { "seat": 7, "heroId": 1003, "position": [4, 0] }
+    ]
+  },
+  "inputs": [
+    {
+      "at": 0,
+      "actor": 1,
+      "op": "Cast",
+      "slot": "Skill2",
+      "target": { "point": [2, 1] }
+    }
+  ],
+  "checks": [
+    {
+      "at": 0,
+      "actor": 1,
+      "spec": {
+        "slot": "Skill2",
+        "id": 100202,
+        "inputMode": "Aim",
+        "targetType": "Point",
+        "indicator": "GroundCircle",
+        "rangePolicy": "ClampToRange"
+      }
+    },
+    {
+      "actor": 1,
+      "command": 1,
+      "result": "Accepted",
+      "status": "Ready",
+      "resolved": { "point": [2, 1] }
+    },
+    {
+      "at": 0.01,
+      "actor": 1,
+      "held": 0
+    },
+    {
+      "at": 0.1,
+      "actor": 1,
+      "held": 0,
+      "lock": null,
+      "independent": [],
+      "fullMana": true,
+      "intent": "CastAbility",
+      "slot": "Skill2",
+      "target": { "point": [2, 1] },
+      "sequence": 1
+    }
+  ]
+}

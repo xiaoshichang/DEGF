@@ -2,48 +2,65 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Runtime.Serialization.Json;
 using System.Text;
+using FixedNumerics;
 
 namespace Moba.Battle
 {
-    /// <summary>可选的单局录制。只观察已执行操作，帧末复用正式快照编码器，不写玩家 ACK 或会话信息。</summary>
+    /// <summary>按实际消费顺序写 JSON。仅暂存当前步的操作，结束时写入最后的时间标记。</summary>
     public sealed class BattleRecorder : IDisposable
     {
         private readonly BattleInstance _battle;
-        private readonly BinaryWriter _writer;
+        private readonly Stream _output;
+        private readonly DataContractJsonSerializer _operation = new(typeof(BattleCase.Operation));
         private readonly List<ReplayEvent> _events = new();
-        private readonly MemoryStream _buffer = new();
-        private readonly BinaryWriter _data;
         private int _count;
+        private bool _hasInputs;
         private bool _closed;
 
         public BattleRecorder(BattleInstance battle, Stream output)
         {
             _battle = battle;
-            _writer = new BinaryWriter(output, Encoding.UTF8, false);
-            _data = new BinaryWriter(_buffer);
+            _output = output;
             try
             {
                 if (battle.CurrentFrameID != 0 || battle.Recorder != null) throw new InvalidOperationException("Record from initialization only.");
                 var init = battle.GetSystem<BattleInitDataSystem>().Data;
-                _writer.Write(BattleReplayFile.Magic);
-                _writer.Write(BattleInstance.FrameRate);
-                _writer.Write(typeof(BattleInstance).Module.ModuleVersionId.ToByteArray());
-                _writer.Write(BattleStateDigest.MapHash(battle.GetSystem<BattleNavigationSystem>().Map));
-                _writer.Write(init.BattleId.ToByteArray());
-                _writer.Write(BattleInitDataCodec.Encode(init));
+                Write("{\"initial\":");
+                new DataContractJsonSerializer(typeof(BattleCase.InitialState)).WriteObject(output, new BattleCase.InitialState
+                {
+                    BattleId = init.BattleId, StartTimeUs = init.BattleStartTimeUs, Seed = init.RandomSeed,
+                    Heroes = init.Heroes.Select(h => new BattleCase.Hero
+                    {
+                        Seat = h.Seat.SeatId, HeroId = h.Seat.HeroId, EntityId = h.EntityId.Value, AvatarId = h.Seat.AvatarId,
+                        Position = Vector(h.SpawnPosition), Direction = Vector(h.SpawnDirection)
+                    }).ToArray()
+                });
+                Write(",\"inputs\":[");
                 battle.Recorder = this;
             }
             catch
             {
-                _writer.Dispose();
-                _data.Dispose();
+                output.Dispose();
                 throw;
             }
         }
 
-        internal void Input(BattleEntityId id, BattleInput input, BattleCommandResult result) =>
-            _events.Add(new ReplayEvent(ReplayEventKind.Command, id, input, result));
+        private static decimal[] Vector(FixedVector2 value) => new[] { (decimal)value.X, (decimal)value.Y };
+
+        // 回放用向上取整定位逻辑步。向下截到微秒，避免 1/30 秒的小数舍入到下一步。
+        private static decimal Seconds(int step) => step * 1000000L / BattleInstance.FrameRate / 1000000m;
+
+        private void Write(string text)
+        {
+            var bytes = Encoding.UTF8.GetBytes(text);
+            _output.Write(bytes, 0, bytes.Length);
+        }
+
+        internal void Input(BattleEntityId id, BattleInput input) =>
+            _events.Add(new ReplayEvent(ReplayEventKind.Command, id, input));
 
         internal void Clear(BattleEntityId id, bool duringInput) =>
             _events.Add(new ReplayEvent(duringInput ? ReplayEventKind.ClearControl : ReplayEventKind.Unbind, id));
@@ -53,26 +70,56 @@ namespace Moba.Battle
 
         public void Probe(BattleEntityId id, int step) => _events.Add(new ReplayEvent(ReplayEventKind.Probe, id, probe: step));
 
-        public void EndFrame(BattleFrameEncoder encoder, uint lastEntityId)
+        private void FlushInputs(int step)
+        {
+            foreach (var item in _events)
+            {
+                var op = new BattleCase.Operation { At = Seconds(step), Actor = checked((int)item.Entity.Value), Op = item.Kind.ToString() };
+                if (item.Kind == ReplayEventKind.Command)
+                {
+                    op.Sequence = item.Input.CommandSeq;
+                    op.TargetFrame = item.Input.TargetFrameID;
+                    op.CommandType = item.Input.CommandType;
+                    op.Payload = item.Input.Payload.ToArray();
+                }
+                else if (item.Kind == ReplayEventKind.Change)
+                {
+                    var change = item.Change;
+                    op.Op = change.Kind.ToString();
+                    if (change.Handle != 0) op.Handle = change.Handle;
+                    else op.Amount = change.Amount;
+                    if (change.Kind is BattleChangeKind.Add or BattleChangeKind.Update)
+                    {
+                        op.Attribute = change.Modifier.Attribute.ToString();
+                        op.Modifier = change.Modifier.Operation.ToString();
+                        op.Magnitude = change.Modifier.Magnitude.ToDecimal();
+                    }
+                }
+                else if (item.Kind == ReplayEventKind.Probe) op.Probe = item.Probe;
+                WriteInput(op);
+            }
+            _events.Clear();
+        }
+
+        private void WriteInput(BattleCase.Operation op)
+        {
+            if (_hasInputs) _output.WriteByte((byte)',');
+            _operation.WriteObject(_output, op);
+            _hasInputs = true;
+        }
+
+        public void EndInitial()
+        {
+            if (_battle.CurrentFrameID != 0) throw new InvalidOperationException("Initial setup already ended.");
+            FlushInputs(0);
+        }
+
+        public void EndFrame()
         {
             int step = checked(_count + 1);
             if ((ulong)step != _battle.CurrentFrameID) throw new InvalidOperationException("Expected consecutive completed steps.");
-            var full = encoder.Encode(BattleFrameSnapshotType.Full);
-            var digest = BattleStateDigest.Capture(_battle, full.Span, lastEntityId);
-            var snapshot = BattleReplayFile.TypeAt(step) == BattleFrameSnapshotType.Full ? full : encoder.Encode(BattleFrameSnapshotType.Delta);
-            _buffer.SetLength(0);
-            _data.Write(step);
-            _data.Write(digest.Sync);
-            _data.Write(digest.Simulation);
-            _data.Write(_events.Count);
-            foreach (var item in _events) item.Write(_data);
-            _data.Write(snapshot.Length);
-            _data.Write(snapshot.Span);
-            if (_buffer.Length > 1024 * 1024) throw new InvalidDataException("Replay frame too large.");
-            _writer.Write((int)_buffer.Length);
-            _writer.Write(_buffer.GetBuffer(), 0, (int)_buffer.Length);
+            FlushInputs(step);
             _count = step;
-            _events.Clear();
         }
 
         public void Dispose()
@@ -80,15 +127,14 @@ namespace Moba.Battle
             if (_closed) return;
             _closed = true;
             _battle.Recorder = null;
-            _data.Dispose();
             try
             {
-                _writer.Write(0);
-                _writer.Write(_count);
+                WriteInput(new BattleCase.Operation { At = Seconds(_count), Op = "End" });
+                Write("]}");
             }
             finally
             {
-                _writer.Dispose();
+                _output.Dispose();
             }
         }
     }

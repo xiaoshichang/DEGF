@@ -1,0 +1,62 @@
+{
+  "intent": "验证磐盾的「撞城」在第 3 技能槽的输入和目标解析，预期配置为矩形路径。",
+  "flow": "提交轮盘瞄准方向 (3, 4)。",
+  "expected": "施法意图保存单位方向 (0.6, 0.8)，不锁定单位。",
+  "duration": 0.1,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      { "seat": 1, "heroId": 1001, "position": [0, 0] },
+      { "seat": 2, "heroId": 1001, "position": [-2, 0] },
+      { "seat": 6, "heroId": 1002, "position": [2, 0] },
+      { "seat": 7, "heroId": 1003, "position": [4, 0] }
+    ]
+  },
+  "inputs": [
+    {
+      "at": 0,
+      "actor": 1,
+      "op": "Cast",
+      "slot": "Skill3",
+      "target": { "direction": [3, 4] }
+    }
+  ],
+  "checks": [
+    {
+      "at": 0,
+      "actor": 1,
+      "spec": {
+        "slot": "Skill3",
+        "id": 100103,
+        "inputMode": "Aim",
+        "targetType": "Direction",
+        "indicator": "Rectangle",
+        "rangePolicy": "Reject"
+      }
+    },
+    {
+      "actor": 1,
+      "command": 1,
+      "result": "Accepted",
+      "status": "Ready",
+      "resolved": { "direction": [0.6, 0.8] }
+    },
+    {
+      "at": 0.01,
+      "actor": 1,
+      "held": 0
+    },
+    {
+      "at": 0.1,
+      "actor": 1,
+      "held": 0,
+      "lock": null,
+      "independent": [],
+      "fullMana": true,
+      "intent": "CastAbility",
+      "slot": "Skill3",
+      "target": { "direction": [0.6, 0.8] },
+      "sequence": 1
+    }
+  ]
+}

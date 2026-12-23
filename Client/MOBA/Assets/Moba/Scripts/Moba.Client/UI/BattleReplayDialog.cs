@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Assets.Scripts.DE.Client.UI;
+using Moba.Battle;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -59,7 +60,7 @@ namespace Moba.Client
             _path.text = "";
             _path.richText = false;
             _path.keyboardType = TouchScreenKeyboardType.Default;
-            ((TMP_Text)_path.placeholder).text = "Paste a local .mbr file path";
+            ((TMP_Text)_path.placeholder).text = "Paste a replay or scenario .json path";
             _status = layout.Label(Row("Selection", 0, -63, 820, 80), "", 21, Gold);
             _status.richText = false;
             _status.overflowMode = TextOverflowModes.Ellipsis;
@@ -72,8 +73,9 @@ namespace Moba.Client
 #if UNITY_EDITOR
             Button("BROWSE", -115, -163, 190).onClick.AddListener(() =>
             {
-                var path = UnityEditor.EditorUtility.OpenFilePanel("Open battle replay",
-                    Directory.Exists(_directory) ? _directory : "", "mbr");
+                var cases = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../Server/MOBA/Moba.Battle.Tests/Cases"));
+                var path = UnityEditor.EditorUtility.OpenFilePanelWithFilters("Open battle replay",
+                    Directory.Exists(cases) ? cases : _directory, new[] { "Battle replays and cases", "json" });
                 if (path.Length == 0) return;
                 _path.text = path;
                 _status.text = Path.GetFileName(path);
@@ -89,7 +91,7 @@ namespace Moba.Client
                 try
                 {
                     _files = Directory.Exists(_directory)
-                        ? new DirectoryInfo(_directory).GetFiles("*.mbr").OrderByDescending(f => f.LastWriteTimeUtc)
+                        ? new DirectoryInfo(_directory).GetFiles().Where(f => IsRecording(f.Name)).OrderByDescending(f => f.LastWriteTimeUtc)
                             .Select(f => f.FullName).ToArray()
                         : Array.Empty<string>();
                     if (_files.Length > 0) Select(0);
@@ -117,13 +119,15 @@ namespace Moba.Client
             _status.text = $"{_index + 1} / {_files.Length}    {Path.GetFileName(_path.text)}";
         }
 
+        private static bool IsRecording(string path) => path.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
+
         private void Play()
         {
             try
             {
                 string path = _path.text.Trim().Trim('"');
-                if (!path.EndsWith(".mbr", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
-                    throw new InvalidDataException("Select an existing .mbr recording.");
+                if (!BattleCase.TryParsePath(path, out _, out _))
+                    throw new InvalidDataException("Select a .json replay or scenario.");
                 Game.StartReplay(path);
             }
             catch (Exception error)

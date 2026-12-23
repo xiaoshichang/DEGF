@@ -1,0 +1,34 @@
+{
+  "format": "contract",
+  "intent": "核对定身、沉默和缴械的限制范围。",
+  "flow": "分别检查操作类型与位移标签，再组合定身和沉默参与仲裁。",
+  "expected": "定身限制移动和位移，沉默也限制独立技能，缴械拦截普攻，定身加沉默仅允许普攻。",
+  "milestones": ["M6-04"],
+  "initial": {"seed": 100, "duration": 1, "heroes": []},
+  "inputs": [
+    {"op": "rule", "action": "blocks", "statuses": ["Root"], "operation": "Move", "tags": "None", "as": "Root0"},
+    {"op": "rule", "action": "blocks", "statuses": ["Root"], "operation": "Skill", "tags": "Displacement, Defense", "as": "Root1"},
+    {"op": "rule", "action": "blocks", "statuses": ["Root"], "operation": "Skill", "tags": "Defense", "as": "Root2"},
+    {"op": "rule", "action": "blocks", "statuses": ["Silence"], "operation": "Independent", "tags": "Toggle", "as": "Silence3"},
+    {"op": "rule", "action": "blocks", "statuses": ["Silence"], "operation": "BasicAttack", "tags": "None", "as": "Silence4"},
+    {"op": "rule", "action": "blocks", "statuses": ["Disarm"], "operation": "BasicAttack", "tags": "None", "as": "Disarm5"},
+    {"op": "rule", "action": "blocks", "statuses": ["Disarm"], "operation": "Skill", "tags": "None", "as": "Disarm6"},
+    {"op": "rule", "action": "resolve", "pending": "BasicAttack", "operation": "Move", "statuses": ["Root", "Silence"], "as": "Move"},
+    {"op": "rule", "action": "resolve", "pending": "BasicAttack", "operation": "BasicAttack", "statuses": ["Root", "Silence"], "as": "BasicAttack"},
+    {"op": "rule", "action": "resolve", "pending": "BasicAttack", "operation": "Skill", "statuses": ["Root", "Silence"], "as": "Skill"},
+    {"op": "rule", "action": "resolve", "pending": "BasicAttack", "operation": "Independent", "statuses": ["Root", "Silence"], "as": "Independent"}
+  ],
+  "checks": {
+    "Root0": true,
+    "Root1": true,
+    "Root2": false,
+    "Silence3": true,
+    "Silence4": false,
+    "Disarm5": true,
+    "Disarm6": false,
+    "Move": {"result": "ConflictRejected"},
+    "BasicAttack": {"result": "Accepted"},
+    "Skill": {"result": "ConflictRejected"},
+    "Independent": {"result": "ConflictRejected"}
+  }
+}

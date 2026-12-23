@@ -1,0 +1,110 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Moba.Battle.Simulation;
+
+internal sealed partial class ContractRun
+{
+    private readonly MemoryStream bytes = new();
+    private BattleRecorder? recorder;
+    private BattleReplayFile file = null!;
+    private BattleReplayRunner player = null!;
+    private readonly Dictionary<ScenarioRun, BattleFrameEncoder> encoders = new();
+
+    private BattleFrameEncoder Encoder(ScenarioRun source)
+    {
+        if (!encoders.TryGetValue(source, out var encoder))
+            encoders.Add(source, encoder = new BattleFrameEncoder(source.Runner.Battle));
+        return encoder;
+    }
+
+    private BattleStateDigest Digest(ScenarioRun source, Dictionary<string, ulong> fields)
+    {
+        var encoder = Encoder(source);
+        source.Step();
+        encoder.PrepareFrame();
+        return BattleStateDigest.Capture(source.Runner.Battle, encoder.Encode(BattleFrameSnapshotType.Full).Span,
+            (uint)source.Init.Heroes.Count, fields);
+    }
+
+    private object? Recording(JsonElement d, int seat)
+    {
+        int frame = d.Int("frame");
+        switch (d.Text("action"))
+        {
+            case "begin": recorder = Own(new BattleRecorder(Battle, bytes)); break;
+            case "finish": recorder!.Dispose(); owned.Remove(recorder); recorder = null; break;
+            case "tick": run.Step(); recorder!.EndFrame(); break;
+            case "fields":
+                using (var document = JsonDocument.Parse(bytes.ToArray()))
+                    return document.RootElement.EnumerateObject().Select(p => p.Name).Order().ToArray();
+            case "open":
+                var data = bytes.ToArray();
+                if (d.TryGetProperty("truncate", out var count)) Array.Resize(ref data, data.Length - count.GetInt32());
+                if (d.TryGetProperty("replace", out var field))
+                {
+                    var root = JsonNode.Parse(data)!;
+                    var node = root;
+                    foreach (var key in field.EnumerateArray())
+                        node = key.ValueKind == JsonValueKind.Number ? node[key.GetInt32()]! : node[key.GetString()!]!;
+                    node.ReplaceWith(d.GetProperty("value"));
+                    data = JsonSerializer.SerializeToUtf8Bytes(root);
+                }
+                using (var stream = new MemoryStream(data))
+                    file = Own(BattleCase.Read(stream).Simulate(assets.Heroes, assets.Map));
+                player = new BattleReplayRunner(file);
+                return new { count = file.Count, steps = file.EventSteps };
+            case "read":
+                var frameEvents = file.Read(frame).Events;
+                var hero = file.Seek(frame).Heroes[seat - 1];
+                return new { count = frameEvents.Length, kinds = frameEvents.Select(e => e.Kind.ToString()).ToArray(),
+                    results = frameEvents.Where(e => e.Kind == ReplayEventKind.Command).Select(e => e.Result.ToString()).ToArray(),
+                    health = hero.Health, maxHealth = hero.MaxHealth, mana = hero.Mana };
+            case "verify": file.VerifyRepeatability(); break;
+            case "seek":
+                player.Seek(d.GetProperty("at").GetDecimal());
+                return new { current = player.Current, cached = ReferenceEquals(file.Seek(player.Current), player.Frame.State) };
+            case "step": player.Step(); return player.Current;
+            case "play":
+                var visited = new List<ulong>();
+                while (player.Current < file.Count)
+                {
+                    player.Step();
+                    visited.Add(file.Seek(player.Current).FrameID);
+                }
+                return visited;
+            case "compare":
+                var other = runs[d.Text("other")];
+                var samples = new List<object>();
+                while (run.Runner.CurrentFrameID < (ulong)frame)
+                {
+                    var left = new Dictionary<string, ulong>();
+                    var right = new Dictionary<string, ulong>();
+                    var a = Digest(run, left);
+                    var b = Digest(other, right);
+                    samples.Add(new { sync = a.Sync == b.Sync, simulation = a.Simulation == b.Simulation,
+                        difference = StateDifference.First(left, right)?.Field });
+                }
+                return samples.Distinct().ToArray();
+#if DEBUG
+            case "probe":
+                var encoder = Encoder(run);
+                var actor = Hero(Battle, seat);
+                var empty = new List<int>();
+                foreach (var probe in d.GetProperty("indices").EnumerateArray())
+                {
+                    run.Step();
+                    actor.Attributes.ApplyPropertyProbe(probe.GetInt32());
+                    recorder!.Probe(actor.Id, probe.GetInt32());
+                    encoder.PrepareFrame();
+                    var type = Battle.CurrentFrameID == 1 ? BattleFrameSnapshotType.Full : BattleFrameSnapshotType.Delta;
+                    if (encoder.Encode(type).IsEmpty) empty.Add(probe.GetInt32());
+                    recorder.EndFrame();
+                }
+                return new { supported = BattleAttributeComponent.ProbeSteps, empty };
+#endif
+            default: throw new InvalidDataException($"Unknown recording operation {d}.");
+        }
+        return null;
+    }
+}

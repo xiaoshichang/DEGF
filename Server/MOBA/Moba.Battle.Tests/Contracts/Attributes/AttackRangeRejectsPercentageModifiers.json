@@ -1,0 +1,21 @@
+{
+  "format": "contract",
+  "intent": "限制普攻射程的修正方式。",
+  "flow": "尝试给磐盾的普攻射程增加 10%。",
+  "expected": "场景执行时抛出参数异常。",
+  "milestones": ["M6-02"],
+  "initial": {
+    "seed": 100,
+    "duration": 1,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]}
+    ],
+    "setup": [
+      {"actor": 1, "op": "Add", "attribute": "AttackRange", "modifier": "MultiplyAdditive", "magnitude": 0.1}
+    ]
+  },
+  "inputs": [
+    {"op": "start", "as": "invalid"}
+  ],
+  "checks": {"invalid": {"throws": "ArgumentException"}}
+}

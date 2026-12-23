@@ -40,9 +40,8 @@ namespace Moba.Battle
             RegisterSystem(new BattleNavigationSystem(map));
             RegisterSystem(new BattleTargetingSystem());
 
-#if DE_SERVER
-            RegisterSystem(new BattleManaSystem());
-#endif
+            // 离线回放在客户端也使用权威模拟，联机代理和预测不结算法力。
+            if (initialMode == BattleEntitySimulationMode.Authority) RegisterSystem(new BattleManaSystem());
             RegisterSystem(input);
             RegisterSystem(new BattleIntentSystem());
             RegisterSystem(new BattleMovementControlSystem());
@@ -80,9 +79,9 @@ namespace Moba.Battle
         }
 
         /// <summary>快照提交时只更新代理。预测实体和本地模拟帧号保持不变。</summary>
-        public void ApplyProxyState(BattleFrameState state)
+        public void ApplyProxyState(BattleFrameState state, bool allowInitial = false)
         {
-            RestoreEntities(state, BattleEntitySimulationMode.Proxy);
+            RestoreEntities(state, BattleEntitySimulationMode.Proxy, allowInitial);
         }
 
         /// <summary>重建预测基准时同时还原预测实体和帧号。下一步仍必须严格执行 FrameID + 1。</summary>
@@ -95,9 +94,9 @@ namespace Moba.Battle
             CurrentFrameID = state.FrameID;
         }
 
-        private bool RestoreEntities(BattleFrameState state, BattleEntitySimulationMode mode)
+        private bool RestoreEntities(BattleFrameState state, BattleEntitySimulationMode mode, bool allowInitial = false)
         {
-            if (!IsInitialized || state.BattleId != GetSystem<BattleInitDataSystem>().BattleId || state.FrameID == 0)
+            if (!IsInitialized || state.BattleId != GetSystem<BattleInitDataSystem>().BattleId || (!allowInitial && state.FrameID == 0))
             {
                 throw new InvalidOperationException("A complete frame from the active battle is required.");
             }

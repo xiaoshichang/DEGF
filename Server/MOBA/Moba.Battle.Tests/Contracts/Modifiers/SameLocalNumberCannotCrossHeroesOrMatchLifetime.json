@@ -1,0 +1,66 @@
+{
+  "format": "contract",
+  "intent": "验证相同编号的修正句柄按英雄和对局隔离。",
+  "flow": "在两局和多个英雄上分别添加修正，交叉使用句柄，再销毁旧局并尝试复用。",
+  "expected": "不同来源的同号句柄不可互换，旧局句柄失效，新局修正保持有效。",
+  "milestones": ["M6-03"],
+  "initial": {"seed": 100, "duration": 0.2, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 2, "heroId": 1001, "position": [3, 0]}]},
+  "inputs": [
+    {"op": "start", "name": "fresh"},
+    {"op": "modifier", "action": "add", "handle": "current", "values": [{"attribute": "AttackDamage", "modifier": "AddBase", "magnitude": 25}]},
+    {"op": "start"},
+    {"op": "modifier", "action": "save", "name": "old"},
+    {"op": "modifier", "action": "add", "handle": "stale", "values": [{"attribute": "AttackDamage", "modifier": "AddBase", "magnitude": 25}]},
+    {
+      "op": "modifier",
+      "action": "add",
+      "actor": 2,
+      "handle": "peer",
+      "values": [
+        {"attribute": "AttackDamage", "modifier": "AddBase", "magnitude": 25}
+      ]
+    },
+    {"op": "modifier", "action": "compare", "handle": "stale", "other": "peer", "as": "peerNumbers"},
+    {"op": "modifier", "action": "remove", "actor": 2, "handle": "stale", "as": "foreignRemove"},
+    {
+      "op": "modifier",
+      "action": "update",
+      "handle": "peer",
+      "values": [
+        {"attribute": "AttackDamage", "modifier": "AddBase", "magnitude": 25}
+      ],
+      "as": "foreignUpdate"
+    },
+    {"op": "modifier", "action": "has", "actor": 2, "handle": "peer", "as": "peerActive"},
+    {"op": "state", "actor": 2, "as": "peerDamage"},
+    {"op": "close"},
+    {"op": "modifier", "action": "has", "component": "old", "handle": "stale", "as": "disposed"},
+    {
+      "op": "modifier",
+      "action": "add",
+      "component": "old",
+      "values": [
+        {"attribute": "AttackDamage", "modifier": "AddBase", "magnitude": 25}
+      ],
+      "as": "deadWrite"
+    },
+    {"op": "select", "name": "fresh"},
+    {"op": "modifier", "action": "compare", "handle": "current", "other": "stale", "as": "reused"},
+    {"op": "modifier", "action": "has", "handle": "stale", "as": "stale"},
+    {"op": "modifier", "action": "remove", "handle": "stale", "as": "invalid"},
+    {"op": "modifier", "action": "has", "handle": "current", "as": "current"}
+  ],
+  "checks": {
+    "peerNumbers": {"sameNumber": true, "sameHandle": false},
+    "foreignRemove": {"throws": "ArgumentException"},
+    "foreignUpdate": {"throws": "ArgumentException"},
+    "peerActive": true,
+    "peerDamage": {"attackDamage": 95},
+    "disposed": false,
+    "deadWrite": {"throws": "InvalidOperationException"},
+    "reused": {"sameNumber": true, "sameHandle": false},
+    "stale": false,
+    "invalid": {"throws": "ArgumentException"},
+    "current": true
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "format": "contract",
+  "intent": "验证整组替换和重叠来源的撤销。",
+  "flow": "降低双抗，修改传入数组并叠加另一来源的护甲，再将首组替换为攻击加成后逐组移除。",
+  "expected": "双抗最低为零，替换恢复旧属性且保留其他来源，重复撤销报错。",
+  "milestones": ["M6-03"],
+  "initial": {"seed": 100, "duration": 0.2, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 2, "heroId": 1001, "position": [3, 0]}]},
+  "inputs": [
+    {"op": "start"},
+    {
+      "op": "modifier",
+      "action": "add",
+      "handle": "group",
+      "values": [
+        {"attribute": "Armor", "modifier": "AddBase", "magnitude": -90},
+        {"attribute": "MagicResist", "modifier": "AddBase", "magnitude": -60}
+      ]
+    },
+    {"op": "modifier", "action": "overwriteSource", "handle": "group", "index": 0, "attribute": "Armor", "modifier": "AddBase", "magnitude": 999},
+    {"op": "modifier", "action": "add", "handle": "extra", "values": [{"attribute": "Armor", "modifier": "AddBase", "magnitude": 20}]},
+    {"op": "state", "as": "clamped"},
+    {"op": "modifier", "action": "update", "handle": "group", "values": [{"attribute": "AttackDamage", "modifier": "AddBase", "magnitude": 12}]},
+    {"op": "modifier", "action": "has", "handle": "group", "as": "group"},
+    {"op": "state", "as": "replaced"},
+    {"op": "modifier", "action": "remove", "handle": "group"},
+    {"op": "state", "as": "restored"},
+    {"op": "modifier", "action": "has", "handle": "extra", "as": "extra"},
+    {"op": "modifier", "action": "remove", "handle": "group", "as": "alreadyRemoved"},
+    {"op": "modifier", "action": "remove", "handle": "extra"},
+    {"op": "state", "as": "original"}
+  ],
+  "checks": {
+    "clamped": {"armor": 0, "magicResist": 0},
+    "group": true,
+    "replaced": {"armor": 80, "magicResist": 45, "attackDamage": 82},
+    "restored": {"attackDamage": 70},
+    "extra": true,
+    "alreadyRemoved": {"throws": "ArgumentException"},
+    "original": {"armor": 60}
+  }
+}

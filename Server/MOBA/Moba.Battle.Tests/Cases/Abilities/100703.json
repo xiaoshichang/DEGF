@@ -1,0 +1,71 @@
+{
+  "intent": "验证铆钉的「熔炉炮」在第 3 技能槽的输入和目标解析，预期配置为地面圆形。",
+  "flow": "先空目标开始蓄力，0.1 秒后松手提交落点 (2, 1)。",
+  "expected": "蓄力时目标为空，松手后保留指定落点和释放意图，按住序号清零。",
+  "duration": 0.1,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      { "seat": 1, "heroId": 1007, "position": [0, 0] },
+      { "seat": 2, "heroId": 1001, "position": [-2, 0] },
+      { "seat": 6, "heroId": 1002, "position": [2, 0] },
+      { "seat": 7, "heroId": 1003, "position": [4, 0] }
+    ]
+  },
+  "inputs": [
+    {
+      "at": 0,
+      "actor": 1,
+      "op": "Begin",
+      "slot": "Skill3"
+    },
+    {
+      "at": 0.1,
+      "actor": 1,
+      "op": "Release",
+      "slot": "Skill3",
+      "begin": 1,
+      "target": { "point": [2, 1] }
+    }
+  ],
+  "checks": [
+    {
+      "at": 0,
+      "actor": 1,
+      "spec": {
+        "slot": "Skill3",
+        "id": 100703,
+        "inputMode": "Charge",
+        "targetType": "Point",
+        "indicator": "GroundCircle",
+        "rangePolicy": "ClampToRange"
+      }
+    },
+    {
+      "actor": 1,
+      "command": 2,
+      "result": "Accepted",
+      "status": "Ready",
+      "resolved": { "point": [2, 1] }
+    },
+    {
+      "at": 0.01,
+      "actor": 1,
+      "held": 1,
+      "intent": "BeginAbility",
+      "target": null
+    },
+    {
+      "at": 0.1,
+      "actor": 1,
+      "held": 0,
+      "lock": null,
+      "independent": [],
+      "fullMana": true,
+      "intent": "ReleaseAbility",
+      "slot": "Skill3",
+      "target": { "point": [2, 1] },
+      "sequence": 2
+    }
+  ]
+}

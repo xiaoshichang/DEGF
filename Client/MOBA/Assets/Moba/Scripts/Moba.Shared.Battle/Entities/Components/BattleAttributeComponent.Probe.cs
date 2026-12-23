@@ -106,7 +106,7 @@ namespace Moba.Battle
                 return _target;
             }
         }
-#else
+#endif
         private static ProbeRow Row(int id, int value) => new ProbeRow { Id = id, Value = value, Local = -99 };
 
         /// <summary>仅在发起者的权威英雄上逐步改变调试数据。最后一步还原全部调试字段。</summary>
@@ -210,7 +210,6 @@ namespace Moba.Battle
             ProbeUnsigned.Clear();
             ProbeSigned.Clear();
         }
-#endif
     }
 }
 #endif

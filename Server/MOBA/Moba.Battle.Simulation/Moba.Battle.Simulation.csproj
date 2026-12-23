@@ -5,6 +5,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Moba.Server/Battle/PlayerInputQueue.cs" Link="PlayerInputQueue.cs" />
+    <Compile Include="../Moba.Server/Battle/BattleAttributeCommands.cs" Link="BattleAttributeCommands.cs" />
+    <Compile Include="../Moba.Server/Battle/BattleTargetDiagnostics.cs" Link="BattleTargetDiagnostics.cs" />
     <ProjectReference Include="../Moba.Shared.Battle/Moba.Shared.Battle.csproj" />
     <ProjectReference Include="../Moba.Share.Data/Moba.Share.Data.csproj" />
     <Content Include="../../../Data/MOBA/Json/**/*.json" Link="Data/Json/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

@@ -1,0 +1,50 @@
+{
+  "format": "contract",
+  "intent": "验证不完整的录像、错误的初态和非法输入都能被识别。",
+  "flow": "分别截断文件，破坏英雄 ID、结束标记、消费时间、指令序号和执行者 ID。",
+  "expected": "读取和预计算时拒绝损坏的初态、乱序或不完整的输入，并指出问题。",
+  "milestones": ["M6-T"],
+  "initial": {
+    "duration": 3,
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 2, "heroId": 1002, "position": [5, 0]},
+      {"seat": 7, "heroId": 1002, "position": [-6, 0]}
+    ],
+    "setup": [
+      {"actor": 1, "op": "Add", "attribute": "MaxHealth", "modifier": "AddBase", "magnitude": 50}
+    ]
+  },
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"actor": 1, "at": 0.2, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 7}},
+        {"actor": 1, "at": 0.2, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 2}, "as": "castReceipt"},
+        {"actor": 1, "at": 0.5, "op": "Update", "attribute": "MaxHealth", "modifier": "AddBase", "magnitude": 80, "handle": 1},
+        {"actor": 1, "at": 1, "op": "Remove", "handle": 1},
+        {"actor": 1, "at": 1.2, "op": "Move", "stick": [0, 127]},
+        {"actor": 1, "at": 2.1, "op": "Move", "stick": [0, 0]}
+      ]
+    },
+    {"op": "start", "record": true},
+    {"op": "complete"},
+    {"op": "close"},
+    {"op": "recording", "action": "open", "truncate": 8, "as": "incomplete"},
+    {"op": "recording", "action": "open", "replace": ["initial", "heroes", 0, "heroId"], "value": 999999, "as": "hero"},
+    {"op": "recording", "action": "open", "replace": ["inputs", 7, "op"], "value": "Move", "as": "end"},
+    {"op": "recording", "action": "open", "replace": ["inputs", 2, "at"], "value": 0.1, "as": "order"},
+    {"op": "recording", "action": "open", "replace": ["inputs", 1, "sequence"], "value": 0, "as": "command"},
+    {"op": "recording", "action": "open", "replace": ["inputs", 0, "actor"], "value": 99, "as": "entity"}
+  ],
+  "checks": {
+    "castReceipt": {"result": "InvalidTarget"},
+    "incomplete": {"throws": "InvalidDataException"},
+    "hero": {"throws": "InvalidDataException", "contains": ["seat 1"]},
+    "end": {"throws": "InvalidDataException", "contains": ["End"]},
+    "order": {"throws": "InvalidDataException", "contains": ["out of order"]},
+    "command": {"throws": "InvalidDataException", "contains": ["recorded input"]},
+    "entity": {"throws": "InvalidDataException", "contains": ["step=0"]}
+  }
+}

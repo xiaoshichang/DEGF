@@ -1,0 +1,46 @@
+{
+  "format": "contract",
+  "intent": "验证预测端接管追击时的移动与锁定。",
+  "flow": "还原权威追击快照，先空推一步，再从新基准输入反向摇杆并应用接管快照。",
+  "expected": "预测端不沿路径前进，手动位移与权威一致，收到接管快照后才清除锁定。",
+  "milestones": ["M6-04"],
+  "initial": {"duration": 0.1, "seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [6, 0]}]},
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"actor": 1, "at": 0, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+        {"actor": 1, "at": 0.1, "op": "Move", "stick": [-127, 0]}
+      ]
+    },
+    {"op": "start"},
+    {"op": "network", "action": "capture"},
+    {
+      "op": "network",
+      "action": "proxy",
+      "predict": true,
+      "local": [
+        {"sequence": 2, "frame": 3, "command": {"op": "Move", "stick": [-127, 0]}, "direct": true}
+      ]
+    },
+    {"op": "network", "action": "restore", "frame": 1},
+    {"op": "network", "action": "client", "actor": 1, "as": "initial"},
+    {"op": "network", "action": "advance", "frame": 2},
+    {"op": "network", "action": "matches", "frame": 1, "as": "frozen"},
+    {"op": "network", "action": "matches", "frame": 2, "as": "authorityMoves"},
+    {"op": "network", "action": "restore", "frame": 2},
+    {"op": "network", "action": "advance", "frame": 3},
+    {"op": "network", "action": "client", "actor": 1, "as": "manual"},
+    {"op": "network", "action": "matches", "frame": 3, "as": "takeover"},
+    {"op": "network", "action": "restore", "frame": 3},
+    {"op": "network", "action": "client", "actor": 1, "as": "released"}
+  ],
+  "checks": {
+    "initial": {"control": "Chase", "corners": 0, "slot": null},
+    "frozen": true,
+    "authorityMoves": false,
+    "manual": {"control": "Manual", "lock": {"unit": 6}},
+    "takeover": true,
+    "released": {"lock": null}
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "format": "contract",
+  "intent": "验证调试容器修改在模拟后录入并可逐步还原。",
+  "flow": "依次应用属性探针，录制每步操作，再逐步重演并按索引跳转。",
+  "expected": "每次跳转都得到对应逻辑步，第 4 步的同步值最终未变，差异载荷为空。",
+  "milestones": ["M6-T"],
+  "debugOnly": true,
+  "initial": {"seed": 100, "duration": 1, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}]},
+  "inputs": [
+    {"op": "start"},
+    {"op": "recording", "action": "begin"},
+    {"op": "recording", "action": "probe", "indices": [0, 1, 2, 3, 4, 5, 6], "as": "delta"},
+    {"op": "recording", "action": "finish"},
+    {"op": "recording", "action": "open"},
+    {"op": "recording", "action": "play", "as": "visited"},
+    {"op": "recording", "action": "read", "frame": 0, "as": "initial"}
+  ],
+  "checks": {"delta": {"supported": 7, "empty": [3]}, "visited": [1, 2, 3, 4, 5, 6, 7], "initial": {"count": 0}}
+}

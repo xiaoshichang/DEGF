@@ -1,0 +1,38 @@
+{
+  "format": "contract",
+  "intent": "验证场景启动前的时间轴与预算校验。",
+  "flow": "换算相邻时刻，再声明重复席位、反向区间、越界操作和单步超量输入。",
+  "expected": "0.2 秒与 0.201 秒分别映射到第 6、7 步，所有非法安排在推进前报错。",
+  "milestones": ["M6-04"],
+  "initial": {"seed": 100, "duration": 1, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}]},
+  "inputs": [
+    {"op": "scene", "action": "frame", "at": 0.2, "as": "exact"},
+    {"op": "scene", "action": "frame", "at": 0.201, "as": "roundUp"},
+    {"op": "scene", "action": "hero", "seat": 1, "heroId": 1002, "position": [0, 0], "as": "duplicate"},
+    {"op": "scene", "action": "watch", "actor": 1, "at": 0.5, "until": 0.1, "eventually": true, "control": "Manual", "as": "interval"},
+    {"op": "scene", "action": "time", "at": 2, "as": "late"},
+    {
+      "op": "schedule",
+      "commands": [
+        {"actor": 1, "at": 0, "op": "Move", "stick": [0, 127]},
+        {"actor": 1, "at": 0, "op": "Move", "stick": [0, 127]},
+        {"actor": 1, "at": 0, "op": "Move", "stick": [0, 127]},
+        {"actor": 1, "at": 0, "op": "Move", "stick": [0, 127]},
+        {"actor": 1, "at": 0, "op": "Move", "stick": [0, 127]},
+        {"actor": 1, "at": 0, "op": "Move", "stick": [0, 127]},
+        {"actor": 1, "at": 0, "op": "Move", "stick": [0, 127]},
+        {"actor": 1, "at": 0, "op": "Move", "stick": [0, 127]},
+        {"actor": 1, "at": 0, "op": "Move", "stick": [0, 127]}
+      ]
+    },
+    {"op": "start", "as": "budget"}
+  ],
+  "checks": {
+    "exact": 6,
+    "roundUp": 7,
+    "duplicate": {"throws": "ArgumentException"},
+    "interval": {"throws": "ArgumentException"},
+    "late": {"throws": "ArgumentOutOfRangeException"},
+    "budget": {"throws": "ArgumentException"}
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "format": "contract",
+  "intent": "区分友方技能自选与范围查询的自身过滤。",
+  "flow": "对本人施放友方技能，再分别查询包含和排除自身的友军。",
+  "expected": "技能允许选自己，普通查询只返回队友，显式包含自身时零半径也能找到本人。",
+  "milestones": ["M6-04"],
+  "initial": {
+    "duration": 0.1,
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1008, "position": [0, 0]},
+      {"seat": 2, "heroId": 1002, "position": [-3, 0]},
+      {"seat": 6, "heroId": 1001, "position": [1, 0]}
+    ]
+  },
+  "inputs": [
+    {"op": "schedule", "commands": [{"actor": 1, "at": 0, "op": "Cast", "slot": "Skill1", "target": {"unit": 1}, "as": "castReceipt"}]},
+    {"op": "start"},
+    {"op": "target", "action": "find", "center": [0, 0], "radius": 3, "relation": "Ally", "includeSelf": false, "as": "ally"},
+    {"op": "target", "action": "find", "center": [0, 0], "radius": 0, "relation": "Ally", "includeSelf": true, "as": "self"},
+    {"op": "target", "action": "find", "center": [0, 0], "radius": 0, "relation": "Ally", "includeSelf": false, "as": "none"},
+    {"op": "complete"},
+    {"op": "state", "as": "resolved"}
+  ],
+  "checks": {"castReceipt": {"result": "Accepted", "status": "Ready"}, "ally": 2, "self": 1, "none": null, "resolved": {"target": {"unit": 1}}}
+}

@@ -1,0 +1,166 @@
+using Moba.Share.Data;
+using static Moba.Battle.BattleOperation;
+using System.Text.Json;
+using FixedNumerics;
+
+namespace Moba.Battle.Simulation;
+
+internal sealed partial class ContractRun
+{
+    private static readonly string Root = Path.Combine(AppContext.BaseDirectory, "Data");
+    private static AbilityConfig SkillConfig(int id) => AbilityConfigLoader.Read(AbilityConfigLoader.GetFilePath(id, Root));
+
+    private object Config(JsonElement d)
+    {
+        int id = d.Int("id");
+        switch (d.Text("action"))
+        {
+            case "ability":
+                var skill = SkillConfig(id);
+                foreach (var p in d.GetProperty("set").EnumerateObject())
+                {
+                    switch (p.Name)
+                    {
+                        case "castPointSeconds": skill.CastPointSeconds = p.Value.GetDouble(); break;
+                        case "maxCharges": skill.MaxCharges = p.Value.GetInt32(); break;
+                        case "rechargeSeconds": skill.RechargeSeconds = p.Value.GetDouble(); break;
+                        case "innerRadius": skill.Shape.InnerRadius = p.Value.GetDouble(); break;
+                        case "inputMode": skill.InputMode = p.Value.GetString(); break;
+                        case "firstPhase": skill.Conflict.PhaseOverrides[0].Phase = p.Value.GetString(); break;
+                        case "intentMove": skill.Conflict.IntentOverrides = new IntentRuleConfig { Move = p.Value.GetString() }; break;
+                        default: throw new InvalidDataException($"Unknown ability field {p.Name}.");
+                    }
+                }
+                return AbilityConfigLoader.Validate(skill) == null;
+            case "hero":
+                var hero = HeroConfigLoader.Read(HeroConfigLoader.GetFilePath(id, Root));
+                var binding = hero.Abilities[d.Int("index")];
+                foreach (var p in d.GetProperty("set").EnumerateObject())
+                {
+                    switch (p.Name)
+                    {
+                        case "slot": binding.Slot = p.Value.GetString(); break;
+                        case "abilityId": binding.AbilityId = p.Value.GetInt32(); break;
+                        case "maxMana": hero.Attributes.MaxMana = p.Value.GetInt32(); break;
+                        case "attackWindupSeconds": hero.Attributes.AttackWindupSeconds = p.Value.GetDouble(); break;
+                        default: throw new InvalidDataException($"Unknown hero field {p.Name}.");
+                    }
+                }
+                var error = d.Flag("references") ? hero.ValidateAbilityReferences(assets.Config.Abilities) : HeroConfigLoader.Validate(hero);
+                return new { valid = error == null, slot = hero.Abilities[d.Int("index")].Slot, error };
+            case "rules":
+                var rules = BattleRulesConfigLoader.Load(Root);
+                if (d.TryGetProperty("removeAction", out var index))
+                    rules.ActionRules = rules.ActionRules.Where((_, i) => i != index.GetInt32()).ToArray();
+                if (d.TryGetProperty("current", out var current)) rules.IntentRules[d.Int("index")].Current = current.GetString();
+                if (d.TryGetProperty("status", out var status))
+                    rules.StatusRules.Single(r => r.Status == status.GetString()).Priority = d.Int("priority");
+                return BattleRulesConfigLoader.Validate(rules) == null;
+            case "decode": return Decode(d, id);
+            case "lineup": return Lineup();
+            default: throw new InvalidDataException($"Unknown config operation {d}.");
+        }
+    }
+
+    private bool Decode(JsonElement d, int id)
+    {
+        var local = new Dictionary<int, HeroDefinition>(assets.Heroes);
+        var h = local[id];
+        var first = h.Skill1;
+        var rules = h.ConflictRules;
+        if (d.TryGetProperty("shape", out var shape))
+        {
+            first = new Ability(first.Id, first.TargetType, first.OutOfRangePolicy, first.InputTrigger, first.CastRange,
+                first.ManaCost, first.CooldownSeconds, first.CastPointSeconds, first.RecoverySeconds, first.MaxCharges,
+                first.RechargeSeconds, new AbilityShape(0, 0, 0, (FixedPoint)shape.GetProperty("angleDegrees").GetDecimal(), 0));
+        }
+        if (d.TryGetProperty("repathInterval", out var interval))
+        {
+            var config = BattleRulesConfigLoader.Load(Root);
+            config.ChaseRepathInterval = interval.GetDouble();
+            rules = config.Compile(assets.Config.Abilities.Values);
+        }
+        local[id] = new HeroDefinition(id, h.Attributes, h.BasicAttack.AttackType!.Value, first, h.Skill2, h.Skill3, rules);
+        if (d.Flag("remove")) local.Remove(id);
+        return BattleInitDataCodec.TryDecode(run.Init.BattleId, BattleInitDataCodec.Encode(run.Init), local, out _);
+    }
+
+    private object Lineup()
+    {
+        var client = new BattleConfig(Root);
+        var init = run.Init;
+        var payload = BattleInitDataCodec.Encode(init);
+        if (!BattleInitDataCodec.TryDecode(init.BattleId, payload, client.Definitions, out var decoded))
+            return new { decoded = false };
+        var skills = new List<int>();
+        var seats = new List<object>();
+        static FixedPoint Seconds(double value) => (FixedPoint)Math.Round((decimal)value, 4, MidpointRounding.AwayFromZero);
+        for (int i = 0; i < decoded.Heroes.Count; ++i)
+        {
+            var seat = decoded.Heroes[i];
+            var source = init.Heroes[i];
+            int id = seat.Seat.HeroId;
+            var h = (BattleHero)Battle.GetSystem<BattleEntitySystem>().GetEntity(seat.EntityId);
+            var basis = client.Heroes[id].Attributes;
+            var state = h.CaptureState().Attributes;
+            var attack = h.Abilities[AbilitySlot.BasicAttack];
+            foreach (var binding in client.Heroes[id].Abilities)
+                skills.Add(h.Abilities[Enum.Parse<AbilitySlot>(binding.Slot)].AbilityId == binding.AbilityId ? binding.AbilityId : -1);
+            seats.Add(new
+            {
+                id, team = seat.Seat.TeamId,
+                local = ReferenceEquals(client.Definitions[id], seat.Definition) && !ReferenceEquals(source.Definition, seat.Definition),
+                spawn = source.EntityId == seat.EntityId && source.SpawnPosition == seat.SpawnPosition && source.SpawnDirection == seat.SpawnDirection,
+                stats = basis.MaxHealth == state.Health && basis.MaxMana == state.Mana && state.Mana > 0 &&
+                    basis.AttackDamage == state.AttackDamage && basis.AbilityPower == state.AbilityPower &&
+                    basis.Armor == state.Armor && basis.MagicResist == state.MagicResist &&
+                    (FixedPoint)basis.CollisionRadius == state.CollisionRadius && (FixedPoint)basis.MoveSpeed == state.MoveSpeed,
+                attack = ReferenceEquals(attack.Ability, Ability.MeleeBasicAttack) ? "Melee" :
+                    ReferenceEquals(attack.Ability, Ability.RangedBasicAttack) ? "Ranged" : null,
+                activation = attack.Ability.ActivationPolicy.ToString(), policy = attack.Ability.OutOfRangePolicy.ToString(),
+                timing = (FixedPoint)basis.AttackRange == attack.CastRange && Seconds(basis.AttackWindupSeconds) == attack.CastPointSeconds
+                    && Seconds(basis.AttackIntervalSeconds) == attack.AttackIntervalSeconds
+            });
+        }
+        return new { decoded = true, size = payload.Length == BattleInitDataCodec.MessageBytes, seed = init.RandomSeed == decoded.RandomSeed,
+            heroes = client.Heroes.Count, abilities = client.Abilities.Count, bindings = skills.Order().SequenceEqual(client.Abilities.Keys.Order()), seats };
+    }
+
+    private static object Rule(JsonElement d)
+    {
+        var rules = BattleRulesConfigLoader.Load(Root);
+        if (d.Text("action") == "compile")
+        {
+            var skill = SkillConfig(d.Int("id"));
+            skill.Conflict.ActionOverrides = new ActionRuleConfig { Move = d.Text("move"), Independent = d.Text("independent") };
+            var compiled = rules.CompileSkill(skill);
+            var phases = new Dictionary<string, object?>();
+            foreach (var value in d.GetProperty("phases").EnumerateArray())
+            {
+                var phase = Enum.Parse<AbilityPhase>(value.GetString()!);
+                phases.Add(phase.ToString(), compiled.TryGetAction(phase, out var rule) ? new
+                {
+                    move = rule.Incoming[Move].ToString(), skill = rule.Incoming[Skill].ToString(),
+                    independent = rule.Incoming[Independent].ToString(), existing = rule.ExistingMovement.ToString(),
+                    globalMove = rules.Action(AbilityType.Skill, phase).Incoming[Move].ToString()
+                } : null);
+            }
+            return new { valid = AbilityConfigLoader.Validate(skill) == null, tags = compiled.Tags.ToString(),
+                globalMove = rules.Intent(BattleIntentKind.Skill)[Move].ToString(), move = compiled.Intent[Move].ToString(),
+                attack = compiled.Intent[BasicAttack].ToString(), phases };
+        }
+        var operation = d.EnumValue<BattleOperation>("operation");
+        var tags = d.TryGetProperty("tags", out _) ? d.EnumValue<AbilityTag>("tags") : AbilityTag.None;
+        bool blocked = d.Flag("blocked") || d.TryGetProperty("statuses", out var statuses) && statuses.EnumerateArray()
+            .Any(s => rules.StatusRules.Single(row => row.Status == s.GetString()).Blocks(operation, tags));
+        if (d.Text("action") == "blocks") return blocked;
+        if (d.Text("action") != "resolve") throw new InvalidDataException($"Unknown rule action {d}.");
+        var pending = rules.Intent(d.EnumValue<BattleIntentKind>("pending"));
+        if (d.TryGetProperty("attackOverride", out _))
+            pending = new(pending[Move], d.EnumValue<BattleIntentConflict>("attackOverride"), pending[Skill], pending[Independent]);
+        var result = BattleCommandArbiter.Resolve(operation, pending, d.TryGetProperty("active", out _)
+            ? rules.Action(d.EnumValue<AbilityType>("active"), d.EnumValue<AbilityPhase>("phase")) : null,
+            blocked, out var intent, out var action, d.Flag("same"));
+        return new { result = result.ToString(), intent = intent.ToString(), action = action.ToString() };
+    }
+}

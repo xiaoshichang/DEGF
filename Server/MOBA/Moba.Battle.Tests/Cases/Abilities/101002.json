@@ -1,0 +1,68 @@
+{
+  "intent": "验证行云的「截腕」在第 2 技能槽的输入和目标解析，预期配置为扇形。",
+  "flow": "按住时提交方向 (3, 4)，0.1 秒后松手。",
+  "expected": "按下时锁定单位方向 (0.6, 0.8)，松手后清除按住序号和技能意图。",
+  "duration": 0.1,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      { "seat": 1, "heroId": 1010, "position": [0, 0] },
+      { "seat": 2, "heroId": 1001, "position": [-2, 0] },
+      { "seat": 6, "heroId": 1002, "position": [2, 0] },
+      { "seat": 7, "heroId": 1003, "position": [4, 0] }
+    ]
+  },
+  "inputs": [
+    {
+      "at": 0,
+      "actor": 1,
+      "op": "Begin",
+      "slot": "Skill2",
+      "target": { "direction": [3, 4] }
+    },
+    {
+      "at": 0.1,
+      "actor": 1,
+      "op": "Release",
+      "slot": "Skill2",
+      "begin": 1
+    }
+  ],
+  "checks": [
+    {
+      "at": 0,
+      "actor": 1,
+      "spec": {
+        "slot": "Skill2",
+        "id": 101002,
+        "inputMode": "Hold",
+        "targetType": "Direction",
+        "indicator": "Sector",
+        "rangePolicy": "Reject"
+      }
+    },
+    {
+      "actor": 1,
+      "command": 1,
+      "result": "Accepted",
+      "status": "Ready",
+      "resolved": { "direction": [0.6, 0.8] }
+    },
+    {
+      "at": 0.01,
+      "actor": 1,
+      "held": 1,
+      "intent": "BeginAbility",
+      "target": { "direction": [0.6, 0.8] }
+    },
+    {
+      "at": 0.1,
+      "actor": 1,
+      "held": 0,
+      "lock": null,
+      "independent": [],
+      "fullMana": true,
+      "intent": null
+    }
+  ]
+}

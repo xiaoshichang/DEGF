@@ -1,0 +1,37 @@
+{
+  "format": "contract",
+  "intent": "验证生命上限与当前生命提交后再通知。",
+  "flow": "增加生命上限并治疗，撤销修正，在上限回调内尝试扣血并追踪通知顺序。",
+  "expected": "回调读取到已裁剪的生命值，重入写入被拒绝，零变化不发通知。",
+  "milestones": ["M6-02"],
+  "initial": {"seed": 100, "duration": 2, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 2, "heroId": 1001, "position": [-4, 0]}]},
+  "inputs": [
+    {"op": "start"},
+    {"op": "observe", "fields": ["maxHealth", "health", "healthChanged"], "onMaxHealth": {"action": "damage", "amount": 1}},
+    {"op": "modifier", "action": "add", "handle": "cap", "values": [{"attribute": "MaxHealth", "modifier": "AddBase", "magnitude": 500}]},
+    {"op": "state", "as": "beforeHeal"},
+    {"op": "resource", "action": "heal", "amount": 550, "as": "heal"},
+    {"op": "modifier", "action": "remove", "handle": "cap"},
+    {"op": "state", "as": "base"},
+    {"op": "resource", "action": "damage", "amount": 0, "as": "zero"},
+    {"op": "resource", "action": "heal", "amount": 50, "as": "overflow"},
+    {"op": "events", "as": "order"}
+  ],
+  "checks": {
+    "beforeHeal": {"health": 1650},
+    "heal": [500, 50],
+    "base": {"baseHealth": 1650},
+    "zero": 0,
+    "overflow": [0, 50],
+    "order": [
+      ["maxHealth", 1650, 2150, 1650],
+      "InvalidOperationException",
+      ["health", 1650, 2150, 2150],
+      [1650, 2150, "Healing"],
+      ["maxHealth", 2150, 1650, 1650],
+      "InvalidOperationException",
+      ["health", 2150, 1650, 1650],
+      [2150, 1650, "MaxHealthReduced"]
+    ]
+  }
+}

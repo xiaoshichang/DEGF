@@ -1,0 +1,121 @@
+{
+  "format": "contract",
+  "intent": "验证属性修正的操作限制和数值边界。",
+  "flow": "按参数表向即时资源、固定属性和动态属性提交不支持或越界的修正。",
+  "expected": "每组输入都抛出参数异常且不留下生效中的修正。",
+  "milestones": ["M6-03"],
+  "initial": {"seed": 100, "duration": 0.2, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 2, "heroId": 1001, "position": [3, 0]}]},
+  "rows": [
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "modifier", "action": "add", "values": [{"attribute": "Health", "modifier": "AddBase", "magnitude": 1}], "as": "invalid"},
+        {"op": "modifier", "action": "count", "as": "remaining"}
+      ],
+      "checks": {"invalid": {"throws": "ArgumentException"}, "remaining": 0}
+    },
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "modifier", "action": "add", "values": [{"attribute": "Mana", "modifier": "AddBase", "magnitude": 1}], "as": "invalid"},
+        {"op": "modifier", "action": "count", "as": "remaining"}
+      ],
+      "checks": {"invalid": {"throws": "ArgumentException"}, "remaining": 0}
+    },
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "modifier", "action": "add", "values": [{"attribute": "MaxMana", "modifier": "AddBase", "magnitude": 1}], "as": "invalid"},
+        {"op": "modifier", "action": "count", "as": "remaining"}
+      ],
+      "checks": {"invalid": {"throws": "ArgumentException"}, "remaining": 0}
+    },
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "modifier", "action": "add", "values": [{"attribute": "AbilityPower", "modifier": "AddBase", "magnitude": 1}], "as": "invalid"},
+        {"op": "modifier", "action": "count", "as": "remaining"}
+      ],
+      "checks": {"invalid": {"throws": "ArgumentException"}, "remaining": 0}
+    },
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "modifier", "action": "add", "values": [{"attribute": "AttackIntervalSeconds", "modifier": "AddBase", "magnitude": 1}], "as": "invalid"},
+        {"op": "modifier", "action": "count", "as": "remaining"}
+      ],
+      "checks": {"invalid": {"throws": "ArgumentException"}, "remaining": 0}
+    },
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "modifier", "action": "add", "values": [{"attribute": "AttackWindupSeconds", "modifier": "AddBase", "magnitude": 1}], "as": "invalid"},
+        {"op": "modifier", "action": "count", "as": "remaining"}
+      ],
+      "checks": {"invalid": {"throws": "ArgumentException"}, "remaining": 0}
+    },
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "modifier", "action": "add", "values": [{"attribute": "CollisionRadius", "modifier": "AddBase", "magnitude": 1}], "as": "invalid"},
+        {"op": "modifier", "action": "count", "as": "remaining"}
+      ],
+      "checks": {"invalid": {"throws": "ArgumentException"}, "remaining": 0}
+    },
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "modifier", "action": "add", "values": [{"attribute": "AttackSpeedBonus", "modifier": "AddBase", "magnitude": -1}], "as": "invalid"},
+        {"op": "modifier", "action": "count", "as": "remaining"}
+      ],
+      "checks": {"invalid": {"throws": "ArgumentException"}, "remaining": 0}
+    },
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "modifier", "action": "add", "values": [{"attribute": "AttackRange", "modifier": "AddBase", "magnitude": -2}], "as": "invalid"},
+        {"op": "modifier", "action": "count", "as": "remaining"}
+      ],
+      "checks": {"invalid": {"throws": "ArgumentException"}, "remaining": 0}
+    },
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "modifier", "action": "add", "values": [{"attribute": "AttackDamage", "modifier": "AddBase", "magnitude": -71}], "as": "invalid"},
+        {"op": "modifier", "action": "count", "as": "remaining"}
+      ],
+      "checks": {"invalid": {"throws": "ArgumentException"}, "remaining": 0}
+    },
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "modifier", "action": "add", "values": [{"attribute": "MaxHealth", "modifier": "MultiplyAdditive", "magnitude": -1}], "as": "invalid"},
+        {"op": "modifier", "action": "count", "as": "remaining"}
+      ],
+      "checks": {"invalid": {"throws": "ArgumentException"}, "remaining": 0}
+    },
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "modifier", "action": "add", "values": [{"attribute": "MoveSpeed", "modifier": "MultiplyAdditive", "magnitude": -1}], "as": "invalid"},
+        {"op": "modifier", "action": "count", "as": "remaining"}
+      ],
+      "checks": {"invalid": {"throws": "ArgumentException"}, "remaining": 0}
+    },
+    {
+      "inputs": [
+        {"op": "start"},
+        {
+          "op": "modifier",
+          "action": "add",
+          "values": [
+            {"attribute": "HealingReceivedMultiplier", "modifier": "MultiplyCompound", "magnitude": 2}
+          ],
+          "as": "invalid"
+        },
+        {"op": "modifier", "action": "count", "as": "remaining"}
+      ],
+      "checks": {"invalid": {"throws": "ArgumentException"}, "remaining": 0}
+    }
+  ]
+}

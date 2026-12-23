@@ -1,0 +1,43 @@
+{
+  "format": "contract",
+  "intent": "核对法力不足、封顶和无效资源请求。",
+  "flow": "依次超额消耗、零消耗、正常消耗、主动恢复和整秒回蓝，再传入负数。",
+  "expected": "只对实际变化发出三次通知，法力封顶在 400，负数请求报错。",
+  "milestones": ["M6-02"],
+  "initial": {"seed": 100, "duration": 2, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 2, "heroId": 1001, "position": [-4, 0]}]},
+  "inputs": [
+    {"op": "start"},
+    {"op": "observe", "fields": ["manaChanged"]},
+    {"op": "resource", "action": "spendMana", "amount": 401, "as": "insufficient"},
+    {"op": "resource", "action": "spendMana", "amount": 0, "as": "zero"},
+    {"op": "resource", "action": "spendMana", "amount": 11, "as": "spent"},
+    {"op": "resource", "action": "restoreMana", "amount": 7, "as": "restored"},
+    {"op": "state", "as": "remaining"},
+    {"op": "complete"},
+    {"op": "resource", "action": "restoreMana", "amount": 1, "as": "full"},
+    {"op": "events", "as": "changes"},
+    {"op": "state", "as": "base"},
+    {"op": "resource", "action": "spendMana", "amount": -1, "as": "spendMana"},
+    {"op": "resource", "action": "restoreMana", "amount": -1, "as": "restoreMana"},
+    {"op": "resource", "action": "heal", "amount": -1, "as": "heal"},
+    {"op": "resource", "action": "damage", "amount": -1, "as": "damage"}
+  ],
+  "checks": {
+    "insufficient": false,
+    "zero": true,
+    "spent": true,
+    "restored": 7,
+    "remaining": {"missingMana": 4},
+    "full": 0,
+    "changes": [
+      [400, 389, "ManaSpent"],
+      [389, 396, "ManaRestored"],
+      [396, 400, "ManaRestored"]
+    ],
+    "base": {"baseMana": 400},
+    "spendMana": {"throws": "ArgumentOutOfRangeException"},
+    "restoreMana": {"throws": "ArgumentOutOfRangeException"},
+    "heal": {"throws": "ArgumentOutOfRangeException"},
+    "damage": {"throws": "ArgumentOutOfRangeException"}
+  }
+}

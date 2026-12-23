@@ -31,7 +31,7 @@ namespace Moba.Battle
             var result = BattleCommandCodec.Decode(input, out var command);
             if (result == BattleCommandResult.Accepted) result = Apply(executor, input.CommandSeq, command, out target);
 #if DE_SERVER
-            Battle.Recorder?.Input(executor, input, result);
+            Battle.Recorder?.Input(executor, input);
 #endif
             return result;
         }

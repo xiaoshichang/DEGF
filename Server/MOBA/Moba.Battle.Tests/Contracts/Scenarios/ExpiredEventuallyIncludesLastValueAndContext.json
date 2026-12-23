@@ -1,0 +1,15 @@
+{
+  "format": "contract",
+  "intent": "验证区间断言超时能给出定位信息。",
+  "flow": "让英雄始终手动移动，要求其在 0.1 至 0.2 秒内进入追击。",
+  "expected": "第 6 步报告失败，信息包含预期追击、实际手动和最近的移动指令序号。",
+  "milestones": ["M6-04"],
+  "initial": {"seed": 100, "duration": 1, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}]},
+  "inputs": [
+    {"op": "schedule", "commands": [{"actor": 1, "at": 0, "op": "Move", "stick": [127, 0]}]},
+    {"op": "scene", "action": "watch", "actor": 1, "at": 0.1, "until": 0.2, "eventually": true, "control": "Chase"},
+    {"op": "start"},
+    {"op": "complete", "as": "failure"}
+  ],
+  "checks": {"failure": {"throws": "ScenarioFailure", "contains": ["step=6", "expected Chase, actual Manual", "#1 MoveDirection"]}}
+}

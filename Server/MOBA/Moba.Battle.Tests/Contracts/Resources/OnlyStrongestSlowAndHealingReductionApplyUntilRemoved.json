@@ -1,0 +1,38 @@
+{
+  "format": "contract",
+  "intent": "验证减速和重伤分别取最强效果。",
+  "flow": "叠加加速与两档减速、重伤，治疗后撤销较强的一组，再次治疗。",
+  "expected": "移速从 3.9 恢复至 6.24，同量治疗从 40 提升至 75，超出上限的部分计入溢出。",
+  "milestones": ["M6-02"],
+  "initial": {"seed": 100, "duration": 2, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 2, "heroId": 1001, "position": [-4, 0]}]},
+  "inputs": [
+    {"op": "start"},
+    {"op": "resource", "action": "damage", "amount": 200},
+    {
+      "op": "modifier",
+      "action": "add",
+      "handle": "weak",
+      "values": [
+        {"attribute": "MoveSpeed", "modifier": "MultiplyAdditive", "magnitude": 0.2},
+        {"attribute": "MoveSpeed", "modifier": "MultiplyCompound", "magnitude": 0.8},
+        {"attribute": "HealingReceivedMultiplier", "modifier": "MultiplyCompound", "magnitude": 0.75}
+      ]
+    },
+    {
+      "op": "modifier",
+      "action": "add",
+      "handle": "strong",
+      "values": [
+        {"attribute": "MoveSpeed", "modifier": "MultiplyCompound", "magnitude": 0.5},
+        {"attribute": "HealingReceivedMultiplier", "modifier": "MultiplyCompound", "magnitude": 0.4}
+      ]
+    },
+    {"op": "state", "as": "strongSpeed"},
+    {"op": "resource", "action": "heal", "amount": 100, "as": "strongHeal"},
+    {"op": "modifier", "action": "remove", "handle": "strong"},
+    {"op": "state", "as": "weakSpeed"},
+    {"op": "resource", "action": "heal", "amount": 100, "as": "weakHeal"},
+    {"op": "resource", "action": "heal", "amount": 200, "as": "capped"}
+  ],
+  "checks": {"strongSpeed": {"speed": 3.9}, "strongHeal": [40, 0], "weakSpeed": {"speed": 6.24}, "weakHeal": [75, 0], "capped": [85, 65]}
+}

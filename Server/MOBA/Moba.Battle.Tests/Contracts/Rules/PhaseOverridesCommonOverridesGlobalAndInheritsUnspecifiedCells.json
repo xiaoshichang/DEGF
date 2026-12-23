@@ -1,0 +1,33 @@
+{
+  "format": "contract",
+  "intent": "验证阶段覆盖、技能通用覆盖与全局默认值的优先级。",
+  "flow": "为迎锋壁设置通用动作覆盖，编译后比较前摇和按住阶段各列。",
+  "expected": "明确指定的阶段值优先，其余列逐级继承，未配置的蓄力阶段不可用。",
+  "milestones": ["M6-04"],
+  "initial": {"seed": 100, "duration": 1, "heroes": []},
+  "inputs": [
+    {
+      "op": "rule",
+      "action": "compile",
+      "id": 100101,
+      "move": "Interrupt",
+      "independent": "Allow",
+      "phases": ["Windup", "Holding", "Charging"],
+      "as": "compiled"
+    }
+  ],
+  "checks": {
+    "compiled": {
+      "valid": true,
+      "tags": "Defense",
+      "globalMove": "Clear",
+      "move": "Keep",
+      "attack": "Replace",
+      "phases": {
+        "Windup": {"move": "Interrupt", "existing": "Suspend"},
+        "Holding": {"globalMove": "Reject", "move": "Allow", "independent": "Allow", "skill": "Reject", "existing": "Continue"},
+        "Charging": null
+      }
+    }
+  }
+}

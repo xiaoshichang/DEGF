@@ -1,0 +1,105 @@
+{
+  "intent": "验证修正编号按英雄分配，同一英雄上的多个来源可以独立更新和移除。",
+  "flow": "两名英雄分别添加一项生命修正。为一号位追加另一项后，更新一号位的第一项并移除二号位的第一项，再依次撤销一号位的修正。",
+  "expected": "两名英雄的 1 号句柄互不干扰。撤销时只移除对应的加成，最终生命上限均恢复至 1650。",
+  "duration": 0.4,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      { "seat": 1, "heroId": 1001, "position": [0, 0] },
+      { "seat": 2, "heroId": 1001, "position": [-4, 0] }
+    ],
+    "setup": [
+      {
+        "actor": 1,
+        "op": "Add",
+        "attribute": "MaxHealth",
+        "modifier": "AddBase",
+        "magnitude": 500
+      },
+      {
+        "actor": 2,
+        "op": "Add",
+        "attribute": "MaxHealth",
+        "modifier": "AddBase",
+        "magnitude": 50
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "at": 0.1,
+      "actor": 1,
+      "op": "Add",
+      "attribute": "MaxHealth",
+      "modifier": "AddBase",
+      "magnitude": 100
+    },
+    {
+      "at": 0.2,
+      "actor": 1,
+      "op": "Update",
+      "attribute": "MaxHealth",
+      "modifier": "AddBase",
+      "magnitude": 200,
+      "handle": 1
+    },
+    {
+      "at": 0.2,
+      "actor": 2,
+      "op": "Remove",
+      "handle": 1
+    },
+    {
+      "at": 0.3,
+      "actor": 1,
+      "op": "Remove",
+      "handle": 1
+    },
+    {
+      "at": 0.4,
+      "actor": 1,
+      "op": "Remove",
+      "handle": 2
+    }
+  ],
+  "checks": [
+    {
+      "at": 0,
+      "actor": 1,
+      "maxHealth": 2150
+    },
+    {
+      "at": 0,
+      "until": 0.1,
+      "actor": 2,
+      "maxHealth": 1700
+    },
+    {
+      "at": 0.1,
+      "actor": 1,
+      "maxHealth": 2250
+    },
+    {
+      "at": 0.2,
+      "actor": 1,
+      "maxHealth": 1950
+    },
+    {
+      "at": 0.2,
+      "until": 0.4,
+      "actor": 2,
+      "maxHealth": 1650
+    },
+    {
+      "at": 0.3,
+      "actor": 1,
+      "maxHealth": 1750
+    },
+    {
+      "at": 0.4,
+      "actor": 1,
+      "maxHealth": 1650
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "format": "contract",
+  "intent": "验证普攻槽读取所属英雄的实时属性。",
+  "flow": "两名英雄共享定义，仅修改一人的攻速和射程，读取两人的普攻数据后撤销。",
+  "expected": "仅本人间隔缩短至 0.55 秒、射程增至 3.9 米，前摇不变，撤销后两人一致。",
+  "milestones": ["M6-02"],
+  "initial": {"seed": 100, "duration": 2, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 2, "heroId": 1001, "position": [-4, 0]}]},
+  "inputs": [
+    {"op": "start"},
+    {"op": "modifier", "action": "compareSpec", "slot": "BasicAttack", "other": 2, "as": "ownership"},
+    {
+      "op": "modifier",
+      "action": "add",
+      "handle": "fast",
+      "values": [
+        {"attribute": "AttackSpeedBonus", "modifier": "AddBase", "magnitude": 1},
+        {"attribute": "AttackRange", "modifier": "AddBase", "magnitude": 2}
+      ]
+    },
+    {"op": "state", "as": "modified"},
+    {"op": "state", "actor": 2, "as": "peer"},
+    {"op": "modifier", "action": "remove", "handle": "fast"},
+    {"op": "state", "as": "restored"}
+  ],
+  "checks": {
+    "ownership": {"sameSpec": false, "sameAbility": true},
+    "modified": {"attackInterval": 0.55, "castPoint": 0.3, "attackRange": 3.9},
+    "peer": {"attackInterval": 1.1, "attackRange": 1.9},
+    "restored": {"attackInterval": 1.1, "attackRange": 1.9}
+  }
+}

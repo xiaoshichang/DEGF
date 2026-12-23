@@ -1,0 +1,230 @@
+using System.Text.Json;
+using FixedNumerics;
+
+namespace Moba.Battle.Simulation;
+
+/// <summary>只在测试端解释检查条件。播放同一份 JSON 时无需执行任何检查。</summary>
+public static class BattleCaseRunner
+{
+    public static int Run(string path, BattleAssets assets, int selectedVariant = 0)
+    {
+        using var json = JsonDocument.Parse(File.ReadAllBytes(path), new JsonDocumentOptions { AllowDuplicateProperties = false });
+        var root = json.RootElement;
+        if (root.TryGetProperty("format", out var kind) && kind.GetString() != "contract")
+            throw new InvalidDataException($"{path}: unknown format {kind}.");
+        var main = kind.ValueKind == JsonValueKind.Undefined ? BattleCase.Load(path, selectedVariant) : null;
+        if (main?.IsRecording == true)
+        {
+            if (selectedVariant != 0 || root.EnumerateObject().Any(p => p.Name is not ("initial" or "inputs")))
+                throw new InvalidDataException("Recordings contain only initial and inputs.");
+            using var replay = main.Simulate(assets.Heroes, assets.Map);
+            replay.VerifyRepeatability();
+            return 1;
+        }
+        foreach (var field in new[] { "intent", "flow", "expected" })
+            if (!root.TryGetProperty(field, out var value) || string.IsNullOrWhiteSpace(value.GetString()))
+                throw new InvalidDataException($"{path}: missing {field}.");
+        if (main == null) return ContractRun.Execute(path, root, assets, selectedVariant);
+        if (selectedVariant > 0)
+        {
+            RunOne($"{path}#{selectedVariant}", main, root.GetProperty("variants")[selectedVariant - 1], assets);
+            return 1;
+        }
+        RunOne(path, main, root, assets);
+        int count = 1;
+        if (root.TryGetProperty("variants", out var variants))
+            foreach (var variant in variants.EnumerateArray())
+            {
+                RunOne($"{path}#{count}", main.Variants[count - 1], variant, assets);
+                count++;
+            }
+        return count;
+    }
+
+    private static void RunOne(string name, BattleCase input, JsonElement json, BattleAssets assets)
+    {
+        var checks = json.GetProperty("checks").EnumerateArray().ToArray();
+        if (checks.Length == 0) throw new InvalidDataException($"{name}: empty checks.");
+        var receipts = new Dictionary<(uint, uint), JsonElement>();
+        var state = new List<Condition>();
+        foreach (var check in checks)
+        {
+            int actor = check.GetProperty("actor").GetInt32();
+            if (input.Initial?.Heroes?.Any(h => h?.Seat == actor) != true)
+                throw new InvalidDataException($"{name}: undeclared actor {actor}.");
+            if (check.TryGetProperty("command", out var command))
+                receipts.Add(((uint)actor, command.GetUInt32()), check);
+            else
+                state.Add(new Condition(check, actor, input.Duration));
+        }
+        var independent = new List<(BattleEntityId Hero, BattleAbilityIntent Intent)>();
+        using var file = input.Simulate(assets.Heroes, assets.Map, Inspect);
+        if (receipts.Count != 0 || state.Any(c => !c.Done))
+            throw new ScenarioFailure($"{name}: unreached checks, missing commands {string.Join(", ", receipts.Keys)}.");
+
+        void Inspect(BattleInstance battle, ReplayFrame frame)
+        {
+            int step = (int)frame.State.FrameID;
+            if (frame.Independent != null) independent.AddRange(frame.Independent);
+            string Context(uint actor) => $"{name} seed={input.Initial.Seed} step={step} actor={actor}";
+            foreach (var item in frame.Events)
+            {
+                if (item.Kind != ReplayEventKind.Command) continue;
+                var key = (Actor: item.Entity.Value, item.Input.CommandSeq);
+                var context = $"{Context(key.Actor)} command #{key.CommandSeq}";
+                if (!receipts.Remove(key, out var check))
+                {
+                    if (item.Result != BattleCommandResult.Accepted)
+                        throw new ScenarioFailure($"{context}: expected Accepted, actual {item.Result}.");
+                    continue;
+                }
+                if (!check.TryGetProperty("result", out _)) throw new InvalidDataException($"{context}: result required.");
+                foreach (var p in check.EnumerateObject())
+                {
+                    string? actual;
+                    switch (p.Name)
+                    {
+                        case "actor": case "command": continue;
+                        case "result": actual = item.Result.ToString(); break;
+                        case "status": actual = item.Target?.Status.ToString(); break;
+                        case "failure": actual = item.Target?.Failure.ToString(); break;
+                        case "resolved":
+                            if (item.Target?.Target.Equals(Target(p.Value)) == true) continue;
+                            actual = item.Target?.Target.Kind.ToString();
+                            break;
+                        default: throw new InvalidDataException($"{context}: unknown command check {p.Name}.");
+                    }
+                    if (p.Name == "resolved" || p.Value.GetString() != actual)
+                        throw new ScenarioFailure($"{context} {p.Name}: expected {p.Value}, actual {actual}.");
+                }
+            }
+
+            foreach (var condition in state)
+            {
+                if (condition.Done || step < condition.First) continue;
+                var hero = (BattleHero)battle.GetSystem<BattleEntitySystem>().Entities[condition.Actor - 1];
+                var mismatch = Compare(condition.Check, hero, frame, assets, independent);
+                if (mismatch != null && (!condition.Any || step == condition.Last))
+                    throw new ScenarioFailure($"{Context(hero.Id.Value)} at={condition.Check.GetProperty("at")}s {mismatch}");
+                condition.Done = condition.Any ? mismatch == null : step == condition.Last;
+            }
+        }
+    }
+
+    private sealed class Condition
+    {
+        internal JsonElement Check { get; }
+        internal int Actor { get; }
+        internal int First { get; }
+        internal int Last { get; }
+        internal bool Any { get; }
+        internal bool Done;
+
+        internal Condition(JsonElement check, int actor, decimal duration)
+        {
+            Check = check;
+            Actor = actor;
+            var start = check.GetProperty("at").GetDecimal();
+            var end = check.TryGetProperty("until", out var until) ? until.GetDecimal() : start;
+            if (start < 0 || end < start || end > duration) throw new InvalidDataException($"Bad check interval {check}.");
+            First = BattleCase.StepAt(start);
+            Last = BattleCase.StepAt(end);
+            Any = check.TryGetProperty("eventually", out var any) && any.GetBoolean();
+        }
+    }
+
+    internal static FixedVector2 Vector(JsonElement value)
+    {
+        if (value.GetArrayLength() != 2) throw new InvalidDataException("Expected a two-dimensional vector.");
+        return new FixedVector2((FixedPoint)value[0].GetDecimal(), (FixedPoint)value[1].GetDecimal());
+    }
+
+    internal static BattleTarget Target(JsonElement value)
+    {
+        if (value.ValueKind == JsonValueKind.Null) return BattleTarget.None;
+        if (value.TryGetProperty("direction", out var d)) return BattleTarget.FromDirection(Vector(d));
+        if (value.TryGetProperty("point", out var p)) return BattleTarget.FromPoint(Vector(p));
+        var id = new BattleEntityId(value.GetProperty("unit").GetUInt32());
+        return value.TryGetProperty("second", out var second)
+            ? BattleTarget.FromEntityPair(id, new BattleEntityId(second.GetUInt32())) : BattleTarget.FromEntity(id);
+    }
+
+    private static string? Compare(JsonElement check, BattleHero hero, ReplayFrame frame, BattleAssets assets,
+        List<(BattleEntityId Hero, BattleAbilityIntent Intent)> independent)
+    {
+        var ability = hero.Intent.AbilityIntent;
+        var state = frame.State.Heroes[hero.Seat.SeatId - 1];
+        bool hasExpectation = false;
+        foreach (var p in check.EnumerateObject())
+        {
+            var value = p.Value;
+            if (p.Name is "at" or "actor" or "until" or "eventually") continue;
+            hasExpectation = true;
+            object? actual = p.Name switch
+            {
+                "control" => state.Movement.Control.ToString(),
+                "moving" => state.IsMoving,
+                "path" => hero.Movement.State.PathID,
+                "corners" => hero.Movement.RemainingPath.Length,
+                "failure" => hero.Movement.LastChaseFailure.ToString(),
+                "health" => state.Health,
+                "maxHealth" => state.MaxHealth,
+                "mana" => state.Mana,
+                "fullMana" => state.Mana == state.Attributes.MaxMana,
+                "attackRange" => state.Attributes.AttackRange,
+                "attackDamage" => state.Attributes.AttackDamage,
+                "armor" => state.Attributes.Armor,
+                "magicResist" => state.Attributes.MagicResist,
+                "moveSpeed" => state.Attributes.MoveSpeed,
+                "attackInterval" => state.Attributes.AttackIntervalSeconds,
+                "position" => state.Position,
+                "revalidatedOffset" when ability.HasValue => hero.Battle.GetSystem<BattleTargetingSystem>()
+                    .ValidateTarget(hero, hero.Abilities[ability.Value.Slot], ability.Value.Target).Target.Vector - state.Position,
+                "xSign" => state.Position.X > 0 ? 1 : state.Position.X < 0 ? -1 : 0,
+                "intent" => ability?.Type.ToString(),
+                "hasIntent" => ability.HasValue,
+                "slot" => ability?.Slot.ToString(),
+                "sequence" => ability?.CommandSeq,
+                "begin" => ability?.BeginCommandSeq,
+                "held" => hero.Intent.HeldCommandSeq,
+                "target" => ability?.Target,
+                "lock" => hero.Intent.LockedTarget,
+                "independent" => independent.Where(x => x.Hero == hero.Id).Select(x => x.Intent.Slot.ToString()).ToArray(),
+                "independentSequences" => independent.Where(x => x.Hero == hero.Id).Select(x => x.Intent.CommandSeq).ToArray(),
+                "spec" => MatchesSpec(value, hero, assets),
+                _ => throw new InvalidDataException($"Unknown state check {p.Name}.")
+            };
+            bool equal = actual switch
+            {
+                FixedPoint fp => fp == (FixedPoint)value.GetDecimal(),
+                FixedVector2 point => point == Vector(value),
+                BattleTarget target => target.Equals(Target(value)),
+                bool valid when p.Name == "spec" => valid,
+                _ => JsonElement.DeepEquals(value, JsonSerializer.SerializeToElement(actual))
+            };
+            if (!equal) return $"{p.Name}: expected {value.GetRawText()}, actual {(actual is Array ? JsonSerializer.Serialize(actual) : actual ?? "null")}.";
+        }
+        if (!hasExpectation) throw new InvalidDataException($"Empty check {check}.");
+        return null;
+    }
+
+    private static bool MatchesSpec(JsonElement check, BattleHero hero, BattleAssets assets)
+    {
+        var slot = Enum.Parse<AbilitySlot>(check.GetProperty("slot").GetString()!);
+        var id = check.GetProperty("id").GetInt32();
+        var config = assets.Config.Abilities[id];
+        var spec = hero.Abilities[slot];
+        var ability = spec.Ability;
+        return spec.AbilityId == id && spec.Slot == slot && spec.OwnerId == hero.Id
+            && ability.Type == AbilityType.Skill && ability.ActivationPolicy == AbilityActivationPolicy.Once
+            && spec.AttackIntervalSeconds == null && config.InputMode == check.GetProperty("inputMode").GetString()
+            && config.IndicatorType == check.GetProperty("indicator").GetString()
+            && ability.TargetType.ToString() == check.GetProperty("targetType").GetString()
+            && ability.OutOfRangePolicy.ToString() == check.GetProperty("rangePolicy").GetString()
+            && spec.CastRange == (FixedPoint)config.CastRange && spec.CastPointSeconds == (FixedPoint)config.CastPointSeconds
+            && ability.CooldownSeconds == (FixedPoint)config.CooldownSeconds && ability.RechargeSeconds == (FixedPoint)config.RechargeSeconds
+            && ability.MaxCharges == config.MaxCharges && ability.ManaCost == config.ManaCost
+            && ability.Shape.Equals(new AbilityShape((FixedPoint)config.Shape.Radius, (FixedPoint)config.Shape.InnerRadius,
+                (FixedPoint)config.Shape.Width, (FixedPoint)config.Shape.AngleDegrees, (FixedPoint)config.Shape.Distance));
+    }
+}

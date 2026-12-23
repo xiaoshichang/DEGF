@@ -32,7 +32,7 @@ namespace Moba.Editor
 
         private void Open()
         {
-            string path = EditorUtility.OpenFilePanel("选择同配置的 Debug 录像", "", "mbr");
+            string path = EditorUtility.OpenFilePanelWithFilters("选择录像或测试场景", "", new[] { "录像和场景", "json" });
             if (path.Length == 0) return;
             CloseFile();
             try
@@ -40,10 +40,10 @@ namespace Moba.Editor
                 _config = new BattleConfig(HeroEditorWindow.DataRoot);
                 using var lane = File.OpenRead(LaneBaker.Folder + "Lane.bytes");
                 var map = BattleNavigationMap.Read(lane);
-                _file = new BattleReplayFile(File.OpenRead(path), _config.Definitions, map, false);
+                _file = BattleReplayFile.Open(path, _config.Definitions, map);
                 _map = LanePreview.CreateTexture(map);
                 _error = null;
-                Seek(1);
+                Seek(0);
             }
             catch (Exception ex)
             {
@@ -56,7 +56,7 @@ namespace Moba.Editor
         {
             try
             {
-                _step = Mathf.Clamp(step, 1, _file.Count);
+                _step = Mathf.Clamp(step, 0, _file.Count);
                 _state = _file.Seek(_step);
                 _error = null;
                 var log = new System.Text.StringBuilder();
@@ -107,13 +107,13 @@ namespace Moba.Editor
         {
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
-                if (GUILayout.Button("打开录像", EditorStyles.toolbarButton)) Open();
+                if (GUILayout.Button("打开录像或场景", EditorStyles.toolbarButton)) Open();
                 if (_file != null)
                 {
                     if (GUILayout.Button("上一步", EditorStyles.toolbarButton)) { _playing = false; Seek(_step - 1); }
                     if (GUILayout.Button(_playing ? "暂停" : "播放", EditorStyles.toolbarButton))
                     {
-                        if (_step == _file.Count) Seek(1);
+                        if (_step == _file.Count) Seek(0);
                         _playing = !_playing && _error == null && _step < _file.Count;
                         _clock = EditorApplication.timeSinceStartup;
                         _fraction = 0;
@@ -126,7 +126,7 @@ namespace Moba.Editor
             }
             if (_error != null) EditorGUILayout.HelpBox(_error, MessageType.Error);
             if (_file == null || _state == null) return;
-            int step = EditorGUILayout.IntSlider("逻辑步", _step, 1, _file.Count);
+            int step = EditorGUILayout.IntSlider("逻辑步", _step, 0, _file.Count);
             if (step != _step) { _playing = false; Seek(step); }
             using var row = new EditorGUILayout.HorizontalScope();
             float size = Mathf.Min(position.width - 330, position.height - 70);

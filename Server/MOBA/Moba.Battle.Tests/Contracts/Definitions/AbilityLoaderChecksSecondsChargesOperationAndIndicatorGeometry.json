@@ -1,0 +1,23 @@
+{
+  "format": "contract",
+  "intent": "验证技能配置的时间精度、充能和指示器约束。",
+  "flow": "修改熔炉炮的前摇精度、充能时间、内圈半径和输入方式。",
+  "expected": "多余精度、充能不配套、内外圈相等和输入错配均被拒绝，合法充能组合通过。",
+  "milestones": ["M6-01"],
+  "initial": {"seed": 100, "duration": 1, "heroes": []},
+  "inputs": [
+    {"op": "config", "action": "ability", "id": 100703, "set": {}, "as": "original"},
+    {"op": "config", "action": "ability", "id": 100703, "set": {"castPointSeconds": 0.00001}, "as": "precision"},
+    {"op": "config", "action": "ability", "id": 100703, "set": {"maxCharges": 2}, "as": "noRecharge"},
+    {"op": "config", "action": "ability", "id": 100703, "set": {"maxCharges": 2, "rechargeSeconds": 1.5}, "as": "charges"},
+    {"op": "config", "action": "ability", "id": 100703, "set": {"maxCharges": 2, "rechargeSeconds": 1.5, "innerRadius": 3.5}, "as": "radius"},
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100703,
+      "set": {"maxCharges": 2, "rechargeSeconds": 1.5, "innerRadius": 0, "inputMode": "SelectPair"},
+      "as": "input"
+    }
+  ],
+  "checks": {"original": true, "precision": false, "noRecharge": false, "charges": true, "radius": false, "input": false}
+}

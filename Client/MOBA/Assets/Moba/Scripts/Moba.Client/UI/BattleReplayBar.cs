@@ -13,7 +13,7 @@ namespace Moba.Client
         private readonly Slider _timeline;
         private readonly TMP_Text _play;
         private readonly TMP_Text _time;
-        private int _step;
+        private int _step = -1;
 
         internal BattleReplayBar(PanelLayout layout, ClientBattleReplay replay, Action<int> observe)
         {
@@ -54,7 +54,7 @@ namespace Moba.Client
             var knob = Fill(handle, gold);
             _timeline = track.gameObject.AddComponent<Slider>();
             _timeline.targetGraphic = knob;
-            _timeline.minValue = 1;
+            _timeline.minValue = 0;
             _timeline.maxValue = replay.Count;
             _timeline.wholeNumbers = true;
             _timeline.fillRect = fill;

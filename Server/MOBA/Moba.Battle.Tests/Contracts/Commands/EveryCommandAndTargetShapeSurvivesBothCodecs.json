@@ -1,0 +1,63 @@
+{
+  "format": "contract",
+  "intent": "验证两层编解码保留指令及目标参数。",
+  "flow": "把移动、施法、按下、释放和取消指令编码为消息，再逐层解码。",
+  "expected": "命令序号、建议逻辑步、指令类型和所有参数均与原值相同。",
+  "milestones": ["M6-04"],
+  "initial": {"seed": 100, "duration": 1, "heroes": []},
+  "inputs": [
+    {"op": "command", "action": "codec", "sequence": 65537, "frame": 100000, "command": {"op": "Move", "stick": [-127, 127]}, "as": "Move0"},
+    {"op": "command", "action": "codec", "sequence": 65537, "frame": 100000, "command": {"op": "Move", "stick": [0, 0]}, "as": "Move1"},
+    {"op": "command", "action": "codec", "sequence": 65537, "frame": 100000, "command": {"op": "Cast", "slot": "BasicAttack"}, "as": "Cast2"},
+    {
+      "op": "command",
+      "action": "codec",
+      "sequence": 65537,
+      "frame": 100000,
+      "command": {"op": "Cast", "slot": "Skill1", "target": {"unit": 123}},
+      "as": "Cast3"
+    },
+    {
+      "op": "command",
+      "action": "codec",
+      "sequence": 65537,
+      "frame": 100000,
+      "command": {"op": "Cast", "slot": "Skill3", "target": {"unit": 9, "second": 6}},
+      "as": "Cast4"
+    },
+    {
+      "op": "command",
+      "action": "codec",
+      "sequence": 65537,
+      "frame": 100000,
+      "command": {"op": "Begin", "slot": "Skill1", "target": {"direction": [-3, 4]}},
+      "as": "Begin5"
+    },
+    {
+      "op": "command",
+      "action": "codec",
+      "sequence": 65537,
+      "frame": 100000,
+      "command": {"op": "Release", "slot": "Skill3", "begin": 32768, "target": {"point": [-1.2345, 5]}},
+      "as": "Release6"
+    },
+    {
+      "op": "command",
+      "action": "codec",
+      "sequence": 65537,
+      "frame": 100000,
+      "command": {"op": "Cancel", "slot": "Skill2", "begin": 128},
+      "as": "Cancel7"
+    }
+  ],
+  "checks": {
+    "Move0": {"encoded": true, "decoded": true, "sequence": 65537, "frame": 100000, "result": "Accepted", "equal": true},
+    "Move1": {"encoded": true, "decoded": true, "sequence": 65537, "frame": 100000, "result": "Accepted", "equal": true},
+    "Cast2": {"encoded": true, "decoded": true, "sequence": 65537, "frame": 100000, "result": "Accepted", "equal": true},
+    "Cast3": {"encoded": true, "decoded": true, "sequence": 65537, "frame": 100000, "result": "Accepted", "equal": true},
+    "Cast4": {"encoded": true, "decoded": true, "sequence": 65537, "frame": 100000, "result": "Accepted", "equal": true},
+    "Begin5": {"encoded": true, "decoded": true, "sequence": 65537, "frame": 100000, "result": "Accepted", "equal": true},
+    "Release6": {"encoded": true, "decoded": true, "sequence": 65537, "frame": 100000, "result": "Accepted", "equal": true},
+    "Cancel7": {"encoded": true, "decoded": true, "sequence": 65537, "frame": 100000, "result": "Accepted", "equal": true}
+  }
+}

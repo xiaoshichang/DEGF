@@ -23,7 +23,6 @@ namespace Moba.Battle
             Handle = handle;
         }
 
-#if DE_SERVER
         public BattleModifierHandle Apply(BattleHero hero, BattleModifierHandle source = default)
         {
             BattleModifierHandle added = default;
@@ -41,9 +40,10 @@ namespace Moba.Battle
                 case BattleChangeKind.Remove: hero.Attributes.RemoveModifiers(source); break;
                 default: throw new ArgumentOutOfRangeException(nameof(Kind));
             }
+#if DE_SERVER
             hero.Battle.Recorder?.Change(hero.Id, new BattleChange(Kind, Amount, Modifier, added.IsValid ? added.Value : source.Value));
+#endif
             return added;
         }
-#endif
     }
 }

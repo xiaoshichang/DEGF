@@ -1,0 +1,27 @@
+{
+  "format": "contract",
+  "intent": "验证同步摘要相同时仍能定位模拟内部差异。",
+  "flow": "交错推进两局，仅在一局第 12 步前添加并移除一项修正。",
+  "expected": "同步摘要始终相同，模拟摘要从第 12 步开始不同，首个差异指向英雄 1 的修正编号。",
+  "milestones": ["M6-T"],
+  "initial": {"seed": 100, "duration": 1, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}]},
+  "inputs": [
+    {"op": "start", "name": "a"},
+    {"op": "start", "name": "b"},
+    {"op": "select", "name": "a"},
+    {"op": "recording", "action": "compare", "other": "b", "frame": 11, "as": "before"},
+    {"op": "select", "name": "b"},
+    {"op": "modifier", "action": "add", "handle": "bonus", "values": [{"attribute": "MaxHealth", "modifier": "AddBase", "magnitude": 5}]},
+    {"op": "modifier", "action": "remove", "handle": "bonus"},
+    {"op": "select", "name": "a"},
+    {"op": "recording", "action": "compare", "other": "b", "frame": 30, "as": "after"}
+  ],
+  "checks": {
+    "before": [
+      {"sync": true, "simulation": true, "difference": null}
+    ],
+    "after": [
+      {"sync": true, "simulation": false, "difference": "Hero[1].LastModifierId"}
+    ]
+  }
+}

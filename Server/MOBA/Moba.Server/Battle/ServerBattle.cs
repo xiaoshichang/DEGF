@@ -90,7 +90,7 @@ public sealed class ServerBattle
         try
         {
             Directory.CreateDirectory(directory);
-            var path = Path.Combine(directory, $"{BattleId:N}.mbr");
+            var path = Path.Combine(directory, $"{BattleId:N}.json");
             Recorder = new BattleRecorder(Battle, new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536));
         }
         catch (Exception ex)
@@ -99,11 +99,11 @@ public sealed class ServerBattle
         }
     }
 
-    internal void RecordFrame(BattleFrameEncoder encoder)
+    internal void RecordFrame()
     {
         try
         {
-            Recorder?.EndFrame(encoder, EntityIds.LastId);
+            Recorder?.EndFrame();
         }
         catch (Exception ex)
         {

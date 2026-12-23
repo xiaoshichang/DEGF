@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using FixedNumerics;
 #if DE_SERVER
 using System.Linq;
@@ -26,13 +25,6 @@ namespace Moba.Battle
             ulong hash = 14695981039346656037UL;
             foreach (byte b in bytes) hash = unchecked((hash ^ b) * 1099511628211UL);
             return hash;
-        }
-
-        public static ulong MapHash(BattleNavigationMap map)
-        {
-            using var stream = new MemoryStream();
-            map.Write(stream);
-            return Hash(stream.GetBuffer().AsSpan(0, (int)stream.Length));
         }
 
 #if DE_SERVER

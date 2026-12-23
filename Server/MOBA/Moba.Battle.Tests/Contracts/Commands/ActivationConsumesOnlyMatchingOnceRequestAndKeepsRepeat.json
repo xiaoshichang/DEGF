@@ -1,0 +1,27 @@
+{
+  "format": "contract",
+  "intent": "验证激活回调只消费匹配的单次意图。",
+  "flow": "依次激活普攻、提交喝阵，再分别回调旧普攻序号和当前技能序号。",
+  "expected": "重复普攻保留，旧回调不清除新请求，匹配的单次技能回调清除意图。",
+  "milestones": ["M6-04"],
+  "initial": {"duration": 0.2, "seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [1, 0]}]},
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"actor": 1, "at": 0, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+        {"actor": 1, "at": 0.2, "op": "Cast", "slot": "Skill2", "target": null}
+      ]
+    },
+    {"op": "start"},
+    {"op": "step"},
+    {"op": "activate", "sequence": 1},
+    {"op": "state", "as": "repeat"},
+    {"op": "complete"},
+    {"op": "activate", "sequence": 1},
+    {"op": "state", "as": "stale"},
+    {"op": "activate", "sequence": 2},
+    {"op": "state", "as": "consumed"}
+  ],
+  "checks": {"repeat": {"slot": "BasicAttack", "sequence": 1}, "stale": {"slot": "Skill2", "sequence": 2}, "consumed": {"slot": null}}
+}

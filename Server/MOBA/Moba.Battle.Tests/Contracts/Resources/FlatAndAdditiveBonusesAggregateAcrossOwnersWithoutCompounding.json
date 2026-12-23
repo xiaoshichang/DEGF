@@ -1,0 +1,33 @@
+{
+  "format": "contract",
+  "intent": "验证多来源固定值与百分比按组叠加。",
+  "flow": "对 1650 点基础生命添加两项固定值和两项比例加成，再撤销其中一组。",
+  "expected": "最大生命先为 2600，撤销后为 1925，基础值始终不变。",
+  "milestones": ["M6-02"],
+  "initial": {"seed": 100, "duration": 2, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 2, "heroId": 1001, "position": [-4, 0]}]},
+  "inputs": [
+    {"op": "start"},
+    {
+      "op": "modifier",
+      "action": "add",
+      "handle": "passive",
+      "values": [
+        {"attribute": "MaxHealth", "modifier": "MultiplyAdditive", "magnitude": 0.1}
+      ]
+    },
+    {
+      "op": "modifier",
+      "action": "add",
+      "handle": "group",
+      "values": [
+        {"attribute": "MaxHealth", "modifier": "AddBase", "magnitude": 250},
+        {"attribute": "MaxHealth", "modifier": "MultiplyAdditive", "magnitude": 0.2}
+      ]
+    },
+    {"op": "modifier", "action": "add", "handle": "other", "values": [{"attribute": "MaxHealth", "modifier": "AddBase", "magnitude": 100}]},
+    {"op": "state", "as": "combined"},
+    {"op": "modifier", "action": "remove", "handle": "group"},
+    {"op": "state", "as": "removed"}
+  ],
+  "checks": {"combined": {"maxHealth": 2600, "baseMaxHealth": 1650}, "removed": {"maxHealth": 1925}}
+}

@@ -376,11 +376,11 @@ M3 使用相邻本地逻辑帧插值。一次逻辑步可能没有新快照，�
 
 ## M6-T 战斗测试与回放
 
-**目标**　用同一套权威战斗逻辑验证操作结果、复现实战过程，并定位首次出现状态差异的逻辑步。离线逻辑回放重新执行输入，表现回放播放历史快照。两者都不要求在线观战或整场回滚。
+**目标**　用同一套权威战斗逻辑验证操作结果、复现实战过程，并定位首次出现状态差异的逻辑步。离线回放从初态重新执行输入，表现层播放预计算的快照。两者都不要求在线观战或整场回滚。
 
 ### M6-T01 无界面权威模拟
 
-- [x] **M6-T01 独立测试工程与模拟驱动**。在 `Server/MOBA` 下建立 `Moba.Battle.Simulation` 和 `Moba.Battle.Tests`。前者复用服务端版本的 [Moba.Shared.Battle](../Server/MOBA/Moba.Shared.Battle/Moba.Shared.Battle.csproj) 与 [Moba.Share.Data](../Server/MOBA/Moba.Share.Data/Moba.Share.Data.csproj)，供场景和离线回放使用。后者沿用[仓库现有的 xUnit](../Server/Framework/DE.Share.Tests/DE.Share.Tests.csproj)，独占测试断言和报告依赖。无需 Unity、房间、Avatar、网络或集群。
+- [x] **M6-T01 独立测试工程与模拟驱动**。在 `Server/MOBA` 下建立 `Moba.Battle.Simulation` 和 `Moba.Battle.Tests`。前者复用服务端版本的 [Moba.Shared.Battle](../Server/MOBA/Moba.Shared.Battle/Moba.Shared.Battle.csproj) 与 [Moba.Share.Data](../Server/MOBA/Moba.Share.Data/Moba.Share.Data.csproj)，供场景和离线回放使用。后者沿用[仓库现有的 xUnit](../Server/Framework/DE.Share.Tests/DE.Share.Tests.csproj)，负责发现 JSON 用例并报告结果。无需 Unity、房间、Avatar、网络或集群。
   - [x] **T01A 加载战斗数据**。从指定的 MOBA 数据根目录通过正式 Loader 和 [BattleConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/BattleConfig.cs) 构建只读定义，读取与服务器相同的 [Lane.bytes](../Client/MOBA/Assets/Moba/Asb/Map/Lane.bytes)。首版给 BattleConfig 增加显式数据目录入口，保留正式启动方式。用例间只共享只读定义和地图，避免切换全局 DataRuntime 根目录。
   - [x] **T01B 创建独立对局**。每次运行创建新的 `BattleSimulationRunner`、[BattleInstance](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleInstance.cs)、局内 ID 分配器和输入系统。调用 `Init(initData, map, Authority, input)`，沿用正式系统注册顺序、服务端回蓝、随机流、导航和碰撞。驱动器不重新实现系统循环。
   - [x] **T01C 推进与清理**。`Step()` 只用 `CurrentFrameID + 1` 和 `BattleInstance.FrameRate` 构造上下文并调用一次 `FixedTick`。成功返回后才读取帧末状态。`RunUntil(seconds)` 按绝对时间连续单步，不等墙钟、不跳步、不倒退。重跑从冻结的开局和输入计划重建实例。正常结束、初始化异常、断言失败均在 Tick 外释放本局资源，禁止跨局复用实体、句柄或输入游标。
@@ -391,22 +391,22 @@ M3 使用相邻本地逻辑帧插值。一次逻辑步可能没有新快照，�
 
 ### M6-T02 战斗场景、操作时间轴与断言
 
-- [x] **M6-T02 可复用的 C# 场景**。用 `BattleScenario` 声明开局、操作和期望，在执行前校验并冻结。每次运行单独维护场景角色到本局实体的映射、命令序号、结果和断言进度。首版使用强类型 C#，暂不开发 JSON 表达式或场景编辑器。
-  - [x] **T02A 场景构建**。声明名称、地图、种子、正的持续秒数和具名角色。角色指定席位、英雄配置 ID、位置和朝向。按 [BattleSeat](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleSeat.cs) 划分阵营，复用正式补位和出生规则，按席位顺序分配实体 ID，构造完整的 [BattleInitData](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/InitData/BattleInitData.cs)。未指定席位的静止英雄仍参与选敌。脚本用角色名引用执行者和目标，允许重复选择同一英雄。重名、重复席位、引用缺失、非法出生点直接报错。
+- [x] **M6-T02 JSON 战斗场景**。以[场景文件](../Server/MOBA/Moba.Battle.Tests/Cases/)声明初态、输入和检查。参数组放在同一用例中，技能按 ID 分文件。测试和播放共用输入编译器与权威模拟，测试端额外解释检查条件。直接观察接口、生命周期、网络同步和回放异常的[专项用例](../Server/MOBA/Moba.Battle.Tests/Contracts/)同样由 JSON 定义，按操作顺序采集返回值和事件并执行检查。C# 负责通用执行和测试发现。
+  - [x] **T02A 场景构建**。声明名称、地图、种子、正的持续秒数和英雄。角色指定席位、英雄配置 ID、位置和朝向。按 [BattleSeat](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleSeat.cs) 划分阵营，复用正式补位和出生规则，按席位顺序分配实体 ID，构造完整的 [BattleInitData](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/InitData/BattleInitData.cs)。未指定席位的静止英雄仍参与选敌。脚本用席位号引用执行者和目标，允许重复选择同一英雄。重复席位、引用缺失、非法出生点直接报错。
   - [x] **T02B 初始条件与外部修改**。出生姿态写入开局数据。初始化后、首次推进前通过正式属性和资源接口设置初始状态，再执行初始断言。运行期需要改变移速、生命上限或当前生命时，显式声明步前操作，经同一业务接口修改，按声明顺序执行并保存本局句柄。禁止直接覆盖移动控制、追击路径、意图或快照来制造预期结果。
-  - [x] **T02C 时间轴**。场景时间用十进制秒表示。正时间对应首个达到该时刻的步末，步号为 `ceil(seconds × FrameRate)`。零秒输入进入第一步，初始状态用 `CheckInitial` 单独检查。每步按“步前修改 → 正式 FixedTick 内的输入与模拟 → 步末断言”执行。未指定输入的步照常推进。负时间、超过时长、无效区间或无法执行的断言在启动前报错。
-  - [x] **T02D 操作注入**。`BattleScenarioInput` 作为注入的 `BattleSystem`，仅在输入阶段消费本步指令。跨单位按实体 ID 升序，同一单位按请求时间和声明顺序处理，序号从 1 递增。用操作引用关联按下与释放、取消。复用 [BattleCommandCodec](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Input/BattleCommandCodec.cs) 生成 `BattleInput`，交给 [BattleIntentSystem.ProcessInput](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Intent/BattleIntentSystem.cs)，保留命令结果和目标解析结果。时间轴描述实际执行时刻，同一执行者单步超出 `BattleInput.MaxCommandsPerFrame` 直接报错。网络排队和顺延归 T09。
-  - [x] **T02E 断言与报告**。指令默认要求 Accepted，可显式期望拒绝及目标结果。状态断言在 Tick 返回后读取只读值，支持指定时刻、区间每步成立、区间内至少一次成立。区间含两端，按换算后的步号采样。枚举、ID、定点属性默认精确比较，位置容差由用例显式给出。首次失败报告场景、种子、请求秒数、实际步号、执行者、命令序号、字段、期望和实际值。区间到期未命中、存在未消费操作或未执行断言均判失败。
+  - [x] **T02C 时间轴**。场景时间用十进制秒表示。正时间对应首个达到该时刻的步末，步号为 `ceil(seconds × FrameRate)`。零秒输入进入第一步，初始状态用 `at: 0` 单独检查。每步按“步前修改 → 正式 FixedTick 内的输入与模拟 → 步末断言”执行。未指定输入的步照常推进。负时间、超过时长、无效区间或无法执行的断言在启动前报错。
+  - [x] **T02D 操作注入**。`BattleReplaySimulation` 作为注入的 `BattleSystem`，仅在输入阶段消费本步指令。跨单位按实体 ID 升序，同一单位按请求时间和声明顺序处理，序号从 1 递增。用本单位开始指令的序号关联按下与释放、取消。复用 [BattleCommandCodec](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Input/BattleCommandCodec.cs) 生成 `BattleInput`，交给 [BattleIntentSystem.ProcessInput](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Intent/BattleIntentSystem.cs)，保留命令结果和目标解析结果。时间轴描述实际执行时刻，同一执行者单步超出 `BattleInput.MaxCommandsPerFrame` 直接报错。网络排队和顺延归 T09。
+  - [x] **T02E 断言与报告**。指令默认要求 Accepted，可显式期望拒绝及目标结果。状态断言在 Tick 返回后读取只读值，支持指定时刻、区间每步成立、区间内至少一次成立。区间含两端，按换算后的步号采样。枚举、ID、定点属性默认精确比较，位置按定点向量比较。首次失败报告场景、种子、请求秒数、实际步号、执行者、命令序号、字段、期望和实际值。区间到期未命中、存在未消费操作或未执行断言均判失败。
 
 **时间轴边界**　所有步号从绝对秒数一次换算，避免累加截断的步长。0 秒输入与 0.01 秒输入都在第一步处理，0.2 秒对应第 6 步，0.201 秒对应第 7 步。状态断言使用正时间，初始断言先于零秒输入。步末检查只能看到同一步内所有操作处理后的结果。需要区分两条同一步指令时，分别检查各自的回执。
 
 | 观察点 | 读取内容 | 断言示例 |
 | --- | --- | --- |
-| CheckInitial | 完成初始化和初始调整的值 | 生命、法力、出生位置、初始意图 |
-| 操作回执 | 用场景内唯一的操作引用取回执行者、序号、结果和可选目标结果 | 请求被接受但目标仍超距，取消请求关联的开始序号已过期 |
-| At | 目标步结束后的只读值 | 手动移动接管后旧路径为空 |
-| Throughout | 区间内每一步结束后的值 | 转向期间始终保留同一能力意图 |
-| Eventually | 区间内首次满足条件的步末值 | 在截止时间内进入射程，超时报告最后一次观察值 |
+| `at: 0` | 完成初始化和初始调整的值 | 生命、法力、出生位置、初始意图 |
+| `actor` 和 `command` | 按执行者和指令序号取得回执及可选目标结果 | 请求被接受但目标仍超距，取消请求关联的开始序号已过期 |
+| `at` 为正值 | 目标步结束后的只读值 | 手动移动接管后旧路径为空 |
+| `at` 和 `until` | 区间内每一步结束后的值 | 转向期间始终保留同一能力意图 |
+| 再指定 `eventually: true` | 区间内首次满足全部条件的步末值 | 在截止时间内进入射程，超时报告最后一次观察值 |
 
 断言使用具名角色的强类型只读视图，按需读取属性、意图、目标和移动状态。涉及跨步比较时保存值副本，避免把同一可变实体当成前后两个样本。操作回执在输入阶段采集，断言在步末执行，不在系统循环中抛出断言异常。业务拒绝可作为预期结果，非法场景或编码失败必须单独报告。
 
@@ -430,16 +430,16 @@ M3 使用相邻本地逻辑帧插值。一次逻辑步可能没有新快照，�
 
 - [x] **M6-T03 现有功能回归**。按[里程碑筛选用例](MobaDemo.md#m6-英雄战斗回归)，覆盖英雄与能力装配、属性和资源、修正归属、操作冲突、目标选择及追击。M6-04-05～06 离线检查 30 个技能的操作配置、提交后的指令、指示器尺寸与权威锁定同步。手势、实际绘制和双客户端体验由 M6-04-06I 验收。
 - [x] **M6-T04 确定性与差异定位**。分别校验同步值和影响下一步的模拟状态，包括随机流、意图、路径、修正来源及计数器。固定容器顺序，对比重复运行和交错运行。摘要定位首个差异步，详细状态样本定位实体和字段。
-- [x] **M6-T05 实战录制**。保存版本、开局数据、地图与配置摘要。按[服务器实际消费顺序](../Server/MOBA/Moba.Server/Battle/PlayerInputQueue.cs)记录执行者、逻辑步、输入、结果和拒绝。额外记录 GM 修改、主控清理等外部事件的生效阶段与顺序。内部结算由回放重新计算。
-- [x] **M6-T06 离线逻辑回放**。检查版本与数据兼容性，复用 T01 驱动和正式输入入口，按录制顺序重放，比较命令结果与逐步摘要。支持暂停、单步以及从头快进至指定秒数。网络快照只覆盖部分状态，不能用来还原完整权威模拟。
+- [x] **M6-T05 实战录制**。JSON 只保存初态 `initial` 和输入序列 `inputs`。按[服务器实际消费顺序](../Server/MOBA/Moba.Server/Battle/PlayerInputQueue.cs)记录执行者、实际消费时间（秒）和输入，包含被拒绝的请求。额外记录 GM 修改、主控清理等外部事件的生效阶段与顺序。末条 `End` 标记结束时间，保留无输入时段。命令结果和内部结算由回放重新计算。
+- [x] **M6-T06 离线逻辑回放**。打开 JSON 场景或实战录像，校验初态和输入，在独立权威实例内按正式顺序执行。测试用例校验检查条件，实战录像可比较两次独立重演的结果。
 
 **表现回放、同步与性能验证**　T09 在进程内分批交付快照，使用服务端真实输入队列和共享预测、恢复接口。联机弱网验收仍归 M4-10。
 
-- [x] **M6-T07 快照录像与索引**。复用[公共 Full / Delta 载荷](Protocol/MobaBattleFrameSnapshot.md#移动状态)，记录首个全量和空差异，初始按每 2 秒建立全量索引，允许从最近的全量向前解码。
-- [x] **M6-T08 Unity 回放工具**。支持打开录像、暂停、单步、倍速、时间跳转、英雄属性与指令时间轴。额外的调试数据独立记录，不扩大正式网络快照。
+- [x] **M6-T07 全程预计算与索引**。从第 0 步初态开始，将整局模拟得到的每步表现状态缓存在内存中。播放、单步和跳转直接按索引读取。录像文件不写入逐步快照。
+- [x] **M6-T08 Unity 回放工具**。游戏登录页和编辑器支持打开 JSON 用例或录像、暂停、单步、倍速、时间跳转、英雄属性与指令时间轴。额外的调试数据独立记录，不扩大正式网络快照。
 - [x] **M6-T09 同步与预测验证**。验证 FIFO、预算顺延、会话替换、延迟和抖动、连续差异恢复、本人预测与权威校正。按相同时间基准比较，单独检查非法状态链。
 - [x] **M6-T10 批量模拟与性能基准**。固定场景、构建模式和运行环境，分别统计单步耗时、内存分配、多局吞吐和录制开销。
-- [ ] **M6-T11 完整权威检查点与分支回放（暂缓）**。待技能、Buff、投射物等状态稳定后再评估。恢复后必须与从头运行得到相同结果，才允许在检查点修改后续输入。
+- [ ] **M6-T11 完整权威检查点与分支回放（暂缓）**。待实测整局缓存占用过大时再评估分段缓存与检查点。恢复后必须与从头运行得到相同结果，才允许在检查点修改后续输入。
 
 ## M7 单路战场与对局闭环
 

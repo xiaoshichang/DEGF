@@ -1,0 +1,60 @@
+{
+  "format": "contract",
+  "intent": "在编码阶段拒绝非法指令。",
+  "flow": "分别传入非法方向、槽位、坐标、实体组合和不合时序的开始序号。",
+  "expected": "所有非法输入均编码失败，零命令序号也被拒绝。",
+  "milestones": ["M6-04"],
+  "initial": {"seed": 100, "duration": 1, "heroes": []},
+  "inputs": [
+    {"op": "command", "action": "codec", "sequence": 2, "frame": 0, "command": {"op": "Move", "stick": [-128, 0]}, "as": "Move0"},
+    {"op": "command", "action": "codec", "sequence": 2, "frame": 0, "command": {"op": "Cast", "slot": "4"}, "as": "Cast1"},
+    {
+      "op": "command",
+      "action": "codec",
+      "sequence": 2,
+      "frame": 0,
+      "command": {"op": "Begin", "slot": "Skill1", "target": {"direction": [0, 0]}},
+      "as": "Begin2"
+    },
+    {
+      "op": "command",
+      "action": "codec",
+      "sequence": 2,
+      "frame": 0,
+      "command": {"op": "Cast", "slot": "Skill1", "target": {"point": [1000, 0]}},
+      "as": "Cast3"
+    },
+    {
+      "op": "command",
+      "action": "codec",
+      "sequence": 2,
+      "frame": 0,
+      "command": {"op": "Cast", "slot": "Skill2", "target": {"unit": 0}},
+      "as": "Cast4"
+    },
+    {
+      "op": "command",
+      "action": "codec",
+      "sequence": 2,
+      "frame": 0,
+      "command": {"op": "Cast", "slot": "Skill3", "target": {"unit": 6, "second": 6}},
+      "as": "Cast5"
+    },
+    {"op": "command", "action": "codec", "sequence": 2, "frame": 0, "command": {"op": "Release", "slot": "Skill1", "begin": 0}, "as": "Release6"},
+    {"op": "command", "action": "codec", "sequence": 2, "frame": 0, "command": {"op": "Cancel", "slot": "Skill1", "begin": 2}, "as": "Cancel7"},
+    {"op": "command", "action": "codec", "sequence": 2, "frame": 0, "command": {"op": "Release", "slot": "Skill1", "begin": 3}, "as": "Release8"},
+    {"op": "command", "action": "codec", "sequence": 0, "frame": 0, "command": {"op": "Cast", "slot": "BasicAttack"}, "as": "Cast9"}
+  ],
+  "checks": {
+    "Move0": {"encoded": false},
+    "Cast1": {"encoded": false},
+    "Begin2": {"encoded": false},
+    "Cast3": {"encoded": false},
+    "Cast4": {"encoded": false},
+    "Cast5": {"encoded": false},
+    "Release6": {"encoded": false},
+    "Cancel7": {"encoded": false},
+    "Release8": {"encoded": false},
+    "Cast9": {"encoded": false}
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "format": "contract",
+  "intent": "验证整秒回蓝、输入和移动的执行顺序。",
+  "flow": "清空法力，在第 1 秒的输入阶段记录位置和法力，消耗 8 点并提交移动。",
+  "expected": "输入时已恢复 8 点且尚未移动，步末法力为零，位移只积分一次。",
+  "milestones": ["M6-02", "M6-03"],
+  "initial": {"seed": 100, "duration": 2, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 2, "heroId": 1001, "position": [-4, 0]}]},
+  "inputs": [
+    {"op": "start"},
+    {
+      "op": "network",
+      "action": "server",
+      "local": [
+        {"direct": true, "sequence": 1, "frame": 30, "command": {"op": "Move", "stick": [127, 0]}, "resource": {"action": "spendMana", "amount": 8}}
+      ]
+    },
+    {"op": "resource", "action": "spendMana", "amount": 400, "as": "spent"},
+    {"op": "network", "action": "run", "at": 1, "as": "input"},
+    {"op": "state", "as": "after"}
+  ],
+  "checks": {"spent": true, "input": {"mana": 8, "position": [0, 0]}, "after": {"mana": 0, "position": [0.2166, 0]}}
+}

@@ -1,0 +1,50 @@
+{
+  "format": "contract",
+  "intent": "验证双目标分别校验且共享锁定生命周期。",
+  "flow": "检查队友、重复、缺失和超距候选，锁定两名合法敌人后击杀第二目标。",
+  "expected": "错误候选返回对应原因，第二目标死亡后整组意图和锁定被清除。",
+  "milestones": ["M6-04"],
+  "initial": {
+    "duration": 0.2,
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1009, "position": [0, 0]},
+      {"seat": 2, "heroId": 1001, "position": [-2, 0]},
+      {"seat": 6, "heroId": 1001, "position": [8, 0]},
+      {"seat": 7, "heroId": 1002, "position": [3, 0]},
+      {"seat": 8, "heroId": 1002, "position": [-9, 0]}
+    ]
+  },
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"actor": 1, "at": 0, "op": "Cast", "slot": "Skill3", "target": {"unit": 6, "second": 7}},
+        {"actor": 7, "at": 0.2, "op": "Damage", "amount": 9999}
+      ]
+    },
+    {"op": "start"},
+    {"op": "target", "action": "first", "slot": "Skill3", "target": {"unit": 6}, "as": "target0"},
+    {"op": "target", "action": "first", "slot": "Skill3", "target": {"unit": 2}, "as": "target1"},
+    {"op": "target", "action": "resolve", "slot": "Skill3", "target": {"unit": 6, "second": 6}, "as": "target2"},
+    {"op": "target", "action": "resolve", "slot": "Skill3", "target": {"unit": 6, "second": 2}, "as": "target3"},
+    {"op": "target", "action": "resolve", "slot": "Skill3", "target": {"unit": 8, "second": 6}, "as": "target4"},
+    {"op": "target", "action": "resolve", "slot": "Skill3", "target": {"unit": 6, "second": 8}, "as": "target5"},
+    {"op": "target", "action": "resolve", "slot": "Skill3", "target": {"unit": 6, "second": 99}, "as": "target6"},
+    {"op": "until", "at": 0.1},
+    {"op": "state", "as": "locked"},
+    {"op": "complete"},
+    {"op": "state", "as": "dropped"}
+  ],
+  "checks": {
+    "target0": {"status": "Ready"},
+    "target1": {"failure": "InvalidTeam"},
+    "target2": {"failure": "DuplicateTarget"},
+    "target3": {"failure": "InvalidTeam"},
+    "target4": {"failure": "OutOfRange"},
+    "target5": {"failure": "OutOfRange"},
+    "target6": {"failure": "TargetNotFound"},
+    "locked": {"target": {"unit": 6, "second": 7}},
+    "dropped": {"slot": null, "failure": "TargetInvalid", "lock": null}
+  }
+}

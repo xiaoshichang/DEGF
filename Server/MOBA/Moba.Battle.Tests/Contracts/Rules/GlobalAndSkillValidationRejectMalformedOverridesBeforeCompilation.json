@@ -1,0 +1,16 @@
+{
+  "format": "contract",
+  "intent": "确保错误规则在编译前被发现。",
+  "flow": "依次构造缺失动作行、重复意图行、非法状态优先级、错配阶段和独立技能覆盖。",
+  "expected": "每一种错误都由对应的配置校验入口报告。",
+  "milestones": ["M6-04"],
+  "initial": {"seed": 100, "duration": 1, "heroes": []},
+  "inputs": [
+    {"op": "config", "action": "rules", "removeAction": 0, "as": "missing"},
+    {"op": "config", "action": "rules", "index": 1, "current": "None", "as": "duplicate"},
+    {"op": "config", "action": "rules", "status": "Stun", "priority": 0, "as": "invalidPriority"},
+    {"op": "config", "action": "ability", "id": 100703, "set": {"firstPhase": "Holding"}, "as": "phase"},
+    {"op": "config", "action": "ability", "id": 100502, "set": {"intentMove": "Keep"}, "as": "toggle"}
+  ],
+  "checks": {"missing": false, "duplicate": false, "invalidPriority": false, "phase": false, "toggle": false}
+}

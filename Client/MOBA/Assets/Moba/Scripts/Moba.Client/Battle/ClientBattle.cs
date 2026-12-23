@@ -78,8 +78,8 @@ namespace Moba.Client
         internal void InitReplay(string path, BattleConfig config)
         {
             var map = LoadMap();
-            // 客户端与录制端是不同程序集。快照播放仍校验地图、同步布局和配置。
-            var file = new BattleReplayFile(File.OpenRead(path), config.Definitions, map, requireLogicBuild: false);
+            // 使用本地地图和配置，从录像初态和输入序列预计算整局战斗。
+            var file = BattleReplayFile.Open(path, config.Definitions, map);
             Replay = new ClientBattleReplay(file);
             BattleId = file.Init.BattleId;
             try

@@ -1,0 +1,40 @@
+{
+  "format": "contract",
+  "intent": "验证非法出生、跨角色句柄和外部引用被隔离。",
+  "flow": "尝试越界出生，再启动有效场景，向后续场景声明加入错误的撤销和外部目标。",
+  "expected": "非法开局均失败，已启动的原场景仍正常结束并保留生命加成。",
+  "milestones": ["M6-04"],
+  "initial": {"seed": 100, "duration": 1, "heroes": [{"seat": 1, "heroId": 1001, "position": [1000, 0]}]},
+  "inputs": [
+    {"op": "start", "as": "outside"},
+    {
+      "op": "scene",
+      "action": "reset",
+      "keep": 1,
+      "initial": {
+        "seed": 100,
+        "duration": 1,
+        "heroes": [
+          {"seat": 1, "heroId": 1001, "position": [0, 0]},
+          {"seat": 2, "heroId": 1001, "position": [2, 0]}
+        ],
+        "setup": [
+          {"actor": 1, "op": "Add", "attribute": "MaxHealth", "modifier": "AddBase", "magnitude": 50}
+        ]
+      }
+    },
+    {"op": "start"},
+    {"op": "schedule", "commands": [{"actor": 2, "at": 0.1, "op": "Remove", "handle": 1}]},
+    {"op": "start", "as": "wrongOwner"},
+    {"op": "scene", "action": "foreignAttack", "actor": 1, "at": 0.2},
+    {"op": "start", "as": "foreign"},
+    {"op": "complete"},
+    {"op": "state", "as": "valid"}
+  ],
+  "checks": {
+    "outside": {"throws": "InvalidOperationException"},
+    "wrongOwner": {"throws": "ArgumentException"},
+    "foreign": {"throws": "ArgumentException"},
+    "valid": {"maxHealth": 1700}
+  }
+}

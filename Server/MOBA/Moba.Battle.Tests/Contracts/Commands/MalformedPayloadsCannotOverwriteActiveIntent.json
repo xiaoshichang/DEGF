@@ -1,0 +1,32 @@
+{
+  "format": "contract",
+  "intent": "保护已存在的能力意图。",
+  "flow": "先提交喝阵，再注入截断、尾随数据、废弃类型、错误槽位和无效关联序号。",
+  "expected": "各报文返回对应错误，原能力意图保持不变。",
+  "milestones": ["M6-04"],
+  "initial": {"seed": 100, "duration": 0.1, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}]},
+  "inputs": [
+    {"op": "schedule", "commands": [{"actor": 1, "at": 0, "op": "Cast", "slot": "Skill2"}]},
+    {"op": "start"},
+    {"op": "step"},
+    {"op": "state", "as": "active"},
+    {"op": "command", "action": "inject", "sequence": 2, "frame": 2, "type": "1", "payload": [0], "as": "10"},
+    {"op": "command", "action": "inject", "sequence": 2, "frame": 2, "type": "MoveDirection", "payload": [1], "as": "MoveDirection1"},
+    {"op": "command", "action": "inject", "sequence": 2, "frame": 2, "type": "CastAbility", "payload": [4, 0], "as": "CastAbility2"},
+    {"op": "command", "action": "inject", "sequence": 2, "frame": 2, "type": "CastAbility", "payload": [0, 255], "as": "CastAbility3"},
+    {"op": "command", "action": "inject", "sequence": 2, "frame": 2, "type": "CastAbility", "payload": [0, 0, 1], "as": "CastAbility4"},
+    {"op": "command", "action": "inject", "sequence": 2, "frame": 2, "type": "ReleaseAbility", "payload": [1, 128], "as": "ReleaseAbility5"},
+    {"op": "command", "action": "inject", "sequence": 2, "frame": 2, "type": "CancelAbility", "payload": [1, 2], "as": "CancelAbility6"},
+    {"op": "complete"}
+  ],
+  "checks": {
+    "10": {"result": "InvalidCommand", "unchanged": true},
+    "active": {"slot": "Skill2"},
+    "MoveDirection1": {"result": "InvalidCommand", "unchanged": true},
+    "CastAbility2": {"result": "InvalidAbility", "unchanged": true},
+    "CastAbility3": {"result": "InvalidCommand", "unchanged": true},
+    "CastAbility4": {"result": "InvalidCommand", "unchanged": true},
+    "ReleaseAbility5": {"result": "InvalidCommand", "unchanged": true},
+    "CancelAbility6": {"result": "InvalidCommand", "unchanged": true}
+  }
+}

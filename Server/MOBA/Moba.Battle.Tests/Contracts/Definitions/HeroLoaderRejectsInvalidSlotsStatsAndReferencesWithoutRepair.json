@@ -1,0 +1,28 @@
+{
+  "format": "contract",
+  "intent": "验证英雄配置不会自动修复错误。",
+  "flow": "分别设置重复槽位、重复或缺失技能、法力不足、零法力和过长前摇。",
+  "expected": "非法配置或引用返回错误，重复槽位保留输入值，恢复合法配置后通过。",
+  "milestones": ["M6-01"],
+  "initial": {"seed": 100, "duration": 1, "heroes": []},
+  "inputs": [
+    {"op": "config", "action": "hero", "id": 1001, "index": 1, "set": {}, "as": "original"},
+    {"op": "config", "action": "hero", "id": 1001, "index": 1, "set": {"slot": "Skill1"}, "as": "duplicate"},
+    {"op": "config", "action": "hero", "id": 1001, "index": 1, "set": {"abilityId": 100101}, "as": "binding"},
+    {"op": "config", "action": "hero", "id": 1001, "index": 1, "set": {"abilityId": 999999}, "references": true, "as": "missing"},
+    {"op": "config", "action": "hero", "id": 1001, "index": 1, "set": {"maxMana": 1}, "references": true, "as": "cost"},
+    {"op": "config", "action": "hero", "id": 1001, "index": 1, "set": {"maxMana": 0}, "as": "zero"},
+    {"op": "config", "action": "hero", "id": 1001, "index": 1, "set": {"maxMana": 400}, "as": "restored"},
+    {"op": "config", "action": "hero", "id": 1001, "index": 1, "set": {"maxMana": 400, "attackWindupSeconds": 1.11}, "as": "windup"}
+  ],
+  "checks": {
+    "original": {"valid": true},
+    "duplicate": {"valid": false, "slot": "Skill1"},
+    "binding": {"valid": false},
+    "missing": {"valid": false, "error": {"contains": ["999999"]}},
+    "cost": {"valid": false},
+    "zero": {"valid": false},
+    "restored": {"valid": true},
+    "windup": {"valid": false}
+  }
+}

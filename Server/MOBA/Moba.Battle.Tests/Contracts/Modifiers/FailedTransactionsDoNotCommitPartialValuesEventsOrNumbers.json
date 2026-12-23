@@ -1,0 +1,73 @@
+{
+  "format": "contract",
+  "intent": "保证失败的属性修改不会部分提交。",
+  "flow": "提交负生命上限、超限韧性、重复项和空组，再添加零值修正。",
+  "expected": "原值和句柄不变，失败不触发通知也不消耗编号，零值修正持有有效句柄。",
+  "milestones": ["M6-03"],
+  "initial": {"seed": 100, "duration": 0.2, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 2, "heroId": 1001, "position": [3, 0]}]},
+  "inputs": [
+    {"op": "start"},
+    {
+      "op": "modifier",
+      "action": "add",
+      "handle": "group",
+      "values": [
+        {"attribute": "Armor", "modifier": "AddBase", "magnitude": 10},
+        {"attribute": "Tenacity", "modifier": "AddBase", "magnitude": 0.7}
+      ],
+      "as": "first"
+    },
+    {"op": "observe", "fields": ["armor"]},
+    {
+      "op": "modifier",
+      "action": "update",
+      "handle": "group",
+      "values": [
+        {"attribute": "Armor", "modifier": "AddBase", "magnitude": 50},
+        {"attribute": "MaxHealth", "modifier": "AddBase", "magnitude": -1650}
+      ],
+      "as": "underflow"
+    },
+    {
+      "op": "modifier",
+      "action": "add",
+      "values": [
+        {"attribute": "Armor", "modifier": "AddBase", "magnitude": 20},
+        {"attribute": "Tenacity", "modifier": "AddBase", "magnitude": 0.4}
+      ],
+      "as": "overflow"
+    },
+    {
+      "op": "modifier",
+      "action": "add",
+      "values": [
+        {"attribute": "Armor", "modifier": "AddBase", "magnitude": 1},
+        {"attribute": "Armor", "modifier": "AddBase", "magnitude": 2}
+      ],
+      "as": "duplicate"
+    },
+    {"op": "modifier", "action": "add", "values": [], "as": "empty"},
+    {"op": "events", "as": "silent"},
+    {"op": "modifier", "action": "has", "handle": "group", "as": "group"},
+    {"op": "state", "as": "unchanged"},
+    {"op": "modifier", "action": "add", "handle": "zero", "values": [{"attribute": "Armor", "modifier": "AddBase", "magnitude": 0}], "as": "next"},
+    {"op": "modifier", "action": "has", "handle": "zero", "as": "zero"},
+    {"op": "events", "as": "noChange"},
+    {"op": "modifier", "action": "remove", "handle": "group"},
+    {"op": "events", "as": "restored"}
+  ],
+  "checks": {
+    "first": 1,
+    "underflow": {"throws": "ArgumentException"},
+    "overflow": {"throws": "ArgumentException"},
+    "duplicate": {"throws": "ArgumentException"},
+    "empty": {"throws": "ArgumentException"},
+    "silent": [],
+    "group": true,
+    "unchanged": {"armor": 70, "tenacity": 0.7},
+    "next": 2,
+    "zero": true,
+    "noChange": [],
+    "restored": [60]
+  }
+}

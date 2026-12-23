@@ -1,0 +1,23 @@
+{
+  "format": "contract",
+  "intent": "验证静止时变速和攻速联动能通过增量快照还原。",
+  "flow": "英雄停步时减半移速、增加攻速，随后移动并从联机差异快照读取两次状态。",
+  "expected": "静止快照包含 3.25 的移速和 0.55 秒攻击间隔，接下来 0.1 秒移动 0.325 米。",
+  "milestones": ["M6-02"],
+  "initial": {"duration": 0.2, "seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}]},
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"actor": 1, "at": 0.1, "op": "Add", "attribute": "MoveSpeed", "modifier": "MultiplyCompound", "magnitude": 0.5},
+        {"actor": 1, "at": 0.1, "op": "Add", "attribute": "AttackSpeedBonus", "modifier": "AddBase", "magnitude": 1},
+        {"actor": 1, "at": 0.11, "op": "Move", "stick": [127, 0]}
+      ]
+    },
+    {"op": "start"},
+    {"op": "network", "action": "capture"},
+    {"op": "network", "action": "snapshot", "frame": 3, "as": "idle"},
+    {"op": "network", "action": "snapshot", "frame": 6, "as": "moved"}
+  ],
+  "checks": {"idle": {"control": "None", "position": [0, 0], "moveSpeed": 3.25, "attackInterval": 0.55}, "moved": {"position": [0.325, 0]}}
+}

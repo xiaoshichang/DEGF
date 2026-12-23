@@ -7,12 +7,14 @@ namespace Moba.Battle.Simulation;
 public sealed class BattleAssets
 {
     public IReadOnlyDictionary<int, HeroDefinition> Heroes { get; }
+    public BattleConfig Config { get; }
     public BattleNavigationMap Map { get; }
 
     public BattleAssets(string? root = null)
     {
         root ??= Path.Combine(AppContext.BaseDirectory, "Data");
-        Heroes = new BattleConfig(root).Definitions;
+        Config = new BattleConfig(root);
+        Heroes = Config.Definitions;
         using var stream = File.OpenRead(Path.Combine(root, "Lane.bytes"));
         Map = BattleNavigationMap.Read(stream);
     }

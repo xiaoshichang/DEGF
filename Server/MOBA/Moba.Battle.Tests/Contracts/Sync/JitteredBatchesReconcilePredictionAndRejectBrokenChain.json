@@ -1,0 +1,53 @@
+{
+  "format": "contract",
+  "intent": "验证快照抖动下的预测校正与断链检测。",
+  "flow": "本地提前转向，按不均匀批次交付权威快照，恢复基准后重放未确认操作。",
+  "expected": "跳步和重复差异被拒绝，代理跟随最新权威位置，预测重算后与同一步权威位置一致。",
+  "milestones": ["M6-T"],
+  "initial": {"seed": 100, "duration": 1, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 2, "heroId": 1002, "position": [5, 0]}]},
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"actor": 1, "at": 0, "op": "Move", "stick": [127, 0]},
+        {"actor": 1, "at": 0.15, "op": "Move", "stick": [0, 127]},
+        {"actor": 2, "at": 0, "op": "Move", "stick": [0, 127]}
+      ]
+    },
+    {"op": "start", "record": true},
+    {"op": "network", "action": "capture"},
+    {"op": "close"},
+    {"op": "recording", "action": "open"},
+    {
+      "op": "network",
+      "action": "proxy",
+      "predict": true,
+      "fromReplay": true,
+      "local": [
+        {"sequence": 2, "frame": 3, "command": {"op": "Move", "stick": [0, 127]}, "direct": false}
+      ]
+    },
+    {"op": "network", "action": "decode", "frame": 3, "baseline": 1, "as": "gap"},
+    {"op": "network", "action": "decode", "frame": 2, "baseline": 2, "as": "repeat"},
+    {"op": "network", "action": "predict", "frame": 6, "baseline": 1, "as": "ahead"},
+    {"op": "network", "action": "receive", "frame": 2, "proxy": 2, "advance": 6, "as": "arrival2"},
+    {"op": "network", "action": "receive", "frame": 5, "proxy": 2, "advance": 7, "as": "arrival5"},
+    {"op": "network", "action": "receive", "frame": 6, "proxy": 2, "advance": 8, "as": "arrival6"},
+    {"op": "network", "action": "receive", "frame": 10, "proxy": 2, "advance": 12, "as": "arrival10"},
+    {"op": "network", "action": "receive", "frame": 18, "proxy": 2, "advance": 20, "as": "arrival18"},
+    {"op": "network", "action": "receive", "frame": 25, "proxy": 2, "advance": 27, "as": "arrival25"},
+    {"op": "network", "action": "receive", "frame": 30, "proxy": 2, "advance": 30, "as": "arrival30"}
+  ],
+  "checks": {
+    "gap": false,
+    "repeat": false,
+    "ahead": false,
+    "arrival2": {"proxyMatches": true, "restored": true, "matchesPrediction": true},
+    "arrival5": {"proxyMatches": true, "restored": true, "matchesReplay": true},
+    "arrival6": {"proxyMatches": true, "restored": true, "matchesReplay": true},
+    "arrival10": {"proxyMatches": true, "restored": true, "matchesReplay": true},
+    "arrival18": {"proxyMatches": true, "restored": true, "matchesReplay": true},
+    "arrival25": {"proxyMatches": true, "restored": true, "matchesReplay": true},
+    "arrival30": {"proxyMatches": true, "restored": true, "matchesReplay": true}
+  }
+}

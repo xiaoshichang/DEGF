@@ -1,0 +1,31 @@
+{
+  "format": "contract",
+  "intent": "验证业务拒绝也推进累计确认。",
+  "flow": "先提交攻击友军，再提交相同序号的反向移动和下一序号的正向移动。",
+  "expected": "首步确认序号 1 且保持静止，次步确认序号 2 并向前移动，友军位置不变。",
+  "milestones": ["M6-03", "M6-04"],
+  "initial": {"seed": 100, "duration": 0.1, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 2, "heroId": 1002, "position": [-3, 0]}]},
+  "inputs": [
+    {"op": "start"},
+    {"op": "network", "action": "server", "session": 1},
+    {
+      "op": "network",
+      "action": "enqueue",
+      "session": 1,
+      "earliest": 1,
+      "sequence": 1,
+      "frame": 1,
+      "command": {"op": "Cast", "slot": "BasicAttack", "target": {"unit": 2}}
+    },
+    {"op": "network", "action": "enqueue", "session": 1, "earliest": 1, "sequence": 1, "frame": 1, "command": {"op": "Move", "stick": [-127, 0]}},
+    {"op": "network", "action": "enqueue", "session": 1, "earliest": 1, "sequence": 2, "frame": 2, "command": {"op": "Move", "stick": [127, 0]}},
+    {"op": "network", "action": "tick"},
+    {"op": "network", "action": "progress", "session": 1, "as": "rejected"},
+    {"op": "state", "as": "idle"},
+    {"op": "network", "action": "tick"},
+    {"op": "network", "action": "progress", "session": 1, "as": "next"},
+    {"op": "state", "as": "moving"},
+    {"op": "state", "actor": 2, "as": "ally"}
+  ],
+  "checks": {"rejected": {"ack": 1}, "idle": {"slot": null, "position": [0, 0]}, "next": {"ack": 2}, "moving": {"xSign": 1}, "ally": {"position": [-3, 0]}}
+}

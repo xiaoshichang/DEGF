@@ -1,0 +1,64 @@
+{
+  "format": "contract",
+  "intent": "验证逻辑回放按输入预计算后可直接倒退。",
+  "flow": "录制追击、无效攻击和属性修正，检查输入索引，再快进、倒退、单步并重演至结束。",
+  "expected": "拒绝回执、生命上限变化与末步位置均吻合，越界跳转报错。",
+  "milestones": ["M6-T"],
+  "initial": {
+    "duration": 3,
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 2, "heroId": 1002, "position": [5, 0]},
+      {"seat": 7, "heroId": 1002, "position": [-6, 0]}
+    ],
+    "setup": [
+      {"actor": 1, "op": "Add", "attribute": "MaxHealth", "modifier": "AddBase", "magnitude": 50}
+    ]
+  },
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"actor": 1, "at": 0.2, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 7}},
+        {"actor": 1, "at": 0.2, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 2}, "as": "castReceipt"},
+        {"actor": 1, "at": 0.5, "op": "Update", "attribute": "MaxHealth", "modifier": "AddBase", "magnitude": 80, "handle": 1},
+        {"actor": 1, "at": 1, "op": "Remove", "handle": 1},
+        {"actor": 1, "at": 1.2, "op": "Move", "stick": [0, 127]},
+        {"actor": 1, "at": 2.1, "op": "Move", "stick": [0, 0]}
+      ]
+    },
+    {"op": "start", "record": true},
+    {"op": "complete"},
+    {"op": "close"},
+    {"op": "recording", "action": "fields", "as": "fields"},
+    {"op": "recording", "action": "open", "as": "index"},
+    {"op": "recording", "action": "read", "frame": 0, "as": "initial"},
+    {"op": "recording", "action": "read", "frame": 6, "as": "receipts"},
+    {"op": "recording", "action": "read", "frame": 2, "as": "idle"},
+    {"op": "recording", "action": "read", "frame": 14, "as": "step14"},
+    {"op": "recording", "action": "read", "frame": 29, "as": "step29"},
+    {"op": "recording", "action": "read", "frame": 30, "as": "step30"},
+    {"op": "recording", "action": "verify"},
+    {"op": "recording", "action": "seek", "at": 3},
+    {"op": "recording", "action": "seek", "at": 0.2, "as": "rewind"},
+    {"op": "recording", "action": "step", "as": "single"},
+    {"op": "recording", "action": "seek", "at": 3, "as": "end"},
+    {"op": "recording", "action": "seek", "at": 4, "as": "pastEnd"}
+  ],
+  "checks": {
+    "castReceipt": {"result": "InvalidTarget"},
+    "fields": ["initial", "inputs"],
+    "index": {"count": 90, "steps": [0, 6, 15, 30, 36, 63]},
+    "initial": {"kinds": ["Change"], "maxHealth": 1700},
+    "receipts": {"results": ["Accepted", "InvalidTarget"]},
+    "idle": {"count": 0},
+    "step14": {"maxHealth": 1700},
+    "step29": {"maxHealth": 1730},
+    "step30": {"maxHealth": 1650},
+    "rewind": {"current": 6},
+    "single": 7,
+    "end": {"current": 90, "cached": true},
+    "pastEnd": {"throws": "ArgumentOutOfRangeException"}
+  }
+}

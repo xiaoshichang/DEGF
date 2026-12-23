@@ -1,0 +1,15 @@
+{
+  "format": "contract",
+  "intent": "验证开局校验能识别相同 ID 下的定义差异。",
+  "flow": "保持开局消息不变，依次换用不同扇形角度、不同追击间隔和缺少英雄的本地定义。",
+  "expected": "三次解码均失败。",
+  "milestones": ["M6-01"],
+  "initial": {"seed": 100, "duration": 1, "heroes": []},
+  "inputs": [
+    {"op": "start"},
+    {"op": "config", "action": "decode", "id": 1001, "shape": {"angleDegrees": 90}, "as": "shape"},
+    {"op": "config", "action": "decode", "id": 1001, "repathInterval": 0.3, "as": "rules"},
+    {"op": "config", "action": "decode", "id": 1001, "remove": true, "as": "missing"}
+  ],
+  "checks": {"shape": false, "rules": false, "missing": false}
+}

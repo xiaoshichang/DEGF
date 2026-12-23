@@ -46,6 +46,8 @@ try
     {
         case ["sample", var path]:
         {
+            if (!path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Expected a .json output path.");
             using var output = File.Open(path, FileMode.CreateNew, FileAccess.Write);
             using var run = Example(5).Start(assets, output);
             run.Complete();
@@ -54,14 +56,16 @@ try
         }
         case ["verify" or "play", var path]:
         {
-            using var file = new BattleReplayFile(File.OpenRead(path), assets.Heroes, assets.Map);
-            using var runner = new BattleReplayRunner(file);
             if (args[0] == "verify")
             {
-                while (runner.Current < file.Count) runner.Step();
-                Console.WriteLine($"Verified {file.Count} steps.");
+                if (!BattleCase.TryParsePath(path, out var source, out var variant))
+                    throw new InvalidDataException("Expected a .json file.");
+                int cases = BattleCaseRunner.Run(source, assets, variant);
+                Console.WriteLine($"Verified {cases} case(s).");
                 break;
             }
+            using var file = BattleReplayFile.Open(path, assets.Heroes, assets.Map);
+            var runner = new BattleReplayRunner(file);
             while (true)
             {
                 Console.Write($"step={runner.Current}/{file.Count} [step | seek seconds | run | quit] > ");
@@ -69,7 +73,7 @@ try
                 if (line is null or "quit") break;
                 if (line == "run")
                 {
-                    while (runner.Current < file.Count) runner.Step();
+                    runner.End();
                 }
                 else if (line is "" or "step")
                 {
@@ -77,9 +81,12 @@ try
                 }
                 else if (line.StartsWith("seek ") && decimal.TryParse(line.AsSpan(5), out decimal t)
                     && t >= 0 && t <= file.Count / (decimal)BattleInstance.FrameRate) runner.Seek(t);
-                if (runner.Current == 0) continue;
-                var frame = file.Read(runner.Current);
-                Console.WriteLine($"sync={frame.Digest.Sync:X16} simulation={frame.Digest.Simulation:X16}");
+                var frame = runner.Frame;
+                for (int i = 0; i < frame.State.Heroes.Length; i++)
+                {
+                    var hero = frame.State.Heroes[i];
+                    Console.WriteLine($"seat={i + 1} position={hero.Position} hp={hero.Health} mana={hero.Mana} control={hero.Movement.Control}");
+                }
                 foreach (var item in frame.Events)
                 {
                     string detail = item.Kind switch
@@ -106,7 +113,7 @@ try
             Benchmark(assets, int.Parse(matches), int.Parse(seconds), true);
             break;
         default:
-            Console.Error.WriteLine("sample <new.mbr> | verify <file.mbr> | play <file.mbr> | bench <matches> <seconds>");
+            Console.Error.WriteLine("sample <new.json> | verify <file.json> | play <file.json> | bench <matches> <seconds>");
             return 2;
     }
     return 0;

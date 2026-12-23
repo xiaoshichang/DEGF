@@ -1,0 +1,20 @@
+{
+  "format": "contract",
+  "intent": "验证死亡后的资源规则。",
+  "flow": "耗尽法力后造成致死伤害，继续扣血、治疗并推进 2 秒。",
+  "expected": "只产生一次实际扣血通知，死亡后生命和法力均保持为零。",
+  "milestones": ["M6-02"],
+  "initial": {"seed": 100, "duration": 2, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 2, "heroId": 1001, "position": [-4, 0]}]},
+  "inputs": [
+    {"op": "start"},
+    {"op": "observe", "fields": ["healthChanged"]},
+    {"op": "resource", "action": "spendMana", "amount": 400, "as": "spent"},
+    {"op": "resource", "action": "damage", "amount": 9999, "as": "lethal"},
+    {"op": "resource", "action": "damage", "amount": 10, "as": "ignored"},
+    {"op": "resource", "action": "heal", "amount": 15, "as": "noRevive"},
+    {"op": "complete"},
+    {"op": "events", "as": "changes"},
+    {"op": "state", "as": "dead"}
+  ],
+  "checks": {"spent": true, "lethal": 1650, "ignored": 0, "noRevive": [0, 0], "changes": [[1650, 0, "HealthLost"]], "dead": {"health": 0, "mana": 0}}
+}

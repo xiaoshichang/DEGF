@@ -56,7 +56,6 @@ public sealed class ScenarioRun : IDisposable
     private int _changeIndex;
     private int _checked;
     private readonly BattleRecorder? _recorder;
-    private readonly BattleFrameEncoder? _encoder;
     public BattleSimulationRunner Runner { get; }
     public BattleInitData Init { get; }
     public ulong EndFrame { get; }
@@ -90,10 +89,10 @@ public sealed class ScenarioRun : IDisposable
         {
             if (recording != null)
             {
-                _encoder = new BattleFrameEncoder(Runner.Battle);
                 _recorder = new BattleRecorder(Runner.Battle, recording);
             }
             ApplyChanges(0);
+            _recorder?.EndInitial();
             CheckState(0);
         }
         catch
@@ -152,11 +151,7 @@ public sealed class ScenarioRun : IDisposable
         if (Runner.CurrentFrameID >= EndFrame) throw new InvalidOperationException("Scenario already complete.");
         ApplyChanges(Runner.CurrentFrameID + 1);
         Runner.Step();
-        if (_encoder != null)
-        {
-            _encoder.PrepareFrame();
-            _recorder!.EndFrame(_encoder, Init.Heroes[^1].EntityId.Value);
-        }
+        _recorder?.EndFrame();
         while (_checked < _input.Results.Count)
         {
             var entry = _plan.Ordered[_checked++];

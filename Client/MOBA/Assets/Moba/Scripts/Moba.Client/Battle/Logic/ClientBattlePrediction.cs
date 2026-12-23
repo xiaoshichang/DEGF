@@ -10,7 +10,6 @@ namespace Moba.Client
         private const int MaxResimulationFrames = 32;
         private readonly ClientBattle _owner;
         private BattleHero _hero;
-        private Action<FixedFrameContext, BattleEntityId, BattleInput> _commandHandler;
         private ulong _lastReconciledServerFrameID;
         private ulong _lastNotifiedFrameID;
 
@@ -21,6 +20,7 @@ namespace Moba.Client
         public long PendingFrames => IsActive && _owner.Timeline.PredictionFrameID > _owner.CurrentFrameID
             ? (long)(_owner.Timeline.PredictionFrameID - _owner.CurrentFrameID) : 0;
         internal int LocalSlot => _hero.Seat.SeatId - 1;
+        internal BattleEntityId LocalEntityId => _hero.Id;
         public BattleHeroState PreviousState { get; private set; }
         public BattleHeroState CurrentState { get; private set; }
         public double InterpolationAlpha { get; private set; }
@@ -95,7 +95,6 @@ namespace Moba.Client
         {
             var battle = _owner.Battle;
             _hero = (BattleHero)battle.GetSystem<BattleEntitySystem>().GetEntity(id);
-            _commandHandler = battle.GetSystem<BattleMovementSystem>().ProcessCommand;
             _hero.SetPredicted(true);
             _owner.OnPredictionReset();
             Restore(frame);
@@ -152,7 +151,6 @@ namespace Moba.Client
         // 单步只执行输入、共享模拟和状态采集。发包、外部回调和渲染均留在单步之外。
         private void SimulateFrame(FixedFrameContext context)
         {
-            _owner.Input.PredictInputs(context, _hero.Id, _commandHandler);
             _owner.Battle.FixedTick(context);
             PreviousState = CurrentState;
             CurrentState = _hero.CaptureState();
@@ -162,7 +160,6 @@ namespace Moba.Client
         {
             _hero.SetPredicted(false);
             _hero = null;
-            _commandHandler = null;
             _lastReconciledServerFrameID = 0;
             PreviousState = CurrentState = default;
             InterpolationAlpha = 0;

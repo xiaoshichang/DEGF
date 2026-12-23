@@ -38,15 +38,15 @@
 
 ## 移动与停止
 
-[BattleMovementCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleMovementCodec.cs) 只定义一种移动指令 `MoveDirection = 3`，由 `BattleMovementSystem.ProcessCommand` 在逻辑帧开始前处理。
-参数固定为逻辑 X、Y 两个有符号字节，各分量范围 −127～127。零向量表示停止。
+[BattleMovementCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleMovementCodec.cs) 只定义一种移动指令 `MoveDirection = 3`。双端在逻辑帧内的输入阶段调用 `BattleMovementSystem.ProcessCommand`。
+参数固定为逻辑 X、Y 两个有符号字节，各分量范围 −127～127。零向量表示释放摇杆，没有独立的停止指令。
 
 | 操作 | 参数 | 完整示例 |
 | --- | --- | --- |
 | 起步或转向 | `(90, −90)` | `01 00 03 5A A6`，序号 1，按收包时刻调度，方向 (90, −90) |
-| 回中或松手 | `(0, 0)` | `02 00 03 00 00`，序号 2，按收包时刻调度，停在执行时的权威位置 |
+| 回中或松手 | `(0, 0)` | `02 00 03 00 00`，序号 2，按收包时刻调度，结束方向移动 |
 
-双端只对非零方向做定点归一化。零方向清空方向、路径和积分余数，保留朝向。服务器根据主控英雄的权威位置、速度和半径执行[移动与滑墙](../MobaNavigation.md#导航与移动)，客户端不提交位置、速度或位移。
+双端只对非零方向做定点归一化。零方向只在方向移动时清除方向和积分余数，保留朝向，不打断路径。服务器根据主控英雄的权威位置、速度和半径执行[移动与滑墙](../MobaNavigation.md#导航与移动)，客户端不提交位置、速度或位移。
 同帧有效指令按序切换方向或停止，随后只推进一次移动。未知类型（包括已移除的类型 1 和 2）、长度错误或分量越界按业务拒绝确认，保留原状态。
 会话失效或被替换时清空旧队列，在处理新会话首步前清除旧移动。解除主控绑定也会停止移动。保持方向期间无需发包，不能因收不到新指令而停步。
 
@@ -66,7 +66,7 @@
 
 ## 预测与重放
 
-正向预测和[权威恢复后的重模拟](../MobaNetworkTiming.md#本人校正与重放)共用同一份未确认队列和 `PredictInputs`。M4-07 不改变线上格式。
+正向预测和[权威恢复后的重模拟](../MobaNetworkTiming.md#本人校正与重放)在 `BattleInstance.FixedTick` 内通过 `ClientBattleInput.FixedTick` 消费同一份未确认队列。采集和发送输入留在逻辑步外。
 
 | 进度 | 更新规则 |
 | --- | --- |
@@ -76,7 +76,7 @@
 
 1. 依次跳过序号不大于本地消费进度的记录。优先使用最近一次实际执行的 `PredictedFrameID`，尚未执行时使用原始 `TargetFrameID`。
 2. 首条未到期的指令阻塞后续指令。逾期输入和未确认的零目标帧输入在恢复后的首个可用步执行。校时恢复或通过 `battle.debug.prediction on` 重新接管时同样处理。
-3. 双端共用 `BattleInput.MaxCommandsPerFrame`，每人每帧最多处理 8 条。按原始参数执行后更新本地消费序号和实际预测执行帧，不改写建议帧。全部到期输入处理完后只推进一次共享模拟。
+3. 双端共用 `BattleInput.MaxCommandsPerFrame`，每人每帧最多处理 8 条。按原始参数执行后更新本地消费序号和实际预测执行帧，不改写建议帧。同一逻辑步内只推进一次移动。
 
 例如序号 10 原本在 105 执行，权威帧 107 仍只确认到 9。恢复后，序号 10 最早在 108 重放，若该步可执行则记录 `PredictedFrameID = 108`。
 若 107 已确认到 10，该记录已经出队。即使客户端此前还未执行它，也直接采用权威结果。
@@ -120,7 +120,7 @@ ScheduledFrameID = clamp(TargetFrameID, EarliestFrameID, EarliestFrameID + 4)
 ### 玩法处理入口
 
 `battle.Input.CommandHandler` 是服务端单一的同步处理入口。参数依次为 `FixedFrameContext`、权威 `BattleEntityId` 和 `BattleInput`。
-其中 `context.FrameID` 是本次执行帧，进入共享模拟前 `Battle.CurrentFrameID` 仍是上一帧号。
+其中 `context.FrameID` 是本次执行帧，输入处理时 `Battle.CurrentFrameID` 仍是上一帧号。
 
 - 处理函数正常返回，表示本条指令已作出最终处理。执行成功和业务拒绝都会推进确认，未安装处理函数时按拒绝处理。
 - 未知指令、非法参数或玩法规则不允许时，应在修改状态前拒绝。解析不可信参数时应在具体消息入口处理解码失败。

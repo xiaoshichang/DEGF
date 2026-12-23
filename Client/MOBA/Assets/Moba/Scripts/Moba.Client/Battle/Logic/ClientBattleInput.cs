@@ -23,7 +23,7 @@ namespace Moba.Client
     }
 
     /// <summary>本局本人所有主动指令共用一个序号空间。会话结束时随 ClientBattle 清理。</summary>
-    public sealed class ClientBattleInput
+    public sealed class ClientBattleInput : BattleSystem
     {
         private const int Capacity = 128;
         private readonly Queue<ClientBattleInputRecord> _pending = new Queue<ClientBattleInputRecord>(Capacity);
@@ -133,8 +133,13 @@ namespace Moba.Client
         internal void RestorePrediction(uint acknowledged) => _lastPredictedCommandSeq = acknowledged;
 
         /// <summary>正向和重模拟共用同一份 FIFO。每条指令在同一权威基准下只执行一次，确认后才出队。</summary>
-        internal void PredictInputs(FixedFrameContext context, BattleEntityId id, Action<FixedFrameContext, BattleEntityId, BattleInput> handler)
+        public override void FixedTick(in FixedFrameContext context)
         {
+            if (!_owner.Prediction.IsActive)
+            {
+                return;
+            }
+            var movement = Battle.GetSystem<BattleMovementSystem>();
             int count = 0;
             foreach (var record in _pending)
             {
@@ -149,7 +154,7 @@ namespace Moba.Client
                 {
                     break;
                 }
-                handler(context, id, input);
+                movement.ProcessCommand(context, _owner.Prediction.LocalEntityId, input);
                 record.PredictedFrameID = context.FrameID;
                 _lastPredictedCommandSeq = input.CommandSeq;
                 ++count;
@@ -177,7 +182,8 @@ namespace Moba.Client
             }
         }
 
-        internal void UnInit()
+        /// <summary>随本局系统一起清空未确认输入和预测消费进度。</summary>
+        protected override void OnUnInit()
         {
             _pending.Clear();
             StickDirection = default;
@@ -185,6 +191,7 @@ namespace Moba.Client
             _lastSampleFrameID = 0;
             _lastPredictedCommandSeq = 0;
             LastSentCommandSeq = 0;
+            base.OnUnInit();
         }
     }
 }

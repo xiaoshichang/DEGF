@@ -45,7 +45,7 @@ public sealed class ServerBattle
         try
         {
             Battle.Init(initData, Lane, BattleEntitySimulationMode.Authority, Input);
-            Input.Init(Battle.GetSystem<BattleMovementSystem>());
+            Input.CommandHandler = Battle.GetSystem<BattleMovementSystem>().ProcessCommand;
             Players.Init(room, initData.Heroes);
             _onFixedTick = onFixedTick;
             FrameStateSync.Init(room, Battle);
@@ -83,10 +83,6 @@ public sealed class ServerBattle
     private void OnFixedTick(FixedFrameContext context)
     {
         Battle.FixedTick(context);
-        if (!Battle.IsInitialized)
-        {
-            return;
-        }
         FrameStateSync.AfterFixedTick(this, _scheduler!.GetFrameTimeUs(context.FrameID));
         _onFixedTick?.Invoke(context);
     }
@@ -106,7 +102,6 @@ public sealed class ServerBattle
 #if DEBUG
             AttributeCommands.Clear();
 #endif
-            Input.UnInit();
             Players.UnInit();
             InitPayload = Array.Empty<byte>();
             BattleId = Guid.Empty;

@@ -318,8 +318,8 @@ M4-04 已扩展[输入协议](Protocol/MobaBattleInput.md)。摇杆起步、回�
 
 1. **提交与定位。** 每轮先应用快照、推进累计确认，再更新时间轴。首次接管时，[ClientBattlePrediction](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Logic/ClientBattlePrediction.cs) 将本人切为预测实体，
    调用 `RestoreFrame` 从最新权威帧末恢复本人和帧号。初始插值两端相同。已有方向直接续算，其他英雄维持代理模式。
-2. **推进。** 持续预测时先完成下文的[校正与重放](#本人校正与重放)，再从 `CurrentFrameID + 1` 逐帧追到 `PredictionFrameID`。固定 30 Hz，每轮正向最多 4 步。每步按序处理[到期输入](Protocol/MobaBattleInput.md#客户端发送)，再执行一次共享 `FixedTick`。
-   按量化方向推进，停止清除方向和路径，没有新操作就保持当前状态。单步末尾采集状态。外部回调、发包及 Unity 表现都在单步之外。
+2. **推进。** 持续预测时先完成下文的[校正与重放](#本人校正与重放)，再从 `CurrentFrameID + 1` 逐帧追到 `PredictionFrameID`。固定 30 Hz，每轮正向最多 4 步。
+   每步在共享 `FixedTick` 内按序处理[到期输入](Protocol/MobaBattleInput.md#客户端发送)，随后按量化方向推进。摇杆回中只结束方向移动，没有新操作就保持当前状态。单步末尾采集状态。外部回调、发包及 Unity 表现都在单步之外。
 3. **表现。** 本人在最近两个预测状态间按 `PredictionAlpha` 插值，约滞后一个逻辑步。尚有积压时只显示最后算完的姿态。校时或 RTT 调整使目标回退时暂停推进，插值进度也不倒退。
    代理继续按 `RenderFrameID` 和 `RenderAlpha` 播放权威历史。两者共用相邻姿态插值，动画和镜头跟随最终画面。每轮只采集一次操作。
 4. **退出。** 关闭开关、校时失效、主控丢失或权威同步停止时，解除预测，用最近权威状态恢复本人组件和碰撞体，表现切回代理插值。再次接管时从最新权威帧建立基准。

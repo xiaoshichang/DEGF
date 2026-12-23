@@ -54,6 +54,11 @@ namespace Moba.Battle
 
         internal void SetDirection(sbyte x, sbyte y)
         {
+            // 松开摇杆只结束方向移动，不能中断路径。快照恢复仍按权威方向重建状态。
+            if (x == 0 && y == 0 && Mode != BattleMovementMode.Direction)
+            {
+                return;
+            }
             if (Mode == BattleMovementMode.Direction && DirectionX == x && DirectionY == y)
             {
                 return;

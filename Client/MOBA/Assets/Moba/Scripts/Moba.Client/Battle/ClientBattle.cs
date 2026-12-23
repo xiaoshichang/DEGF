@@ -49,7 +49,7 @@ namespace Moba.Client
             BattleId = initData.BattleId;
             try
             {
-                Battle.Init(initData, LoadMap(), BattleEntitySimulationMode.Proxy);
+                Battle.Init(initData, LoadMap(), BattleEntitySimulationMode.Proxy, Input);
                 FrameStateSync.Init();
                 Players.Init(localAvatarId, initData.Heroes);
                 if (initData.Heroes.Count != 0)
@@ -192,7 +192,6 @@ namespace Moba.Client
             Prediction.UnInit();
             Timeline.UnInit();
             FrameStateSync.UnInit();
-            Input.UnInit();
             Players.UnInit();
             BattleId = Guid.Empty;
             Battle.UnInit();

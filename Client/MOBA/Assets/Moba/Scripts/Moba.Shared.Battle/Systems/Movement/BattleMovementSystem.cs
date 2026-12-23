@@ -3,7 +3,7 @@ using FixedTick;
 namespace Moba.Battle
 {
     /// <summary>权威与预测实体共用方向和路径移动。代理只接收已验证的权威状态。</summary>
-    public sealed class BattleMovementSystem : BattleSystem, IBattleFixedTick
+    public sealed class BattleMovementSystem : BattleSystem
     {
         private BattleNavigationSystem _navigation;
         private BattleEntitySystem _entities;
@@ -20,7 +20,7 @@ namespace Moba.Battle
             _entities = null;
         }
 
-        /// <summary>驱动层在推进该帧前调用，执行者来自当前主控绑定。</summary>
+        /// <summary>输入系统在移动积分前提交方向，执行者来自当前主控绑定。</summary>
         public void ProcessCommand(FixedFrameContext frame, BattleEntityId id, BattleInput input)
         {
             if (input.CommandType == BattleMovementCodec.MoveDirection && BattleMovementCodec.TryReadDirection(input.Payload.Span, out var x, out var y))
@@ -29,12 +29,13 @@ namespace Moba.Battle
             }
         }
 
-        public void Stop(BattleEntityId id) => FindMovement(id)?.Stop();
+        /// <summary>主控解绑或会话失效时清除旧控制者的移动。</summary>
+        public void ClearMovement(BattleEntityId id) => FindMovement(id)?.Stop();
 
         private BattleMovementComponent FindMovement(BattleEntityId id) =>
             _entities.TryGetEntity(id, out var entity) && entity is BattleHero hero && hero.IsSimulated ? hero.Movement : null;
 
-        public void FixedTick(in FixedFrameContext context)
+        public override void FixedTick(in FixedFrameContext context)
         {
             var entities = _entities.Entities;
             for (int i = 0; i < entities.Count; ++i)

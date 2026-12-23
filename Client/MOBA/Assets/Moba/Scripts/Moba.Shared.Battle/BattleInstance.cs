@@ -11,8 +11,8 @@ namespace Moba.Battle
 
         private readonly Dictionary<Type, BattleSystem> _systemMap = new();
         private readonly List<BattleSystem> _systems = new();
-        private readonly List<IBattleFixedTick> _fixedTickSystems = new();
         private int _initializedCount;
+        private bool _isTicking;
 
         public bool IsInitialized { get; private set; }
 
@@ -25,14 +25,25 @@ namespace Moba.Battle
         {
             _systemMap.Add(system.GetType(), system);
             _systems.Add(system);
-            if (system is IBattleFixedTick tick)
-            {
-                _fixedTickSystems.Add(tick);
-            }
+        }
+
+        private void RegisterSystems(BattleInitData initData, BattleNavigationMap map, BattleEntitySimulationMode initialMode, BattleSystem input)
+        {
+            RegisterSystem(new BattleInitDataSystem(initData));
+            RegisterSystem(new BattleRandomSystem());
+            RegisterSystem(new BattleCollisionSystem());
+            RegisterSystem(new BattleEntitySystem(initialMode));
+            RegisterSystem(new BattleNavigationSystem(map));
+
+#if DE_SERVER
+            RegisterSystem(new BattleManaSystem());
+#endif
+            RegisterSystem(input);
+            RegisterSystem(new BattleMovementSystem());
         }
 
         /// <summary>先注册并初始化全部系统，再创建开局实体。两个阶段都完成后才允许推进第 1 帧。</summary>
-        public void Init(BattleInitData initData, BattleNavigationMap map, BattleEntitySimulationMode initialMode, IBattleFixedTick input = null)
+        public void Init(BattleInitData initData, BattleNavigationMap map, BattleEntitySimulationMode initialMode, BattleSystem input)
         {
             if (_systems.Count != 0)
             {
@@ -42,18 +53,7 @@ namespace Moba.Battle
             CurrentFrameID = 0;
             try
             {
-                RegisterSystem(new BattleInitDataSystem(initData));
-                RegisterSystem(new BattleRandomSystem());
-                RegisterSystem(new BattleCollisionSystem());
-                RegisterSystem(new BattleEntitySystem(initialMode));
-                RegisterSystem(new BattleNavigationSystem(map));
-                RegisterSystem(new BattleManaSystem());
-                // 权威输入读取本帧恢复后的资源，移动在输入之后积分。客户端仍由预测驱动重放。
-                if (input != null)
-                {
-                    _fixedTickSystems.Add(input);
-                }
-                RegisterSystem(new BattleMovementSystem());
+                RegisterSystems(initData, map, initialMode, input);
 
                 foreach (var system in _systems)
                 {
@@ -108,33 +108,45 @@ namespace Moba.Battle
             return restored;
         }
 
+        /// <summary>所有系统执行完毕后提交帧号。玩法结束由最后一个系统判定，销毁留给帧外驱动。</summary>
         public void FixedTick(in FixedFrameContext context)
         {
-            if (!IsInitialized)
+            ValidateFrame(context);
+            _isTicking = true;
+            try
             {
-                throw new InvalidOperationException("The battle must be initialized before advancing a frame.");
+                for (int i = 0; i < _systems.Count; ++i)
+                {
+                    _systems[i].FixedTick(context);
+                }
+                CurrentFrameID = context.FrameID;
+            }
+            finally
+            {
+                _isTicking = false;
+            }
+        }
+
+        private void ValidateFrame(in FixedFrameContext context)
+        {
+            if (!IsInitialized || _isTicking)
+            {
+                throw new InvalidOperationException("Cannot advance an uninitialized battle or reenter a battle tick.");
             }
             if (context.FrameRate != FrameRate || context.FrameID != checked(CurrentFrameID + 1))
             {
                 throw new InvalidOperationException(
                     $"Cannot advance battle from frame {CurrentFrameID} at {FrameRate} Hz to frame {context.FrameID} at {context.FrameRate} Hz.");
             }
-
-            foreach (var system in _fixedTickSystems)
-            {
-                system.FixedTick(context);
-                // 输入回调可能结束本局，不能继续遍历已清理的系统或提交帧号。
-                if (!IsInitialized)
-                {
-                    return;
-                }
-            }
-            CurrentFrameID = context.FrameID;
         }
 
         /// <summary>在所有系统可用时先销毁实体，再逆序关闭系统。允许重复清理，保留最终帧号。</summary>
         public void UnInit()
         {
+            if (_isTicking)
+            {
+                throw new InvalidOperationException("A battle cannot be destroyed during a tick.");
+            }
             IsInitialized = false;
             if (_initializedCount != 0 && _initializedCount == _systems.Count)
             {
@@ -144,7 +156,6 @@ namespace Moba.Battle
             {
                 _systems[--_initializedCount].UnInit();
             }
-            _fixedTickSystems.Clear();
             _systems.Clear();
             _systemMap.Clear();
         }

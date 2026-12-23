@@ -61,7 +61,7 @@ public sealed class ServerBattlePlayers
             return false;
         }
         var entityId = _owner.Input.RemovePlayer(avatarId);
-        _owner.Battle.GetSystem<BattleMovementSystem>().Stop(entityId);
+        _owner.Battle.GetSystem<BattleMovementSystem>().ClearMovement(entityId);
         return true;
     }
 

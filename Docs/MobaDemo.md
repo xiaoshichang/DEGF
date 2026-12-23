@@ -322,7 +322,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 ### 局内系统与实体
 
-`BattleInstance.Init(initData, map, initialMode)` 先显式注册全部 [BattleSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems)，再按注册顺序逐个调用 `Init`。
+`BattleInstance.Init(initData, map, initialMode, input)` 通过 `RegisterSystems` 注册全部 [BattleSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems)，再按注册顺序逐个调用 `Init`。
 `OnInit` 只使用已完成初始化的依赖。**所有系统都初始化成功后，才调用 `BattleEntitySystem.CreateInitialEntities()`。**
 即使后续在实体系统之后注册新系统，英雄装配组件时也能访问它。实体创建完成才设置 `IsInitialized`。
 
@@ -333,11 +333,14 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 3 | `BattleCollisionSystem` | 创建[碰撞世界](Foundation/CollisionWorld.md)，管理碰撞体到实体 ID 的映射 |
 | 4 | `BattleEntitySystem` | 建立实体索引和有序集合，第二阶段才创建英雄 |
 | 5 | `BattleNavigationSystem` | 注册静态墙体、校验出生点，提供[目标修正、直线检测和寻路](MobaNavigation.md) |
-| 6 | `BattleManaSystem` | 在每个整秒为有生命的权威英雄回复 8 点法力，上限封顶 |
-| 7 | `BattleMovementSystem` | 处理移动与停止，按逻辑帧推进英雄 |
+| 6 | `BattleManaSystem` | 仅服务端注册，在每个整秒为有生命的权威英雄回复 8 点法力，上限封顶 |
+| 7 | `ServerBattleInput` 或 `ClientBattleInput` | 服务端消费各玩家的到期指令，客户端在预测与重放时消费本人输入 |
+| 8 | `BattleMovementSystem` | 根据输入或路径推进参与模拟的英雄 |
 
-系统通过 `Battle.GetSystem<T>()` 获取。实现 `IBattleFixedTick` 的系统按注册顺序参与每个逻辑步，全部执行完成后才提交帧号。
-服务端初始化时额外传入 `ServerBattleInput`，在回蓝和移动之间消费到期输入。客户端继续由预测驱动重放输入。
+`RegisterSystems` 用 `#if DE_SERVER` 限定服务端专用系统，用 `#if !DE_SERVER` 限定客户端专用系统。共享系统直接注册，输入系统由各端注入。客户端跳过回蓝系统，从权威快照恢复法力。
+系统通过 `Battle.GetSystem<T>()` 获取。初始化和逐帧更新共用同一个系统列表，销毁时逆序清理。
+`BattleInstance.FixedTick` 校验帧号和帧率后用一个 `for` 循环顺序调用所有系统的 `FixedTick`，全部完成才提交帧号。仅提供查询的系统沿用空实现。
+逻辑步内禁止重入、增删系统或销毁对局。玩法结束条件统一留给帧末最后一个系统判定，外层驱动在逻辑步完成并同步最终状态后销毁对局。当前尚未接入胜负判定。
 [模拟模式](MobaNetworkTiming.md#权威状态与模拟状态分离)由实体持有，服务端全部为 `Authority`，客户端初始化时全部为 `Proxy`，预测就绪后仅本人为 `Prediction`。
 各系统只推进参与模拟的实体。相同种子还需要相同的取值顺序和参数才能复现结果，表现层不得消耗局内随机流。
 
@@ -427,7 +430,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 客户端要求本人已完整入房且空间已初始化，服务端要求空间已初始化。双方都拒绝重复开局。
 联机对局必须有非空 `BattleId` 和完整十席数据。保留的客户端无参或只传 ID 的入口仅启动本地空局，不建立主控绑定，也不能编码为联机开局包。
 
-1. `StartBattle` 创建驱动并调用 `Init`。双端先调用 `BattleInstance.Init(initData, map, initialMode)` 初始化系统并创建实体，再绑定真人。客户端初始化表现，服务端启动调度。
+1. `StartBattle` 创建驱动并调用 `Init`。双端先调用 `BattleInstance.Init(initData, map, initialMode, input)` 初始化系统并创建实体，再绑定真人。客户端初始化表现，服务端启动调度。
    只有初始化成功后才设置 `CurrentBattle`。失败调用 `UnInit` 清理已初始化的状态。
 2. 服务端在 `BattleInstance.FixedTick` 内依次恢复法力、消费到期输入、推进移动，完成后下发状态。联机客户端先应用快照，仅在本人预测运行时推进共享模拟。
    正向推进后执行可选的帧末回调，重模拟不触发回调。回调可以结束当前战斗，此时停止补帧和表现更新。开局由房间流程发起。

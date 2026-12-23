@@ -4,6 +4,7 @@ namespace Moba.Battle
     public sealed class BattleEntityIdAllocator
     {
         private uint _lastId;
+        public uint LastId => _lastId;
 
         public BattleEntityId Allocate() => new BattleEntityId(checked(++_lastId));
 

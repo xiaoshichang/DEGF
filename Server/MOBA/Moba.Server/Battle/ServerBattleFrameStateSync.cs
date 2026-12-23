@@ -38,11 +38,13 @@ public sealed class ServerBattleFrameStateSync
             || run.Player.SessionCmpt.ClientSessionId != run.Session || !run.Player.SessionCmpt.IsClientReady)
         {
             run.Hero.Attributes.ResetPropertyProbe();
+            battle.Recorder?.Probe(run.Hero.Id, -1);
             _check = null;
             return;
         }
         int step = checked((int)(battle.CurrentFrameID - run.First));
         run.Hero.Attributes.ApplyPropertyProbe(step);
+        battle.Recorder?.Probe(run.Hero.Id, step);
         if (step == BattleAttributeComponent.ProbeSteps - 1)
         {
             _check = null;
@@ -67,6 +69,7 @@ public sealed class ServerBattleFrameStateSync
         AdvancePropertyCheck(battle);
 #endif
         _encoder!.PrepareFrame();
+        battle.RecordFrame(_encoder);
         ulong frameID = battle.CurrentFrameID;
         ReadOnlyMemory<byte>? full = null;
         ReadOnlyMemory<byte>? delta = null;

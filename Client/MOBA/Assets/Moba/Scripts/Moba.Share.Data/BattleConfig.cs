@@ -13,11 +13,15 @@ namespace Moba.Share.Data
         public IReadOnlyDictionary<int, AbilityConfig> Abilities { get; }
         public IReadOnlyDictionary<int, HeroDefinition> Definitions { get; }
 
-        public BattleConfig()
+        public BattleConfig() : this(null)
         {
-            Abilities = AbilityConfigLoader.LoadAll();
-            var rules = BattleRulesConfigLoader.Load().Compile(Abilities.Values);
-            Heroes = HeroConfigLoader.LoadAll();
+        }
+
+        public BattleConfig(string dataRoot)
+        {
+            Abilities = AbilityConfigLoader.LoadAll(dataRoot);
+            var rules = BattleRulesConfigLoader.Load(dataRoot).Compile(Abilities.Values);
+            Heroes = HeroConfigLoader.LoadAll(dataRoot);
             var definitions = new SortedList<int, HeroDefinition>();
             var abilities = Abilities.Values.ToDictionary(config => config.Id, config => config.CreateAbility());
             foreach (var hero in Heroes.Values)

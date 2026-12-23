@@ -2,7 +2,6 @@ using DE.Server.Entities;
 using DE.Server.NativeBridge;
 using DE.Share.Entities;
 using DE.Share.Foundation;
-using FixedNumerics;
 using FixedTick;
 using Moba.Battle;
 using Moba.Share.Data;
@@ -131,12 +130,8 @@ public partial class ServerMOBASpace : ServerSpace
             int id = i + 1;
             var seat = players.TryGetValue(id, out var player)
                 ? new BattleSeat(id, player.Guid, player.HeroId)
-                : new BattleSeat(id, Guid.Empty, _heroes.Keys.ElementAt(i % _heroes.Count));
-
-            int facing = seat.TeamId == 1 ? 1 : -1;
-            int offset = (i % BattleSeat.TeamSize - BattleSeat.TeamSize / 2) * 2;
-            var position = new FixedVector2(-65 * facing, offset);
-            heroes[i] = new HeroInitData(seat, entityIds.Allocate(), position, new FixedVector2(facing, 0), _heroes[seat.HeroId]);
+                : BattleSeat.Fill(id, _heroes);
+            heroes[i] = HeroInitData.AtSpawn(seat, entityIds.Allocate(), _heroes[seat.HeroId]);
         }
         return new BattleInitData(Guid.NewGuid(), (ulong)Random.Shared.NextInt64(), MonotonicTime.NowMicroseconds, heroes);
     }

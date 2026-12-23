@@ -1,4 +1,5 @@
 using FixedTick;
+using DE.Server.NativeBridge;
 using Moba.Battle;
 using Moba.Timing;
 
@@ -9,6 +10,7 @@ public sealed class ServerBattle
 {
     private static readonly BattleNavigationMap Lane = LoadLane();
     private FixedTickScheduler? _scheduler;
+    internal BattleRecorder? Recorder { get; private set; }
     private Action<FixedFrameContext>? _onFixedTick;
 
     private static BattleNavigationMap LoadLane()
@@ -48,6 +50,7 @@ public sealed class ServerBattle
             Players.Init(room, initData.Heroes);
             _onFixedTick = onFixedTick;
             FrameStateSync.Init(room, Battle);
+            StartRecording();
             _scheduler = new FixedTickScheduler(room.Guid, BattleInstance.FrameRate, OnFixedTick, onFailure);
             _scheduler.Start(initData.BattleStartTimeUs);
         }
@@ -79,6 +82,49 @@ public sealed class ServerBattle
         Input.Receive(avatar, _scheduler!.GetNextInputFrameID(), message);
     }
 
+    // 只有显式指定目录才录制。磁盘错误结束本局录制，不中断权威对战或网络同步。
+    private void StartRecording()
+    {
+        var directory = Environment.GetEnvironmentVariable("MOBA_REPLAY_DIR");
+        if (string.IsNullOrWhiteSpace(directory)) return;
+        try
+        {
+            Directory.CreateDirectory(directory);
+            var path = Path.Combine(directory, $"{BattleId:N}.mbr");
+            Recorder = new BattleRecorder(Battle, new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536));
+        }
+        catch (Exception ex)
+        {
+            DELogger.Error(nameof(ServerBattle), $"Cannot start replay for {BattleId}: {ex.Message}");
+        }
+    }
+
+    internal void RecordFrame(BattleFrameEncoder encoder)
+    {
+        try
+        {
+            Recorder?.EndFrame(encoder, EntityIds.LastId);
+        }
+        catch (Exception ex)
+        {
+            DELogger.Error(nameof(ServerBattle), $"Stopped replay for {BattleId} at {CurrentFrameID}: {ex.Message}");
+            CloseRecording();
+        }
+    }
+
+    private void CloseRecording()
+    {
+        try
+        {
+            Recorder?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            DELogger.Error(nameof(ServerBattle), $"Cannot finalize replay for {BattleId}: {ex.Message}");
+        }
+        Recorder = null;
+    }
+
     private void OnFixedTick(FixedFrameContext context)
     {
         Battle.FixedTick(context);
@@ -97,6 +143,7 @@ public sealed class ServerBattle
         finally
         {
             _scheduler = null;
+            CloseRecording();
             FrameStateSync.UnInit();
 #if DEBUG
             AttributeCommands.Clear();

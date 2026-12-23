@@ -29,7 +29,11 @@ namespace Moba.Battle
         {
             target = null;
             var result = BattleCommandCodec.Decode(input, out var command);
-            return result == BattleCommandResult.Accepted ? Apply(executor, input.CommandSeq, command, out target) : result;
+            if (result == BattleCommandResult.Accepted) result = Apply(executor, input.CommandSeq, command, out target);
+#if DE_SERVER
+            Battle.Recorder?.Input(executor, input, result);
+#endif
+            return result;
         }
 
         /// <summary>本地逻辑可直接提交强类型指令，沿用同一套校验与冲突规则。</summary>
@@ -138,6 +142,9 @@ namespace Moba.Battle
             if (_entities.TryGetEntity(executor, out var entity) && entity is BattleHero hero && hero.IsSimulated)
             {
                 hero.Intent.Clear();
+#if DE_SERVER
+                Battle.Recorder?.Clear(executor, Battle.IsTicking);
+#endif
                 hero.Movement.LastChaseFailure = BattleChaseFailure.None;
                 hero.Movement.Stop();
             }

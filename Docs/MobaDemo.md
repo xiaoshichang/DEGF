@@ -616,6 +616,25 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 扣除回调耗时后将剩余等待向上取整到毫秒。出现积压或下一帧已到期时，用 0 ms 的一次性 `DETimer` 交回事件循环后继续。
 调度异常时由房间调用 `EndBattle()`，调度器记录房间 ID、帧号和异常。
 
+## 战斗测试与回放工具
+
+在仓库根目录使用 .NET 10。场景、录像重演和基准均加载随工程复制的正式 JSON 与 `Lane.bytes`，无需启动 Unity 或集群。专项测试只运行 [Moba.Battle.Tests](../Server/MOBA/Moba.Battle.Tests)。
+
+```powershell
+dotnet test Server/MOBA/Moba.Battle.Tests
+dotnet run --project Server/MOBA/Moba.Battle.Tools -- sample example.mbr
+dotnet run --project Server/MOBA/Moba.Battle.Tools -- verify example.mbr
+dotnet run --project Server/MOBA/Moba.Battle.Tools -- play example.mbr
+dotnet run -c Release --project Server/MOBA/Moba.Battle.Tools -- bench 100 10
+```
+
+- [场景](../Server/MOBA/Moba.Battle.Simulation/BattleScenario.cs)用十进制秒，0 秒输入在首步执行。初始条件由 Setup 提交，CheckInitial 在首步前检查。At、Throughout、Eventually 分别检查指定时刻、区间每步和至少命中一次。示例见[追击与接管](../Server/MOBA/Moba.Battle.Tests/ScenarioTests.cs)。每次 Start 创建新局，用 `using` 管理生命周期。传入录制流后，结束本局时由录制器写尾部并关闭流。
+- `sample` 生成 5 秒的追击录像，输出文件必须不存在。服务器默认关闭录制。启动 Game 进程前设置环境变量 `MOBA_REPLAY_DIR` 为可写的绝对目录，每局输出一个以 BattleId 命名的 `.mbr`。结束对局后再打开。录像包含开局席位、角色标识、操作和调试修改，应作为调试数据保管。写入失败记录服务器错误并停止该局录制。
+- `verify` 校验格式、逻辑程序集版本、地图、开局数据和同步结构，按实际消费顺序重新执行指令和外部事件。逐步核对指令回执、同步摘要、模拟摘要及 Full / Delta 载荷，出现差异时报告首个异常步并返回非零退出码。保留录制时同一构建的工具与配置，Debug 和 Release 分开验证。需要查字段时，对两次模拟在同一步调用 `BattleStateDigest.Capture` 收集字段，再用 `StateDifference.First` 比较，见[确定性用例](../Server/MOBA/Moba.Battle.Tests/ReplayTests.cs)。
+- `play` 初始暂停，`step` 单步，`seek 0.5` 跳到 0.5 秒，`run` 执行至末尾，`quit` 退出。倒退会从开局重算。逻辑回放当前覆盖英雄、移动、属性和操作意图。
+- Unity 菜单 **MOBA → 战斗回放** 打开同步结构匹配的 Debug 录像，在二维地图上查看权威位置、英雄状态和操作时间轴。支持选人、暂停、单步、倍速和拖动跳转。首步和之后每隔 2 秒保存 Full，其余步保留 Delta，包括空差异。窗口从前一个 Full 解码，不运行预测，也不恢复权威内部状态。
+- `bench 100 10` 在预热后分别执行两组 100 局、每局 10 秒的固定场景。输出构建模式、运行环境、平均每步耗时、当前线程分配量和每秒完成局数。统计含建局与清理。录制组增加快照采集、摘要和编码，写入 Stream.Null，排除磁盘与网络影响。
+
 ## 本地配置
 
 - 服务端构建 [moba-server.sln](../Server/MOBA/moba-server.sln)。[本地配置](../Server/MOBA/Config/local-dev.json) 加载 `Moba.Server.dll`，登录端口为 14100，GM HTTP 端口为 15101。

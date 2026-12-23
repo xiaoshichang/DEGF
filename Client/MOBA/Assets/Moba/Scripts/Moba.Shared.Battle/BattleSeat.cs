@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace Moba.Battle
 {
@@ -12,6 +14,9 @@ namespace Moba.Battle
         public Guid AvatarId { get; }
         public int HeroId { get; }
         public bool IsAI => AvatarId == Guid.Empty;
+
+        public static BattleSeat Fill(int seatId, IReadOnlyDictionary<int, HeroDefinition> heroes) =>
+            new(seatId, Guid.Empty, heroes.Keys.ElementAt((seatId - 1) % heroes.Count));
 
         public BattleSeat(int seatId, Guid avatarId, int heroId)
         {

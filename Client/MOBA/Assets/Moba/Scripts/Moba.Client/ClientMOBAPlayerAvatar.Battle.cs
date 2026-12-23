@@ -8,6 +8,17 @@ namespace Moba.Client
     public partial class ClientMOBAPlayerAvatar
     {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+        [ClientRpc]
+        public void ReceiveBattleTargetResult(Guid battleId, int errorCode, string message)
+        {
+            if (GameInstance.Instance is not MobaGameInstance game || !ReferenceEquals(game.RoomPlayer, this)
+                || game.CurrentBattle?.BattleId != battleId)
+                return;
+
+            if (errorCode == 0) DELogger.Info("battle.target", message);
+            else DELogger.Error("battle.target", message);
+        }
+
         // RPC 回执只用于控制台，英雄属性仍由权威快照还原。
         [ClientRpc]
         public void ReceiveBattleAttributeResult(Guid battleId, int errorCode, string message)

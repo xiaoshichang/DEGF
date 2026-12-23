@@ -38,7 +38,7 @@
 
 ## 战斗指令与操作意图
 
-[BattleCommandCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Input/BattleCommandCodec.cs) 在消费时将 `BattleInput` 解码成单次 `BattleCommand`。拒绝未知类型、非法槽位、截断、尾随字节和非法目标参数。业务拒绝不改写原意图，仍参与累计确认。
+[BattleCommandCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Input/BattleCommandCodec.cs) 在消费时将 `BattleInput` 解码成单次 `BattleCommand`。拒绝未知类型、非法槽位、截断、尾随字节和非法目标参数。拒绝的输入仍参与累计确认。
 
 | 类型字节 | 指令 | 依次编码的参数 |
 | --- | --- | --- |
@@ -60,13 +60,13 @@
 
 例如熔炉炮按下报文 `64 00 05 03 00` 使用序号 100，随后 `69 00 06 03 64 02 00 00 4E 20 FF FF D8 F0` 使用序号 105，关联 100 并提交落点 (2, −1)。
 
-[BattleCommandArbiter](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Intent/BattleCommandArbiter.cs) 校验操作阶段和目标参数，按[当前意图与新操作](../MobaDemo.md#战斗冲突规则)只读决策。意图系统在接受后一次提交，拒绝返回 `ConflictRejected`，不修改已有移动和能力意图。移动与能力各保留一个持久意图。
+`BattleIntentSystem` 校验执行者和操作阶段，对新能力请求先[解析实际目标](../MobaDemo.md#目标选择)，再由 [BattleCommandArbiter](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Intent/BattleCommandArbiter.cs) 查询[冲突矩阵](../MobaDemo.md#战斗冲突规则)。目标失败返回 `InvalidTarget`，冲突拒绝返回 `ConflictRejected`，均保留原意图。接受后一次提交。移动与能力各保留一个持久意图。
 
-- Instant 使用 CastAbility。通过仲裁的同目标普攻保留旧请求和序号，其他独占请求替换待处理请求。未指定目标的普攻保留 None。
+- Instant 使用 CastAbility。普攻的 None 只出现在输入中，接受后保存实际局内实体 ID。通过仲裁的同目标普攻保留旧请求和序号，其他独占请求替换待处理请求。
 - 独立能力仍使用 CastAbility。接受时通过 `IndependentRequested` 按输入顺序交付，不进入能力槽，不跨帧缓存。当前没有技能执行订阅者。
-- Hold 开始时携带方向，松手时不带目标并清除请求。Charge 开始时不带目标，松手后记录最终目标和来源开始序号。取消清除对应的开始请求。同帧开始和松手按 FIFO 顺序处理。
+- Hold 开始时携带方向，松手时不带目标并清除请求。Charge 开始时不带目标，匹配的松手才解析目标，成功后保留来源开始序号。已通过报文校验且匹配的蓄力松手即使目标解析失败也结束按住。取消清除对应的开始请求。同帧开始和松手按 FIFO 顺序处理。
 - 新的非零移动默认清除待处理能力意图，技能可覆盖为保留或拒绝。摇杆回中只清除手动方向，保持方向期间不反复仲裁。匹配的释放和取消直接收尾，不走新技能列。
-- 成功激活后由执行方调用 `OnAbilityActivated`，只有匹配序号的 Once 意图会被消费，Repeat 可继续使用。当前只记录请求，尚未选敌、追击或激活能力。不会因接收指令扣费或进入冷却。
+- 成功激活后由执行方调用 `OnAbilityActivated`，只有匹配序号的 Once 意图会被消费，Repeat 可继续使用。当前只确定目标与距离状态，不追击、不激活能力、不扣费或进入冷却。
 
 ## 移动与停止
 

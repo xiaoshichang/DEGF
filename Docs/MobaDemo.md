@@ -112,6 +112,24 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 `battle.attr.add` 参数依次为属性名、运算名和数值，每次添加独立的一组修正。`update` 和 `remove` 用回执或列表中的实际编号，只能操作本局当前主控英雄上由 GM 创建的句柄。无效编号直接报错。
 数值最多四位小数，允许的属性与运算组合见[属性写入规则](MobaHeroAttributes.md#运行时读写)。资源命令使用正整数。直接扣至 0 生命后普通治疗和回蓝均停止，当前阶段需重新开局恢复。
 
+### 选敌 GM
+
+使用 Unity 编辑器或开发包连接 Debug 服务端。进入联机战斗后，输入 `search battle.target.` 查看[命令](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Diagnostics/BattleDebugCommands.Targeting.cs)。先用 `show` 查看自己，再用 `list` 查看附近敌人。示例的实体编号和开始序号均需换成本局实际值。
+
+| 示例 | 用途 |
+|---|---|
+| `battle.target.show` | 查询权威主控的实体 ID、位置、射程、搜索半径和待处理意图。地面目标同时显示请求点和当前有效点 |
+| `battle.target.list` | 按距离和 ID 列出普攻搜索圈内的合法敌人。远处已锁定的目标可能只在 show 中出现 |
+| `battle.target.attack` / `battle.target.attack 7` | 自动普攻或点选局内实体 7，传入的编号不是英雄配置 ID |
+| `battle.target.cast 1 7` / `battle.target.cast 2` | 提交技能 1 的单体目标或技能 2 的自身请求。独立技能只看本次回执，不占用待处理槽 |
+| `battle.target.pair 3 7 8` | 星帷的同命盘按顺序选择两个不同敌人 |
+| `battle.target.point 2 10 5` | 风弦的封路箭雨请求世界坐标 (10, 5) |
+| `battle.target.direction 1 1 0` | 风弦发起方向请求，磐盾则按下迎锋壁，记录回执中的开始序号 |
+| `battle.target.begin 3` → `battle.target.point 3 10 5 100` | 铆钉按下熔炉炮，再用实际开始序号替换 100 松手提交落点 |
+| `battle.target.release 1 100` / `battle.target.cancel 3 100` | 松开按住维持的技能，或取消指定开始序号的维持、蓄力请求 |
+
+查询通过本人 Avatar 的只读 RPC 获取。其他指令使用正式 `ClientBattleInput.SendCommand` 和服务端输入队列。客户端的 `Submitted` 只表示已发送。Debug 服务端在处理非移动指令后向本人回送序号、指令结果和本次目标解析结果。按下蓄力、取消和结束维持不解析施法目标。请求被仲裁拒绝时，以 `Result` 为准。查询与排队输入并非同一时序，需要查看操作后的意图时先等对应序号回执。
+
 ### 同步机制检查
 
 属性检查通过本人 Avatar 发送 `RequestBattlePropertyCheck`。服务端只接受对局 ID 和请求编号，主控英雄由会话解析，每局同时只执行一轮。
@@ -317,6 +335,26 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 - [迎锋壁](../Data/MOBA/Json/Ability/100101.json)、截腕、熔炉炮在等待激活时保留移动后的能力请求，按住或蓄力阶段允许新移动并保持已有移动。[雷幕](../Data/MOBA/Json/Ability/100303.json) 在引导阶段允许移动与普攻打断，拒绝其他普通技能。
 - 预览先合并状态。禁止项和打断阶段取并集，仅对受限的待处理意图按清除、暂停、保留的顺序取最强限制。强制行为单独取最高优先级，模拟净化会先移除可净化项。随后仲裁新操作，任一层拒绝都不会提交新操作造成的替换或打断。状态本身已造成的清除或打断仍生效。
 
+### 目标选择
+
+[BattleTargetingSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Targeting/BattleTargetingSystem.cs) 提供双端只读查询。服务器在处理指令时使用权威定点位置。客户端暂不预测能力意图，选敌结果、候选列表和路径不进入快照。
+
+- `ResolveTarget` 首次解析。普攻点选指定敌人，指定目标无效时拒绝。没有点选时先复核当前普攻锁定，再尝试自动搜索。目标相同则保留旧序号。主动技能不会自动改选目标。
+- `TryFindTarget` 以来源判阵营，以查询中心算距离。遍历英雄，过滤阵营、存活、可见、可选中和半径。比较未提前量化的距离平方，等距时取较小的局内实体 ID。当前英雄互见，存活英雄可选中。
+- `ValidateTarget` 只复核原目标。权威意图更新时清除失效的单位锁定，失效后没有新输入就不再搜索。玩家点选、已有锁定均不受自动搜索半径限制。
+
+**MOBA → 战斗规则编辑器 → 意图冲突** 可编辑 `basicAttackAcquireRange`，默认 8 米。普攻实际搜索半径取配置与当前普攻射程的较大值。判断是否能出手仍按 `AbilitySpec.CastRange` 比较中心距离，等于射程时允许，不加碰撞半径。
+
+| 目标 | 处理方式 |
+|---|---|
+| 自身 | 输入 None，解析为施法者局内 ID |
+| 方向 | 只在首次提交时归一化非零向量，不要求前方存在敌人 |
+| 落点 | 地图外请求直接拒绝。保留地图内的请求点，按施法者当前位置和 `ClampToRange` 计算有效落点 |
+| 敌方或友方单体 | 按阵营校验，友方允许自己。超距时按 `Reject` 拒绝或按 `Chase` 保留目标 |
+| 两个敌人 | 保留选择顺序，两名不同的敌人都要在施法者射程内，任一失败则整体拒绝 |
+
+`Ready` 仅表示目标条件满足，`RequiresChase` 仅表示超距且允许追击。两者目前都不会驱动追击、扣蓝、进入冷却或产生实际命中。操作可通过[选敌 GM](#选敌-gm)观察。
+
 ### 5v5 席位与 AI 补位
 
 - 蓝队使用 1～5 号席位，红队使用 6～10 号席位。进房优先加入真人较少的一队，平手优先蓝队，取该队第一个空位。
@@ -376,10 +414,11 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 3 | `BattleCollisionSystem` | 创建[碰撞世界](Foundation/CollisionWorld.md)，管理碰撞体到实体 ID 的映射 |
 | 4 | `BattleEntitySystem` | 建立实体索引和有序集合，第二阶段才创建英雄 |
 | 5 | `BattleNavigationSystem` | 注册静态墙体、校验出生点，提供[目标修正、直线检测和寻路](MobaNavigation.md) |
-| 6 | `BattleManaSystem` | 仅服务端注册，在每个整秒为有生命的权威英雄回复 8 点法力，上限封顶 |
-| 7 | `ServerBattleInput` 或 `ClientBattleInput` | 服务端消费各玩家的到期指令，客户端在预测与重放时消费本人输入 |
-| 8 | `BattleIntentSystem` | 输入阶段按序仲裁指令，轮到本系统更新时将手动方向交给移动组件 |
-| 9 | `BattleMovementSystem` | 根据方向或路径推进参与模拟的英雄 |
+| 6 | `BattleTargetingSystem` | 按需搜索、解析和复核目标，不主动扫描或持有锁定 |
+| 7 | `BattleManaSystem` | 仅服务端注册，在每个整秒为有生命的权威英雄回复 8 点法力，上限封顶 |
+| 8 | `ServerBattleInput` 或 `ClientBattleInput` | 服务端消费各玩家的到期指令，客户端在预测与重放时消费本人输入 |
+| 9 | `BattleIntentSystem` | 输入阶段解析目标并仲裁，更新时复核权威单位目标并提交手动方向 |
+| 10 | `BattleMovementSystem` | 根据方向或路径推进参与模拟的英雄 |
 
 `RegisterSystems` 用 `#if DE_SERVER` 限定服务端专用系统，用 `#if !DE_SERVER` 限定客户端专用系统。共享系统直接注册，输入系统由各端注入。客户端跳过回蓝系统，从权威快照恢复法力。
 系统通过 `Battle.GetSystem<T>()` 获取。初始化和逐帧更新共用同一个系统列表，销毁时逆序清理。

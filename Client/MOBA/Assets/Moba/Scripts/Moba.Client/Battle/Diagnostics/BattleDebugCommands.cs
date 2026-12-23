@@ -6,7 +6,7 @@ using UnityEngine.Scripting;
 namespace Moba.Client
 {
     /// <summary>由 GMModule 扫描注册。属性检查和修改发往服务器，表现开关只作用于本机。</summary>
-    internal static class BattleDebugCommands
+    internal static partial class BattleDebugCommands
     {
         private const string NoBattle = "No active online battle.";
         private static ClientBattle Current => (GameInstance.Instance as MobaGameInstance)?.CurrentBattle;

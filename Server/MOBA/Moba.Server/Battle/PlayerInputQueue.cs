@@ -85,9 +85,13 @@ internal sealed class PlayerInputQueue
         {
             _pending.Dequeue();
             // 执行者来自玩家绑定。业务拒绝也推进累计确认，不能重试或阻塞后续指令。
-            intents.ProcessInput(EntityId, next.Input);
+            var result = intents.ProcessInput(EntityId, next.Input, out var target);
             _lastProcessedSeq = next.Input.CommandSeq;
             _lastMargin = next.Margin;
+#if DEBUG
+            if (next.Input.CommandType != (byte)BattleCommandType.MoveDirection)
+                _avatar.ReportBattleTarget(intents.Battle.GetSystem<BattleInitDataSystem>().BattleId, next.Input.CommandSeq, result, target);
+#endif
         }
 
         // 后续被拒绝的指令也要确认，但不能跨过排队中的输入，或提前在积压帧中确认。

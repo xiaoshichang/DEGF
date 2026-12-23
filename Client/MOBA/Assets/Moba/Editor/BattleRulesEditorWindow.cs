@@ -148,6 +148,9 @@ namespace Moba.Editor
 
         private void DrawIntent()
         {
+            _rules.BasicAttackAcquireRange = EditorGUILayout.DoubleField("普攻自动选敌半径（米）", _rules.BasicAttackAcquireRange);
+            EditorGUILayout.LabelField("实际搜索半径取该值和当前普攻射程中的较大值。点选和已锁定目标不受搜索半径限制。", EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.Space(8);
             var grid = BattleRuleMatrix.Begin("当前意图", _rules.IntentRules.Length, false);
             for (int i = 0; i < _rules.IntentRules.Length; i++)
             {

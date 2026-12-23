@@ -319,5 +319,6 @@
       "priority": 0,
       "dispellable": true
     }
-  ]
+  ],
+  "basicAttackAcquireRange": 8
 }

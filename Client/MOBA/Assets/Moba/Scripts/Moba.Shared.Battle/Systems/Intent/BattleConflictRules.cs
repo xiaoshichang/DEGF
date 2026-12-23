@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using FixedNumerics;
 
 namespace Moba.Battle
 {
@@ -80,10 +81,12 @@ namespace Moba.Battle
         private readonly Dictionary<int, AbilityConflictRules> _skills;
         public BattleRuleRow<BattleIntentConflict> EmptyIntent { get; }
         public AbilityConflictRules BasicAttack { get; }
+        public FixedPoint BasicAttackAcquireRange { get; }
 
         public BattleConflictRules(BattleRuleRow<BattleIntentConflict> emptyIntent, AbilityConflictRules basicAttack,
-            Dictionary<int, AbilityConflictRules> skills)
+            Dictionary<int, AbilityConflictRules> skills, FixedPoint basicAttackAcquireRange)
         {
+            BasicAttackAcquireRange = basicAttackAcquireRange;
             EmptyIntent = emptyIntent;
             BasicAttack = basicAttack;
             _skills = new Dictionary<int, AbilityConflictRules>(skills);

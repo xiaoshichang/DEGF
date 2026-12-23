@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
 using DE.Share.DataFramework;
+using FixedNumerics;
 using Moba.Battle;
 
 namespace Moba.Share.Data
@@ -15,6 +16,7 @@ namespace Moba.Share.Data
         [DataMember(Name = "intentRules", Order = 0, IsRequired = true)] public IntentRuleConfig[] IntentRules;
         [DataMember(Name = "actionRules", Order = 1, IsRequired = true)] public ActionRuleConfig[] ActionRules;
         [DataMember(Name = "statusRules", Order = 2, IsRequired = true)] public StatusRuleConfig[] StatusRules;
+        [DataMember(Name = "basicAttackAcquireRange", Order = 3, IsRequired = true)] public double BasicAttackAcquireRange;
 
         internal static T Parse<T>(string value, string field) where T : struct, Enum
         {
@@ -25,6 +27,9 @@ namespace Moba.Share.Data
 
         partial void ValidateConfig()
         {
+            if (!(BasicAttackAcquireRange > 0 && BasicAttackAcquireRange <= int.MaxValue / 10000.0)
+                || Math.Round(BasicAttackAcquireRange, 4) != BasicAttackAcquireRange)
+                throw new InvalidDataException("普攻自动选敌半径必须为正数（米），最多四位小数且不能超出定点坐标范围。");
             if (IntentRules == null || ActionRules == null || StatusRules == null)
                 throw new InvalidDataException("意图、动作和状态规则表不能为空。");
 
@@ -91,7 +96,8 @@ namespace Moba.Share.Data
         }
 
         public BattleConflictRules Compile(IEnumerable<AbilityConfig> skills) =>
-            new(Intent(BattleIntentKind.None), CompileBasicAttack(), skills.ToDictionary(skill => skill.Id, CompileSkill));
+            new(Intent(BattleIntentKind.None), CompileBasicAttack(), skills.ToDictionary(skill => skill.Id, CompileSkill),
+                (FixedPoint)BasicAttackAcquireRange);
     }
 
     [Serializable, DataContract]

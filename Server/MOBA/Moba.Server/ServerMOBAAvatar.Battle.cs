@@ -7,6 +7,26 @@ public partial class ServerMOBAAvatar
 {
 #if DEBUG
     [ServerRpc]
+    public void RequestBattleTargets(Guid battleId, string command)
+    {
+        if (command is not ("show" or "list") || !SessionCmpt.IsClientReady
+            || SpaceCmpt.CurrentSpace is not ServerMOBASpace { CurrentBattle: { } battle }
+            || !battle.Players.TryGetControlledEntityId(battleId, this, out var id)
+            || !battle.Battle.GetSystem<BattleEntitySystem>().TryGetEntity(id, out var entity) || entity is not BattleHero hero)
+            return;
+
+        string message = command == "list" ? BattleTargetDiagnostics.List(hero) : BattleTargetDiagnostics.Show(hero);
+        CallClient("ReceiveBattleTargetResult", battleId, 0, message);
+    }
+
+    internal void ReportBattleTarget(Guid battleId, uint sequence, BattleCommandResult result, BattleTargetResult? target)
+    {
+        string message = $"CommandSeq={sequence} Result={result}";
+        if (target.HasValue) message += " " + BattleTargetDiagnostics.Describe(target.Value);
+        CallClient("ReceiveBattleTargetResult", battleId, result == BattleCommandResult.Accepted ? 0 : 1, message);
+    }
+
+    [ServerRpc]
     public void RequestBattleAttributeCommand(Guid battleId, string command, int amount, string handle, string attribute, string operation, string magnitude)
     {
         if (!SessionCmpt.IsClientReady || SpaceCmpt.CurrentSpace is not ServerMOBASpace { CurrentBattle: { } battle }

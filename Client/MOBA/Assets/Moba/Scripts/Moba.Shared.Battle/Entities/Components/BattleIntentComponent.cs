@@ -15,7 +15,7 @@ namespace Moba.Battle
         }
     }
 
-    /// <summary>尚待能力系统接管的请求。蓄力松手后保留开始序号与最终落点。</summary>
+    /// <summary>单位目标保存已锁定 ID，方向保存单位向量，地面目标保留原始请求点以便按当前位置重新限距。</summary>
     public readonly struct BattleAbilityIntent
     {
         public uint CommandSeq { get; }
@@ -24,12 +24,12 @@ namespace Moba.Battle
         public BattleTarget Target { get; }
         public uint BeginCommandSeq { get; }
 
-        internal BattleAbilityIntent(uint sequence, in BattleCommand command)
+        internal BattleAbilityIntent(uint sequence, in BattleCommand command, BattleTarget resolved)
         {
             CommandSeq = sequence;
             Type = command.Type;
             Slot = command.Slot;
-            Target = command.Target;
+            Target = command.Target.Kind == BattleTargetKind.Point ? command.Target : resolved;
             BeginCommandSeq = command.Type == BattleCommandType.BeginAbility ? sequence : command.BeginCommandSeq;
         }
     }

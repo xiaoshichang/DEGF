@@ -27,6 +27,9 @@ namespace Moba.Battle
             {
                 if (entities[i] is BattleHero hero && hero.IsSimulated)
                 {
+                    // 本人没有权威路径，保留快照位置和 Locomotion，直到手动接管。
+                    if (hero.SimulationMode == BattleEntitySimulationMode.Prediction && hero.Movement.Control == BattleMovementControl.Chase)
+                        continue;
                     hero.Movement.Advance(hero.Transform, _navigation, hero.Collision.Radius);
                 }
             }

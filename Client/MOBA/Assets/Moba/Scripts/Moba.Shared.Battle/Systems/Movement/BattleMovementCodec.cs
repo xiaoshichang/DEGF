@@ -14,9 +14,14 @@ namespace Moba.Battle
 
         internal static bool IsValid(in BattleMovementValues movement, in BattleMoveIntent move)
         {
-            return move.IsValid && movement.Speed >= 0
-                && movement.Remainder >= 0 && movement.Remainder < FixedPoint.FromRatio(BattleInstance.FrameRate, Precision)
-                && (!move.IsZero || movement.Remainder == 0);
+            if (!move.IsValid || movement.Speed < 0) return false;
+            return movement.Control switch
+            {
+                BattleMovementControl.Manual => !move.IsZero && movement.Remainder >= 0
+                    && movement.Remainder < FixedPoint.FromRatio(BattleInstance.FrameRate, Precision),
+                BattleMovementControl.None or BattleMovementControl.Chase => move.IsZero && movement.Remainder == 0,
+                _ => false
+            };
         }
     }
 }

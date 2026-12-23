@@ -17,6 +17,8 @@ namespace Moba.Share.Data
         [DataMember(Name = "actionRules", Order = 1, IsRequired = true)] public ActionRuleConfig[] ActionRules;
         [DataMember(Name = "statusRules", Order = 2, IsRequired = true)] public StatusRuleConfig[] StatusRules;
         [DataMember(Name = "basicAttackAcquireRange", Order = 3, IsRequired = true)] public double BasicAttackAcquireRange;
+        [DataMember(Name = "chaseRepathInterval", Order = 4, IsRequired = true)] public double ChaseRepathInterval;
+        [DataMember(Name = "chaseRepathDistance", Order = 5, IsRequired = true)] public double ChaseRepathDistance;
 
         internal static T Parse<T>(string value, string field) where T : struct, Enum
         {
@@ -25,11 +27,17 @@ namespace Moba.Share.Data
             return Enum.Parse<T>(value);
         }
 
+        private static void ValidatePositive(double value, string field)
+        {
+            if (!(value > 0 && value <= int.MaxValue / 10000.0) || Math.Round(value, 4) != value)
+                throw new InvalidDataException($"{field}必须为正数，最多四位小数且不能超出定点范围。");
+        }
+
         partial void ValidateConfig()
         {
-            if (!(BasicAttackAcquireRange > 0 && BasicAttackAcquireRange <= int.MaxValue / 10000.0)
-                || Math.Round(BasicAttackAcquireRange, 4) != BasicAttackAcquireRange)
-                throw new InvalidDataException("普攻自动选敌半径必须为正数（米），最多四位小数且不能超出定点坐标范围。");
+            ValidatePositive(BasicAttackAcquireRange, "普攻自动选敌半径（米）");
+            ValidatePositive(ChaseRepathInterval, "追击重规划间隔（秒）");
+            ValidatePositive(ChaseRepathDistance, "追击重规划位移（米）");
             if (IntentRules == null || ActionRules == null || StatusRules == null)
                 throw new InvalidDataException("意图、动作和状态规则表不能为空。");
 
@@ -97,7 +105,7 @@ namespace Moba.Share.Data
 
         public BattleConflictRules Compile(IEnumerable<AbilityConfig> skills) =>
             new(Intent(BattleIntentKind.None), CompileBasicAttack(), skills.ToDictionary(skill => skill.Id, CompileSkill),
-                (FixedPoint)BasicAttackAcquireRange);
+                (FixedPoint)BasicAttackAcquireRange, (FixedPoint)ChaseRepathInterval, (FixedPoint)ChaseRepathDistance);
     }
 
     [Serializable, DataContract]

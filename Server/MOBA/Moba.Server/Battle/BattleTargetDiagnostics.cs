@@ -29,6 +29,15 @@ internal static class BattleTargetDiagnostics
     public static string Show(BattleHero hero)
     {
         string header = DescribeSource(hero);
+        var move = hero.Intent.MoveIntent;
+        var movement = hero.Movement;
+        var state = movement.State;
+        header += $" MoveIntent=({move.DirectionX},{move.DirectionY}) MovementControl={movement.Control}" +
+            $" MovementMode={state.Mode} Locomotion={movement.Locomotion} Speed={state.Speed} Blocked={state.IsBlocked}";
+        if (movement.Control == BattleMovementControl.Chase)
+            header += $" PathId={state.PathID} RemainingCorners={state.RemainingPath.Length} RepathElapsed={movement.RepathElapsed}s";
+        if (movement.LastChaseFailure != BattleChaseFailure.None)
+            header += $" LastChaseFailure={movement.LastChaseFailure}";
         if (hero.Intent.AbilityIntent is not BattleAbilityIntent intent) return header + " Intent=None";
         var spec = hero.Abilities[intent.Slot];
         header += $" CommandSeq={intent.CommandSeq} Slot={intent.Slot} Ability={spec.AbilityId} CastRange={spec.CastRange}";

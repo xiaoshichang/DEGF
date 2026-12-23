@@ -3,6 +3,14 @@ using FixedNumerics;
 
 namespace Moba.Battle
 {
+    /// <summary>当前主动移动的控制来源，与移动方式和实际位移独立。</summary>
+    public enum BattleMovementControl : byte
+    {
+        None,
+        Manual,
+        Chase
+    }
+
     /// <summary>本步主动移动的结果，供预测和代理播放相同的动作。</summary>
     public enum BattleLocomotionState : byte
     {
@@ -54,11 +62,6 @@ namespace Moba.Battle
 
         internal void SetDirection(sbyte x, sbyte y)
         {
-            // 松开摇杆只结束方向移动，不能中断路径。快照恢复仍按权威方向重建状态。
-            if (x == 0 && y == 0 && Mode != BattleMovementMode.Direction)
-            {
-                return;
-            }
             if (Mode == BattleMovementMode.Direction && DirectionX == x && DirectionY == y)
             {
                 return;
@@ -68,11 +71,6 @@ namespace Moba.Battle
 
         internal void RestoreDirection(sbyte x, sbyte y)
         {
-            if (x == 0 && y == 0)
-            {
-                Stop();
-                return;
-            }
             ResetMode(BattleMovementMode.Direction);
             DirectionX = x;
             DirectionY = y;

@@ -12,6 +12,7 @@ namespace Moba.Client
         private readonly float[] _healthRatios = new float[BattleSeat.Capacity];
         private BattleNavigationSystem _navigation;
         private readonly BattleRenderCorrection _correction = new BattleRenderCorrection();
+        private bool _renderingChase;
 
         internal BattleAttributeValues LocalAttributes { get; private set; }
         internal float HealthRatio(int slot) => _healthRatios[slot];
@@ -64,12 +65,18 @@ namespace Moba.Client
         }
 
         internal void AdvanceCorrection(float deltaTime) => _correction.Advance(deltaTime);
-        internal void ResetCorrection() => _correction.Reset();
+        internal void ResetCorrection()
+        {
+            _renderingChase = false;
+            _correction.Reset();
+        }
 
         /// <summary>正向补帧前，以同一插值进度比较重放前后的路径。关闭平滑时仍可记录偏差。</summary>
         internal float OnPredictionCorrected(in BattleHeroState oldPrevious, in BattleHeroState oldCurrent,
             in BattleHeroState previous, in BattleHeroState current, float alpha)
         {
+            // 追击播放权威轨迹，收到新位置是正常前进。切换时间轴时在 Render 按实际显示位置衔接。
+            if (_renderingChase || current.Movement.Control == BattleMovementControl.Chase) return 0;
             var before = BattleHeroPose.SamplePosition(oldPrevious, oldCurrent, alpha, _navigation);
             var after = BattleHeroPose.SamplePosition(previous, current, alpha, _navigation);
             if (_correction.Enabled)
@@ -88,12 +95,26 @@ namespace Moba.Client
                 if (i == frame.PredictedSlot)
                 {
                     SampleAttributes(i, frame.PredictedCurrent);
-                    var pose = BattleHeroPose.Sample(frame.PredictedPrevious, frame.PredictedCurrent, frame.LocalAlpha, _navigation, true);
+                    var control = frame.PredictedCurrent.Movement.Control;
+                    // 追击结束后播完最后一段权威轨迹。新摇杆立即接管，不等播放时间轴追上。
+                    bool chase = control == BattleMovementControl.Chase
+                        || (_renderingChase && control == BattleMovementControl.None && frame.Heroes[i].Movement.Control == BattleMovementControl.Chase);
+                    var pose = chase
+                        ? BattleHeroPose.Sample(frame.Heroes[i], next[i], frame.RenderAlpha, _navigation, false)
+                        : BattleHeroPose.Sample(frame.PredictedPrevious, frame.PredictedCurrent, frame.LocalAlpha, _navigation, true);
+                    if (_renderingChase != chase)
+                    {
+                        _renderingChase = chase;
+                        _correction.Reset();
+                        if (_correction.Enabled)
+                            _correction.AddCorrection(LocalPosition, pose.position, frame.PredictedCurrent.CollisionRadius, _navigation);
+                    }
                     if (_correction.Enabled)
                     {
                         pose.position = _correction.Apply(pose.position, frame.PredictedCurrent, _navigation);
                     }
-                    _views[i].ApplyPose(pose, frame.PredictedCurrent.Movement.Locomotion, maxTurnDegrees);
+                    var locomotion = chase ? next[i].Movement.Locomotion : frame.PredictedCurrent.Movement.Locomotion;
+                    _views[i].ApplyPose(pose, locomotion, maxTurnDegrees);
                 }
                 else
                 {
@@ -116,7 +137,7 @@ namespace Moba.Client
         internal void UnInit()
         {
             LocalAttributes = default;
-            _correction.Reset();
+            ResetCorrection();
             _views = null;
             _navigation = null;
         }

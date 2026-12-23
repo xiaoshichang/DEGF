@@ -7,6 +7,11 @@ namespace Moba.Battle
     public sealed partial class BattleMovementComponent : BattleComponent
     {
         private BattleMovementState _state;
+        internal BattleChaseState Chase;
+        public BattleChaseFailure LastChaseFailure { get; internal set; }
+
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        public BattleMovementControl Control { get; private set; }
 
         public BattleMovementState State => _state;
         public ReadOnlySpan<FixedVector2> RemainingPath => _state.RemainingPath;
@@ -30,7 +35,11 @@ namespace Moba.Battle
         internal FixedPoint Speed { get => _state.Speed; private set => _state.Speed = value; }
 
         // 所有同步字段写回后再一次性重建方向，避免中间的零向量清除有效余数。
-        internal void RestoreDirection(in BattleMoveIntent move) => _state.RestoreDirection(move.DirectionX, move.DirectionY);
+        internal void RestoreControl(in BattleMoveIntent move)
+        {
+            if (Control == BattleMovementControl.Manual) _state.RestoreDirection(move.DirectionX, move.DirectionY);
+            else _state.Stop();
+        }
 
         /// <summary>出生时直接使用本单位的有效移速。</summary>
         protected override void OnInit()
@@ -41,21 +50,26 @@ namespace Moba.Battle
         // 变速不重置方向、路径、积分余数或停步状态。
         internal void SetSpeed(FixedPoint speed) => _state.Speed = speed;
 
-        internal void Stop() => _state.Stop();
-
-        internal void SetDirection(sbyte x, sbyte y) => _state.SetDirection(x, y);
-
-        internal void SetPath(FixedVector2 position, FixedVector2[] path, ulong frameID)
+        internal void Stop()
         {
-            if (path.Length == 0)
-            {
-                Stop();
-                return;
-            }
-            if (path.Length > BattleMovementCodec.MaxCorners)
-            {
-                return;
-            }
+            Control = BattleMovementControl.None;
+            Chase = default;
+            _state.Stop();
+        }
+
+        internal void SetManualDirection(in BattleMoveIntent move)
+        {
+            // 路径积分余数仅权威端持有，切换到摇杆时双端从相同的零余数起步。
+            if (Control == BattleMovementControl.Chase) Stop();
+            Control = BattleMovementControl.Manual;
+            _state.SetDirection(move.DirectionX, move.DirectionY);
+        }
+
+        public FixedPoint RepathElapsed => Chase.RepathElapsed;
+
+        internal void SetChasePath(FixedVector2 position, FixedVector2[] path, ulong frameID)
+        {
+            Control = BattleMovementControl.Chase;
             _state.SetPath(frameID, position, path);
         }
 
@@ -78,7 +92,7 @@ namespace Moba.Battle
             }
             else
             {
-                AdvancePath(transform, distance);
+                AdvancePath(transform, distance, navigation, radius);
             }
             // 只统计主动移动造成的位移。顶墙保持待机，抵达终点的最后一步仍有跑步动作。
             Locomotion = transform.Position == start ? BattleLocomotionState.Idle : BattleLocomotionState.Run;
@@ -96,7 +110,7 @@ namespace Moba.Battle
             }
         }
 
-        private void AdvancePath(BattleTransformComponent transform, FixedPoint distance)
+        private void AdvancePath(BattleTransformComponent transform, FixedPoint distance, BattleNavigationSystem navigation, FixedPoint radius)
         {
             while (distance > 0)
             {
@@ -108,20 +122,31 @@ namespace Moba.Battle
                 {
                     transform.Direction = segment.Normalized;
                 }
-                if (_state.Traveled + distance < length)
+                var traveled = _state.Traveled + distance;
+                var end = traveled < length ? FixedVector2.MoveTowards(origin, target, traveled) : target;
+                // 目标尚未达到重规划阈值也可能已靠近，本步逐段截停，不能穿过整个射程圆。
+                if (Chase.TargetPosition != Chase.LastTargetPosition
+                    && BattleChase.TryEnterRange(transform.Position, end, Chase.TargetPosition, Chase.LastCastRange, out var stop)
+                    && navigation.CanMove(transform.Position, stop, radius))
                 {
-                    // 从段起点累计里程，避免每帧截断方向分量造成沿途偏移。
-                    _state.Traveled += distance;
-                    transform.SetPosition(FixedVector2.MoveTowards(origin, target, _state.Traveled));
+                    transform.SetPosition(stop);
+                    Stop();
                     return;
                 }
-                transform.SetPosition(target);
+                transform.SetPosition(end);
+                if (traveled < length)
+                {
+                    // 从段起点累计里程，避免每帧截断方向分量造成沿途偏移。
+                    _state.Traveled = traveled;
+                    return;
+                }
                 distance -= length - _state.Traveled;
                 ++_state.NextCorner;
                 _state.Traveled = 0;
                 if (_state.NextCorner == _state.Path.Length)
                 {
-                    _state.Stop();
+                    // 目标已远离旧终点时保持追击控制权，下一步立即换路。
+                    if (BattleTargetRules.IsWithinRange(end, Chase.TargetPosition, Chase.LastCastRange)) Stop();
                     return;
                 }
             }

@@ -9,7 +9,7 @@ namespace Moba.Client
 {
     internal static partial class BattleDebugCommands
     {
-        [Preserve, GMCommand("Show the authoritative pending ability and its target.", "battle.target.show")]
+        [Preserve, GMCommand("Show the authoritative ability, target, movement control and chase path.", "battle.target.show")]
         private static string ShowTarget() => InspectTargets("show");
 
         [Preserve, GMCommand("List nearby enemies in basic attack acquisition order.", "battle.target.list")]

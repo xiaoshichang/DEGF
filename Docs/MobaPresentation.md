@@ -39,7 +39,7 @@ flowchart TD
 1. **开局**　`ClientBattle` 读取导航数据并释放字节资源，完成共享模拟和玩家绑定。表现层接收英雄名单、主控 ID 和导航查询依赖。先建场景，再建英雄，最后让镜头对准本人。无主控的本地空局只建立本地绑定。
 2. **同步和校正**　每轮先应用快照、推进时间轴并采集输入，旧显示偏移衰减一次。预测接管、停止或重建基准时，`ClientBattle.OnPredictionReset` 清除旧偏移。可对齐的重放结束后，`OnPredictionCorrected` 在正向补帧前用相同插值进度比较新旧路径。校正只改变显示偏移，重放期间不写视图、不触发外部表现。
 3. **正向推进**　每个首次通知的逻辑步结束后采集本地绑定的相邻姿态。若回调已经结束对局，停止本轮更新。
-4. **显示**　每轮只调用一次 `Render`，即使没有推进逻辑步。[BattlePresentationFrame](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePresentationFrame.cs) 用 `readonly ref struct` 传递只读样本，权威帧切片仅供本次同步调用使用。本人预测激活时取相邻预测状态和本地进度，其余英雄按远端时间轴采样。缺少下一帧时保持端点，移动状态暂时未知。镜头读取校正后的本人位置，面板在 `LateUpdate` 用同一画面的镜头和位置投影名牌、血条与小地图。血条与本人属性预览读取同一显示样本。预测只推进移动，生命和法力沿用权威值。代理的生命按播放时间离散切换，不提前取下一端点或插值计算。
+4. **显示**　每轮只调用一次 `Render`，即使没有推进逻辑步。[BattlePresentationFrame](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePresentationFrame.cs) 用 `readonly ref struct` 传递只读样本，权威帧切片仅供本次同步调用使用。本人手动移动取相邻预测状态和本地进度，追击期间的姿态与跑步状态和其他英雄一起按权威时间轴采样。摇杆接管立即切回预测，切换时沿用位置校正。缺少下一帧时保持端点。镜头读取校正后的本人位置，面板在 `LateUpdate` 用同一画面的镜头和位置投影名牌、血条与小地图。血条与本人属性预览读取同一显示样本。预测只推进移动，生命和法力沿用权威值。代理的生命按播放时间离散切换，不提前取下一端点或插值计算。
 5. **结束或加载中断**　先释放镜头，解除英雄与导航引用，再销毁场景根节点并归还句柄，清空本地绑定。外部拥有的绑定对象由调用方在释放前 `Unbind`。下局重新创建表现状态。
 
 跨模块优先使用有明确调用方的同步方法。逻辑和同步模块不访问 Unity 视图，表现模块不持有预测器、可写实体或历史窗口。导航只用于查询可行路径和裁剪显示偏移。[手势](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleGestures.cs) 将移动意图交给 `ClientBattleInput`，观察、回跟和缩放只交给镜头。UI 和诊断读取最终显示值，不另算插值或改写模型。

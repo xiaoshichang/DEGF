@@ -164,7 +164,10 @@ namespace Moba.Battle
                 AddRules(rules[definition.Skill2]);
                 AddRules(rules[definition.Skill3]);
             }
-            Add(heroes[0].Definition.ConflictRules.BasicAttackAcquireRange.Raw);
+            var global = heroes[0].Definition.ConflictRules;
+            Add(global.BasicAttackAcquireRange.Raw);
+            Add(global.ChaseRepathInterval.Raw);
+            Add(global.ChaseRepathDistance.Raw);
             return hash;
         }
     }

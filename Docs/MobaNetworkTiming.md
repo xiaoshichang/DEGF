@@ -143,17 +143,17 @@ M4-02 沿用[逐帧差异链](Protocol/MobaBattleFrameSnapshot.md#客户端接�
 **采集。** `ClientBattleFrameStateSync` 从快照和上一份权威状态重建十个席位的帧末状态，与权威进度一起提交。
 [FrameHistory<T>](Protocol/MobaBattleHistory.md#连续帧历史) 预分配 64 个 [BattleAuthoritativeFrame](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Sync/BattleAuthoritativeFrame.cs) 并循环复用。
 同一轮应用第 101、102 帧时，两帧都可单独回查。空差异也写入一帧，无新快照时不写入。
-每个席位保存姿态、碰撞半径和移动同步属性。顶墙时保留输入方向，移动逻辑将 Locomotion 设为 Idle。AI 路径只在服务端推进。
+每个席位保存姿态、碰撞半径和移动同步属性。顶墙时保留输入方向，移动逻辑将 Locomotion 设为 Idle。追击路径只在服务端推进。
 
 **播放。** [ClientBattle](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattle.cs) 通过 `TryGetFrame` 读取权威帧，借助 [BattlePresentationFrame](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePresentationFrame.cs) 将只读样本交给[表现层](MobaPresentation.md)，仅在渲染时转换成 Unity 姿态。
 根据 `RenderFrameID` 和 `RenderAlpha` 选择端点，播放在 101.4 时取第 101、102 帧，插值系数为 0.4。
-所有代理使用相同的播放时刻。启用本人预测后，本人单独采样预测状态。插值结果只写入 Unity 视图，不影响逻辑位置、碰撞体和路径。
+所有代理使用相同的播放时刻。本人平时采样预测状态，追击时按权威时间轴播放位置、朝向和 Locomotion。插值结果只写入 Unity 视图，不影响逻辑位置、碰撞体和路径。
 
 | 场景 | [BattleHeroPose](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroPose.cs) 的处理 |
 | --- | --- |
 | 直线段 | 位置线性插值，本人使用最新预测朝向，代理按播放进度做球面插值。每个渲染帧再按 `TurnSpeedDegreesPerSecond` 限速转向一次 |
 | 经过墙角 | 复用导航系统的 `CanMove` 检查两点间直线。能通行才直接插值，否则保留前帧位置，到达下一帧时切换 |
-| 起步与停止 | 读取插值目标帧的 Locomotion。本人使用预测结果，代理使用权威结果。代理缺少下一帧时保持最近状态，位置不外推。所有模型更新后再移动跟随点 |
+| 起步与停止 | 读取插值目标帧的 Locomotion。本人手动移动使用预测结果，追击与代理使用权威结果。缺少下一帧时保持最近状态，位置不外推。所有模型更新后再移动跟随点 |
 
 **缓冲边界。** 首份全量前显示出生姿态，只有一份全量时显示该帧。连续历史覆盖下行目标后起播，初值 1 帧需要两份连续状态。
 抵达最新帧时保持该姿态，等待新的连续样本，不向未来外推。跨缺口的全量从新基准重建权威状态历史。
@@ -360,7 +360,7 @@ M4-04 已扩展[输入协议](Protocol/MobaBattleInput.md)。摇杆起步、回�
 ### 本人表现平滑修正
 
 **M4-08 只消除本人预测校正产生的位置差。** M4-07 的逻辑位置、方向、碰撞体和输入进度立即生效。代理仍按权威时间轴插值。
-本人最终显示位置等于预测插值位置加上当前偏移。正常移动、转向和停止不会额外经过位置滤波。模型的转速上限独立于位置校正，动画读取 Locomotion，跟随镜头读取修正后的模型根节点。
+本人最终显示位置等于插值位置加上当前偏移。追击时预测时间轴与输入重放继续运行，跳过路径积分，按权威轨迹播放。新摇杆起步立即恢复方向预测，回中后等待服务器确认是否追击。两种时间轴切换时用上一显示位置衔接，追击期间正常前进不计为预测偏差。模型的转速上限独立于位置校正，动画读取 Locomotion，跟随镜头读取修正后的模型根节点。
 
 #### 如何计算偏移
 

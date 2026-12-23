@@ -320,5 +320,7 @@
       "dispellable": true
     }
   ],
-  "basicAttackAcquireRange": 8
+  "basicAttackAcquireRange": 8,
+  "chaseRepathInterval": 0.2,
+  "chaseRepathDistance": 0.5
 }

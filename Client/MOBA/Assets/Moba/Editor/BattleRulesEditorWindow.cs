@@ -149,7 +149,9 @@ namespace Moba.Editor
         private void DrawIntent()
         {
             _rules.BasicAttackAcquireRange = EditorGUILayout.DoubleField("普攻自动选敌半径（米）", _rules.BasicAttackAcquireRange);
-            EditorGUILayout.LabelField("实际搜索半径取该值和当前普攻射程中的较大值。点选和已锁定目标不受搜索半径限制。", EditorStyles.wordWrappedMiniLabel);
+            _rules.ChaseRepathInterval = EditorGUILayout.DoubleField("追击重规划间隔（秒）", _rules.ChaseRepathInterval);
+            _rules.ChaseRepathDistance = EditorGUILayout.DoubleField("追击重规划位移（米）", _rules.ChaseRepathDistance);
+            EditorGUILayout.LabelField("自动选敌至少覆盖普攻射程。持续追击时，目标位移和间隔同时达到阈值才重新规划。", EditorStyles.wordWrappedMiniLabel);
             EditorGUILayout.Space(8);
             var grid = BattleRuleMatrix.Begin("当前意图", _rules.IntentRules.Length, false);
             for (int i = 0; i < _rules.IntentRules.Length; i++)
@@ -159,7 +161,7 @@ namespace Moba.Editor
                 grid.Intent(i, row);
             }
             EditorGUILayout.Space(8);
-            EditorGUILayout.LabelField("点击单元格修改规则。摇杆回中、释放和取消走固定的收尾规则。", EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.LabelField("点击单元格修改规则。移动仅在摇杆起步时仲裁，转向和回中保留能力意图。", EditorStyles.wordWrappedMiniLabel);
         }
 
         private void DrawAction()

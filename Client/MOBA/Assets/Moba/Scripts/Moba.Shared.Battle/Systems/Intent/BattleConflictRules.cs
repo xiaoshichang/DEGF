@@ -82,11 +82,15 @@ namespace Moba.Battle
         public BattleRuleRow<BattleIntentConflict> EmptyIntent { get; }
         public AbilityConflictRules BasicAttack { get; }
         public FixedPoint BasicAttackAcquireRange { get; }
+        public FixedPoint ChaseRepathInterval { get; }
+        public FixedPoint ChaseRepathDistance { get; }
 
         public BattleConflictRules(BattleRuleRow<BattleIntentConflict> emptyIntent, AbilityConflictRules basicAttack,
-            Dictionary<int, AbilityConflictRules> skills, FixedPoint basicAttackAcquireRange)
+            Dictionary<int, AbilityConflictRules> skills, FixedPoint basicAttackAcquireRange, FixedPoint chaseRepathInterval, FixedPoint chaseRepathDistance)
         {
             BasicAttackAcquireRange = basicAttackAcquireRange;
+            ChaseRepathInterval = chaseRepathInterval;
+            ChaseRepathDistance = chaseRepathDistance;
             EmptyIntent = emptyIntent;
             BasicAttack = basicAttack;
             _skills = new Dictionary<int, AbilityConflictRules>(skills);

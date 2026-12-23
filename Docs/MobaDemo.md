@@ -118,7 +118,7 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 
 | 示例 | 用途 |
 |---|---|
-| `battle.target.show` | 查询权威主控的实体 ID、位置、射程、搜索半径和待处理意图。地面目标同时显示请求点和当前有效点 |
+| `battle.target.show` | 查询主控实体、位置、射程、搜索半径、意图、移动控制、运动状态及追击失败原因。地面目标同时显示请求点和当前有效点 |
 | `battle.target.list` | 按距离和 ID 列出普攻搜索圈内的合法敌人。远处已锁定的目标可能只在 show 中出现 |
 | `battle.target.attack` / `battle.target.attack 7` | 自动普攻或点选局内实体 7，传入的编号不是英雄配置 ID |
 | `battle.target.cast 1 7` / `battle.target.cast 2` | 提交技能 1 的单体目标或技能 2 的自身请求。独立技能只看本次回执，不占用待处理槽 |
@@ -129,6 +129,8 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 | `battle.target.release 1 100` / `battle.target.cancel 3 100` | 松开按住维持的技能，或取消指定开始序号的维持、蓄力请求 |
 
 查询通过本人 Avatar 的只读 RPC 获取。其他指令使用正式 `ClientBattleInput.SendCommand` 和服务端输入队列。客户端的 `Submitted` 只表示已发送。Debug 服务端在处理非移动指令后向本人回送序号、指令结果和本次目标解析结果。按下蓄力、取消和结束维持不解析施法目标。请求被仲裁拒绝时，以 `Result` 为准。查询与排队输入并非同一时序，需要查看操作后的意图时先等对应序号回执。
+
+指定远处敌人后用 `battle.target.show` 观察 `MovementControl=Chase`、路径编号、剩余拐点和距上次规划的秒数。到达后应为 `Status=Ready` 且意图序号不变。追击中推动摇杆，默认取消普攻，松手后不再追击。若先推动摇杆再发起普攻，转向应保留请求，松手后才追击超距目标。
 
 ### 同步机制检查
 
@@ -353,7 +355,17 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | 敌方或友方单体 | 按阵营校验，友方允许自己。超距时按 `Reject` 拒绝或按 `Chase` 保留目标 |
 | 两个敌人 | 保留选择顺序，两名不同的敌人都要在施法者射程内，任一失败则整体拒绝 |
 
-`Ready` 仅表示目标条件满足，`RequiresChase` 仅表示超距且允许追击。两者目前都不会驱动追击、扣蓝、进入冷却或产生实际命中。操作可通过[选敌 GM](#选敌-gm)观察。
+`Ready` 表示目标条件满足，`RequiresChase` 表示超距且允许追击。当前只接入移动，尚无技能执行、扣蓝、冷却和命中。
+
+### 追击与移动控制
+
+[移动控制系统](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleMovementControlSystem.cs) 在整帧输入结束后复核单位锁定。非零摇杆始终驱动 Manual，回中后仅 RequiresChase 进入 Chase，其余为 None。失效时撤销能力意图，不影响正在进行的手动移动。
+
+摇杆起步按意图矩阵仲裁。Clear 取消能力，Keep 允许手动调整位置并在松手后继续追击，Reject 保留原操作。持续转向和回中不触发新的意图冲突。普攻、落铡、过山踢共用追击逻辑。进入射程保留意图，目标再次离开可继续追击，Once 只在后续激活成功时消费。
+
+[追击路径](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleChase.cs) 按目标本步移动前的位置裁剪。首次追击、换目标、换意图、射程改变或旧路走完立即规划。其余情况需同时达到重规划间隔和目标位移，默认 0.2 秒与 0.5 米，在战斗规则编辑器的意图页修改。受限或零速时暂停推进。
+
+目标失效、无路、无法进入射程、路径超长会结束请求。[选敌 GM](#选敌-gm) 的 `LastChaseFailure` 分别显示 TargetInvalid、NoPath、CannotReachRange、PathTooLong。建立新的独占请求或解除主控时清除上次失败记录。
 
 ### 5v5 席位与 AI 补位
 
@@ -417,8 +429,9 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 6 | `BattleTargetingSystem` | 按需搜索、解析和复核目标，不主动扫描或持有锁定 |
 | 7 | `BattleManaSystem` | 仅服务端注册，在每个整秒为有生命的权威英雄回复 8 点法力，上限封顶 |
 | 8 | `ServerBattleInput` 或 `ClientBattleInput` | 服务端消费各玩家的到期指令，客户端在预测与重放时消费本人输入 |
-| 9 | `BattleIntentSystem` | 输入阶段解析目标并仲裁，更新时复核权威单位目标并提交手动方向 |
-| 10 | `BattleMovementSystem` | 根据方向或路径推进参与模拟的英雄 |
+| 9 | `BattleIntentSystem` | 输入阶段解析目标并仲裁，按序更新移动与能力意图 |
+| 10 | `BattleMovementControlSystem` | 权威端复核锁定、选择手动方向或追击路径，预测端仅接管摇杆 |
+| 11 | `BattleMovementSystem` | 根据方向或路径推进参与模拟的英雄，预测端跳过追击 |
 
 `RegisterSystems` 用 `#if DE_SERVER` 限定服务端专用系统，用 `#if !DE_SERVER` 限定客户端专用系统。共享系统直接注册，输入系统由各端注入。客户端跳过回蓝系统，从权威快照恢复法力。
 系统通过 `Battle.GetSystem<T>()` 获取。初始化和逐帧更新共用同一个系统列表，销毁时逆序清理。
@@ -437,7 +450,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 - `BattleTransformComponent` 持有定点位置和朝向。调用 `SetPosition` 时，碰撞组件会同步移动圆形碰撞体。
 - `BattleCollisionComponent` 用出生点和半径注册单位层碰撞体，销毁时解除位置订阅并注销碰撞体。查询只提供几何结果，当前不处理推挤或伤害。
 - `BattleIntentComponent` 保留摇杆方向和待处理的能力请求。只同步手动方向。详见[战斗指令与操作意图](Protocol/MobaBattleInput.md#战斗指令与操作意图)。
-- `BattleMovementComponent` 以 `BattleMovementState` 保存路径、游标、段进度、积分余数、速度和移动限制。路径数据只参与服务端模拟。移动限制、运动状态、方向积分余数和移速通过普通属性掩码同步。
+- `BattleMovementComponent` 以 `BattleMovementState` 保存路径、游标、段进度、积分余数、速度和移动限制。路径和追击缓存只参与服务端模拟。控制来源、移动限制、运动状态、方向积分余数和移速通过普通属性掩码同步。
 - `BattleProperty` 独立于 DEGF 属性。席位和半径标为 `Initial`，位置、朝向、移动、有效属性和当前资源标为 `Sync`。引用和碰撞句柄仅在本端有效。
   开局使用固定布局。`Moba.BattlePropertySG` 递归展开标记成员，生成[帧快照与差异编解码](Protocol/MobaBattleFrameSnapshot.md#玩法接入约定)。
 

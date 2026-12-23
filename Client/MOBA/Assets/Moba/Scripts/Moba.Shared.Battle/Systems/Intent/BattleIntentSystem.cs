@@ -1,8 +1,6 @@
-using FixedTick;
-
 namespace Moba.Battle
 {
-    /// <summary>按队列顺序仲裁操作，整帧输入处理完毕后统一提交手动方向。</summary>
+    /// <summary>按队列顺序仲裁操作。移动控制系统在输入消费结束后读取最终意图。</summary>
     public sealed class BattleIntentSystem : BattleSystem
     {
         private BattleEntitySystem _entities;
@@ -77,7 +75,10 @@ namespace Moba.Battle
             if (conflict == BattleIntentConflict.Clear)
                 hero.Intent.AbilityIntent = null;
             else if (conflict == BattleIntentConflict.Replace)
+            {
+                hero.Movement.LastChaseFailure = BattleChaseFailure.None;
                 hero.Intent.AbilityIntent = new BattleAbilityIntent(sequence, command, resolved);
+            }
             if (operation == BattleOperation.Independent)
                 IndependentRequested?.Invoke(hero, new BattleAbilityIntent(sequence, command, resolved));
             return BattleCommandResult.Accepted;
@@ -108,13 +109,14 @@ namespace Moba.Battle
 
         private static BattleCommandResult ApplyMovement(BattleHero hero, in BattleMoveIntent move)
         {
-            if (move.IsZero)
+            if (move.IsZero && !hero.Intent.MoveIntent.IsZero)
             {
-                // 同帧回中再起步也必须丢弃旧积分余数。回中不会中止路径移动。
-                hero.Movement.SetDirection(0, 0);
+                // 同帧回中再起步也要结束上一段方向积分，回中不取消能力意图。
+                if (hero.Movement.Control == BattleMovementControl.Manual) hero.Movement.Stop();
             }
-            else
+            else if (!move.IsZero && hero.Intent.MoveIntent.IsZero)
             {
+                // 仅起步参与意图冲突，持续转向保留移动中建立的能力意图。
                 var result = BattleCommandArbiter.Evaluate(hero, BattleOperation.Move, BattleTarget.None, out var conflict);
                 if (result != BattleCommandResult.Accepted) return result;
                 if (conflict == BattleIntentConflict.Clear) hero.Intent.AbilityIntent = null;
@@ -136,28 +138,8 @@ namespace Moba.Battle
             if (_entities.TryGetEntity(executor, out var entity) && entity is BattleHero hero && hero.IsSimulated)
             {
                 hero.Intent.Clear();
+                hero.Movement.LastChaseFailure = BattleChaseFailure.None;
                 hero.Movement.Stop();
-            }
-        }
-
-        public override void FixedTick(in FixedFrameContext context)
-        {
-            var entities = _entities.Entities;
-            for (int i = 0; i < entities.Count; i++)
-            {
-                if (entities[i] is BattleHero hero && hero.IsSimulated)
-                {
-                    if (hero.SimulationMode == BattleEntitySimulationMode.Authority && hero.Intent.AbilityIntent is BattleAbilityIntent intent)
-                    {
-                        // 目标失效只撤销当前意图。没有新的输入时不转火，RequiresChase 也不驱动移动。
-                        if (!BattleTargetRules.IsAlive(hero)
-                            || (intent.Target.Kind is BattleTargetKind.Entity or BattleTargetKind.EntityPair
-                                && _targeting.ValidateTarget(hero, hero.Abilities[intent.Slot], intent.Target).Status == BattleTargetStatus.Invalid))
-                            hero.Intent.AbilityIntent = null;
-                    }
-                    var move = hero.Intent.MoveIntent;
-                    hero.Movement.SetDirection(move.DirectionX, move.DirectionY);
-                }
             }
         }
     }

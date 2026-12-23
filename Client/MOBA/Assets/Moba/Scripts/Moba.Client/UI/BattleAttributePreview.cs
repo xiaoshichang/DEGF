@@ -86,24 +86,24 @@ namespace Moba.Client
         {
             _controls = controls;
             _heroes = heroes;
-            _controls.Cancelled += Hide;
+            if (_controls != null) _controls.Cancelled += Hide;
             _title.text = heroName;
         }
 
         internal void Unbind()
         {
             Hide();
-            _controls.Cancelled -= Hide;
+            if (_controls != null) _controls.Cancelled -= Hide;
             _controls = null;
             _heroes = null;
         }
 
         public void OnPointerDown(PointerEventData e)
         {
-            if (_pointer.HasValue || e.button != PointerEventData.InputButton.Left || _controls?.CanControl != true)
+            if (_pointer.HasValue || e.button != PointerEventData.InputButton.Left || _heroes == null || _controls?.CanControl == false)
                 return;
 
-            if (_controls.Abilities?.SelectingAlly == true)
+            if (_controls?.Abilities?.SelectingAlly == true)
             {
                 _controls.Abilities.BeginPick(e.pointerId, e.position, self: true);
                 return;

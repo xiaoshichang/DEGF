@@ -28,6 +28,7 @@ namespace Moba.Client
         private RectTransform _knob;
         private readonly BattleAbilityButton[] _buttons = new BattleAbilityButton[4];
         private BattleInputController _controls;
+        private BattleReplayBar _replayBar;
         private Image _cancelAbility;
         private RectTransform _aim;
         private RectTransform _aimKnob;
@@ -67,13 +68,6 @@ namespace Moba.Client
             var center = new Vector2(.5f, .5f);
             var navy = new Color32(10, 27, 45, 218);
             var gold = new Color32(255, 219, 152, 255);
-            var surface = Create(_layout.Body, "Touch", center, Vector2.zero, Vector2.zero);
-            surface.SetAsFirstSibling();
-            surface.anchorMin = Vector2.zero;
-            surface.anchorMax = Vector2.one;
-            _gestures = surface.gameObject.AddComponent<BattleGestures>();
-            _gestures.color = Color.clear;
-
             var billboards = Create(_layout.Body, "Billboards", center, Vector2.zero, Vector2.zero);
             billboards.SetAsFirstSibling();
             for (int slot = 0; slot < _billboards.Length; ++slot)
@@ -106,12 +100,29 @@ namespace Moba.Client
             Fill(info, navy);
             _clock = _layout.Label(info, "", 27, Color.white, -51);
             _latency = _layout.Label(info, "", 21, new Color32(126, 237, 198, 255), 54);
+            var portrait = _layout.Find<Image>("Player/Icon");
+            portrait.raycastTarget = true;
+            portrait.raycastPadding = new Vector4(-6, -6, -6, -6);
+            _attributes = portrait.gameObject.AddComponent<BattleAttributePreview>();
+            _attributes.Build(_layout);
             var menu = Create(_layout.Body, "Menu", topRight, new(-61, -53), new(84, 68));
-            var background = Fill(menu, navy);
-            background.raycastTarget = true;
-            _layout.Label(menu, "MENU", 19, gold);
-            var toggle = menu.gameObject.AddComponent<Button>();
-            toggle.targetGraphic = background;
+            if (Game.CurrentBattle.IsReplay)
+            {
+                gameObject.AddComponent<UIActionSet>();
+                _layout.Find<Button>("Leave").gameObject.SetActive(false);
+                _layout.Find<RectTransform>("Legend").gameObject.SetActive(false);
+                _layout.ButtonLabel(menu, "EXIT", navy, gold).onClick.AddListener(Game.EndBattle);
+                _latency.text = "REPLAY";
+                _replayBar = new BattleReplayBar(_layout, Game.CurrentBattle.Replay, Observe);
+                return;
+            }
+            var surface = Create(_layout.Body, "Touch", center, Vector2.zero, Vector2.zero);
+            surface.SetSiblingIndex(1);
+            surface.anchorMin = Vector2.zero;
+            surface.anchorMax = Vector2.one;
+            _gestures = surface.gameObject.AddComponent<BattleGestures>();
+            _gestures.color = Color.clear;
+            var toggle = _layout.ButtonLabel(menu, "MENU", navy, gold);
             toggle.onClick.AddListener(() => _menu.SetActive(!_menu.activeSelf));
 
             // 展开离房菜单时挡住战斗区域，保留原位置的 MENU 按钮供关闭。
@@ -179,11 +190,6 @@ namespace Moba.Client
                 _targetMarks[i] = _layout.Label(mark, "", 18, gold);
                 mark.gameObject.SetActive(false);
             }
-            var portrait = _layout.Find<Image>("Player/Icon");
-            portrait.raycastTarget = true;
-            portrait.raycastPadding = new Vector4(-6, -6, -6, -6);
-            _attributes = portrait.gameObject.AddComponent<BattleAttributePreview>();
-            _attributes.Build(_layout);
             overlay.SetAsLastSibling();
             menu.SetAsLastSibling();
 #if !UNITY_EDITOR
@@ -205,21 +211,39 @@ namespace Moba.Client
         {
             _performanceHome = _performance.anchoredPosition;
             var battle = Game.CurrentBattle;
-            _sync = Game.GetGameSystem<NetworkTimeSync>();
             var views = battle.Presentation.Heroes;
-            _controls = battle.Controls;
-            _controls.BindAbilities(Game.Config, _billboards);
-            foreach (var button in _buttons) button.Input = _controls.Abilities;
-            for (int i = 1; i < _buttons.Length; ++i) _buttonHints[i].text = _controls.Abilities.ButtonHint((AbilitySlot)i);
             _map = new BattleMinimap(_mapRect, battle.Battle.GetSystem<BattleNavigationSystem>().Map, views);
-            _gestures.Bind(battle.Controls, _mapRect, _map, _stick, _knob);
-            var names = (string[])arg;
+            if (!battle.IsReplay)
+            {
+                _sync = Game.GetGameSystem<NetworkTimeSync>();
+                _controls = battle.Controls;
+                _controls.BindAbilities(Game.Config, _billboards);
+                foreach (var button in _buttons) button.Input = _controls.Abilities;
+                for (int i = 1; i < _buttons.Length; ++i) _buttonHints[i].text = _controls.Abilities.ButtonHint((AbilitySlot)i);
+                _gestures.Bind(_controls, _mapRect, _map, _stick, _knob);
+            }
+            ShowHeroes(battle, (string[])arg);
+        }
+
+        private void Observe(int direction)
+        {
+            var battle = Game.CurrentBattle;
+            var views = battle.Presentation.Heroes;
+            _attributes.Unbind();
+            views.Observe((views.LocalSlot + direction + BattleSeat.Capacity) % BattleSeat.Capacity);
+            ShowHeroes(battle, null);
+        }
+
+        private void ShowHeroes(ClientBattle battle, string[] names)
+        {
+            var views = battle.Presentation.Heroes;
+            _map.Highlight(views.LocalSlot);
             var heroes = battle.Battle.GetSystem<BattleInitDataSystem>().Heroes;
             for (int slot = 0; slot < _billboards.Length; ++slot)
             {
                 var plate = _billboards[slot];
                 var label = plate.GetComponentInChildren<TMP_Text>(true);
-                label.text = names[slot];
+                label.text = battle.IsReplay ? Game.Heroes[heroes[slot].Seat.HeroId].Name : names[slot];
                 label.color = slot == views.LocalSlot ? new Color32(255, 219, 152, 255) : TeamColor(heroes[slot].Seat);
                 float width = Mathf.Min(160, label.preferredWidth);
                 label.rectTransform.sizeDelta = new(width, 26);
@@ -233,7 +257,7 @@ namespace Moba.Client
             _attributes.Bind(battle.Controls, views, Game.Heroes[seat.HeroId].Name);
             var playerName = _layout.Find<TMP_Text>("Player/Name");
             ConfigureName(playerName);
-            playerName.text = names[views.LocalSlot];
+            playerName.text = battle.IsReplay ? Game.Heroes[seat.HeroId].Name : names[views.LocalSlot];
             var team = _layout.Find<TMP_Text>("Player/Team");
             team.text = (seat.TeamId == 1 ? "Blue" : "Red") + "   /   Slot " + seat.SeatId;
             team.color = TeamColor(seat);
@@ -297,11 +321,17 @@ namespace Moba.Client
                 }
 #endif
             }
-            int seconds = (int)(battle.FrameStateSync.LastAppliedServerFrameID / BattleInstance.FrameRate);
+            ulong frame = battle.IsReplay ? battle.CurrentFrameID : battle.FrameStateSync.LastAppliedServerFrameID;
+            int seconds = (int)(frame / BattleInstance.FrameRate);
             if (_seconds != seconds)
             {
                 _seconds = seconds;
                 _clock.text = $"{seconds / 60:00}:{seconds % 60:00}";
+            }
+            if (battle.IsReplay)
+            {
+                _replayBar.Refresh();
+                return;
             }
             int ping = _sync.Clock.IsSynchronized ? (int)(_sync.Clock.RoundTripTime / 1000) : -1;
             if (_ping != ping)
@@ -369,6 +399,10 @@ namespace Moba.Client
             SetNetworkPanel(false);
 #endif
             _attributes.Unbind();
+            _map?.Dispose();
+            _map = null;
+            _layout.Find<Image>("Player/Icon").sprite = null;
+            if (_replayBar != null) return;
             _gestures.Unbind();
             _controls.UnbindAbilities();
             _controls = null;
@@ -382,9 +416,6 @@ namespace Moba.Client
             _hint.transform.parent.gameObject.SetActive(false);
             foreach (var mark in _targetMarks) mark.transform.parent.gameObject.SetActive(false);
             _menu.SetActive(false);
-            _map?.Dispose();
-            _map = null;
-            _layout.Find<Image>("Player/Icon").sprite = null;
         }
     }
 }

@@ -86,7 +86,13 @@ namespace Moba.Client
             return Vector3.Distance(before, after);
         }
 
-        internal void Render(in BattlePresentationFrame frame, float maxTurnDegrees)
+        internal void Observe(int slot)
+        {
+            _views[LocalSlot].MoveHighlightTo(_views[slot]);
+            LocalSlot = slot;
+        }
+
+        internal void Render(in BattlePresentationFrame frame, float maxTurnDegrees, float speed, float? seekTime)
         {
             // 帧末状态描述本次插值对应的逻辑步。播放耗尽时保持最后的权威状态。
             var next = frame.NextHeroes.IsEmpty ? frame.Heroes : frame.NextHeroes;
@@ -122,7 +128,8 @@ namespace Moba.Client
                     if (frame.RenderAlpha >= 1) SampleAttributes(i, next[i]);
                     else SampleAttributes(i, frame.Heroes[i]);
                     var pose = BattleHeroPose.Sample(frame.Heroes[i], next[i], frame.RenderAlpha, _navigation, false);
-                    _views[i].ApplyPose(pose, next[i].Movement.Locomotion, maxTurnDegrees);
+                    var locomotion = seekTime.HasValue || speed == 0 ? frame.Heroes[i].Movement.Locomotion : next[i].Movement.Locomotion;
+                    _views[i].ApplyPose(pose, locomotion, maxTurnDegrees, speed, seekTime);
                 }
             }
         }

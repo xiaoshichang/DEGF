@@ -57,10 +57,24 @@ namespace Moba.Client
             }
             var battle = new ClientBattle();
             battle.Init(initData, player.Guid, GetGameSystem<NetworkTimeSync>().Clock, Input, onFixedTick);
+            return ShowBattle(battle, names);
+        }
+
+        internal void StartReplay(string path)
+        {
+            if (CurrentBattle != null || PlayerAvatar != null || AuthModule.Instance.IsBusy)
+                throw new InvalidOperationException("Open a replay from the sign-in screen.");
+            var battle = new ClientBattle();
+            battle.InitReplay(path, Config);
+            ShowBattle(battle, null);
+        }
+
+        private ClientBattle ShowBattle(ClientBattle battle, string[] names)
+        {
             CurrentBattle = battle;
             try
             {
-                if (battle.Players.TryGetLocalEntityId(out _))
+                if (battle.IsReplay || battle.Players.TryGetLocalEntityId(out _))
                 {
                     if (UIModule.Instance.PushPanel<BattlePanel>(names) == null)
                     {
@@ -98,7 +112,7 @@ namespace Moba.Client
                 return;
             }
             // 快照恢复中断时可能已切换空间引用，但尚未发出入房完成通知。
-            if (RoomPlayer == null)
+            if (!battle.IsReplay && RoomPlayer == null)
             {
                 EndBattle();
                 return;
@@ -109,8 +123,12 @@ namespace Moba.Client
             }
             catch (Exception exception)
             {
+                var frame = battle.CurrentFrameID;
+                bool replay = battle.IsReplay;
                 EndBattle();
-                DELogger.Error(nameof(MobaGameInstance), $"Battle update failed at local frame {battle.CurrentFrameID}. {exception}");
+                if (replay && UIModule.Instance.PeekPanel() is LoginPanel login)
+                    login.ShowReplayError(exception.Message);
+                DELogger.Error(nameof(MobaGameInstance), $"Battle update failed at frame {frame}. {exception}");
             }
         }
 

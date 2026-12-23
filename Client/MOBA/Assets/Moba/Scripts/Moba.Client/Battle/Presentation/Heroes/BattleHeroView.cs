@@ -9,6 +9,8 @@ namespace Moba.Client
         private static readonly int Speed = Animator.StringToHash("Speed");
         private readonly Transform _root;
         private readonly Animator _model;
+        private Transform _highlight;
+        private float _speed = 1;
 
         internal Sprite Icon { get; }
         internal Vector3 Position => _root.position;
@@ -35,7 +37,7 @@ namespace Moba.Client
             Ring(_root, teamRing, .59f, .055f);
             if (localRing != null)
             {
-                Ring(_root, localRing, .73f, .08f);
+                _highlight = Ring(_root, localRing, .73f, .08f);
             }
         }
 
@@ -53,7 +55,14 @@ namespace Moba.Client
             renderer.receiveShadows = false;
         }
 
-        private static void Ring(Transform parent, Material material, float radius, float width)
+        internal void MoveHighlightTo(BattleHeroView target)
+        {
+            _highlight.SetParent(target._root, false);
+            target._highlight = _highlight;
+            _highlight = null;
+        }
+
+        private static Transform Ring(Transform parent, Material material, float radius, float width)
         {
             var ring = new GameObject("Indicator").AddComponent<LineRenderer>();
             ring.transform.SetParent(parent, false);
@@ -69,14 +78,26 @@ namespace Moba.Client
                 float angle = 2 * Mathf.PI * i / ring.positionCount;
                 ring.SetPosition(i, new Vector3(radius * Mathf.Cos(angle), .045f, radius * Mathf.Sin(angle)));
             }
+            return ring.transform;
         }
 
         /// <summary>从上次显示的朝向转向采样目标，每个渲染帧仅推进一次，预测重放不消耗转角。</summary>
-        internal void ApplyPose(Pose pose, BattleLocomotionState locomotion, float maxTurnDegrees)
+        internal void ApplyPose(Pose pose, BattleLocomotionState locomotion, float maxTurnDegrees, float speed = 1, float? seekTime = null)
         {
             var rotation = Quaternion.RotateTowards(_root.localRotation, pose.rotation, maxTurnDegrees);
             _root.SetLocalPositionAndRotation(pose.position, rotation);
-            _model.SetFloat(Speed, locomotion == BattleLocomotionState.Run ? 1 : 0);
+            bool running = locomotion == BattleLocomotionState.Run;
+            _model.SetFloat(Speed, running ? 1 : 0);
+            if (_speed != speed)
+            {
+                _model.speed = _speed = speed;
+            }
+            if (seekTime.HasValue)
+            {
+                // 录像没有 Animator 过渡历史。跳转时按录像秒数直接采样循环动作。
+                _model.PlayInFixedTime(running ? "Base Layer.Run" : "Base Layer.Idle", 0, seekTime.Value);
+                _model.Update(0);
+            }
         }
     }
 }

@@ -24,17 +24,7 @@ namespace Moba.Client
             var dialog = layout.gameObject.AddComponent<GraphicsDialog>();
             dialog._layout = layout;
             dialog._input = input;
-            actions.Bind(input.Graphics, dialog.ButtonLabel(button, "GRAPHICS", Navy, Gold), dialog.OpenSettings);
-        }
-
-        private Button ButtonLabel(RectTransform rect, string text, Color background, Color foreground)
-        {
-            var surface = Fill(rect, background);
-            surface.raycastTarget = true;
-            _layout.Label(rect, text, 22, foreground);
-            var button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = surface;
-            return button;
+            actions.Bind(input.Graphics, layout.ButtonLabel(button, "GRAPHICS", Navy, Gold), dialog.OpenSettings);
         }
 
         private void OnDisable() => CloseSettings();
@@ -91,7 +81,7 @@ namespace Moba.Client
             {
                 var level = (GraphicsLevel)i;
                 var rect = Row(level.ToString(), (i - 1.5f) * 198, 35, 182);
-                levels[i] = ButtonLabel(rect, level.ToString(), Navy, Color.white);
+                levels[i] = _layout.ButtonLabel(rect, level.ToString(), Navy, Color.white);
                 levels[i].onClick.AddListener(() => { draft.Level = level; Refresh(); });
             }
             float step = 792f / rates.Count;
@@ -99,19 +89,19 @@ namespace Moba.Client
             {
                 int rate = rates[i];
                 var rect = Row(Fps(rate), (i + .5f) * step - 396, -111, step - 16);
-                frames[i] = ButtonLabel(rect, Fps(rate), Navy, Color.white);
+                frames[i] = _layout.ButtonLabel(rect, Fps(rate), Navy, Color.white);
                 frames[i].onClick.AddListener(() => { draft.Fps = rate; Refresh(); });
             }
             Refresh();
 
-            ButtonLabel(Row("Reset", -286, -210, 204), "Reset", Navy, Gold).onClick.AddListener(() =>
+            _layout.ButtonLabel(Row("Reset", -286, -210, 204), "Reset", Navy, Gold).onClick.AddListener(() =>
             {
                 draft = module.Recommended;
                 Refresh();
             });
-            actions.Bind(_input.Cancel, ButtonLabel(Row("Cancel", 63, -210, 206), "Cancel", Navy, Color.white),
+            actions.Bind(_input.Cancel, _layout.ButtonLabel(Row("Cancel", 63, -210, 206), "Cancel", Navy, Color.white),
                 CloseSettings);
-            actions.Bind(_input.Apply, ButtonLabel(Row("Apply", 286, -210, 204), "Apply", Gold, Navy), () =>
+            actions.Bind(_input.Apply, _layout.ButtonLabel(Row("Apply", 286, -210, 204), "Apply", Gold, Navy), () =>
             {
                 module.Apply(draft.Level, draft.Fps);
                 CloseSettings();

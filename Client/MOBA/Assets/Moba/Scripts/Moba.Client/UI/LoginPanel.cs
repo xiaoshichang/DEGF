@@ -2,6 +2,7 @@ using Assets.Scripts.DE.Client.Framework;
 using Assets.Scripts.DE.Client.UI;
 using System;
 using TMPro;
+using UnityEngine;
 using UnityEngine.UI;
 
 namespace Moba.Client
@@ -14,6 +15,8 @@ namespace Moba.Client
         private TMP_InputField _account;
         private TMP_InputField _password;
         private Button _login;
+        private Button _replays;
+        private BattleReplayDialog _dialog;
 
         protected override void Bind()
         {
@@ -29,15 +32,24 @@ namespace Moba.Client
             _login = _layout.Find<Button>("Login");
             actions.Bind(input.SignIn, _login, Login);
             _password.onSubmit.AddListener(_ => Login());
+            var replay = PanelLayout.Create(_layout.Body, "Replays", Vector2.right, new(-296, 38), new(184, 64));
+            _replays = _layout.ButtonLabel(replay, "REPLAYS", new Color32(18, 42, 61, 255), new Color32(255, 219, 152, 255));
+            _replays.onClick.AddListener(() => _dialog = new BattleReplayDialog(_layout));
         }
 
         protected override void OnShow(object arg)
         {
             _layout.Status.text = AuthModule.Instance.LastLogoutResult is { Confirmed: false } result ? result.Reason : string.Empty;
-            _address.interactable = _login.interactable = !AuthModule.Instance.IsBusy;
+            _address.interactable = _login.interactable = _replays.interactable = !AuthModule.Instance.IsBusy;
         }
 
-        protected override void OnHide() { }
+        protected override void OnHide()
+        {
+            _dialog?.Close();
+            _dialog = null;
+        }
+
+        internal void ShowReplayError(string error) => _layout.Status.text = $"Replay failed. {error}";
 
         // 简写地址沿用场景的协议、端口和鉴权路径，完整 URL 则直接交给鉴权模块。
         private static string LoginAddress(string text, string defaultUrl)
@@ -61,13 +73,13 @@ namespace Moba.Client
 
         private void Login()
         {
-            if (!_login.interactable)
+            if (!_login.IsInteractable())
             {
                 return;
             }
             string address = LoginAddress(_address.text, AuthModule.Instance.LoginUrl);
             _address.SetTextWithoutNotify(address ?? AuthModule.Instance.LoginUrl);
-            _address.interactable = _login.interactable = false;
+            _address.interactable = _login.interactable = _replays.interactable = false;
             AuthModule.Instance.Login(_account.text, _password.text,
                 onStateChanged: state => _layout.Status.text = state switch
                 {
@@ -80,7 +92,7 @@ namespace Moba.Client
                 onFailed: error =>
                 {
                     _layout.Status.text = error;
-                    _address.interactable = _login.interactable = true;
+                    _address.interactable = _login.interactable = _replays.interactable = true;
                 },
                 loginUrlOverride: address);
             _password.text = string.Empty;

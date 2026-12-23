@@ -56,7 +56,8 @@ namespace Moba.Client
         internal void CaptureLocalBindings() => _bindings.Capture();
 
         /// <summary>每轮只显示一次。镜头跟随英雄校正后的最终显示位置。</summary>
-        internal void Render(in BattlePresentationFrame frame, BattleAbilityInputController input, ClientBattleFrameStateSync sync)
+        internal void Render(in BattlePresentationFrame frame, BattleAbilityInputController input, ClientBattleFrameStateSync sync,
+            float speed = 1, float? seekTime = null)
         {
             _bindings.Render(frame.LocalAlpha);
             if (_scene == null)
@@ -64,8 +65,8 @@ namespace Moba.Client
                 return;
             }
 
-            float maxTurnDegrees = Mathf.Max(0f, TurnSpeedDegreesPerSecond) * Time.unscaledDeltaTime;
-            Heroes.Render(frame, maxTurnDegrees);
+            float maxTurnDegrees = seekTime.HasValue ? 360 : Mathf.Max(0f, TurnSpeedDegreesPerSecond) * Time.unscaledDeltaTime * speed;
+            Heroes.Render(frame, maxTurnDegrees, speed, seekTime);
             if (input != null && input.CanInput)
             {
                 var preview = input.Preview;

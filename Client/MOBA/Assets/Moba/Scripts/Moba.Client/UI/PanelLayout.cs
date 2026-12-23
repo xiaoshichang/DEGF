@@ -77,6 +77,16 @@ namespace Moba.Client
             return label;
         }
 
+        internal Button ButtonLabel(RectTransform rect, string text, Color background, Color foreground)
+        {
+            var surface = Fill(rect, background);
+            surface.raycastTarget = true;
+            Label(rect, text, 22, foreground);
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = surface;
+            return button;
+        }
+
         private void LateUpdate() => UpdateLayout();
 
         private void OnRectTransformDimensionsChange()

@@ -33,15 +33,22 @@ namespace Moba.Client
             // 抵消底图旋转。按实际位置允许重叠，本人始终画在最上层。
             for (int slot = 0; slot < _heroes.Length; ++slot)
             {
-                var color = slot == views.LocalSlot ? new Color32(255, 208, 90, 255)
-                    : slot < BattleSeat.TeamSize ? new Color32(82, 201, 255, 255) : new Color32(255, 96, 87, 255);
-                var frame = CreateImage<MinimapDisc>(_terrain.transform, $"Hero {slot + 1}", color);
+                var frame = CreateImage<MinimapDisc>(_terrain.transform, $"Hero {slot + 1}", Color.white);
                 frame.localRotation = Quaternion.Inverse(_terrain.rectTransform.localRotation);
                 frame.sizeDelta = Vector2.one * 14;
                 CreateImage<MinimapDisc>(frame, "Icon", Color.white, views.HeroIcon(slot)).sizeDelta = Vector2.one * 11;
                 _heroes[slot] = frame;
             }
-            _heroes[views.LocalSlot].SetAsLastSibling();
+        }
+
+        internal void Highlight(int selected)
+        {
+            for (int slot = 0; slot < _heroes.Length; ++slot)
+            {
+                _heroes[slot].GetComponent<MinimapDisc>().color = slot == selected ? new Color32(255, 208, 90, 255)
+                    : slot < BattleSeat.TeamSize ? new Color32(82, 201, 255, 255) : new Color32(255, 96, 87, 255);
+            }
+            _heroes[selected].SetAsLastSibling();
         }
 
         private static RectTransform CreateImage<T>(Transform parent, string name, Color32 color, Sprite sprite = null) where T : Image

@@ -633,7 +633,11 @@ dotnet run -c Release --project Server/MOBA/Moba.Battle.Tools -- bench 100 10
 - `sample` 生成 5 秒的追击录像，输出文件必须不存在。服务器默认关闭录制。启动 Game 进程前设置环境变量 `MOBA_REPLAY_DIR` 为可写的绝对目录，每局输出一个以 BattleId 命名的 `.mbr`。结束对局后再打开。录像包含开局席位、角色标识、操作和调试修改，应作为调试数据保管。写入失败记录服务器错误并停止该局录制。
 - `verify` 校验格式、逻辑程序集版本、地图、开局数据和同步结构，按实际消费顺序重新执行指令和外部事件。逐步核对指令回执、同步摘要、模拟摘要及 Full / Delta 载荷，出现差异时报告首个异常步并返回非零退出码。保留录制时同一构建的工具与配置，Debug 和 Release 分开验证。需要查字段时，对两次模拟在同一步调用 `BattleStateDigest.Capture` 收集字段，再用 `StateDifference.First` 比较，见[确定性用例](../Server/MOBA/Moba.Battle.Tests/Replay/InterleavedRunsMatchAndUnsyncedModifierCounterIsDiagnosable.cs)。
 - `play` 初始暂停，`step` 单步，`seek 0.5` 跳到 0.5 秒，`run` 执行至末尾，`quit` 退出。倒退会从开局重算。逻辑回放当前覆盖英雄、移动、属性和操作意图。
-- Unity 菜单 **MOBA → 战斗回放** 打开同步结构匹配的 Debug 录像，在二维地图上查看权威位置、英雄状态和操作时间轴。支持选人、暂停、单步、倍速和拖动跳转。首步和之后每隔 2 秒保存 Full，其余步保留 Delta，包括空差异。窗口从前一个 Full 解码，不运行预测，也不恢复权威内部状态。
+- 游戏启动后，在登录页右下角点击 **REPLAYS**，无需登录。客户端按修改时间从新到旧列出 `MOBA_REPLAY_DIR` 目录中的 `.mbr`，未设置时使用 `Application.persistentDataPath/Replays`。用左右按钮选择，也可以粘贴完整文件路径。Unity 编辑器内另有 **BROWSE**。点击 **PLAY** 进入正式战场。
+- 回放默认跟随一号位，使用两侧 **HERO** 按钮切换观察英雄，按住头像查看其属性。底部可暂停、逐步前后查看、切换 0.25～4 倍速和拖动进度。跳转后保持暂停，末尾可用 **RESTART** 重播，右上角 **EXIT** 返回登录页。
+- [ClientBattle.IsReplay](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattle.cs) 标识当前对局是否为回放。[ClientBattleReplay](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattleReplay.cs) 将快照应用到代理实体，复用正式地图、模型、动作、镜头和战斗 HUD。观察席位只影响表现。回放不绑定本地玩家，不发送输入，不运行预测或战斗模拟。角色名使用本地英雄配置，录像没有保存玩家昵称、原始镜头或 Animator 的过渡历史。
+- 游戏内播放要求地图、配置与同步结构兼容。Unity 编辑器和 Development Build 使用 Debug 录像，非开发包使用 Release 录像。播放不要求录制端与客户端的逻辑程序集版本相同，验证确定性请用 `verify`。首步和之后每隔 2 秒保存 Full，其余步保留 Delta，包括空差异。跳转从最近的 Full 恢复。
+- Unity 菜单 **MOBA → 战斗回放** 仍提供二维调试视图，可打开同步结构匹配的 Debug 录像，查看权威位置、英雄状态和操作时间轴。
 - `bench 100 10` 在预热后分别执行两组 100 局、每局 10 秒的固定场景。输出构建模式、运行环境、平均每步耗时、当前线程分配量和每秒完成局数。统计含建局与清理。录制组增加快照采集、摘要和编码，写入 Stream.Null，排除磁盘与网络影响。
 
 ### M6 英雄战斗回归

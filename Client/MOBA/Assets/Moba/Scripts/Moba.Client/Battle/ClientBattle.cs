@@ -5,6 +5,7 @@ using Assets.Scripts.DE.Client.Asset;
 using Assets.Scripts.DE.Client.Network;
 using FixedTick;
 using Moba.Battle;
+using Moba.Share.Data;
 
 namespace Moba.Client
 {
@@ -24,6 +25,8 @@ namespace Moba.Client
         }
 
         public Guid BattleId { get; private set; }
+        public bool IsReplay => Replay != null;
+        internal ClientBattleReplay Replay { get; private set; }
         public BattleInstance Battle { get; } = new BattleInstance();
         public ClientBattlePlayers Players { get; } = new ClientBattlePlayers();
         public ClientBattleInput Input { get; }
@@ -39,9 +42,9 @@ namespace Moba.Client
         internal BattleMovementTrace MovementTrace { get; } = new BattleMovementTrace();
 #endif
         public int FrameRate => _clock.FrameRate;
-        public ulong CurrentFrameID => Battle.CurrentFrameID;
+        public ulong CurrentFrameID => IsReplay ? (ulong)Replay.Step : Battle.CurrentFrameID;
         public long PendingFrames => Timeline.IsInitialized ? Prediction.PendingFrames : _clock.PendingFrames;
-        public double InterpolationAlpha => Timeline.IsInitialized ? Prediction.InterpolationAlpha : _clock.InterpolationAlpha;
+        public double InterpolationAlpha => IsReplay ? Replay.Alpha : Timeline.IsInitialized ? Prediction.InterpolationAlpha : _clock.InterpolationAlpha;
 
         /// <summary>初始化共享模拟和表现绑定，准备完成后开始累计本局时间。</summary>
         internal void Init(BattleInitData initData, Guid localAvatarId, NetworkClock clock, MobaInputSystem input, Action<FixedFrameContext> onFixedTick)
@@ -63,6 +66,25 @@ namespace Moba.Client
                     Controls = new BattleInputController(this, input);
                 }
                 _onFixedTick = onFixedTick;
+                _lastTimestamp = Stopwatch.GetTimestamp();
+            }
+            catch
+            {
+                UnInit();
+                throw;
+            }
+        }
+
+        internal void InitReplay(string path, BattleConfig config)
+        {
+            var map = LoadMap();
+            // 客户端与录制端是不同程序集。快照播放仍校验地图、同步布局和配置。
+            var file = new BattleReplayFile(File.OpenRead(path), config.Definitions, map, requireLogicBuild: false);
+            Replay = new ClientBattleReplay(file);
+            BattleId = file.Init.BattleId;
+            try
+            {
+                Replay.Init(this);
                 _lastTimestamp = Stopwatch.GetTimestamp();
             }
             catch
@@ -97,6 +119,12 @@ namespace Moba.Client
             long now = Stopwatch.GetTimestamp();
             long elapsed = now - _lastTimestamp;
             _lastTimestamp = now;
+
+            if (IsReplay)
+            {
+                Replay.Update(this, (double)elapsed / Stopwatch.Frequency);
+                return;
+            }
 
             if (Timeline.IsInitialized)
             {
@@ -183,6 +211,8 @@ namespace Moba.Client
         internal void UnInit()
         {
             _onFixedTick = null;
+            Replay?.Dispose();
+            Replay = null;
             _clock.Reset();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             MovementTrace.Clear();

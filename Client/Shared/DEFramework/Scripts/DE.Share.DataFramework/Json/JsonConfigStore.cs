@@ -14,6 +14,7 @@ namespace DE.Share.DataFramework
     public sealed class JsonConfigStore<T> where T : class
     {
         private readonly string _relativeDirectory;
+        private readonly string _singletonFileName;
         private readonly Func<T, int> _key;
         private readonly Action<T> _validate;
 
@@ -21,6 +22,13 @@ namespace DE.Share.DataFramework
         {
             _relativeDirectory = relativeDirectory;
             _key = key;
+            _validate = validate;
+        }
+
+        public JsonConfigStore(string relativeFilePath, Action<T> validate)
+        {
+            _relativeDirectory = Path.GetDirectoryName(relativeFilePath);
+            _singletonFileName = Path.GetFileName(relativeFilePath);
             _validate = validate;
         }
 
@@ -40,6 +48,8 @@ namespace DE.Share.DataFramework
         }
 
         public string GetFilePath(int id, string dataRoot) => Path.Combine(GetDirectory(dataRoot), FileName(id));
+
+        public string GetFilePath(string dataRoot) => Path.Combine(GetDirectory(dataRoot), _singletonFileName);
 
         public IEnumerable<string> EnumerateFiles(string dataRoot) =>
             Directory.EnumerateFiles(GetDirectory(dataRoot), "*.json").OrderBy(path => path, StringComparer.Ordinal);
@@ -104,10 +114,10 @@ namespace DE.Share.DataFramework
             {
                 throw new InvalidDataException($"{typeof(T).Name} cannot be null.");
             }
-            string expected = FileName(_key(config));
+            string expected = _singletonFileName ?? FileName(_key(config));
             if (fileName != null && fileName != expected)
             {
-                throw new InvalidDataException($"Expected file name '{expected}' for this ID.");
+                throw new InvalidDataException($"Expected file name '{expected}' for {typeof(T).Name}.");
             }
             _validate(config);
         }
@@ -139,14 +149,13 @@ namespace DE.Share.DataFramework
         public void Save(T config, string dataRoot)
         {
             string json = Serialize(config);
-            string directory = GetDirectory(dataRoot);
-            Directory.CreateDirectory(directory);
-            string path = Path.Combine(directory, FileName(_key(config)));
+            string path = _singletonFileName != null ? GetFilePath(dataRoot) : GetFilePath(_key(config), dataRoot);
+            if (_singletonFileName == null) Directory.CreateDirectory(Path.GetDirectoryName(path));
             string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
                 File.WriteAllText(temp, json, new UTF8Encoding(false));
-                if (File.Exists(path))
+                if (_singletonFileName != null || File.Exists(path))
                 {
                     File.Replace(temp, path, null);
                 }

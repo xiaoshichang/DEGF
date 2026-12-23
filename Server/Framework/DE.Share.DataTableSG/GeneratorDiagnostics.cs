@@ -29,8 +29,12 @@ namespace DE.Share.DataTableSG
             "JSON config '{0}' must be a top-level, public sealed partial class without generic parameters or a base class");
         public static readonly DiagnosticDescriptor InvalidJsonKey = Create("DSG012", "Invalid JSON config key",
             "JSON config '{0}' must have a serialized public int field or readable property named '{1}'");
-        public static readonly DiagnosticDescriptor DuplicateJsonDirectory = Create("DSG013", "Duplicate JSON config directory",
-            "JSON directory '{0}' is used by multiple config types in this compilation");
+        public static readonly DiagnosticDescriptor DuplicateJsonPath = Create("DSG013", "Duplicate JSON config path",
+            "JSON path '{0}' is used by multiple config types in this compilation");
+        public static readonly DiagnosticDescriptor SingletonJsonKey = Create("DSG014", "Singleton JSON config cannot specify a key",
+            "JSON config '{0}' cannot specify both Singleton = true and Key");
+        public static readonly DiagnosticDescriptor SingletonInCollection = Create("DSG015", "Singleton inside JSON collection",
+            "JSON singleton '{0}' cannot be placed in the collection directory '{1}'");
 
         private static DiagnosticDescriptor Create(string id, string title, string message)
         {

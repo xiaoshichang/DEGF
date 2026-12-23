@@ -21,7 +21,7 @@ namespace DE.Share.DataTableSG
             var marker = context.Compilation.GetTypeByMetadataName("DE.Share.DataFramework.JsonConfigAttribute");
             if (marker == null) return;
 
-            var configs = new List<(INamedTypeSymbol Type, string Directory, string Key)>();
+            var configs = new List<(INamedTypeSymbol Type, string Path, string? Key)>();
             var seen = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
             foreach (var tree in context.Compilation.SyntaxTrees)
             {
@@ -36,33 +36,49 @@ namespace DE.Share.DataTableSG
                     var attribute = type.GetAttributes().FirstOrDefault(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, marker));
                     if (attribute == null) continue;
 
-                    string directory = attribute.ConstructorArguments.FirstOrDefault().Value as string ?? string.Empty;
-                    string key = "Id";
+                    string source = attribute.ConstructorArguments.FirstOrDefault().Value as string ?? string.Empty;
+                    bool singleton = false;
+                    string? key = null;
                     foreach (var argument in attribute.NamedArguments)
                     {
+                        if (argument.Key == "Singleton") singleton = argument.Value.Value is true;
                         if (argument.Key == "Key") key = argument.Value.Value as string ?? string.Empty;
                     }
-                    if (Validate(context, type, directory, key)) configs.Add((type, directory, key));
+                    if (singleton && key != null)
+                    {
+                        Report(context, type, GeneratorDiagnostics.SingletonJsonKey, type.Name);
+                        continue;
+                    }
+                    if (!singleton) key ??= "Id";
+                    if (Validate(context, type, source, key)) configs.Add((type, singleton ? source + ".json" : source, key));
                 }
             }
 
-            foreach (var group in configs.GroupBy(c => c.Directory, StringComparer.OrdinalIgnoreCase))
+            var directories = new HashSet<string>(configs.Where(c => c.Key != null).Select(c => c.Path), StringComparer.OrdinalIgnoreCase);
+            foreach (var group in configs.GroupBy(c => c.Path, StringComparer.OrdinalIgnoreCase))
             {
                 if (group.Count() > 1)
                 {
                     foreach (var config in group)
                     {
-                        Report(context, config.Type, GeneratorDiagnostics.DuplicateJsonDirectory, config.Directory);
+                        Report(context, config.Type, GeneratorDiagnostics.DuplicateJsonPath, config.Path);
                     }
                     continue;
                 }
-                var (type, directory, key) = group.Single();
+                var (type, path, key) = group.Single();
+                // 集合会枚举目录下所有 JSON，单例不能混入同一层。
+                int slash = path.LastIndexOf('/');
+                if (key == null && slash >= 0 && directories.Contains(path.Substring(0, slash)))
+                {
+                    Report(context, type, GeneratorDiagnostics.SingletonInCollection, path, path.Substring(0, slash));
+                    continue;
+                }
                 string hint = type.ToDisplayString().Replace("@", "") + "Loader.g.cs";
-                context.AddSource(hint, SourceText.From(JsonConfigEmitter.Emit(type, directory, key), Encoding.UTF8));
+                context.AddSource(hint, SourceText.From(JsonConfigEmitter.Emit(type, path, key), Encoding.UTF8));
             }
         }
 
-        private static bool Validate(GeneratorExecutionContext context, INamedTypeSymbol type, string directory, string key)
+        private static bool Validate(GeneratorExecutionContext context, INamedTypeSymbol type, string source, string? key)
         {
             if (type.ContainingType != null || type.Arity != 0 || type.DeclaredAccessibility != Accessibility.Public ||
                 !type.IsSealed || type.IsStatic || type.BaseType?.SpecialType != SpecialType.System_Object ||
@@ -71,15 +87,18 @@ namespace DE.Share.DataTableSG
             {
                 return Report(context, type, GeneratorDiagnostics.InvalidJsonConfig, type.Name);
             }
-            if (!RowValidator.IsValidSource(directory) || directory.Contains("\\") || directory.Any(char.IsControl))
+            if (!RowValidator.IsValidSource(source) || source.Contains("\\") || source.Any(char.IsControl))
             {
                 return Report(context, type, GeneratorDiagnostics.InvalidSource, type.Name);
             }
-            var member = type.GetMembers(key).FirstOrDefault();
-            if (member == null || member.IsStatic || member.DeclaredAccessibility != Accessibility.Public ||
-                !IsIntKey(member) || !IsSerialized(type, member))
+            if (key != null)
             {
-                return Report(context, type, GeneratorDiagnostics.InvalidJsonKey, type.Name, key);
+                var member = type.GetMembers(key).FirstOrDefault();
+                if (member == null || member.IsStatic || member.DeclaredAccessibility != Accessibility.Public ||
+                    !IsIntKey(member) || !IsSerialized(type, member))
+                {
+                    return Report(context, type, GeneratorDiagnostics.InvalidJsonKey, type.Name, key);
+                }
             }
             string loader = type.Name + "Loader";
             if (type.ContainingNamespace.GetMembers(loader).Any())

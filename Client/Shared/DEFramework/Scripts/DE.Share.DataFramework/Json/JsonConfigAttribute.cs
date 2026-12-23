@@ -2,7 +2,7 @@ using System;
 
 namespace DE.Share.DataFramework
 {
-    /// <summary>为配置类生成同名 Loader。目录相对 Json，文件名为正整数主键。</summary>
+    /// <summary>相对 Json 的无扩展名路径。集合指向主键目录，单例指向固定 JSON 文件。</summary>
     [AttributeUsage(AttributeTargets.Class, Inherited = false)]
     public sealed class JsonConfigAttribute : Attribute
     {
@@ -12,6 +12,7 @@ namespace DE.Share.DataFramework
         }
 
         public string Directory { get; }
+        public bool Singleton { get; set; }
         public string Key { get; set; } = "Id";
     }
 }

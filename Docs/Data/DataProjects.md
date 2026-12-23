@@ -92,18 +92,21 @@ PrefabPath 和 IconPath 均相对于 Unity Assets，分别指向角色 Prefab �
 [JsonConfigGenerator](../../Server/Framework/DE.Share.DataTableSG/Json/JsonConfigGenerator.cs) 与 Excel 生成器在同一个分析器 DLL 中，生成同命名空间的 `<配置类名>Loader`。
 示例见 [HeroConfig](../../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/HeroConfig.cs) 和[英雄校验](../../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/HeroConfig.Validation.cs)。
 
-- 类型使用顶层 `public sealed partial class`，无基类和泛型参数。`[JsonConfig("Hero", Key = nameof(Id))]` 指定相对于 `Json` 的目录及公开的整数主键，省略 `Key` 时使用 `Id`。同一程序集内目录不能重名。
+- 类型使用顶层 `public sealed partial class`，无基类和泛型参数。声明的路径相对 `Json`，不带扩展名。同一程序集内目标路径不能重复。
+- 集合配置 `[JsonConfig("Hero", Key = nameof(Id))]` 按公开的整数主键定位 `Json/Hero/<id>.json`。省略 `Key` 时使用 `Id`。主键必须为正整数，文件名须与主键一致。
+- 单例配置 `[JsonConfig("BattleRules", Singleton = true)]` 直接定位 `Json/BattleRules.json`，无需主键。显式指定 `Key` 或将单例直接放入集合扫描的目录会产生编译错误。Loader 每次加载都重新读取文件，配置实例的生命周期由业务层管理。
 - [JsonConfigStore](../../Client/Shared/DEFramework/Scripts/DE.Share.DataFramework/Json/JsonConfigStore.cs) 使用 `DataContractJsonSerializer`。通过 `DataContract` 与 `DataMember(Name = "...", IsRequired = true)` 指定 JSON 字段名和必填项。使用 Unity 裁剪时保留反射访问的配置类型，参考 [MOBA link.xml](../../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/link.xml)。
-- 每个文件以正整数主键命名。缺少必填成员、根对象的必填引用为空、文件名与主键不符或业务规则不通过时直接报错。业务类可实现 `partial void ValidateConfig()`，通过 `InvalidDataException` 报告错误。校验只读，不补默认值或改写输入。
+- 缺少必填成员、根对象的必填引用为空或业务规则不通过时直接报错。业务类可实现 `partial void ValidateConfig()`，通过 `InvalidDataException` 报告错误。校验只读，不补默认值或改写输入。
 - 运行时从 `DataRuntime.RootDirectory` 同级的 `Json` 目录加载。编辑器显式传入项目数据目录（例如 `Data/MOBA` 的绝对路径），无需先启动游戏。生成器只生成 C# 入口，JSON 仍在读取时解析。
 
 | 生成的入口 | 用途 |
 | --- | --- |
-| `GetDirectory`、`GetFilePath`、`EnumerateFiles` | 定位目录和文件，供编辑器逐项显示错误 |
-| `Read(path)`、`Load(id)`、`LoadAll()` | 按路径、主键或整个目录读取。整批加载按 ID 排序，空目录或任一文件错误时失败 |
+| `GetDirectory`、`GetFilePath(id)`、`EnumerateFiles` | 集合专用，定位目录和文件，供编辑器逐项显示错误 |
+| `Read(path)`、`Load(id)`、`LoadAll()` | 集合专用，按路径、主键或整个目录读取。整批加载按 ID 排序，空目录或任一文件错误时失败 |
+| `GetFilePath()`、`Load()` | 单例专用，定位或直接读取指定文件，可传入 `dataRoot`。文件缺失时直接报错 |
 | `Validate(config)` | 返回错误说明，通过时返回 null |
 | `Deserialize(json)`、`Serialize(config)` | 在内存中读写 JSON，同样执行校验 |
-| `Save(config, dataRoot)` | 校验后在目标目录写临时文件，再替换或创建对应 ID 的 JSON |
+| `Save(config, dataRoot)` | 校验后写入同目录临时文件，再替换目标文件。集合允许新增主键文件，单例要求目标文件已存在 |
 
 ## 读取配置表
 

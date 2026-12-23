@@ -47,14 +47,14 @@ namespace Moba.Client
             _controller = null;
         }
 
-        // 仅小地图和摇杆拦截键鼠，左下空白区只接收左键或触摸。
+        // 等待点选时才向整个战场扩展。上层按钮、头像和菜单仍由 UGUI 优先处理。
         public override bool Raycast(Vector2 screen, Camera eventCamera)
         {
             if (_controller == null || !base.Raycast(screen, eventCamera))
             {
                 return false;
             }
-            if (RectTransformUtility.RectangleContainsScreenPoint(_mapRect, screen)
+            if (_controller.Abilities?.State.Selecting == true || RectTransformUtility.RectangleContainsScreenPoint(_mapRect, screen)
                 || RectTransformUtility.RectangleContainsScreenPoint(_stick, screen))
             {
                 return true;
@@ -68,7 +68,7 @@ namespace Moba.Client
 
         public void OnPointerDown(PointerEventData e)
         {
-            if (e.button != PointerEventData.InputButton.Left || !_controller.CanControl)
+            if (e.button != PointerEventData.InputButton.Left || _controller?.Abilities == null || !_controller.CanControl)
             {
                 return;
             }
@@ -83,21 +83,31 @@ namespace Moba.Client
             }
             else
             {
-                if (_move.HasValue || _controller.MovementStopped)
-                {
-                    return;
-                }
-                _move = e.pointerId;
-                _moveMouse = ((ExtendedPointerEventData)e).device as Mouse;
-                RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, e.position, null, out _origin);
-                _stick.anchoredPosition = _origin - rectTransform.rect.min;
+                if (_controller.Abilities.BeginPick(e.pointerId)) return;
+                if (!TryStartMove(e)) return;
             }
             _controller.BeginGesture();
         }
 
+        private bool TryStartMove(PointerEventData e)
+        {
+            if (_move.HasValue || _controller.MovementStopped) return false;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, e.pressPosition, null, out var origin);
+            if ((origin.x >= 0 || origin.y >= 0) && !RectTransformUtility.RectangleContainsScreenPoint(_stick, e.pressPosition))
+                return false;
+            _move = e.pointerId;
+            _moveMouse = (e as ExtendedPointerEventData)?.device as Mouse;
+            _origin = origin;
+            _stick.anchoredPosition = _origin - rectTransform.rect.min;
+            return true;
+        }
+
+        private bool Moved(PointerEventData e) =>
+            (e.position - e.pressPosition).magnitude >= _controller.StickStartRadius * rectTransform.lossyScale.x;
+
         public void OnDrag(PointerEventData e)
         {
-            if (e.button != PointerEventData.InputButton.Left)
+            if (e.button != PointerEventData.InputButton.Left || _controller == null)
             {
                 return;
             }
@@ -108,6 +118,12 @@ namespace Moba.Client
             else if (e.pointerId == _look)
             {
                 ObserveMap(e.position);
+            }
+            else if (_controller.Abilities?.State is { Selecting: true } state && state.PointerId == e.pointerId && Moved(e))
+            {
+                // 左下区域轻点选目标，拖过起步阈值时改由摇杆持有该触点，保留待选技能。
+                _controller.Abilities.EndPick(e.pointerId, e.position, true);
+                if (TryStartMove(e)) MoveStick(e.position);
             }
         }
 
@@ -135,6 +151,12 @@ namespace Moba.Client
             {
                 _look = null;
                 _controller.EndObserve(smooth: true);
+            }
+            else if (_controller?.Abilities?.State.Selecting == true)
+            {
+                var abilities = _controller.Abilities;
+                if (abilities.State.PointerId == e.pointerId && BattleAbilityButton.Cancelled(e)) abilities.Cancel();
+                else abilities.EndPick(e.pointerId, e.position, Moved(e));
             }
         }
 
@@ -178,6 +200,7 @@ namespace Moba.Client
 
         private void Cancel()
         {
+            _controller?.Abilities?.Cancel();
             if (_move.HasValue)
             {
                 ReleaseMove();
@@ -187,6 +210,11 @@ namespace Moba.Client
                 _look = null;
                 _controller.EndObserve(smooth: false);
             }
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) Cancel();
         }
 
         protected override void OnDisable()

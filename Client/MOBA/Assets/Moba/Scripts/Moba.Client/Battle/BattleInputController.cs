@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using Assets.Scripts.DE.Client.Framework;
+using Moba.Share.Data;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 namespace Moba.Client
 {
-    /// <summary>采集本局摇杆和镜头操作，失焦时收回持续输入。</summary>
+    /// <summary>采集本局摇杆、技能和镜头操作，失焦或指针设备断开时收回持续输入。</summary>
     internal sealed class BattleInputController
     {
         private readonly ClientBattle _battle;
@@ -21,7 +22,20 @@ namespace Moba.Client
 
         internal bool CanControl => _actions.CanReadInput && ViewCamera.CameraReady;
         internal bool MovementStopped => _battle.FrameStateSync.IsStopped;
+        internal float StickStartRadius => _battle.Input.StickThresholds.StartRadius;
         internal event Action Cancelled;
+        internal BattleAbilityInputController Abilities { get; private set; }
+
+        internal void BindAbilities(BattleConfig config, RectTransform[] plates)
+        {
+            Abilities = new BattleAbilityInputController(_battle, config, plates);
+        }
+
+        internal void UnbindAbilities()
+        {
+            Abilities?.Cancel();
+            Abilities = null;
+        }
 
         internal BattleInputController(ClientBattle battle, MobaInputSystem input)
         {
@@ -31,6 +45,7 @@ namespace Moba.Client
             _drag = input.Pan;
             _zoom = input.Zoom;
             _actions.Cancelled += Cancel;
+            InputSystem.onDeviceChange += OnDeviceChange;
             _actions.SetEnabled(true);
         }
 
@@ -44,15 +59,20 @@ namespace Moba.Client
                 _battle.Input.ReleaseStick();
                 return;
             }
-            var camera = CameraModule.Instance.OutputCamera.transform;
-            var right = new Vector2(camera.right.x, camera.right.z).normalized;
-            var forward = new Vector2(camera.forward.x, camera.forward.z).normalized;
-            var direction = (right * delta.x + forward * delta.y).normalized;
+            var direction = WorldDirection(delta);
             // 和上次接受的方向比较，缓慢连续画圈也能累积到转向阈值。
             if (previous == Vector2.zero || Vector2.Angle(previous, direction) >= thresholds.TurnDegrees)
             {
                 _battle.Input.StickDirection = direction;
             }
+        }
+
+        internal static Vector2 WorldDirection(Vector2 delta)
+        {
+            var camera = CameraModule.Instance.OutputCamera.transform;
+            var right = new Vector2(camera.right.x, camera.right.z).normalized;
+            var forward = new Vector2(camera.forward.x, camera.forward.z).normalized;
+            return (right * delta.x + forward * delta.y).normalized;
         }
 
         internal void ReleaseStick() => _battle.Input.ReleaseStick();
@@ -66,6 +86,7 @@ namespace Moba.Client
         /// <summary>在本轮逻辑帧采样前读取镜头动作，触摸和左键手势优先。</summary>
         internal void Update()
         {
+            Abilities?.Update();
             if (!CanControl)
             {
                 return;
@@ -109,15 +130,23 @@ namespace Moba.Client
         private void Cancel()
         {
             ViewCamera.StopDrag();
+            Abilities?.Cancel();
             _battle.Input.CancelHeldAbility();
             // 由持有触点的手势层统一松开摇杆或结束观察，与正常抬手走同一条路径。
             Cancelled?.Invoke();
         }
 
+        private void OnDeviceChange(InputDevice device, InputDeviceChange change)
+        {
+            if (device is Pointer && change is InputDeviceChange.Removed or InputDeviceChange.Disconnected) Cancel();
+        }
+
         /// <summary>在释放镜头和指令队列之前停用本局动作。</summary>
         internal void UnInit()
         {
+            InputSystem.onDeviceChange -= OnDeviceChange;
             _actions.SetEnabled(false);
+            UnbindAbilities();
             _actions.Cancelled -= Cancel;
         }
     }

@@ -9,6 +9,17 @@ namespace Moba.Client
 {
     internal static partial class BattleDebugCommands
     {
+        [Preserve, GMCommand("Show local ability input and the latest submitted ability command.", "battle.debug.ability")]
+        private static string ShowAbilityInput()
+        {
+            var battle = Current;
+            if (battle?.Controls?.Abilities is not { } abilities) return NoBattle;
+            var state = abilities.State;
+            return $"Phase={state.Phase} Slot={state.Slot} Mode={state.InputMode} BeginSeq={state.BeginCommandSeq} " +
+                $"First={state.FirstTarget.Value} Preview={state.PreviewTarget.Kind} Pending={battle.Input.PendingCommands.Count} " +
+                battle.Input.AbilityDiagnostics;
+        }
+
         [Preserve, GMCommand("Show the authoritative ability, target, movement control and chase path.", "battle.target.show")]
         private static string ShowTarget() => InspectTargets("show");
 

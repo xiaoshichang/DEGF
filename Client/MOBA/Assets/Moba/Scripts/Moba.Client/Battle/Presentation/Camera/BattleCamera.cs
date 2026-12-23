@@ -83,6 +83,14 @@ namespace Moba.Client
 
         internal void StopDrag() => _dragging = false;
 
+        internal static bool TryGroundPoint(Vector2 screen, out Vector3 point)
+        {
+            var ray = CameraModule.Instance.OutputCamera.ScreenPointToRay(screen);
+            bool hit = Ground.Raycast(ray, out float distance);
+            point = ray.GetPoint(distance);
+            return hit;
+        }
+
         internal void PanAndZoom(Vector2 position, bool startDrag, bool held, float scroll)
         {
             _dragging &= held;
@@ -94,12 +102,10 @@ namespace Moba.Client
             {
                 _camera.Zoom(-scroll * 1.5f);
             }
-            var ray = CameraModule.Instance.OutputCamera.ScreenPointToRay(position);
-            if (!Ground.Raycast(ray, out float distance))
+            if (!TryGroundPoint(position, out var point))
             {
                 return;
             }
-            var point = ray.GetPoint(distance);
             if (startDrag)
             {
                 _dragging = true;

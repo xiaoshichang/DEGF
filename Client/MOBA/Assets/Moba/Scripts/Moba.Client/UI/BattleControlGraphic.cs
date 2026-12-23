@@ -3,12 +3,22 @@ using UnityEngine.UI;
 
 namespace Moba.Client
 {
-    /// <summary>摇杆和预留键共用的圆形底盘。按控件尺寸生成网格，移动摇杆头无需重建。</summary>
+    /// <summary>摇杆和能力键共用的圆形底盘。按控件尺寸生成网格，移动摇杆头无需重建。</summary>
     [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class BattleControlGraphic : MaskableGraphic
     {
         internal enum Kind { Stick, Knob, Attack, Skill }
         internal Kind Control;
+        private bool _highlight;
+        internal bool Highlight
+        {
+            set
+            {
+                if (_highlight == value) return;
+                _highlight = value;
+                SetVerticesDirty();
+            }
+        }
 
         public override bool Raycast(Vector2 point, Camera camera)
         {
@@ -25,8 +35,9 @@ namespace Moba.Client
             bool knob = Control == Kind.Knob;
             Color32 rim = Control == Kind.Attack ? new Color32(225, 187, 120, 205)
                 : new Color32(154, 222, 244, stick ? (byte)145 : (byte)204);
-            Ring(mesh, 0, r, new Color32(9, 24, 46, stick ? (byte)95 : (byte)186));
-            Ring(mesh, r - 3, r, rim);
+            if (_highlight) rim = new Color32(255, 218, 127, 255);
+            Ring(mesh, 0, r, _highlight ? new Color32(25, 116, 154, 241) : new Color32(9, 24, 46, stick ? (byte)95 : (byte)186));
+            Ring(mesh, r - (_highlight ? 6 : 3), r, rim);
             Ring(mesh, r - 9, r - 8, new Color32(190, 227, 255, 105));
             if (knob)
             {

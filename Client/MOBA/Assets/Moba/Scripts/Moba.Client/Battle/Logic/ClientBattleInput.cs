@@ -31,7 +31,10 @@ namespace Moba.Client
         private uint _lastPredictedCommandSeq;
         private (sbyte X, sbyte Y) _submitted;
         private (AbilitySlot Slot, uint Sequence) _held;
-        private bool _cancelHeld;
+        private bool _releasePending;
+        private BattleCommand? _finish;
+        private (sbyte X, sbyte Y) _beforeFinish;
+        private bool _stopBeforeFinish;
         private ulong _lastSampleFrameID;
 
         internal ClientBattleInput(ClientBattle owner)
@@ -42,6 +45,9 @@ namespace Moba.Client
         /// <summary>按提交顺序保留本局尚未确认的输入。</summary>
         public IReadOnlyCollection<ClientBattleInputRecord> PendingCommands => _pending;
         public uint LastSentCommandSeq { get; private set; }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal string AbilityDiagnostics { get; private set; } = "Last=None";
+#endif
         /// <summary>触点只更新世界方向。预测和重放仅消费成功提交的量化指令。</summary>
         public Vector2 StickDirection { get; internal set; }
         internal (float StartRadius, float ReleaseRadius, float TurnDegrees) StickThresholds { get; set; } = (14, 9, 1);
@@ -49,21 +55,43 @@ namespace Moba.Client
         // 失焦后可能不再收到下一次 Update，释放时立即同步零方向。
         internal void ReleaseStick()
         {
+            if (StickDirection == default && _submitted == default && !_finish.HasValue) return;
             StickDirection = default;
-            SubmitMovement(default);
+            _releasePending = _finish.HasValue || !SubmitMovement(default);
         }
 
-        // 失焦只取消本地仍按住的操作。队满时保留取消请求，不能把旧触点关联到下一次按下。
+        private (sbyte X, sbyte Y) StickSample =>
+            ((sbyte)Mathf.RoundToInt(StickDirection.x * 127), (sbyte)Mathf.RoundToInt(StickDirection.y * 127));
+
+        // 收尾失败时冻结松手目标及此前的摇杆采样。新的起步和技能不能越过它，也不能覆盖原来的开始序号。
+        internal void FinishHeldAbility(in BattleCommand command)
+        {
+            if (_finish.HasValue || _held != (command.Slot, command.BeginCommandSeq)) return;
+            _finish = command;
+            _beforeFinish = StickSample;
+            _stopBeforeFinish = _releasePending;
+            _releasePending = false;
+            FlushFinish();
+        }
+
+        private bool FlushFinish()
+        {
+            if (_finish is not BattleCommand command) return true;
+            if (!FlushMovement(_beforeFinish, ref _stopBeforeFinish) || !SendAtInputTime(command, out _)) return false;
+            _finish = null;
+            return true;
+        }
+
         internal void CancelHeldAbility()
         {
             if (_held.Sequence == 0) return;
-            _cancelHeld = !SendCommand(BattleCommand.CancelAbility(_held.Slot, _held.Sequence), out _);
+            FinishHeldAbility(BattleCommand.CancelAbility(_held.Slot, _held.Sequence));
         }
 
         // 起步和停止不等换帧，转向只采当前逻辑步前最后一次拖动。未校时时用权威帧节流。
         internal void UpdateMovement()
         {
-            if (_cancelHeld) CancelHeldAbility();
+            if (!FlushFinish()) return;
             if (_owner.FrameStateSync.IsStopped)
             {
                 ReleaseStick();
@@ -73,18 +101,25 @@ namespace Moba.Client
             ulong frame = timeline.IsPredictionReady ? timeline.PredictionFrameID : _owner.FrameStateSync.LastAppliedServerFrameID;
             bool newStep = frame != _lastSampleFrameID;
             _lastSampleFrameID = frame;
-            if (!newStep && _submitted != default && StickDirection != Vector2.zero)
+            if (!newStep && !_releasePending && _submitted != default && StickDirection != Vector2.zero)
             {
                 return;
             }
-            SubmitMovement(((sbyte)Mathf.RoundToInt(StickDirection.x * 127), (sbyte)Mathf.RoundToInt(StickDirection.y * 127)));
+            FlushMovement(StickSample, ref _releasePending);
         }
 
-        private void SubmitMovement((sbyte X, sbyte Y) direction)
+        private bool FlushMovement((sbyte X, sbyte Y) direction, ref bool stopPending)
+        {
+            if (stopPending && !SubmitMovement(default)) return false;
+            stopPending = false;
+            return SubmitMovement(direction);
+        }
+
+        private bool SubmitMovement((sbyte X, sbyte Y) direction)
         {
             if (direction == _submitted)
             {
-                return;
+                return true;
             }
             // 时间轴刚跨过帧边界时，这一步尚未模拟，转向可以在本步生效。
             var timeline = _owner.Timeline;
@@ -93,11 +128,19 @@ namespace Moba.Client
             {
                 target = timeline.PredictionFrameID > _owner.CurrentFrameID ? timeline.PredictionFrameID : timeline.InputTargetFrameID;
             }
-            SendCommand(target, BattleCommand.MoveDirection(direction.X, direction.Y), out _);
+            return SendCommand(target, BattleCommand.MoveDirection(direction.X, direction.Y), out _);
         }
 
         /// <summary>只有本人已开始预测才建议执行帧。未启用时仍由服务器按收到操作的时刻调度。</summary>
         public bool SendCommand(in BattleCommand command, out uint commandSeq)
+        {
+            commandSeq = 0;
+            if (!FlushFinish()) return false;
+            if (command.Type != BattleCommandType.MoveDirection && !FlushMovement(StickSample, ref _releasePending)) return false;
+            return SendAtInputTime(command, out commandSeq);
+        }
+
+        private bool SendAtInputTime(in BattleCommand command, out uint commandSeq)
         {
             ulong targetFrameID = _owner.Prediction.IsActive ? _owner.Timeline.InputTargetFrameID : 0;
             return SendCommand(targetFrameID, command, out commandSeq);
@@ -132,14 +175,18 @@ namespace Moba.Client
             else if (command.Type == BattleCommandType.BeginAbility)
             {
                 _held = (command.Slot, next);
-                _cancelHeld = false;
             }
             else if (command.BeginCommandSeq != 0 && _held == (command.Slot, command.BeginCommandSeq))
             {
                 _held = default;
-                _cancelHeld = false;
             }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (command.Type != BattleCommandType.MoveDirection)
+            {
+                var target = command.Target;
+                AbilityDiagnostics = $"Last={command.Type} Seq={next} Slot={command.Slot} Begin={command.BeginCommandSeq} " +
+                    $"Target={target.Kind} Entity={target.EntityId.Value},{target.SecondEntityId.Value} Vector={target.Vector}";
+            }
             _owner.Traffic.Inputs.Record(message.Length);
 #endif
             LastSentCommandSeq = next;
@@ -209,7 +256,9 @@ namespace Moba.Client
             StickDirection = default;
             _submitted = default;
             _held = default;
-            _cancelHeld = false;
+            _finish = null;
+            _releasePending = _stopBeforeFinish = false;
+            _beforeFinish = default;
             _lastSampleFrameID = 0;
             _lastPredictedCommandSeq = 0;
             LastSentCommandSeq = 0;

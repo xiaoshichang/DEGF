@@ -49,7 +49,7 @@ Android 玩家和 AI 英雄共用 [HeroShadow 材质](../Client/MOBA/Assets/Moba
 
 [MOBA 动作资源](../Client/MOBA/Assets/Moba/Asb/Input/MobaInputActions.inputactions) 由 [MobaInputSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Input/MobaInputSystem.cs) 随会话加载和释放。
 登录、画质弹窗、大厅和房间各自绑定快捷键。编辑文本时保留输入框提交，暂停普通快捷键。大厅和房间按钮通过玩家对象发起请求。
-战斗 HUD 与 Battle 动作组共存。展开离房菜单或 GM 面板会立即松开摇杆、结束小地图观察并停止镜头拖动，对局继续运行。
+战斗 HUD 与 Battle 动作组共存。展开离房菜单或 GM 面板会立即取消当前技能手势、松开摇杆、结束小地图观察并停止镜头拖动，对局继续运行。
 
 ## 编辑器手游操作
 
@@ -62,7 +62,9 @@ Android 玩家和 AI 英雄共用 [HeroShadow 材质](../Client/MOBA/Assets/Moba
 | 左键在左下区域按住并拖动 | 按下处为摇杆中心。拖出死区后按屏幕方向全速移动。回中、释放或失焦时停止，恢复焦点后重新按下 |
 | 左键按住或拖动小地图 | 小地图紧贴安全区左上角。蓝、红框头像区分阵营，本人头像用金框置顶，浅色框表示镜头视口。按住查看对应位置，松手后用 0.15 秒平滑回到正在移动的本人。再次按下可中断回跟 |
 | 按住小地图右侧的本人头像 | 显示[自身属性](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleAttributePreview.cs)，松开原触点或失焦即收起。生命和法力显示当前值与上限，其余 12 项显示有效值，时间为秒，距离为米 |
-| 右上角 `MENU` → `Leave Room` | 结束当前对局并离房。右下角普攻和三个技能键仅占位 |
+| 右下角 `ATK` | 松手提交普攻，服务器保留有效锁定或自动选敌。直接点击英雄不会发起普攻 |
+| 右下角 `1`、`2`、`3` | 按[各槽操作提示](#战斗技能操作)点按、拖动或按住。一次只处理一个技能手势，可同时使用移动摇杆 |
+| 右上角 `MENU` → `Leave Room` | 结束当前对局并离房 |
 
 [触点处理](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleGestures.cs)按落指区域分配手势，拖过其他区域不换手。
 [战斗输入控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleInputController.cs) 按镜头朝向换算摇杆方向，写入 `CurrentBattle.Input.StickDirection`。起步、转向和停止才提交[移动指令](Protocol/MobaBattleInput.md#移动与停止)。小地图观察不改变移动方向。
@@ -71,7 +73,7 @@ Android 玩家和 AI 英雄共用 [HeroShadow 材质](../Client/MOBA/Assets/Moba
 [小地图](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleMinimap.cs)按局从导航格绘制，按相同的偏航角旋转。双方英雄头像裁成圆形并保持正向，跟随场景中的显示位置，靠近时允许重叠。头像、镜头四角的地面投影和按住观察共用底图坐标。
 
 没有触控手势且菜单关闭时，滚轮缩放，中键拖动镜头，空格恢复跟随。右键点地和 S 键不再控制英雄。
-斜推向墙时英雄面朝摇杆方向沿墙滑动。正顶墙或卡角时停住，转离即可继续。共享寻路保留给后续 AI。
+斜推向墙时英雄面朝摇杆方向沿墙滑动。正顶墙或卡角时停住，转离即可继续。摇杆回中时允许[自动追击](#追击与移动控制)。
 联机战斗默认开启[本人移动预测](MobaNetworkTiming.md#本人寻路与移动预测)和[本人表现平滑修正](MobaNetworkTiming.md#本人表现平滑修正)。
 Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)控制预测、平滑、自适应缓冲大小调节和网络面板。
 
@@ -112,12 +114,32 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 `battle.attr.add` 参数依次为属性名、运算名和数值，每次添加独立的一组修正。`update` 和 `remove` 用回执或列表中的实际编号，只能操作本局当前主控英雄上由 GM 创建的句柄。无效编号直接报错。
 数值最多四位小数，允许的属性与运算组合见[属性写入规则](MobaHeroAttributes.md#运行时读写)。资源命令使用正整数。直接扣至 0 生命后普通治疗和回蓝均停止，当前阶段需重新开局恢复。
 
+### 战斗技能操作
+
+[按钮](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleAbilityButton.cs)按槽位读取本局技能配置。[本地控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAbilityInputController.cs) 保存手势和预览，确认后提交[标准战斗指令](Protocol/MobaBattleInput.md#客户端发送)。当前可以建立意图和追击，尚未执行技能、扣蓝、更新冷却或绘制完整范围指示器。
+
+| 按钮提示 | 操作 |
+| --- | --- |
+| TAP、TOGGLE | 松手提交一次自身请求。开关状态由后续能力执行系统维护 |
+| MOVE | 松手使用当前摇杆方向，回中时沿本人逻辑朝向 |
+| ENEMY、ALLY | 点击技能后点击场景英雄或头顶状态牌。选择友方时可以点击本人头像，平时按住头像仍查看属性 |
+| PAIR | 依次选两名不同敌人。首个目标失效或离开射程时重新选择，第二个无效时保留第一个 |
+| PLACE | 点击技能后点击地面。左下区域轻点选位置，拖过摇杆起步阈值改为移动，保留待选技能 |
+| AIM | 拖动轮盘瞄准，松手提交。落点距离随拖动比例增加到技能射程。未拖出死区则放弃 |
+| HOLD | 按下时锁定英雄朝向并提交开始，松手提交结束 |
+| CHARGE | 按下开始，拖动调整目标，松手携带开始序号和最终目标提交。目标无效时取消，满蓄自动提交留给后续执行系统 |
+
+拖入 CANCEL 后松手放弃，移出可继续调整。等待点选时可点 CANCEL 或原键退出，点其他键可切换。失焦、进入后台、设备断开和关闭面板会收回手势。只有已发出开始指令的操作需要向服务器发送取消。
+
+[单位拾取](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAbilityTargetPicker.cs) 优先命中状态牌，再按屏幕距离和局内实体编号选取合法候选。PICKED 和双目标序号只表示本机选择，权威结果见下方 GM。超距单体按技能配置拒绝或追击，允许限制落点的技能提交原始请求点。
+
 ### 选敌 GM
 
 使用 Unity 编辑器或开发包连接 Debug 服务端。进入联机战斗后，输入 `search battle.target.` 查看[命令](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Diagnostics/BattleDebugCommands.Targeting.cs)。先用 `show` 查看自己，再用 `list` 查看附近敌人。示例的实体编号和开始序号均需换成本局实际值。
 
 | 示例 | 用途 |
 |---|---|
+| `battle.debug.ability` | 查看本机操作阶段、未确认队列长度和最近成功发出的能力指令、序号及参数。打开 GM 面板会取消正在进行的手势 |
 | `battle.target.show` | 查询主控实体、位置、射程、搜索半径、意图、移动控制、运动状态及追击失败原因。地面目标同时显示请求点和当前有效点 |
 | `battle.target.list` | 按距离和 ID 列出普攻搜索圈内的合法敌人。远处已锁定的目标可能只在 show 中出现 |
 | `battle.target.attack` / `battle.target.attack 7` | 自动普攻或点选局内实体 7，传入的编号不是英雄配置 ID |

@@ -103,6 +103,11 @@ namespace Moba.Client
             if (_pointer.HasValue || e.button != PointerEventData.InputButton.Left || _controls?.CanControl != true)
                 return;
 
+            if (_controls.Abilities?.SelectingAlly == true)
+            {
+                _controls.Abilities.BeginPick(e.pointerId);
+                return;
+            }
             _pointer = e.pointerId;
             _first = true;
             _panel.SetActive(true);
@@ -111,6 +116,16 @@ namespace Moba.Client
 
         public void OnPointerUp(PointerEventData e)
         {
+            if (e.button == PointerEventData.InputButton.Left && _controls?.Abilities?.SelectingAlly == true)
+            {
+                var abilities = _controls.Abilities;
+                if (abilities.State.PointerId == e.pointerId && BattleAbilityButton.Cancelled(e)) abilities.Cancel();
+                else
+                {
+                    bool outside = !RectTransformUtility.RectangleContainsScreenPoint((RectTransform)transform, e.position);
+                    abilities.EndPick(e.pointerId, e.position, outside, self: true);
+                }
+            }
             if (_pointer == e.pointerId && e.button == PointerEventData.InputButton.Left)
                 Hide();
         }

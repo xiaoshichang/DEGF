@@ -1,0 +1,110 @@
+using Assets.Scripts.DE.Client.Framework;
+using FixedNumerics;
+using Moba.Battle;
+using UnityEngine;
+
+namespace Moba.Client
+{
+    /// <summary>按玩家看到的模型和名牌拾取候选。实际阵营、距离和锁定仍由权威端复核。</summary>
+    internal sealed class BattleAbilityTargetPicker
+    {
+        private readonly BattleHero _source;
+        private readonly BattleHeroPresentation _views;
+        private readonly RectTransform[] _plates;
+        private readonly BattleEntitySystem _entities;
+        private readonly BattleTargetingSystem _targeting;
+
+        internal BattleAbilityTargetPicker(BattleHero source, BattleHeroPresentation views, RectTransform[] plates)
+        {
+            _source = source;
+            _views = views;
+            _plates = plates;
+            _entities = source.Battle.GetSystem<BattleEntitySystem>();
+            _targeting = source.Battle.GetSystem<BattleTargetingSystem>();
+        }
+
+        internal static BattleTarget Direction(Vector2 direction) =>
+            BattleTarget.FromDirection(new FixedVector2((FixedPoint)direction.x, (FixedPoint)direction.y));
+
+        internal static BattleTarget Ground(Vector2 screen)
+        {
+            if (!BattleCamera.TryGroundPoint(screen, out var point)) return default;
+            return BattleTarget.FromPoint(new FixedVector2((FixedPoint)point.x, (FixedPoint)point.z));
+        }
+
+        internal BattleTarget Aim(AbilitySpec spec, Vector2 offset, float radius)
+        {
+            if (offset.sqrMagnitude < 12 * 12) return default;
+            var direction = BattleInputController.WorldDirection(offset);
+            var type = spec.Ability.TargetType;
+            if (type == AbilityTargetType.Direction) return Direction(direction);
+
+            var distance = spec.CastRange * (FixedPoint)Mathf.Clamp01(offset.magnitude / radius);
+            var point = _source.Transform.Position + Direction(direction).Vector * distance;
+            if (type == AbilityTargetType.Point) return BattleTarget.FromPoint(point);
+
+            // 单体轮盘用落点附近的屏幕候选，仍须明确命中一个单位。
+            var screen = CameraModule.Instance.OutputCamera.WorldToScreenPoint(BattleHeroPose.ToWorld(point) + Vector3.up);
+            return screen.z > 0 ? PickUnit(screen, type) : default;
+        }
+
+        internal BattleTarget PickUnit(Vector2 screen, AbilityTargetType type)
+        {
+            var camera = CameraModule.Instance.OutputCamera;
+            var entities = _entities.Entities;
+            BattleEntityId best = default;
+            float bestDistance = float.PositiveInfinity;
+            bool onPlate = false;
+            for (int i = 0; i < entities.Count; ++i)
+            {
+                if (entities[i] is not BattleHero candidate || !BattleTargetRules.IsSelectable(candidate)
+                    || !BattleTargetRules.IsVisible(_source, candidate)
+                    || BattleTargetRules.IsAlly(_source, candidate) != (type == AbilityTargetType.Ally)) continue;
+
+                int slot = candidate.Seat.SeatId - 1;
+                var plate = _plates[slot];
+                var position = _views.HeroPosition(slot);
+                var center = camera.WorldToScreenPoint(position + Vector3.up * 1.15f);
+                if (center.z <= 0) continue;
+                bool hit = plate.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(plate, screen);
+                float distance = (screen - (Vector2)(hit ? plate.position : center)).sqrMagnitude;
+                if (!hit)
+                {
+                    // 拉近镜头后，脚底和头部也应当能点中。
+                    Vector2 feet = camera.WorldToScreenPoint(position);
+                    Vector2 axis = (Vector2)camera.WorldToScreenPoint(position + Vector3.up * 2.3f) - feet;
+                    float along = Mathf.Clamp01(Vector2.Dot(screen - feet, axis) / Mathf.Max(axis.sqrMagnitude, 1f));
+                    distance = (screen - feet - axis * along).sqrMagnitude;
+                }
+                float radius = 55 * plate.lossyScale.x;
+                if (!hit && (onPlate || distance > radius * radius)) continue;
+                if (hit == onPlate && (distance > bestDistance || distance == bestDistance && candidate.Id.Value >= best.Value)) continue;
+                best = candidate.Id;
+                bestDistance = distance;
+                onPlate = hit;
+            }
+            return best.IsValid ? BattleTarget.FromEntity(best) : default;
+        }
+
+        internal bool ValidFirst(AbilitySpec spec, BattleEntityId id)
+        {
+            var query = new BattleTargetQuery(_source.Id, _source.Transform.Position, spec.CastRange, BattleTargetRelation.Enemy);
+            return _entities.TryGetEntity(id, out var entity) && entity is BattleHero hero
+                && BattleTargetRules.TryGetCandidateDistance(_source, hero, query, out _);
+        }
+
+        internal string Error(AbilitySpec spec, in BattleTarget target)
+        {
+            if (target.Kind == BattleTargetKind.None) return "No valid target";
+            var result = _targeting.ValidateTarget(_source, spec, target);
+            if (result.Status != BattleTargetStatus.Invalid) return null;
+            return result.Failure switch
+            {
+                BattleTargetFailure.OutOfRange => "Out of range",
+                BattleTargetFailure.DuplicateTarget => "Choose a different enemy",
+                BattleTargetFailure.InvalidPosition => "Outside the map",
+                _ => "Invalid target"
+            };
+        }
+    }
+}

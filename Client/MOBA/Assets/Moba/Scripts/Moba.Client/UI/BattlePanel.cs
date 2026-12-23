@@ -26,6 +26,14 @@ namespace Moba.Client
         private Vector2 _performanceHome;
         private RectTransform _stick;
         private RectTransform _knob;
+        private readonly BattleAbilityButton[] _buttons = new BattleAbilityButton[4];
+        private BattleInputController _controls;
+        private Image _cancelAbility;
+        private RectTransform _aim;
+        private RectTransform _aimKnob;
+        private TMP_Text _hint;
+        private readonly TMP_Text[] _targetMarks = new TMP_Text[2];
+        private readonly TMP_Text[] _buttonHints = new TMP_Text[4];
         private GameObject _menu;
         private TMP_Text _clock;
         private TMP_Text _latency;
@@ -124,10 +132,53 @@ namespace Moba.Client
 
             _stick = Disc(_layout.Body, BattleControlGraphic.Kind.Stick, Vector2.zero, Vector2.zero, 218);
             _knob = Disc(_stick, BattleControlGraphic.Kind.Knob, center, Vector2.zero, 80);
-            _layout.Label(Disc(_layout.Body, BattleControlGraphic.Kind.Attack, bottomRight, new(-152, 142), 174), "ATK", 32, gold);
-            _layout.Label(Disc(_layout.Body, BattleControlGraphic.Kind.Skill, bottomRight, new(-356, 100), 114), "1", 34, Color.white);
-            _layout.Label(Disc(_layout.Body, BattleControlGraphic.Kind.Skill, bottomRight, new(-287, 261), 114), "2", 34, Color.white);
-            _layout.Label(Disc(_layout.Body, BattleControlGraphic.Kind.Skill, bottomRight, new(-123, 346), 114), "3", 34, Color.white);
+            var cancel = Create(_layout.Body, "Cancel ability", bottomRight, new(-141, 531), new(170, 78));
+            _cancelAbility = Fill(cancel, navy);
+            _cancelAbility.raycastTarget = true;
+            _layout.Label(cancel, "CANCEL", 23, Color.white);
+            var cancelButton = cancel.gameObject.AddComponent<Button>();
+            cancelButton.targetGraphic = _cancelAbility;
+            cancelButton.onClick.AddListener(() =>
+            {
+                if (_controls?.Abilities?.State.Selecting == true) _controls.Abilities.Cancel();
+            });
+            cancel.gameObject.SetActive(false);
+
+            void AddButton(AbilitySlot slot, Vector2 position)
+            {
+                bool attack = slot == AbilitySlot.BasicAttack;
+                var kind = attack ? BattleControlGraphic.Kind.Attack : BattleControlGraphic.Kind.Skill;
+                var disc = Disc(_layout.Body, kind, bottomRight, position, attack ? 174 : 114);
+                var label = _layout.Label(disc, attack ? "ATK" : ((int)slot).ToString(), attack ? 32 : 34, attack ? gold : Color.white);
+                if (!attack)
+                {
+                    label.rectTransform.anchoredPosition = Vector2.up * 11;
+                    var mode = _layout.Label(disc, "", 16, new Color32(171, 224, 249, 255));
+                    mode.rectTransform.anchoredPosition = Vector2.down * 21;
+                    _buttonHints[(int)slot] = mode;
+                }
+                var button = disc.gameObject.AddComponent<BattleAbilityButton>();
+                button.Init(slot, cancel);
+                _buttons[(int)slot] = button;
+            }
+            AddButton(AbilitySlot.BasicAttack, new(-152, 142));
+            AddButton(AbilitySlot.Skill1, new(-356, 100));
+            AddButton(AbilitySlot.Skill2, new(-287, 261));
+            AddButton(AbilitySlot.Skill3, new(-123, 346));
+            _aim = Disc(_layout.Body, BattleControlGraphic.Kind.Stick, center, Vector2.zero, 2 * BattleAbilityInputController.Radius);
+            _aimKnob = Disc(_aim, BattleControlGraphic.Kind.Knob, center, Vector2.zero, 44);
+            _aim.gameObject.SetActive(false);
+            var hint = Create(_layout.Body, "Ability hint", new(.5f, 1), new(0, -62), new(410, 54));
+            Fill(hint, navy);
+            _hint = _layout.Label(hint, "", 22, Color.white);
+            hint.gameObject.SetActive(false);
+            for (int i = 0; i < _targetMarks.Length; ++i)
+            {
+                var mark = Create(_layout.Body, "Picked target", center, Vector2.zero, new(84, 30));
+                Fill(mark, navy);
+                _targetMarks[i] = _layout.Label(mark, "", 18, gold);
+                mark.gameObject.SetActive(false);
+            }
             var portrait = _layout.Find<Image>("Player/Icon");
             portrait.raycastTarget = true;
             portrait.raycastPadding = new Vector4(-6, -6, -6, -6);
@@ -156,6 +207,10 @@ namespace Moba.Client
             var battle = Game.CurrentBattle;
             _sync = Game.GetGameSystem<NetworkTimeSync>();
             var views = battle.Presentation.Heroes;
+            _controls = battle.Controls;
+            _controls.BindAbilities(Game.Config, _billboards);
+            foreach (var button in _buttons) button.Input = _controls.Abilities;
+            for (int i = 1; i < _buttons.Length; ++i) _buttonHints[i].text = _controls.Abilities.ButtonHint((AbilitySlot)i);
             _map = new BattleMinimap(_mapRect, battle.Battle.GetSystem<BattleNavigationSystem>().Map, views);
             _gestures.Bind(battle.Controls, _mapRect, _map, _stick, _knob);
             var names = (string[])arg;
@@ -232,6 +287,7 @@ namespace Moba.Client
             {
                 var camera = CameraModule.Instance.OutputCamera;
                 RefreshBillboards(camera, views);
+                RefreshAbilities(battle);
                 _map.Refresh(camera, views);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 // 镜头已完成本帧 LateUpdate，记录与小地图视口相同的画面。
@@ -253,6 +309,42 @@ namespace Moba.Client
                 _ping = ping;
                 _latency.text = ping < 0 ? "-- ms" : $"{ping} ms";
             }
+        }
+
+        private void RefreshAbilities(ClientBattle battle)
+        {
+            var input = _controls?.Abilities;
+            if (input == null) return;
+            var state = input.State;
+            foreach (var button in _buttons) button.Highlight(state);
+            _cancelAbility.gameObject.SetActive(state.Phase != BattleAbilityInputPhase.Idle);
+            _cancelAbility.color = state.IsCancelling ? new Color32(205, 56, 67, 250) : new Color32(110, 44, 62, 230);
+            _aim.gameObject.SetActive(state.Aiming);
+            if (state.Aiming)
+            {
+                _aim.anchoredPosition = state.PressPosition;
+                _aimKnob.anchoredPosition = state.Offset;
+            }
+            var hint = input.Hint;
+            _hint.transform.parent.gameObject.SetActive(hint != null);
+            _hint.text = hint ?? "";
+            var selection = input.Selection;
+            bool pair = state.FirstTarget.IsValid || selection.Kind == BattleTargetKind.EntityPair;
+            MarkTarget(battle, _targetMarks[0], selection.EntityId, pair ? "1 / 2" : "PICKED");
+            MarkTarget(battle, _targetMarks[1], selection.SecondEntityId, "2 / 2");
+        }
+
+        private void MarkTarget(ClientBattle battle, TMP_Text label, BattleEntityId id, string text)
+        {
+            var mark = (RectTransform)label.transform.parent;
+            if (id.IsValid && battle.Battle.GetSystem<BattleEntitySystem>().TryGetEntity(id, out var entity))
+            {
+                var plate = _billboards[((BattleHero)entity).Seat.SeatId - 1];
+                label.text = text;
+                mark.anchoredPosition = plate.anchoredPosition + Vector2.up * 44;
+                mark.gameObject.SetActive(plate.gameObject.activeSelf);
+            }
+            else mark.gameObject.SetActive(false);
         }
 
         private void PositionPerformance()
@@ -277,6 +369,17 @@ namespace Moba.Client
 #endif
             _attributes.Unbind();
             _gestures.Unbind();
+            _controls.UnbindAbilities();
+            _controls = null;
+            foreach (var button in _buttons)
+            {
+                button.Input = null;
+                button.Highlight(default);
+            }
+            _cancelAbility.gameObject.SetActive(false);
+            _aim.gameObject.SetActive(false);
+            _hint.transform.parent.gameObject.SetActive(false);
+            foreach (var mark in _targetMarks) mark.transform.parent.gameObject.SetActive(false);
             _menu.SetActive(false);
             _map?.Dispose();
             _map = null;

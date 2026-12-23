@@ -10,11 +10,11 @@ using UnityEngine;
 namespace Moba.Editor
 {
     /// <summary>编辑单个技能的共享 JSON。切换技能和关闭窗口前保留保存或放弃的选择。</summary>
-    public sealed class AbilityEditorWindow : EditorWindow
+    public sealed partial class AbilityEditorWindow : EditorWindow
     {
         internal static event Action Saved;
         private static string DataRoot => HeroEditorWindow.DataRoot;
-        private static readonly string[] Tabs = { "基础配置", "操作方式", "技能行为" };
+        private static readonly string[] Tabs = { "基础配置", "操作方式", "冲突规则", "技能行为" };
 
         [SerializeField] private AbilityConfig _ability;
         [SerializeField] private long _writeTime;
@@ -37,7 +37,10 @@ namespace Moba.Editor
 
         private void OnEnable()
         {
-            minSize = new Vector2(440, 460);
+            minSize = new Vector2(490, 460);
+            wantsMouseMove = true;
+            BattleRulesEditorWindow.Saved += LoadGlobal;
+            LoadGlobal();
             if (_dirty)
                 SetDirty(true);
             else
@@ -107,6 +110,7 @@ namespace Moba.Editor
                     if (error != null) throw new InvalidDataException(error);
                 }
 
+                BattleRulesConfigLoader.Load(DataRoot).CompileSkill(_ability);
                 AbilityConfigLoader.Save(_ability, DataRoot);
                 _writeTime = File.GetLastWriteTimeUtc(FilePath).Ticks;
                 SetDirty(false);
@@ -122,6 +126,7 @@ namespace Moba.Editor
 
         private void OnGUI()
         {
+            if (_tab == 2 && Event.current.type == EventType.MouseMove) Repaint();
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
                 var anchor = GUILayoutUtility.GetRect(new GUIContent("选择技能"), EditorStyles.toolbarButton);
@@ -144,6 +149,7 @@ namespace Moba.Editor
                     && (!_dirty || EditorUtility.DisplayDialog("重新加载", "放弃当前技能的修改并从磁盘读取？", "重新加载", "取消")))
                 {
                     Load(_ability?.Id);
+                    LoadGlobal();
                     GUIUtility.ExitGUI();
                 }
                 using (new EditorGUI.DisabledScope(!_dirty || AbilityConfigLoader.Validate(_ability) != null))
@@ -158,7 +164,9 @@ namespace Moba.Editor
             EditorGUILayout.LabelField($"{_ability.Id}   {_ability.Name}", EditorStyles.boldLabel);
             int tab = GUILayout.Toolbar(_tab, Tabs);
             if (tab != _tab) _scroll = default;
+            if (tab == 2 && _tab != 2) LoadGlobal();
             _tab = tab;
+            if (tab == 2 && GUILayout.Button("打开全局战斗规则编辑器")) BattleRulesEditorWindow.Open();
             using var view = new EditorGUILayout.ScrollViewScope(_scroll);
             _scroll = view.scrollPosition;
             EditorGUI.BeginChangeCheck();
@@ -166,7 +174,8 @@ namespace Moba.Editor
             {
                 case 0: DrawConfig(); break;
                 case 1: DrawOperation(); break;
-                case 2: EditorGUILayout.HelpBox("技能行为的编辑方式待定。", MessageType.Info); break;
+                case 2: DrawConflict(); break;
+                case 3: EditorGUILayout.HelpBox("技能行为的编辑方式待定。", MessageType.Info); break;
             }
             if (EditorGUI.EndChangeCheck()) SetDirty(true);
             string error = AbilityConfigLoader.Validate(_ability);

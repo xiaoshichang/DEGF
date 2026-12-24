@@ -21,7 +21,8 @@ namespace Moba.BattlePropertySG
 
             int seats = Constant("BattleSeat", "Capacity");
             int budget = Constant("BattleMessageLimits", "MaxStatePayloadBytes");
-            layout.Schema.Append($"seats={seats};");
+            int events = Constant("BattleMessageLimits", "MaxEventBytes");
+            layout.Schema.Append($"seats={seats};events=1:{events};");
             long perHero = MaskBytes(layout.Components.Count);
             foreach (var group in layout.Components)
             {
@@ -33,13 +34,13 @@ namespace Moba.BattlePropertySG
                         throw new InvalidProperty(field.Path[0], $"MaxCount exceeds the snapshot budget of {budget} bytes.");
                     }
                     perHero += FieldBytes(field);
-                    if (2 + seats * perHero > budget)
+                    if (2 + seats * perHero + events > budget)
                     {
                         throw new InvalidProperty(field.Path[0], $"Snapshot exceeds {budget} payload bytes across {seats} seats.");
                     }
                 }
             }
-            return (int)(2 + seats * perHero);
+            return (int)(2 + seats * perHero + events);
         }
 
         private static long FieldBytes(Leaf field)

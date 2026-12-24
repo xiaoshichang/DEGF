@@ -12,7 +12,8 @@
 | --- | --- | --- |
 | [Scene](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Scene/BattleSceneView.cs) | 每局一个场景，加载地图预制体，持有本局资源句柄 | 地图根节点及其销毁 |
 | [Heroes](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroPresentation.cs) | 每局一份英雄列表，按席位读取开局名单和帧状态 | 视图映射、姿态采样、本人显示偏移、生命比例与本人属性值副本 |
-| [BattleHeroView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroView.cs) | 每个英雄实例一个，接收最终姿态和移动状态 | 根节点、模型动画、阵营圈、本人圈和模拟阴影 |
+| [BattleHeroView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroView.cs) | 每个英雄实例一个，接收最终姿态 | 根节点、阵营圈、本人圈和模拟阴影 |
+| [BattleAnimationSampler](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleAnimationSampler.cs) | 每局共用一个手动更新的 PlayableGraph，每个英雄独立采样 | Idle 和 Run 片段的播放位置、混合权重与骨骼姿势 |
 | [Events](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleEventPresentation.cs) | 按帧号和帧内顺序交付的权威资源变化 | 按席位保留可见反馈，由 [BattleFloatingText](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleFloatingText.cs) 复用头顶名牌和文字对象 |
 | [Camera](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattleCamera.cs) | 每局一个镜头，接收本人最终显示位置和本地观察操作 | 焦点、拖动、回跟与缩放 |
 | [BattlePoseBindings](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePoseBindings.cs) | 每个独立本地对象绑定一个姿态读取函数 | 对应的本地 Transform，和联机英雄分开更新 |
@@ -51,13 +52,18 @@ flowchart TD
 
 客户端使用[事件游标](Protocol/MobaBattleHistory.md#事件交付)，一次更新跨过多步时按顺序处理。扣血显示红色负数，治疗显示绿色正数，法力显示蓝色正负数。文字按播放时钟上浮并在 0.85 秒内淡出。暂停时保留当前画面，继续播放或向前单步时消费经过的事件。拖动、后退和重播清理旧反馈，并将游标对齐目标时刻，后续经过同一事件可以再次显示。
 
-### 回放动画
+### 联机与回放动画
 
 [动画系统](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/BattleAnimationSystem.cs)在移动更新后根据 `BattleMovementState.CanAdvance` 选择 Idle 或 Run。持续推摇杆顶墙时保持 Run，移速为零、禁止移动或结束追击且无手动输入时进入 Idle。
 每个英雄的[动画组件](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAnimationComponent.cs)只在切换时更新当前和上一段动画的类型、序号及进入时间。
-时间以开局后的逻辑秒表示，取本次移动区间的起点。联机使用同一份动画类型驱动 Animator，预测追击保留权威动画。
+时间以开局后的逻辑秒表示，取本次移动区间的起点。采样器从模型的 Animator Controller 取得片段后，解除本局实例的控制器绑定，统一由 Playables 驱动骨骼。首份联机快照到达前显示待机姿势。
 
-录像 JSON 仍只记录初态和输入，预模拟生成动画快照。[动画时间轴](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleAnimationTimeline.cs)直接读取快照，无需另建逐步时间表。
+位置和动画使用相同的插值端点与播放时刻。
+
+- 本人手动移动使用上一个与当前已完成的预测状态。刚恢复权威基准时两个端点重合，直接采样基准时刻。相同时间发生预测校正时仍重新采样。
+- 本人追击和其他英雄使用权威播放时间。缺少下一份快照时保持最近的姿势。
+- 回放使用录像播放时间。录像 JSON 只记录初态和输入，预模拟生成动画快照。联机保留转向限速，回放直接应用采样朝向。
+
 整步读取当前状态，进入下一个移动区间后读取该区间的帧末状态。两段动画都按播放时间减去各自的进入时间循环采样，Run 匀速播放，移速变化不影响步频。
 切换后的 0.2 秒内线性混合，若过渡中再次切换，只保留最近两段。暂停、倒拖和跳转都按目标时刻重新计算权重。
 

@@ -121,7 +121,7 @@ ServerTimeUs = BattleStartTimeUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 联机和回放都读取动画组件。预测追击不在本地推进路径，也不覆盖权威动画。
 
 **动画**　开局 Current 为 Idle（0），序号 1，进入时间为 0。Previous 全零表示尚无上一段。Idle 与 Run（1）切换时，原 Current 移入 Previous，新序号递增，进入时间取本步起点的逻辑秒数。
-持续播放时不更新动画字段，回放按两段的进入时间[采样和混合](../MobaPresentation.md#回放动画)。
+持续播放时不更新动画字段，联机和回放按两段的进入时间[采样和混合](../MobaPresentation.md#联机与回放动画)。
 
 以 7 米/秒为例，首步可走 0.2333 米，余数为 0.0010。下一步先将余数加回速度再除以 30。转向和变速保留余数，停止清零。
 

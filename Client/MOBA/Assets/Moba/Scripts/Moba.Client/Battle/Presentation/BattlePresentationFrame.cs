@@ -9,22 +9,26 @@ namespace Moba.Client
         internal readonly ReadOnlySpan<BattleHeroState> Heroes;
         internal readonly ReadOnlySpan<BattleHeroState> NextHeroes;
         internal readonly float RenderAlpha;
+        internal readonly double RenderSeconds;
         internal readonly int PredictedSlot;
         internal readonly BattleHeroState PredictedPrevious;
         internal readonly BattleHeroState PredictedCurrent;
         internal readonly float LocalAlpha;
+        internal readonly double PredictedSeconds;
 
-        internal BattlePresentationFrame(ReadOnlySpan<BattleHeroState> from, ReadOnlySpan<BattleHeroState> next,
+        internal BattlePresentationFrame(ulong frameID, ReadOnlySpan<BattleHeroState> from, ReadOnlySpan<BattleHeroState> next,
             float renderAlpha, int predictedSlot, in BattleHeroState predictedPrevious, in BattleHeroState predictedCurrent,
-            float localAlpha)
+            float localAlpha, double predictedSeconds)
         {
             Heroes = from;
-            NextHeroes = next;
-            RenderAlpha = renderAlpha;
+            NextHeroes = next.IsEmpty ? from : next;
+            RenderAlpha = next.IsEmpty ? 0 : renderAlpha;
+            RenderSeconds = (frameID + (double)RenderAlpha) / BattleInstance.FrameRate;
             PredictedSlot = predictedSlot;
             PredictedPrevious = predictedPrevious;
             PredictedCurrent = predictedCurrent;
             LocalAlpha = localAlpha;
+            PredictedSeconds = predictedSeconds;
         }
     }
 }

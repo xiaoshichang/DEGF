@@ -9,7 +9,7 @@ namespace Moba.Client
     internal sealed class BattleHeroPresentation
     {
         private BattleHeroView[] _views;
-        private BattleAnimationTimeline _replayAnimations;
+        private BattleAnimationSampler _animations;
         private readonly float[] _healthRatios = new float[BattleSeat.Capacity];
         private BattleNavigationSystem _navigation;
         private readonly BattleRenderCorrection _correction = new BattleRenderCorrection();
@@ -63,6 +63,7 @@ namespace Moba.Client
                 _views[slot] = new BattleHeroView(scene.Root, hero, heroAssets.Prefab, heroAssets.Icon,
                     hero.Seat.TeamId == 1 ? blue : red, local ? gold : null, quad, shadow);
             }
+            _animations = new BattleAnimationSampler(_views);
         }
 
         internal void AdvanceCorrection(float deltaTime) => _correction.Advance(deltaTime);
@@ -93,35 +94,24 @@ namespace Moba.Client
             LocalSlot = slot;
         }
 
-        internal void InitReplay() => _replayAnimations = new BattleAnimationTimeline(_views);
-
-        internal void RenderReplay(in BattlePresentationFrame frame, int step)
+        internal void Render(in BattlePresentationFrame frame, float? maxTurnDegrees)
         {
-            // 位置、朝向和动作都取自同一播放时刻，倒拖不依赖上一轮显示的姿势。
+            if (frame.Heroes.IsEmpty) return;
+            var next = frame.NextHeroes;
+            int predictedSlot = -1;
             for (int i = 0; i < frame.Heroes.Length; ++i)
             {
-                SampleAttributes(i, frame.Heroes[i]);
-                var pose = BattleHeroPose.Sample(frame.Heroes[i], frame.NextHeroes[i], frame.RenderAlpha, _navigation, false);
-                _views[i].ApplyReplayPose(pose);
-            }
-            _replayAnimations.Sample(step, frame);
-        }
-
-        internal void Render(in BattlePresentationFrame frame, float maxTurnDegrees)
-        {
-            // 帧末状态描述本次插值对应的逻辑步。播放耗尽时保持最后的权威状态。
-            var next = frame.NextHeroes.IsEmpty ? frame.Heroes : frame.NextHeroes;
-            for (int i = 0; i < frame.Heroes.Length; ++i)
-            {
+                Pose pose;
                 if (i == frame.PredictedSlot)
                 {
-                    // 预测只负责移动，血条、属性面板和飘字统一采样权威播放端点。
+                    // 预测只驱动本人姿态与动画，血条、属性面板和飘字统一采样权威播放端点。
                     SampleAttributes(i, frame.Heroes[i]);
                     var control = frame.PredictedCurrent.Movement.Control;
                     // 追击结束后播完最后一段权威轨迹。新摇杆立即接管，不等播放时间轴追上。
                     bool chase = control == BattleMovementControl.Chase
                         || (_renderingChase && control == BattleMovementControl.None && frame.Heroes[i].Movement.Control == BattleMovementControl.Chase);
-                    var pose = chase
+                    if (!chase) predictedSlot = i;
+                    pose = chase
                         ? BattleHeroPose.Sample(frame.Heroes[i], next[i], frame.RenderAlpha, _navigation, false)
                         : BattleHeroPose.Sample(frame.PredictedPrevious, frame.PredictedCurrent, frame.LocalAlpha, _navigation, true);
                     if (_renderingChase != chase)
@@ -135,18 +125,17 @@ namespace Moba.Client
                     {
                         pose.position = _correction.Apply(pose.position, frame.PredictedCurrent, _navigation);
                     }
-                    var animation = chase ? next[i].CurrentAnimation.Type : frame.PredictedCurrent.CurrentAnimation.Type;
-                    _views[i].ApplyPose(pose, animation, maxTurnDegrees);
                 }
                 else
                 {
                     // 生命按播放时刻离散切换，不提前显示下个插值端点的扣血。
                     if (frame.RenderAlpha >= 1) SampleAttributes(i, next[i]);
                     else SampleAttributes(i, frame.Heroes[i]);
-                    var pose = BattleHeroPose.Sample(frame.Heroes[i], next[i], frame.RenderAlpha, _navigation, false);
-                    _views[i].ApplyPose(pose, next[i].CurrentAnimation.Type, maxTurnDegrees);
+                    pose = BattleHeroPose.Sample(frame.Heroes[i], next[i], frame.RenderAlpha, _navigation, false);
                 }
+                _views[i].ApplyPose(pose, maxTurnDegrees);
             }
+            _animations.Sample(frame, predictedSlot);
         }
 
         private void SampleAttributes(int slot, in BattleHeroState state)
@@ -158,8 +147,8 @@ namespace Moba.Client
 
         internal void UnInit()
         {
-            _replayAnimations?.Dispose();
-            _replayAnimations = null;
+            _animations?.Dispose();
+            _animations = null;
             LocalAttributes = default;
             ResetCorrection();
             _views = null;

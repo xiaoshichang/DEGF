@@ -3,10 +3,9 @@ using UnityEngine;
 
 namespace Moba.Client
 {
-    /// <summary>一个席位一个实例。负责英雄根节点，回放期间由时间轴接管模型动画。</summary>
+    /// <summary>一个席位一个实例。负责英雄根节点，模型动画由战斗采样器驱动。</summary>
     internal sealed class BattleHeroView
     {
-        private static readonly int Speed = Animator.StringToHash("Speed");
         private readonly Transform _root;
         private Transform _highlight;
 
@@ -80,15 +79,13 @@ namespace Moba.Client
             return ring.transform;
         }
 
-        /// <summary>从上次显示的朝向转向采样目标，每个渲染帧仅推进一次，预测重放不消耗转角。</summary>
-        internal void ApplyPose(Pose pose, BattleAnimationType animation, float maxTurnDegrees)
+        /// <summary>联机每次显示只推进一次转角。回放直接使用采样朝向，倒拖时不依赖上一画面。</summary>
+        internal void ApplyPose(Pose pose, float? maxTurnDegrees)
         {
-            var rotation = Quaternion.RotateTowards(_root.localRotation, pose.rotation, maxTurnDegrees);
+            var rotation = maxTurnDegrees.HasValue
+                ? Quaternion.RotateTowards(_root.localRotation, pose.rotation, maxTurnDegrees.Value)
+                : pose.rotation;
             _root.SetLocalPositionAndRotation(pose.position, rotation);
-            bool running = animation == BattleAnimationType.Run;
-            Model.SetFloat(Speed, running ? 1 : 0);
         }
-
-        internal void ApplyReplayPose(Pose pose) => _root.SetLocalPositionAndRotation(pose.position, pose.rotation);
     }
 }

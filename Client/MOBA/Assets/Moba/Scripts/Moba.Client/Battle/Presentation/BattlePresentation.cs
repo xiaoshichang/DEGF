@@ -59,7 +59,7 @@ namespace Moba.Client
 
         /// <summary>每轮只显示一次。镜头跟随英雄校正后的最终显示位置。</summary>
         internal void Render(in BattlePresentationFrame frame, BattleAbilityInputController input, ClientBattleFrameStateSync sync,
-            int? replayStep = null)
+            bool isReplay = false)
         {
             _bindings.Render(frame.LocalAlpha);
             if (_scene == null)
@@ -67,10 +67,7 @@ namespace Moba.Client
                 return;
             }
 
-            if (replayStep.HasValue)
-                Heroes.RenderReplay(frame, replayStep.Value);
-            else
-                Heroes.Render(frame, Mathf.Max(0f, TurnSpeedDegreesPerSecond) * Time.unscaledDeltaTime);
+            Heroes.Render(frame, isReplay ? null : Mathf.Max(0f, TurnSpeedDegreesPerSecond) * Time.unscaledDeltaTime);
             if (input != null && input.CanInput)
             {
                 var preview = input.Preview;

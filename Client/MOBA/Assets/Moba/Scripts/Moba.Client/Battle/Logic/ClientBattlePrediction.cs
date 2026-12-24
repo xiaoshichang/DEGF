@@ -25,6 +25,18 @@ namespace Moba.Client
         public BattleHeroState CurrentState { get; private set; }
         public double InterpolationAlpha { get; private set; }
 
+        // 刚恢复基准时两个端点相同。推进后按实际完成的相邻预测步采样，不能使用尚未追上的目标时间。
+        internal double RenderSeconds
+        {
+            get
+            {
+                double frame = _owner.CurrentFrameID;
+                if (_owner.CurrentFrameID > _lastReconciledServerFrameID)
+                    frame = frame - 1 + InterpolationAlpha;
+                return frame / BattleInstance.FrameRate;
+            }
+        }
+
         /// <summary>本轮快照和确认已按序提交。只从最新基准恢复一次，重模拟不占用正向补帧预算。</summary>
         internal void Advance(int maxFrames)
         {

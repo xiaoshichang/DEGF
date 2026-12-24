@@ -1,0 +1,83 @@
+{
+  "format": "contract",
+  "milestones": ["M6-07", "M6-07I"],
+  "intent": "P04 首次输入按指令序号确认，后续攻击沿用原指令但有独立动作号。",
+  "flow": "原地点击一次，预演到半程后依次还原起手、出手和下一击。让播放轴落后于收包进度。",
+  "expected": "确认不倒播，不重复产生出手。本地不写正式动作或弹道，第二击直接显示权威动作。",
+  "initial": {
+    "duration": 1.3,
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1002, "position": [0, 0]},
+      {"seat": 6, "heroId": 1001, "position": [6, 0]}
+    ]
+  },
+  "inputs": [
+    {"op": "schedule", "commands": [{"actor": 1, "at": 0.1, "op": "Cast", "slot": "BasicAttack"}]},
+    {"op": "start"},
+    {"op": "network", "action": "capture", "full": [3, 9]},
+    {
+      "op": "network",
+      "action": "proxy",
+      "predict": true,
+      "preview": true,
+      "local": [
+        {"sequence": 1, "frame": 3, "command": {"op": "Cast", "slot": "BasicAttack"}}
+      ]
+    },
+    {"op": "network", "action": "restore", "frame": 1, "ack": 0},
+    {"op": "network", "action": "advance", "frame": 6},
+    {"op": "network", "action": "preview", "frame": 1, "as": "pending"},
+    {"op": "network", "action": "restore", "frame": 3, "ack": 1},
+    {"op": "network", "action": "advance", "frame": 6},
+    {"op": "network", "action": "preview", "frame": 3, "as": "matched"},
+    {"op": "network", "action": "restore", "frame": 9, "ack": 1},
+    {"op": "network", "action": "preview", "frame": 6, "as": "delayed"},
+    {"op": "network", "action": "preview", "frame": 9, "as": "released"},
+    {"op": "network", "action": "consume", "frame": 9, "as": "events"},
+    {"op": "network", "action": "consume", "frame": 9, "as": "again"},
+    {"op": "network", "action": "restore", "frame": 27, "ack": 1},
+    {"op": "network", "action": "preview", "frame": 27, "as": "second"}
+  ],
+  "checks": {
+    "pending": {
+      "sequence": 1,
+      "action": 0,
+      "target": 6,
+      "paused": true,
+      "start": 0.1,
+      "events": 0,
+      "progress": 0.5,
+      "direction": [1, 0],
+      "local": {"phase": null, "projectiles": [], "nextAttackTime": 0, "slot": null, "action": 0}
+    },
+    "matched": {"sequence": 1, "action": 1, "paused": false, "progress": 0.5, "local": {"phase": "Windup", "movementBlocked": true}},
+    "delayed": {"sequence": 1, "action": 1, "progress": 0.5},
+    "released": {
+      "sequence": 0,
+      "action": 0,
+      "paused": false,
+      "progress": null,
+      "events": 0,
+      "local": {
+        "phase": "Recovery",
+        "nextAttackTime": 1.1,
+        "projectiles": [
+          {"id": 1, "action": 1, "target": 6, "position": [0, 0], "damage": 90}
+        ]
+      }
+    },
+    "events": [
+      {"frame": 9, "sequence": 0, "type": "BasicAttackReleased", "target": 6, "amount": 0}
+    ],
+    "again": [],
+    "second": {
+      "sequence": 0,
+      "action": 0,
+      "paused": false,
+      "progress": null,
+      "events": 0,
+      "local": {"action": 2, "command": 1, "phase": "Windup", "animationAction": 2}
+    }
+  }
+}

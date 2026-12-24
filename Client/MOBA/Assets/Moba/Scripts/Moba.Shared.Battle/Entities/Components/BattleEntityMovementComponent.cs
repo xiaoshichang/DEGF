@@ -13,6 +13,9 @@ namespace Moba.Battle
         [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleMovementControl Control { get; private set; }
 
+        // 本人未确认的起手只暂停本地积分，不改变同步的移动限制和摇杆。
+        internal bool PreviewPaused { get; set; }
+
         public BattleMovementState State => _state;
         public ReadOnlySpan<FixedVector2> RemainingPath => _state.RemainingPath;
 
@@ -75,7 +78,7 @@ namespace Moba.Battle
 
         internal void Advance(BattleEntityTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius)
         {
-            if (!_state.CanAdvance) return;
+            if (PreviewPaused || !_state.CanAdvance) return;
 
             var total = _state.Speed + _state.Remainder;
             var distance = total / BattleInstance.FrameRate;

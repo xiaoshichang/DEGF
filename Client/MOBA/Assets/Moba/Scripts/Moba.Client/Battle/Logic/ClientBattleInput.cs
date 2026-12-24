@@ -17,6 +17,7 @@ namespace Moba.Client
         }
 
         public BattleInput Input { get; }
+        internal ClientBasicAttackPrediction.Request? AttackPreview;
         /// <summary>发送当轮按半 RTT 计算的基线，仅用于确认时统计，不参与重放。</summary>
         internal ulong BaseTargetFrameID { get; }
         public ulong PredictedFrameID { get; internal set; }
@@ -210,7 +211,7 @@ namespace Moba.Client
             {
                 return;
             }
-            var intents = Battle.GetSystem<BattleIntentSystem>();
+            var attack = _owner.Prediction.Attack;
             int count = 0;
             foreach (var record in _pending)
             {
@@ -225,13 +226,12 @@ namespace Moba.Client
                 {
                     break;
                 }
-                // 能力指令也占用 FIFO 预算，只在权威端建立能力意图。
-                if (input.CommandType == (byte)BattleCommandType.MoveDirection)
-                    intents.ProcessInput(_owner.Prediction.LocalEntityId, input);
+                attack.ProcessInput(input, ref record.AttackPreview);
                 record.PredictedFrameID = context.FrameID;
                 _lastPredictedCommandSeq = input.CommandSeq;
                 ++count;
             }
+            attack.FinishInput();
         }
 
         internal bool Dead { get; private set; }
@@ -271,7 +271,7 @@ namespace Moba.Client
         }
 
         /// <summary>随本局系统一起清空未确认输入和预测消费进度。</summary>
-        private void ClearPending()
+        internal void ClearPending()
         {
             _pending.Clear();
             StickDirection = default;

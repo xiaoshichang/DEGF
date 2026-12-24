@@ -85,7 +85,7 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 
 | 指令 | 默认 | 作用 |
 | --- | --- | --- |
-| `battle.debug.prediction on` / `off` | 开 | 本人移动预测。关闭后本人按权威状态播放，建议执行帧为 0 |
+| `battle.debug.prediction on` / `off` | 开 | 本人移动预测和普攻起手预演。关闭后本人按权威状态播放，建议执行帧为 0 |
 | `battle.debug.smoothing on` / `off` | 开 | 本人表现平滑修正。关闭可直接观察预测校正跳变，逻辑仍立即校正 |
 | `battle.debug.Adaptive on` / `off` | 开 | 自适应缓冲大小调节。关闭后上下行目标固定为各 1 帧，继续统计 |
 | `battle.debug.net on` / `off` | 关 | 显示或隐藏全屏半透明网络面板。关闭只释放面板和曲线历史 |
@@ -173,7 +173,7 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 
 | 示例 | 用途 |
 |---|---|
-| `battle.debug.ability` | 查看本机操作阶段、未确认队列长度和最近成功发出的能力指令、序号及参数。打开 GM 面板会取消正在进行的手势 |
+| `battle.debug.ability` | 查看本机操作阶段、未确认队列长度和最近成功发出的能力指令、序号及参数。`AttackSeq`、`Target`、`Paused` 和 `ConfirmedAction` 分别表示预演输入、目标、本地停步和已确认的动作序号。打开 GM 面板会取消正在进行的手势 |
 | `battle.target.show` | 查询主控实体、位置、射程、搜索半径、意图、移动控制、运动状态及追击失败原因。地面目标同时显示请求点和当前有效点 |
 | `battle.target.list` | 按距离和 ID 列出普攻搜索圈内的合法敌人。远处已锁定的目标可能只在 show 中出现 |
 | `battle.target.attack` / `battle.target.attack 7` | 自动普攻或点选局内实体 7，传入的编号不是英雄配置 ID |
@@ -783,6 +783,7 @@ dotnet test Server/MOBA/Moba.Battle.Tests --filter "AbilityId=100703"
 | M6-07 | [普攻场景](../Server/MOBA/Moba.Battle.Tests/Cases/BasicAttack/)、[配置与摘要](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/)、[打断录像](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/AttackInterruptionRoundTrip.json) | 用 M6-07A、M6-07B、M6-07C 分别筛选计时与配置、主动作、冲突仲裁。覆盖 C01～C08 的指令部分和 F01～F08 |
 | M6-07D、M6-07E | [十英雄普攻](../Server/MOBA/Moba.Battle.Tests/Cases/BasicAttack/AllHeroBasicAttackHits.json)、[追踪弹](../Server/MOBA/Moba.Battle.Tests/Cases/Projectiles/)、[主控撤销录像](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/ProjectileAfterControlRemoved.json) | 出手复核、同刻互杀、出手与命中取值、弹道轨迹、死亡清理和 H01～H10 |
 | M6-07F～H | [走 A 场景](../Server/MOBA/Moba.Battle.Tests/Cases/AttackMovement/)、[全量与差异恢复](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/AttackFrameRestore.json)、[回放跳转](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/AttackPlaybackSeek.json) | M01～M12、P01～P02、P05～P06。用 REPLAYS 打开 `Cases/AttackMovement/TurnAndRelease.json` 查看转向和移动单发，打开 `ConsecutiveAttackAnimation.json` 查看连续起手 |
+| M6-07I | [本人普攻预演](../Server/MOBA/Moba.Battle.Tests/Contracts/Prediction/) | P03、P04、P07。覆盖近远程起手、移动打断、重放、批量确认、拒绝、追击、超时与主控清理 |
 
 从 REPLAYS 打开 [DeathAndRespawnAnimation.json](../Server/MOBA/Moba.Battle.Tests/Cases/Animation/DeathAndRespawnAnimation.json) 可观察跑步、倒地与复活。路径追加 `#1` 可观察复活当步再次致死。用 [SettlementRoundTrip.json](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/SettlementRoundTrip.json) 检查录制后重算的状态与事件是否逐步匹配实际编码的快照。该文件属于契约测试，由测试驱动执行。
 

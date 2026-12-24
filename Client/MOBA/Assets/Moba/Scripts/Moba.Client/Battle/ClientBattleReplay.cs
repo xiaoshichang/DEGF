@@ -62,7 +62,15 @@ namespace Moba.Client
             }
 
             var next = Step == Count ? current : _file.Seek(Step + 1);
-            var sample = new BattlePresentationFrame(current.FrameID, current.Heroes, next.Heroes, Alpha, -1, default, default, Alpha, 0);
+            var sample = new BattlePresentationFrame(new BattlePresentationFrameParams
+            {
+                FrameID = current.FrameID,
+                Heroes = current.Heroes,
+                NextHeroes = next.Heroes,
+                RenderAlpha = Alpha,
+                LocalAlpha = Alpha,
+                PredictedSlot = -1
+            });
             client.Presentation.Render(sample, null, null, isReplay: true);
             if (_eventBaseline.HasValue)
             {

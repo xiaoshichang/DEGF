@@ -47,7 +47,7 @@ namespace Moba.Battle
             return Release(hero, instance, now);
         }
 
-        private static void FaceTarget(BattleHero hero, BattleTarget target)
+        internal static void FaceTarget(BattleHero hero, BattleTarget target)
         {
             var enemy = (BattleHero)hero.Battle.GetSystem<BattleEntitySystem>().GetEntity(target.EntityId);
             if (FixedVector2.TryNormalize(enemy.Transform.Position - hero.Transform.Position, out var direction))

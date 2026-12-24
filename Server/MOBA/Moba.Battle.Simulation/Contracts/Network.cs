@@ -16,6 +16,7 @@ internal sealed partial class ContractRun
     private PlayerInputQueue queue = null!;
     private ulong session;
     private InputHook hook = null!;
+    private InputHook serverHook = null!;
 
     private static BattleInput Encode(JsonElement d)
     {
@@ -28,15 +29,30 @@ internal sealed partial class ContractRun
     private sealed class InputHook(JsonElement data, PlayerInputQueue? queue = null) : BattleSystem
     {
         internal object? Before { get; private set; }
+        internal ClientBasicAttackPrediction? Attack;
+        internal uint Acknowledged;
+        internal ulong Baseline;
+        private readonly Dictionary<uint, ClientBasicAttackPrediction.Request?> _first = new();
 
         public override void FixedTick(in FixedFrameContext context)
         {
             var intents = Battle.GetSystem<BattleIntentSystem>();
             queue?.Process(context, intents);
             if (!data.TryGetProperty("local", out var local)) return;
+            if (Attack != null && Hero(Battle, data.Int("actor", 1)).SimulationMode != BattleEntitySimulationMode.Prediction) return;
             foreach (var item in local.EnumerateArray())
             {
-                if (item.GetProperty("frame").GetUInt64() != context.FrameID) continue;
+                ulong due = item.GetProperty("frame").GetUInt64();
+                if (Attack != null)
+                {
+                    var sequence = item.GetProperty("sequence").GetUInt32();
+                    if (sequence <= Acknowledged || Math.Max(due, Baseline + 1) != context.FrameID) continue;
+                    _first.TryGetValue(sequence, out var first);
+                    Attack.ProcessInput(Encode(item), ref first);
+                    _first[sequence] = first;
+                    continue;
+                }
+                if (due != context.FrameID) continue;
                 var hero = Hero(Battle, item.Int("actor", 1));
                 Before = State(hero);
                 if (item.TryGetProperty("resource", out var change)) Resource(change, hero);
@@ -44,6 +60,7 @@ internal sealed partial class ContractRun
                     intents.ProcessCommand(hero.Id, (uint)item.Int("sequence"), Command(item.GetProperty("command")));
                 else intents.ProcessInput(hero.Id, Encode(item));
             }
+            Attack?.FinishInput();
         }
     }
 
@@ -67,8 +84,8 @@ internal sealed partial class ContractRun
             case "server":
                 session = (ulong)d.Int("session");
                 queue = new PlayerInputQueue(Hero(Battle, seat).Id, current => current == session);
-                hook = new InputHook(d, queue);
-                simulation = Own(new BattleSimulationRunner(run.Init, assets.Map, hook));
+                serverHook = new InputHook(d, queue);
+                simulation = Own(new BattleSimulationRunner(run.Init, assets.Map, serverHook));
                 break;
             case "enqueue":
                 queue.Enqueue(d.GetProperty("session").GetUInt64(), d.GetProperty("earliest").GetUInt64(), Encode(d));
@@ -82,7 +99,7 @@ internal sealed partial class ContractRun
                 simulation!.Step();
                 recorder?.EndFrame();
                 break;
-            case "run": simulation!.RunUntil(d.GetProperty("at").GetDecimal()); return hook.Before;
+            case "run": simulation!.RunUntil(d.GetProperty("at").GetDecimal()); return serverHook.Before;
             case "capture":
                 frames = new NetworkFrames(run, d.TryGetProperty("full", out var full) ? full.Deserialize<int[]>() : null);
                 break;
@@ -126,12 +143,48 @@ internal sealed partial class ContractRun
                     moveSpeed = (decimal)state.Attributes.MoveSpeed, attackInterval = (decimal)state.Attributes.AttackIntervalSeconds };
             case "proxy":
                 client = Own(new Proxy()).Client;
-                client.Init(d.Flag("fromReplay") ? file.Init : run.Init, assets.Map, BattleEntitySimulationMode.Proxy, new InputHook(d));
+                hook = new InputHook(d);
+                client.Init(d.Flag("fromReplay") ? file.Init : run.Init, assets.Map, BattleEntitySimulationMode.Proxy, hook);
                 codec = new BattleFrameStateCodec(client);
                 if (d.Flag("predict")) Hero(client, seat).SetPredicted(true);
+                if (d.Flag("preview")) hook.Attack = new ClientBasicAttackPrediction(Hero(client, seat));
                 break;
             case "apply": client.ApplyProxyState(frames.States[frame]); break;
-            case "restore": client.RestoreFrame(frames.States[frame]); break;
+            case "restore":
+                if (hook.Attack != null)
+                {
+                    // 一次收包可以按序处理多帧，只用最新一帧恢复和重放。
+                    if (d.TryGetProperty("batch", out var batch))
+                        foreach (var snapshot in batch.EnumerateArray())
+                            hook.Attack.Observe(frames.States[snapshot.Int("frame")], (uint)snapshot.Int("ack"));
+                    var authority = frames.States[frame];
+                    client.ApplyProxyState(authority);
+                    hook.Baseline = authority.FrameID;
+                    if (d.TryGetProperty("ack", out var cumulative)) hook.Acknowledged = cumulative.GetUInt32();
+                    hook.Attack.Observe(authority, hook.Acknowledged);
+                    hook.Attack.Restore();
+                }
+                client.RestoreFrame(frames.States[frame]);
+                break;
+            case "preview":
+                var preview = hook.Attack!;
+                var sample = frames.States[frame];
+                var progress = preview.Sample(sample.Heroes[seat - 1], sample.FrameID,
+                    frame / (double)BattleInstance.FrameRate, client.CurrentFrameID / (double)BattleInstance.FrameRate);
+                var localHero = Hero(client, seat);
+                return new
+                {
+                    sequence = preview.Current.CommandSeq, target = preview.Current.Target.EntityId.Value,
+                    action = preview.ConfirmedActionSequence, cancelled = preview.CancelledActionSequence,
+                    start = (decimal)preview.Current.StartTime,
+                    paused = preview.IsPaused, progress = progress.HasValue ? Math.Round(progress.Value, 5) : (double?)null,
+                    direction = Position(localHero.Transform.Direction), local = State(localHero), events = client.FrameEvents.Length
+                };
+            case "releaseControl":
+                hook.Attack!.Clear();
+                Hero(client, seat).SetPredicted(false);
+                client.ApplyProxyState(frames.States[frame]);
+                break;
             case "advance": Advance((ulong)frame); break;
             case "client": return State(Hero(client, seat));
             case "matches": return Hero(client, seat).Transform.Position == frames.States[frame].Heroes[seat - 1].Position;

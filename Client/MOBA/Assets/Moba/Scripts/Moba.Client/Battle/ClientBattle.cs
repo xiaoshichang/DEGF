@@ -25,13 +25,14 @@ namespace Moba.Client
             Input = new ClientBattleInput(this);
             FrameStateSync = new ClientBattleFrameStateSync(this);
             Prediction = new ClientBattlePrediction(this);
+            Players = new ClientBattlePlayers(Prediction.LoseControl);
         }
 
         public Guid BattleId { get; private set; }
         public bool IsReplay => Replay != null;
         internal ClientBattleReplay Replay { get; private set; }
         public BattleInstance Battle { get; } = new BattleInstance();
-        public ClientBattlePlayers Players { get; } = new ClientBattlePlayers();
+        public ClientBattlePlayers Players { get; }
         public ClientBattleInput Input { get; }
         internal BattleInputController Controls { get; private set; }
         public ClientBattleTimeline Timeline { get; } = new ClientBattleTimeline();
@@ -178,9 +179,19 @@ namespace Moba.Client
                     next = following.Heroes;
                 }
             }
-            var sample = new BattlePresentationFrame(id, from, next, (float)Timeline.RenderAlpha,
-                Prediction.IsActive ? Prediction.LocalSlot : -1, Prediction.PreviousState, Prediction.CurrentState,
-                (float)InterpolationAlpha, Prediction.RenderSeconds);
+            var sample = new BattlePresentationFrame(new BattlePresentationFrameParams
+            {
+                FrameID = id,
+                Heroes = from,
+                NextHeroes = next,
+                RenderAlpha = (float)Timeline.RenderAlpha,
+                LocalAlpha = (float)InterpolationAlpha,
+                PredictedSlot = Prediction.IsActive ? Prediction.LocalSlot : -1,
+                PredictedPrevious = Prediction.PreviousState,
+                PredictedCurrent = Prediction.CurrentState,
+                PredictedSeconds = Prediction.RenderSeconds,
+                Attack = Prediction.Attack
+            });
             // 最新快照还原与摇杆重放结束后，使用本轮最终姿态刷新预览。
             Controls?.Abilities?.Update();
             Presentation.Render(sample, Controls?.Abilities, FrameStateSync);

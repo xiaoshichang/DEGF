@@ -15,8 +15,11 @@ namespace Moba.Client
             var battle = Current;
             if (battle?.Controls?.Abilities is not { } abilities) return NoBattle;
             var state = abilities.State;
+            var attack = battle.Prediction.Attack;
             return $"Phase={state.Phase} Slot={state.Slot} Mode={state.InputMode} BeginSeq={state.BeginCommandSeq} " +
                 $"First={state.FirstTarget.Value} Preview={state.PreviewTarget.Kind} Pending={battle.Input.PendingCommands.Count} " +
+                $"AttackSeq={attack?.Current.CommandSeq ?? 0} Target={attack?.Current.Target.EntityId.Value ?? 0} " +
+                $"Paused={attack?.IsPaused ?? false} ConfirmedAction={attack?.ConfirmedActionSequence ?? 0} " +
                 battle.Input.AbilityDiagnostics;
         }
 

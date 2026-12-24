@@ -120,8 +120,9 @@ namespace Moba.Client
                 SampleAttributes(i, displayed, frame.RenderSeconds);
                 if (i == frame.PredictedSlot && displayed.LifeState == BattleLifeState.Alive &&
                     frame.PredictedCurrent.LifeState == BattleLifeState.Alive &&
-                    displayed.CurrentAnimation.Type != BattleAnimationType.Attack &&
-                    frame.PredictedCurrent.CurrentAnimation.Type != BattleAnimationType.Attack)
+                    ((frame.CancelledAttack != 0 && displayed.Action.ActionSequence == frame.CancelledAttack) ||
+                     (displayed.CurrentAnimation.Type != BattleAnimationType.Attack &&
+                        (frame.AttackWindup.HasValue || frame.PredictedCurrent.CurrentAnimation.Type != BattleAnimationType.Attack))))
                 {
                     // 预测只驱动本人姿态与动画，血条、属性面板和飘字统一采样权威播放端点。
                     var control = frame.PredictedCurrent.Movement.Control;

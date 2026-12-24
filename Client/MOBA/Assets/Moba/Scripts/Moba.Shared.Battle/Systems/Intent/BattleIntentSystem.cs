@@ -126,7 +126,9 @@ namespace Moba.Battle
                 var result = BattleCommandArbiter.Evaluate(hero, BattleOperation.Move, BattleTarget.None, default,
                     out var conflict, out var action);
                 if (result != BattleCommandResult.Accepted) return result;
-                if (action == BattleActionConflict.Interrupt && hero.SimulationMode == BattleEntitySimulationMode.Authority)
+                // 本人预测也可用起步结束已确认的普攻，下一次权威恢复会重新仲裁未确认的起步。
+                if (action == BattleActionConflict.Interrupt &&
+                    (hero.SimulationMode == BattleEntitySimulationMode.Authority || hero.Action.Current.Slot == AbilitySlot.BasicAttack))
                     hero.Action.End();
                 if (conflict == BattleIntentConflict.Clear) hero.Intent.AbilityIntent = null;
             }

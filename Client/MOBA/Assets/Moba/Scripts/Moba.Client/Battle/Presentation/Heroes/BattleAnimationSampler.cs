@@ -39,16 +39,19 @@ namespace Moba.Client
         internal void Sample(in BattlePresentationFrame frame, int predictedSlot)
         {
             // 暂停和权威播放耗尽时保留姿势。预测即使在相同时刻也可能因校正而变化。
-            if (predictedSlot < 0 && frame.RenderSeconds == _lastAuthoritativeSeconds) return;
+            bool authoritative = predictedSlot < 0 && !frame.AttackWindup.HasValue;
+            if (authoritative && frame.RenderSeconds == _lastAuthoritativeSeconds) return;
             for (int i = 0; i < _tracks.Length; ++i)
             {
-                if (i == predictedSlot)
+                if (i == frame.PredictedSlot && frame.AttackWindup is double windup)
+                    _tracks[i].SampleWindup(windup);
+                else if (i == predictedSlot)
                     _tracks[i].Sample(frame.PredictedPrevious, frame.PredictedCurrent, frame.LocalAlpha, frame.PredictedSeconds);
                 else
                     _tracks[i].Sample(frame.Heroes[i], frame.NextHeroes[i], frame.RenderAlpha, frame.RenderSeconds);
             }
             _graph.Evaluate(0);
-            _lastAuthoritativeSeconds = predictedSlot < 0 ? frame.RenderSeconds : -1;
+            _lastAuthoritativeSeconds = authoritative ? frame.RenderSeconds : -1;
         }
 
         public void Dispose()
@@ -106,6 +109,13 @@ namespace Moba.Client
                 foreach (var clip in clips)
                     if (clip.name.EndsWith(suffix, StringComparison.Ordinal)) return clip;
                 throw new InvalidOperationException($"Missing battle animation {suffix}.");
+            }
+
+            internal void SampleWindup(double progress)
+            {
+                for (int i = 0; i < 4; ++i)
+                    _mixer.SetInputWeight(i, i == (int)BattleAnimationType.Attack ? 1f : 0f);
+                _attack.SetTime(_attackLength * _releasePoint * progress);
             }
 
             internal void Sample(in BattleHeroState from, in BattleHeroState to, float alpha, double seconds)

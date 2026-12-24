@@ -10,9 +10,8 @@ namespace Moba.Client
         private readonly BattlePlayerBindings _players = new BattlePlayerBindings();
         private Guid _localAvatarId;
 
-        internal ClientBattlePlayers()
-        {
-        }
+        private readonly Action _onControlLost;
+        internal ClientBattlePlayers(Action onControlLost) => _onControlLost = onControlLost;
 
         /// <summary>只为开局名单中的真人建立双向映射，AI 没有局外身份。</summary>
         internal void Init(Guid localAvatarId, IReadOnlyList<HeroInitData> heroes)
@@ -43,7 +42,12 @@ namespace Moba.Client
 
         public bool TryGetAvatarId(BattleEntityId entityId, out Guid avatarId) => _players.TryGetAvatarId(entityId, out avatarId);
 
-        public bool UnbindPlayer(Guid avatarId) => _players.Unbind(avatarId);
+        public bool UnbindPlayer(Guid avatarId)
+        {
+            if (!_players.Unbind(avatarId)) return false;
+            if (avatarId == _localAvatarId) _onControlLost();
+            return true;
+        }
 
         internal void UnInit()
         {

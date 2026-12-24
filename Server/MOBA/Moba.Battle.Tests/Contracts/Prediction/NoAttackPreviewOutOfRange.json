@@ -1,0 +1,73 @@
+{
+  "format": "contract",
+  "milestones": ["M6-07", "M6-07I"],
+  "intent": "预演必须有可以立即起手的目标。",
+  "flow": "分别自动选敌和指定射程外目标，在权威结果到来前推进预测。",
+  "expected": "等待权威处理，不建立追击、不停步、不预演。",
+  "initial": {
+    "duration": 1.3,
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1002, "position": [0, 0]},
+      {"seat": 6, "heroId": 1001, "position": [11, 0]}
+    ]
+  },
+  "rows": [
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "network", "action": "capture", "full": [3, 9]},
+        {
+          "op": "network",
+          "action": "proxy",
+          "predict": true,
+          "preview": true,
+          "local": [
+            {"sequence": 1, "frame": 3, "command": {"op": "Cast", "slot": "BasicAttack"}}
+          ]
+        },
+        {"op": "network", "action": "restore", "frame": 1, "ack": 0},
+        {"op": "network", "action": "advance", "frame": 4},
+        {"op": "network", "action": "preview", "frame": 1, "as": "waiting"}
+      ],
+      "checks": {
+        "waiting": {
+          "sequence": 0,
+          "action": 0,
+          "paused": false,
+          "progress": null,
+          "events": 0,
+          "local": {"phase": null, "projectiles": [], "nextAttackTime": 0, "control": "None", "slot": null}
+        }
+      }
+    },
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "network", "action": "capture", "full": [3, 9]},
+        {
+          "op": "network",
+          "action": "proxy",
+          "predict": true,
+          "preview": true,
+          "local": [
+            {"sequence": 1, "frame": 3, "command": {"op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}}
+          ]
+        },
+        {"op": "network", "action": "restore", "frame": 1, "ack": 0},
+        {"op": "network", "action": "advance", "frame": 4},
+        {"op": "network", "action": "preview", "frame": 1, "as": "waiting"}
+      ],
+      "checks": {
+        "waiting": {
+          "sequence": 0,
+          "action": 0,
+          "paused": false,
+          "progress": null,
+          "events": 0,
+          "local": {"phase": null, "projectiles": [], "nextAttackTime": 0, "control": "None", "slot": null}
+        }
+      }
+    }
+  ]
+}

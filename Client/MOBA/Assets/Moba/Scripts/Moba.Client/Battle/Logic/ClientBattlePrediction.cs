@@ -15,12 +15,12 @@ namespace Moba.Client
 
         internal ClientBattlePrediction(ClientBattle owner) => _owner = owner;
 
+        public ClientBasicAttackPrediction Attack { get; private set; }
         public bool Enabled { get; internal set; } = true;
         public bool IsActive => _hero != null;
         public long PendingFrames => IsActive && _owner.Timeline.PredictionFrameID > _owner.CurrentFrameID
             ? (long)(_owner.Timeline.PredictionFrameID - _owner.CurrentFrameID) : 0;
         internal int LocalSlot => _hero.Seat.SeatId - 1;
-        internal BattleEntityId LocalEntityId => _hero.Id;
         public BattleHeroState PreviousState { get; private set; }
         public BattleHeroState CurrentState { get; private set; }
         public double InterpolationAlpha { get; private set; }
@@ -108,6 +108,7 @@ namespace Moba.Client
             var battle = _owner.Battle;
             _hero = (BattleHero)battle.GetSystem<BattleEntitySystem>().GetEntity(id);
             _hero.SetPredicted(true);
+            Attack = new ClientBasicAttackPrediction(_hero);
             _owner.OnPredictionReset();
             Restore(frame);
         }
@@ -115,6 +116,7 @@ namespace Moba.Client
         // 状态和输入消费进度必须来自同一帧末。两端先取基准，首步后自然成为相邻的两个状态。
         private void Restore(in AuthoritativeFrameInfo frame)
         {
+            Attack.Restore();
             _owner.Battle.RestoreFrame(frame.State);
             _owner.Input.RestorePrediction(frame.LastProcessedCommandSeq);
             PreviousState = CurrentState = _hero.CaptureState();
@@ -168,8 +170,22 @@ namespace Moba.Client
             CurrentState = _hero.CaptureState();
         }
 
+        internal void LoseControl()
+        {
+            _owner.Controls?.Cancel();
+            _owner.Input.ClearPending();
+            if (!IsActive) return;
+            Stop();
+            _owner.OnPredictionReset();
+            var sync = _owner.FrameStateSync;
+            if (sync.TryGetFrame(sync.LastAppliedServerFrameID, out var latest))
+                _owner.Battle.ApplyProxyState(latest.State);
+        }
+
         private void Stop()
         {
+            Attack.Clear();
+            Attack = null;
             _hero.SetPredicted(false);
             _hero = null;
             _lastReconciledServerFrameID = 0;

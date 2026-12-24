@@ -1,0 +1,120 @@
+{
+  "format": "contract",
+  "milestones": ["M6-07", "M6-07I"],
+  "intent": "新起步撤销未确认的停步，持续方向和回中保留预演。",
+  "flow": "分别测试静止起手后起步、移动起手后回中再起步和同逻辑步起步。",
+  "expected": "取消后立即移动，时钟和正式事件均为空。",
+  "initial": {
+    "duration": 1.3,
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1002, "position": [0, 0]},
+      {"seat": 6, "heroId": 1001, "position": [6, 0]}
+    ]
+  },
+  "rows": [
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "network", "action": "capture", "full": [3, 9]},
+        {
+          "op": "network",
+          "action": "proxy",
+          "predict": true,
+          "preview": true,
+          "local": [
+            {"sequence": 1, "frame": 3, "command": {"op": "Cast", "slot": "BasicAttack"}},
+            {"sequence": 2, "frame": 5, "command": {"op": "Move", "stick": [127, 0]}}
+          ]
+        },
+        {"op": "network", "action": "restore", "frame": 1, "ack": 0},
+        {"op": "network", "action": "advance", "frame": 4},
+        {"op": "network", "action": "preview", "frame": 1, "as": "start"},
+        {"op": "network", "action": "advance", "frame": 5},
+        {"op": "network", "action": "preview", "frame": 1, "as": "cancelled"}
+      ],
+      "checks": {
+        "start": {"sequence": 1, "action": 0, "target": 6, "paused": true, "start": 0.1, "events": 0},
+        "cancelled": {
+          "sequence": 0,
+          "action": 0,
+          "paused": false,
+          "progress": null,
+          "events": 0,
+          "local": {"phase": null, "projectiles": [], "nextAttackTime": 0, "position": [0.24, 0]}
+        }
+      }
+    },
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "network", "action": "capture", "full": [3, 9]},
+        {
+          "op": "network",
+          "action": "proxy",
+          "predict": true,
+          "preview": true,
+          "local": [
+            {"sequence": 1, "frame": 3, "command": {"op": "Move", "stick": [-127, 0]}},
+            {"sequence": 2, "frame": 3, "command": {"op": "Cast", "slot": "BasicAttack"}},
+            {"sequence": 3, "frame": 5, "command": {"op": "Move", "stick": [0, 0]}},
+            {"sequence": 4, "frame": 6, "command": {"op": "Move", "stick": [-127, 0]}}
+          ]
+        },
+        {"op": "network", "action": "restore", "frame": 1, "ack": 0},
+        {"op": "network", "action": "advance", "frame": 5},
+        {"op": "network", "action": "preview", "frame": 1, "as": "center"},
+        {"op": "network", "action": "advance", "frame": 6},
+        {"op": "network", "action": "preview", "frame": 1, "as": "cancelled"}
+      ],
+      "checks": {
+        "center": {
+          "sequence": 2,
+          "action": 0,
+          "target": 6,
+          "paused": true,
+          "start": 0.1,
+          "events": 0,
+          "local": {"control": "None", "position": [0, 0]}
+        },
+        "cancelled": {
+          "sequence": 0,
+          "action": 0,
+          "paused": false,
+          "progress": null,
+          "events": 0,
+          "local": {"phase": null, "projectiles": [], "nextAttackTime": 0, "position": [-0.24, 0]}
+        }
+      }
+    },
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "network", "action": "capture", "full": [3, 9]},
+        {
+          "op": "network",
+          "action": "proxy",
+          "predict": true,
+          "preview": true,
+          "local": [
+            {"sequence": 1, "frame": 3, "command": {"op": "Cast", "slot": "BasicAttack"}},
+            {"sequence": 2, "frame": 3, "command": {"op": "Move", "stick": [127, 0]}}
+          ]
+        },
+        {"op": "network", "action": "restore", "frame": 1, "ack": 0},
+        {"op": "network", "action": "advance", "frame": 3},
+        {"op": "network", "action": "preview", "frame": 1, "as": "cancelled"}
+      ],
+      "checks": {
+        "cancelled": {
+          "sequence": 0,
+          "action": 0,
+          "paused": false,
+          "progress": null,
+          "events": 0,
+          "local": {"phase": null, "projectiles": [], "nextAttackTime": 0, "position": [0.24, 0]}
+        }
+      }
+    }
+  ]
+}

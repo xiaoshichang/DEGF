@@ -2,7 +2,7 @@
   "milestones": ["M6-04"],
   "intent": "验证等距选敌、重复普攻和入圈截停。",
   "flow": "布置两个等距敌人与一名近处友军，连续自动普攻，再尝试攻击友军。",
-  "expected": "锁定编号更小的敌人，非法请求不换目标，进入射程时在横坐标负 4.1 米处停步并切换到 Idle。",
+  "expected": "锁定编号更小的敌人，非法请求不换目标，进入射程时在横坐标负 4.1 米处停步，下一步进入 Attack。",
   "duration": 1,
   "initial": {
     "seed": 100,
@@ -56,10 +56,16 @@
     },
     {
       "at": 0.63,
+      "animation": "Idle",
+      "actor": 1,
+      "position": [-4.1, 0]
+    },
+    {
+      "at": 0.66,
       "until": 1,
       "actor": 1,
       "sequence": 1,
-      "animation": "Idle",
+      "animation": "Attack",
       "position": [-4.1, 0]
     },
     {

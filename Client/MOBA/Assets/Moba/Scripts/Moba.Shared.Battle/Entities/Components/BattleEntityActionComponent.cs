@@ -7,14 +7,17 @@ namespace Moba.Battle
     public struct BattleActionState
     {
         [BattleProperty] public uint ActionSequence;
+        [BattleProperty] public uint CommandSeq;
+        [BattleProperty] public uint TargetId;
         [BattleProperty] public AbilitySlot Slot;
         [BattleProperty] public AbilityPhase Phase;
         [BattleProperty] public FixedPoint PhaseStartTime;
         [BattleProperty] public FixedPoint PhaseDuration;
 
         internal bool IsValid => ActionSequence == 0
-            ? Slot == default && Phase == default && PhaseStartTime == 0 && PhaseDuration == 0
-            : PhaseStartTime >= 0 && PhaseDuration >= 0;
+            ? CommandSeq == 0 && TargetId == 0 && Slot == default && Phase == default && PhaseStartTime == 0 && PhaseDuration == 0
+            : PhaseStartTime >= 0 && PhaseDuration >= 0 && (Slot == AbilitySlot.BasicAttack
+                ? CommandSeq != 0 && TargetId != 0 : CommandSeq == 0 && TargetId == 0);
     }
 
     /// <summary>只保存已开始的动作。锁定、追击、按住操作均不自动创建动作。</summary>
@@ -27,32 +30,35 @@ namespace Moba.Battle
 
         internal void Begin(AbilitySpec spec, in BattleAbilityIntent request, FixedPoint now)
         {
-            Begin(spec.Slot, AbilityPhase.Windup, now, spec.CastPointSeconds);
+            Begin(spec.Slot, AbilityPhase.Windup, now, spec.CastPointSeconds, request.CommandSeq, request.Target.EntityId.Value);
             Instance = new AbilityInstance(Current.ActionSequence, spec, request);
         }
 
         [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleActionState Current { get; private set; }
 
-        internal void Begin(AbilitySlot slot, AbilityPhase phase, FixedPoint start, FixedPoint duration)
+        internal void Begin(AbilitySlot slot, AbilityPhase phase, FixedPoint start, FixedPoint duration,
+            uint commandSeq = 0, uint targetId = 0)
         {
             if (Current.ActionSequence != 0) throw new InvalidOperationException("The hero already has an action.");
-            Set(checked(++LastSequence), slot, phase, start, duration);
+            Set(checked(++LastSequence), slot, phase, start, duration, commandSeq, targetId);
         }
 
         internal void ChangePhase(AbilityPhase phase, FixedPoint start, FixedPoint duration)
         {
             if (Current.ActionSequence == 0) throw new InvalidOperationException("No active hero action.");
-            Set(Current.ActionSequence, Current.Slot, phase, start, duration);
+            Set(Current.ActionSequence, Current.Slot, phase, start, duration, Current.CommandSeq, Current.TargetId);
         }
 
-        private void Set(uint sequence, AbilitySlot slot, AbilityPhase phase, FixedPoint start, FixedPoint duration)
+        private void Set(uint sequence, AbilitySlot slot, AbilityPhase phase, FixedPoint start, FixedPoint duration,
+            uint commandSeq, uint targetId)
         {
             if (Owner.SimulationMode != BattleEntitySimulationMode.Authority || start < 0 || duration < 0)
                 throw new InvalidOperationException("Invalid action state.");
             Current = new BattleActionState
             {
-                ActionSequence = sequence, Slot = slot, Phase = phase, PhaseStartTime = start, PhaseDuration = duration
+                ActionSequence = sequence, CommandSeq = commandSeq, TargetId = targetId,
+                Slot = slot, Phase = phase, PhaseStartTime = start, PhaseDuration = duration
             };
             // Clear 只清除进入阶段前已有的手动方向，之后的新起步交给动作矩阵仲裁。
             if (Owner is not BattleHero hero) return;

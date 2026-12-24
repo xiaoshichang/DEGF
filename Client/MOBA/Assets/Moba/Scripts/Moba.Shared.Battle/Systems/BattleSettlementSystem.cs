@@ -150,7 +150,11 @@ namespace Moba.Battle
             HealResolved?.Invoke(result);
         }
 
-        public override void FixedTick(in FixedFrameContext context) => Resolve(Battle.Time);
+        public override void FixedTick(in FixedFrameContext context)
+        {
+            Resolve(Battle.Time);
+            Battle.GetSystem<BattleProjectileSystem>().Publish();
+        }
 
         internal void Resolve(FixedPoint now)
         {

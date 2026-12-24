@@ -1,0 +1,102 @@
+{
+  "milestones": ["M6-07", "M6-07F"],
+  "intent": "M01、M04 前摇中的新起步必须打断本击。",
+  "flow": "分别从静止起步，或在移动中点按后回中再按原方向。",
+  "expected": "结束动作和请求，立即移动，不发弹、不登记间隔。",
+  "duration": 0.6,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [6, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+    {"at": 0.2, "actor": 1, "op": "Move", "stick": [-127, 0]}
+  ],
+  "checks": [
+    {
+      "at": 0.1,
+      "actor": 1,
+      "phase": "Windup",
+      "phaseStart": 0.1,
+      "actionSequence": 1,
+      "actionCommand": 1,
+      "actionTarget": {"unit": 6}
+    },
+    {
+      "at": 0.2,
+      "actor": 1,
+      "phase": null,
+      "actionSequence": 0,
+      "actionCommand": null,
+      "actionTarget": null,
+      "releases": [],
+      "nextAttackTime": 0,
+      "hasIntent": false,
+      "control": "Manual",
+      "animation": "Run",
+      "movementBlocked": false,
+      "projectiles": [],
+      "position": [-0.24, 0]
+    },
+    {"at": 0.3, "events": []},
+    {
+      "at": 0.3,
+      "until": 0.6,
+      "actor": 1,
+      "phase": null,
+      "actionSequence": 0,
+      "actionCommand": null,
+      "actionTarget": null,
+      "releases": [],
+      "nextAttackTime": 0,
+      "hasIntent": false,
+      "control": "Manual",
+      "animation": "Run",
+      "movementBlocked": false,
+      "projectiles": []
+    }
+  ],
+  "variants": [
+    {
+      "duration": 0.6,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [6, 0]}]},
+      "inputs": [
+        {"at": 0.1, "actor": 1, "op": "Move", "stick": [-127, 0]},
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+        {"at": 0.1666, "actor": 1, "op": "Move", "stick": [0, 0]},
+        {"at": 0.2, "actor": 1, "op": "Move", "stick": [-127, 0]}
+      ],
+      "checks": [
+        {
+          "at": 0.1,
+          "actor": 1,
+          "phase": "Windup",
+          "phaseStart": 0.1,
+          "actionSequence": 1,
+          "actionCommand": 2,
+          "actionTarget": {"unit": 6},
+          "movementBlocked": true,
+          "consumeOnRelease": true,
+          "animation": "Attack",
+          "animationAction": 1,
+          "position": [0, 0]
+        },
+        {"at": 0.1666, "actor": 1, "control": "None", "consumeOnRelease": true, "phase": "Windup"},
+        {
+          "at": 0.2,
+          "until": 0.6,
+          "actor": 1,
+          "phase": null,
+          "actionSequence": 0,
+          "actionCommand": null,
+          "actionTarget": null,
+          "releases": [],
+          "nextAttackTime": 0,
+          "hasIntent": false,
+          "control": "Manual",
+          "animation": "Run",
+          "movementBlocked": false,
+          "projectiles": []
+        },
+        {"at": 0.3, "events": []}
+      ]
+    }
+  ]
+}

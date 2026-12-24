@@ -38,7 +38,7 @@
       },
       "shield": 0
     },
-    {"at": 0.4, "events": [{"type": "DamageImmune", "target": 6, "source": 1}]},
+    {"at": 0.4, "events": [{"type": "BasicAttackReleased", "target": 6, "source": 1, "action": 1}, {"type": "DamageImmune", "target": 6, "source": 1}]},
     {
       "at": 0.7,
       "actor": 1,
@@ -87,7 +87,7 @@
           },
           "shield": 0
         },
-        {"at": 0.4, "events": [{"type": "DamageBlocked", "target": 6, "source": 1}]},
+        {"at": 0.4, "events": [{"type": "BasicAttackReleased", "target": 6, "source": 1, "action": 1}, {"type": "DamageBlocked", "target": 6, "source": 1}]},
         {
           "at": 0.7,
           "actor": 1,
@@ -128,7 +128,7 @@
           },
           "shield": 44
         },
-        {"at": 0.4, "events": [{"type": "ShieldAbsorbed", "target": 6, "source": 1, "amount": 56}]},
+        {"at": 0.4, "events": [{"type": "BasicAttackReleased", "target": 6, "source": 1, "action": 1}, {"type": "ShieldAbsorbed", "target": 6, "source": 1, "amount": 56}]},
         {
           "at": 0.7,
           "actor": 1,

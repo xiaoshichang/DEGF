@@ -4,6 +4,17 @@ using FixedTick;
 
 namespace Moba.Battle
 {
+    /// <summary>按发射者分组的在途弹道。速度由英雄配置提供，积分余量只在权威模拟中使用。</summary>
+    public struct BattleProjectileState
+    {
+        [BattleProperty] public uint Id;
+        [BattleProperty] public uint ActionSequence;
+        [BattleProperty] public uint TargetId;
+        [BattleProperty] public FixedVector2 Position;
+        [BattleProperty] public FixedPoint LaunchTime;
+        [BattleProperty] public int Damage;
+    }
+
     /// <summary>独立的追踪弹，出手后只读取原目标的位置与可选中性。</summary>
     public sealed class BattleProjectile
     {
@@ -68,6 +79,25 @@ namespace Moba.Battle
                     _active[keep++] = projectile;
             }
             _active.RemoveRange(keep, _active.Count - keep);
+        }
+
+        // 本步死亡清理结束后再发布，发射者死亡不影响已发出的弹道。
+        internal void Publish()
+        {
+            var entities = _entities.Entities;
+            for (int i = 0; i < entities.Count; ++i)
+                if (entities[i] is BattleHero hero) hero.Abilities.Projectiles.Clear();
+
+            foreach (var shot in _active)
+            {
+                var hit = shot.Hit;
+                var source = (BattleHero)_entities.GetEntity(hit.Context.Instigator);
+                source.Abilities.Projectiles.Add(new BattleProjectileState
+                {
+                    Id = shot.Id, ActionSequence = hit.Context.ActionSequence, TargetId = hit.Target.Value,
+                    Position = shot.Position, LaunchTime = hit.Context.CommitTime, Damage = hit.Amount.ToInt()
+                });
+            }
         }
 
         protected override void OnUnInit()

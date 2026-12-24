@@ -106,6 +106,7 @@ internal sealed partial class ContractRun
         var a = h.Attributes;
         var attack = h.Abilities[AbilitySlot.BasicAttack];
         var intent = h.Intent.AbilityIntent;
+        var state = h.CaptureState();
         return new
         {
             lifeState = h.Life.State.ToString(), respawnTime = (decimal)h.Life.RespawnTime, animation = h.Animation.Current.Type.ToString(),
@@ -117,6 +118,12 @@ internal sealed partial class ContractRun
             missingMana = h.Resources.MissingMana, armor = a.Armor.CurrentValue, tenacity = (decimal)a.Tenacity.CurrentValue,
             magicResist = a.MagicResist.CurrentValue, attackDamage = a.AttackDamage.CurrentValue,
             attackRange = (decimal)attack.CastRange, attackInterval = (decimal?)attack.AttackIntervalSeconds,
+            consumeOnRelease = intent?.ConsumeOnRelease, nextAttackTime = (decimal)attack.NextAttackTime,
+            movementBlocked = state.Movement.IsBlocked, action = state.Action.ActionSequence, command = state.Action.CommandSeq,
+            actionTarget = state.Action.TargetId, phase = state.Action.ActionSequence == 0 ? null : state.Action.Phase.ToString(),
+            animationAction = state.CurrentAnimation.ActionSequence,
+            projectiles = Enumerable.Range(0, state.ProjectileCount).Select(state.Projectile).Select(p => new
+                { id = p.Id, action = p.ActionSequence, target = p.TargetId, position = Position(p.Position), damage = p.Damage }),
             castPoint = (decimal)attack.CastPointSeconds, speed = (decimal)h.Movement.State.Speed,
             position = Position(h.Transform.Position), xSign = Math.Sign((decimal)h.Transform.Position.X),
             control = h.Movement.Control.ToString(), failure = h.Movement.LastChaseFailure.ToString(),

@@ -19,6 +19,9 @@ namespace Moba.Battle
     internal readonly struct BattleListSnapshot<T, TState> where TState : struct, IBattleElement<T, TState>
     {
         private readonly TState[] _values;
+        internal int Count => _values?.Length ?? 0;
+        internal T this[int index] => _values[index].Restore(default);
+
         private BattleListSnapshot(TState[] values) => _values = values;
 
         internal static BattleListSnapshot<T, TState> Capture(List<T> source, int limit)

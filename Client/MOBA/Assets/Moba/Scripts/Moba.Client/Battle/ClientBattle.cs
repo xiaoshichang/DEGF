@@ -207,6 +207,7 @@ namespace Moba.Client
         {
             _events.Advance(frame, _consumeEvents);
             Presentation.Events.Update(frame, alpha);
+            Presentation.Heroes.ShowReleases(Presentation.Events);
         }
 
         private void ConsumeEvents(ulong frame)

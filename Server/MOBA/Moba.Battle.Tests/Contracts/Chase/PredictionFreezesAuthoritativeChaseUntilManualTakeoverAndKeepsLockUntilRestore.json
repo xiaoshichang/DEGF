@@ -36,7 +36,7 @@
     {"op": "network", "action": "client", "actor": 1, "as": "released"}
   ],
   "checks": {
-    "initial": {"control": "Chase", "corners": 0, "slot": null},
+    "initial": {"control": "Chase", "corners": 0, "slot": "BasicAttack", "sequence": 1, "target": {"unit": 6}},
     "frozen": true,
     "authorityMoves": false,
     "manual": {"control": "Manual", "lock": {"unit": 6}},

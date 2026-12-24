@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using FixedNumerics;
 using Moba.Battle;
 using UnityEngine;
 using UnityEngine.Animations;
@@ -14,7 +16,7 @@ namespace Moba.Client
         private PlayableGraph _graph;
         private double _lastAuthoritativeSeconds = -1;
 
-        internal BattleAnimationSampler(BattleHeroView[] views)
+        internal BattleAnimationSampler(BattleHeroView[] views, IReadOnlyList<HeroInitData> heroes)
         {
             _tracks = new Track[views.Length];
             _graph = PlayableGraph.Create("Battle heroes");
@@ -22,7 +24,7 @@ namespace Moba.Client
             {
                 _graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
                 for (int i = 0; i < views.Length; ++i)
-                    _tracks[i] = new Track(_graph, views[i].Model);
+                    _tracks[i] = new Track(_graph, views[i].Model, heroes[i]);
                 _graph.Play();
                 // 首份联机快照到达前先显示待机姿势。
                 _graph.Evaluate(0);
@@ -60,16 +62,26 @@ namespace Moba.Client
             private readonly AnimationClipPlayable _idle;
             private readonly AnimationClipPlayable _run;
             private readonly AnimationClipPlayable _death;
+            private readonly AnimationClipPlayable _attack;
+            private readonly float _attackLength;
+            private readonly double _releasePoint;
+            private readonly FixedPoint _windup, _recovery;
             private readonly float _deathLength;
             private readonly float _idleLength;
             private readonly float _runLength;
 
-            internal Track(PlayableGraph graph, Animator model)
+            internal Track(PlayableGraph graph, Animator model, in HeroInitData hero)
             {
                 var clips = model.runtimeAnimatorController.animationClips;
                 var idle = FindClip(clips, "_Idle");
                 var run = FindClip(clips, "_Run");
                 var death = FindClip(clips, "_Death");
+                var attack = FindClip(clips, "_Attack");
+                // 现有片段无动画事件。按弓手松弦、其余模型挥击伸展的位置分段采样。
+                _releasePoint = attack.name == "Archer_Attack" ? 0.5 : 0.75;
+                _attackLength = attack.length;
+                _windup = hero.Attributes.AttackWindupSeconds;
+                _recovery = hero.Definition.AttackRecoverySeconds;
                 _deathLength = death.length;
                 _idleLength = idle.length;
                 _runLength = run.length;
@@ -78,7 +90,9 @@ namespace Moba.Client
                 _idle = AnimationClipPlayable.Create(graph, idle);
                 _run = AnimationClipPlayable.Create(graph, run);
                 _death = AnimationClipPlayable.Create(graph, death);
-                _mixer = AnimationMixerPlayable.Create(graph, 3);
+                _attack = AnimationClipPlayable.Create(graph, attack);
+                _mixer = AnimationMixerPlayable.Create(graph, 4);
+                graph.Connect(_attack, 0, _mixer, (int)BattleAnimationType.Attack);
                 graph.Connect(_death, 0, _mixer, 2);
                 graph.Connect(_idle, 0, _mixer, 0);
                 graph.Connect(_run, 0, _mixer, 1);
@@ -98,22 +112,28 @@ namespace Moba.Client
             {
                 // 整步取左端点。进入下一段后，右端点描述该段的动画及其进入时间。
                 bool movingInterval = from.LifeState == BattleLifeState.Alive && to.LifeState == BattleLifeState.Alive;
-                bool next = movingInterval ? alpha > 0 : alpha >= 1;
+                bool attack = from.CurrentAnimation.Type == BattleAnimationType.Attack || to.CurrentAnimation.Type == BattleAnimationType.Attack;
+                bool next = movingInterval && !attack ? alpha > 0 : alpha >= 1;
                 ref readonly var hero = ref (next ? ref to : ref from);
                 var current = hero.CurrentAnimation;
                 var previous = hero.PreviousAnimation;
                 double elapsed = Math.Max(0, seconds - current.StartTime.ToDouble());
-                bool snap = previous.Sequence == 0 || previous.Type == BattleAnimationType.Death || current.Type == BattleAnimationType.Death;
-                float weight = snap ? 1f : Mathf.Clamp01((float)(elapsed / BlendSeconds));
-                for (int i = 0; i < 3; i++)
+                bool snap = previous.Sequence == 0 || current.Type == previous.Type || previous.Type == BattleAnimationType.Death || current.Type == BattleAnimationType.Death;
+                double blend = current.Type == BattleAnimationType.Attack || previous.Type == BattleAnimationType.Attack ? 0.06 : BlendSeconds;
+                float weight = snap ? 1f : Mathf.Clamp01((float)(elapsed / blend));
+                for (int i = 0; i < 4; i++)
                     _mixer.SetInputWeight(i, i == (int)current.Type ? weight : i == (int)previous.Type ? 1f - weight : 0f);
-                SampleClip(current.Type, elapsed);
-                if (weight < 1f) SampleClip(previous.Type, seconds - previous.StartTime.ToDouble());
+                SampleClip(current, seconds);
+                if (weight < 1f) SampleClip(previous, seconds);
             }
 
-            private void SampleClip(BattleAnimationType type, double time)
+            private void SampleClip(BattleAnimationState state, double seconds)
             {
-                if (type == BattleAnimationType.Death) _death.SetTime(Math.Min(time, _deathLength));
+                var type = state.Type;
+                double time = Math.Max(0, seconds - state.StartTime.ToDouble());
+                if (type == BattleAnimationType.Attack)
+                    _attack.SetTime(_attackLength * BattleAttackSampling.ClipProgress(state.StartTime, _windup, _recovery, seconds, _releasePoint));
+                else if (type == BattleAnimationType.Death) _death.SetTime(Math.Min(time, _deathLength));
                 else if (type == BattleAnimationType.Run) _run.SetTime(time % _runLength);
                 else _idle.SetTime(time % _idleLength);
             }

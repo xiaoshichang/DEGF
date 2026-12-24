@@ -10,6 +10,7 @@ namespace Moba.Client
     {
         private BattlePoseBindings _bindings;
         private BattleSceneView _scene;
+        private BattleProjectilePresentation _projectiles;
         private BattleIndicatorRenderer _draw;
         private BattleIndicatorPresentation _indicators;
         internal BattleTargetPresentation Targets { get; private set; }
@@ -35,6 +36,7 @@ namespace Moba.Client
             _scene = new BattleSceneView();
             _scene.Init();
             Heroes.Init(_scene, heroes, localId, navigation);
+            _projectiles = new BattleProjectilePresentation(_scene, heroes);
             _draw = new BattleIndicatorRenderer(_scene);
             _indicators = new BattleIndicatorPresentation(_draw, Heroes);
             Targets = new BattleTargetPresentation(_draw, Heroes);
@@ -68,6 +70,7 @@ namespace Moba.Client
             }
 
             Heroes.Render(frame, isReplay ? null : Mathf.Max(0f, TurnSpeedDegreesPerSecond) * Time.unscaledDeltaTime);
+            _projectiles.Render(frame);
             if (input != null && input.CanInput)
             {
                 var preview = input.Preview;
@@ -88,6 +91,7 @@ namespace Moba.Client
             _draw?.UnInit();
             _draw = null;
             Events.UnInit();
+            _projectiles = null;
             Heroes.UnInit();
             _scene?.UnInit();
             _scene = null;

@@ -20,6 +20,7 @@ namespace Moba.Battle
             // 允许下一击衔接未结束的后摇，但等待间隔或追击不能提前截断后摇。
             var action = hero.Action;
             if (action.Instance.HasValue) action.End();
+            FaceTarget(hero, request.Target);
             action.Begin(spec, request, now);
             return spec.CastPointSeconds == 0 ? Release(hero, action.Instance.Value, now) : null;
         }
@@ -33,6 +34,7 @@ namespace Moba.Battle
                 hero.Action.End();
                 return null;
             }
+            FaceTarget(hero, instance.Target);
             if (now < phase.PhaseStartTime + phase.PhaseDuration || now < instance.Spec.NextAttackTime) return null;
 
             // 短暂出圈不重置前摇。到期仍超距则取消本击，交还尚有效的请求给追击系统。
@@ -45,8 +47,17 @@ namespace Moba.Battle
             return Release(hero, instance, now);
         }
 
+        private static void FaceTarget(BattleHero hero, BattleTarget target)
+        {
+            var enemy = (BattleHero)hero.Battle.GetSystem<BattleEntitySystem>().GetEntity(target.EntityId);
+            if (FixedVector2.TryNormalize(enemy.Transform.Position - hero.Transform.Position, out var direction))
+                hero.Transform.Direction = direction;
+        }
+
         private static AbilityInstance Release(BattleHero hero, in AbilityInstance instance, FixedPoint now)
         {
+            hero.Battle.Events.Add(new BattleEvent(BattleEventType.BasicAttackReleased, instance.Target.EntityId,
+                0, hero.Id, instance.ActionSequence));
             instance.Spec.CommitRelease(now);
             if (hero.Intent.AbilityIntent is BattleAbilityIntent pending && pending.CommandSeq == instance.CommandSeq
                 && pending.ConsumeOnRelease)

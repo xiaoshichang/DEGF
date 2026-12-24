@@ -8,6 +8,7 @@ namespace Moba.Client
     {
         private readonly Transform _root;
         private Transform _highlight;
+        private readonly LineRenderer _teamRing;
 
         internal Animator Model { get; }
         internal Sprite Icon { get; }
@@ -32,10 +33,10 @@ namespace Moba.Client
             {
                 AddShadow(_root, quad, shadow);
             }
-            Ring(_root, teamRing, .59f, .055f);
+            _teamRing = Ring(_root, teamRing, .59f, .055f);
             if (localRing != null)
             {
-                _highlight = Ring(_root, localRing, .73f, .08f);
+                _highlight = Ring(_root, localRing, .73f, .08f).transform;
             }
         }
 
@@ -60,7 +61,13 @@ namespace Moba.Client
             _highlight = null;
         }
 
-        private static Transform Ring(Transform parent, Material material, float radius, float width)
+        internal void ShowRelease(float pulse)
+        {
+            float width = .055f + .065f * pulse;
+            if (_teamRing.widthMultiplier != width) _teamRing.widthMultiplier = width;
+        }
+
+        private static LineRenderer Ring(Transform parent, Material material, float radius, float width)
         {
             var ring = new GameObject("Indicator").AddComponent<LineRenderer>();
             ring.transform.SetParent(parent, false);
@@ -76,7 +83,7 @@ namespace Moba.Client
                 float angle = 2 * Mathf.PI * i / ring.positionCount;
                 ring.SetPosition(i, new Vector3(radius * Mathf.Cos(angle), .045f, radius * Mathf.Sin(angle)));
             }
-            return ring.transform;
+            return ring;
         }
 
         /// <summary>联机每次显示只推进一次转角。回放直接使用采样朝向，倒拖时不依赖上一画面。</summary>

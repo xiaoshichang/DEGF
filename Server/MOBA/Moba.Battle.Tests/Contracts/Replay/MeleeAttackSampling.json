@@ -1,0 +1,31 @@
+{
+  "format": "contract",
+  "milestones": ["M6-07", "M6-07G", "M6-07H", "M6-T"],
+  "intent": "P01 近战前摇、挥击点、后摇共用同一条时间轴。",
+  "flow": "张飞在 0.1 秒原地起手，在 0.4 秒挥击。回查前摇中点、出手和后摇中点。",
+  "expected": "出手时播放到片段的 75%，前后两段分别按配置时长采样，没有飞行物。",
+  "initial": {
+    "duration": 0.8,
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 6, "heroId": 1002, "position": [1.8, 0]}
+    ]
+  },
+  "inputs": [
+    {"op": "schedule", "commands": [{"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"}]},
+    {"op": "start", "record": true},
+    {"op": "network", "action": "capture", "full": [3, 12]},
+    {"op": "close"},
+    {"op": "recording", "action": "open"},
+    {"op": "recording", "action": "compareSnapshots"},
+    {"op": "recording", "action": "sampleAttack", "frame": 7, "as": "windup", "alpha": 0.5, "releasePoint": 0.75},
+    {"op": "recording", "action": "sampleAttack", "frame": 12, "as": "release", "alpha": 0, "releasePoint": 0.75},
+    {"op": "recording", "action": "sampleAttack", "frame": 16, "as": "recovery", "alpha": 0.5, "releasePoint": 0.75}
+  ],
+  "checks": {
+    "windup": {"progress": 0.375, "action": 1},
+    "release": {"progress": 0.75, "action": 1, "shots": []},
+    "recovery": {"progress": 0.875, "action": 1}
+  }
+}

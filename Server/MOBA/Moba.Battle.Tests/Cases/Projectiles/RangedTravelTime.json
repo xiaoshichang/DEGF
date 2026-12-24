@@ -38,7 +38,7 @@
         {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [0, 0]}
       ]
     },
-    {"at": 0.3, "events": []},
+    {"at": 0.3, "events": [{"type": "BasicAttackReleased", "target": 6, "source": 1, "action": 1}]},
     {
       "at": 0.3333,
       "actor": 1,
@@ -121,7 +121,7 @@
             {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [0, 0]}
           ]
         },
-        {"at": 0.3, "events": []},
+        {"at": 0.3, "events": [{"type": "BasicAttackReleased", "target": 6, "source": 1, "action": 1}]},
         {
           "at": 0.3333,
           "actor": 1,
@@ -197,7 +197,7 @@
             {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [0, 0]}
           ]
         },
-        {"at": 0.3, "events": []},
+        {"at": 0.3, "events": [{"type": "BasicAttackReleased", "target": 6, "source": 1, "action": 1}]},
         {"at": 0.3, "until": 0.3, "actor": 6, "health": 1650, "damageCount": 0},
         {"at": 0.3333, "until": 0.89, "actor": 1, "projectiles": []},
         {

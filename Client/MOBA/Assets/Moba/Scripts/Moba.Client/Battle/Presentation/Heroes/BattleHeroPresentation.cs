@@ -66,7 +66,7 @@ namespace Moba.Client
                 _views[slot] = new BattleHeroView(scene.Root, hero, heroAssets.Prefab, heroAssets.Icon,
                     hero.Seat.TeamId == 1 ? blue : red, local ? gold : null, quad, shadow);
             }
-            _animations = new BattleAnimationSampler(_views);
+            _animations = new BattleAnimationSampler(_views, heroes);
         }
 
         internal void AdvanceCorrection(float deltaTime) => _correction.Advance(deltaTime);
@@ -96,6 +96,12 @@ namespace Moba.Client
             return Vector3.Distance(before, after);
         }
 
+        internal void ShowReleases(BattleEventPresentation events)
+        {
+            if (_views == null) return;
+            for (int i = 0; i < _views.Length; ++i) _views[i].ShowRelease(events.ReleasePulse(i));
+        }
+
         internal void Observe(int slot)
         {
             _views[LocalSlot].MoveHighlightTo(_views[slot]);
@@ -113,7 +119,9 @@ namespace Moba.Client
                 ref readonly var displayed = ref (frame.RenderAlpha >= 1 ? ref next[i] : ref frame.Heroes[i]);
                 SampleAttributes(i, displayed, frame.RenderSeconds);
                 if (i == frame.PredictedSlot && displayed.LifeState == BattleLifeState.Alive &&
-                    frame.PredictedCurrent.LifeState == BattleLifeState.Alive)
+                    frame.PredictedCurrent.LifeState == BattleLifeState.Alive &&
+                    displayed.CurrentAnimation.Type != BattleAnimationType.Attack &&
+                    frame.PredictedCurrent.CurrentAnimation.Type != BattleAnimationType.Attack)
                 {
                     // 预测只驱动本人姿态与动画，血条、属性面板和飘字统一采样权威播放端点。
                     var control = frame.PredictedCurrent.Movement.Control;

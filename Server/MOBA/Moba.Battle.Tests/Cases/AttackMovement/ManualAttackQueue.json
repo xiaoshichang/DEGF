@@ -1,0 +1,65 @@
+{
+  "milestones": ["M6-07", "M6-07F"],
+  "intent": "M08 手动移动中预约普攻，只有距离与时钟同时满足才停步。",
+  "flow": "向射程外目标移动并点按，或出手后保持移动再次点按。",
+  "expected": "等待时不抢摇杆，满足条件再暂停，出手后恢复。",
+  "duration": 0.6,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [9, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Move", "stick": [127, 0]},
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
+  ],
+  "checks": [
+    {"at": 0.1, "actor": 1, "phase": null, "control": "Manual", "consumeOnRelease": true, "position": [0.24, 0]},
+    {"at": 0.2, "actor": 1, "phase": null, "position": [0.96, 0]},
+    {"at": 0.2666, "actor": 1, "phase": "Windup", "movementBlocked": true, "position": [1.2, 0]},
+    {"at": 0.4666, "actor": 1, "control": "Manual", "hasIntent": false, "position": [1.44, 0]}
+  ],
+  "variants": [
+    {
+      "duration": 1.2,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [6, 0]}]},
+      "inputs": [
+        {"at": 0.1, "actor": 1, "op": "Move", "stick": [127, 0]},
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+        {"at": 0.4, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
+      ],
+      "checks": [
+        {
+          "at": 0.4,
+          "until": 0.86,
+          "actor": 1,
+          "phase": null,
+          "movementBlocked": false,
+          "consumeOnRelease": true,
+          "control": "Manual",
+          "sequence": 3
+        },
+        {
+          "at": 0.9,
+          "actor": 1,
+          "phase": "Windup",
+          "phaseStart": 0.9,
+          "actionSequence": 2,
+          "actionCommand": 3,
+          "actionTarget": {"unit": 6},
+          "movementBlocked": true,
+          "position": [4.32, 0]
+        },
+        {
+          "at": 1.1,
+          "actor": 1,
+          "phase": null,
+          "actionSequence": 0,
+          "actionCommand": null,
+          "actionTarget": null,
+          "releases": [
+            {"at": 0.3, "action": 1, "command": 2, "target": 6},
+            {"at": 1.1, "action": 2, "command": 3, "target": 6}
+          ],
+          "position": [4.56, 0]
+        }
+      ]
+    }
+  ]
+}

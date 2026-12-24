@@ -367,7 +367,7 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 
 [普攻与走 A](MobaBasicAttack.md) 的起手和出手由权威端推进。接受新普攻时记录手动方向是否非零，非零时只在成功出手后消费该请求。同目标重复点按沿用原请求。每次起手创建一个 `AbilityInstance`，用新动作序号记录本击目标和来源指令。前摇、后摇的起点和时长取自 `BattleEntityActionComponent.Current`。
 
-普攻槽在当前时间加前摇达到 `NextAttackTime` 时允许起手。出手复核通过后，按当时的有效间隔登记下一次最早出手时间。取消、换目标或随后变速都不会回算该时间。`BattleAbilitySystem.Released` 仅在本地通知一次出手。网络出手事件、在途弹道和攻击时钟的快照恢复留给 M6-07G。
+普攻槽在当前时间加前摇达到 `NextAttackTime` 时允许起手。出手复核通过后，按当时的有效间隔登记下一次最早出手时间。取消、换目标或随后变速都不会回算该时间。`BattleAbilitySystem.Released` 在权威端通知一次出手，`BasicAttackReleased` 通过当步事件交付给客户端。前摇朝向目标并保留摇杆，出手后可在同一步恢复最新方向。快照分别还原普攻请求、动作目标、攻击时钟和在途弹道。
 
 [BasicAttackInstanceHandler](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/BasicAttackInstanceHandler.cs) 在常规移动前复核出手资格和射程。两类普攻均不消耗法力，按出手时的攻击力创建带 `Damage.Source.BasicAttack` 的物理伤害请求，保留攻击者、能力 ID、动作序号和出手时间。近战当步入队。远程将请求交给[追踪弹系统](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/BattleProjectileSystem.cs)，命中时才入队。双方同一步出手可以互杀。
 
@@ -663,7 +663,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 4. `ClientBattle` 按 `RenderFrameID` 查询相邻权威帧，将只读样本与本人的预测端点交给 [BattlePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePresentation.cs)。本人按本地进度插值，代理按 `RenderAlpha` [插值播放](MobaNetworkTiming.md#下行姿态缓冲与播放)。没有预测逻辑步也更新一次表现。
    本人插值位置叠加经过导航检查的显示偏移。旧偏移每轮只衰减一次，偏移不参与动画移动判定。
    本人和远端模型共用 `BattlePresentation.TurnSpeedDegreesPerSecond`，默认每秒 1440°。本人直接向当前预测朝向转动，远端向播放时刻的插值朝向转动。每个渲染帧只应用一次转速上限。逻辑转向和位移立即生效。
-5. [BattleHeroPresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroPresentation.cs) 按席位更新英雄根节点、待机与跑步动画。[BattleCamera](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattleCamera.cs) 跟随本人最终显示位置。只有小地图松手时平滑回跟，空格立即回跟。
+5. [BattleHeroPresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroPresentation.cs) 按席位更新英雄根节点、待机、跑步、普攻与死亡动画。[弹道视图](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleProjectilePresentation.cs)按同一播放时刻采样箭的位置。[BattleCamera](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattleCamera.cs) 跟随本人最终显示位置。只有小地图松手时平滑回跟，空格立即回跟。
    每个渲染帧只采集一次操作，按[移动与停止](Protocol/MobaBattleInput.md#移动与停止)提交。结束时释放视图、镜头、地图与资源句柄。
 
 联机时 `CurrentFrameID`、`PendingFrames` 和 `InterpolationAlpha` 分别表示已模拟帧、待追帧数和本人预测插值进度。预测未运行时模拟帧号不推进。独立本地空局保留 `FixedTickClock`，通过 `Presentation.Bind(target, readPose)` 注册的对象按相邻本地步插值，释放前调用 `Unbind(target)`。
@@ -724,6 +724,7 @@ dotnet run -c Release --project Server/MOBA/Moba.Battle.Tools -- bench 100 10
 - `ApplyDamage`、`ApplyHeal`、`AddShield`、`RemoveShield`、`AddDefense`、`Kill`、`Respawn` 使用 `actor` 作来源，`target.unit` 作目标。它们按声明顺序入队，在移动后结算。初态的 `setup` 单独在零秒结算且不交付事件。录像只保存初态和输入。
 - 伤害写 `type`（Physical、Magical、True）、`amount`，可选 `penetration` 和 `tags` 路径数组。治疗写 `amount`。加盾写 `type`（Physical、Magical、Universal）、整数 `amount` 和 `duration`，移除写目标的 `handle`。防御写 `type`（State.DamageImmune、State.Block）、`duration` 和可选过滤数组 `tags`。
 - 普攻检查用 `nextAttackTime`、`attackInterval`、`consumeOnRelease`、`movementBlocked`，主动作检查用 `actionSequence`、`actionSlot`、`phase`、`phaseStart`、`phaseDuration`、`actionCommand` 和 `actionTarget`。空闲时动作序号为 0，阶段、槽位、来源和目标为 null。
+- `stick` 检查保留的量化摇杆，`direction` 检查实际朝向。`animationAction` 和 `previousAnimationAction` 是当前与上一段动画关联的普攻动作序号，非攻击动画为零。`events` 中 `BasicAttackReleased` 必须给出 `source`、`target` 和 `action`，与命中事件分开检查。
 - `releases` 逐项比较该英雄从开局到检查时刻的全部出手回调。每项记录出手秒数 `at`、动作序号 `action`、请求序号 `command` 和目标 ID `target`。当步取消后摇也能检查出手次数。示例见[同一步重复点按](../Server/MOBA/Moba.Battle.Tests/Cases/BasicAttack/DuplicateAttackAtRelease.json)。
 - `projectiles` 按发射顺序检查该英雄的全部在途弹，逐项比较编号 `id`、动作号 `action`、原目标 `target`、出手秒数 `at`、原始伤害 `raw`、弹速 `speed` 和当前位置 `position`。空数组表示没有在途弹。`damageCount` 统计该英雄当步收到的伤害结果，`damageResult` 可检查 `abilityId`、`action`、`commitTime`、`hitTime` 和 `tags`。示例见[远程飞行与命中](../Server/MOBA/Moba.Battle.Tests/Cases/Projectiles/RangedTravelTime.json)。
 - 状态检查支持 `lifeState`、`respawnTime`、`killer`、`collisionEnabled`、`animation`、`shield` 总量及 `physicalShield`、`magicalShield`、`universalShield`。`colliderPresent` 通过碰撞世界查询英雄所在位置，验证碰撞体实际可命中。`animationSequence`、`animationStartTime` 和 `previousAnimation` 可验证同一动画再次进入的时间与序号。死亡、复活、免疫、格挡的事件量为 0，可省略。
@@ -781,6 +782,7 @@ dotnet test Server/MOBA/Moba.Battle.Tests --filter "AbilityId=100703"
 | M6-06 | [伤害](../Server/MOBA/Moba.Battle.Tests/Cases/Damage/)、[防御](../Server/MOBA/Moba.Battle.Tests/Cases/Defense/)、[护盾](../Server/MOBA/Moba.Battle.Tests/Cases/Shields/)、[治疗](../Server/MOBA/Moba.Battle.Tests/Cases/Healing/)、[结算](../Server/MOBA/Moba.Battle.Tests/Cases/Settlement/)、[死亡](../Server/MOBA/Moba.Battle.Tests/Cases/Death/)、[复活](../Server/MOBA/Moba.Battle.Tests/Cases/Respawn/)、[动画](../Server/MOBA/Moba.Battle.Tests/Cases/Animation/)、[事件](../Server/MOBA/Moba.Battle.Tests/Cases/Events/SettlementEvents.json) | 来源标签、局部穿透、逐盾吸收、致死归属、复活与碰撞、快照、GM 和录像重算 |
 | M6-07 | [普攻场景](../Server/MOBA/Moba.Battle.Tests/Cases/BasicAttack/)、[配置与摘要](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/)、[打断录像](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/AttackInterruptionRoundTrip.json) | 用 M6-07A、M6-07B、M6-07C 分别筛选计时与配置、主动作、冲突仲裁。覆盖 C01～C08 的指令部分和 F01～F08 |
 | M6-07D、M6-07E | [十英雄普攻](../Server/MOBA/Moba.Battle.Tests/Cases/BasicAttack/AllHeroBasicAttackHits.json)、[追踪弹](../Server/MOBA/Moba.Battle.Tests/Cases/Projectiles/)、[主控撤销录像](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/ProjectileAfterControlRemoved.json) | 出手复核、同刻互杀、出手与命中取值、弹道轨迹、死亡清理和 H01～H10 |
+| M6-07F～H | [走 A 场景](../Server/MOBA/Moba.Battle.Tests/Cases/AttackMovement/)、[全量与差异恢复](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/AttackFrameRestore.json)、[回放跳转](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/AttackPlaybackSeek.json) | M01～M12、P01～P02、P05～P06。用 REPLAYS 打开 `Cases/AttackMovement/TurnAndRelease.json` 查看转向和移动单发，打开 `ConsecutiveAttackAnimation.json` 查看连续起手 |
 
 从 REPLAYS 打开 [DeathAndRespawnAnimation.json](../Server/MOBA/Moba.Battle.Tests/Cases/Animation/DeathAndRespawnAnimation.json) 可观察跑步、倒地与复活。路径追加 `#1` 可观察复活当步再次致死。用 [SettlementRoundTrip.json](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/SettlementRoundTrip.json) 检查录制后重算的状态与事件是否逐步匹配实际编码的快照。该文件属于契约测试，由测试驱动执行。
 

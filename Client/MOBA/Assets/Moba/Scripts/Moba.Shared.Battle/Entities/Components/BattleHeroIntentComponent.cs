@@ -38,7 +38,7 @@ namespace Moba.Battle
         }
     }
 
-    /// <summary>每个单位最多保留一个移动意图和一个能力意图。只同步手动方向、单位锁定和按住操作的起始序号。</summary>
+    /// <summary>每个单位最多保留一个移动意图和一个能力意图。同步手动方向、单位锁定、普攻策略和按住操作的起始序号。</summary>
     public sealed partial class BattleHeroIntentComponent : BattleEntityComponent
     {
         [BattleProperty(BattlePropertyFlag.Sync)]
@@ -55,6 +55,17 @@ namespace Moba.Battle
         internal uint SecondTargetId { get; private set; }
         [BattleProperty(BattlePropertyFlag.Sync)]
         public uint HeldCommandSeq { get; private set; }
+
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        internal uint AttackCommandSeq { get; private set; }
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        internal bool ConsumeOnRelease { get; private set; }
+
+        internal void RestoreAttack()
+        {
+            _abilityIntent = AttackCommandSeq == 0 ? null : new BattleAbilityIntent(AttackCommandSeq,
+                BattleCommand.CastAbility(AbilitySlot.BasicAttack, LockedTarget), LockedTarget, ConsumeOnRelease);
+        }
 
         public BattleMoveIntent MoveIntent => new(DirectionX, DirectionY);
         public BattleTarget LockedTarget => TargetId == 0 ? default : SecondTargetId == 0
@@ -75,6 +86,8 @@ namespace Moba.Battle
                 LockedSlot = unit ? intent.Slot : default;
                 TargetId = unit ? target.EntityId.Value : 0;
                 SecondTargetId = target.SecondEntityId.Value;
+                AttackCommandSeq = value.HasValue && intent.Slot == AbilitySlot.BasicAttack ? intent.CommandSeq : 0;
+                ConsumeOnRelease = intent.ConsumeOnRelease;
                 HeldCommandSeq = intent.Type == BattleCommandType.BeginAbility ? intent.BeginCommandSeq : 0;
             }
         }

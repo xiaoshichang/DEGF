@@ -23,6 +23,7 @@ namespace Moba.Client
             internal double Age(double seconds) => seconds - Id.FrameID / (double)BattleInstance.FrameRate;
         }
 
+        private readonly ulong[] _releaseFrames = new ulong[BattleSeat.Capacity];
         private readonly List<Feedback> _active = new();
         private IReadOnlyList<HeroInitData> _heroes;
         internal IReadOnlyList<Feedback> Active => _active;
@@ -37,8 +38,16 @@ namespace Moba.Client
             for (ushort i = 0; i < events.Length; i++)
             {
                 var item = events[i];
+                bool release = item.Type == BattleEventType.BasicAttackReleased;
+                var subject = release ? item.Source : item.Target;
                 int slot = 0;
-                while (_heroes[slot].EntityId != item.Target) ++slot;
+                while (_heroes[slot].EntityId != subject) ++slot;
+                if (release)
+                {
+                    // 出手只点亮攻击者的阵营圈，命中反馈仍跟随受击者。
+                    _releaseFrames[slot] = frame.FrameID;
+                    continue;
+                }
                 _active.Add(new Feedback(new BattleEventId(frame.BattleId, frame.FrameID, i), slot, item));
             }
         }
@@ -51,7 +60,18 @@ namespace Moba.Client
             if (expired > 0) _active.RemoveRange(0, expired);
         }
 
-        internal void Clear() => _active.Clear();
+        internal float ReleasePulse(int slot)
+        {
+            if (_releaseFrames[slot] == 0) return 0;
+            double age = Seconds - _releaseFrames[slot] / (double)BattleInstance.FrameRate;
+            return (float)System.Math.Max(0, 1 - age / 0.12);
+        }
+
+        internal void Clear()
+        {
+            _active.Clear();
+            System.Array.Clear(_releaseFrames, 0, _releaseFrames.Length);
+        }
 
         /// <summary>清理本局可见反馈及席位引用。</summary>
         internal void UnInit()

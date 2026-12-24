@@ -7,7 +7,8 @@ namespace Moba.Battle
     public enum BattleEventType : byte
     {
         HealthLost = 1, Healed = 2, ManaSpent = 3, ManaRestored = 4,
-        ShieldAbsorbed = 5, DamageImmune = 6, DamageBlocked = 7, Death = 8, Respawn = 9
+        ShieldAbsorbed = 5, DamageImmune = 6, DamageBlocked = 7, Death = 8, Respawn = 9,
+        BasicAttackReleased = 10
     }
 
     /// <summary>序号是帧内下标。对局和帧号由外层提供，不在事件载荷中重复发送。</summary>
@@ -32,17 +33,20 @@ namespace Moba.Battle
         public readonly BattleEntityId Source;
         public readonly BattleEntityId Target;
         public readonly int Amount;
+        public readonly uint ActionSequence;
 
-        internal BattleEvent(BattleEventType type, BattleEntityId target, int amount, BattleEntityId source = default)
+        internal BattleEvent(BattleEventType type, BattleEntityId target, int amount, BattleEntityId source = default, uint actionSequence = 0)
         {
             Type = type;
             Target = target;
             Amount = amount;
             Source = source;
+            ActionSequence = actionSequence;
         }
 
         public bool Equals(BattleEvent other) =>
-            Type == other.Type && Source == other.Source && Target == other.Target && Amount == other.Amount;
+            Type == other.Type && Source == other.Source && Target == other.Target && Amount == other.Amount
+            && ActionSequence == other.ActionSequence;
     }
 
     /// <summary>两步之间的外部变更属于下一步。帧末冻结一次，后续编码和回放只读。</summary>
@@ -101,7 +105,9 @@ namespace Moba.Battle
                 writer.WriteByte((byte)item.Type);
                 writer.WriteUInt32(item.Source.Value);
                 writer.WriteUInt32(item.Target.Value);
-                writer.WriteInt32(item.Amount);
+                // 出手没有数值，复用末尾四字节记录该英雄的动作序号。
+                if (item.Type == BattleEventType.BasicAttackReleased) writer.WriteUInt32(item.ActionSequence);
+                else writer.WriteInt32(item.Amount);
             }
         }
 
@@ -116,12 +122,15 @@ namespace Moba.Battle
                 var type = (BattleEventType)reader.ReadByte();
                 var source = new BattleEntityId(reader.ReadUInt32());
                 var target = new BattleEntityId(reader.ReadUInt32());
-                int amount = reader.ReadInt32();
-                if (type < BattleEventType.HealthLost || type > BattleEventType.Respawn
+                bool release = type == BattleEventType.BasicAttackReleased;
+                uint action = release ? reader.ReadUInt32() : 0;
+                int amount = release ? 0 : reader.ReadInt32();
+                if (type < BattleEventType.HealthLost || type > BattleEventType.BasicAttackReleased
+                    || (release && (action == 0 || !source.IsValid || source == target))
                     || (type <= BattleEventType.ShieldAbsorbed ? amount <= 0 : amount != 0)
                     || !IsHero(init, target) || (source.IsValid && !IsHero(init, source)))
                     throw new InvalidDataException($"Invalid battle event at index {i}.");
-                events[i] = new BattleEvent(type, target, amount, source);
+                events[i] = new BattleEvent(type, target, amount, source, action);
             }
             return events;
         }

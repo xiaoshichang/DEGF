@@ -13,7 +13,8 @@
 | [Scene](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Scene/BattleSceneView.cs) | 每局一个场景，加载地图预制体，持有本局资源句柄 | 地图根节点及其销毁 |
 | [Heroes](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroPresentation.cs) | 每局一份英雄列表，按席位读取开局名单和帧状态 | 视图映射、姿态采样、本人显示偏移、生命比例与本人属性值副本 |
 | [BattleHeroView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroView.cs) | 每个英雄实例一个，接收最终姿态 | 根节点、阵营圈、本人圈和模拟阴影 |
-| [BattleAnimationSampler](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleAnimationSampler.cs) | 每局共用一个手动更新的 PlayableGraph，每个英雄独立采样 | Idle、Run 和 Death 片段的播放位置、混合权重与骨骼姿势 |
+| [BattleAnimationSampler](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleAnimationSampler.cs) | 每局共用一个手动更新的 PlayableGraph，每个英雄独立采样 | Idle、Run、Attack 和 Death 片段的播放位置、混合权重与骨骼姿势 |
+| [BattleProjectilePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleProjectilePresentation.cs) | 局内复用箭矢模型，随战场根节点释放 | 采样当前在途弹道，匹配相邻快照中的弹道编号 |
 | [Events](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleEventPresentation.cs) | 按帧号和帧内顺序交付的权威资源变化 | 按席位保留可见反馈，由 [BattleFloatingText](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleFloatingText.cs) 复用头顶名牌和文字对象 |
 | [Camera](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattleCamera.cs) | 每局一个镜头，接收本人最终显示位置和本地观察操作 | 焦点、拖动、回跟与缩放 |
 | [BattlePoseBindings](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePoseBindings.cs) | 每个独立本地对象绑定一个姿态读取函数 | 对应的本地 Transform，和联机英雄分开更新 |
@@ -54,20 +55,24 @@ flowchart TD
 
 ### 联机与回放动画
 
-[动画系统](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/BattleAnimationSystem.cs)在移动更新后根据 `BattleMovementState.CanAdvance` 选择 Idle 或 Run。持续推摇杆顶墙时保持 Run，移速为零、禁止移动或结束追击且无手动输入时进入 Idle。
+[动画系统](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/BattleAnimationSystem.cs)在结算后优先处理死亡和普攻。存活且没有普攻动作时，根据 `BattleMovementState.CanAdvance` 选择 Idle 或 Run。持续推摇杆顶墙时保持 Run，移速为零、禁止移动或结束追击且无手动输入时进入 Idle。
 每个英雄的[动画组件](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleEntityAnimationComponent.cs)只在切换时更新当前和上一段动画的类型、序号及进入时间。
-时间以开局后的逻辑秒表示，取本次移动区间的起点。采样器从模型的 Animator Controller 取得片段后，解除本局实例的控制器绑定，统一由 Playables 驱动骨骼。首份联机快照到达前显示待机姿势。
+时间以开局后的逻辑秒表示。普通移动切换取区间起点，进出攻击和死亡取对应逻辑步的结束时刻。采样器从模型的 Animator Controller 取得片段后，解除本局实例的控制器绑定，统一由 Playables 驱动骨骼。首份联机快照到达前显示待机姿势。
 
 位置和动画使用相同的插值端点与播放时刻。
 
 - 本人手动移动使用上一个与当前已完成的预测状态。刚恢复权威基准时两个端点重合，直接采样基准时刻。相同时间发生预测校正时仍重新采样。
-- 本人追击和其他英雄使用权威播放时间。缺少下一份快照时保持最近的姿势。
+- 本人追击、普攻和其他英雄使用权威播放时间。缺少下一份快照时保持最近的姿势。
 - 回放使用录像播放时间。录像 JSON 只记录初态和输入，预模拟生成动画快照。联机保留转向限速，回放直接应用采样朝向。
 
 整步读取当前状态，进入下一个移动区间后读取该区间的帧末状态。待机和跑步按播放时间减去各自的进入时间循环采样，Run 匀速播放，移速变化不影响步频。
 死亡和复活只在权威端点切换。Death 按死亡经过时间采样，到末尾后保持姿势。复活时直接切换到出生姿态，重置预测位置校正。名牌在存活时按生命和总护盾显示分段条，死亡时改为按播放时间计算的复活倒计时。
 
 Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，只保留最近两段。暂停、倒拖和跳转都按目标时刻重新计算权重。
+
+普攻的前摇和后摇共用动作序号。连续起手时按新序号从头采样。前摇对齐实际可出手的首个逻辑步，后摇采样至片段末尾。现有模型没有出手事件标记，按动作曲线暂取 Archer 的 50% 和其他三套模型的 75% 作为出手姿势。Attack 与移动的混合时间为 0.06 秒。出手后直接恢复跑步时，上一段 Attack 仍可参与混合。
+
+[攻击采样](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/BattleAttackSampling.cs)按弹道编号插值。新箭从发射步出现，消失前的最后一段最多前进一个步长。视图使用 `Moba/Asb/SkillArt/Props/SM_Prop_Arrow_01.prefab`。出手事件使攻击者阵营圈在 0.12 秒内短暂加粗。伤害、格挡、吸收等反馈跟随各自的结算事件。跳转清空瞬时反馈，箭和动作直接从目标时刻恢复。
 
 ## 后续战斗功能的接入规则
 

@@ -1,0 +1,71 @@
+{
+  "milestones": ["M6-07", "M6-07F"],
+  "intent": "M12 零移速或顶墙时摇杆仍代表单次攻击。",
+  "flow": "太史慈朝墙持续推杆，或将移速降到零后推杆，攻击身后的目标。",
+  "expected": "出手后恢复手动控制，零速待机、顶墙跑步，位置不变且只出手一次。",
+  "duration": 1.2,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1002, "position": [19.2499, 0]},
+      {"seat": 6, "heroId": 1001, "position": [14.4999, 0]}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Move", "stick": [127, 0]},
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
+  ],
+  "checks": [
+    {"at": 0.1, "actor": 1, "consumeOnRelease": true, "direction": [-1, 0], "phase": "Windup"},
+    {
+      "at": 0.3,
+      "until": 1.2,
+      "actor": 1,
+      "phase": null,
+      "actionSequence": 0,
+      "actionCommand": null,
+      "actionTarget": null,
+      "nextAttackTime": 1.1,
+      "hasIntent": false,
+      "movementBlocked": false,
+      "releases": [
+        {"at": 0.3, "action": 1, "command": 2, "target": 6}
+      ],
+      "position": [19.2499, 0],
+      "control": "Manual",
+      "animation": "Run"
+    }
+  ],
+  "variants": [
+    {
+      "duration": 1.2,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [-5, 0]}]},
+      "inputs": [
+        {"at": 0.0666, "actor": 1, "op": "Add", "attribute": "MoveSpeed", "modifier": "MultiplyCompound", "magnitude": 0},
+        {"at": 0.1, "actor": 1, "op": "Move", "stick": [127, 0]},
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
+      ],
+      "checks": [
+        {"at": 0.1, "actor": 1, "consumeOnRelease": true, "direction": [-1, 0], "phase": "Windup"},
+        {
+          "at": 0.3,
+          "until": 1.2,
+          "actor": 1,
+          "phase": null,
+          "actionSequence": 0,
+          "actionCommand": null,
+          "actionTarget": null,
+          "nextAttackTime": 1.1,
+          "hasIntent": false,
+          "movementBlocked": false,
+          "releases": [
+            {"at": 0.3, "action": 1, "command": 2, "target": 6}
+          ],
+          "position": [0, 0],
+          "control": "Manual",
+          "animation": "Idle"
+        }
+      ]
+    }
+  ]
+}

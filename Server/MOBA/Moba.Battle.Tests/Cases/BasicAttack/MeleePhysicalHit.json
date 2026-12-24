@@ -56,7 +56,7 @@
         "mitigatedDamage": 56
       }
     },
-    {"at": 0.4, "events": [{"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
+    {"at": 0.4, "events": [{"type": "BasicAttackReleased", "target": 6, "source": 1, "action": 1}, {"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
     {"at": 0.41, "until": 1.46, "actor": 6, "health": 924, "damageCount": 0},
     {
       "at": 1.5,

@@ -14,10 +14,17 @@ internal sealed class NetworkFrames
             ref readonly var b = ref right.Heroes[i];
             if (!a.Action.Equals(b.Action) || a.Movement.IsBlocked != b.Movement.IsBlocked || a.Movement.Control != b.Movement.Control)
                 throw new ScenarioFailure($"Snapshot action or movement differs at step {step}, seat {i + 1}.");
+            if (a.AttackCommandSeq != b.AttackCommandSeq || a.ConsumeOnRelease != b.ConsumeOnRelease ||
+                a.LockedTargetId != b.LockedTargetId || a.NextAttackTime != b.NextAttackTime ||
+                !a.MoveIntent.Equals(b.MoveIntent) || a.Direction != b.Direction || a.ProjectileCount != b.ProjectileCount ||
+                !a.CurrentAnimation.Equals(b.CurrentAnimation) || !a.PreviousAnimation.Equals(b.PreviousAnimation))
+                throw new ScenarioFailure($"Snapshot intent, attack clock, animation or projectile count differs at step {step}, seat {i + 1}.");
+            for (int j = 0; j < a.ProjectileCount; ++j)
+                if (!a.Projectile(j).Equals(b.Projectile(j)))
+                    throw new ScenarioFailure($"Projectile {j} differs at step {step}, seat {i + 1}.");
             if (a.LifeState != b.LifeState || a.RespawnTime != b.RespawnTime || a.Health != b.Health || a.Mana != b.Mana ||
                 a.PhysicalShield != b.PhysicalShield || a.MagicalShield != b.MagicalShield || a.UniversalShield != b.UniversalShield ||
-                a.CurrentAnimation.Type != b.CurrentAnimation.Type || a.CurrentAnimation.StartTime != b.CurrentAnimation.StartTime ||
-                a.CurrentAnimation.Sequence != b.CurrentAnimation.Sequence || a.Position != b.Position)
+                a.Position != b.Position)
                 throw new ScenarioFailure($"Snapshot life state differs at step {step}, seat {i + 1}.");
         }
     }

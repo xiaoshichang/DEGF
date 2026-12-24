@@ -1,0 +1,36 @@
+{
+  "milestones": ["M6-07", "M6-07G", "M6-07H"],
+  "intent": "P01 连续攻击衔接未结束的后摇。",
+  "flow": "提高攻速，原地连续攻击两次。",
+  "expected": "同一击前后摇不重播，第二次起手重置动画时间并保留上一击序号。",
+  "duration": 0.7,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [6, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+    {"at": 0.2, "actor": 1, "op": "Add", "attribute": "AttackSpeedBonus", "modifier": "AddBase", "magnitude": 1}
+  ],
+  "checks": [
+    {
+      "at": 0.1,
+      "until": 0.46,
+      "actor": 1,
+      "animation": "Attack",
+      "animationStartTime": 0.1,
+      "animationSequence": 2,
+      "animationAction": 1
+    },
+    {"at": 0.3, "events": [{"type": "BasicAttackReleased", "target": 6, "source": 1, "action": 1}]},
+    {
+      "at": 0.5,
+      "until": 0.7,
+      "actor": 1,
+      "animation": "Attack",
+      "animationStartTime": 0.5,
+      "animationSequence": 3,
+      "animationAction": 2,
+      "previousAnimation": "Attack",
+      "previousAnimationAction": 1
+    },
+    {"at": 0.7, "events": [{"type": "BasicAttackReleased", "target": 6, "source": 1, "action": 2}]}
+  ]
+}

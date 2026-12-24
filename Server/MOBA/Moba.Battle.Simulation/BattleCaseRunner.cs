@@ -52,13 +52,14 @@ public static class BattleCaseRunner
         {
             var e = expected[i];
             var item = actual[i];
-            if (e.EnumerateObject().Any(p => p.Name is not ("type" or "target" or "amount" or "source")))
+            if (e.EnumerateObject().Any(p => p.Name is not ("type" or "target" or "amount" or "source" or "action")))
                 throw new InvalidDataException($"Unknown event field in {e}.");
             if (item.Type.ToString() != e.Text("type") || item.Target.Value != e.GetProperty("target").GetUInt32() ||
+                item.ActionSequence != (e.TryGetProperty("action", out var action) ? action.GetUInt32() : 0) ||
                 item.Amount != (e.TryGetProperty("amount", out var amount) ? amount.GetInt32() : 0) ||
                 item.Source.Value != (e.TryGetProperty("source", out var s) ? s.GetUInt32() : 0))
                 throw new ScenarioFailure($"{name} step={frame.FrameID} event #{i}: expected {e}, " +
-                    $"got {item.Type} {item.Source.Value}->{item.Target.Value} amount={item.Amount}.", e.GetRawText());
+                    $"got {item.Type} {item.Source.Value}->{item.Target.Value} amount={item.Amount} action={item.ActionSequence}.", e.GetRawText());
         }
     }
 
@@ -221,8 +222,11 @@ public static class BattleCaseRunner
                 "universalShield" => state.UniversalShield,
                 "shield" => state.TotalShield,
                 "direction" => state.Direction,
+                "stick" => new[] { (int)state.MoveIntent.DirectionX, state.MoveIntent.DirectionY },
                 "control" => state.Movement.Control.ToString(),
                 "animation" => state.CurrentAnimation.Type.ToString(),
+                "animationAction" => state.CurrentAnimation.ActionSequence,
+                "previousAnimationAction" => state.PreviousAnimation.ActionSequence,
                 "animationSequence" => state.CurrentAnimation.Sequence,
                 "animationStartTime" => state.CurrentAnimation.StartTime,
                 "previousAnimation" => state.PreviousAnimation.Type.ToString(),
@@ -239,23 +243,22 @@ public static class BattleCaseRunner
                 "magicResist" => state.Attributes.MagicResist,
                 "moveSpeed" => state.Attributes.MoveSpeed,
                 "attackInterval" => state.Attributes.AttackIntervalSeconds,
-                "projectiles" => hero.Battle.GetSystem<BattleProjectileSystem>().Active
-                    .Where(x => x.Hit.Context.Instigator == hero.Id).Select(x => new
+                "projectiles" => Enumerable.Range(0, state.ProjectileCount).Select(state.Projectile).Select(x => new
                     {
-                        id = x.Id, action = x.Hit.Context.ActionSequence, target = x.Hit.Target.Value,
-                        at = x.Hit.Context.CommitTime.ToDecimal(), raw = x.Hit.Amount.ToDecimal(),
-                        speed = x.Speed.ToDecimal(), position = new[] { x.Position.X.ToDecimal(), x.Position.Y.ToDecimal() }
+                        id = x.Id, action = x.ActionSequence, target = x.TargetId,
+                        at = x.LaunchTime.ToDecimal(), raw = x.Damage,
+                        speed = hero.Definition.AttackProjectileSpeed.ToDecimal(), position = new[] { x.Position.X.ToDecimal(), x.Position.Y.ToDecimal() }
                     }).ToArray(),
                 "damageCount" => hero.Battle.GetSystem<BattleSettlementSystem>().DamageResults.Count(x => x.Request.Target == hero.Id),
-                "nextAttackTime" => hero.Abilities[AbilitySlot.BasicAttack].NextAttackTime,
+                "nextAttackTime" => state.NextAttackTime,
                 "consumeOnRelease" => ability?.ConsumeOnRelease,
                 "actionSequence" => state.Action.ActionSequence,
                 "actionSlot" => state.Action.ActionSequence == 0 ? null : state.Action.Slot.ToString(),
                 "phase" => state.Action.ActionSequence == 0 ? null : state.Action.Phase.ToString(),
                 "phaseStart" => state.Action.PhaseStartTime,
                 "phaseDuration" => state.Action.PhaseDuration,
-                "actionCommand" => hero.Action.Instance?.CommandSeq,
-                "actionTarget" => hero.Action.Instance?.Target,
+                "actionCommand" => state.Action.CommandSeq == 0 ? null : state.Action.CommandSeq,
+                "actionTarget" => state.Action.TargetId == 0 ? null : BattleTarget.FromEntity(new BattleEntityId(state.Action.TargetId)),
                 "movementBlocked" => hero.Movement.State.IsBlocked,
                 "releases" => releases.Where(x => x.Hero == hero.Id.Value).Select(x =>
                     new { at = x.Time, action = x.Action, command = x.Command, target = x.Target }).ToArray(),

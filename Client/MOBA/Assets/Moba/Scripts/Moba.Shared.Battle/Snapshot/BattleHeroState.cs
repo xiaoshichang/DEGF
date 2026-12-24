@@ -22,22 +22,32 @@ namespace Moba.Battle
         {
             Type = SyncAnimation.Current_Type,
             Sequence = SyncAnimation.Current_Sequence,
+            ActionSequence = SyncAnimation.Current_ActionSequence,
             StartTime = SyncAnimation.Current_StartTime
         };
         public BattleAnimationState PreviousAnimation => new()
         {
             Type = SyncAnimation.Previous_Type,
             Sequence = SyncAnimation.Previous_Sequence,
+            ActionSequence = SyncAnimation.Previous_ActionSequence,
             StartTime = SyncAnimation.Previous_StartTime
         };
         public BattleActionState Action => new()
         {
             ActionSequence = SyncAction.Current_ActionSequence,
             Slot = SyncAction.Current_Slot,
+            CommandSeq = SyncAction.Current_CommandSeq,
+            TargetId = SyncAction.Current_TargetId,
             Phase = SyncAction.Current_Phase,
             PhaseStartTime = SyncAction.Current_PhaseStartTime,
             PhaseDuration = SyncAction.Current_PhaseDuration
         };
+        public uint AttackCommandSeq => SyncIntent.AttackCommandSeq;
+        public bool ConsumeOnRelease => SyncIntent.ConsumeOnRelease;
+        public uint LockedTargetId => SyncIntent.TargetId;
+        public FixedPoint NextAttackTime => SyncAbilities.NextAttackTime;
+        public int ProjectileCount => SyncAbilities.Projectiles.Count;
+        public BattleProjectileState Projectile(int index) => SyncAbilities.Projectiles[index];
         public BattleEntityMovementValues Movement => SyncMovement;
         public BattleMoveIntent MoveIntent => new(SyncIntent.DirectionX, SyncIntent.DirectionY);
 
@@ -53,19 +63,53 @@ namespace Moba.Battle
         {
             var current = CurrentAnimation;
             var previous = PreviousAnimation;
-            if (current.Sequence == 0 || previous.Sequence != current.Sequence - 1 || previous.Sequence > frameID
+            if ((current.Type == BattleAnimationType.Attack) != (current.ActionSequence != 0)
+                || (previous.Type == BattleAnimationType.Attack) != (previous.ActionSequence != 0)
+                || current.ActionSequence != (Action.Slot == AbilitySlot.BasicAttack ? Action.ActionSequence : 0)
+                || current.Sequence == 0 || previous.Sequence != current.Sequence - 1 || previous.Sequence > frameID
                 || previous.StartTime < 0 || previous.StartTime > current.StartTime
                 || current.StartTime > FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate)
-                || (current.Type != BattleAnimationType.Death && previous.Type != BattleAnimationType.Death &&
+                || (current.Type <= BattleAnimationType.Run && previous.Type <= BattleAnimationType.Run &&
                     (ulong)(current.StartTime * BattleInstance.FrameRate).ToLong() >= frameID))
             {
                 return false;
             }
             if (previous.Sequence == 0)
             {
-                return previous.Type == BattleAnimationType.Idle && current.Type != BattleAnimationType.Run && current.StartTime == 0;
+                return previous.Type == BattleAnimationType.Idle && (current.Type == BattleAnimationType.Idle || current.Type == BattleAnimationType.Death) && current.StartTime == 0;
             }
-            return previous.Type != current.Type || (current.Type == BattleAnimationType.Death && previous.StartTime < current.StartTime);
+            return previous.Type != current.Type || (previous.StartTime < current.StartTime &&
+                (current.Type == BattleAnimationType.Death || current.Type == BattleAnimationType.Attack &&
+                    previous.ActionSequence != current.ActionSequence));
+        }
+
+        internal bool ValidateAttack(BattleInitData init, int slot, ulong frameID)
+        {
+            var source = init.Heroes[slot];
+            bool Enemy(uint id)
+            {
+                for (int i = 0; i < init.Heroes.Count; ++i)
+                    if (init.Heroes[i].EntityId.Value == id)
+                        return init.Heroes[i].Seat.TeamId != source.Seat.TeamId;
+                return false;
+            }
+
+            bool locked = SyncIntent.LockedSlot == AbilitySlot.BasicAttack && LockedTargetId != 0;
+            if (NextAttackTime < 0 || locked != (AttackCommandSeq != 0) || (!locked && ConsumeOnRelease) ||
+                (locked && (SyncIntent.SecondTargetId != 0 || !Enemy(LockedTargetId))) ||
+                (Action.TargetId != 0 && !Enemy(Action.TargetId)) ||
+                (ProjectileCount != 0 && source.Definition.BasicAttack.AttackType != BasicAttackType.Ranged)) return false;
+
+            uint last = 0;
+            for (int i = 0; i < ProjectileCount; ++i)
+            {
+                var shot = Projectile(i);
+                if (shot.Id <= last || shot.ActionSequence == 0 || shot.Damage <= 0 ||
+                    shot.LaunchTime < 0 || shot.LaunchTime > FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate) ||
+                    !BattleMovementCodec.InMap(shot.Position) || !Enemy(shot.TargetId)) return false;
+                last = shot.Id;
+            }
+            return true;
         }
 
         internal bool Complete(in BattleEntityAttributeValues basis, ulong frameID)

@@ -77,6 +77,8 @@
     {
       "at": 0.4,
       "events": [
+        {"type": "BasicAttackReleased", "target": 6, "source": 1, "action": 1},
+        {"type": "BasicAttackReleased", "target": 1, "source": 6, "action": 1},
         {"type": "HealthLost", "target": 6, "source": 1, "amount": 40},
         {"type": "HealthLost", "target": 1, "source": 6, "amount": 40},
         {"type": "Death", "target": 6, "source": 1},

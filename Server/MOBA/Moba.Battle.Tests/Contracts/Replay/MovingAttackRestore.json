@@ -1,0 +1,70 @@
+{
+  "format": "contract",
+  "milestones": ["M6-07", "M6-07F", "M6-07G", "M6-07H"],
+  "intent": "P02、P05 恢复移动中点按的单次请求，出手当步后摇已被移动取消。",
+  "flow": "先向左移动并点按，前摇中反向，分别恢复前摇和出手态，重复消费同一步。",
+  "expected": "前摇保留最新摇杆。出手时动作和请求都已清空，仍有一次出手事件和一枚箭。",
+  "initial": {
+    "duration": 0.7,
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1002, "position": [0, 0]},
+      {"seat": 6, "heroId": 1001, "position": [6, 0]}
+    ]
+  },
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0.1, "actor": 1, "op": "Move", "stick": [-127, 0]},
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+        {"at": 0.2, "actor": 1, "op": "Move", "stick": [127, 0]}
+      ]
+    },
+    {"op": "start", "record": true},
+    {"op": "network", "action": "capture", "full": [6, 9]},
+    {"op": "network", "action": "proxy"},
+    {"op": "network", "action": "apply", "frame": 6},
+    {"op": "network", "action": "client", "as": "before", "actor": 1},
+    {"op": "network", "action": "apply", "frame": 9},
+    {"op": "network", "action": "client", "as": "after", "actor": 1},
+    {"op": "network", "action": "consume", "frame": 9, "as": "events"},
+    {"op": "network", "action": "consume", "frame": 9, "as": "again"},
+    {"op": "network", "action": "apply", "frame": 10},
+    {"op": "network", "action": "client", "as": "delta", "actor": 1},
+    {"op": "close"},
+    {"op": "recording", "action": "open"},
+    {"op": "recording", "action": "verify"},
+    {"op": "recording", "action": "compareSnapshots"}
+  ],
+  "checks": {
+    "before": {
+      "directionX": 127,
+      "consumeOnRelease": true,
+      "sequence": 2,
+      "action": 1,
+      "command": 2,
+      "actionTarget": 6,
+      "movementBlocked": true
+    },
+    "after": {
+      "slot": null,
+      "sequence": null,
+      "animation": "Run",
+      "control": "Manual",
+      "movementBlocked": false,
+      "position": [0.24, 0],
+      "phase": null,
+      "action": 0,
+      "nextAttackTime": 1.1,
+      "projectiles": [
+        {"id": 1, "action": 1, "target": 6, "position": [0, 0], "damage": 90}
+      ]
+    },
+    "events": [
+      {"frame": 9, "sequence": 0, "type": "BasicAttackReleased", "target": 6, "amount": 0}
+    ],
+    "again": [],
+    "delta": {"projectiles": [{"id": 1, "action": 1, "target": 6, "position": [0.8, 0], "damage": 90}], "position": [0.48, 0]}
+  }
+}

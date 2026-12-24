@@ -18,7 +18,11 @@ namespace Moba.Client
         {
             if (from.LifeState == BattleLifeState.Dead && alpha < 1) return ToPose(from.Position, from.Direction);
             var rotation = Quaternion.LookRotation(ToWorld(to.Direction));
-            if (!predicted && from.Direction != to.Direction)
+            // 前摇结束前保持指向目标，防止插值提前转向出手后恢复的摇杆方向。
+            if (alpha < 1 && from.Action.Phase == AbilityPhase.Windup && from.CurrentAnimation.Type == BattleAnimationType.Attack
+                && to.CurrentAnimation.Type != BattleAnimationType.Attack)
+                rotation = Quaternion.LookRotation(ToWorld(from.Direction));
+            else if (!predicted && from.Direction != to.Direction)
             {
                 rotation = Quaternion.Slerp(Quaternion.LookRotation(ToWorld(from.Direction)), rotation, alpha);
             }

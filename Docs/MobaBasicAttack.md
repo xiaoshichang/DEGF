@@ -1,6 +1,6 @@
 # MOBA 普攻与走 A 操作规范
 
-本文规定 [M6-07](MobaDevelopmentPlan.md#开发顺序与验收) 的目标行为，供战斗逻辑、客户端表现和 JSON 用例验收使用。目前已实现 M6-07A～E。权威模拟在出手时登记间隔，提交近战伤害或生成追踪弹，更新主动作并触发本地 `BattleAbilitySystem.Released` 回调。攻击表现、弹道同步和完整快照恢复待后续任务接入。下文按默认[战斗规则](../Data/MOBA/Json/BattleRules.json)描述，时间单位为秒，距离单位为米。
+本文规定 [M6-07](MobaDevelopmentPlan.md#开发顺序与验收) 的目标行为，供战斗逻辑、客户端表现和 JSON 用例验收使用。目前已实现 M6-07A～H。权威模拟在出手时登记间隔，提交近战伤害或生成追踪弹，更新主动作并触发本地 `BattleAbilitySystem.Released` 回调。快照同步普攻意图、动作目标、时钟和在途弹道。联机与回放按同一播放时刻[采样攻击动画和箭](MobaPresentation.md#联机与回放动画)。本人起手预演留给 M6-07I。下文按默认[战斗规则](../Data/MOBA/Json/BattleRules.json)描述，时间单位为秒，距离单位为米。
 
 ## 常用操作
 

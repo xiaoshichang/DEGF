@@ -30,7 +30,7 @@ namespace Moba.Battle
             ? _owner.Attributes.AttackIntervalSeconds.CurrentValue : null;
 
         /// <summary>本槽两次出手之间的下限。开始前摇和取消动作都不修改它。</summary>
-        public FixedPoint NextAttackTime { get; private set; }
+        public FixedPoint NextAttackTime { get; internal set; }
 
         internal bool CanStart(FixedPoint now) => now + CastPointSeconds >= NextAttackTime;
 
@@ -47,13 +47,23 @@ namespace Moba.Battle
         }
     }
 
-    public sealed class BattleHeroAbilityComponent : BattleEntityComponent
+    public sealed partial class BattleHeroAbilityComponent : BattleEntityComponent
     {
         private readonly List<BattleStatusRule> _limits = new();
         private readonly AbilitySpec _basicAttack;
         private readonly AbilitySpec _skill1;
         private readonly AbilitySpec _skill2;
         private readonly AbilitySpec _skill3;
+
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        internal FixedPoint NextAttackTime
+        {
+            get => _basicAttack.NextAttackTime;
+            private set => _basicAttack.NextAttackTime = value;
+        }
+
+        [BattleProperty(BattlePropertyFlag.Sync, MaxCount = 64)]
+        internal List<BattleProjectileState> Projectiles { get; } = new();
 
         internal BattleHeroAbilityComponent(BattleHero owner)
         {

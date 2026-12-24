@@ -1,10 +1,10 @@
 {
   "format": "contract",
   "intent": "验证事件区的格式校验。",
-  "flow": "替换差异帧的事件数量、长度、类型、来源、目标或实际量，另覆盖多余尾部字节。",
+  "flow": "替换差异帧的事件数量、长度、类型、来源、目标或实际量，另覆盖多余尾部字节、出手动作号为零、无来源和攻击自身。",
   "expected": "整帧拒绝。",
   "milestones": [
-    "M6-05",
+    "M6-05", "M6-07", "M6-07G",
     "M6-T"
   ],
   "initial": {
@@ -23,7 +23,10 @@
     {"op": "network", "action": "decodePayload", "hex": "00000101000000000000000000000001", "frame": 2, "as": "bad4"},
     {"op": "network", "action": "decodePayload", "hex": "00000101000000000000000100000000", "frame": 2, "as": "bad5"},
     {"op": "network", "action": "decodePayload", "hex": "00000101000000FF0000000100000001", "frame": 2, "as": "bad6"},
-    {"op": "network", "action": "decodePayload", "hex": "00000101000000000000000100000001FF", "frame": 2, "as": "bad7"}
+    {"op": "network", "action": "decodePayload", "hex": "00000101000000000000000100000001FF", "frame": 2, "as": "bad7"},
+    {"op": "network", "action": "decodePayload", "hex": "0000010A000000010000000600000000", "frame": 2, "as": "missingAction"},
+    {"op": "network", "action": "decodePayload", "hex": "0000010A000000000000000600000001", "frame": 2, "as": "missingSource"},
+    {"op": "network", "action": "decodePayload", "hex": "0000010A000000010000000100000001", "frame": 2, "as": "selfAttack"}
   ],
   "checks": {
     "bad0": false,
@@ -33,6 +36,9 @@
     "bad4": false,
     "bad5": false,
     "bad6": false,
-    "bad7": false
+    "bad7": false,
+    "missingAction": false,
+    "missingSource": false,
+    "selfAttack": false
   }
 }

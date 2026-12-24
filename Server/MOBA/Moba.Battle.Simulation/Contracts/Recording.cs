@@ -54,6 +54,26 @@ internal sealed partial class ContractRun
                     file = Own(BattleCase.Read(stream).Simulate(assets.Heroes, assets.Map));
                 player = new BattleReplayRunner(file);
                 return new { count = file.Count, steps = file.OperationSteps };
+            case "sampleAttack":
+                var from = file.Seek(frame).Heroes[seat - 1];
+                var next = file.Seek(Math.Min(frame + 1, file.Count));
+                float alpha = d.TryGetProperty("alpha", out var fraction) ? fraction.GetSingle() : 0;
+                var definition = file.Init.Heroes[seat - 1];
+                var animation = from.CurrentAnimation;
+                var shots = new List<object>();
+                for (int i = 0; i < from.ProjectileCount; ++i)
+                {
+                    var shot = from.Projectile(i);
+                    var target = file.Init.Heroes.First(x => x.EntityId.Value == shot.TargetId);
+                    var position = BattleAttackSampling.ProjectilePosition(shot, next.Heroes[seat - 1],
+                        next.Heroes[target.Seat.SeatId - 1], definition.Definition.AttackProjectileSpeed, alpha);
+                    shots.Add(new { id = shot.Id, position = Position(position) });
+                }
+                return new { animation = animation.Type.ToString(), action = animation.ActionSequence, shots,
+                    progress = animation.Type == BattleAnimationType.Attack
+                        ? Math.Round(BattleAttackSampling.ClipProgress(animation.StartTime, definition.Attributes.AttackWindupSeconds,
+                            definition.Definition.AttackRecoverySeconds, (frame + (double)alpha) / BattleInstance.FrameRate,
+                            d.GetProperty("releasePoint").GetDouble()), 5) : (double?)null };
             case "action":
                 var action = file.Seek(frame).Heroes[seat - 1].Action;
                 return new { sequence = action.ActionSequence, slot = action.Slot.ToString(), phase = action.Phase.ToString(),

@@ -69,7 +69,7 @@ Android 玩家和 AI 英雄共用 [HeroShadow 材质](../Client/MOBA/Assets/Moba
 [触点处理](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleGestures.cs)按落指区域分配手势，拖过其他区域不换手。
 [战斗输入控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleInputController.cs) 按镜头朝向换算摇杆方向，写入 `CurrentBattle.Input.StickDirection`。起步、转向和停止才提交[移动指令](Protocol/MobaBattleInput.md#移动与停止)。小地图观察不改变移动方向。
 [战斗镜头](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattleCamera.cs)偏航 45°、俯角 55°。沿世界 X 轴的单路在画面中由左下通向右上，切换阵营不翻转。
-[战斗面板](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattlePanel.cs)按镜头最终位置投影每个英雄的头顶状态牌。本人名字为金色、血条为绿色，其他英雄的名字和血条按阵营显示蓝色或红色。状态牌和属性详情不拦截触摸。
+[战斗面板](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattlePanel.cs)在镜头更新后刷新[英雄头顶状态牌](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleHeroBillboards.cs)。本人名字为金色、血条为绿色，其他英雄的名字和血条按阵营显示蓝色或红色。状态牌和属性详情不拦截触摸。
 
 头顶血条与头像详情使用相同的分段显示。生命右侧依次是灰白色通用盾、橙色物理盾、紫色魔法盾。同类护盾合并显示，分段位置固定，吸收顺序仍由结算系统决定。整条以最大生命和当前生命加护盾总量中的较大值为刻度上限。联机和回放都按当前播放时刻的快照刷新。
 [小地图](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleMinimap.cs)按局从导航格绘制，按相同的偏航角旋转。双方英雄头像裁成圆形并保持正向，跟随场景中的显示位置，靠近时允许重叠。头像、镜头四角的地面投影和按住观察共用底图坐标。

@@ -16,11 +16,8 @@ namespace Moba.Client
     public sealed class BattlePanel : PanelBase
     {
         private PanelLayout _layout;
-        private readonly RectTransform[] _billboards = new RectTransform[BattleSeat.Capacity];
-        private readonly BattleHealthBar[] _healthBars = new BattleHealthBar[BattleSeat.Capacity];
+        private BattleHeroBillboards _billboards;
         private BattleAttributePreview _attributes;
-        private readonly TMP_Text[] _respawnLabels = new TMP_Text[BattleSeat.Capacity];
-        private BattleFloatingText _floatingText;
         private BattleGestures _gestures;
         private BattleMinimap _map;
         private RectTransform _mapRect;
@@ -70,29 +67,8 @@ namespace Moba.Client
             var center = new Vector2(.5f, .5f);
             var navy = new Color32(10, 27, 45, 218);
             var gold = new Color32(255, 219, 152, 255);
-            var billboards = Create(_layout.Body, "Billboards", center, Vector2.zero, Vector2.zero);
-            billboards.SetAsFirstSibling();
-            for (int slot = 0; slot < _billboards.Length; ++slot)
-            {
-                var plate = Create(billboards, $"Hero {slot + 1}", center, Vector2.zero, new(172, 26));
-                plate.pivot = new(.5f, 0);
-                Fill(plate, navy);
-                var label = _layout.Label(plate, "", 18, Color.white);
-                ConfigureName(label);
-                label.rectTransform.anchoredPosition = new Vector2(0, 5);
-                var track = Create(plate, "Health", new(.5f, 0), new(0, 7), new(90, 8));
-                Fill(track, new Color32(3, 11, 20, 255));
-                var bar = Create(track, "Current", Vector2.zero, Vector2.zero, Vector2.zero);
-                Fill(bar, Color.white);
-                _healthBars[slot] = new BattleHealthBar(bar);
-                var timer = _layout.Label(plate, "", 17, gold);
-                timer.rectTransform.anchoredPosition = new Vector2(0, -17);
-                _respawnLabels[slot] = timer;
-                plate.gameObject.SetActive(false);
-                _billboards[slot] = plate;
-            }
+            _billboards = new BattleHeroBillboards(_layout, navy, gold);
 
-            _floatingText = new BattleFloatingText(_layout, _billboards);
             var frame = Create(_layout.Body, "Map frame", topLeft, Vector2.zero, new(244, 244));
             frame.pivot = topLeft;
             Fill(frame, navy);
@@ -222,7 +198,7 @@ namespace Moba.Client
             {
                 _sync = Game.GetGameSystem<NetworkTimeSync>();
                 _controls = battle.Controls;
-                _controls.BindAbilities(Game.Config, _billboards);
+                _controls.BindAbilities(Game.Config, _billboards.Plates);
                 foreach (var button in _buttons) button.Input = _controls.Abilities;
                 for (int i = 1; i < _buttons.Length; ++i) _buttonHints[i].text = _controls.Abilities.ButtonHint((AbilitySlot)i);
                 _gestures.Bind(_controls, _mapRect, _map, _stick, _knob);
@@ -244,69 +220,16 @@ namespace Moba.Client
             var views = battle.Presentation.Heroes;
             _map.Highlight(views.LocalSlot);
             var heroes = battle.Battle.GetSystem<BattleInitDataSystem>().Heroes;
-            for (int slot = 0; slot < _billboards.Length; ++slot)
-            {
-                var plate = _billboards[slot];
-                var label = plate.GetComponentInChildren<TMP_Text>(true);
-                label.text = battle.IsReplay ? Game.Heroes[heroes[slot].Seat.HeroId].Name : names[slot];
-                label.color = slot == views.LocalSlot ? new Color32(255, 219, 152, 255) : TeamColor(heroes[slot].Seat);
-                float width = Mathf.Min(160, label.preferredWidth);
-                label.rectTransform.sizeDelta = new(width, 26);
-                plate.sizeDelta = new(Mathf.Max(98, width + 12), 36);
-                _healthBars[slot].Health.color = slot == views.LocalSlot
-                    ? BattleAttributePreview.HealthColor : TeamColor(heroes[slot].Seat);
-            }
-            _billboards[views.LocalSlot].SetAsLastSibling();
+            _billboards.Show(heroes, views.LocalSlot, battle.IsReplay, names);
             var seat = heroes[views.LocalSlot].Seat;
             _layout.Find<Image>("Player/Icon").sprite = views.HeroIcon(views.LocalSlot);
             _attributes.Bind(battle.Controls, views, Game.Heroes[seat.HeroId].Name);
             var playerName = _layout.Find<TMP_Text>("Player/Name");
-            ConfigureName(playerName);
+            BattleHeroBillboards.ConfigureName(playerName);
             playerName.text = battle.IsReplay ? Game.Heroes[seat.HeroId].Name : names[views.LocalSlot];
             var team = _layout.Find<TMP_Text>("Player/Team");
             team.text = (seat.TeamId == 1 ? "Blue" : "Red") + "   /   Slot " + seat.SeatId;
-            team.color = TeamColor(seat);
-        }
-
-        private static Color TeamColor(BattleSeat seat) => seat.TeamId == 1 ? new Color(.36f, .87f, 1) : new Color(1, .52f, .41f);
-
-        private static void ConfigureName(TMP_Text label)
-        {
-            label.richText = false;
-            label.parseCtrlCharacters = false;
-            label.enableWordWrapping = false;
-            label.overflowMode = TextOverflowModes.Ellipsis;
-        }
-
-        private void RefreshBillboards(Camera camera, BattleHeroPresentation views)
-        {
-            var viewport = camera.pixelRect;
-            for (int slot = 0; slot < _billboards.Length; ++slot)
-            {
-                var plate = _billboards[slot];
-                var screen = camera.WorldToScreenPoint(views.HeroPosition(slot) + Vector3.up * 2.6f);
-                bool visible = screen.z > 0 && viewport.Contains(screen);
-                if (plate.gameObject.activeSelf != visible)
-                {
-                    plate.gameObject.SetActive(visible);
-                }
-                if (visible)
-                {
-                    RectTransformUtility.ScreenPointToLocalPointInRectangle(_layout.Body, screen, null, out var point);
-                    plate.anchoredPosition = point;
-                    var bar = _healthBars[slot];
-                    int seconds = views.RespawnSeconds(slot);
-                    var label = _respawnLabels[slot];
-                    label.gameObject.SetActive(seconds > 0);
-                    bar.Track.SetActive(seconds == 0);
-                    if (seconds > 0)
-                    {
-                        label.SetText("Respawn {0}s", seconds);
-                        continue;
-                    }
-                    bar.Refresh(views, slot);
-                }
-            }
+            team.color = BattleHeroBillboards.TeamColor(seat);
         }
 
         private void LateUpdate()
@@ -322,8 +245,7 @@ namespace Moba.Client
             if (battle.Presentation.Camera.CameraReady)
             {
                 var camera = CameraModule.Instance.OutputCamera;
-                RefreshBillboards(camera, views);
-                _floatingText.Refresh(battle.Presentation.Events);
+                _billboards.Refresh(camera, battle.Presentation);
                 RefreshAbilities(battle);
                 _map.Refresh(camera, views);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -383,7 +305,7 @@ namespace Moba.Client
             var mark = (RectTransform)label.transform.parent;
             if (id.IsValid && battle.Battle.GetSystem<BattleEntitySystem>().TryGetEntity(id, out var entity))
             {
-                var plate = _billboards[((BattleHero)entity).Seat.SeatId - 1];
+                var plate = _billboards.Plates[((BattleHero)entity).Seat.SeatId - 1];
                 label.SetText(text, remaining);
                 mark.anchoredPosition = plate.anchoredPosition + Vector2.up * 44;
                 mark.gameObject.SetActive(plate.gameObject.activeSelf);
@@ -412,7 +334,7 @@ namespace Moba.Client
             SetNetworkPanel(false);
 #endif
             _attributes.Unbind();
-            _floatingText.HideUnused();
+            _billboards.HideFloatingText();
             _map?.Dispose();
             _map = null;
             _layout.Find<Image>("Player/Icon").sprite = null;

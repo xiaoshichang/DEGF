@@ -13,6 +13,7 @@ namespace Moba.Client
         private BattleIndicatorRenderer _draw;
         private BattleIndicatorPresentation _indicators;
         internal BattleTargetPresentation Targets { get; private set; }
+        internal BattleEventPresentation Events { get; } = new();
         internal BattleHeroPresentation Heroes { get; } = new BattleHeroPresentation();
         internal BattleCamera Camera { get; private set; }
 
@@ -26,6 +27,7 @@ namespace Moba.Client
         internal void Init(IReadOnlyList<HeroInitData> heroes, BattleEntityId localId, BattleNavigationSystem navigation)
         {
             _bindings = new BattlePoseBindings();
+            Events.Init(heroes);
             if (!localId.IsValid)
             {
                 return;
@@ -88,6 +90,7 @@ namespace Moba.Client
             _indicators = null;
             _draw?.UnInit();
             _draw = null;
+            Events.UnInit();
             Heroes.UnInit();
             _scene?.UnInit();
             _scene = null;

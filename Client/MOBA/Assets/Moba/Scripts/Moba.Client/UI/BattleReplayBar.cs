@@ -34,7 +34,7 @@ namespace Moba.Client
             _play = play.GetComponentInChildren<TMP_Text>();
             play.onClick.AddListener(replay.Toggle);
             Control("-1", -344, 88).onClick.AddListener(() => replay.Seek(replay.Step - 1));
-            Control("+1", -246, 88).onClick.AddListener(() => replay.Seek(replay.Step + 1));
+            Control("+1", -246, 88).onClick.AddListener(replay.StepForward);
             var speed = Control("1x", -143, 96);
             speed.onClick.AddListener(() =>
             {

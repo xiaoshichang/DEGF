@@ -53,12 +53,16 @@ internal sealed partial class ContractRun
                 using (var stream = new MemoryStream(data))
                     file = Own(BattleCase.Read(stream).Simulate(assets.Heroes, assets.Map));
                 player = new BattleReplayRunner(file);
-                return new { count = file.Count, steps = file.EventSteps };
+                return new { count = file.Count, steps = file.OperationSteps };
+            case "action":
+                var action = file.Seek(frame).Heroes[seat - 1].Action;
+                return new { sequence = action.ActionSequence, slot = action.Slot.ToString(), phase = action.Phase.ToString(),
+                    start = (decimal)action.PhaseStartTime, duration = (decimal)action.PhaseDuration };
             case "read":
-                var frameEvents = file.Read(frame).Events;
+                var operations = file.Read(frame).Operations;
                 var hero = file.Seek(frame).Heroes[seat - 1];
-                return new { count = frameEvents.Length, kinds = frameEvents.Select(e => e.Kind.ToString()).ToArray(),
-                    results = frameEvents.Where(e => e.Kind == ReplayEventKind.Command).Select(e => e.Result.ToString()).ToArray(),
+                return new { count = operations.Length, kinds = operations.Select(e => e.Kind.ToString()).ToArray(),
+                    results = operations.Where(e => e.Kind == ReplayOperationKind.Command).Select(e => e.Result.ToString()).ToArray(),
                     health = hero.Health, maxHealth = hero.MaxHealth, mana = hero.Mana };
             case "verify": file.VerifyRepeatability(); break;
             case "seek":
@@ -91,6 +95,10 @@ internal sealed partial class ContractRun
                 var encoder = Encoder(run);
                 var actor = Hero(Battle, seat);
                 var empty = new List<int>();
+                var observer = Own(new Proxy()).Client;
+                observer.Init(run.Init, assets.Map, BattleEntitySimulationMode.Proxy, new InputHook(d));
+                var decoder = new BattleFrameStateCodec(observer);
+                BattleFrameState? previous = null;
                 foreach (var probe in d.GetProperty("indices").EnumerateArray())
                 {
                     run.Step();
@@ -98,7 +106,15 @@ internal sealed partial class ContractRun
                     recorder!.Probe(actor.Id, probe.GetInt32());
                     encoder.PrepareFrame();
                     var type = Battle.CurrentFrameID == 1 ? BattleFrameSnapshotType.Full : BattleFrameSnapshotType.Delta;
-                    if (encoder.Encode(type).IsEmpty) empty.Add(probe.GetInt32());
+                    var payload = encoder.Encode(type);
+                    if (payload.IsEmpty) empty.Add(probe.GetInt32());
+                    var snapshot = new BattleFrameSnapshot(Battle.CurrentFrameID, 0, 0, BattleFrameSnapshot.NoInputMargin, type, payload);
+                    var state = new BattleFrameState();
+                    if (!decoder.TryDecode(snapshot, previous, state)) throw new ScenarioFailure($"Probe decode failed at {probe}.");
+                    observer.ApplyProxyState(state);
+                    if (!Hero(observer, seat).Action.Current.Equals(actor.Action.Current))
+                        throw new ScenarioFailure($"Restored action differs at probe {probe}.");
+                    previous = state;
                     recorder.EndFrame();
                 }
                 return new { supported = BattleAttributeComponent.ProbeSteps, empty };

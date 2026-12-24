@@ -6,7 +6,7 @@ internal sealed class NetworkFrames
     internal BattleFrameSnapshot[] Packets { get; }
     internal BattleFrameState[] States { get; }
 
-    internal NetworkFrames(ScenarioRun run)
+    internal NetworkFrames(ScenarioRun run, int[]? fullSteps = null)
     {
         var battle = run.Runner.Battle;
         var encoder = new BattleFrameEncoder(battle);
@@ -17,12 +17,25 @@ internal sealed class NetworkFrames
         {
             run.Step();
             encoder.PrepareFrame();
-            var type = i == 1 ? BattleFrameSnapshotType.Full : BattleFrameSnapshotType.Delta;
-            Packets[i] = new BattleFrameSnapshot((ulong)i, i * 1000000L / BattleInstance.FrameRate,
+            var type = i == 1 || fullSteps?.Contains(i) == true ? BattleFrameSnapshotType.Full : BattleFrameSnapshotType.Delta;
+            var packet = new BattleFrameSnapshot((ulong)i, i * 1000000L / BattleInstance.FrameRate,
                 0, BattleFrameSnapshot.NoInputMargin, type, encoder.Encode(type));
+            if (!BattleFrameSnapshotCodec.TryEncode(packet, out var message) || !BattleFrameSnapshotCodec.TryDecode(message, out Packets[i]))
+                throw new ScenarioFailure($"Invalid snapshot envelope at {i}.");
             States[i] = new BattleFrameState();
             if (!decoder.TryDecode(Packets[i], States[i - 1], States[i]))
                 throw new ScenarioFailure($"Failed to decode snapshot {i}.");
+            if (i > 1 && type == BattleFrameSnapshotType.Full)
+            {
+                // 同一步为不同会话编码 Full 和 Delta，第二次编码仍要看到完整结果。
+                var delta = new BattleFrameSnapshot((ulong)i, packet.ServerTimeUs, 0, BattleFrameSnapshot.NoInputMargin,
+                    BattleFrameSnapshotType.Delta, encoder.Encode(BattleFrameSnapshotType.Delta));
+                var other = new BattleFrameState();
+                if (!decoder.TryDecode(delta, States[i - 1], other) || !other.Events.SequenceEqual(States[i].Events))
+                    throw new ScenarioFailure($"Full and Delta events differ at {i}.");
+            }
+            if (!battle.FrameEvents.SequenceEqual(States[i].Events))
+                throw new ScenarioFailure($"Events differ after snapshot decoding at {i}.");
         }
         run.Complete();
     }

@@ -40,7 +40,7 @@ namespace Moba.Battle
                 throw new ArgumentOutOfRangeException(nameof(amount));
             }
             int lost = Math.Min(amount, CurrentHealth);
-            _attributes.ApplyResourceChange(_attributes.Health, -lost, BattleResourceChangeReason.HealthLost);
+            _attributes.ApplyResourceChange(_attributes.Health, -lost, BattleResourceChangeReason.HealthLost, BattleEventType.HealthLost);
             return lost;
         }
 
@@ -56,7 +56,7 @@ namespace Moba.Battle
             }
             int adjusted = (amount * _attributes.HealingReceivedMultiplier.CurrentValue).ToInt();
             int applied = Math.Min(adjusted, MissingHealth);
-            _attributes.ApplyResourceChange(_attributes.Health, applied, BattleResourceChangeReason.Healing);
+            _attributes.ApplyResourceChange(_attributes.Health, applied, BattleResourceChangeReason.Healing, BattleEventType.Healed);
             return (applied, adjusted - applied);
         }
 
@@ -70,18 +70,21 @@ namespace Moba.Battle
             {
                 return false;
             }
-            _attributes.ApplyResourceChange(_attributes.Mana, -amount, BattleResourceChangeReason.ManaSpent);
+            _attributes.ApplyResourceChange(_attributes.Mana, -amount, BattleResourceChangeReason.ManaSpent, BattleEventType.ManaSpent);
             return true;
         }
 
-        public int RestoreMana(int amount)
+        public int RestoreMana(int amount) => RestoreMana(amount, true);
+
+        internal int RestoreMana(int amount, bool report)
         {
             if (amount < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(amount));
             }
             int restored = Math.Min(amount, MissingMana);
-            _attributes.ApplyResourceChange(_attributes.Mana, restored, BattleResourceChangeReason.ManaRestored);
+            _attributes.ApplyResourceChange(_attributes.Mana, restored, BattleResourceChangeReason.ManaRestored,
+                report ? BattleEventType.ManaRestored : null);
             return restored;
         }
     }

@@ -87,17 +87,22 @@ try
                     var hero = frame.State.Heroes[i];
                     Console.WriteLine($"seat={i + 1} position={hero.Position} hp={hero.Health} mana={hero.Mana} control={hero.Movement.Control}");
                 }
-                foreach (var item in frame.Events)
+                foreach (var item in frame.Operations)
                 {
                     string detail = item.Kind switch
                     {
-                        ReplayEventKind.Command => $"#{item.Input.CommandSeq} {(BattleCommandType)item.Input.CommandType} {item.Result}",
-                        ReplayEventKind.Change when item.Change.Handle != 0 => $"{item.Change.Kind} handle={item.Change.Handle}",
-                        ReplayEventKind.Change => $"{item.Change.Kind} amount={item.Change.Amount}",
-                        ReplayEventKind.Probe => item.Probe.ToString(),
+                        ReplayOperationKind.Command => $"#{item.Input.CommandSeq} {(BattleCommandType)item.Input.CommandType} {item.Result}",
+                        ReplayOperationKind.Change when item.Change.Handle != 0 => $"{item.Change.Kind} handle={item.Change.Handle}",
+                        ReplayOperationKind.Change => $"{item.Change.Kind} amount={item.Change.Amount}",
+                        ReplayOperationKind.Probe => item.Probe.ToString(),
                         _ => ""
                     };
                     Console.WriteLine($"entity={item.Entity.Value} {item.Kind} {detail}");
+                }
+                for (int i = 0; i < frame.State.Events.Length; ++i)
+                {
+                    var result = frame.State.Events[i];
+                    Console.WriteLine($"event={i} {result.Type} source={result.Source.Value} target={result.Target.Value} amount={result.Amount}");
                 }
             }
             break;

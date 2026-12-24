@@ -60,10 +60,10 @@ namespace Moba.Editor
                 _state = _file.Seek(_step);
                 _error = null;
                 var log = new System.Text.StringBuilder();
-                foreach (var entry in _file.Read(_step).Events)
+                foreach (var entry in _file.Read(_step).Operations)
                 {
                     string detail = entry.Kind.ToString();
-                    if (entry.Kind == ReplayEventKind.Command)
+                    if (entry.Kind == ReplayOperationKind.Command)
                     {
                         BattleCommandCodec.Decode(entry.Input, out var command);
                         detail = $"#{entry.Input.CommandSeq} {command.Type} {entry.Result}";
@@ -71,7 +71,7 @@ namespace Moba.Editor
                             detail += $" ({command.Movement.DirectionX}, {command.Movement.DirectionY})";
                         else detail += $" {command.Slot} {command.Target.Kind} {command.Target.EntityId.Value}";
                     }
-                    else if (entry.Kind == ReplayEventKind.Change)
+                    else if (entry.Kind == ReplayOperationKind.Change)
                     {
                         var change = entry.Change;
                         detail = change.Handle == 0 ? $"{change.Kind} {change.Amount}" : $"{change.Kind} #{change.Handle}";
@@ -80,7 +80,12 @@ namespace Moba.Editor
                     }
                     log.AppendLine($"实体 {entry.Entity.Value}  {detail}");
                 }
-                _events = log.Length == 0 ? "本步无输入" : log.ToString();
+                for (int i = 0; i < _state.Events.Length; i++)
+                {
+                    var item = _state.Events[i];
+                    log.AppendLine($"事件 #{i}  {item.Type}  {item.Source.Value} → {item.Target.Value}  {item.Amount}");
+                }
+                _events = log.Length == 0 ? "本步无输入或事件" : log.ToString();
                 if (_step == _file.Count) _playing = false;
             }
             catch (Exception ex)
@@ -163,7 +168,7 @@ namespace Moba.Editor
             GUILayout.Label(_events, EditorStyles.wordWrappedLabel);
             GUILayout.Label("操作时间轴", EditorStyles.boldLabel);
             int index = 0;
-            var steps = _file.EventSteps;
+            var steps = _file.OperationSteps;
             int end = steps.Count;
             while (index < end)
             {

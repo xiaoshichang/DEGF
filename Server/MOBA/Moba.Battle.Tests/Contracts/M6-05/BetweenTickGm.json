@@ -1,0 +1,39 @@
+{
+  "format": "contract",
+  "intent": "验证两次逻辑更新之间的 GM 修改。",
+  "flow": "录制第一步，在下一步开始前扣血和治疗，再推进两步。",
+  "expected": "第二步一次性交付两个 GM 结果，第三步不继承。",
+  "milestones": [
+    "M6-05",
+    "M6-T"
+  ],
+  "initial": {
+    "seed": 100,
+    "duration": 1,
+    "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}]
+  },
+  "debugOnly": true,
+  "inputs": [
+    {"op": "start"},
+    {"op": "recording", "action": "begin"},
+    {"op": "recording", "action": "tick"},
+    {"op": "gm", "action": "damage", "amount": 35},
+    {"op": "gm", "action": "heal", "amount": 10},
+    {"op": "recording", "action": "tick"},
+    {"op": "recording", "action": "tick"},
+    {"op": "recording", "action": "finish"},
+    {"op": "recording", "action": "open"},
+    {"op": "recording", "action": "verify"},
+    {"op": "network", "action": "consume", "fromReplay": true, "frame": 1, "as": "first"},
+    {"op": "network", "action": "consume", "fromReplay": true, "frame": 2, "as": "next"},
+    {"op": "network", "action": "consume", "fromReplay": true, "frame": 3, "as": "last"}
+  ],
+  "checks": {
+    "first": [],
+    "next": [
+      {"frame": 2, "sequence": 0, "type": "HealthLost", "target": 1, "amount": 35},
+      {"frame": 2, "sequence": 1, "type": "Healed", "target": 1, "amount": 10}
+    ],
+    "last": []
+  }
+}

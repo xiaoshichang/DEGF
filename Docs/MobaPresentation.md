@@ -13,6 +13,7 @@
 | [Scene](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Scene/BattleSceneView.cs) | 每局一个场景，加载地图预制体，持有本局资源句柄 | 地图根节点及其销毁 |
 | [Heroes](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroPresentation.cs) | 每局一份英雄列表，按席位读取开局名单和帧状态 | 视图映射、姿态采样、本人显示偏移、生命比例与本人属性值副本 |
 | [BattleHeroView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroView.cs) | 每个英雄实例一个，接收最终姿态和移动状态 | 根节点、模型动画、阵营圈、本人圈和模拟阴影 |
+| [Events](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleEventPresentation.cs) | 按帧号和帧内顺序交付的权威资源变化 | 按席位保留可见反馈，由 [BattleFloatingText](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleFloatingText.cs) 复用头顶名牌和文字对象 |
 | [Camera](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattleCamera.cs) | 每局一个镜头，接收本人最终显示位置和本地观察操作 | 焦点、拖动、回跟与缩放 |
 | [BattlePoseBindings](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePoseBindings.cs) | 每个独立本地对象绑定一个姿态读取函数 | 对应的本地 Transform，和联机英雄分开更新 |
 | [战斗 UI](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattlePanel.cs) | 由 UI 系统管理面板，读取名单、图标、显示位置、镜头和对局读数 | 名牌、血条、头像按住预览、小地图、计时和本地控件 |
@@ -44,9 +45,17 @@ flowchart TD
 
 跨模块优先使用有明确调用方的同步方法。逻辑和同步模块不访问 Unity 视图，表现模块不持有预测器、可写实体或历史窗口。导航只用于查询可行路径和裁剪显示偏移。[手势](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleGestures.cs) 将移动意图交给 `ClientBattleInput`，观察、回跟和缩放只交给镜头。UI 和诊断读取最终显示值，不另算插值或改写模型。
 
+## 资源反馈与回放
+
+资源修改由业务入口指定反馈类型。权威模拟在每步末尾冻结结果，步间 GM 修改进入下一步，场景初始设置不产生反馈。自然回蓝、生命上限收缩和实际增减为零的操作不会飘字。血条和本人属性按显示时刻的权威状态读取，移动预测只改变姿态。
+
+客户端使用[事件游标](Protocol/MobaBattleHistory.md#事件交付)，一次更新跨过多步时按顺序处理。扣血显示红色负数，治疗显示绿色正数，法力显示蓝色正负数。文字按播放时钟上浮并在 0.85 秒内淡出。暂停时保留当前画面，继续播放或向前单步时消费经过的事件。拖动、后退和重播清理旧反馈，并将游标对齐目标时刻，后续经过同一事件可以再次显示。
+
+回放的 Idle 和 Run 使用[动画时间轴](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleAnimationTimeline.cs)按播放位置采样，分别按停留秒数和实际位移除以基础移速累计。联机移动继续使用 Animator。
+
 ## 后续战斗功能的接入规则
 
-M6 先接入英雄、技能对象和技能引起的可见性变化。M7 再接入小兵、建筑和全图战争迷雾。当前只实现上表中的模块，事件协议和下列玩法尚未接入。
+M6 先接入英雄、技能对象和技能引起的可见性变化。M7 再接入小兵、建筑和全图战争迷雾。当前已接入上表中的模块和资源反馈，以下玩法逐项扩展。
 
 新增需求先判断数据由谁维护、何时更新、何时销毁。随已有单位同步更新和释放的外观放在单位视图内。拥有独立生命周期或播放时机的对象交给单独模块，由 `BattlePresentation` 明确安排顺序。例如投射物可能在施法者死亡后继续飞行，应独立于施法者模型。批量单位由模块统一遍历，避免给每个对象挂独立的 `Update` 或每帧复制整份快照。
 
@@ -59,6 +68,6 @@ M6 先接入英雄、技能对象和技能引起的可见性变化。M7 再接�
 | 小兵、塔、水晶 | 按实体 ID 管理可见实例，按单位类型集中更新 | 根据可见状态创建、更新、回收。静态地图只保留地形和装饰，可摧毁建筑由单位视图管理 |
 | 战争迷雾 | 共享一份服务端允许展示的单位集合 | 失去视野时同步移除模型、附着效果、名牌和小地图标记。重新可见按新状态建立，禁止从旧位置插值泄露路径 |
 
-**持续状态可重建，瞬时事件只消费一次。** 以后接入 `BattleEvent` 时，按播放时间跨过的帧区间顺序消费。一次跨多帧要覆盖中间事件，停留同一帧或预测重放不重复触发。事件需要本局内稳定的标识，例如权威帧号与帧内序号。全量重建时恢复持续状态并对齐消费进度，跳过已过期的瞬时反馈。
+**持续状态可重建，瞬时事件只消费一次。** 新增 `BattleEvent` 时，按播放时间跨过的帧区间顺序消费。一次跨多帧要覆盖中间事件，停留同一帧或预测重放不重复触发。事件需要本局内稳定的标识，例如权威帧号与帧内序号。跨缺口重建时恢复持续状态并对齐消费进度，跳过已过期的瞬时反馈。
 
 例如本机预演普攻起手后，可按输入序号将确认与预演关联，避免确认时再次起手。伤害数字等待命中事件，血条取对应播放时刻的生命值。即使同一帧多次命中，也不能用血量差倒推出事件次数。

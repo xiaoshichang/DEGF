@@ -20,6 +20,7 @@ namespace Moba.Client
         private int _seen;
         private int _lastLiveStep;
         private int _checks;
+        private uint _firstAction;
         private string _sample;
 
         internal string Start(ClientBattle battle, ClientMOBAPlayerAvatar player)
@@ -99,8 +100,11 @@ namespace Moba.Client
             {
                 throw new InvalidOperationException($"Missing authoritative frame {id}.");
             }
-            var values = frame.Heroes[_hero.Seat.SeatId - 1].Attributes;
+            ref readonly var state = ref frame.Heroes[_hero.Seat.SeatId - 1];
+            var values = state.Attributes;
+            if (step == 0 && _seen == 0) _firstAction = state.Action.ActionSequence;
             _sample = $"history frame {id}";
+            VerifyAction(state.Action, step);
             var restored = _reader.Read(values);
             Verify(restored, step, true);
             Equal("silent restore", 0, _reader.Notifications);
@@ -130,6 +134,7 @@ namespace Moba.Client
                 _lastLiveStep = _seen - 1;
                 _sample = $"live frame {sync.LastAppliedServerFrameID} ({_hero.SimulationMode})";
                 Verify(_hero.Attributes, _lastLiveStep, false);
+                VerifyAction(_hero.Action.Current, _lastLiveStep);
                 if (_seen == BattleAttributeComponent.ProbeSteps)
                 {
                     Finish(null);
@@ -163,6 +168,22 @@ namespace Moba.Client
             {
                 DELogger.Error(Tag, $"FAIL {progress}. {error}");
             }
+        }
+
+        private void VerifyAction(BattleActionState action, int step)
+        {
+            if (step >= 4)
+            {
+                Equal("Action.End", default, action);
+                return;
+            }
+            if (step == 3) step = 2;
+            Equal("Action.Active", true, _firstAction != 0);
+            Equal("Action.Sequence", step == 2 ? _firstAction + 1 : _firstAction, action.ActionSequence);
+            Equal("Action.Slot", AbilitySlot.Skill1, action.Slot);
+            Equal("Action.Phase", step == 1 ? AbilityPhase.Recovery : AbilityPhase.Windup, action.Phase);
+            Equal("Action.Start", FixedPoint.FromRatio((long)_first + step, BattleInstance.FrameRate), action.PhaseStartTime);
+            Equal("Action.Duration", FixedPoint.FromRatio(1, step == 1 ? 2 : 4), action.PhaseDuration);
         }
 
         private void Equal<T>(string path, T expected, T actual)

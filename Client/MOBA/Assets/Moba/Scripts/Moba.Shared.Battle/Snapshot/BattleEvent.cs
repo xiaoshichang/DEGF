@@ -1,0 +1,112 @@
+using System;
+using System.IO;
+using Moba.Battle.Serialization;
+
+namespace Moba.Battle
+{
+    public enum BattleEventType : byte { HealthLost = 1, Healed = 2, ManaSpent = 3, ManaRestored = 4 }
+
+    /// <summary>序号是帧内下标。对局和帧号由外层提供，不在事件载荷中重复发送。</summary>
+    public readonly struct BattleEventId
+    {
+        public readonly Guid BattleId;
+        public readonly ulong FrameID;
+        public readonly ushort Sequence;
+
+        public BattleEventId(Guid battleId, ulong frameID, ushort sequence)
+        {
+            BattleId = battleId;
+            FrameID = frameID;
+            Sequence = sequence;
+        }
+    }
+
+    /// <summary>权威模拟产生的实际资源变化，Amount 总是正数。没有施加者时 Source 为零。</summary>
+    public readonly struct BattleEvent : IEquatable<BattleEvent>
+    {
+        public readonly BattleEventType Type;
+        public readonly BattleEntityId Source;
+        public readonly BattleEntityId Target;
+        public readonly int Amount;
+
+        internal BattleEvent(BattleEventType type, BattleEntityId target, int amount, BattleEntityId source = default)
+        {
+            Type = type;
+            Target = target;
+            Amount = amount;
+            Source = source;
+        }
+
+        public bool Equals(BattleEvent other) =>
+            Type == other.Type && Source == other.Source && Target == other.Target && Amount == other.Amount;
+    }
+
+    /// <summary>两步之间的外部变更属于下一步。帧末冻结一次，后续编码和回放只读。</summary>
+    internal sealed class BattleEventBuffer
+    {
+        private readonly BattleEvent[] _pending = new BattleEvent[BattleMessageLimits.MaxEventsPerFrame];
+        private int _count;
+        internal BattleEvent[] Completed { get; private set; } = Array.Empty<BattleEvent>();
+
+        internal void Add(in BattleEvent item)
+        {
+            if (_count == _pending.Length)
+                throw new InvalidOperationException($"Battle event limit exceeded ({_count} per step).");
+            _pending[_count++] = item;
+        }
+
+        internal void Complete()
+        {
+            Completed = _pending.AsSpan(0, _count).ToArray();
+            _count = 0;
+        }
+
+        internal void Clear()
+        {
+            _count = 0;
+            Completed = Array.Empty<BattleEvent>();
+        }
+    }
+
+    internal static class BattleEventCodec
+    {
+        internal static void Write(ref BattleWriter writer, ReadOnlySpan<BattleEvent> events)
+        {
+            writer.WriteByte((byte)events.Length);
+            foreach (ref readonly var item in events)
+            {
+                writer.WriteByte((byte)item.Type);
+                writer.WriteUInt32(item.Source.Value);
+                writer.WriteUInt32(item.Target.Value);
+                writer.WriteInt32(item.Amount);
+            }
+        }
+
+        internal static BattleEvent[] Read(ref BattleReader reader, BattleInitData init)
+        {
+            int count = reader.ReadByte();
+            if (count == 0) return Array.Empty<BattleEvent>();
+            if (count > BattleMessageLimits.MaxEventsPerFrame) throw new InvalidDataException("Too many battle events.");
+            var events = new BattleEvent[count];
+            for (int i = 0; i < count; i++)
+            {
+                var type = (BattleEventType)reader.ReadByte();
+                var source = new BattleEntityId(reader.ReadUInt32());
+                var target = new BattleEntityId(reader.ReadUInt32());
+                int amount = reader.ReadInt32();
+                if (type < BattleEventType.HealthLost || type > BattleEventType.ManaRestored || amount <= 0
+                    || !IsHero(init, target) || (source.IsValid && !IsHero(init, source)))
+                    throw new InvalidDataException($"Invalid battle event at index {i}.");
+                events[i] = new BattleEvent(type, target, amount, source);
+            }
+            return events;
+        }
+
+        private static bool IsHero(BattleInitData init, BattleEntityId id)
+        {
+            for (int i = 0; i < init.Heroes.Count; i++)
+                if (init.Heroes[i].EntityId == id) return true;
+            return false;
+        }
+    }
+}

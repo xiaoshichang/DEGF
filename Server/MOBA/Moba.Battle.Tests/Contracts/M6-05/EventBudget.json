@@ -1,0 +1,32 @@
+{
+  "format": "contract",
+  "intent": "检查每步 128 条反馈的上限和溢出时的原子性。",
+  "flow": "连续扣血 128 次，再尝试一次额外扣血。推进后再次扣血。",
+  "expected": "超出上限立即报错且生命不变，已收集的结果全部保留，下一步容量恢复。",
+  "milestones": [
+    "M6-05",
+    "M6-T"
+  ],
+  "initial": {
+    "seed": 100,
+    "duration": 1,
+    "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}]
+  },
+  "inputs": [
+    {"op": "start"},
+    {"op": "resource", "action": "damage", "amount": 1, "repeat": 128},
+    {"op": "resource", "action": "damage", "amount": 1, "as": "limit"},
+    {"op": "state", "as": "after"},
+    {"op": "step"},
+    {"op": "eventCount", "as": "full"},
+    {"op": "resource", "action": "damage", "amount": 1},
+    {"op": "step"},
+    {"op": "eventCount", "as": "next"}
+  ],
+  "checks": {
+    "limit": {"throws": "InvalidOperationException", "contains": ["128"]},
+    "after": {"health": 1522},
+    "full": 128,
+    "next": 1
+  }
+}

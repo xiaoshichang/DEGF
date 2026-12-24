@@ -75,7 +75,7 @@ namespace Moba.Battle
             [DataMember(Name = "magnitude", EmitDefaultValue = false)] public decimal? Magnitude;
             [DataMember(Name = "handle", EmitDefaultValue = false)] public ulong? Handle;
 
-            internal ReplayEvent Compile(int step, ref uint sequence, ref ulong lastHandle)
+            internal ReplayOperation Compile(int step, ref uint sequence, ref ulong lastHandle)
             {
                 var actor = Id(Actor);
                 bool change = Enum.TryParse<BattleChangeKind>(Op, out var kind)
@@ -93,7 +93,7 @@ namespace Moba.Battle
                     var modifier = modify ? new BattleAttributeModifier(Parse<BattleAttributeId>(Attribute),
                         Parse<BattleModifierOp>(Modifier), (FixedPoint)Magnitude.Value) : default;
                     ulong handle = kind == BattleChangeKind.Add ? ++lastHandle : Handle ?? 0;
-                    return new ReplayEvent(ReplayEventKind.Change, actor,
+                    return new ReplayOperation(ReplayOperationKind.Change, actor,
                         change: new BattleChange(kind, Amount ?? 0, modifier, handle));
                 }
                 if (step == 0) throw new InvalidDataException("Player commands must be scheduled in inputs.");
@@ -110,7 +110,7 @@ namespace Moba.Battle
                 };
                 if (!BattleCommandCodec.TryEncode(++sequence, (ulong)step, command, out _, out var input))
                     throw new InvalidDataException($"Invalid command {Op} at {At}s for seat {Actor}.");
-                return new ReplayEvent(ReplayEventKind.Command, actor, input);
+                return new ReplayOperation(ReplayOperationKind.Command, actor, input);
             }
         }
 
@@ -193,7 +193,7 @@ namespace Moba.Battle
             var init = new BattleInitData(Guid.NewGuid(), Initial.Seed, 1, lineup);
             var sequences = new uint[lineup.Length];
             var handles = new ulong[lineup.Length];
-            var batches = new Dictionary<int, ReplayEvent[]>();
+            var batches = new Dictionary<int, ReplayOperation[]>();
             var setup = Initial.Setup ?? Array.Empty<Operation>();
             if (setup.Any(o => o == null || o.At.HasValue) || Inputs.Any(o => o == null || !o.At.HasValue || o.At < 0 || o.At > Duration))
                 throw new InvalidDataException("Only timeline inputs require 'at' within the case duration.");
@@ -201,16 +201,16 @@ namespace Moba.Battle
             foreach (var group in setup.Concat(Inputs.OrderBy(o => o.At)).GroupBy(o =>
                          o.At.HasValue ? Math.Max(1, StepAt(o.At.Value)) : 0))
             {
-                var operations = new List<ReplayEvent>();
+                var operations = new List<ReplayOperation>();
                 foreach (var op in group)
                 {
                     if (!seats.Contains(op.Actor)) throw new InvalidDataException($"Undeclared actor {op.Actor}.");
                     operations.Add(op.Compile(group.Key, ref sequences[op.Actor - 1], ref handles[op.Actor - 1]));
                 }
-                var commands = operations.Where(o => o.Kind == ReplayEventKind.Command).OrderBy(o => o.Entity.Value);
+                var commands = operations.Where(o => o.Kind == ReplayOperationKind.Command).OrderBy(o => o.Entity.Value);
                 if (commands.GroupBy(o => o.Entity).Any(g => g.Count() > BattleInput.MaxCommandsPerFrame))
                     throw new InvalidDataException($"Too many commands at step {group.Key}.");
-                batches.Add(group.Key, operations.Where(o => o.Kind == ReplayEventKind.Change).Concat(commands).ToArray());
+                batches.Add(group.Key, operations.Where(o => o.Kind == ReplayOperationKind.Change).Concat(commands).ToArray());
             }
             return new BattleReplayFile(init, map, steps, batches, inspect);
         }

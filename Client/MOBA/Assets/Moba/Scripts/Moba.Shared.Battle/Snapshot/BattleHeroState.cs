@@ -12,6 +12,14 @@ namespace Moba.Battle
         public int Health => SyncAttributes.Health;
         public int MaxHealth => SyncAttributes.MaxHealth;
         public int Mana => SyncAttributes.Mana;
+        public BattleActionState Action => new()
+        {
+            ActionSequence = SyncAction.Current_ActionSequence,
+            Slot = SyncAction.Current_Slot,
+            Phase = SyncAction.Current_Phase,
+            PhaseStartTime = SyncAction.Current_PhaseStartTime,
+            PhaseDuration = SyncAction.Current_PhaseDuration
+        };
         public BattleMovementValues Movement => SyncMovement;
         public BattleMoveIntent MoveIntent => new(SyncIntent.DirectionX, SyncIntent.DirectionY);
         public bool IsMoving => Movement.Locomotion == BattleLocomotionState.Run;
@@ -27,7 +35,7 @@ namespace Moba.Battle
         internal bool Complete(in BattleAttributeValues basis)
         {
             SyncAttributes.MoveSpeed = Movement.Speed;
-            return BattleMovementCodec.InMap(Position) && Direction != FixedVector2.Zero
+            return Action.IsValid && BattleMovementCodec.InMap(Position) && Direction != FixedVector2.Zero
                 && BattleMovementCodec.IsValid(Movement, MoveIntent)
                 && (SyncIntent.TargetId != 0 || (SyncIntent.SecondTargetId == 0 && SyncIntent.LockedSlot == default))
                 && (SyncIntent.SecondTargetId == 0 || SyncIntent.SecondTargetId != SyncIntent.TargetId)

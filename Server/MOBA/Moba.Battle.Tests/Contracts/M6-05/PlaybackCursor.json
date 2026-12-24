@@ -1,0 +1,72 @@
+{
+  "format": "contract",
+  "intent": "验证跨步、连续全量、中途恢复与录像跳转。",
+  "flow": "多次跨步消费，重建播放基准，打开录制的 JSON 后先快进再后退。",
+  "expected": "连续 Full 和中间事件均交付一次，缺口基准及拖动过程不补发，重新经过可再次播放。",
+  "milestones": [
+    "M6-05",
+    "M6-T"
+  ],
+  "initial": {
+    "seed": 100,
+    "duration": 1,
+    "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}]
+  },
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0.1, "actor": 1, "op": "Damage", "amount": 200},
+        {"at": 0.1, "actor": 1, "op": "Heal", "amount": 200},
+        {"at": 0.2, "actor": 1, "op": "SpendMana", "amount": 10},
+        {"at": 0.3, "actor": 1, "op": "RestoreMana", "amount": 10}
+      ]
+    },
+    {"op": "start", "record": true},
+    {"op": "network", "action": "capture", "full": [3, 6]},
+    {"op": "network", "action": "consume", "frame": 1, "as": "start"},
+    {"op": "network", "action": "consume", "frame": 9, "as": "batch"},
+    {"op": "network", "action": "consume", "frame": 9, "as": "paused"},
+    {"op": "network", "action": "seekEvents", "frame": 0},
+    {"op": "network", "action": "consume", "oldest": 3, "frame": 9, "as": "join"},
+    {"op": "network", "action": "seekEvents", "frame": 2},
+    {"op": "network", "action": "consume", "oldest": 6, "frame": 9, "as": "gap"},
+    {"op": "close"},
+    {"op": "recording", "action": "fields", "as": "fields"},
+    {"op": "recording", "action": "open"},
+    {"op": "recording", "action": "verify"},
+    {"op": "network", "action": "seekEvents", "frame": 7},
+    {"op": "network", "action": "consume", "fromReplay": true, "frame": 9, "as": "replay"},
+    {"op": "network", "action": "seekEvents", "frame": 2},
+    {"op": "network", "action": "consume", "fromReplay": true, "frame": 3, "as": "single"},
+    {"op": "network", "action": "seekEvents", "frame": 0},
+    {"op": "network", "action": "consume", "fromReplay": true, "frame": 9, "as": "restart"}
+  ],
+  "checks": {
+    "start": [],
+    "batch": [
+      {"frame": 3, "sequence": 0, "type": "HealthLost", "target": 1, "amount": 200},
+      {"frame": 3, "sequence": 1, "type": "Healed", "target": 1, "amount": 200},
+      {"frame": 6, "sequence": 0, "type": "ManaSpent", "target": 1, "amount": 10},
+      {"frame": 9, "sequence": 0, "type": "ManaRestored", "target": 1, "amount": 10}
+    ],
+    "paused": [],
+    "join": [
+      {"frame": 6, "sequence": 0, "type": "ManaSpent", "target": 1, "amount": 10},
+      {"frame": 9, "sequence": 0, "type": "ManaRestored", "target": 1, "amount": 10}
+    ],
+    "gap": [{"frame": 9, "sequence": 0, "type": "ManaRestored", "target": 1, "amount": 10}],
+    "fields": ["initial", "inputs"],
+    "replay": [{"frame": 9, "sequence": 0, "type": "ManaRestored", "target": 1, "amount": 10}],
+    "single": [
+      {"frame": 3, "sequence": 0, "type": "HealthLost", "target": 1, "amount": 200},
+      {"frame": 3, "sequence": 1, "type": "Healed", "target": 1, "amount": 200}
+    ],
+    "restart": [
+      {"frame": 3, "sequence": 0, "type": "HealthLost", "target": 1, "amount": 200},
+      {"frame": 3, "sequence": 1, "type": "Healed", "target": 1, "amount": 200},
+      {"frame": 6, "sequence": 0, "type": "ManaSpent", "target": 1, "amount": 10},
+      {"frame": 9, "sequence": 0, "type": "ManaRestored", "target": 1, "amount": 10}
+    ]
+  }
+}

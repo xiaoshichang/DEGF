@@ -16,9 +16,12 @@ namespace Moba.Client
         private readonly FixedTickClock _clock = new FixedTickClock(BattleInstance.FrameRate, Stopwatch.Frequency);
         private Action<FixedFrameContext> _onFixedTick;
         private long _lastTimestamp;
+        private readonly BattleEventCursor _events = new();
+        private readonly Action<ulong> _consumeEvents;
 
         internal ClientBattle()
         {
+            _consumeEvents = ConsumeEvents;
             Input = new ClientBattleInput(this);
             FrameStateSync = new ClientBattleFrameStateSync(this);
             Prediction = new ClientBattlePrediction(this);
@@ -181,6 +184,36 @@ namespace Moba.Client
             // 最新快照还原与摇杆重放结束后，使用本轮最终姿态刷新预览。
             Controls?.Abilities?.Update();
             Presentation.Render(sample, Controls?.Abilities, FrameStateSync);
+            if (from.IsEmpty) return;
+            ulong oldest = FrameStateSync.OldestServerFrameID;
+            ulong previous = _events.LastConsumedFrameID;
+            if (_events.Align(oldest))
+            {
+                // 中途进入、非连续全量和历史覆盖只恢复基准。连续 Full 仍按正常进度播放。
+                if (previous != 0)
+                    UnityEngine.Debug.LogWarning($"Battle {BattleId}: skipped events {previous + 1}..{oldest}.");
+                Presentation.Events.Clear();
+            }
+            AdvanceEvents(id, Timeline.RenderAlpha);
+        }
+
+        internal void ResetEvents(ulong baseline)
+        {
+            Presentation.Events.Clear();
+            _events.Reset(baseline);
+        }
+
+        internal void AdvanceEvents(ulong frame, double alpha)
+        {
+            _events.Advance(frame, _consumeEvents);
+            Presentation.Events.Update(frame, alpha);
+        }
+
+        private void ConsumeEvents(ulong frame)
+        {
+            if (IsReplay) Presentation.Events.Play(Replay.ReadState(frame));
+            else if (FrameStateSync.TryGetFrame(frame, out var sample)) Presentation.Events.Play(sample.State);
+            else throw new InvalidOperationException($"Missing event frame {frame}.");
         }
 
         internal void OnPredictionReset() => Presentation.Heroes.ResetCorrection();
@@ -220,6 +253,7 @@ namespace Moba.Client
 #endif
             Controls?.UnInit();
             Controls = null;
+            _events.Reset(0);
             Presentation.UnInit();
             Prediction.UnInit();
             Timeline.UnInit();

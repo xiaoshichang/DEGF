@@ -41,14 +41,42 @@ public static class BattleCaseRunner
         return count;
     }
 
+    private static void CheckEvents(string name, BattleFrameState frame, JsonElement expected)
+    {
+        var actual = frame.Events;
+        if (actual.Length != expected.GetArrayLength())
+            throw new ScenarioFailure($"{name} step={frame.FrameID}: expected {expected.GetArrayLength()} events, got {actual.Length}.");
+        for (int i = 0; i < actual.Length; ++i)
+        {
+            var e = expected[i];
+            var item = actual[i];
+            if (e.EnumerateObject().Any(p => p.Name is not ("type" or "target" or "amount" or "source")))
+                throw new InvalidDataException($"Unknown event field in {e}.");
+            if (item.Type.ToString() != e.Text("type") || item.Target.Value != e.GetProperty("target").GetUInt32() ||
+                item.Amount != e.GetProperty("amount").GetInt32() || item.Source.Value != (e.TryGetProperty("source", out var s) ? s.GetUInt32() : 0))
+                throw new ScenarioFailure($"{name} step={frame.FrameID} event #{i}: expected {e}, " +
+                    $"got {item.Type} {item.Source.Value}->{item.Target.Value} amount={item.Amount}.");
+        }
+    }
+
     private static void RunOne(string name, BattleCase input, JsonElement json, BattleAssets assets)
     {
         var checks = json.GetProperty("checks").EnumerateArray().ToArray();
         if (checks.Length == 0) throw new InvalidDataException($"{name}: empty checks.");
         var receipts = new Dictionary<(uint, uint), JsonElement>();
         var state = new List<Condition>();
+        var events = new Dictionary<int, JsonElement>();
         foreach (var check in checks)
         {
+            if (check.TryGetProperty("events", out var expected))
+            {
+                decimal at = check.GetProperty("at").GetDecimal();
+                if (at < 0 || at > input.Duration || expected.ValueKind != JsonValueKind.Array ||
+                    check.EnumerateObject().Any(p => p.Name is not ("at" or "events")))
+                    throw new InvalidDataException($"{name}: invalid event check {check}.");
+                events.Add(BattleCase.StepAt(at), expected);
+                continue;
+            }
             int actor = check.GetProperty("actor").GetInt32();
             if (input.Initial?.Heroes?.Any(h => h?.Seat == actor) != true)
                 throw new InvalidDataException($"{name}: undeclared actor {actor}.");
@@ -59,17 +87,18 @@ public static class BattleCaseRunner
         }
         var independent = new List<(BattleEntityId Hero, BattleAbilityIntent Intent)>();
         using var file = input.Simulate(assets.Heroes, assets.Map, Inspect);
-        if (receipts.Count != 0 || state.Any(c => !c.Done))
+        if (events.Count != 0 || receipts.Count != 0 || state.Any(c => !c.Done))
             throw new ScenarioFailure($"{name}: unreached checks, missing commands {string.Join(", ", receipts.Keys)}.");
 
         void Inspect(BattleInstance battle, ReplayFrame frame)
         {
             int step = (int)frame.State.FrameID;
+            if (events.Remove(step, out var expected)) CheckEvents(name, frame.State, expected);
             if (frame.Independent != null) independent.AddRange(frame.Independent);
             string Context(uint actor) => $"{name} seed={input.Initial.Seed} step={step} actor={actor}";
-            foreach (var item in frame.Events)
+            foreach (var item in frame.Operations)
             {
-                if (item.Kind != ReplayEventKind.Command) continue;
+                if (item.Kind != ReplayOperationKind.Command) continue;
                 var key = (Actor: item.Entity.Value, item.Input.CommandSeq);
                 var context = $"{Context(key.Actor)} command #{key.CommandSeq}";
                 if (!receipts.Remove(key, out var check))

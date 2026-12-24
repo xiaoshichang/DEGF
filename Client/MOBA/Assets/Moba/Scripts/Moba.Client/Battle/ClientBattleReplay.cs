@@ -9,7 +9,7 @@ namespace Moba.Client
         private readonly BattleReplayFile _file;
         private BattleFrameState _current;
         private double _position;
-        private bool _seeking = true;
+        private int? _eventBaseline = 0;
 
         internal int Count => _file.Count;
         internal int Step => (int)_position;
@@ -34,16 +34,24 @@ namespace Moba.Client
             Playing = !Playing;
         }
 
+        internal BattleFrameState ReadState(ulong frame) => _file.Seek((int)frame);
+
+        internal void StepForward()
+        {
+            Playing = false;
+            _position = Math.Min(Step + 1, Count);
+        }
+
         internal void Seek(int step)
         {
             _position = Math.Clamp(step, 0, Count);
-            _seeking = true;
+            _eventBaseline = Step;
             Playing = false;
         }
 
         internal void Update(ClientBattle client, double elapsed)
         {
-            if (!_seeking && Playing)
+            if (!_eventBaseline.HasValue && Playing)
                 _position = Math.Min(Count, _position + elapsed * BattleInstance.FrameRate * Speed);
             if (Step == Count) Playing = false;
 
@@ -57,7 +65,12 @@ namespace Moba.Client
             var next = Step == Count ? current : _file.Seek(Step + 1);
             var sample = new BattlePresentationFrame(_current.Heroes, next.Heroes, Alpha, -1, default, default, Alpha);
             client.Presentation.Render(sample, null, null, Step);
-            _seeking = false;
+            if (_eventBaseline.HasValue)
+            {
+                client.ResetEvents((ulong)_eventBaseline.Value);
+                _eventBaseline = null;
+            }
+            client.AdvanceEvents((ulong)Step, Alpha);
         }
 
         public void Dispose() => _file.Dispose();

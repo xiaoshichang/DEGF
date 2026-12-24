@@ -18,6 +18,7 @@ namespace Moba.Client
         public long ServerTimeUs { get; }
         public uint LastProcessedCommandSeq { get; }
         internal BattleFrameState State { get; }
+        public ReadOnlySpan<BattleEvent> Events => State.Events;
         public ReadOnlySpan<BattleHeroState> Heroes => State.Heroes;
     }
 }

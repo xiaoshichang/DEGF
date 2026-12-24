@@ -18,7 +18,7 @@ namespace Moba.Battle
             [DataMember(Name = "payload", EmitDefaultValue = false)] public byte[] Payload;
             [DataMember(Name = "probe", EmitDefaultValue = false)] public int? Probe;
 
-            internal ReplayEvent RecordedEvent()
+            internal ReplayOperation RecordedOperation()
             {
                 if (Actor <= 0) throw new InvalidDataException("Missing recorded input actor.");
                 var id = new BattleEntityId((uint)Actor);
@@ -28,11 +28,11 @@ namespace Moba.Battle
                         if (!Sequence.HasValue || !TargetFrame.HasValue || !CommandType.HasValue || Payload == null ||
                             !BattleInputCodec.TryEncode(Sequence.Value, TargetFrame.Value, CommandType.Value, Payload, out _, out var input))
                             throw new InvalidDataException("Invalid recorded input.");
-                        return new ReplayEvent(ReplayEventKind.Command, id, input);
+                        return new ReplayOperation(ReplayOperationKind.Command, id, input);
                     case "Probe" when Probe.HasValue:
-                        return new ReplayEvent(ReplayEventKind.Probe, id, probe: Probe.Value);
-                    case "ClearControl": return new ReplayEvent(ReplayEventKind.ClearControl, id);
-                    case "Unbind": return new ReplayEvent(ReplayEventKind.Unbind, id);
+                        return new ReplayOperation(ReplayOperationKind.Probe, id, probe: Probe.Value);
+                    case "ClearControl": return new ReplayOperation(ReplayOperationKind.ClearControl, id);
+                    case "Unbind": return new ReplayOperation(ReplayOperationKind.Unbind, id);
                 }
                 var kind = Parse<BattleChangeKind>(Op);
                 bool hasHandle = kind is BattleChangeKind.Add or BattleChangeKind.Update or BattleChangeKind.Remove;
@@ -41,7 +41,7 @@ namespace Moba.Battle
                 var modifier = kind is BattleChangeKind.Add or BattleChangeKind.Update
                     ? new BattleAttributeModifier(Parse<BattleAttributeId>(Attribute), Parse<BattleModifierOp>(Modifier),
                         (FixedPoint)(Magnitude ?? throw new InvalidDataException("Missing magnitude."))) : default;
-                return new ReplayEvent(ReplayEventKind.Change, id,
+                return new ReplayOperation(ReplayOperationKind.Change, id,
                     change: new BattleChange(kind, Amount ?? 0, modifier, Handle ?? 0));
             }
         }
@@ -67,9 +67,9 @@ namespace Moba.Battle
             decimal end = Inputs[^1].At.Value;
             int steps = StepAt(end);
             BattleReplayFile.ValidateDuration(steps);
-            var batches = new Dictionary<int, ReplayEvent[]>();
+            var batches = new Dictionary<int, ReplayOperation[]>();
             int previous = -1;
-            var events = new List<ReplayEvent>();
+            var operations = new List<ReplayOperation>();
             for (int i = 0; i < Inputs.Length - 1; ++i)
             {
                 var op = Inputs[i];
@@ -78,14 +78,14 @@ namespace Moba.Battle
                 if (i > 0 && op.At < Inputs[i - 1].At) throw new InvalidDataException("Inputs out of order.");
                 if (step != previous)
                 {
-                    if (previous >= 0) batches.Add(previous, events.ToArray());
+                    if (previous >= 0) batches.Add(previous, operations.ToArray());
                     previous = step;
-                    events.Clear();
+                    operations.Clear();
                 }
-                if (events.Count >= 65536) throw new InvalidDataException("Too many recorded inputs.");
-                events.Add(op.RecordedEvent());
+                if (operations.Count >= 65536) throw new InvalidDataException("Too many recorded inputs.");
+                operations.Add(op.RecordedOperation());
             }
-            if (previous >= 0) batches.Add(previous, events.ToArray());
+            if (previous >= 0) batches.Add(previous, operations.ToArray());
             return new BattleReplayFile(init, map, steps, batches, null);
         }
     }

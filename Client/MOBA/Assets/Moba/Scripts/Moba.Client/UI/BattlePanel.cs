@@ -19,6 +19,7 @@ namespace Moba.Client
         private readonly RectTransform[] _billboards = new RectTransform[BattleSeat.Capacity];
         private readonly RectTransform[] _healthBars = new RectTransform[BattleSeat.Capacity];
         private BattleAttributePreview _attributes;
+        private BattleFloatingText _floatingText;
         private BattleGestures _gestures;
         private BattleMinimap _map;
         private RectTransform _mapRect;
@@ -88,6 +89,7 @@ namespace Moba.Client
                 _billboards[slot] = plate;
             }
 
+            _floatingText = new BattleFloatingText(_layout, _billboards);
             var frame = Create(_layout.Body, "Map frame", topLeft, Vector2.zero, new(244, 244));
             frame.pivot = topLeft;
             Fill(frame, navy);
@@ -311,6 +313,7 @@ namespace Moba.Client
             {
                 var camera = CameraModule.Instance.OutputCamera;
                 RefreshBillboards(camera, views);
+                _floatingText.Refresh(battle.Presentation.Events);
                 RefreshAbilities(battle);
                 _map.Refresh(camera, views);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -399,6 +402,7 @@ namespace Moba.Client
             SetNetworkPanel(false);
 #endif
             _attributes.Unbind();
+            _floatingText.HideUnused();
             _map?.Dispose();
             _map = null;
             _layout.Find<Image>("Player/Icon").sprite = null;

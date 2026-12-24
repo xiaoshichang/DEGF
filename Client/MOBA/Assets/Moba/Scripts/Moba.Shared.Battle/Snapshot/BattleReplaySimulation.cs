@@ -24,13 +24,13 @@ namespace Moba.Battle
         public override void FixedTick(in FixedFrameContext context)
         {
             var intents = _battle.GetSystem<BattleIntentSystem>();
-            for (int i = 0; i < _frame.Events.Length; i++)
+            for (int i = 0; i < _frame.Operations.Length; i++)
             {
-                var item = _frame.Events[i];
-                if (item.Kind == ReplayEventKind.ClearControl) intents.ClearControl(item.Entity);
-                if (item.Kind != ReplayEventKind.Command) continue;
+                var item = _frame.Operations[i];
+                if (item.Kind == ReplayOperationKind.ClearControl) intents.ClearControl(item.Entity);
+                if (item.Kind != ReplayOperationKind.Command) continue;
                 var result = intents.ProcessInput(item.Entity, item.Input, out var target);
-                _frame.Events[i] = new ReplayEvent(item.Kind, item.Entity, item.Input, result, target: target);
+                _frame.Operations[i] = new ReplayOperation(item.Kind, item.Entity, item.Input, result, target: target);
             }
         }
 
@@ -39,25 +39,25 @@ namespace Moba.Battle
             _frame = frame;
             var entities = _battle.GetSystem<BattleEntitySystem>();
             int phase = 0;
-            foreach (var item in frame.Events)
+            foreach (var item in frame.Operations)
             {
                 int next = item.Kind switch
                 {
-                    ReplayEventKind.Change or ReplayEventKind.Unbind => 0,
-                    ReplayEventKind.Command or ReplayEventKind.ClearControl => 1,
+                    ReplayOperationKind.Change or ReplayOperationKind.Unbind => 0,
+                    ReplayOperationKind.Command or ReplayOperationKind.ClearControl => 1,
                     _ => 2
                 };
                 if (next < phase || (step == 0 && next != 0) || !entities.TryGetEntity(item.Entity, out var entity)
                     || entity is not BattleHero hero)
                     throw new InvalidDataException($"step={step} invalid {item.Kind} for entity {item.Entity.Value}");
                 phase = next;
-                if (item.Kind == ReplayEventKind.Unbind) _battle.GetSystem<BattleIntentSystem>().ClearControl(item.Entity);
-                if (item.Kind == ReplayEventKind.Change) ApplyChange(hero, item.Change, step);
+                if (item.Kind == ReplayOperationKind.Unbind) _battle.GetSystem<BattleIntentSystem>().ClearControl(item.Entity);
+                if (item.Kind == ReplayOperationKind.Change) ApplyChange(hero, item.Change, step);
             }
             if (step != 0) _battle.FixedTick(new FixedFrameContext((ulong)step, BattleInstance.FrameRate));
-            foreach (var item in frame.Events)
+            foreach (var item in frame.Operations)
             {
-                if (item.Kind != ReplayEventKind.Probe) continue;
+                if (item.Kind != ReplayOperationKind.Probe) continue;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || (DE_SERVER && DEBUG)
                 var attributes = ((BattleHero)entities.GetEntity(item.Entity)).Attributes;
                 if (item.Probe == -1) attributes.ResetPropertyProbe();
@@ -66,6 +66,8 @@ namespace Moba.Battle
                 throw new InvalidDataException($"step={step} debug probe in release recording.");
 #endif
             }
+            if (step == 0) _battle.EndInitialSetup();
+            frame.State.FrameEvents = _battle.Events.Completed;
             frame.State.FrameID = (ulong)step;
             frame.State.BattleId = _init.BattleId;
             for (int i = 0; i < _init.Heroes.Count; ++i)

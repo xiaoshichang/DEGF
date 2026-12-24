@@ -210,7 +210,14 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
             case "network": return Network(input, seat);
             case "recording": return Recording(input, seat);
             case "modifier": return Modify(input, seat);
-            case "resource": return Resource(input, Hero(Battle, seat));
+            case "resource":
+                object? result = null;
+                int repeat = input.Int("repeat", 1);
+                if (repeat < 1 || repeat > BattleMessageLimits.MaxEventsPerFrame)
+                    throw new InvalidDataException($"Invalid resource repeat {repeat}.");
+                for (int i = 0; i < repeat; i++) result = Resource(input, Hero(Battle, seat));
+                return result;
+            case "eventCount": return Battle.FrameEvents.Length;
             case "observe": Observe(input, Hero(Battle, seat)); break;
             case "events": return events;
 #if DEBUG

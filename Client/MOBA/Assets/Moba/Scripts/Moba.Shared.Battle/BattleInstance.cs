@@ -13,10 +13,20 @@ namespace Moba.Battle
         private readonly List<BattleSystem> _systems = new();
         private int _initializedCount;
         private bool _isTicking;
+        internal BattleEventBuffer Events { get; private set; }
+        public ReadOnlySpan<BattleEvent> FrameEvents => Events == null ? ReadOnlySpan<BattleEvent>.Empty : Events.Completed;
 #if DE_SERVER
         internal BattleRecorder Recorder { get; set; }
         internal bool IsTicking => _isTicking;
 #endif
+
+        /// <summary>离线场景的第零步属于初始状态，不向第一个逻辑步交付表现事件。</summary>
+        public void EndInitialSetup()
+        {
+            if (CurrentFrameID != 0 || _isTicking || Events == null)
+                throw new InvalidOperationException("Initial setup requires an authority before its first tick.");
+            Events.Clear();
+        }
 
         public bool IsInitialized { get; private set; }
 
@@ -59,6 +69,7 @@ namespace Moba.Battle
             CurrentFrameID = 0;
             try
             {
+                if (initialMode == BattleEntitySimulationMode.Authority) Events = new BattleEventBuffer();
                 RegisterSystems(initData, map, initialMode, input);
 
                 foreach (var system in _systems)
@@ -125,6 +136,7 @@ namespace Moba.Battle
                 {
                     _systems[i].FixedTick(context);
                 }
+                Events?.Complete();
                 CurrentFrameID = context.FrameID;
             }
             finally
@@ -162,6 +174,7 @@ namespace Moba.Battle
             {
                 _systems[--_initializedCount].UnInit();
             }
+            Events = null;
             _systems.Clear();
             _systemMap.Clear();
         }

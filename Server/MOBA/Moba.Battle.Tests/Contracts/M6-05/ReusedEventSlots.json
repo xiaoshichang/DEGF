@@ -1,0 +1,33 @@
+{
+  "format": "contract",
+  "intent": "检查环形历史槽位重复使用时的事件清理。",
+  "flow": "两格历史连续解码六步，含首步事件、全量事件、只有事件的差异和空差异。",
+  "expected": "每步只保留当步事件，复用的槽中没有旧反馈。",
+  "milestones": [
+    "M6-05",
+    "M6-T"
+  ],
+  "initial": {
+    "seed": 100,
+    "duration": 1,
+    "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}]
+  },
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0.01, "actor": 1, "op": "Damage", "amount": 20},
+        {"at": 0.04, "actor": 1, "op": "Heal", "amount": 20},
+        {"at": 0.11, "actor": 1, "op": "Damage", "amount": 1},
+        {"at": 0.11, "actor": 1, "op": "Heal", "amount": 1}
+      ]
+    },
+    {"op": "start"},
+    {"op": "network", "action": "capture", "full": [2]},
+    {"op": "network", "action": "proxy"},
+    {"op": "network", "action": "history", "capacity": 2, "frame": 6, "as": "counts"}
+  ],
+  "checks": {
+    "counts": [1, 1, 0, 2, 0, 0]
+  }
+}

@@ -6,6 +6,7 @@ namespace Moba.Battle.Simulation;
 
 internal sealed partial class ContractRun
 {
+    private readonly BattleEventCursor cursor = new();
     private NetworkFrames frames = null!;
     private BattleInstance client = null!;
     private BattleFrameStateCodec codec = null!;
@@ -82,7 +83,43 @@ internal sealed partial class ContractRun
                 recorder?.EndFrame();
                 break;
             case "run": simulation!.RunUntil(d.GetProperty("at").GetDecimal()); return hook.Before;
-            case "capture": frames = new NetworkFrames(run); break;
+            case "capture":
+                frames = new NetworkFrames(run, d.TryGetProperty("full", out var full) ? full.Deserialize<int[]>() : null);
+                break;
+            case "history":
+                var history = new FrameHistory<BattleFrameState>(d.Int("capacity"), () => new BattleFrameState());
+                BattleFrameState? previous = null;
+                var counts = new List<int>();
+                for (int i = 1; i <= frame; ++i)
+                {
+                    var destination = history.Add((ulong)i);
+                    if (!codec.TryDecode(frames.Packets[i], previous, destination))
+                        throw new ScenarioFailure($"Failed to decode frame {i} into history.");
+                    counts.Add(destination.Events.Length);
+                    previous = destination;
+                }
+                return counts;
+            case "payload": return Convert.ToHexString(frames.Packets[frame].Payload.Span);
+            case "decodePayload":
+                var packet = frames.Packets[frame];
+                var changed = new BattleFrameSnapshot(packet.ServerFrameID, packet.ServerTimeUs, 0, BattleFrameSnapshot.NoInputMargin,
+                    packet.Type, Convert.FromHexString(d.Text("hex")));
+                return codec.TryDecode(changed, frames.States[frame - 1], new BattleFrameState());
+            case "consume":
+                var result = new List<object>();
+                cursor.Align((ulong)d.Int("oldest", 1));
+                cursor.Advance((ulong)frame, id =>
+                {
+                    var events = d.Flag("fromReplay") ? file.Seek((int)id).Events : frames.States[id].Events;
+                    for (int i = 0; i < events.Length; ++i)
+                    {
+                        var item = events[i];
+                        result.Add(new { frame = id, sequence = i, type = item.Type.ToString(), target = item.Target.Value, amount = item.Amount });
+                    }
+                });
+                return result;
+            case "seekEvents": cursor.Reset((ulong)frame); break;
+            case "clientEventCount": return client.FrameEvents.Length;
             case "snapshot":
                 var state = frames.States[frame].Heroes[seat - 1];
                 return new { position = Position(state.Position), control = state.Movement.Control.ToString(),

@@ -115,7 +115,8 @@ namespace Moba.Client
             {
                 if (i == frame.PredictedSlot)
                 {
-                    SampleAttributes(i, frame.PredictedCurrent);
+                    // 预测只负责移动，血条、属性面板和飘字统一采样权威播放端点。
+                    SampleAttributes(i, frame.Heroes[i]);
                     var control = frame.PredictedCurrent.Movement.Control;
                     // 追击结束后播完最后一段权威轨迹。新摇杆立即接管，不等播放时间轴追上。
                     bool chase = control == BattleMovementControl.Chase

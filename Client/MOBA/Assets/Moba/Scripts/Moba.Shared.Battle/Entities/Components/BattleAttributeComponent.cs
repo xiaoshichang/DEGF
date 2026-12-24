@@ -149,13 +149,17 @@ namespace Moba.Battle
         }
 
         /// <summary>资源组件已结算实际变化量。即时更新基础值和当前值，沿用属性通知与重入保护。</summary>
-        internal void ApplyResourceChange(BattleAttributeData<int> attribute, int delta, BattleResourceChangeReason reason)
+        internal void ApplyResourceChange(BattleAttributeData<int> attribute, int delta, BattleResourceChangeReason reason,
+            BattleEventType? feedback)
         {
             EnsureWritable();
             if (delta == 0)
             {
                 return;
             }
+            // 业务入口选择反馈类型。先通过写入权限和容量检查，再修改资源并通知监听者。
+            if (feedback.HasValue)
+                Owner.Battle.Events.Add(new BattleEvent(feedback.Value, Owner.Id, Math.Abs(delta)));
             int previous = attribute.CurrentValue;
             attribute.SetResourceValue(previous + delta);
             _notifying = true;

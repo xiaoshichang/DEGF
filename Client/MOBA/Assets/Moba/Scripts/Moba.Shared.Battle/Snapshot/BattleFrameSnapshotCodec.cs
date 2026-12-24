@@ -4,7 +4,7 @@ using Moba.Battle.Serialization;
 
 namespace Moba.Battle
 {
-    /// <summary>外层 RPC 携带 BattleId。每帧只有一个快照头，剩余字节全部属于玩法状态。</summary>
+    /// <summary>外层 RPC 携带 BattleId。每帧只有一个快照头，剩余字节属于玩法状态和当步事件。</summary>
     public static class BattleFrameSnapshotCodec
     {
         private static bool IsValidHeader(ulong serverFrameID, long timeUs, uint ack, sbyte margin, BattleFrameSnapshotType type)

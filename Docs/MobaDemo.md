@@ -115,6 +115,12 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 `battle.attr.add` 参数依次为属性名、运算名和数值，每次添加独立的一组修正。`update` 和 `remove` 用回执或列表中的实际编号，只能操作本局当前主控英雄上由 GM 创建的句柄。无效编号直接报错。
 数值最多四位小数，允许的属性与运算组合见[属性写入规则](MobaHeroAttributes.md#运行时读写)。资源命令使用正整数。直接扣至 0 生命后普通治疗和回蓝均停止，当前阶段需重新开局恢复。
 
+### 资源反馈验收
+
+在两端都能看到同一英雄时，用 [GM 命令](#实际属性与资源修改)依次执行 `battle.resource.damage 200`、`battle.resource.heal 100`、`battle.resource.spendMana 100` 和 `battle.resource.restoreMana 30`。两端各按实际变化显示一次红色扣血、绿色治疗和蓝色法力数字。观察整秒回蓝时只有法力值变化。再执行 `battle.debug.properties`，检查主动作开始、阶段切换、再次开始、空差异和结束，探针不会提交技能。
+
+[同一步扣血回满](../Server/MOBA/Moba.Battle.Tests/Cases/M6-05/SameStepLossAndHealing.json)可以从 REPLAYS 打开。第 0.5 秒两个英雄的血条都保持满值，第一席有三条反馈，第二席有两条。拖过该时刻不补播，退回之前再播放应重新出现。暂停时反馈保持原进度，重开后旧局反馈应全部消失。
+
 ### 战斗技能操作
 
 [按钮](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleAbilityButton.cs)按槽位读取本局技能配置。[本地控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAbilityInputController.cs) 保存手势和预览，确认后提交[标准战斗指令](Protocol/MobaBattleInput.md#客户端发送)。本机预览施法范围，提交后显示服务器锁定和追击状态。当前尚未执行技能、扣蓝、更新冷却或判定命中。
@@ -623,6 +629,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 ```powershell
 dotnet test Server/MOBA/Moba.Battle.Tests
 dotnet test Server/MOBA/Moba.Battle.Tests --filter "Milestone=M6-04"
+dotnet test Server/MOBA/Moba.Battle.Tests --filter "Milestone=M6-05"
 dotnet run --project Server/MOBA/Moba.Battle.Tools -- sample example.json
 dotnet run --project Server/MOBA/Moba.Battle.Tools -- verify example.json
 dotnet run --project Server/MOBA/Moba.Battle.Tools -- play example.json
@@ -639,6 +646,7 @@ dotnet run -c Release --project Server/MOBA/Moba.Battle.Tools -- bench 100 10
 | `initial` | 指定 `seed` 和 `heroes`。每位英雄包含 `seat`、`heroId`、二维 `position` 和可选的 `direction`。未指定席位按正式规则补齐。可用 `setup` 在开局后、首步前执行资源修改或添加修正。 |
 | `inputs` | 每项写 `at`、`actor` 和 `op`。执行者和目标按席位引用。0 秒输入进入第一步。外部属性修改先执行，玩家指令再按席位、时间和声明顺序处理。 |
 | `checks` | 仅测试执行。用 `actor` 和 `command` 检查命令回执。未单独声明的指令默认要求 Accepted。状态检查用 `at`，0 秒表示初态，增加 `until` 后要求闭区间内每步满足，增加 `eventually: true` 后改为至少一次同时满足所有字段。 |
+| `checks[].events` | 按 `at` 指定当步全部事件，逐项检查顺序、类型 `type`、目标 `target` 和实际量 `amount`。来源 `source` 省略时为 0。空数组断言无事件。0 秒检查初态，0 秒输入产生的反馈在第一个正逻辑步检查。 |
 | `variants` | 同一文件的其他参数组，每组各自提供完整的时长、初态、输入和检查。测试依次执行主场景和全部参数组，播放默认选择主场景，路径末尾可追加 `#1`、`#2` 选择其他组。 |
 
 - `Move` 使用 `stick`，回中为 `[0, 0]`。`Cast`、`Begin`、`Release`、`Cancel` 指定 `slot`，普攻为 `BasicAttack`。目标使用 `direction`、`point`、`unit` 或 `unit` 加 `second`。每个执行者的玩家指令从 1 编号，用 `begin` 关联按下序号。
@@ -654,10 +662,10 @@ dotnet run --project Server/MOBA/Moba.Battle.Tools -- play $case
 - `sample` 生成 5 秒追击录像，输出路径必须不存在。启动 Game 前设置 `MOBA_REPLAY_DIR` 为可写绝对路径即可开启录制。对局结束后打开以 BattleId 命名的 `.json`。文件含开局席位和角色标识，应按调试数据保管。
 - 实战录像的 JSON 只有 `initial` 和 `inputs`。初态包含对局 ID、开局时间、随机种子和十席英雄的身份、位置及朝向。输入序列按服务器实际消费顺序记录，`actor` 为实体 ID，`at` 为相对开局的秒数。玩家指令保留原始序号、建议帧号、类型和载荷，便于重现非法输入和会话切换。末项 `{"op":"End","at":5}` 表示对局在第 5 秒结束，保留末次操作后的空白时间，不产生战斗回执。
 - 回放使用当前逻辑、地图和本地配置，在打开时重新计算快照和回执。文件不包含版本或摘要，环境变化可能改变回放结果。含调试探针的录像需要在编辑器或开发构建中播放。
-- `verify` 对测试用例执行全部断言，对实战录像比较两次独立模拟的命令结果与可见状态。没有录制时的历史结果可供比较。需要排查未同步状态时，可参考[摘要差异定位](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/InterleavedRunsMatchAndUnsyncedModifierCounterIsDiagnosable.json)。
+- `verify` 对测试用例执行全部断言，对实战录像比较两次独立模拟的命令结果、可见状态和有序事件。没有录制时的历史结果可供比较。需要排查未同步状态时，可参考[摘要差异定位](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/InterleavedRunsMatchAndUnsyncedModifierCounterIsDiagnosable.json)。
 - 打开时一次性计算并缓存第 0 步到结束步。为限制外部文件展开规模，当前仅接受正时长且不超过 1 小时的场景或录像。跳转按步号直接索引，无检查点。命令行 `play` 支持 `step`、`seek 0.5`、`run`、`quit`。
 - 游戏登录页点击 **REPLAYS**，无需登录。可粘贴本地路径，Unity 编辑器内可用 **BROWSE**。列表扫描 `MOBA_REPLAY_DIR` 或默认的 `Application.persistentDataPath/Replays` 目录顶层，仅支持 `.json`。点击 **PLAY** 进入战场。
-- [ClientBattle.IsReplay](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattle.cs) 标识回放。表现阶段复用正式地图、英雄模型、镜头和 HUD，不绑定玩家、不联网发送输入、不运行预测。默认跟随一号位，用 **HERO** 切换，按住头像查看属性。支持暂停、前后单步、0.25～4 倍速、拖动跳转、重播和退出。录像未保存昵称、原始镜头和动画过渡历史。
+- [ClientBattle.IsReplay](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/ClientBattle.cs) 标识回放。表现阶段复用正式地图、英雄模型、镜头和 HUD，不绑定玩家、不联网发送输入、不运行预测。默认跟随一号位，用 **HERO** 切换，按住头像查看属性。支持暂停、前后单步、0.25～4 倍速、拖动跳转、重播和退出。录像未保存昵称、原始镜头和动画过渡历史。`ReplayOperation` 记录输入，`BattleEvent` 由打开时的模拟按步重新生成。详见[资源反馈与回放](MobaPresentation.md#资源反馈与回放)。
 - Unity 菜单 **MOBA → 战斗回放** 保留二维调试视图，可查看同一份 JSON 场景或录像的单位、操作和回执。
 - `bench 100 10` 在预热后分别执行两组 100 局、每局 10 秒的固定场景。输出构建模式、运行环境、平均每步耗时、当前线程分配量和每秒完成局数。统计含建局与清理。录制组增加输入录制和编码，写入 Stream.Null，排除磁盘与网络影响。
 
@@ -692,8 +700,9 @@ dotnet test Server/MOBA/Moba.Battle.Tests --filter "AbilityId=100703"
 | M6-02 | [属性场景](../Server/MOBA/Moba.Battle.Tests/Cases/M6-02/)、[资源](../Server/MOBA/Moba.Battle.Tests/Contracts/Resources/) | 修正叠加、攻速与射程、最强减速与重伤、资源变化通知、死亡和停步变速 |
 | M6-03 | [修正归属](../Server/MOBA/Moba.Battle.Tests/Cases/M6-03/)、[输入队列](../Server/MOBA/Moba.Battle.Tests/Contracts/Sync/)、[GM](../Server/MOBA/Moba.Battle.Tests/Contracts/Diagnostics/) | 跨英雄和跨局句柄、整组替换、失败原子性、整秒恢复与输入顺序、业务拒绝后的累计确认 |
 | M6-04 | [指令与意图](../Server/MOBA/Moba.Battle.Tests/Cases/M6-04/)、[冲突规则](../Server/MOBA/Moba.Battle.Tests/Contracts/Rules/)、[选敌](../Server/MOBA/Moba.Battle.Tests/Contracts/Targeting/)、[追击与快照](../Server/MOBA/Moba.Battle.Tests/Contracts/Chase/) | 编解码、按住与蓄力、阶段覆盖、阵营与距离、换路、控制权、双目标锁定和主控预测还原 |
+| M6-05 | [资源场景](../Server/MOBA/Moba.Battle.Tests/Cases/M6-05/)、[事件契约](../Server/MOBA/Moba.Battle.Tests/Contracts/M6-05/) | 同步主动作、按序交付反馈、仅事件差异、历史复用、非法事件、容量、预测和回放跳转 |
 
-30 个技能逐个核对输入方式、指示器、目标与槽位，再把对应指令送入正式战斗逻辑，检查解析结果和意图。手势采集、头像与血条、指示器绘制及双端弱网体验仍需 Unity 联机验收。动作阶段和状态限制只验证现有编译与仲裁接口，技能执行和 Buff 结算随对应里程碑接入。
+30 个技能逐个核对输入方式、指示器、目标与槽位，再把对应指令送入正式战斗逻辑，检查解析结果和意图。手势采集、头像与血条、指示器绘制及双端弱网体验仍需 Unity 联机验收。主动作阶段由调试探针验证同步与还原，状态限制只验证编译与仲裁接口，技能执行和 Buff 结算随对应里程碑接入。
 
 ## 本地配置
 

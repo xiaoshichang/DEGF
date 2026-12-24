@@ -113,6 +113,7 @@ namespace Moba.Battle
         public void ApplyPropertyProbe(int step)
         {
             EnsureWritable();
+            ((BattleHero)Owner).Action.Probe(step);
             switch (step)
             {
                 case 0:
@@ -196,6 +197,7 @@ namespace Moba.Battle
 
         public void ResetPropertyProbe()
         {
+            ((BattleHero)Owner).Action.End();
             ClearProbeCollections();
             ProbeValue.SetResourceValue(0);
             Probe = default;

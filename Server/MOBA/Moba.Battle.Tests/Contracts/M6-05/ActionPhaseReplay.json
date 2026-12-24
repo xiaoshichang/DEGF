@@ -1,0 +1,37 @@
+{
+  "format": "contract",
+  "intent": "验证主动作阶段的同步与恢复。",
+  "flow": "通过已录制的调试探针依次写入前摇、后摇、新前摇和结束。",
+  "expected": "同一动作保持序号，再次前摇分配新序号，空差异不清除动作，结束清空。",
+  "milestones": [
+    "M6-05",
+    "M6-T"
+  ],
+  "initial": {
+    "seed": 100,
+    "duration": 1,
+    "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}]
+  },
+  "debugOnly": true,
+  "inputs": [
+    {"op": "start"},
+    {"op": "recording", "action": "begin"},
+    {"op": "recording", "action": "probe", "indices": [0, 1, 2, 3, 4, 5, 6], "as": "delta"},
+    {"op": "recording", "action": "finish"},
+    {"op": "recording", "action": "open"},
+    {"op": "recording", "action": "verify"},
+    {"op": "recording", "action": "action", "frame": 1, "as": "s1"},
+    {"op": "recording", "action": "action", "frame": 2, "as": "s2"},
+    {"op": "recording", "action": "action", "frame": 3, "as": "s3"},
+    {"op": "recording", "action": "action", "frame": 4, "as": "s4"},
+    {"op": "recording", "action": "action", "frame": 5, "as": "s5"}
+  ],
+  "checks": {
+    "delta": {"empty": [3]},
+    "s1": {"sequence": 1, "phase": "Windup", "slot": "Skill1", "start": 0.0333, "duration": 0.25},
+    "s2": {"sequence": 1, "phase": "Recovery", "duration": 0.5},
+    "s3": {"sequence": 2, "phase": "Windup"},
+    "s4": {"sequence": 2, "start": 0.1},
+    "s5": {"sequence": 0, "start": 0, "duration": 0}
+  }
+}

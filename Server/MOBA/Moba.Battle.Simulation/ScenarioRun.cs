@@ -92,6 +92,7 @@ public sealed class ScenarioRun : IDisposable
                 _recorder = new BattleRecorder(Runner.Battle, recording);
             }
             ApplyChanges(0);
+            Runner.Battle.EndInitialSetup();
             _recorder?.EndInitial();
             CheckState(0);
         }

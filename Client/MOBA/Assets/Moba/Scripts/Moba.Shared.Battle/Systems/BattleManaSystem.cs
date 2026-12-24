@@ -18,7 +18,7 @@ namespace Moba.Battle
                 if (entity is BattleHero hero && hero.SimulationMode == BattleEntitySimulationMode.Authority
                     && hero.Resources.CurrentHealth > 0 && hero.Resources.MissingMana > 0)
                 {
-                    hero.Resources.RestoreMana(ManaPerSecond);
+                    hero.Resources.RestoreMana(ManaPerSecond, report: false);
                 }
             }
         }

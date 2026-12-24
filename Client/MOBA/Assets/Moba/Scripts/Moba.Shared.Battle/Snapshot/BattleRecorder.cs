@@ -15,7 +15,7 @@ namespace Moba.Battle
         private readonly BattleInstance _battle;
         private readonly Stream _output;
         private readonly DataContractJsonSerializer _operation = new(typeof(BattleCase.Operation));
-        private readonly List<ReplayEvent> _events = new();
+        private readonly List<ReplayOperation> _operations = new();
         private int _count;
         private bool _hasInputs;
         private bool _closed;
@@ -60,29 +60,29 @@ namespace Moba.Battle
         }
 
         internal void Input(BattleEntityId id, BattleInput input) =>
-            _events.Add(new ReplayEvent(ReplayEventKind.Command, id, input));
+            _operations.Add(new ReplayOperation(ReplayOperationKind.Command, id, input));
 
         internal void Clear(BattleEntityId id, bool duringInput) =>
-            _events.Add(new ReplayEvent(duringInput ? ReplayEventKind.ClearControl : ReplayEventKind.Unbind, id));
+            _operations.Add(new ReplayOperation(duringInput ? ReplayOperationKind.ClearControl : ReplayOperationKind.Unbind, id));
 
         public void Change(BattleEntityId id, BattleChange change) =>
-            _events.Add(new ReplayEvent(ReplayEventKind.Change, id, change: change));
+            _operations.Add(new ReplayOperation(ReplayOperationKind.Change, id, change: change));
 
-        public void Probe(BattleEntityId id, int step) => _events.Add(new ReplayEvent(ReplayEventKind.Probe, id, probe: step));
+        public void Probe(BattleEntityId id, int step) => _operations.Add(new ReplayOperation(ReplayOperationKind.Probe, id, probe: step));
 
         private void FlushInputs(int step)
         {
-            foreach (var item in _events)
+            foreach (var item in _operations)
             {
                 var op = new BattleCase.Operation { At = Seconds(step), Actor = checked((int)item.Entity.Value), Op = item.Kind.ToString() };
-                if (item.Kind == ReplayEventKind.Command)
+                if (item.Kind == ReplayOperationKind.Command)
                 {
                     op.Sequence = item.Input.CommandSeq;
                     op.TargetFrame = item.Input.TargetFrameID;
                     op.CommandType = item.Input.CommandType;
                     op.Payload = item.Input.Payload.ToArray();
                 }
-                else if (item.Kind == ReplayEventKind.Change)
+                else if (item.Kind == ReplayOperationKind.Change)
                 {
                     var change = item.Change;
                     op.Op = change.Kind.ToString();
@@ -95,10 +95,10 @@ namespace Moba.Battle
                         op.Magnitude = change.Modifier.Magnitude.ToDecimal();
                     }
                 }
-                else if (item.Kind == ReplayEventKind.Probe) op.Probe = item.Probe;
+                else if (item.Kind == ReplayOperationKind.Probe) op.Probe = item.Probe;
                 WriteInput(op);
             }
-            _events.Clear();
+            _operations.Clear();
         }
 
         private void WriteInput(BattleCase.Operation op)

@@ -1,0 +1,38 @@
+{
+  "format": "contract",
+  "intent": "验证事件区的格式校验。",
+  "flow": "替换差异帧的事件数量、长度、类型、来源、目标或实际量，另覆盖多余尾部字节。",
+  "expected": "整帧拒绝。",
+  "milestones": [
+    "M6-05",
+    "M6-T"
+  ],
+  "initial": {
+    "seed": 100,
+    "duration": 1,
+    "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}]
+  },
+  "inputs": [
+    {"op": "start"},
+    {"op": "network", "action": "capture"},
+    {"op": "network", "action": "proxy"},
+    {"op": "network", "action": "decodePayload", "hex": "000081", "frame": 2, "as": "bad0"},
+    {"op": "network", "action": "decodePayload", "hex": "000000", "frame": 2, "as": "bad1"},
+    {"op": "network", "action": "decodePayload", "hex": "000001", "frame": 2, "as": "bad2"},
+    {"op": "network", "action": "decodePayload", "hex": "000001FF000000000000000100000001", "frame": 2, "as": "bad3"},
+    {"op": "network", "action": "decodePayload", "hex": "00000101000000000000000000000001", "frame": 2, "as": "bad4"},
+    {"op": "network", "action": "decodePayload", "hex": "00000101000000000000000100000000", "frame": 2, "as": "bad5"},
+    {"op": "network", "action": "decodePayload", "hex": "00000101000000FF0000000100000001", "frame": 2, "as": "bad6"},
+    {"op": "network", "action": "decodePayload", "hex": "00000101000000000000000100000001FF", "frame": 2, "as": "bad7"}
+  ],
+  "checks": {
+    "bad0": false,
+    "bad1": false,
+    "bad2": false,
+    "bad3": false,
+    "bad4": false,
+    "bad5": false,
+    "bad6": false,
+    "bad7": false
+  }
+}

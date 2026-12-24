@@ -16,6 +16,7 @@ namespace Moba.Battle
         private BattleHeroState[] _previous = new BattleHeroState[BattleSeat.Capacity];
         private ulong _frameID;
         private int _changed;
+        private BattleEvent[] _events;
 
         public BattleFrameEncoder(BattleInstance battle)
         {
@@ -31,6 +32,7 @@ namespace Moba.Battle
                 throw new InvalidOperationException("Battle snapshots require consecutive completed frames.");
             }
             _frameID = _battle.CurrentFrameID;
+            _events = _battle.Events.Completed;
             (_previous, _current) = (_current, _previous);
             _changed = 0;
             for (int i = 0; i < _init.Heroes.Count; ++i)
@@ -56,7 +58,7 @@ namespace Moba.Battle
                 throw new InvalidOperationException("No authoritative baseline for the requested snapshot.");
             }
             int seats = full ? (1 << _init.Heroes.Count) - 1 : _changed;
-            if (seats == 0)
+            if (seats == 0 && _events.Length == 0)
             {
                 return ReadOnlyMemory<byte>.Empty;
             }
@@ -70,6 +72,7 @@ namespace Moba.Battle
                     _current[i].Write(ref writer, _previous[i], _changes[i], full);
                 }
             }
+            BattleEventCodec.Write(ref writer, _events);
             return writer.WrittenSpan.ToArray();
         }
     }
@@ -91,6 +94,7 @@ namespace Moba.Battle
                 throw new ArgumentException("Cannot overwrite the previous frame.", nameof(destination));
             }
             destination.FrameID = 0;
+            destination.FrameEvents = Array.Empty<BattleEvent>();
             if (!full)
             {
                 if (previous == null || previous.BattleId != _init.BattleId || previous.FrameID == 0 || previous.FrameID != frameID - 1)
@@ -108,7 +112,7 @@ namespace Moba.Battle
                     var reader = new BattleReader(snapshot.Payload.Span);
                     int mask = reader.ReadUInt16();
                     int all = (1 << _init.Heroes.Count) - 1;
-                    if (mask == 0 || (mask & ~all) != 0 || (full && mask != all))
+                    if ((mask & ~all) != 0 || (full && mask != all))
                     {
                         return false;
                     }
@@ -131,7 +135,10 @@ namespace Moba.Battle
                             return false;
                         }
                     }
+                    var events = BattleEventCodec.Read(ref reader, _init);
+                    if (mask == 0 && events.Length == 0) return false;
                     reader.RequireEnd();
+                    destination.FrameEvents = events;
                 }
             }
             catch (InvalidDataException)

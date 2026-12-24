@@ -13,12 +13,10 @@
   "recoverySeconds": 0.3,
   "maxCharges": 0,
   "rechargeSeconds": 0,
-  "conflict": {
-    "tags": [
-      "Ability.Skill.Displacement"
-    ]
-  },
   "shape": {
     "width": 2
-  }
+  },
+  "tags": [
+    "Ability.Skill.Displacement.Dash"
+  ]
 }

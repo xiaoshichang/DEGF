@@ -14,9 +14,6 @@
   "maxCharges": 0,
   "rechargeSeconds": 0,
   "conflict": {
-    "tags": [
-      "Ability.Skill.Charge"
-    ],
     "intentOverrides": {
       "move": "Keep"
     },
@@ -33,5 +30,8 @@
   "shape": {
     "radius": 3.5,
     "innerRadius": 1.5
-  }
+  },
+  "tags": [
+    "Ability.Skill.Charge"
+  ]
 }

@@ -64,6 +64,9 @@ namespace Moba.Share.Data
         [DataMember(Name = "rechargeSeconds", Order = 13, IsRequired = true)] public double RechargeSeconds;
         [DataMember(Name = "conflict", Order = 14, EmitDefaultValue = false)] public AbilityConflictConfig Conflict;
         [DataMember(Name = "shape", Order = 15, EmitDefaultValue = false)] public AbilityShapeConfig Shape;
+        [DataMember(Name = "tags", Order = 16, EmitDefaultValue = false)] public string[] Tags;
+
+        public BattleTagContainer ResolveTags() => BattleTagContainer.Parse(Tags, BattleTags.Ability);
 
         partial void ValidateConfig()
         {
@@ -81,7 +84,11 @@ namespace Moba.Share.Data
                 throw new InvalidDataException("冷却、前摇、后摇和充能时间必须为非负数（秒），最多四位小数。");
             if (MaxCharges < 0 || (MaxCharges > 0) != (RechargeSeconds > 0))
                 throw new InvalidDataException("充能层数和每层恢复时间须同时为 0 或同时为正数。");
-            Conflict?.Validate(this);
+            var tags = ResolveTags();
+            if (tags.HasTag(BattleTags.Ability_Skill_Charge) && InputMode != nameof(AbilityInputMode.Charge)
+                || tags.HasTag(BattleTags.Ability_Skill_Toggle) && InputMode != nameof(AbilityInputMode.Toggle))
+                throw new InvalidDataException("Charge 和 Toggle 标签必须与输入方式匹配。");
+            Conflict?.Validate(this, tags);
         }
 
         internal static bool ValidNumber(double value) =>
@@ -97,7 +104,7 @@ namespace Moba.Share.Data
             };
             return new Ability(Id, Enum.Parse<AbilityTargetType>(TargetType), Enum.Parse<AbilityOutOfRangePolicy>(OutOfRangePolicy),
                 trigger, (FixedPoint)CastRange, ManaCost, (FixedPoint)CooldownSeconds, (FixedPoint)CastPointSeconds,
-                (FixedPoint)RecoverySeconds, MaxCharges, (FixedPoint)RechargeSeconds, Shape.Build());
+                (FixedPoint)RecoverySeconds, MaxCharges, (FixedPoint)RechargeSeconds, Shape.Build(), ResolveTags());
         }
     }
 }

@@ -38,6 +38,7 @@ namespace Moba.Battle
         public static Ability RangedBasicAttack { get; } = new(2, BasicAttackType.Ranged);
 
         public int Id { get; }
+        public BattleTagContainer Tags { get; }
         public AbilityType Type { get; }
         public BasicAttackType? AttackType { get; }
         public AbilityActivationPolicy ActivationPolicy { get; }
@@ -66,7 +67,8 @@ namespace Moba.Battle
 
         public Ability(int id, AbilityTargetType targetType, AbilityOutOfRangePolicy outOfRangePolicy, AbilityInputTrigger inputTrigger,
             FixedPoint castRange, int manaCost, FixedPoint cooldownSeconds,
-            FixedPoint castPointSeconds, FixedPoint recoverySeconds, int maxCharges, FixedPoint rechargeSeconds, AbilityShape shape)
+            FixedPoint castPointSeconds, FixedPoint recoverySeconds, int maxCharges, FixedPoint rechargeSeconds, AbilityShape shape,
+            BattleTagContainer tags)
         {
             Id = id;
             Type = AbilityType.Skill;
@@ -76,6 +78,7 @@ namespace Moba.Battle
             OutOfRangePolicy = outOfRangePolicy;
             CastRange = castRange;
             Shape = shape;
+            Tags = tags;
             ManaCost = manaCost;
             CooldownSeconds = cooldownSeconds;
             CastPointSeconds = castPointSeconds;

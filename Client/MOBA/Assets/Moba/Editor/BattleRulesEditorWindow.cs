@@ -197,6 +197,7 @@ namespace Moba.Editor
                 }
                 float width = EditorGUIUtility.labelWidth;
                 EditorGUIUtility.labelWidth = 96;
+                SkillTags("禁止技能标签", ref row.BlockAbilityTags);
                 row.BlockedIntent = Choice<BlockedIntentPolicy>("受限意图", row.BlockedIntent);
                 using (new EditorGUILayout.HorizontalScope())
                 {

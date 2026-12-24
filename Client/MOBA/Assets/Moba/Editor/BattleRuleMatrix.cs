@@ -158,7 +158,7 @@ namespace Moba.Editor
 
         private bool Check(int row, int col, ref string[] keys, string key, string tooltip)
         {
-            bool before = Array.IndexOf(keys, key) >= 0;
+            bool before = keys != null && Array.IndexOf(keys, key) >= 0;
             var rect = Cell(row, col, before ? Highlight : default);
             bool after = GUI.Toggle(rect, before, new GUIContent("", tooltip), GUIStyle.none);
             if (Event.current.type == EventType.Repaint)
@@ -167,7 +167,7 @@ namespace Moba.Editor
                 EditorStyles.toggle.Draw(box, GUIContent.none, rect.Contains(Event.current.mousePosition), false, after, false);
             }
             if (before == after) return false;
-            keys = after ? keys.Append(key).ToArray() : keys.Where(k => k != key).ToArray();
+            keys = after ? (keys ?? Array.Empty<string>()).Append(key).ToArray() : keys.Where(k => k != key).ToArray();
             return true;
         }
 
@@ -175,19 +175,31 @@ namespace Moba.Editor
         {
             var actions = rules.ActionRules.OrderBy(a => a.AbilityType).ToArray();
             int basic = actions.Count(a => a.AbilityType == nameof(AbilityType.BasicAttack));
-            var grid = new BattleRuleMatrix(rules.StatusRules.Length, Blocks.Length + actions.Length, true);
+            var tags = rules.StatusRules.SelectMany(s => s.BlockAbilityTags ?? Array.Empty<string>())
+                .Distinct().OrderBy(t => t, StringComparer.Ordinal).ToArray();
+            int start = Blocks.Length + tags.Length;
+            var grid = new BattleRuleMatrix(rules.StatusRules.Length, start + actions.Length, true);
             GUI.Label(grid.Cell(-1, -1), "状态", Heading);
             grid.Group(0, Blocks.Length, "禁止操作");
-            grid.Group(Blocks.Length, basic, "打断普攻");
-            grid.Group(Blocks.Length + basic, actions.Length - basic, "打断技能");
+            if (tags.Length > 0) grid.Group(Blocks.Length, tags.Length, "标签");
+            grid.Group(start, basic, "打断普攻");
+            grid.Group(start + basic, actions.Length - basic, "打断技能");
             for (int col = 0; col < grid._columns; col++)
             {
-                string name = col < Blocks.Length ? Blocks[col] : actions[col - Blocks.Length].Phase;
+                bool isTag = col >= Blocks.Length && col < start;
+                string name = col < Blocks.Length ? Blocks[col] : isTag ? tags[col - Blocks.Length] : actions[col - start].Phase;
                 string title = name == "Holding" ? "按住" : Title(name);
+                string tip = name;
+                if (isTag && BattleTagRegistry.TryGet(name, out var tag))
+                {
+                    title = tag.DisplayName;
+                    tip = name + "\n" + tag.Description;
+                }
+                if (title.Length > 3) title = title.Substring(0, 2) + "…";
                 var rect = new Rect(grid._rect.x + grid._label + col * grid._width, grid._rect.y + 22,
                     grid._width - 1, grid._top - 23);
                 EditorGUI.DrawRect(rect, col == grid._hoverColumn ? Highlight : Header);
-                GUI.Label(rect, string.Join("\n", title.ToCharArray()), Center);
+                GUI.Label(rect, new GUIContent(string.Join("\n", title.ToCharArray()), tip), Center);
             }
 
             for (int i = 0; i < rules.StatusRules.Length; i++)
@@ -202,12 +214,14 @@ namespace Moba.Editor
                 GUI.changed = changed;
                 for (int j = 0; j < Blocks.Length; j++)
                     if (grid.Check(i, j, ref row.Block, Blocks[j], $"{name} · 禁止{Title(Blocks[j])}")) selected = i;
+                for (int j = 0; j < tags.Length; j++)
+                    if (grid.Check(i, Blocks.Length + j, ref row.BlockAbilityTags, tags[j], $"{name} · 禁止 {tags[j]}")) selected = i;
                 for (int j = 0; j < actions.Length; j++)
                 {
                     var action = actions[j];
                     string key = action.AbilityType + "." + action.Phase;
                     string tip = $"{name} · 打断{Title(action.AbilityType)}{Title(action.Phase)}";
-                    if (grid.Check(i, Blocks.Length + j, ref row.Interrupt, key, tip)) selected = i;
+                    if (grid.Check(i, start + j, ref row.Interrupt, key, tip)) selected = i;
                 }
             }
             return selected;

@@ -12,13 +12,6 @@ namespace Moba.Battle
     public enum AbilityActivationGroup { Exclusive, Independent }
     public enum AbilityPhase { Windup, Charging, Holding, Channeling, Dashing, Recovery }
 
-    [Flags]
-    public enum AbilityTag
-    {
-        None = 0, Displacement = 1, Defense = 2, Channel = 4, Charge = 8,
-        Toggle = 16, Cleanse = 32, EnhanceAttack = 64
-    }
-
     /// <summary>按新操作读取一行。意图行决定旧请求去留，动作行决定正在执行的动作去留。</summary>
     public readonly struct BattleRuleRow<T> where T : struct, Enum
     {
@@ -60,14 +53,12 @@ namespace Moba.Battle
         private readonly Dictionary<AbilityPhase, BattleActionRule> _actions;
 
         public AbilityActivationGroup ActivationGroup { get; }
-        public AbilityTag Tags { get; }
         public BattleRuleRow<BattleIntentConflict> Intent { get; }
 
-        public AbilityConflictRules(AbilityActivationGroup group, AbilityTag tags, BattleRuleRow<BattleIntentConflict> intent,
+        public AbilityConflictRules(AbilityActivationGroup group, BattleRuleRow<BattleIntentConflict> intent,
             Dictionary<AbilityPhase, BattleActionRule> actions)
         {
             ActivationGroup = group;
-            Tags = tags;
             Intent = intent;
             _actions = new Dictionary<AbilityPhase, BattleActionRule>(actions);
         }

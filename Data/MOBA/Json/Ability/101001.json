@@ -13,10 +13,8 @@
   "recoverySeconds": 0.1,
   "maxCharges": 2,
   "rechargeSeconds": 6,
-  "conflict": {
-    "tags": [
-      "Ability.Skill.Displacement",
-      "Ability.Skill.EnhanceAttack"
-    ]
-  }
+  "tags": [
+    "Ability.Skill.Displacement.Dash",
+    "Ability.Skill.EnhanceAttack"
+  ]
 }

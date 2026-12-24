@@ -7,7 +7,7 @@ using Moba.Battle;
 namespace Moba.Share.Data
 {
     public enum BattleStatusKind { Root, Silence, Disarm, Stun, Sleep, Fear, Charm, Taunt, Knockback, Knockup, Slow, Blind }
-    public enum BattleBlock { Move, BasicAttack, Skill, Displacement }
+    public enum BattleBlock { Move, BasicAttack, Skill }
     public enum ForcedBehavior { None, Taunt, Charm, Fear, Disable, ForcedMovement }
     public enum BlockedIntentPolicy { Keep, Suspend, Clear }
 
@@ -22,12 +22,15 @@ namespace Moba.Share.Data
         [DataMember(Name = "forcedBehavior", Order = 4, IsRequired = true)] public string Behavior;
         [DataMember(Name = "priority", Order = 5, IsRequired = true)] public int Priority;
         [DataMember(Name = "dispellable", Order = 6, IsRequired = true)] public bool Dispellable;
+        [DataMember(Name = "blockAbilityTags", Order = 7, EmitDefaultValue = false)] public string[] BlockAbilityTags;
 
-        public bool Blocks(BattleOperation operation, AbilityTag tags)
+        public BattleTagContainer BlockedTags => BattleTagContainer.Parse(BlockAbilityTags, BattleTags.Ability);
+
+        public bool Blocks(BattleOperation operation, in BattleTagContainer tags)
         {
             string kind = operation == BattleOperation.Independent ? nameof(BattleBlock.Skill) : operation.ToString();
             return Array.IndexOf(Block, kind) >= 0 || (operation is BattleOperation.Skill or BattleOperation.Independent
-                && (tags & AbilityTag.Displacement) != 0 && Array.IndexOf(Block, nameof(BattleBlock.Displacement)) >= 0);
+                && tags.HasAny(BlockedTags));
         }
 
         internal static void ValidateAll(StatusRuleConfig[] rows)
@@ -47,6 +50,7 @@ namespace Moba.Share.Data
 
                 if (row.Block == null || row.Interrupt == null)
                     throw new InvalidDataException($"{status} 必须提供 block 和 interrupt 列表。");
+                _ = row.BlockedTags;
                 var values = new HashSet<string>();
                 foreach (string block in row.Block)
                 {

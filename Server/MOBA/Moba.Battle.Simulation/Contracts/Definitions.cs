@@ -72,7 +72,7 @@ internal sealed partial class ContractRun
         {
             first = new Ability(first.Id, first.TargetType, first.OutOfRangePolicy, first.InputTrigger, first.CastRange,
                 first.ManaCost, first.CooldownSeconds, first.CastPointSeconds, first.RecoverySeconds, first.MaxCharges,
-                first.RechargeSeconds, new AbilityShape(0, 0, 0, (FixedPoint)shape.GetProperty("angleDegrees").GetDecimal(), 0));
+                first.RechargeSeconds, new AbilityShape(0, 0, 0, (FixedPoint)shape.GetProperty("angleDegrees").GetDecimal(), 0), first.Tags);
         }
         if (d.TryGetProperty("repathInterval", out var interval))
         {
@@ -145,12 +145,14 @@ internal sealed partial class ContractRun
                     globalMove = rules.Action(AbilityType.Skill, phase).Incoming[Move].ToString()
                 } : null);
             }
-            return new { valid = AbilityConfigLoader.Validate(skill) == null, tags = compiled.Tags.ToString(),
+            return new { valid = AbilityConfigLoader.Validate(skill) == null, tags = skill.Tags ?? Array.Empty<string>(),
                 globalMove = rules.Intent(BattleIntentKind.Skill)[Move].ToString(), move = compiled.Intent[Move].ToString(),
                 attack = compiled.Intent[BasicAttack].ToString(), phases };
         }
         var operation = d.EnumValue<BattleOperation>("operation");
-        var tags = d.TryGetProperty("tags", out _) ? d.EnumValue<AbilityTag>("tags") : AbilityTag.None;
+        var tags = d.TryGetProperty("tags", out var array)
+            ? BattleTagContainer.Parse(array.EnumerateArray().Select(t => t.GetString()!).ToArray(), BattleTags.Ability)
+            : default;
         bool blocked = d.Flag("blocked") || d.TryGetProperty("statuses", out var statuses) && statuses.EnumerateArray()
             .Any(s => rules.StatusRules.Single(row => row.Status == s.GetString()).Blocks(operation, tags));
         if (d.Text("action") == "blocks") return blocked;

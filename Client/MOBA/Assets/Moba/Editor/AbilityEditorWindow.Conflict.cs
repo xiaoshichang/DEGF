@@ -66,7 +66,7 @@ namespace Moba.Editor
             }
             else
             {
-                if (GUILayout.Button("移除本技能冲突配置（含标签）"))
+                if (GUILayout.Button("移除本技能冲突配置"))
                 {
                     _ability.Conflict = null;
                     GUI.changed = true;
@@ -75,12 +75,6 @@ namespace Moba.Editor
                 string group = c.Group.ToString();
                 string choice = Choice<AbilityActivationGroup>("激活组", group);
                 if (choice != group) c.ActivationGroup = choice;
-                EditorGUILayout.LabelField("技能标签", EditorStyles.boldLabel);
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    foreach (AbilityTag tag in Enum.GetValues(typeof(AbilityTag)))
-                        if (tag != AbilityTag.None) Toggle(ref c.Tags, AbilityConflictConfig.TagPrefix + tag, Title(tag.ToString()));
-                }
                 if (c.Group == AbilityActivationGroup.Exclusive || c.IntentOverrides != null || c.ActionOverrides != null
                     || c.PhaseOverrides?.Length > 0)
                     DrawOverrides(c);

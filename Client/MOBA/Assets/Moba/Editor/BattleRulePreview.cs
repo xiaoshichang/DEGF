@@ -68,13 +68,15 @@ namespace Moba.Editor
             _cleanse = EditorGUILayout.ToggleLeft("模拟净化，排除所有可净化状态", _cleanse);
             var states = rules.StatusRules.Where(s => _selected.Contains(s.Status) && !(_cleanse && s.Dispellable)).ToArray();
             var forced = states.Where(s => s.Priority > 0).OrderByDescending(s => s.Priority).FirstOrDefault();
-            var blockedBy = states.Where(s => s.Blocks(operation, incoming?.Tags ?? AbilityTag.None)).ToArray();
+            var incomingTags = _incoming > 1 ? skills[_incoming - 2].ResolveTags() : default;
+            var blockedBy = states.Where(s => s.Blocks(operation, incomingTags)).ToArray();
             var interruptedBy = states.Where(s => key != null && s.Interrupt.Contains(key)).ToArray();
             var policy = BlockedIntentPolicy.Keep;
             if (pending != null)
             {
                 var kind = _pending == 1 ? BattleOperation.BasicAttack : BattleOperation.Skill;
-                foreach (var state in states.Where(s => s.Blocks(kind, pending.Tags)))
+                var pendingTags = _pending > 1 ? exclusive[_pending - 2].ResolveTags() : default;
+                foreach (var state in states.Where(s => s.Blocks(kind, pendingTags)))
                 {
                     var value = Enum.Parse<BlockedIntentPolicy>(state.BlockedIntent);
                     if (value > policy) policy = value;
@@ -89,6 +91,15 @@ namespace Moba.Editor
             EditorGUILayout.LabelField("状态对旧意图", pending == null ? "无" : Title(policy.ToString()));
             EditorGUILayout.LabelField("打断旧动作的状态", Join(interruptedBy.Select(s => s.Status).ToArray()));
             EditorGUILayout.LabelField("阻止新操作的状态", Join(blockedBy.Select(s => s.Status).ToArray()));
+
+            foreach (var state in blockedBy)
+            {
+                var blocked = state.BlockedTags;
+                for (int i = 0; i < blocked.Count; i++)
+                    for (int j = 0; j < incomingTags.Count; j++)
+                        if (incomingTags[j].Matches(blocked[i]))
+                            EditorGUILayout.LabelField($"{Title(state.Status)} 禁止 {blocked[i]}，命中 {incomingTags[j]}", EditorStyles.wordWrappedLabel);
+            }
 
             if (policy == BlockedIntentPolicy.Clear) pending = null;
             if (interruptedBy.Length > 0) action = null;

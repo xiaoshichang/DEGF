@@ -187,6 +187,7 @@ namespace Moba.Editor
             EditorGUILayout.Space();
             using (new EditorGUI.DisabledScope(true)) EditorGUILayout.IntField("技能 ID", _ability.Id);
             _ability.Name = EditorGUILayout.TextField("名称", _ability.Name);
+            BattleRuleFields.SkillTags("技能标签", ref _ability.Tags);
             EditorGUILayout.LabelField("描述");
             _ability.Description = EditorGUILayout.TextArea(_ability.Description, EditorStyles.textArea, GUILayout.MinHeight(58));
             EditorGUILayout.Space();

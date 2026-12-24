@@ -13,9 +13,7 @@
   "recoverySeconds": 0.1,
   "maxCharges": 0,
   "rechargeSeconds": 0,
-  "conflict": {
-    "tags": [
-      "Ability.Skill.Displacement"
-    ]
-  }
+  "tags": [
+    "Ability.Skill.Displacement.Blink"
+  ]
 }

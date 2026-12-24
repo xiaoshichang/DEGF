@@ -14,9 +14,6 @@
   "maxCharges": 0,
   "rechargeSeconds": 0,
   "conflict": {
-    "tags": [
-      "Ability.Skill.Channel"
-    ],
     "phaseOverrides": [
       {
         "phase": "Channeling",
@@ -28,5 +25,8 @@
   },
   "shape": {
     "radius": 3
-  }
+  },
+  "tags": [
+    "Ability.Skill.Channel"
+  ]
 }

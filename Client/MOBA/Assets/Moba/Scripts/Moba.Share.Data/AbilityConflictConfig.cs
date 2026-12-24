@@ -9,9 +9,9 @@ namespace Moba.Share.Data
     [Serializable, DataContract]
     public sealed class AbilityConflictConfig
     {
-        public const string TagPrefix = "Ability.Skill.";
         [DataMember(Name = "activationGroup", Order = 0, EmitDefaultValue = false)] public string ActivationGroup;
-        [DataMember(Name = "tags", Order = 1, EmitDefaultValue = false)] public string[] Tags;
+        [DataMember(Name = "tags", Order = 1, EmitDefaultValue = false)]
+        private string[] LegacyTags { get => null; set => throw new InvalidDataException("请将 conflict.tags 移到技能顶层 tags。"); }
         [DataMember(Name = "intentOverrides", Order = 2, EmitDefaultValue = false)] public IntentRuleConfig IntentOverrides;
         [DataMember(Name = "actionOverrides", Order = 3, EmitDefaultValue = false)] public ActionRuleConfig ActionOverrides;
         [DataMember(Name = "phaseOverrides", Order = 4, EmitDefaultValue = false)] public ActionRuleConfig[] PhaseOverrides;
@@ -19,49 +19,27 @@ namespace Moba.Share.Data
         public AbilityActivationGroup Group => ActivationGroup == null ? AbilityActivationGroup.Exclusive
             : BattleRulesConfig.Parse<AbilityActivationGroup>(ActivationGroup, "activationGroup");
 
-        public AbilityTag TagMask
-        {
-            get
-            {
-                var result = AbilityTag.None;
-                foreach (string name in Tags ?? Array.Empty<string>())
-                {
-                    if (name == null || !name.StartsWith(TagPrefix, StringComparison.Ordinal))
-                        throw new InvalidDataException($"未注册的技能标签 {name}。");
-                    var tag = BattleRulesConfig.Parse<AbilityTag>(name.Substring(TagPrefix.Length), "tags");
-                    if (tag == AbilityTag.None || (result & tag) != 0)
-                        throw new InvalidDataException($"无效或重复的技能标签 {name}。");
-                    result |= tag;
-                }
-                return result;
-            }
-        }
-
         public static IEnumerable<AbilityPhase> Phases(AbilityConfig skill)
         {
             if (skill.Conflict?.Group == AbilityActivationGroup.Independent) yield break;
-            var tags = skill.Conflict?.TagMask ?? AbilityTag.None;
+            var tags = skill.ResolveTags();
             if (skill.CastPointSeconds > 0) yield return AbilityPhase.Windup;
             if (skill.InputMode == nameof(AbilityInputMode.Hold)) yield return AbilityPhase.Holding;
             if (skill.InputMode == nameof(AbilityInputMode.Charge)) yield return AbilityPhase.Charging;
-            if ((tags & AbilityTag.Channel) != 0) yield return AbilityPhase.Channeling;
-            if ((tags & AbilityTag.Displacement) != 0) yield return AbilityPhase.Dashing;
+            if (tags.HasTag(BattleTags.Ability_Skill_Channel)) yield return AbilityPhase.Channeling;
+            if (tags.HasTag(BattleTags.Ability_Skill_Displacement)) yield return AbilityPhase.Dashing;
             if (skill.RecoverySeconds > 0) yield return AbilityPhase.Recovery;
         }
 
-        internal void Validate(AbilityConfig skill)
+        internal void Validate(AbilityConfig skill, BattleTagContainer tags)
         {
-            var tags = TagMask;
-            if ((tags & AbilityTag.Charge) != 0 && skill.InputMode != nameof(AbilityInputMode.Charge)
-                || (tags & AbilityTag.Toggle) != 0 && skill.InputMode != nameof(AbilityInputMode.Toggle))
-                throw new InvalidDataException("Charge 和 Toggle 标签必须与输入方式匹配。");
             if (Group == AbilityActivationGroup.Independent)
             {
                 if (skill.TargetType != nameof(AbilityTargetType.Self)
                     || skill.InputMode is not (nameof(AbilityInputMode.Tap) or nameof(AbilityInputMode.Toggle))
                     || skill.OutOfRangePolicy != nameof(AbilityOutOfRangePolicy.Reject)
                     || skill.CastPointSeconds != 0 || skill.RecoverySeconds != 0
-                    || (tags & (AbilityTag.Displacement | AbilityTag.Channel)) != 0)
+                    || tags.HasTag(BattleTags.Ability_Skill_Displacement) || tags.HasTag(BattleTags.Ability_Skill_Channel))
                     throw new InvalidDataException("独立能力仅支持无前后摇、无引导和位移的自身点击或开关，超距策略须为 Reject。");
                 if (IntentOverrides != null || ActionOverrides != null || PhaseOverrides?.Length > 0)
                     throw new InvalidDataException("独立能力不占意图槽和动作阶段，不能配置冲突覆盖。");

@@ -97,6 +97,14 @@ namespace Moba.Battle
             void AddAbility(Ability ability)
             {
                 Add(ability.Id);
+                // 使用完整路径，避免新增未使用的标签导致本局摘要随编号改变。
+                Add(ability.Tags.Count);
+                for (int i = 0; i < ability.Tags.Count; i++)
+                {
+                    string name = ability.Tags[i].Name;
+                    Add(name.Length);
+                    foreach (char c in name) Add(c);
+                }
                 Add((int)ability.Type);
                 if (ability.AttackType.HasValue) Add((int)ability.AttackType.Value);
                 Add((int)ability.ActivationPolicy);
@@ -147,7 +155,6 @@ namespace Moba.Battle
             void AddRules(AbilityConflictRules rules)
             {
                 Add((int)rules.ActivationGroup);
-                Add((int)rules.Tags);
                 AddIntent(rules.Intent);
                 for (var phase = AbilityPhase.Windup; phase <= AbilityPhase.Recovery; phase++)
                 {

@@ -19,7 +19,7 @@
   "checks": {
     "compiled": {
       "valid": true,
-      "tags": "Defense",
+      "tags": ["Ability.Skill.Defense"],
       "globalMove": "Clear",
       "move": "Keep",
       "attack": "Replace",

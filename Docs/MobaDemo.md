@@ -354,6 +354,23 @@ M6-01 只装配槽位。后续施法阶段使用 `AbilityInstance` 表示单次�
 MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自预制体的待机姿势，选角、席位和小地图共用同一张图。新增角色沿用 Polygon Fantasy Kingdom 骨架，祭司和术士共用 Mage 控制器，其他四名新增角色共用 Warrior 控制器。
 [技能美术资源](../Client/MOBA/Assets/Moba/Asb/SkillArt) 中的 Props 放置手持物、投射物、战旗和器械，Effects 存放基础粒子。道具使用本工程的角色材质，部分网格与英雄共用。粒子中的循环、范围与节奏需由后续技能表现接入时调整，命中判定由战斗逻辑负责。
 
+### 战斗标签
+
+**MOBA → 战斗标签编辑器** 维护共享的 [BattleTags.json](../Data/MOBA/Json/BattleTags.json)。技能和战斗规则编辑器也可通过“管理标签”进入。
+
+- 词典按树保存。根节点放在 `tags` 数组中，下级节点放在各自父级的 `children` 数组中。每一级都要填写本级名称 `name` 和非空的 `description`。可选的 `displayName` 用于树、选择器和矩阵的短名称。
+- 左侧按路径、显示名称或说明搜索，悬停可查看完整说明。点击“新建根节点”或已有节点旁的“+”，逐级添加并填写说明。例如在 `Ability.Skill.Displacement` 下新增 `Dash`，只填写 `Dash`。编辑器预览完整路径，技能和规则仍使用完整路径。
+- 右侧可编辑各级显示名称和说明、复制路径和 C# 成员名。根节点、父节点和叶节点均可直接赋予和查询。修改本级名称会连同子标签一起更新路径。删除前需先移除下级标签。
+- 重命名和删除标签只修改词典。使用旧路径的配置和 C# 代码需同步更新。
+- 修改先保留在窗口内。点击“保存并编译”会校验标签定义、写入词典并触发 Unity 编译。直接修改外部词典后，在窗口重新加载并点击“重新编译”。词典变化还需要重新编译服务端。技能引用已有标签只需改技能 JSON。
+
+[生成器](../Server/MOBA/Moba.BattlePropertySG/BattleTagGenerator.cs) 按同级名称的序数顺序深度优先遍历，生成强类型成员和子树区间。每个名称以大写英文字母开头，只含英文字母和数字，根节点不能使用保留名 BattleTags。缺少说明、名称含点号、同级重名或仅大小写不同都会报 MBT001。
+
+- 技能编辑器在基础配置中编辑顶层 `tags`。技能和状态规则可选择 `Ability` 本身及其任意下级标签。旧的 `conflict.tags` 会在加载时报错。
+- [BattleTagContainer](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Tags/BattleTagContainer.cs) 只保存显式加入的标签。持有 `Ability.Skill.Displacement.Dash` 时，`HasTag(BattleTags.Ability_Skill_Displacement)` 为真，`HasTagExact` 为假。空条件的 `HasAll` 为真，`HasAny` 为假。
+- 状态限制的 `block` 按操作类型匹配，`blockAbilityTags` 按技能标签匹配，任一命中即受限。选中状态可增删禁止标签，矩阵按已引用的标签显示列，预览列出命中的路径。定身通过位移父标签同时限制冲刺和闪现。
+- 标签 ID 只在当前词典内有效。配置和 JSON 用例使用完整路径，联机按[开局配置摘要](Protocol/MobaBattleSerialization.md#开局数据)核对本局技能标签。
+
 ### 战斗冲突规则
 
 **MOBA → 战斗规则编辑器** 编辑[全局规则 BattleRules.json](../Data/MOBA/Json/BattleRules.json)。[BattleRulesConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/BattleRulesConfig.cs) 使用[单例配置](Data/DataProjects.md#json-配置与生成的-loader)，无需 ID。双端通过 `BattleRulesConfigLoader.Load()` 读取并编译为共享的只读规则。缺行、重复行、未知枚举、无效阶段和冲突的优先级均报错。

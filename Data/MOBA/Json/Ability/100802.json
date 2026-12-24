@@ -13,9 +13,7 @@
   "recoverySeconds": 0.2,
   "maxCharges": 0,
   "rechargeSeconds": 0,
-  "conflict": {
-    "tags": [
-      "Ability.Skill.Cleanse"
-    ]
-  }
+  "tags": [
+    "Ability.Skill.Cleanse"
+  ]
 }

@@ -19,9 +19,7 @@ namespace Moba.Editor
             "Dashing" => "位移中", "Recovery" => "后摇", "Root" => "定身", "Silence" => "沉默",
             "Disarm" => "缴械", "Stun" => "眩晕", "Sleep" => "睡眠", "Fear" => "恐惧", "Charm" => "魅惑",
             "Taunt" => "嘲讽", "Knockback" => "击退", "Knockup" => "击飞", "Slow" => "减速", "Blind" => "致盲",
-            "Disable" => "禁止行动", "ForcedMovement" => "强制运动", "Displacement" => "位移技",
-            "Defense" => "防御", "Channel" => "引导", "Charge" => "蓄力", "Toggle" => "开关",
-            "Cleanse" => "净化", "EnhanceAttack" => "强化普攻",
+            "Disable" => "禁止行动", "ForcedMovement" => "强制运动",
             _ => name
         };
 
@@ -30,6 +28,30 @@ namespace Moba.Editor
             var names = Enum.GetNames(typeof(T));
             int next = EditorGUILayout.Popup(label, Array.IndexOf(names, value), names.Select(Title).ToArray());
             return names[next];
+        }
+
+        internal static void SkillTags(string label, ref string[] names)
+        {
+            var selected = names ?? Array.Empty<string>();
+            var options = BattleTagRegistry.All.Where(t => t.Matches(BattleTags.Ability) && !selected.Contains(t.Name)).ToArray();
+            GUIContent Label(BattleTag tag) => new($"{tag.DisplayName}    {tag.Name}", tag.Description);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                int pick = EditorGUILayout.Popup(new GUIContent(label), 0, options.Select(Label).Prepend(new GUIContent("＋ 添加标签")).ToArray());
+                if (pick > 0) names = selected.Append(options[pick - 1].Name).ToArray();
+                if (GUILayout.Button("管理标签", EditorStyles.miniButton, GUILayout.Width(70)))
+                    BattleTagEditorWindow.Open();
+            }
+            foreach (string name in selected)
+            {
+                using var row = new EditorGUILayout.HorizontalScope();
+                EditorGUILayout.LabelField(BattleTagRegistry.TryGet(name, out var tag) ? Label(tag) : new GUIContent($"未知标签 {name}"));
+                if (GUILayout.Button("移除", EditorStyles.miniButton, GUILayout.Width(50)))
+                {
+                    names = selected.Where(n => n != name).ToArray();
+                    GUI.changed = true;
+                }
+            }
         }
 
         internal static void Toggle(ref string[] values, string value, string title)

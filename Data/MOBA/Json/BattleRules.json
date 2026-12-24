@@ -100,8 +100,7 @@
     {
       "status": "Root",
       "block": [
-        "Move",
-        "Displacement"
+        "Move"
       ],
       "blockedIntent": "Suspend",
       "interrupt": [
@@ -109,7 +108,10 @@
       ],
       "forcedBehavior": "None",
       "priority": 0,
-      "dispellable": true
+      "dispellable": true,
+      "blockAbilityTags": [
+        "Ability.Skill.Displacement"
+      ]
     },
     {
       "status": "Silence",
@@ -145,8 +147,7 @@
       "block": [
         "Move",
         "BasicAttack",
-        "Skill",
-        "Displacement"
+        "Skill"
       ],
       "blockedIntent": "Clear",
       "interrupt": [
@@ -161,15 +162,17 @@
       ],
       "forcedBehavior": "Disable",
       "priority": 40,
-      "dispellable": true
+      "dispellable": true,
+      "blockAbilityTags": [
+        "Ability.Skill.Displacement"
+      ]
     },
     {
       "status": "Sleep",
       "block": [
         "Move",
         "BasicAttack",
-        "Skill",
-        "Displacement"
+        "Skill"
       ],
       "blockedIntent": "Clear",
       "interrupt": [
@@ -184,15 +187,17 @@
       ],
       "forcedBehavior": "Disable",
       "priority": 40,
-      "dispellable": true
+      "dispellable": true,
+      "blockAbilityTags": [
+        "Ability.Skill.Displacement"
+      ]
     },
     {
       "status": "Fear",
       "block": [
         "Move",
         "BasicAttack",
-        "Skill",
-        "Displacement"
+        "Skill"
       ],
       "blockedIntent": "Clear",
       "interrupt": [
@@ -207,15 +212,17 @@
       ],
       "forcedBehavior": "Fear",
       "priority": 30,
-      "dispellable": true
+      "dispellable": true,
+      "blockAbilityTags": [
+        "Ability.Skill.Displacement"
+      ]
     },
     {
       "status": "Charm",
       "block": [
         "Move",
         "BasicAttack",
-        "Skill",
-        "Displacement"
+        "Skill"
       ],
       "blockedIntent": "Clear",
       "interrupt": [
@@ -230,15 +237,17 @@
       ],
       "forcedBehavior": "Charm",
       "priority": 20,
-      "dispellable": true
+      "dispellable": true,
+      "blockAbilityTags": [
+        "Ability.Skill.Displacement"
+      ]
     },
     {
       "status": "Taunt",
       "block": [
         "Move",
         "BasicAttack",
-        "Skill",
-        "Displacement"
+        "Skill"
       ],
       "blockedIntent": "Clear",
       "interrupt": [
@@ -253,15 +262,17 @@
       ],
       "forcedBehavior": "Taunt",
       "priority": 10,
-      "dispellable": true
+      "dispellable": true,
+      "blockAbilityTags": [
+        "Ability.Skill.Displacement"
+      ]
     },
     {
       "status": "Knockback",
       "block": [
         "Move",
         "BasicAttack",
-        "Skill",
-        "Displacement"
+        "Skill"
       ],
       "blockedIntent": "Clear",
       "interrupt": [
@@ -276,15 +287,17 @@
       ],
       "forcedBehavior": "ForcedMovement",
       "priority": 50,
-      "dispellable": false
+      "dispellable": false,
+      "blockAbilityTags": [
+        "Ability.Skill.Displacement"
+      ]
     },
     {
       "status": "Knockup",
       "block": [
         "Move",
         "BasicAttack",
-        "Skill",
-        "Displacement"
+        "Skill"
       ],
       "blockedIntent": "Clear",
       "interrupt": [
@@ -299,7 +312,10 @@
       ],
       "forcedBehavior": "ForcedMovement",
       "priority": 50,
-      "dispellable": false
+      "dispellable": false,
+      "blockAbilityTags": [
+        "Ability.Skill.Displacement"
+      ]
     },
     {
       "status": "Slow",

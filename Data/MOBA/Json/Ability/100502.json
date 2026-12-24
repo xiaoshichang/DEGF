@@ -14,9 +14,9 @@
   "maxCharges": 0,
   "rechargeSeconds": 0,
   "conflict": {
-    "activationGroup": "Independent",
-    "tags": [
-      "Ability.Skill.Toggle"
-    ]
-  }
+    "activationGroup": "Independent"
+  },
+  "tags": [
+    "Ability.Skill.Toggle"
+  ]
 }

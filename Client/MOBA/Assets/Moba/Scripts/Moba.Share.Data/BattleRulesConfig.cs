@@ -78,7 +78,7 @@ namespace Moba.Share.Data
             ActionRules.Single(row => row.AbilityType == type.ToString() && row.Phase == phase.ToString()).Resolve(null);
 
         public AbilityConflictRules CompileBasicAttack() =>
-            new(AbilityActivationGroup.Exclusive, AbilityTag.None, Intent(BattleIntentKind.BasicAttack),
+            new(AbilityActivationGroup.Exclusive, Intent(BattleIntentKind.BasicAttack),
                 new Dictionary<AbilityPhase, BattleActionRule>
                 {
                     [AbilityPhase.Windup] = Action(AbilityType.BasicAttack, AbilityPhase.Windup),
@@ -100,7 +100,7 @@ namespace Moba.Share.Data
                 actions.Add(phase, specific?.Resolve(action) ?? action);
             }
             return new AbilityConflictRules(conflict?.Group ?? AbilityActivationGroup.Exclusive,
-                conflict?.TagMask ?? AbilityTag.None, intent, actions);
+                intent, actions);
         }
 
         public BattleConflictRules Compile(IEnumerable<AbilityConfig> skills) =>

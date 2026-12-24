@@ -105,6 +105,7 @@ namespace Moba.Share.Data
 
         public BattleConflictRules Compile(IEnumerable<AbilityConfig> skills) =>
             new(Intent(BattleIntentKind.None), CompileBasicAttack(), skills.ToDictionary(skill => skill.Id, CompileSkill),
+                StatusRules.ToDictionary(row => Enum.Parse<BattleStatusKind>(row.Status), row => row.Compile()),
                 (FixedPoint)BasicAttackAcquireRange, (FixedPoint)ChaseRepathInterval, (FixedPoint)ChaseRepathDistance);
     }
 

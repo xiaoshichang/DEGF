@@ -12,6 +12,7 @@ namespace Moba.Battle
         internal readonly int Penetration;
         internal readonly BattleShieldType ShieldType;
         internal readonly BattleDamageType DamageType;
+        internal readonly BattleStatusKind? Status;
         internal readonly BattleTag Defense;
         internal readonly BattleTagContainer Tags;
         internal readonly ulong Handle;
@@ -24,12 +25,19 @@ namespace Moba.Battle
             bool defense = kind == BattleChangeKind.AddDefense;
             bool timed = shield || defense;
             bool amount = damage || shield || kind == BattleChangeKind.ApplyHeal;
-            if (op.Target?.Resolve().Kind != BattleTargetKind.Entity || op.Target.Unit <= 0 ||
-                amount != op.Amount.HasValue || (damage || timed) != (op.Type != null) ||
+            bool status = kind is BattleChangeKind.ActivateStatus or BattleChangeKind.DeactivateStatus;
+            bool invalidTarget = status ? op.Target != null :
+                op.Target?.Resolve().Kind != BattleTargetKind.Entity || op.Target.Unit <= 0;
+            if (invalidTarget || amount != op.Amount.HasValue || (damage || timed || status) != (op.Type != null) ||
                 timed != op.Duration.HasValue || (!damage && op.Penetration.HasValue) ||
                 (!damage && !defense && op.Tags != null) || (kind == BattleChangeKind.RemoveShield) != op.Handle.HasValue ||
                 op.Stick != null || op.Slot != null || op.Begin.HasValue || op.Attribute != null || op.Modifier != null || op.Magnitude.HasValue)
                 throw new InvalidDataException($"Invalid arguments for {kind}.");
+            if (status)
+            {
+                Status = BattleCase.Parse<BattleStatusKind>(op.Type);
+                return;
+            }
             Target = new BattleEntityId((uint)op.Target.Unit.Value);
             Amount = (FixedPoint)(op.Amount ?? 0);
             Duration = (FixedPoint)(op.Duration ?? 0);
@@ -52,6 +60,11 @@ namespace Moba.Battle
 
         internal void Write(BattleCase.Operation op)
         {
+            if (Status.HasValue)
+            {
+                op.Type = Status.Value.ToString();
+                return;
+            }
             op.Target = new BattleCase.Target { Unit = checked((int)Target.Value) };
             if (Amount > 0) op.Amount = Amount.ToDecimal();
             if (Duration > 0) op.Duration = Duration.ToDecimal();

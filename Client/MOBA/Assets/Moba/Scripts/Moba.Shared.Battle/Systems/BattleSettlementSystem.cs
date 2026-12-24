@@ -167,15 +167,20 @@ namespace Moba.Battle
             {
                 hero.Life.ConfirmDeath(now);
                 hero.Action.End();
+                hero.Abilities.ClearStatuses();
                 hero.Intent.Clear();
                 hero.Movement.Stop();
+                hero.Movement.IsBlocked = false;
                 hero.Shield.Clear();
                 hero.Collision.SetEnabled(false);
                 if (now == 0) hero.Animation.SetInitialDeath();
                 foreach (var entity in _entities.Entities)
                 {
-                    if (entity is not BattleHero other ||
-                        (other.Intent.TargetId != hero.Id.Value && other.Intent.SecondTargetId != hero.Id.Value)) continue;
+                    if (entity is not BattleHero other) continue;
+                    if (other.Action.Instance is AbilityInstance instance && instance.Target.EntityId == hero.Id
+                        && other.Action.Current.Phase == AbilityPhase.Windup)
+                        other.Action.End();
+                    if (other.Intent.TargetId != hero.Id.Value && other.Intent.SecondTargetId != hero.Id.Value) continue;
                     other.Intent.AbilityIntent = null;
                     other.Movement.LastChaseFailure = BattleChaseFailure.TargetInvalid;
                     if (other.Movement.Control == BattleMovementControl.Chase) other.Movement.Stop();

@@ -17,7 +17,8 @@
     "collisionRadius": 0.5
   },
   "basicAttack": {
-    "type": "Melee"
+    "type": "Melee",
+    "recoverySeconds": 0.3
   },
   "presentation": {
     "prefabPath": "Moba/Asb/Character/Jester/Jester.prefab",

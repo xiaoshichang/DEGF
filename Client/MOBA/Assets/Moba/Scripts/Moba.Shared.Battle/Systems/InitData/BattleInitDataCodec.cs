@@ -94,17 +94,22 @@ namespace Moba.Battle
             ulong hash = 14695981039346656037UL;
             void Add(long value) => hash = unchecked((hash ^ (ulong)value) * 1099511628211UL);
 
-            void AddAbility(Ability ability)
+            // 使用完整路径，避免新增未使用的标签导致本局摘要随编号改变。
+            void AddTags(BattleTagContainer tags)
             {
-                Add(ability.Id);
-                // 使用完整路径，避免新增未使用的标签导致本局摘要随编号改变。
-                Add(ability.Tags.Count);
-                for (int i = 0; i < ability.Tags.Count; i++)
+                Add(tags.Count);
+                for (int i = 0; i < tags.Count; i++)
                 {
-                    string name = ability.Tags[i].Name;
+                    string name = tags[i].Name;
                     Add(name.Length);
                     foreach (char c in name) Add(c);
                 }
+            }
+
+            void AddAbility(Ability ability)
+            {
+                Add(ability.Id);
+                AddTags(ability.Tags);
                 Add((int)ability.Type);
                 if (ability.AttackType.HasValue) Add((int)ability.AttackType.Value);
                 Add((int)ability.ActivationPolicy);
@@ -142,6 +147,8 @@ namespace Moba.Battle
                 Add(a.AttackWindupSeconds.Raw);
                 Add(a.CollisionRadius.Raw);
                 AddAbility(definition.BasicAttack);
+                Add(definition.AttackRecoverySeconds.Raw);
+                Add(definition.AttackProjectileSpeed.Raw);
                 AddAbility(definition.Skill1);
                 AddAbility(definition.Skill2);
                 AddAbility(definition.Skill3);
@@ -177,6 +184,19 @@ namespace Moba.Battle
                 AddRules(rules[definition.Skill3]);
             }
             var global = heroes[0].Definition.ConflictRules;
+            foreach (BattleStatusKind kind in Enum.GetValues(typeof(BattleStatusKind)))
+            {
+                var status = global[kind];
+                Add((int)kind);
+                Add(status.BlockMove ? 1 : 0);
+                Add(status.BlockAttack ? 1 : 0);
+                Add(status.BlockSkill ? 1 : 0);
+                AddTags(status.BlockedTags);
+                Add((int)status.Policy);
+                for (var type = AbilityType.BasicAttack; type <= AbilityType.Skill; type++)
+                    for (var phase = AbilityPhase.Windup; phase <= AbilityPhase.Recovery; phase++)
+                        Add(status.Interrupts(type, phase) ? 1 : 0);
+            }
             Add(global.BasicAttackAcquireRange.Raw);
             Add(global.ChaseRepathInterval.Raw);
             Add(global.ChaseRepathDistance.Raw);

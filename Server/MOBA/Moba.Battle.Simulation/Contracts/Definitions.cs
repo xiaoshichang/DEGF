@@ -42,6 +42,8 @@ internal sealed partial class ContractRun
                         case "slot": binding.Slot = p.Value.GetString(); break;
                         case "abilityId": binding.AbilityId = p.Value.GetInt32(); break;
                         case "maxMana": hero.Attributes.MaxMana = p.Value.GetInt32(); break;
+                        case "recoverySeconds": hero.BasicAttack.RecoverySeconds = p.Value.GetDouble(); break;
+                        case "projectileSpeed": hero.BasicAttack.ProjectileSpeed = p.Value.GetDouble(); break;
                         case "attackWindupSeconds": hero.Attributes.AttackWindupSeconds = p.Value.GetDouble(); break;
                         default: throw new InvalidDataException($"Unknown hero field {p.Name}.");
                     }
@@ -80,7 +82,10 @@ internal sealed partial class ContractRun
             config.ChaseRepathInterval = interval.GetDouble();
             rules = config.Compile(assets.Config.Abilities.Values);
         }
-        local[id] = new HeroDefinition(id, h.Attributes, h.BasicAttack.AttackType!.Value, first, h.Skill2, h.Skill3, rules);
+        local[id] = new HeroDefinition(id, h.Attributes, h.BasicAttack.AttackType!.Value,
+            d.TryGetProperty("recoverySeconds", out var recovery) ? (FixedPoint)recovery.GetDecimal() : h.AttackRecoverySeconds,
+            d.TryGetProperty("projectileSpeed", out var speed) ? (FixedPoint)speed.GetDecimal() : h.AttackProjectileSpeed,
+            first, h.Skill2, h.Skill3, rules);
         if (d.Flag("remove")) local.Remove(id);
         return BattleInitDataCodec.TryDecode(run.Init.BattleId, BattleInitDataCodec.Encode(run.Init), local, out _);
     }
@@ -118,6 +123,7 @@ internal sealed partial class ContractRun
                 attack = ReferenceEquals(attack.Ability, Ability.MeleeBasicAttack) ? "Melee" :
                     ReferenceEquals(attack.Ability, Ability.RangedBasicAttack) ? "Ranged" : null,
                 activation = attack.Ability.ActivationPolicy.ToString(), policy = attack.Ability.OutOfRangePolicy.ToString(),
+                recoverySeconds = attack.RecoverySeconds.ToDecimal(), projectileSpeed = attack.ProjectileSpeed.ToDecimal(),
                 timing = (FixedPoint)basis.AttackRange == attack.CastRange && Seconds(basis.AttackWindupSeconds) == attack.CastPointSeconds
                     && Seconds(basis.AttackIntervalSeconds) == attack.AttackIntervalSeconds
             });

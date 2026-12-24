@@ -20,7 +20,16 @@ namespace Moba.Battle
     /// <summary>只保存已开始的动作。锁定、追击、按住操作均不自动创建动作。</summary>
     public sealed partial class BattleEntityActionComponent : BattleEntityComponent
     {
-        private uint _lastSequence;
+        internal uint LastSequence { get; private set; }
+
+        // 实例只存在于权威端，阶段与时间以 Current 为唯一来源。调试探针只写可见阶段。
+        public AbilityInstance? Instance { get; private set; }
+
+        internal void Begin(AbilitySpec spec, in BattleAbilityIntent request, FixedPoint now)
+        {
+            Begin(spec.Slot, AbilityPhase.Windup, now, spec.CastPointSeconds);
+            Instance = new AbilityInstance(Current.ActionSequence, spec, request);
+        }
 
         [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleActionState Current { get; private set; }
@@ -28,7 +37,7 @@ namespace Moba.Battle
         internal void Begin(AbilitySlot slot, AbilityPhase phase, FixedPoint start, FixedPoint duration)
         {
             if (Current.ActionSequence != 0) throw new InvalidOperationException("The hero already has an action.");
-            Set(checked(++_lastSequence), slot, phase, start, duration);
+            Set(checked(++LastSequence), slot, phase, start, duration);
         }
 
         internal void ChangePhase(AbilityPhase phase, FixedPoint start, FixedPoint duration)
@@ -45,9 +54,28 @@ namespace Moba.Battle
             {
                 ActionSequence = sequence, Slot = slot, Phase = phase, PhaseStartTime = start, PhaseDuration = duration
             };
+            // Clear 只清除进入阶段前已有的手动方向，之后的新起步交给动作矩阵仲裁。
+            if (Owner is not BattleHero hero) return;
+            BattleCommandArbiter.RefreshMovementBlock(hero);
+            if (BattleCommandArbiter.CurrentRule(hero)?.ExistingMovement == BattleExistingMovement.Clear)
+            {
+                hero.Intent.SetMove(default);
+                hero.Movement.Stop();
+            }
         }
 
-        internal void End() => Current = default;
+        internal void End()
+        {
+            Instance = null;
+            Current = default;
+            if (Owner is BattleHero hero) BattleCommandArbiter.RefreshMovementBlock(hero);
+        }
+
+        protected override void OnUnInit()
+        {
+            Instance = null;
+            Current = default;
+        }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || (DE_SERVER && DEBUG)
         internal void Probe(int step)

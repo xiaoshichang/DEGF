@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using FixedNumerics;
 using Moba.Battle;
 
 namespace Moba.Share.Data
@@ -35,6 +36,7 @@ namespace Moba.Share.Data
                     a.MoveSpeed, a.AttackRange, a.AttackIntervalSeconds, a.AttackWindupSeconds, a.CollisionRadius);
                 Ability Resolve(AbilitySlot slot) => abilities[hero.Abilities.Single(binding => binding.Slot == slot.ToString()).AbilityId];
                 definitions.Add(hero.Id, new HeroDefinition(hero.Id, attributes, Enum.Parse<BasicAttackType>(hero.BasicAttack.Type),
+                    (FixedPoint)hero.BasicAttack.RecoverySeconds, (FixedPoint)hero.BasicAttack.ProjectileSpeed,
                     Resolve(AbilitySlot.Skill1), Resolve(AbilitySlot.Skill2), Resolve(AbilitySlot.Skill3), rules));
             }
             Definitions = definitions;

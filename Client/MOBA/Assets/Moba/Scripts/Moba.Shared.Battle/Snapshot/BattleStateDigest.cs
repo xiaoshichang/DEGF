@@ -118,6 +118,13 @@ namespace Moba.Battle
                 Add("Intent.Active", hero.Intent.AbilityIntent.HasValue ? 1UL : 0UL);
                 var intent = hero.Intent.AbilityIntent.GetValueOrDefault();
                 Add("Intent.Seq", intent.CommandSeq);
+                Number("Intent.ConsumeOnRelease", intent.ConsumeOnRelease ? 1 : 0);
+                Number("BasicAttack.NextAttackTime", hero.Abilities[AbilitySlot.BasicAttack].NextAttackTime.Raw);
+                Add("Action.LastSequence", hero.Action.LastSequence);
+                Add("Action.CommandSeq", hero.Action.Instance?.CommandSeq ?? 0);
+                Add("Action.Target", hero.Action.Instance?.Target.EntityId.Value ?? 0);
+                for (var kind = BattleStatusKind.Root; kind <= BattleStatusKind.Blind; ++kind)
+                    Number(fields == null ? "" : $"Status.{kind}", hero.Abilities.IsStatusActive(kind) ? 1 : 0);
                 Add("Intent.Begin", intent.BeginCommandSeq);
                 Add("Intent.Type", (byte)intent.Type);
                 Add("Intent.Slot", (byte)intent.Slot);

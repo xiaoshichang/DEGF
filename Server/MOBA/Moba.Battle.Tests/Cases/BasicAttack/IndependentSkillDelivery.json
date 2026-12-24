@@ -1,0 +1,83 @@
+{
+  "milestones": ["M6-07", "M6-07B", "M6-07C"],
+  "intent": "C06 独立技能在前摇和后摇中按序交付。",
+  "flow": "徐晃起手后同一步两次请求浴血长驱，后摇内再请求一次。另测沉默期间提交独立技能。",
+  "expected": "合法请求分别交付且不替换普攻。沉默拒绝的请求不交付也不打断。",
+  "duration": 0.6,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1005, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [2, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+    {"at": 0.2, "actor": 1, "op": "Cast", "slot": "Skill2"},
+    {"at": 0.2, "actor": 1, "op": "Cast", "slot": "Skill2"},
+    {"at": 0.5, "actor": 1, "op": "Cast", "slot": "Skill2"}
+  ],
+  "checks": [
+    {
+      "at": 0.2,
+      "actor": 1,
+      "phase": "Windup",
+      "phaseStart": 0.1,
+      "actionSequence": 1,
+      "actionCommand": 1,
+      "actionTarget": {"unit": 6},
+      "sequence": 1,
+      "independentSequences": [2, 3]
+    },
+    {
+      "at": 0.5,
+      "actor": 1,
+      "phase": "Recovery",
+      "phaseStart": 0.4333,
+      "actionSequence": 1,
+      "actionCommand": 1,
+      "actionTarget": {"unit": 6},
+      "slot": "BasicAttack",
+      "sequence": 1,
+      "independentSequences": [2, 3, 4],
+      "fullMana": true,
+      "releases": [
+        {"at": 0.4333, "action": 1, "command": 1, "target": 6}
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "duration": 0.6,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1005, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [2, 0]}]},
+      "inputs": [
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+        {"at": 0.2, "actor": 1, "op": "ActivateStatus", "type": "Silence"},
+        {"at": 0.2, "actor": 1, "op": "Cast", "slot": "Skill2"},
+        {"at": 0.3, "actor": 1, "op": "DeactivateStatus", "type": "Silence"},
+        {"at": 0.3, "actor": 1, "op": "Cast", "slot": "Skill2"}
+      ],
+      "checks": [
+        {"actor": 1, "command": 2, "result": "ConflictRejected"},
+        {
+          "at": 0.2,
+          "actor": 1,
+          "phase": "Windup",
+          "phaseStart": 0.1,
+          "actionSequence": 1,
+          "actionCommand": 1,
+          "actionTarget": {"unit": 6},
+          "independent": []
+        },
+        {
+          "at": 0.5,
+          "actor": 1,
+          "phase": "Recovery",
+          "phaseStart": 0.4333,
+          "actionSequence": 1,
+          "actionCommand": 1,
+          "actionTarget": {"unit": 6},
+          "sequence": 1,
+          "independentSequences": [3],
+          "releases": [
+            {"at": 0.4333, "action": 1, "command": 1, "target": 6}
+          ]
+        }
+      ]
+    }
+  ]
+}

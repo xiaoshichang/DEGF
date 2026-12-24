@@ -1,0 +1,15 @@
+{
+  "format": "contract",
+  "milestones": ["M6-07", "M6-07A"],
+  "initial": {"seed": 100, "duration": 1, "heroes": []},
+  "intent": "验证普攻后摇、远程弹速参与开局摘要。",
+  "flow": "编码默认十席，分别保持定义一致、只改后摇、只改弹速再解码。",
+  "expected": "相同配置解码成功，任一字段不同都拒绝开局。",
+  "inputs": [
+    {"op": "start"},
+    {"op": "config", "action": "decode", "id": 1002, "as": "matched"},
+    {"op": "config", "action": "decode", "id": 1001, "recoverySeconds": 0.31, "as": "recovery"},
+    {"op": "config", "action": "decode", "id": 1002, "projectileSpeed": 24.1, "as": "speed"}
+  ],
+  "checks": {"matched": true, "recovery": false, "speed": false}
+}

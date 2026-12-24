@@ -38,6 +38,11 @@ namespace Moba.Share.Data
             {
                 throw new InvalidDataException("普攻类型必须是 Melee 或 Ranged。");
             }
+            if (!AbilityConfig.ValidNumber(BasicAttack.RecoverySeconds))
+                throw new InvalidDataException("普攻后摇秒数必须非负，最多四位小数且不能超出定点范围。");
+            if (!AbilityConfig.ValidNumber(BasicAttack.ProjectileSpeed) ||
+                (BasicAttack.Type == "Ranged") != (BasicAttack.ProjectileSpeed > 0))
+                throw new InvalidDataException("远程普攻弹速必须为正，近战必须为 0，最多四位小数且不能超出定点范围。");
             if (!AssetPath(Presentation.PrefabPath) || !AssetPath(Presentation.IconPath))
             {
                 throw new InvalidDataException("模型和头像必须使用 Moba/Asb/ 下的资源路径。");

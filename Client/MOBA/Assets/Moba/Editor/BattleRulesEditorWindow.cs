@@ -175,7 +175,7 @@ namespace Moba.Editor
                 grid.Action(i, row);
             }
             EditorGUILayout.Space(8);
-            EditorGUILayout.LabelField("点击单元格修改规则。已有移动指进入该阶段前已按住的方向。动作规则仅供预览。", EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.LabelField("点击单元格修改规则。已有移动指进入该阶段前已按住的方向。普攻已按实际阶段仲裁。", EditorStyles.wordWrappedMiniLabel);
         }
 
         private void DrawStatus()
@@ -207,7 +207,7 @@ namespace Moba.Editor
                 }
                 EditorGUIUtility.labelWidth = width;
             }
-            EditorGUILayout.LabelField("勾选即禁止或打断。点击行名编辑该状态的其他设置。状态规则仅供预览。", EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.LabelField("勾选即禁止或打断。点击行名编辑该状态的其他设置。强制行为和净化仅供预览。", EditorStyles.wordWrappedMiniLabel);
         }
     }
 }

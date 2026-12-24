@@ -45,7 +45,9 @@ namespace Moba.Share.Data
     [Serializable, DataContract]
     public sealed class BasicAttackConfig
     {
-        [DataMember(Name = "type", IsRequired = true)] public string Type;
+        [DataMember(Name = "type", Order = 0, IsRequired = true)] public string Type;
+        [DataMember(Name = "recoverySeconds", Order = 1, IsRequired = true)] public double RecoverySeconds;
+        [DataMember(Name = "projectileSpeed", Order = 2, EmitDefaultValue = false)] public double ProjectileSpeed;
     }
 
     [Serializable, DataContract]

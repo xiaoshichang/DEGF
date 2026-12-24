@@ -22,7 +22,7 @@ namespace Moba.Battle
 
         // 路径及其积分只归模拟端。手动方向由意图组件同步。
         [BattleProperty(BattlePropertyFlag.Sync)]
-        internal bool IsBlocked { get => _state.IsBlocked; private set => _state.IsBlocked = value; }
+        internal bool IsBlocked { get => _state.IsBlocked; set => _state.IsBlocked = value; }
 
         [BattleProperty(BattlePropertyFlag.Sync)]
         internal FixedPoint Remainder

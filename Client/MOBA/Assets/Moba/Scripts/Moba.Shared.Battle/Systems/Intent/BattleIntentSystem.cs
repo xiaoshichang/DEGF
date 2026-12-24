@@ -73,15 +73,17 @@ namespace Moba.Battle
 
             var operation = hero.Definition.ConflictRules.Operation(spec.Ability);
             var resolved = target?.Target ?? BattleTarget.None;
-            var result = BattleCommandArbiter.Evaluate(hero, operation, resolved, out var conflict);
+            var result = BattleCommandArbiter.Evaluate(hero, operation, resolved, spec.Ability.Tags, out var conflict, out var action);
             if (result != BattleCommandResult.Accepted) return result;
 
+            if (action == BattleActionConflict.Interrupt) hero.Action.End();
             if (conflict == BattleIntentConflict.Clear)
                 hero.Intent.AbilityIntent = null;
             else if (conflict == BattleIntentConflict.Replace)
             {
                 hero.Movement.LastChaseFailure = BattleChaseFailure.None;
-                hero.Intent.AbilityIntent = new BattleAbilityIntent(sequence, command, resolved);
+                bool single = operation == BattleOperation.BasicAttack && !hero.Intent.MoveIntent.IsZero;
+                hero.Intent.AbilityIntent = new BattleAbilityIntent(sequence, command, resolved, single);
             }
             if (operation == BattleOperation.Independent)
                 IndependentRequested?.Invoke(hero, new BattleAbilityIntent(sequence, command, resolved));
@@ -121,8 +123,11 @@ namespace Moba.Battle
             else if (!move.IsZero && hero.Intent.MoveIntent.IsZero)
             {
                 // 仅起步参与意图冲突，持续转向保留移动中建立的能力意图。
-                var result = BattleCommandArbiter.Evaluate(hero, BattleOperation.Move, BattleTarget.None, out var conflict);
+                var result = BattleCommandArbiter.Evaluate(hero, BattleOperation.Move, BattleTarget.None, default,
+                    out var conflict, out var action);
                 if (result != BattleCommandResult.Accepted) return result;
+                if (action == BattleActionConflict.Interrupt && hero.SimulationMode == BattleEntitySimulationMode.Authority)
+                    hero.Action.End();
                 if (conflict == BattleIntentConflict.Clear) hero.Intent.AbilityIntent = null;
             }
             hero.Intent.SetMove(move);
@@ -142,6 +147,7 @@ namespace Moba.Battle
             if (_entities.TryGetEntity(executor, out var entity) && entity is BattleHero hero && hero.IsSimulated)
             {
                 hero.Intent.Clear();
+                if (hero.SimulationMode == BattleEntitySimulationMode.Authority) hero.Action.End();
 #if DE_SERVER
                 Battle.Recorder?.Clear(executor, Battle.IsTicking);
 #endif

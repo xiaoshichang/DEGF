@@ -1,0 +1,66 @@
+{
+  "milestones": ["M6-07", "M6-07A", "M6-07B"],
+  "intent": "检查张飞的近战槽沿用共用时钟。",
+  "flow": "在恰好 1.9 米处起手，跨过两次前摇。",
+  "expected": "使用 0.3 秒前摇和 1.1 秒出手间隔，后摇不额外延迟下一击。",
+  "duration": 1.5,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [1.9, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"}
+  ],
+  "checks": [
+    {"actor": 1, "command": 1, "result": "Accepted", "status": "Ready"},
+    {
+      "at": 0.1,
+      "until": 0.36,
+      "actor": 1,
+      "phase": "Windup",
+      "phaseStart": 0.1,
+      "actionSequence": 1,
+      "actionCommand": 1,
+      "actionTarget": {"unit": 6},
+      "phaseDuration": 0.3,
+      "attackInterval": 1.1,
+      "releases": [],
+      "nextAttackTime": 0
+    },
+    {
+      "at": 0.4,
+      "actor": 1,
+      "phase": "Recovery",
+      "phaseStart": 0.4,
+      "actionSequence": 1,
+      "actionCommand": 1,
+      "actionTarget": {"unit": 6},
+      "phaseDuration": 0.3,
+      "nextAttackTime": 1.5,
+      "releases": [
+        {"at": 0.4, "action": 1, "command": 1, "target": 6}
+      ]
+    },
+    {"at": 1.1, "actor": 1, "phase": null, "actionSequence": 0, "actionCommand": null, "actionTarget": null},
+    {
+      "at": 1.2,
+      "actor": 1,
+      "phase": "Windup",
+      "phaseStart": 1.2,
+      "actionSequence": 2,
+      "actionCommand": 1,
+      "actionTarget": {"unit": 6}
+    },
+    {
+      "at": 1.5,
+      "actor": 1,
+      "phase": "Recovery",
+      "phaseStart": 1.5,
+      "actionSequence": 2,
+      "actionCommand": 1,
+      "actionTarget": {"unit": 6},
+      "nextAttackTime": 2.6,
+      "releases": [
+        {"at": 0.4, "action": 1, "command": 1, "target": 6},
+        {"at": 1.5, "action": 2, "command": 1, "target": 6}
+      ]
+    }
+  ]
+}

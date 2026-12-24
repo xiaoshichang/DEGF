@@ -1,0 +1,99 @@
+{
+  "milestones": ["M6-07", "M6-07B", "M6-07C"],
+  "intent": "F01、F02 同一步的起步和普攻按提交顺序生效。",
+  "flow": "在射程内分别先起步再点 ATK、先点 ATK 再起步。后者回中后重新点按以核对动作序号。",
+  "expected": "先起步产生单次请求，前摇暂停位移，出手后移动。后起步清空请求，下一次起手仍是动作 1。",
+  "duration": 1.2,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [3, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Move", "stick": [127, 0]},
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"}
+  ],
+  "checks": [
+    {
+      "at": 0.1,
+      "until": 0.26,
+      "actor": 1,
+      "control": "Manual",
+      "movementBlocked": true,
+      "position": [0, 0],
+      "phase": "Windup",
+      "phaseStart": 0.1,
+      "actionSequence": 1,
+      "actionCommand": 2,
+      "actionTarget": {"unit": 6},
+      "sequence": 2,
+      "consumeOnRelease": true,
+      "releases": [],
+      "nextAttackTime": 0
+    },
+    {
+      "at": 0.3,
+      "until": 1.2,
+      "actor": 1,
+      "control": "Manual",
+      "movementBlocked": false,
+      "phase": null,
+      "actionSequence": 0,
+      "actionCommand": null,
+      "actionTarget": null,
+      "hasIntent": false,
+      "nextAttackTime": 1.1,
+      "releases": [
+        {"at": 0.3, "action": 1, "command": 2, "target": 6}
+      ],
+      "xSign": 1
+    }
+  ],
+  "variants": [
+    {
+      "duration": 0.6,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [3, 0]}]},
+      "inputs": [
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+        {"at": 0.1, "actor": 1, "op": "Move", "stick": [127, 0]},
+        {"at": 0.2, "actor": 1, "op": "Move", "stick": [0, 0]},
+        {"at": 0.4, "actor": 1, "op": "Cast", "slot": "BasicAttack"}
+      ],
+      "checks": [
+        {
+          "at": 0.1,
+          "actor": 1,
+          "control": "Manual",
+          "movementBlocked": false,
+          "phase": null,
+          "actionSequence": 0,
+          "actionCommand": null,
+          "actionTarget": null,
+          "releases": [],
+          "nextAttackTime": 0,
+          "hasIntent": false,
+          "xSign": 1
+        },
+        {
+          "at": 0.2,
+          "until": 0.36,
+          "actor": 1,
+          "phase": null,
+          "actionSequence": 0,
+          "actionCommand": null,
+          "actionTarget": null,
+          "releases": [],
+          "nextAttackTime": 0,
+          "hasIntent": false
+        },
+        {
+          "at": 0.4,
+          "actor": 1,
+          "phase": "Windup",
+          "phaseStart": 0.4,
+          "actionSequence": 1,
+          "actionCommand": 4,
+          "actionTarget": {"unit": 6},
+          "consumeOnRelease": false
+        },
+        {"at": 0.6, "actor": 1, "releases": [{"at": 0.6, "action": 1, "command": 4, "target": 6}]}
+      ]
+    }
+  ]
+}

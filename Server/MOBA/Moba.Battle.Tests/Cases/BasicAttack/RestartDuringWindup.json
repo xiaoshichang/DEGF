@@ -1,0 +1,59 @@
+{
+  "milestones": ["M6-07", "M6-07B", "M6-07C"],
+  "intent": "F05 同一步内回中、重新起步和再点 ATK 必须取消旧动作。",
+  "flow": "移动中起手，在前摇内回中、改向起步并再次点按同一目标。",
+  "expected": "新请求使用序号 5、动作 2，前摇从 0.2 秒重新计算，旧出手时刻不触发回调。",
+  "duration": 0.5,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [3, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Move", "stick": [127, 0]},
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+    {"at": 0.2, "actor": 1, "op": "Move", "stick": [0, 0]},
+    {"at": 0.2, "actor": 1, "op": "Move", "stick": [-127, 0]},
+    {"at": 0.2, "actor": 1, "op": "Cast", "slot": "BasicAttack"}
+  ],
+  "checks": [
+    {
+      "at": 0.1,
+      "actor": 1,
+      "phase": "Windup",
+      "phaseStart": 0.1,
+      "actionSequence": 1,
+      "actionCommand": 2,
+      "actionTarget": {"unit": 6}
+    },
+    {
+      "at": 0.2,
+      "until": 0.36,
+      "actor": 1,
+      "phase": "Windup",
+      "phaseStart": 0.2,
+      "actionSequence": 2,
+      "actionCommand": 5,
+      "actionTarget": {"unit": 6},
+      "sequence": 5,
+      "consumeOnRelease": true,
+      "control": "Manual",
+      "movementBlocked": true,
+      "position": [0, 0],
+      "releases": [],
+      "nextAttackTime": 0
+    },
+    {
+      "at": 0.4,
+      "actor": 1,
+      "phase": null,
+      "actionSequence": 0,
+      "actionCommand": null,
+      "actionTarget": null,
+      "control": "Manual",
+      "movementBlocked": false,
+      "xSign": -1,
+      "hasIntent": false,
+      "nextAttackTime": 1.2,
+      "releases": [
+        {"at": 0.4, "action": 2, "command": 5, "target": 6}
+      ]
+    }
+  ]
+}

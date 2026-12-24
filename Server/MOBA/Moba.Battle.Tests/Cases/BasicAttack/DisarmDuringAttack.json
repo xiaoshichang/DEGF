@@ -1,0 +1,104 @@
+{
+  "milestones": ["M6-07", "M6-07B", "M6-07C"],
+  "intent": "区分缴械对普攻前摇和后摇的影响。",
+  "flow": "在到期步或后摇中施加缴械，同时重复点按。随后解除缴械并重新请求。",
+  "expected": "缴械清除待处理的普攻，打断前摇而保留后摇。解除后必须重新点按，已登记的时间不变。",
+  "duration": 0.8,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [3, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+    {"at": 0.3, "actor": 1, "op": "ActivateStatus", "type": "Disarm"},
+    {"at": 0.3, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+    {"at": 0.4, "actor": 1, "op": "DeactivateStatus", "type": "Disarm"},
+    {"at": 0.6, "actor": 1, "op": "Cast", "slot": "BasicAttack"}
+  ],
+  "checks": [
+    {"actor": 1, "command": 2, "result": "ConflictRejected"},
+    {
+      "at": 0.3,
+      "until": 0.56,
+      "actor": 1,
+      "phase": null,
+      "actionSequence": 0,
+      "actionCommand": null,
+      "actionTarget": null,
+      "releases": [],
+      "nextAttackTime": 0,
+      "hasIntent": false,
+      "lock": null,
+      "movementBlocked": false
+    },
+    {
+      "at": 0.6,
+      "actor": 1,
+      "phase": "Windup",
+      "phaseStart": 0.6,
+      "actionSequence": 2,
+      "actionCommand": 3,
+      "actionTarget": {"unit": 6}
+    },
+    {"at": 0.8, "actor": 1, "releases": [{"at": 0.8, "action": 2, "command": 3, "target": 6}]}
+  ],
+  "variants": [
+    {
+      "duration": 1.1,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [3, 0]}]},
+      "inputs": [
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+        {"at": 0.4, "actor": 1, "op": "ActivateStatus", "type": "Disarm"},
+        {"at": 0.4, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+        {"at": 0.5, "actor": 1, "op": "DeactivateStatus", "type": "Disarm"},
+        {"at": 0.7, "actor": 1, "op": "Cast", "slot": "BasicAttack"}
+      ],
+      "checks": [
+        {"actor": 1, "command": 2, "result": "ConflictRejected"},
+        {
+          "at": 0.4,
+          "until": 0.56,
+          "actor": 1,
+          "phase": "Recovery",
+          "phaseStart": 0.3,
+          "actionSequence": 1,
+          "actionCommand": 1,
+          "actionTarget": {"unit": 6},
+          "releases": [
+            {"at": 0.3, "action": 1, "command": 1, "target": 6}
+          ],
+          "nextAttackTime": 1.1,
+          "hasIntent": false
+        },
+        {"at": 0.6, "actor": 1, "phase": null, "actionSequence": 0, "actionCommand": null, "actionTarget": null, "hasIntent": false},
+        {
+          "at": 0.7,
+          "actor": 1,
+          "phase": null,
+          "actionSequence": 0,
+          "actionCommand": null,
+          "actionTarget": null,
+          "sequence": 3,
+          "releases": [
+            {"at": 0.3, "action": 1, "command": 1, "target": 6}
+          ],
+          "nextAttackTime": 1.1
+        },
+        {
+          "at": 0.9,
+          "actor": 1,
+          "phase": "Windup",
+          "phaseStart": 0.9,
+          "actionSequence": 2,
+          "actionCommand": 3,
+          "actionTarget": {"unit": 6}
+        },
+        {
+          "at": 1.1,
+          "actor": 1,
+          "releases": [
+            {"at": 0.3, "action": 1, "command": 1, "target": 6},
+            {"at": 1.1, "action": 2, "command": 3, "target": 6}
+          ]
+        }
+      ]
+    }
+  ]
+}

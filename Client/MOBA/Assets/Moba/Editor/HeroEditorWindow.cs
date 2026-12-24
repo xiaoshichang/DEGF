@@ -311,6 +311,9 @@ namespace Moba.Editor
             a.AttackRange = EditorGUILayout.DoubleField("普攻射程（米）", a.AttackRange);
             a.AttackIntervalSeconds = EditorGUILayout.DoubleField("普攻间隔（秒）", a.AttackIntervalSeconds);
             a.AttackWindupSeconds = EditorGUILayout.DoubleField("普攻前摇（秒）", a.AttackWindupSeconds);
+            attack.RecoverySeconds = EditorGUILayout.DoubleField("普攻后摇（秒）", attack.RecoverySeconds);
+            if (attack.Type == "Ranged" || attack.ProjectileSpeed != 0)
+                attack.ProjectileSpeed = EditorGUILayout.DoubleField("弹速（米/秒）", attack.ProjectileSpeed);
             if (EditorGUI.EndChangeCheck()) SetDirty(true);
             EditorGUILayout.Space();
             DrawAbilities();

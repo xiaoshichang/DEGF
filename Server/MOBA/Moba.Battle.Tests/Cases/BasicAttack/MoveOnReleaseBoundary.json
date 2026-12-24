@@ -1,0 +1,123 @@
+{
+  "milestones": ["M6-07", "M6-07B", "M6-07C"],
+  "intent": "F06、F08 区分恰好到期时和已出手后收到的新起步。",
+  "flow": "太史慈 0.1 秒起手。分别在 0.3 秒和下一逻辑步起步，随后回中重新点 ATK。",
+  "expected": "到期步先处理输入，取消不登记间隔。稍晚起步只结束后摇，仍需等待原间隔。",
+  "duration": 0.7,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [3, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+    {"at": 0.3, "actor": 1, "op": "Move", "stick": [127, 0]},
+    {"at": 0.4, "actor": 1, "op": "Move", "stick": [0, 0]},
+    {"at": 0.4, "actor": 1, "op": "Cast", "slot": "BasicAttack"}
+  ],
+  "checks": [
+    {
+      "at": 0.26,
+      "actor": 1,
+      "phase": "Windup",
+      "phaseStart": 0.1,
+      "actionSequence": 1,
+      "actionCommand": 1,
+      "actionTarget": {"unit": 6},
+      "releases": [],
+      "nextAttackTime": 0
+    },
+    {
+      "at": 0.3,
+      "actor": 1,
+      "phase": null,
+      "actionSequence": 0,
+      "actionCommand": null,
+      "actionTarget": null,
+      "control": "Manual",
+      "movementBlocked": false,
+      "releases": [],
+      "nextAttackTime": 0,
+      "hasIntent": false
+    },
+    {
+      "at": 0.4,
+      "actor": 1,
+      "phase": "Windup",
+      "phaseStart": 0.4,
+      "actionSequence": 2,
+      "actionCommand": 4,
+      "actionTarget": {"unit": 6}
+    },
+    {"at": 0.6, "actor": 1, "releases": [{"at": 0.6, "action": 2, "command": 4, "target": 6}], "nextAttackTime": 1.4}
+  ],
+  "variants": [
+    {
+      "duration": 1.1,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [3, 0]}]},
+      "inputs": [
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+        {"at": 0.31, "actor": 1, "op": "Move", "stick": [127, 0]},
+        {"at": 0.4, "actor": 1, "op": "Move", "stick": [0, 0]},
+        {"at": 0.4, "actor": 1, "op": "Cast", "slot": "BasicAttack"}
+      ],
+      "checks": [
+        {
+          "at": 0.3,
+          "actor": 1,
+          "phase": "Recovery",
+          "phaseStart": 0.3,
+          "actionSequence": 1,
+          "actionCommand": 1,
+          "actionTarget": {"unit": 6},
+          "releases": [
+            {"at": 0.3, "action": 1, "command": 1, "target": 6}
+          ],
+          "nextAttackTime": 1.1
+        },
+        {
+          "at": 0.31,
+          "actor": 1,
+          "phase": null,
+          "actionSequence": 0,
+          "actionCommand": null,
+          "actionTarget": null,
+          "control": "Manual",
+          "movementBlocked": false,
+          "releases": [
+            {"at": 0.3, "action": 1, "command": 1, "target": 6}
+          ],
+          "nextAttackTime": 1.1,
+          "hasIntent": false
+        },
+        {
+          "at": 0.4,
+          "until": 0.86,
+          "actor": 1,
+          "phase": null,
+          "actionSequence": 0,
+          "actionCommand": null,
+          "actionTarget": null,
+          "sequence": 4,
+          "releases": [
+            {"at": 0.3, "action": 1, "command": 1, "target": 6}
+          ],
+          "nextAttackTime": 1.1
+        },
+        {
+          "at": 0.9,
+          "actor": 1,
+          "phase": "Windup",
+          "phaseStart": 0.9,
+          "actionSequence": 2,
+          "actionCommand": 4,
+          "actionTarget": {"unit": 6}
+        },
+        {
+          "at": 1.1,
+          "actor": 1,
+          "releases": [
+            {"at": 0.3, "action": 1, "command": 1, "target": 6},
+            {"at": 1.1, "action": 2, "command": 4, "target": 6}
+          ]
+        }
+      ]
+    }
+  ]
+}

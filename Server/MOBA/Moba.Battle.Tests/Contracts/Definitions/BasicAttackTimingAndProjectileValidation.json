@@ -1,0 +1,82 @@
+{
+  "format": "contract",
+  "milestones": ["M6-07", "M6-07A"],
+  "initial": {"seed": 100, "duration": 1, "heroes": []},
+  "intent": "校验后摇和弹速的范围、精度及近远程差异。",
+  "flow": "逐行修改张飞或太史慈的普攻字段，调用正式英雄配置校验。",
+  "expected": "允许零后摇和远程正弹速，拒绝负数、精度超限、溢出及类型与弹速不符的配置。",
+  "rows": [
+    {
+      "inputs": [
+        {"op": "config", "action": "hero", "id": 1001, "index": 0, "set": {"recoverySeconds": 0}, "as": "hero"}
+      ],
+      "checks": {"hero": {"valid": true}}
+    },
+    {
+      "inputs": [
+        {"op": "config", "action": "hero", "id": 1002, "index": 0, "set": {"recoverySeconds": 0.0001}, "as": "hero"}
+      ],
+      "checks": {"hero": {"valid": true}}
+    },
+    {
+      "inputs": [
+        {"op": "config", "action": "hero", "id": 1001, "index": 0, "set": {"recoverySeconds": -0.1}, "as": "hero"}
+      ],
+      "checks": {"hero": {"valid": false}}
+    },
+    {
+      "inputs": [
+        {"op": "config", "action": "hero", "id": 1002, "index": 0, "set": {"recoverySeconds": 0.30001}, "as": "hero"}
+      ],
+      "checks": {"hero": {"valid": false}}
+    },
+    {
+      "inputs": [
+        {"op": "config", "action": "hero", "id": 1001, "index": 0, "set": {"recoverySeconds": 214748.3648}, "as": "hero"}
+      ],
+      "checks": {"hero": {"valid": false}}
+    },
+    {
+      "inputs": [
+        {"op": "config", "action": "hero", "id": 1001, "index": 0, "set": {"projectileSpeed": 0}, "as": "hero"}
+      ],
+      "checks": {"hero": {"valid": true}}
+    },
+    {
+      "inputs": [
+        {"op": "config", "action": "hero", "id": 1001, "index": 0, "set": {"projectileSpeed": 1}, "as": "hero"}
+      ],
+      "checks": {"hero": {"valid": false}}
+    },
+    {
+      "inputs": [
+        {"op": "config", "action": "hero", "id": 1002, "index": 0, "set": {"projectileSpeed": 0}, "as": "hero"}
+      ],
+      "checks": {"hero": {"valid": false}}
+    },
+    {
+      "inputs": [
+        {"op": "config", "action": "hero", "id": 1002, "index": 0, "set": {"projectileSpeed": -24}, "as": "hero"}
+      ],
+      "checks": {"hero": {"valid": false}}
+    },
+    {
+      "inputs": [
+        {"op": "config", "action": "hero", "id": 1002, "index": 0, "set": {"projectileSpeed": 0.0001}, "as": "hero"}
+      ],
+      "checks": {"hero": {"valid": true}}
+    },
+    {
+      "inputs": [
+        {"op": "config", "action": "hero", "id": 1002, "index": 0, "set": {"projectileSpeed": 0.00001}, "as": "hero"}
+      ],
+      "checks": {"hero": {"valid": false}}
+    },
+    {
+      "inputs": [
+        {"op": "config", "action": "hero", "id": 1002, "index": 0, "set": {"projectileSpeed": 214748.3648}, "as": "hero"}
+      ],
+      "checks": {"hero": {"valid": false}}
+    }
+  ]
+}

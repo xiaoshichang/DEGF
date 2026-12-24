@@ -326,7 +326,7 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 | 1009 | 貂蝉（Diao Chan） · 梦境术士 | [Oracle](../Client/MOBA/Assets/Moba/Asb/Character/Oracle) |
 | 1010 | 许褚（Xu Chu） · 破阵武僧 | [Monk](../Client/MOBA/Assets/Moba/Asb/Character/Monk) |
 
-`attributes` 保存 [11 项基础属性](MobaHeroAttributes.md)，普攻间隔和前摇分别为 `attackIntervalSeconds` 和 `attackWindupSeconds`。`basicAttack.type` 区分近战 `Melee` 和远程 `Ranged`。英雄移动使用本单位的有效移速。
+`attributes` 保存 [11 项基础属性](MobaHeroAttributes.md)，普攻间隔和前摇分别为 `attackIntervalSeconds` 和 `attackWindupSeconds`。`basicAttack.type` 区分近战 `Melee` 和远程 `Ranged`。`basicAttack.recoverySeconds` 是非负后摇秒数。`basicAttack.projectileSpeed` 以米/秒计，远程必须为正，近战省略或填零。英雄移动使用本单位的有效移速。
 
 [技能配置目录](../Data/MOBA/Json/Ability) 中的 30 份 [AbilityConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/AbilityConfig.cs) 由 SG 生成的 `AbilityConfigLoader` 加载。
 各英雄的 `abilities` 按 `slot` 绑定 `abilityId`。必须各有一个 `Skill1`、`Skill2`、`Skill3`，数组顺序无关。同一英雄的三个 ID 须互异且存在。第 0 槽 `BasicAttack` 由 `basicAttack.type` 自动装配。ID 1、2 分别留给内置近战和远程普攻，技能 JSON 不能占用。
@@ -364,7 +364,11 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 以太史慈为例，`hero.Abilities[AbilitySlot.BasicAttack]` 取得远程普攻（ID 2），`hero.Abilities[AbilitySlot.Skill1]` 取得贯阵神箭（ID 100201）。重复选角时各实体拥有独立的 `AbilitySpec`，共享只读的 [Ability](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/InitData/Ability.cs)。
 
 普攻以敌方单体为目标，超距策略为 `Chase`，激活策略为 `Repeat`，法力消耗为零。三个主动技能按 `Once` 激活。运行时通过 `AbilitySpec.CastRange` 和 `CastPointSeconds` 取得有效射程与前摇。普攻实时读取该单位的属性，主动技能取自身定义。`AbilitySpec.AttackIntervalSeconds` 仅普攻有值，按[出手到出手](MobaHeroAttributes.md)计算，与技能冷却分开。
-M6-01 只装配槽位。后续施法阶段使用 `AbilityInstance` 表示单次施法，`AbilityInstanceHandler` 处理该次施法的行为。当前没有施法实例、扣费、冷却推进或命中逻辑。
+
+[普攻与走 A](MobaBasicAttack.md) 的起手和出手由权威端推进。接受新普攻时记录手动方向是否非零，非零时只在成功出手后消费该请求。同目标重复点按沿用原请求。每次起手创建一个 `AbilityInstance`，用新动作序号记录本击目标和来源指令。前摇、后摇的起点和时长取自 `BattleEntityActionComponent.Current`。
+
+普攻槽在当前时间加前摇达到 `NextAttackTime` 时允许起手。出手复核通过后，按当时的有效间隔登记下一次最早出手时间。取消、换目标或随后变速都不会回算该时间。`BattleAbilitySystem.Released` 仅在本地通知一次出手。近战伤害、弹道、网络出手事件以及攻击时钟的快照恢复尚未接入。
+[AbilityInstanceHandler](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/AbilityInstanceHandler.cs) 目前只推进普攻。主动技能通过仲裁后按原有方式交付请求，尚未处理施法、扣费、冷却或命中。
 
 在 Unity 的 **MOBA → 英雄编辑器** 打开[英雄窗口](../Client/MOBA/Assets/Moba/Editor/HeroEditorWindow.cs)，按 ID、名字或职业搜索。右侧依次显示头像与模型、英雄信息、基础信息、移动、普通攻击和技能槽。
 
@@ -401,8 +405,8 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | 页签 | 查询方式 | 生效范围 |
 |---|---|---|
 | 意图冲突 | 按待处理意图选行，按新操作选列。新移动或独立能力可保留、清除或拒绝，普攻或普通技能可替换或拒绝 | 已接入[指令仲裁](Protocol/MobaBattleInput.md#战斗指令与操作意图) |
-| 动作冲突 | 按能力类型和阶段选择行。新操作可允许、打断或拒绝。已有移动单独选择继续、暂停或清除 | 静态定义与预览 |
-| 状态限制 | 分别配置禁止项、旧意图处理、打断阶段、强制行为、优先级和能否净化 | 静态模板与预览 |
+| 动作冲突 | 按能力类型和阶段选择行。新操作可允许、打断或拒绝。已有移动单独选择继续、暂停或清除 | 已接入普攻前摇与后摇 |
+| 状态限制 | 分别配置禁止项、旧意图处理、打断阶段、强制行为、优先级和能否净化 | 已接入禁止项、旧意图处理与打断，强制行为和净化仅供预览 |
 | 规则预览 | 组合待处理意图、当前动作及阶段、新操作和多项状态，查看规则来源。连续普攻可选同目标。读取窗口中的全局草稿和已保存技能 | 不修改配置或对局 |
 
 **MOBA → 技能编辑器 → 冲突规则** 编辑技能 JSON 的可选 `conflict` 并查看最终值。默认激活组为 `Exclusive`。独立组 `Independent` 仅用于自身点击或开关，要求无前后摇、无位移和引导、超距策略为拒绝。[浴血长驱](../Data/MOBA/Json/Ability/100502.json) 使用独立组，默认保留正在等待的普攻。激活组与表示单次或重复激活的 `ActivationPolicy` 分开。
@@ -410,6 +414,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 - 当前等待的技能用 `intentOverrides` 覆盖技能意图行。新技能不能用自己的覆盖绕过旧请求的限制。
 - 动作逐字段取全局阶段行、技能 `actionOverrides`、相应的 `phaseOverrides`，后者优先。省略字段或选择 `Inherit` 继承上一层。前后摇取正时长，按住和蓄力取输入方式，引导和位移取 `Ability.Skill.Channel` 和 `Ability.Skill.Displacement` 标签。
 - [据水横盾](../Data/MOBA/Json/Ability/100101.json)、空手夺刃、霹雳炮在等待激活时保留移动后的能力请求，按住或蓄力阶段允许新移动并保持已有移动。[黄天雷阵](../Data/MOBA/Json/Ability/100303.json) 在引导阶段允许移动与普攻打断，拒绝其他普通技能。
+- 权威端通过 `hero.Abilities.SetStatusActive(kind, active)` 传入汇总后的状态开关。状态生效时按打断表结束匹配的动作。禁止新操作不会自动打断已有动作。多个状态同时存在时，任一禁止项都能拒绝新指令，受限意图按 Clear、Suspend、Keep 取最强限制。状态来源、层数和持续时间由后续效果系统维护。
 - 预览先合并状态。禁止项和打断阶段取并集，仅对受限的待处理意图按清除、暂停、保留的顺序取最强限制。强制行为单独取最高优先级，模拟净化会先移除可净化项。随后仲裁新操作，任一层拒绝都不会提交新操作造成的替换或打断。状态本身已造成的清除或打断仍生效。
 
 ### 目标选择
@@ -430,7 +435,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | 敌方或友方单体 | 按阵营校验，友方允许自己。超距时按 `Reject` 拒绝或按 `Chase` 保留目标 |
 | 两个敌人 | 保留选择顺序，两名不同的敌人都要在施法者射程内，任一失败则整体拒绝 |
 
-`Ready` 表示目标条件满足，`RequiresChase` 表示超距且允许追击。当前只接入移动，尚无技能执行、扣蓝、冷却和命中。
+`Ready` 表示目标条件满足，`RequiresChase` 表示超距且允许追击。普攻在目标就绪、间隔与状态允许时进入前摇。主动技能仍只交付请求。
 
 ### 追击与移动控制
 
@@ -506,10 +511,11 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 8 | `BattleManaSystem` | 权威端在每个整秒为存活英雄回复 8 点法力，上限封顶 |
 | 9 | `ServerBattleInput` 或 `ClientBattleInput` | 服务端消费各玩家的到期指令，客户端在预测与重放时消费本人输入 |
 | 10 | `BattleIntentSystem` | 输入阶段解析目标并仲裁，按序更新移动与能力意图 |
-| 11 | `BattleMovementControlSystem` | 权威端复核锁定、选择手动方向或追击路径，预测端仅接管摇杆 |
-| 12 | `BattleMovementSystem` | 根据方向或路径推进参与模拟的英雄，预测端跳过追击 |
-| 13 | `BattleSettlementSystem` | 权威端按序处理伤害、治疗和调试输入，最后确认死亡 |
-| 14 | `BattleAnimationSystem` | 根据生命和移动条件切换死亡、待机和跑步，预测追击保留权威动画 |
+| 11 | `BattleAbilitySystem` | 权威端复核普攻目标，推进起手、出手和后摇，登记下一次最早出手时间 |
+| 12 | `BattleMovementControlSystem` | 权威端复核锁定、选择手动方向或追击路径，预测端仅接管摇杆 |
+| 13 | `BattleMovementSystem` | 根据方向或路径推进参与模拟的英雄，预测端跳过追击 |
+| 14 | `BattleSettlementSystem` | 权威端按序处理伤害、治疗和调试输入，最后确认死亡 |
+| 15 | `BattleAnimationSystem` | 根据生命和移动条件切换死亡、待机和跑步，预测追击保留权威动画 |
 
 `RegisterSystems` 按初始模拟模式决定是否注册权威系统。服务端和离线录像重算都使用 `Authority`，联机客户端从快照恢复资源、生命阶段和护盾。输入系统由各端注入。
 系统通过 `Battle.GetSystem<T>()` 获取。初始化和逐帧更新共用同一个系统列表，销毁时逆序清理。
@@ -708,8 +714,11 @@ dotnet run -c Release --project Server/MOBA/Moba.Battle.Tools -- bench 100 10
 
 - `Move` 使用 `stick`，回中为 `[0, 0]`。`Cast`、`Begin`、`Release`、`Cancel` 指定 `slot`，普攻为 `BasicAttack`。目标使用 `direction`、`point`、`unit` 或 `unit` 加 `second`。每个执行者的玩家指令从 1 编号，用 `begin` 关联按下序号。
 - `Damage`、`Heal`、`SpendMana`、`RestoreMana` 指定 `amount`。`Add`、`Update` 指定 `attribute`、`modifier` 和 `magnitude`。每个英雄的修正从 1 独立编号，`Update` 和 `Remove` 指定 `handle`。
+- `ActivateStatus`、`DeactivateStatus` 使用 `actor` 指定受影响英雄，`type` 填写规则中的状态名，如 `Disarm`。在同一步玩家指令前切换状态，直至显式解除或英雄死亡。它们不占用指令序号。示例见[缴械打断](../Server/MOBA/Moba.Battle.Tests/Cases/BasicAttack/DisarmDuringAttack.json)。
 - `ApplyDamage`、`ApplyHeal`、`AddShield`、`RemoveShield`、`AddDefense`、`Kill`、`Respawn` 使用 `actor` 作来源，`target.unit` 作目标。它们按声明顺序入队，在移动后结算。初态的 `setup` 单独在零秒结算且不交付事件。录像只保存初态和输入。
 - 伤害写 `type`（Physical、Magical、True）、`amount`，可选 `penetration` 和 `tags` 路径数组。治疗写 `amount`。加盾写 `type`（Physical、Magical、Universal）、整数 `amount` 和 `duration`，移除写目标的 `handle`。防御写 `type`（State.DamageImmune、State.Block）、`duration` 和可选过滤数组 `tags`。
+- 普攻检查用 `nextAttackTime`、`attackInterval`、`consumeOnRelease`、`movementBlocked`，主动作检查用 `actionSequence`、`actionSlot`、`phase`、`phaseStart`、`phaseDuration`、`actionCommand` 和 `actionTarget`。空闲时动作序号为 0，阶段、槽位、来源和目标为 null。
+- `releases` 逐项比较该英雄从开局到检查时刻的全部出手回调。每项记录出手秒数 `at`、动作序号 `action`、请求序号 `command` 和目标 ID `target`。当步取消后摇也能检查出手次数。示例见[同一步重复点按](../Server/MOBA/Moba.Battle.Tests/Cases/BasicAttack/DuplicateAttackAtRelease.json)。
 - 状态检查支持 `lifeState`、`respawnTime`、`killer`、`collisionEnabled`、`animation`、`shield` 总量及 `physicalShield`、`magicalShield`、`universalShield`。`colliderPresent` 通过碰撞世界查询英雄所在位置，验证碰撞体实际可命中。`animationSequence`、`animationStartTime` 和 `previousAnimation` 可验证同一动画再次进入的时间与序号。死亡、复活、免疫、格挡的事件量为 0，可省略。
 - `damageResult` 和 `healResult` 检查当步该目标的第 `index` 笔同类结果，默认从 0 开始。例如 `{"damageResult":{"effectiveResistance":50,"mitigatedDamage":103,"healthLost":103}}`。逐盾记录用 `absorptions` 数组，每项含 `handle`、`amount`、`broken`。治疗结果可检查 `adjusted`、`applied` 和 `overflow`。
 - [BattleCase](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleCase.cs)负责输入编译。[BattleCaseRunner](../Server/MOBA/Moba.Battle.Simulation/BattleCaseRunner.cs)负责检查条件。测试和播放都通过 [BattleReplaySimulation](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleReplaySimulation.cs) 运行独立的权威 `BattleInstance`，使用同一套整秒回蓝、指令、选敌和移动系统。检查条件不会影响战斗。失败场景可直接打开查看。
@@ -736,7 +745,7 @@ dotnet run --project Server/MOBA/Moba.Battle.Tools -- play $case
 
 [JsonCases](../Server/MOBA/Moba.Battle.Tests/JsonCases.cs) 是统一的 xUnit 发现与执行入口。所有 MOBA 战斗用例均由 JSON 定义，每个文件保留意图、流程和预期结果。按测试对象选择目录。
 
-- [Cases](../Server/MOBA/Moba.Battle.Tests/Cases/) 是可以在游戏中播放的战斗场景。技能按 ID 分文件，其他场景取一级目录作为阶段标签。
+- [Cases](../Server/MOBA/Moba.Battle.Tests/Cases/) 是可以在游戏中播放的战斗场景。技能按 ID 分文件，其他场景按功能分目录并在 `milestones` 标记适用的测试阶段。
 - [Contracts](../Server/MOBA/Moba.Battle.Tests/Contracts/) 用于直接检查接口、事件、时序和异常。文件声明 `"format": "contract"`、`milestones` 和可选的 `debugOnly`。这些操作可能需要同时启动多局、构造错误载荷或修改录像字段，仅用于 `verify` 和自动回归。
 
 专项用例的 `initial` 包含种子、时长（秒）、席位和可选的 `setup`。按顺序执行 `inputs`。用 `schedule.commands` 预排战斗时间轴，`start` 创建一局，`step`、`until` 和 `complete` 推进模拟。网络包帧号和录像索引用 `frame`，场景时间用 `at`。每个需要检查的操作用 `as` 引用 `checks` 中的同名条件。对象只检查列出的字段，数组逐项比较内容和顺序，文本支持 `contains` 和 `excludes`，预期异常用 `throws`。未执行的检查或未声明的异常都会使该用例失败。
@@ -763,10 +772,11 @@ dotnet test Server/MOBA/Moba.Battle.Tests --filter "AbilityId=100703"
 | M6-04 | [指令与意图](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/)、[冲突规则](../Server/MOBA/Moba.Battle.Tests/Contracts/Rules/)、[选敌](../Server/MOBA/Moba.Battle.Tests/Contracts/Targeting/)、[追击与快照](../Server/MOBA/Moba.Battle.Tests/Contracts/Chase/) | 编解码、按住与蓄力、阶段覆盖、阵营与距离、换路、控制权、双目标锁定和主控预测还原 |
 | M6-05 | [资源场景](../Server/MOBA/Moba.Battle.Tests/Cases/Events/)、[事件契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Events/) | 同步主动作、按序交付反馈、仅事件差异、历史复用、非法事件、容量、预测和回放跳转 |
 | M6-06 | [伤害](../Server/MOBA/Moba.Battle.Tests/Cases/Damage/)、[防御](../Server/MOBA/Moba.Battle.Tests/Cases/Defense/)、[护盾](../Server/MOBA/Moba.Battle.Tests/Cases/Shields/)、[治疗](../Server/MOBA/Moba.Battle.Tests/Cases/Healing/)、[结算](../Server/MOBA/Moba.Battle.Tests/Cases/Settlement/)、[死亡](../Server/MOBA/Moba.Battle.Tests/Cases/Death/)、[复活](../Server/MOBA/Moba.Battle.Tests/Cases/Respawn/)、[动画](../Server/MOBA/Moba.Battle.Tests/Cases/Animation/)、[事件](../Server/MOBA/Moba.Battle.Tests/Cases/Events/SettlementEvents.json) | 来源标签、局部穿透、逐盾吸收、致死归属、复活与碰撞、快照、GM 和录像重算 |
+| M6-07 | [普攻场景](../Server/MOBA/Moba.Battle.Tests/Cases/BasicAttack/)、[配置与摘要](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/)、[打断录像](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/AttackInterruptionRoundTrip.json) | 用 M6-07A、M6-07B、M6-07C 分别筛选计时与配置、主动作、冲突仲裁。覆盖 C01～C08 的指令部分和 F01～F08 |
 
 从 REPLAYS 打开 [DeathAndRespawnAnimation.json](../Server/MOBA/Moba.Battle.Tests/Cases/Animation/DeathAndRespawnAnimation.json) 可观察跑步、倒地与复活。路径追加 `#1` 可观察复活当步再次致死。用 [SettlementRoundTrip.json](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/SettlementRoundTrip.json) 检查录制后重算的状态与事件是否逐步匹配实际编码的快照。该文件属于契约测试，由测试驱动执行。
 
-30 个技能逐个核对输入方式、指示器、目标与槽位，再把对应指令送入正式战斗逻辑，检查解析结果和意图。手势采集、头像与血条、指示器绘制及双端弱网体验仍需 Unity 联机验收。主动作阶段由调试探针验证同步与还原，状态限制只验证编译与仲裁接口，技能执行和 Buff 结算随对应里程碑接入。
+30 个技能逐个核对输入方式、指示器、目标与槽位，再把对应指令送入正式战斗逻辑，检查解析结果和意图。手势采集、头像与血条、指示器绘制及双端弱网体验仍需 Unity 联机验收。普攻主动作和状态打断通过实际输入、快照与录像重算验证，技能执行和 Buff 结算随对应里程碑接入。
 
 ## 本地配置
 

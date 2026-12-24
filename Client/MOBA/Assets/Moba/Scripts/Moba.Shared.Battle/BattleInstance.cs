@@ -63,6 +63,7 @@ namespace Moba.Battle
             }
             RegisterSystem(input);
             RegisterSystem(new BattleIntentSystem());
+            if (initialMode == BattleEntitySimulationMode.Authority) RegisterSystem(new BattleAbilitySystem());
             RegisterSystem(new BattleMovementControlSystem());
             RegisterSystem(new BattleMovementSystem());
             if (initialMode == BattleEntitySimulationMode.Authority) RegisterSystem(new BattleSettlementSystem());

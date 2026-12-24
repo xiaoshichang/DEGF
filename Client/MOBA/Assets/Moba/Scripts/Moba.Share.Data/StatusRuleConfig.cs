@@ -1,17 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.Serialization;
 using Moba.Battle;
 
 namespace Moba.Share.Data
 {
-    public enum BattleStatusKind { Root, Silence, Disarm, Stun, Sleep, Fear, Charm, Taunt, Knockback, Knockup, Slow, Blind }
     public enum BattleBlock { Move, BasicAttack, Skill }
     public enum ForcedBehavior { None, Taunt, Charm, Fear, Disable, ForcedMovement }
-    public enum BlockedIntentPolicy { Keep, Suspend, Clear }
 
-    /// <summary>静态限制模板。只供编辑器组合预览，不保存效果来源、实例或时间。</summary>
+    /// <summary>静态限制模板。加载时编译操作限制，强制行为与净化仍只供编辑器预览。</summary>
     [Serializable, DataContract]
     public sealed class StatusRuleConfig
     {
@@ -32,6 +31,15 @@ namespace Moba.Share.Data
             return Array.IndexOf(Block, kind) >= 0 || (operation is BattleOperation.Skill or BattleOperation.Independent
                 && tags.HasAny(BlockedTags));
         }
+
+        internal BattleStatusRule Compile() => new(
+            Block.Contains(nameof(BattleBlock.Move)), Block.Contains(nameof(BattleBlock.BasicAttack)),
+            Block.Contains(nameof(BattleBlock.Skill)), BlockedTags, Enum.Parse<BlockedIntentPolicy>(BlockedIntent),
+            Interrupt.Select(key =>
+            {
+                var parts = key.Split('.');
+                return (Enum.Parse<AbilityType>(parts[0]), Enum.Parse<AbilityPhase>(parts[1]));
+            }));
 
         internal static void ValidateAll(StatusRuleConfig[] rows)
         {

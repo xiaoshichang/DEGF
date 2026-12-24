@@ -5,7 +5,8 @@ namespace Moba.Battle
     public enum BattleChangeKind : byte
     {
         Damage, Heal, SpendMana, RestoreMana, Add, Update, Remove,
-        ApplyDamage, ApplyHeal, AddShield, RemoveShield, AddDefense, Kill, Respawn
+        ApplyDamage, ApplyHeal, AddShield, RemoveShield, AddDefense, Kill, Respawn,
+        ActivateStatus, DeactivateStatus
     }
 
     /// <summary>外部直接作用于权威英雄的修改。录像的编号仅在该局和该单位内有效，不接受网络输入。</summary>
@@ -36,7 +37,11 @@ namespace Moba.Battle
         {
             if (Combat != null)
             {
-                hero.Battle.GetSystem<BattleSettlementSystem>().Enqueue(hero, Combat);
+                // 状态开关在输入仲裁前生效，伤害等请求仍在步末结算。
+                if (Combat.Status.HasValue)
+                    hero.Abilities.SetStatusActive(Combat.Status.Value, Kind == BattleChangeKind.ActivateStatus);
+                else
+                    hero.Battle.GetSystem<BattleSettlementSystem>().Enqueue(hero, Combat);
 #if DE_SERVER
                 hero.Battle.Recorder?.Change(hero.Id, this);
 #endif

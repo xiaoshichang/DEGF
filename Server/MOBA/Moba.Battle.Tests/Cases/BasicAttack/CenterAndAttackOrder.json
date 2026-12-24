@@ -1,0 +1,88 @@
+{
+  "milestones": ["M6-07", "M6-07B", "M6-07C"],
+  "intent": "F03、F04 同一步的回中与普攻次序决定请求是否持续。",
+  "flow": "先移动，随后在 0.1 秒分别执行回中再点 ATK、点 ATK 再回中。",
+  "expected": "最终方向都为零。先回中可连续出手，后回中只出手一次并自然完成后摇。",
+  "duration": 1.2,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [3, 0]}]},
+  "inputs": [
+    {"at": 0.01, "actor": 1, "op": "Move", "stick": [127, 0]},
+    {"at": 0.1, "actor": 1, "op": "Move", "stick": [0, 0]},
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"}
+  ],
+  "checks": [
+    {
+      "at": 0.1,
+      "actor": 1,
+      "phase": "Windup",
+      "phaseStart": 0.1,
+      "actionSequence": 1,
+      "actionCommand": 3,
+      "actionTarget": {"unit": 6},
+      "consumeOnRelease": false,
+      "control": "None"
+    },
+    {
+      "at": 0.3,
+      "actor": 1,
+      "phase": "Recovery",
+      "phaseStart": 0.3,
+      "actionSequence": 1,
+      "actionCommand": 3,
+      "actionTarget": {"unit": 6},
+      "hasIntent": true,
+      "releases": [
+        {"at": 0.3, "action": 1, "command": 3, "target": 6}
+      ]
+    },
+    {"at": 0.6, "actor": 1, "phase": null, "actionSequence": 0, "actionCommand": null, "actionTarget": null, "hasIntent": true},
+    {
+      "at": 1.1,
+      "actor": 1,
+      "hasIntent": true,
+      "releases": [
+        {"at": 0.3, "action": 1, "command": 3, "target": 6},
+        {"at": 1.1, "action": 2, "command": 3, "target": 6}
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "duration": 1.2,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [3, 0]}]},
+      "inputs": [
+        {"at": 0.01, "actor": 1, "op": "Move", "stick": [127, 0]},
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+        {"at": 0.1, "actor": 1, "op": "Move", "stick": [0, 0]}
+      ],
+      "checks": [
+        {
+          "at": 0.1,
+          "actor": 1,
+          "phase": "Windup",
+          "phaseStart": 0.1,
+          "actionSequence": 1,
+          "actionCommand": 2,
+          "actionTarget": {"unit": 6},
+          "consumeOnRelease": true,
+          "control": "None"
+        },
+        {
+          "at": 0.3,
+          "actor": 1,
+          "phase": "Recovery",
+          "phaseStart": 0.3,
+          "actionSequence": 1,
+          "actionCommand": 2,
+          "actionTarget": {"unit": 6},
+          "hasIntent": false,
+          "releases": [
+            {"at": 0.3, "action": 1, "command": 2, "target": 6}
+          ]
+        },
+        {"at": 0.6, "actor": 1, "phase": null, "actionSequence": 0, "actionCommand": null, "actionTarget": null, "hasIntent": false},
+        {"at": 1.1, "actor": 1, "hasIntent": false, "releases": [{"at": 0.3, "action": 1, "command": 2, "target": 6}]}
+      ]
+    }
+  ]
+}

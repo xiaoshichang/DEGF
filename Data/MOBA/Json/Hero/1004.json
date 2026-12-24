@@ -17,7 +17,9 @@
     "collisionRadius": 0.5
   },
   "basicAttack": {
-    "type": "Ranged"
+    "type": "Ranged",
+    "recoverySeconds": 0.3,
+    "projectileSpeed": 24
   },
   "presentation": {
     "prefabPath": "Moba/Asb/Character/Merchant/Merchant.prefab",

@@ -1,6 +1,6 @@
 namespace Moba.Battle
 {
-    /// <summary>只读仲裁。当前只接入意图，动作阶段和状态限制由规则编辑器传入预览。</summary>
+    /// <summary>只读仲裁。意图、当前动作和状态限制全部通过后，调用方才提交变更。</summary>
     public static class BattleCommandArbiter
     {
         public static BattleCommandResult Resolve(BattleOperation operation, BattleRuleRow<BattleIntentConflict> pending,
@@ -26,15 +26,31 @@ namespace Moba.Battle
             return BattleCommandResult.ConflictRejected;
         }
 
+        internal static BattleActionRule? CurrentRule(BattleHero hero)
+        {
+            var action = hero.Action.Current;
+            if (action.ActionSequence == 0) return null;
+            var rules = hero.Definition.ConflictRules[hero.Abilities[action.Slot].Ability];
+            return rules.TryGetAction(action.Phase, out var row) ? row : null;
+        }
+
+        // 动作和状态都可能暂停移动。来源变化时重新合并，包括移动阶段之后发生的死亡打断。
+        internal static void RefreshMovementBlock(BattleHero hero)
+        {
+            hero.Movement.IsBlocked = CurrentRule(hero)?.ExistingMovement == BattleExistingMovement.Suspend ||
+                hero.Abilities.Restriction(BattleOperation.Move).HasValue;
+        }
+
         internal static BattleCommandResult Evaluate(BattleHero hero, BattleOperation operation, in BattleTarget target,
-            out BattleIntentConflict conflict)
+            BattleTagContainer tags, out BattleIntentConflict conflict, out BattleActionConflict action)
         {
             var current = hero.Intent.AbilityIntent;
             var rules = hero.Definition.ConflictRules;
             var row = current.HasValue ? rules[hero.Abilities[current.Value.Slot].Ability].Intent : rules.EmptyIntent;
             bool sameTarget = operation == BattleOperation.BasicAttack && current is BattleAbilityIntent attack
                 && attack.Slot == AbilitySlot.BasicAttack && attack.Target.EntityId == target.EntityId;
-            return Resolve(operation, row, null, false, out conflict, out _, sameTarget);
+            bool blocked = hero.Abilities.Restriction(operation, tags).HasValue;
+            return Resolve(operation, row, CurrentRule(hero), blocked, out conflict, out action, sameTarget);
         }
     }
 }

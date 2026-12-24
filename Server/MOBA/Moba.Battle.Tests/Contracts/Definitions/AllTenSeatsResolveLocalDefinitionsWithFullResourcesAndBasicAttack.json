@@ -2,8 +2,8 @@
   "format": "contract",
   "intent": "核对十个席位的英雄、基础属性和技能装配。",
   "flow": "编码完整开局，使用独立加载的本地定义解码，再逐席检查出生信息和四个槽位。",
-  "expected": "实体与姿态一致，十名英雄满血满蓝，近远程普攻和 30 个技能均绑定到预期槽位。",
-  "milestones": ["M6-01"],
+  "expected": "实体与姿态一致，十名英雄满血满蓝，近远程普攻和 30 个技能均绑定到预期槽位，后摇均为 0.3 秒，弹速分别为 0 和 24 米/秒。",
+  "milestones": ["M6-01", "M6-07", "M6-07A"],
   "initial": {"seed": 100, "duration": 1, "heroes": []},
   "inputs": [
     {"op": "start"},
@@ -27,6 +27,8 @@
           "attack": "Melee",
           "activation": "Repeat",
           "policy": "Chase",
+          "recoverySeconds": 0.3,
+          "projectileSpeed": 0,
           "timing": true
         },
         {
@@ -38,6 +40,8 @@
           "attack": "Ranged",
           "activation": "Repeat",
           "policy": "Chase",
+          "recoverySeconds": 0.3,
+          "projectileSpeed": 24,
           "timing": true
         },
         {
@@ -49,6 +53,8 @@
           "attack": "Ranged",
           "activation": "Repeat",
           "policy": "Chase",
+          "recoverySeconds": 0.3,
+          "projectileSpeed": 24,
           "timing": true
         },
         {
@@ -60,6 +66,8 @@
           "attack": "Ranged",
           "activation": "Repeat",
           "policy": "Chase",
+          "recoverySeconds": 0.3,
+          "projectileSpeed": 24,
           "timing": true
         },
         {
@@ -71,6 +79,8 @@
           "attack": "Melee",
           "activation": "Repeat",
           "policy": "Chase",
+          "recoverySeconds": 0.3,
+          "projectileSpeed": 0,
           "timing": true
         },
         {
@@ -82,6 +92,8 @@
           "attack": "Melee",
           "activation": "Repeat",
           "policy": "Chase",
+          "recoverySeconds": 0.3,
+          "projectileSpeed": 0,
           "timing": true
         },
         {
@@ -93,6 +105,8 @@
           "attack": "Ranged",
           "activation": "Repeat",
           "policy": "Chase",
+          "recoverySeconds": 0.3,
+          "projectileSpeed": 24,
           "timing": true
         },
         {
@@ -104,6 +118,8 @@
           "attack": "Ranged",
           "activation": "Repeat",
           "policy": "Chase",
+          "recoverySeconds": 0.3,
+          "projectileSpeed": 24,
           "timing": true
         },
         {
@@ -115,6 +131,8 @@
           "attack": "Ranged",
           "activation": "Repeat",
           "policy": "Chase",
+          "recoverySeconds": 0.3,
+          "projectileSpeed": 24,
           "timing": true
         },
         {
@@ -126,6 +144,8 @@
           "attack": "Melee",
           "activation": "Repeat",
           "policy": "Chase",
+          "recoverySeconds": 0.3,
+          "projectileSpeed": 0,
           "timing": true
         }
       ]

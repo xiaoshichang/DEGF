@@ -88,6 +88,7 @@ public static class BattleCaseRunner
             else
                 state.Add(new Condition(check, actor, input.Duration));
         }
+        var releases = new List<(uint Hero, decimal Time, uint Action, uint Command, uint Target)>();
         var independent = new List<(BattleEntityId Hero, BattleAbilityIntent Intent)>();
         using var file = input.Simulate(assets.Heroes, assets.Map, Inspect);
         file.VerifyRepeatability();
@@ -100,6 +101,10 @@ public static class BattleCaseRunner
         void Inspect(BattleInstance battle, ReplayFrame frame)
         {
             int step = (int)frame.State.FrameID;
+            if (step == 0)
+                battle.GetSystem<BattleAbilitySystem>().Released += (hero, instance) =>
+                    releases.Add((hero.Id.Value, battle.Time.ToDecimal(), instance.ActionSequence,
+                        instance.CommandSeq, instance.Target.EntityId.Value));
             if (events.Remove(step, out var expected)) CheckEvents(name, frame.State, expected);
             if (frame.Independent != null) independent.AddRange(frame.Independent);
             string Context(uint actor) => $"{name} seed={input.Initial.Seed} step={step} actor={actor}";
@@ -139,7 +144,7 @@ public static class BattleCaseRunner
             {
                 if (condition.Done || step < condition.First) continue;
                 var hero = (BattleHero)battle.GetSystem<BattleEntitySystem>().Entities[condition.Actor - 1];
-                var mismatch = Compare(condition.Check, hero, frame, assets, independent);
+                var mismatch = Compare(condition.Check, hero, frame, assets, independent, releases);
                 if (mismatch != null && (!condition.Any || step == condition.Last))
                     throw new ScenarioFailure($"{Context(hero.Id.Value)} at={condition.Check.GetProperty("at")}s {mismatch}",
                         condition.Check.GetRawText());
@@ -187,7 +192,8 @@ public static class BattleCaseRunner
     }
 
     private static string? Compare(JsonElement check, BattleHero hero, ReplayFrame frame, BattleAssets assets,
-        List<(BattleEntityId Hero, BattleAbilityIntent Intent)> independent)
+        List<(BattleEntityId Hero, BattleAbilityIntent Intent)> independent,
+        List<(uint Hero, decimal Time, uint Action, uint Command, uint Target)> releases)
     {
         var ability = hero.Intent.AbilityIntent;
         var state = frame.State.Heroes[hero.Seat.SeatId - 1];
@@ -233,6 +239,18 @@ public static class BattleCaseRunner
                 "magicResist" => state.Attributes.MagicResist,
                 "moveSpeed" => state.Attributes.MoveSpeed,
                 "attackInterval" => state.Attributes.AttackIntervalSeconds,
+                "nextAttackTime" => hero.Abilities[AbilitySlot.BasicAttack].NextAttackTime,
+                "consumeOnRelease" => ability?.ConsumeOnRelease,
+                "actionSequence" => state.Action.ActionSequence,
+                "actionSlot" => state.Action.ActionSequence == 0 ? null : state.Action.Slot.ToString(),
+                "phase" => state.Action.ActionSequence == 0 ? null : state.Action.Phase.ToString(),
+                "phaseStart" => state.Action.PhaseStartTime,
+                "phaseDuration" => state.Action.PhaseDuration,
+                "actionCommand" => hero.Action.Instance?.CommandSeq,
+                "actionTarget" => hero.Action.Instance?.Target,
+                "movementBlocked" => hero.Movement.State.IsBlocked,
+                "releases" => releases.Where(x => x.Hero == hero.Id.Value).Select(x =>
+                    new { at = x.Time, action = x.Action, command = x.Command, target = x.Target }).ToArray(),
                 "position" => state.Position,
                 "revalidatedOffset" when ability.HasValue => hero.Battle.GetSystem<BattleTargetingSystem>()
                     .ValidateTarget(hero, hero.Abilities[ability.Value.Slot], ability.Value.Target).Target.Vector - state.Position,

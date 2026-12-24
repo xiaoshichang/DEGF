@@ -1,0 +1,116 @@
+{
+  "milestones": ["M6-07", "M6-07A", "M6-07B", "M6-07C"],
+  "intent": "取消下一击不允许重置上一击的时钟。",
+  "flow": "第一击出手后，在第二次前摇内起步打断，回中并立即重新点按。另测暂停很久后才发起新请求。",
+  "expected": "取消的动作没有出手，原下限不回算。新动作完整起手，逾期不补发。",
+  "duration": 1.3,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [3, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+    {"at": 1, "actor": 1, "op": "Move", "stick": [127, 0]},
+    {"at": 1.1, "actor": 1, "op": "Move", "stick": [0, 0]},
+    {"at": 1.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"}
+  ],
+  "checks": [
+    {
+      "at": 0.9,
+      "actor": 1,
+      "phase": "Windup",
+      "phaseStart": 0.9,
+      "actionSequence": 2,
+      "actionCommand": 1,
+      "actionTarget": {"unit": 6},
+      "releases": [
+        {"at": 0.3, "action": 1, "command": 1, "target": 6}
+      ],
+      "nextAttackTime": 1.1
+    },
+    {
+      "at": 1,
+      "actor": 1,
+      "phase": null,
+      "actionSequence": 0,
+      "actionCommand": null,
+      "actionTarget": null,
+      "hasIntent": false,
+      "releases": [
+        {"at": 0.3, "action": 1, "command": 1, "target": 6}
+      ],
+      "nextAttackTime": 1.1
+    },
+    {
+      "at": 1.1,
+      "until": 1.26,
+      "actor": 1,
+      "phase": "Windup",
+      "phaseStart": 1.1,
+      "actionSequence": 3,
+      "actionCommand": 4,
+      "actionTarget": {"unit": 6},
+      "releases": [
+        {"at": 0.3, "action": 1, "command": 1, "target": 6}
+      ],
+      "nextAttackTime": 1.1
+    },
+    {
+      "at": 1.3,
+      "actor": 1,
+      "nextAttackTime": 2.1,
+      "releases": [
+        {"at": 0.3, "action": 1, "command": 1, "target": 6},
+        {"at": 1.3, "action": 3, "command": 4, "target": 6}
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "duration": 2.3,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [3, 0]}]},
+      "inputs": [
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+        {"at": 0.4, "actor": 1, "op": "Move", "stick": [127, 0]},
+        {"at": 0.5, "actor": 1, "op": "Move", "stick": [0, 0]},
+        {"at": 2, "actor": 1, "op": "Cast", "slot": "BasicAttack"}
+      ],
+      "checks": [
+        {
+          "at": 0.5,
+          "until": 1.96,
+          "actor": 1,
+          "phase": null,
+          "actionSequence": 0,
+          "actionCommand": null,
+          "actionTarget": null,
+          "hasIntent": false,
+          "releases": [
+            {"at": 0.3, "action": 1, "command": 1, "target": 6}
+          ],
+          "nextAttackTime": 1.1
+        },
+        {
+          "at": 2,
+          "until": 2.16,
+          "actor": 1,
+          "phase": "Windup",
+          "phaseStart": 2,
+          "actionSequence": 2,
+          "actionCommand": 4,
+          "actionTarget": {"unit": 6},
+          "releases": [
+            {"at": 0.3, "action": 1, "command": 1, "target": 6}
+          ],
+          "nextAttackTime": 1.1
+        },
+        {
+          "at": 2.2,
+          "actor": 1,
+          "nextAttackTime": 3,
+          "releases": [
+            {"at": 0.3, "action": 1, "command": 1, "target": 6},
+            {"at": 2.2, "action": 2, "command": 4, "target": 6}
+          ]
+        }
+      ]
+    }
+  ]
+}

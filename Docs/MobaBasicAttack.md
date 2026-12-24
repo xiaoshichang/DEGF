@@ -1,6 +1,6 @@
 # MOBA 普攻与走 A 操作规范
 
-本文规定 [M6-07](MobaDevelopmentPlan.md#开发顺序与验收) 的目标行为，供战斗逻辑、客户端表现和 JSON 用例验收使用。当前实现已支持 ATK 输入、选敌、追击和生命结算，普攻执行仍待接入。下文按默认[战斗规则](../Data/MOBA/Json/BattleRules.json)描述，时间单位为秒，距离单位为米。
+本文规定 [M6-07](MobaDevelopmentPlan.md#开发顺序与验收) 的目标行为，供战斗逻辑、客户端表现和 JSON 用例验收使用。目前已实现 M6-07A～C。权威模拟在出手时登记间隔，更新主动作并触发本地 `BattleAbilitySystem.Released` 回调。下文的近战伤害、追踪弹、攻击表现和完整快照恢复仍待后续任务接入。下文按默认[战斗规则](../Data/MOBA/Json/BattleRules.json)描述，时间单位为秒，距离单位为米。
 
 ## 常用操作
 
@@ -54,7 +54,7 @@ T09、T10 是验证指令层的场景。可使用 [选敌 GM](MobaDemo.md#选敌
 | [张飞](../Data/MOBA/Json/Hero/1001.json) | 近战 | 1.9 | 0.3 | 1.1 | 70 |
 | [太史慈](../Data/MOBA/Json/Hero/1002.json) | 远程 | 8 | 0.2 | 0.8 | 90 |
 
-其余英雄沿用自己的 `basicAttack.type` 和有效属性。示例采用 0.3 秒自然后摇，远程追踪速度为 24 米/秒。两项均为 M6-07 设计值，尚未写入英雄配置。
+其余英雄沿用自己的 `basicAttack.type` 和有效属性。十名英雄的 `basicAttack.recoverySeconds` 均为 0.3 秒，六名远程英雄的 `basicAttack.projectileSpeed` 均为 24 米/秒。
 
 ### 时间计算
 

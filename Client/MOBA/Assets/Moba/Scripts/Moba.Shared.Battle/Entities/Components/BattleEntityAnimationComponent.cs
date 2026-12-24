@@ -16,7 +16,7 @@ namespace Moba.Battle
         [BattleProperty] public FixedPoint StartTime;
     }
 
-    public sealed partial class BattleAnimationComponent : BattleComponent
+    public sealed partial class BattleEntityAnimationComponent : BattleEntityComponent
     {
         [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAnimationState Current { get; private set; } = new() { Sequence = 1 };

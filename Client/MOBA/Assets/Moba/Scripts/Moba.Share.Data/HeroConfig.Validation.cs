@@ -74,7 +74,7 @@ namespace Moba.Share.Data
             return null;
         }
 
-        // 与 BattleAttributeValues.FromConfig 的万分位取整一致，拒绝量化后为零或溢出的输入。
+        // 与 BattleEntityAttributeValues.FromConfig 的万分位取整一致，拒绝量化后为零或溢出的输入。
         private static bool Positive(double value) => value >= 0.00005 && value <= int.MaxValue / 10000.0;
 
         private static bool AssetPath(string path) => path != null && path.StartsWith("Moba/Asb/", StringComparison.Ordinal)

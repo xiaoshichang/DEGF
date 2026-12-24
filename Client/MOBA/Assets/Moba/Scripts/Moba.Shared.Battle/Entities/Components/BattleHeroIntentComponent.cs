@@ -35,7 +35,7 @@ namespace Moba.Battle
     }
 
     /// <summary>每个单位最多保留一个移动意图和一个能力意图。只同步手动方向、单位锁定和按住操作的起始序号。</summary>
-    public sealed partial class BattleIntentComponent : BattleComponent
+    public sealed partial class BattleHeroIntentComponent : BattleEntityComponent
     {
         [BattleProperty(BattlePropertyFlag.Sync)]
         internal sbyte DirectionX { get; private set; }

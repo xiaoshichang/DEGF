@@ -3,17 +3,17 @@ using FixedNumerics;
 
 namespace Moba.Battle
 {
-    public sealed class BattleCollisionComponent : BattleComponent
+    public sealed class BattleEntityCollisionComponent : BattleEntityComponent
     {
         private BattleCollisionSystem _collision;
-        private BattleTransformComponent _transform;
+        private BattleEntityTransformComponent _transform;
 
         [BattleProperty(BattlePropertyFlag.Initial)]
         public FixedPoint Radius { get; }
 
         public ColliderId ColliderId { get; private set; }
 
-        internal BattleCollisionComponent(FixedPoint radius)
+        internal BattleEntityCollisionComponent(FixedPoint radius)
         {
             Radius = radius;
         }
@@ -22,7 +22,7 @@ namespace Moba.Battle
         protected override void OnInit()
         {
             _collision = Owner.Battle.GetSystem<BattleCollisionSystem>();
-            _transform = Owner.GetComponent<BattleTransformComponent>();
+            _transform = Owner.GetComponent<BattleEntityTransformComponent>();
             ColliderId = _collision.AddCollider(Owner.Id, ColliderShape2D.CreateCircle(Radius), _transform.Position, BattleCollisionSystem.UnitLayer);
             _transform.PositionChanging += SetPosition;
         }

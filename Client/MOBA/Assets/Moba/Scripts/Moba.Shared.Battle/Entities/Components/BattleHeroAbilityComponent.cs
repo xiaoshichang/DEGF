@@ -30,14 +30,14 @@ namespace Moba.Battle
         }
     }
 
-    public sealed class BattleAbilityComponent : BattleComponent
+    public sealed class BattleHeroAbilityComponent : BattleEntityComponent
     {
         private readonly AbilitySpec _basicAttack;
         private readonly AbilitySpec _skill1;
         private readonly AbilitySpec _skill2;
         private readonly AbilitySpec _skill3;
 
-        internal BattleAbilityComponent(BattleHero owner)
+        internal BattleHeroAbilityComponent(BattleHero owner)
         {
             var definition = owner.Definition;
             _basicAttack = new AbilitySpec(owner, AbilitySlot.BasicAttack, definition.BasicAttack);

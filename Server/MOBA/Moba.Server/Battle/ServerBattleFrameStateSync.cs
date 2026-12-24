@@ -45,7 +45,7 @@ public sealed class ServerBattleFrameStateSync
         int step = checked((int)(battle.CurrentFrameID - run.First));
         run.Hero.Attributes.ApplyPropertyProbe(step);
         battle.Recorder?.Probe(run.Hero.Id, step);
-        if (step == BattleAttributeComponent.ProbeSteps - 1)
+        if (step == BattleEntityAttributeComponent.ProbeSteps - 1)
         {
             _check = null;
         }

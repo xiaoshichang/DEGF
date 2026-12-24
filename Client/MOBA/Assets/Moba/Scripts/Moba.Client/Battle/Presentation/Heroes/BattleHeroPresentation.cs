@@ -15,7 +15,7 @@ namespace Moba.Client
         private readonly BattleRenderCorrection _correction = new BattleRenderCorrection();
         private bool _renderingChase;
 
-        internal BattleAttributeValues LocalAttributes { get; private set; }
+        internal BattleEntityAttributeValues LocalAttributes { get; private set; }
         internal float HealthRatio(int slot) => _healthRatios[slot];
         internal int LocalSlot { get; private set; }
         internal Vector3 LocalPosition => HeroPosition(LocalSlot);

@@ -61,7 +61,7 @@ namespace Moba.BattlePropertySG
         {
             for (var b = type.BaseType; b != null; b = b.BaseType)
             {
-                if (b.ToDisplayString() == "Moba.Battle.BattleComponent")
+                if (b.ToDisplayString() == "Moba.Battle.BattleEntityComponent")
                 {
                     return true;
                 }

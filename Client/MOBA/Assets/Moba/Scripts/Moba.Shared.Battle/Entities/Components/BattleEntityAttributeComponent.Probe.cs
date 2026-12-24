@@ -55,7 +55,7 @@ namespace Moba.Battle
         public int Local;
     }
 
-    public sealed partial class BattleAttributeComponent
+    public sealed partial class BattleEntityAttributeComponent
     {
         public const int ProbeSteps = 7;
 
@@ -87,19 +87,19 @@ namespace Moba.Battle
         // 使用独立实例逐帧静默还原。预测校正可能在一轮内跨过多份权威快照。
         public sealed class ProbeReader
         {
-            private readonly BattleAttributeComponent _target;
+            private readonly BattleEntityAttributeComponent _target;
             public int Notifications { get; private set; }
 
-            public ProbeReader(BattleAttributeComponent source)
+            public ProbeReader(BattleEntityAttributeComponent source)
             {
-                _target = new BattleAttributeComponent(source.Basis, new BattleMovementComponent(), new BattleResourceComponent())
+                _target = new BattleEntityAttributeComponent(source.Basis, new BattleEntityMovementComponent(), new BattleEntityResourceComponent())
                 {
                     Probe = new ProbePacket { Local = -7, Row = new ProbeRow { Local = -8 } }
                 };
                 _target.ProbeValue.Changed += (_, _) => Notifications++;
             }
 
-            public BattleAttributeComponent Read(in BattleAttributeValues snapshot)
+            public BattleEntityAttributeComponent Read(in BattleEntityAttributeValues snapshot)
             {
                 snapshot.Restore(_target);
                 _target.RestoreDerived(snapshot);
@@ -113,7 +113,7 @@ namespace Moba.Battle
         public void ApplyPropertyProbe(int step)
         {
             EnsureWritable();
-            ((BattleHero)Owner).Action.Probe(step);
+            Owner.GetComponent<BattleEntityActionComponent>().Probe(step);
             switch (step)
             {
                 case 0:
@@ -197,7 +197,7 @@ namespace Moba.Battle
 
         public void ResetPropertyProbe()
         {
-            ((BattleHero)Owner).Action.End();
+            Owner.GetComponent<BattleEntityActionComponent>().End();
             ClearProbeCollections();
             ProbeValue.SetResourceValue(0);
             Probe = default;

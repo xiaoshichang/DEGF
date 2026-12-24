@@ -4,7 +4,7 @@ using FixedNumerics;
 namespace Moba.Battle
 {
     /// <summary>方向和路径共用定点积分逻辑，代理直接还原帧末状态。</summary>
-    public sealed partial class BattleMovementComponent : BattleComponent
+    public sealed partial class BattleEntityMovementComponent : BattleEntityComponent
     {
         private BattleMovementState _state;
         internal BattleChaseState Chase;
@@ -44,7 +44,7 @@ namespace Moba.Battle
         /// <summary>出生时直接使用本单位的有效移速。</summary>
         protected override void OnInit()
         {
-            _state.Speed = Owner.GetComponent<BattleAttributeComponent>().MoveSpeed.CurrentValue;
+            _state.Speed = Owner.GetComponent<BattleEntityAttributeComponent>().MoveSpeed.CurrentValue;
         }
 
         // 变速不重置方向、路径、积分余数或停步状态。
@@ -73,7 +73,7 @@ namespace Moba.Battle
             _state.SetPath(frameID, position, path);
         }
 
-        internal void Advance(BattleTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius)
+        internal void Advance(BattleEntityTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius)
         {
             if (!_state.CanAdvance) return;
 
@@ -91,7 +91,7 @@ namespace Moba.Battle
             }
         }
 
-        private void AdvanceDirection(BattleTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius, FixedPoint distance)
+        private void AdvanceDirection(BattleEntityTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius, FixedPoint distance)
         {
             // 朝向只跟随输入。墙面限制实际位移，原地顶墙时仍允许转身。
             transform.Direction = _state.UnitDirection;
@@ -103,7 +103,7 @@ namespace Moba.Battle
             }
         }
 
-        private void AdvancePath(BattleTransformComponent transform, FixedPoint distance, BattleNavigationSystem navigation, FixedPoint radius)
+        private void AdvancePath(BattleEntityTransformComponent transform, FixedPoint distance, BattleNavigationSystem navigation, FixedPoint radius)
         {
             while (distance > 0)
             {

@@ -8,16 +8,16 @@ namespace Moba.Battle
         [BattleProperty(BattlePropertyFlag.Initial)]
         public BattleSeat Seat { get; }
 
-        public BattleTransformComponent Transform { get; }
-        public BattleCollisionComponent Collision { get; }
-        public BattleMovementComponent Movement { get; } = new();
-        public BattleActionComponent Action { get; } = new();
-        public BattleAnimationComponent Animation { get; } = new();
-        public BattleIntentComponent Intent { get; } = new();
-        public BattleAttributeComponent Attributes { get; }
-        public BattleResourceComponent Resources { get; } = new();
+        public BattleEntityTransformComponent Transform { get; }
+        public BattleEntityCollisionComponent Collision { get; }
+        public BattleEntityMovementComponent Movement { get; } = new();
+        public BattleEntityActionComponent Action { get; } = new();
+        public BattleEntityAnimationComponent Animation { get; } = new();
+        public BattleHeroIntentComponent Intent { get; } = new();
+        public BattleEntityAttributeComponent Attributes { get; }
+        public BattleEntityResourceComponent Resources { get; } = new();
         public HeroDefinition Definition { get; }
-        public BattleAbilityComponent Abilities { get; }
+        public BattleHeroAbilityComponent Abilities { get; }
 
         public BattleHeroState CaptureState()
         {
@@ -38,10 +38,10 @@ namespace Moba.Battle
         {
             Seat = hero.Seat;
             Definition = hero.Definition;
-            Attributes = new BattleAttributeComponent(hero.Attributes, Movement, Resources);
-            Abilities = new BattleAbilityComponent(this);
-            Transform = new BattleTransformComponent(hero.SpawnPosition, hero.SpawnDirection);
-            Collision = new BattleCollisionComponent(hero.CollisionRadius);
+            Attributes = new BattleEntityAttributeComponent(hero.Attributes, Movement, Resources);
+            Abilities = new BattleHeroAbilityComponent(this);
+            Transform = new BattleEntityTransformComponent(hero.SpawnPosition, hero.SpawnDirection);
+            Collision = new BattleEntityCollisionComponent(hero.CollisionRadius);
         }
 
         /// <summary>资源与移动依赖基础属性，碰撞注册依赖出生姿态。</summary>

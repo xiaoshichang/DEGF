@@ -18,7 +18,7 @@ namespace Moba.Battle
     }
 
     /// <summary>只保存已开始的动作。锁定、追击、按住操作均不自动创建动作。</summary>
-    public sealed partial class BattleActionComponent : BattleComponent
+    public sealed partial class BattleEntityActionComponent : BattleEntityComponent
     {
         private uint _lastSequence;
 

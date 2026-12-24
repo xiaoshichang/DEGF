@@ -1,7 +1,7 @@
 namespace Moba.Battle
 {
     /// <summary>组件与所属实体同生共灭，逐帧计算由系统统一驱动。</summary>
-    public abstract class BattleComponent
+    public abstract class BattleEntityComponent
     {
         public BattleEntity Owner { get; private set; }
 

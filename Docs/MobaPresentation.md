@@ -55,7 +55,7 @@ flowchart TD
 ### 联机与回放动画
 
 [动画系统](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/BattleAnimationSystem.cs)在移动更新后根据 `BattleMovementState.CanAdvance` 选择 Idle 或 Run。持续推摇杆顶墙时保持 Run，移速为零、禁止移动或结束追击且无手动输入时进入 Idle。
-每个英雄的[动画组件](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAnimationComponent.cs)只在切换时更新当前和上一段动画的类型、序号及进入时间。
+每个英雄的[动画组件](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleEntityAnimationComponent.cs)只在切换时更新当前和上一段动画的类型、序号及进入时间。
 时间以开局后的逻辑秒表示，取本次移动区间的起点。采样器从模型的 Animator Controller 取得片段后，解除本局实例的控制器绑定，统一由 Playables 驱动骨骼。首份联机快照到达前显示待机姿势。
 
 位置和动画使用相同的插值端点与播放时刻。

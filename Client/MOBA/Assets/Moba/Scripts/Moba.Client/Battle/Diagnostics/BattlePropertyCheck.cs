@@ -13,7 +13,7 @@ namespace Moba.Client
     {
         private const string Tag = "battle.debug.properties";
         private BattleHero _hero;
-        private BattleAttributeComponent.ProbeReader _reader;
+        private BattleEntityAttributeComponent.ProbeReader _reader;
         private int _requestId;
         private double _deadline;
         private ulong _first;
@@ -40,7 +40,7 @@ namespace Moba.Client
                 return "Failed to send property check RPC.";
             }
             _hero = hero;
-            _reader = new BattleAttributeComponent.ProbeReader(hero.Attributes);
+            _reader = new BattleEntityAttributeComponent.ProbeReader(hero.Attributes);
             _deadline = Time.realtimeSinceStartupAsDouble + 10;
             _seen = _checks = 0;
             _lastLiveStep = -1;
@@ -64,7 +64,7 @@ namespace Moba.Client
 
         internal void Observe(ClientBattleFrameStateSync sync, BattleFrameSnapshot snapshot)
         {
-            if (_hero == null || _first == 0 || snapshot.ServerFrameID < _first || _seen == BattleAttributeComponent.ProbeSteps)
+            if (_hero == null || _first == 0 || snapshot.ServerFrameID < _first || _seen == BattleEntityAttributeComponent.ProbeSteps)
             {
                 return;
             }
@@ -78,7 +78,7 @@ namespace Moba.Client
             {
                 VerifyHistory(sync, _seen);
                 ++_seen;
-                if (_seen == BattleAttributeComponent.ProbeSteps)
+                if (_seen == BattleEntityAttributeComponent.ProbeSteps)
                 {
                     // 后续更新、清空容器后，重新检查原帧没有被修改。
                     for (int i = 0; i < _seen - 1; ++i)
@@ -135,7 +135,7 @@ namespace Moba.Client
                 _sample = $"live frame {sync.LastAppliedServerFrameID} ({_hero.SimulationMode})";
                 Verify(_hero.Attributes, _lastLiveStep, false);
                 VerifyAction(_hero.Action.Current, _lastLiveStep);
-                if (_seen == BattleAttributeComponent.ProbeSteps)
+                if (_seen == BattleEntityAttributeComponent.ProbeSteps)
                 {
                     Finish(null);
                 }
@@ -156,7 +156,7 @@ namespace Moba.Client
 
         private void Finish(string error)
         {
-            string progress = $"seat {_hero.Seat.SeatId} ({_hero.SimulationMode}), first {_first}, {_seen}/{BattleAttributeComponent.ProbeSteps} frames, "
+            string progress = $"seat {_hero.Seat.SeatId} ({_hero.SimulationMode}), first {_first}, {_seen}/{BattleEntityAttributeComponent.ProbeSteps} frames, "
                 + $"{_checks} checks";
             _hero = null;
             _reader = null;
@@ -208,7 +208,7 @@ namespace Moba.Client
             Equal($"Value[{key}]", value, actual);
         }
 
-        private void Verify(BattleAttributeComponent target, int step, bool history)
+        private void Verify(BattleEntityAttributeComponent target, int step, bool history)
         {
             var p = target.Probe;
             bool first = step == 0, reset = step == 6;
@@ -247,7 +247,7 @@ namespace Moba.Client
             }
         }
 
-        private void VerifyCollections(BattleAttributeComponent target, int step)
+        private void VerifyCollections(BattleEntityAttributeComponent target, int step)
         {
             bool empty = step == 4 || step == 6;
             int[] list = step switch
@@ -299,7 +299,7 @@ namespace Moba.Client
             CheckKey(target.ProbeSigned, long.MinValue, step == 0);
         }
 
-        private void CheckMap(BattleAttributeComponent target, ulong key, int id, int value)
+        private void CheckMap(BattleEntityAttributeComponent target, ulong key, int id, int value)
         {
             Equal($"Map[{key}]", true, target.ProbeMap.TryGetValue(key, out var row));
             CheckRow($"Map[{key}]", row, id, value);

@@ -35,7 +35,7 @@ if (result.IsTruncated)
 ```
 
 局内组件通过 `AddCollider` 和 `RemoveCollider` 同时维护碰撞体和实体映射，使用 `TryGetEntityId` 反查命中对象。
-`BattleTransformComponent.SetPosition` 同步更新已绑定的碰撞体。业务侧不直接持有底层世界。以下为底层接口约定。
+`BattleEntityTransformComponent.SetPosition` 同步更新已绑定的碰撞体。业务侧不直接持有底层世界。以下为底层接口约定。
 
 - 每个碰撞体占一个非零单比特层。查询可组合多层，`CollisionFilter.All` 匹配全部层，默认掩码 0 不匹配任何层。
 - `SetPosition`、`SetShape`、`SetLayer`、`SetEnabled` 立即生效。禁用时仍计入 `Count`，位置与形状可更新，重新启用后按最新姿态查询。

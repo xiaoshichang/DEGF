@@ -8,7 +8,7 @@ namespace Moba.Battle
         public FixedVector2 Position => SyncTransform.Position;
         public FixedVector2 Direction => SyncTransform.Direction;
         public FixedPoint CollisionRadius => SyncAttributes.CollisionRadius;
-        public BattleAttributeValues Attributes => SyncAttributes;
+        public BattleEntityAttributeValues Attributes => SyncAttributes;
         public int Health => SyncAttributes.Health;
         public int MaxHealth => SyncAttributes.MaxHealth;
         public int Mana => SyncAttributes.Mana;
@@ -32,7 +32,7 @@ namespace Moba.Battle
             PhaseStartTime = SyncAction.Current_PhaseStartTime,
             PhaseDuration = SyncAction.Current_PhaseDuration
         };
-        public BattleMovementValues Movement => SyncMovement;
+        public BattleEntityMovementValues Movement => SyncMovement;
         public BattleMoveIntent MoveIntent => new(SyncIntent.DirectionX, SyncIntent.DirectionY);
 
         internal void CaptureState(BattleHero hero)
@@ -60,7 +60,7 @@ namespace Moba.Battle
             return previous.Type != current.Type;
         }
 
-        internal bool Complete(in BattleAttributeValues basis, ulong frameID)
+        internal bool Complete(in BattleEntityAttributeValues basis, ulong frameID)
         {
             SyncAttributes.MoveSpeed = Movement.Speed;
             return Action.IsValid && IsAnimationValid(frameID) && BattleMovementCodec.InMap(Position) && Direction != FixedVector2.Zero

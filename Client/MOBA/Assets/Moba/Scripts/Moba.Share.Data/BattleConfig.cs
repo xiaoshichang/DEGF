@@ -31,7 +31,7 @@ namespace Moba.Share.Data
                     throw new InvalidDataException(error);
 
                 var a = hero.Attributes;
-                var attributes = BattleAttributeValues.FromConfig(a.MaxHealth, a.MaxMana, a.AttackDamage, a.AbilityPower, a.Armor, a.MagicResist,
+                var attributes = BattleEntityAttributeValues.FromConfig(a.MaxHealth, a.MaxMana, a.AttackDamage, a.AbilityPower, a.Armor, a.MagicResist,
                     a.MoveSpeed, a.AttackRange, a.AttackIntervalSeconds, a.AttackWindupSeconds, a.CollisionRadius);
                 Ability Resolve(AbilitySlot slot) => abilities[hero.Abilities.Single(binding => binding.Slot == slot.ToString()).AbilityId];
                 definitions.Add(hero.Id, new HeroDefinition(hero.Id, attributes, Enum.Parse<BasicAttackType>(hero.BasicAttack.Type),

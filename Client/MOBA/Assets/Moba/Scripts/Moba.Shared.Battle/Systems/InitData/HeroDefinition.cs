@@ -4,14 +4,14 @@ namespace Moba.Battle
     public sealed class HeroDefinition
     {
         public int Id { get; }
-        public BattleAttributeValues Attributes { get; }
+        public BattleEntityAttributeValues Attributes { get; }
         public Ability BasicAttack { get; }
         public Ability Skill1 { get; }
         public Ability Skill2 { get; }
         public Ability Skill3 { get; }
         public BattleConflictRules ConflictRules { get; }
 
-        public HeroDefinition(int id, in BattleAttributeValues attributes, BasicAttackType basicAttack,
+        public HeroDefinition(int id, in BattleEntityAttributeValues attributes, BasicAttackType basicAttack,
             Ability skill1, Ability skill2, Ability skill3, BattleConflictRules conflictRules)
         {
             Id = id;

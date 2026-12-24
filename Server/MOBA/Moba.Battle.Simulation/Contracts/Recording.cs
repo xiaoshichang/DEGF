@@ -117,7 +117,7 @@ internal sealed partial class ContractRun
                     previous = state;
                     recorder.EndFrame();
                 }
-                return new { supported = BattleAttributeComponent.ProbeSteps, empty };
+                return new { supported = BattleEntityAttributeComponent.ProbeSteps, empty };
 #endif
             default: throw new InvalidDataException($"Unknown recording operation {d}.");
         }

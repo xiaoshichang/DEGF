@@ -13,9 +13,9 @@ namespace Moba.Battle
     }
 
     /// <summary>负责生命、法力的业务结算和变化原因。所有数值均来自属性组件。</summary>
-    public sealed class BattleResourceComponent : BattleComponent
+    public sealed class BattleEntityResourceComponent : BattleEntityComponent
     {
-        private BattleAttributeComponent _attributes;
+        private BattleEntityAttributeComponent _attributes;
         public int CurrentHealth => _attributes.Health.CurrentValue;
         public int CurrentMana => _attributes.Mana.CurrentValue;
         public int MissingHealth => _attributes.MaxHealth.CurrentValue - CurrentHealth;
@@ -24,7 +24,7 @@ namespace Moba.Battle
         public event Action<int, int, BattleResourceChangeReason> ManaChanged;
 
         /// <summary>绑定已初始化的属性组件。</summary>
-        protected override void OnInit() => _attributes = Owner.GetComponent<BattleAttributeComponent>();
+        protected override void OnInit() => _attributes = Owner.GetComponent<BattleEntityAttributeComponent>();
 
         internal void PublishChange(BattleAttributeData<int> attribute, int previous, BattleResourceChangeReason reason)
         {

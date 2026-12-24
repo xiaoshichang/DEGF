@@ -18,7 +18,7 @@ namespace Moba.Battle
     /// <summary>局内实体只依赖共享模拟，按声明顺序装配组件，逆序清理。</summary>
     public abstract class BattleEntity
     {
-        private readonly List<BattleComponent> _components = new();
+        private readonly List<BattleEntityComponent> _components = new();
 
         public BattleInstance Battle { get; private set; }
         public BattleEntityId Id { get; }
@@ -41,7 +41,7 @@ namespace Moba.Battle
             Id = id;
         }
 
-        public T GetComponent<T>() where T : BattleComponent
+        public T GetComponent<T>() where T : BattleEntityComponent
         {
             foreach (var component in _components)
             {
@@ -53,7 +53,7 @@ namespace Moba.Battle
             throw new InvalidOperationException($"Missing component {typeof(T).Name} on entity {Id.Value}.");
         }
 
-        protected void AddComponent(BattleComponent component)
+        protected void AddComponent(BattleEntityComponent component)
         {
             _components.Add(component);
             component.Init(this);

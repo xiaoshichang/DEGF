@@ -61,10 +61,10 @@ namespace Moba.Battle
     }
 
     /// <summary>属性值、数值约束与提交后的联动。</summary>
-    public sealed partial class BattleAttributeComponent
+    public sealed partial class BattleEntityAttributeComponent
     {
-        private readonly BattleAttributeValues _basis;
-        private readonly BattleMovementComponent _movement;
+        private readonly BattleEntityAttributeValues _basis;
+        private readonly BattleEntityMovementComponent _movement;
 
         [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAttributeData<int> Health { get; }
@@ -96,7 +96,8 @@ namespace Moba.Battle
         [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAttributeData<FixedPoint> HealingReceivedMultiplier { get; }
 
-        internal BattleAttributeComponent(in BattleAttributeValues basis, BattleMovementComponent movement, BattleResourceComponent resources)
+        internal BattleEntityAttributeComponent(in BattleEntityAttributeValues basis,
+            BattleEntityMovementComponent movement, BattleEntityResourceComponent resources)
         {
             _resources = resources;
             _basis = basis;
@@ -119,10 +120,10 @@ namespace Moba.Battle
             HealingReceivedMultiplier = new(BattleAttributeId.HealingReceivedMultiplier, basis.HealingReceivedMultiplier);
         }
 
-        internal BattleAttributeValues Basis => _basis;
+        internal BattleEntityAttributeValues Basis => _basis;
 
         // 仅用于权威业务批量提交，快照传输由生成器按声明处理。
-        private BattleAttributeValues CaptureValues()
+        private BattleEntityAttributeValues CaptureValues()
         {
             var values = _basis;
             values.Capture(this);
@@ -131,7 +132,7 @@ namespace Moba.Battle
             return values;
         }
 
-        internal void RestoreDerived(in BattleAttributeValues values)
+        internal void RestoreDerived(in BattleEntityAttributeValues values)
         {
             Health.SetResourceValue(values.Health);
             Mana.SetResourceValue(values.Mana);
@@ -139,7 +140,7 @@ namespace Moba.Battle
             AttackIntervalSeconds.SetCurrentValue(values.AttackIntervalSeconds);
         }
 
-        private bool CommitChanges(in BattleAttributeValues previous, in BattleAttributeValues next)
+        private bool CommitChanges(in BattleEntityAttributeValues previous, in BattleEntityAttributeValues next)
         {
             if (!SetCurrentValues(next))
             {
@@ -149,7 +150,7 @@ namespace Moba.Battle
             return true;
         }
 
-        private bool SetCurrentValues(in BattleAttributeValues state)
+        private bool SetCurrentValues(in BattleEntityAttributeValues state)
         {
             bool changed = MaxHealth.SetCurrentValue(state.MaxHealth);
             changed |= AttackDamage.SetCurrentValue(state.AttackDamage);
@@ -164,7 +165,7 @@ namespace Moba.Battle
             return changed;
         }
 
-        private void PublishChanges(in BattleAttributeValues previous)
+        private void PublishChanges(in BattleEntityAttributeValues previous)
         {
             MaxHealth.Publish(previous.MaxHealth);
             AttackDamage.Publish(previous.AttackDamage);
@@ -206,8 +207,8 @@ namespace Moba.Battle
         }
 
         /// <summary>提交前只处理数值，不执行外部回调。攻速与普攻间隔在同一份候选值上更新。</summary>
-        private BattleAttributeValues PreAttributeChange(Dictionary<BattleAttributeId, BattleAttributeAggregator> affected,
-            BattleAttributeValues next)
+        private BattleEntityAttributeValues PreAttributeChange(Dictionary<BattleAttributeId, BattleAttributeAggregator> affected,
+            BattleEntityAttributeValues next)
         {
             foreach (var pair in affected)
             {
@@ -268,7 +269,7 @@ namespace Moba.Battle
             return next;
         }
 
-        private void PostAttributeChange(in BattleAttributeValues previous)
+        private void PostAttributeChange(in BattleEntityAttributeValues previous)
         {
             // 上限收缩时先裁减，整批提交后再通知。上限增加不自动治疗。
             if (Health.CurrentValue > MaxHealth.CurrentValue)

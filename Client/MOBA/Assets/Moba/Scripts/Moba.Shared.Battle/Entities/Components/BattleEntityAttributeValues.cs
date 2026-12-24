@@ -5,7 +5,7 @@ namespace Moba.Battle
 {
     /// <summary>独立的属性值副本。开局数据提供基础值，快照提供已结算的有效值。</summary>
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Auto)]
-    public partial struct BattleAttributeValues
+    public partial struct BattleEntityAttributeValues
     {
         // 动态同步字段由 BattlePropertySG 从属性组件生成。
         public int MaxMana { get; internal set; }
@@ -16,7 +16,7 @@ namespace Moba.Battle
         public FixedPoint CollisionRadius { get; internal set; }
 
         // 双端按本地定义的两个上限建立满血、满蓝的初值。
-        private BattleAttributeValues(int maxHealth, int maxMana) : this()
+        private BattleEntityAttributeValues(int maxHealth, int maxMana) : this()
         {
             Health = MaxHealth = maxHealth;
             Mana = MaxMana = maxMana;
@@ -27,10 +27,10 @@ namespace Moba.Battle
         private static FixedPoint Quantize(double value) =>
             FixedPoint.FromRatio(checked((int)Math.Round((decimal)value * 10000, MidpointRounding.AwayFromZero)), 10000);
 
-        public static BattleAttributeValues FromConfig(int maxHealth, int maxMana, int attackDamage, int abilityPower, int armor, int magicResist,
+        public static BattleEntityAttributeValues FromConfig(int maxHealth, int maxMana, int attackDamage, int abilityPower, int armor, int magicResist,
             double moveSpeed, double attackRange, double attackIntervalSeconds, double attackWindupSeconds, double collisionRadius)
         {
-            return new BattleAttributeValues(maxHealth, maxMana)
+            return new BattleEntityAttributeValues(maxHealth, maxMana)
             {
                 AttackDamage = attackDamage,
                 AbilityPower = abilityPower,
@@ -48,7 +48,7 @@ namespace Moba.Battle
             && MoveSpeed > 0 && AttackRange > 0 && AttackIntervalSeconds > 0 && AttackWindupSeconds >= 0 && AttackWindupSeconds <= AttackIntervalSeconds
             && CollisionRadius > 0 && CollisionRadius < 1 && AttackSpeedBonus == 0 && Tenacity == 0 && HealingReceivedMultiplier == 1;
 
-        internal bool TryUpdateAttackInterval(in BattleAttributeValues basis)
+        internal bool TryUpdateAttackInterval(in BattleEntityAttributeValues basis)
         {
             if (AttackSpeedBonus <= -1 || AttackSpeedBonus.Raw > int.MaxValue)
             {

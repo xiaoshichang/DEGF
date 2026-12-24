@@ -7,7 +7,7 @@ internal sealed partial class ContractRun
 {
     private readonly Dictionary<string, BattleModifierHandle> handles = new();
     private readonly Dictionary<string, BattleAttributeModifier[]> groups = new();
-    private readonly Dictionary<string, BattleAttributeComponent> components = new();
+    private readonly Dictionary<string, BattleEntityAttributeComponent> components = new();
     private readonly List<object> events = new();
 
     private static BattleAttributeModifier Modifier(JsonElement data) => new(data.EnumValue<BattleAttributeId>("attribute"),

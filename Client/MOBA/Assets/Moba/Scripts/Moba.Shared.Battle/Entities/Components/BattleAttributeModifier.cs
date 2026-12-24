@@ -63,7 +63,7 @@ namespace Moba.Battle
                     _multiplyAdditive += modifier.Magnitude;
                     break;
                 case BattleModifierOp.MultiplyCompound:
-                    _multiplyCompound = BattleAttributeComponent.UseStrongest(modifier.Attribute)
+                    _multiplyCompound = BattleEntityAttributeComponent.UseStrongest(modifier.Attribute)
                         ? FixedMath.Min(_multiplyCompound, modifier.Magnitude)
                         : _multiplyCompound * modifier.Magnitude;
                     break;

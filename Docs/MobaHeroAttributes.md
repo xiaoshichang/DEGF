@@ -30,9 +30,9 @@ DEGF · MOBA　/　英雄属性与结算规则　/　10 名英雄，30 个主动
 
 | 入口 | 责任 |
 | --- | --- |
-| [属性声明](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeComponent.Values.cs) | `hero.Attributes` 持有当前生命 `Health`、当前法力 `Mana` 和 14 项面板属性。每项都有 `Id`、`BaseValue`、`CurrentValue` 和 `Changed` |
-| [BattleAttributeComponent](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeComponent.cs) | `hero.Attributes` 统一提交即时变化和按句柄管理的修正，负责属性通知。`BattleAttributeData<T>` 只标记 `CurrentValue`，由 SG 递归生成[状态同步](Protocol/MobaBattleFrameSnapshot.md#玩法接入约定) |
-| [BattleResourceComponent](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleResourceComponent.cs) | `hero.Resources` 负责资源结算和带原因的业务通知。当前量与缺失量直接从属性组件读取或计算 |
+| [属性声明](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleEntityAttributeComponent.Values.cs) | `hero.Attributes` 持有当前生命 `Health`、当前法力 `Mana` 和 14 项面板属性。每项都有 `Id`、`BaseValue`、`CurrentValue` 和 `Changed` |
+| [BattleEntityAttributeComponent](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleEntityAttributeComponent.cs) | `hero.Attributes` 统一提交即时变化和按句柄管理的修正，负责属性通知。`BattleAttributeData<T>` 只标记 `CurrentValue`，由 SG 递归生成[状态同步](Protocol/MobaBattleFrameSnapshot.md#玩法接入约定) |
+| [BattleEntityResourceComponent](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleEntityResourceComponent.cs) | `hero.Resources` 负责资源结算和带原因的业务通知。当前量与缺失量直接从属性组件读取或计算 |
 | [BattleAttributeAggregator](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeModifier.cs) | 每次提交按目标属性汇总仍生效的修正，更新时也会重算旧组中已删除的属性。相同属性只计算一次 |
 
 **即时结算**。开局时属性组件按上限初始化生命和法力。`hero.Resources.CurrentHealth` 与 `hero.Attributes.Health.CurrentValue` 读取同一个值，法力同理。

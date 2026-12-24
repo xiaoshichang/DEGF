@@ -467,6 +467,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 9 | `BattleIntentSystem` | 输入阶段解析目标并仲裁，按序更新移动与能力意图 |
 | 10 | `BattleMovementControlSystem` | 权威端复核锁定、选择手动方向或追击路径，预测端仅接管摇杆 |
 | 11 | `BattleMovementSystem` | 根据方向或路径推进参与模拟的英雄，预测端跳过追击 |
+| 12 | `BattleAnimationSystem` | 根据移动条件切换待机和跑步，预测追击保留权威动画 |
 
 `RegisterSystems` 用 `#if DE_SERVER` 限定服务端专用系统，用 `#if !DE_SERVER` 限定客户端专用系统。共享系统直接注册，输入系统由各端注入。客户端跳过回蓝系统，从权威快照恢复法力。
 系统通过 `Battle.GetSystem<T>()` 获取。初始化和逐帧更新共用同一个系统列表，销毁时逆序清理。
@@ -477,15 +478,21 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 `BattleEntitySystem.Entities` 按创建顺序遍历，`GetEntity` 和 `TryGetEntity` 按 ID 查询。真人和 AI 均为
 [BattleHero](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleHero.cs)，阵营与英雄配置来自冻结的 `Seat`。
-每名英雄依次初始化属性、资源、技能、姿态、碰撞、意图和移动组件，支持通过 `GetComponent<T>()` 访问，组件不单独逐帧更新。
+每名英雄依次初始化属性、资源、技能、姿态、碰撞、意图、动作、移动和动画组件，支持通过 `GetComponent<T>()` 访问，组件不单独逐帧更新。
 
-- `hero.Attributes` 直接返回 `BattleAttributeComponent`，持有生命、法力、上限及其他战斗属性，负责即时写入、可撤销修正和属性通知，详见[运行时读写](MobaHeroAttributes.md#运行时读写)。
-- `BattleResourceComponent` 负责扣血、治疗、扣蓝、回蓝和带原因的业务通知，直接读取属性组件。客户端从快照静默还原属性组件，预测期间只推进移动。
-- `BattleAbilityComponent` 为普攻和三个主动技能各持有一个 [AbilitySpec](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAbilityComponent.cs)。固定槽位由本地定义建立，不进入逐帧快照。
-- `BattleTransformComponent` 持有定点位置和朝向。调用 `SetPosition` 时，碰撞组件会同步移动圆形碰撞体。
-- `BattleCollisionComponent` 用出生点和半径注册单位层碰撞体，销毁时解除位置订阅并注销碰撞体。查询只提供几何结果，当前不处理推挤或伤害。
-- `BattleIntentComponent` 保留摇杆方向和待处理的能力请求。通过普通属性同步手动方向、锁定槽位、两个目标 ID 和按住操作的开始序号。详见[战斗指令与操作意图](Protocol/MobaBattleInput.md#战斗指令与操作意图)。
-- `BattleMovementComponent` 以 `BattleMovementState` 保存路径、游标、段进度、积分余数、速度和移动限制。路径和追击缓存只参与服务端模拟。控制来源、移动限制、运动状态、方向积分余数和移速通过普通属性掩码同步。
+**组件命名**　所有局内实体组件继承 [BattleEntityComponent](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleEntityComponent.cs)。
+可跨实体复用的组件命名为 `BattleEntityXXXComponent`。英雄、小兵、野怪和塔等实体子类直接复用通用组件。需要专属实现或重写行为时，使用对应实体类名作为前缀，例如 `BattleHeroXXXComponent`。
+类名和文件名保持一致。实体上的访问入口使用简短的职责名称，例如 `hero.Attributes` 和 `hero.Abilities`。
+
+- `hero.Attributes` 直接返回 `BattleEntityAttributeComponent`，持有生命、法力、上限及其他战斗属性，负责即时写入、可撤销修正和属性通知，详见[运行时读写](MobaHeroAttributes.md#运行时读写)。
+- `BattleEntityResourceComponent` 负责扣血、治疗、扣蓝、回蓝和带原因的业务通知，直接读取属性组件。客户端从快照静默还原属性组件，预测期间不结算资源。
+- `BattleHeroAbilityComponent` 为普攻和三个主动技能各持有一个 [AbilitySpec](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleHeroAbilityComponent.cs)。固定槽位由本地定义建立，不进入逐帧快照。
+- `BattleEntityTransformComponent` 持有定点位置和朝向。调用 `SetPosition` 时，碰撞组件会同步移动圆形碰撞体。
+- `BattleEntityCollisionComponent` 用出生点和半径注册单位层碰撞体，销毁时解除位置订阅并注销碰撞体。查询只提供几何结果，当前不处理推挤或伤害。
+- `BattleHeroIntentComponent` 保留摇杆方向和待处理的能力请求。通过普通属性同步手动方向、锁定槽位、两个目标 ID 和按住操作的开始序号。详见[战斗指令与操作意图](Protocol/MobaBattleInput.md#战斗指令与操作意图)。
+- `BattleEntityActionComponent` 保存当前主动作的序号、能力槽位、阶段、阶段开始时间和持续时间。
+- `BattleEntityMovementComponent` 以 `BattleMovementState` 保存路径、游标、段进度、积分余数、速度和移动限制。路径和追击缓存只参与权威模拟。控制来源、移动限制、方向积分余数和移速通过普通属性掩码同步。
+- `BattleEntityAnimationComponent` 保存当前和上一段动画的类型、序号及进入时间，供[联机与回放采样](MobaPresentation.md#联机与回放动画)。
 - `BattleProperty` 独立于 DEGF 属性。席位和半径标为 `Initial`，位置、朝向、移动、有效属性和当前资源标为 `Sync`。引用和碰撞句柄仅在本端有效。
   开局使用固定布局。`Moba.BattlePropertySG` 递归展开标记成员，生成[帧快照与差异编解码](Protocol/MobaBattleFrameSnapshot.md#玩法接入约定)。
 

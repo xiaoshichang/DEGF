@@ -4,9 +4,9 @@ using System.Collections.Generic;
 namespace Moba.Battle
 {
     /// <summary>管理属性修正与即时写入，统一提交和发布变化通知。</summary>
-    public sealed partial class BattleAttributeComponent : BattleComponent
+    public sealed partial class BattleEntityAttributeComponent : BattleEntityComponent
     {
-        private readonly BattleResourceComponent _resources;
+        private readonly BattleEntityResourceComponent _resources;
         // 句柄只保留作用域标记，避免长期持有整个英雄和对局。
         private readonly object _modifierScope = new();
         private ulong _lastModifierId;

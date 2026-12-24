@@ -12,7 +12,7 @@ namespace Moba.Battle
             point.X >= -BattleNavigationMap.HalfExtent && point.X <= BattleNavigationMap.HalfExtent
             && point.Y >= -BattleNavigationMap.HalfExtent && point.Y <= BattleNavigationMap.HalfExtent;
 
-        internal static bool IsValid(in BattleMovementValues movement, in BattleMoveIntent move)
+        internal static bool IsValid(in BattleEntityMovementValues movement, in BattleMoveIntent move)
         {
             if (!move.IsValid || movement.Speed < 0) return false;
             return movement.Control switch

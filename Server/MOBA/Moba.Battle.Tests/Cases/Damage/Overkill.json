@@ -1,0 +1,41 @@
+{
+  "intent": "验证过量伤害在穿盾和实际扣血后单独记录。",
+  "flow": "保留 50 生命和 30 通用盾，受到 100 真实伤害。",
+  "expected": "盾吸收 30，实际扣血 50，过量 20，唯一致死来源为 6 号位。",
+  "milestones": ["M6-06"],
+  "duration": 0.1,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 6, "heroId": 1002, "position": [5, 0]}
+    ],
+    "setup": [
+      {"actor": 1, "op": "Damage", "amount": 1600},
+      {"actor": 1, "op": "AddShield", "target": {"unit": 1}, "type": "Universal", "amount": 30, "duration": 5}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 100}
+  ],
+  "checks": [
+    {
+      "at": 0.1,
+      "actor": 1,
+      "lifeState": "Dead",
+      "health": 0,
+      "collisionEnabled": false,
+      "animation": "Death",
+      "killer": 6,
+      "damageResult": {"shieldAbsorbed": 30, "healthLost": 50, "overkill": 20, "lethal": true}
+    },
+    {
+      "at": 0.1,
+      "events": [
+        {"type": "ShieldAbsorbed", "target": 1, "source": 6, "amount": 30},
+        {"type": "HealthLost", "target": 1, "source": 6, "amount": 50},
+        {"type": "Death", "target": 1, "source": 6}
+      ]
+    }
+  ]
+}

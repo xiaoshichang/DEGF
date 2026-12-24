@@ -1,0 +1,50 @@
+{
+  "intent": "验证首次致死后立即拒绝普通治疗。",
+  "flow": "1 号受到致死伤害，同一步和下一步由队友分别治疗一次。",
+  "expected": "待死亡和死亡期间的治疗均无效，不记溢出，不产生治疗事件。",
+  "milestones": ["M6-06"],
+  "duration": 0.2,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 6, "heroId": 1002, "position": [5, 0]},
+      {"seat": 2, "heroId": 1008, "position": [-2, 0]}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 2000},
+    {"at": 0.1, "actor": 2, "op": "ApplyHeal", "target": {"unit": 1}, "amount": 500},
+    {"at": 0.2, "actor": 2, "op": "ApplyHeal", "target": {"unit": 1}, "amount": 100}
+  ],
+  "checks": [
+    {
+      "at": 0.1,
+      "actor": 1,
+      "lifeState": "Dead",
+      "health": 0,
+      "collisionEnabled": false,
+      "animation": "Death",
+      "killer": 6,
+      "healResult": {"source": 2, "validTarget": false, "adjusted": 0, "applied": 0, "overflow": 0}
+    },
+    {
+      "at": 0.2,
+      "actor": 1,
+      "lifeState": "Dead",
+      "health": 0,
+      "collisionEnabled": false,
+      "animation": "Death",
+      "killer": 6,
+      "healResult": {"source": 2, "validTarget": false, "adjusted": 0, "applied": 0, "overflow": 0}
+    },
+    {
+      "at": 0.1,
+      "events": [
+        {"type": "HealthLost", "target": 1, "source": 6, "amount": 1650},
+        {"type": "Death", "target": 1, "source": 6}
+      ]
+    },
+    {"at": 0.2, "events": []}
+  ]
+}

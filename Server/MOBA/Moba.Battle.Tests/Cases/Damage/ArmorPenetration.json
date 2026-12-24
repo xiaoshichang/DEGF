@@ -1,0 +1,34 @@
+{
+  "intent": "验证穿透只影响当前请求，有效抗性最低为零。",
+  "flow": "先用 10 点穿透打出 155 物伤，再打 90 无穿透物伤。另一组让魔法穿透高于魔抗。",
+  "expected": "两笔物伤分别扣 103 和 56，魔伤按零抗性结算，面板双抗保持原值。",
+  "milestones": ["M6-06"],
+  "duration": 0.2,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [5, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "Physical", "amount": 155, "penetration": 10},
+    {"at": 0.2, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "Physical", "amount": 90}
+  ],
+  "checks": [
+    {"at": 0.1, "actor": 1, "armor": 60, "health": 1547, "damageResult": {"effectiveResistance": 50, "healthLost": 103}},
+    {"at": 0.2, "actor": 1, "armor": 60, "health": 1491, "damageResult": {"effectiveResistance": 60, "healthLost": 56}}
+  ],
+  "variants": [
+    {
+      "duration": 0.1,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [5, 0]}]},
+      "inputs": [
+        {"at": 0.1, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "Magical", "amount": 100, "penetration": 99}
+      ],
+      "checks": [
+        {
+          "at": 0.1,
+          "actor": 1,
+          "magicResist": 45,
+          "health": 1550,
+          "damageResult": {"resistance": 45, "effectiveResistance": 0, "healthLost": 100}
+        }
+      ]
+    }
+  ]
+}

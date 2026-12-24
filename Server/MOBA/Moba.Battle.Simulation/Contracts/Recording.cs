@@ -63,8 +63,12 @@ internal sealed partial class ContractRun
                 var hero = file.Seek(frame).Heroes[seat - 1];
                 return new { count = operations.Length, kinds = operations.Select(e => e.Kind.ToString()).ToArray(),
                     results = operations.Where(e => e.Kind == ReplayOperationKind.Command).Select(e => e.Result.ToString()).ToArray(),
-                    health = hero.Health, maxHealth = hero.MaxHealth, mana = hero.Mana };
+                    health = hero.Health, maxHealth = hero.MaxHealth, mana = hero.Mana,
+                    lifeState = hero.LifeState.ToString(), respawnTime = (decimal)hero.RespawnTime, shield = hero.TotalShield,
+                    animation = hero.CurrentAnimation.Type.ToString(), events = file.Seek(frame).Events.ToArray().Select(e =>
+                        new { type = e.Type.ToString(), source = e.Source.Value, target = e.Target.Value, amount = e.Amount }) };
             case "verify": file.VerifyRepeatability(); break;
+            case "compareSnapshots": frames.CompareReplay(file); break;
             case "seek":
                 player.Seek(d.GetProperty("at").GetDecimal());
                 return new { current = player.Current, cached = ReferenceEquals(file.Seek(player.Current), player.Frame.State) };

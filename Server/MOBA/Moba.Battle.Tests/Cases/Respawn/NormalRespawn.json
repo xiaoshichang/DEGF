@@ -1,0 +1,46 @@
+{
+  "intent": "验证死亡精确持续 8 秒，复活直接恢复生命和法力。",
+  "flow": "在 0.1 秒死亡，初始法力已耗尽，受治疗倍率为 0.65。观察到期前最后一步、到期步和下一步。",
+  "expected": "死亡期间不回蓝。8.1 秒满血满蓝，只发送一次复活事件。",
+  "milestones": ["M6-06"],
+  "duration": 8.11,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 6, "heroId": 1002, "position": [5, 0]}
+    ],
+    "setup": [
+      {"actor": 1, "op": "SpendMana", "amount": 400},
+      {"actor": 1, "op": "Add", "attribute": "HealingReceivedMultiplier", "modifier": "MultiplyCompound", "magnitude": 0.65}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 1800}
+  ],
+  "checks": [
+    {
+      "at": 0.1,
+      "actor": 1,
+      "lifeState": "Dead",
+      "health": 0,
+      "collisionEnabled": false,
+      "animation": "Death",
+      "mana": 0,
+      "respawnTime": 8.1,
+      "until": 8.06
+    },
+    {
+      "at": 8.1,
+      "actor": 1,
+      "lifeState": "Alive",
+      "health": 1650,
+      "collisionEnabled": true,
+      "respawnTime": 0,
+      "fullMana": true,
+      "animation": "Idle"
+    },
+    {"at": 8.1, "events": [{"type": "Respawn", "target": 1}]},
+    {"at": 8.11, "events": []}
+  ]
+}

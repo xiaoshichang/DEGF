@@ -1,0 +1,52 @@
+{
+  "milestones": ["M6-04"],
+  "intent": "验证独立技能与普攻追击并存。",
+  "flow": "同一步先请求普攻，再连续两次提交血契并记录独立请求。",
+  "expected": "血契按序号 2、3 交付，普攻仍使用序号 1 继续追击。",
+  "duration": 0.1,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      { "seat": 1, "heroId": 1005, "position": [0, 0] },
+      { "seat": 6, "heroId": 1001, "position": [6, 0] }
+    ]
+  },
+  "inputs": [
+    {
+      "at": 0,
+      "actor": 1,
+      "op": "Cast",
+      "slot": "BasicAttack",
+      "target": { "unit": 6 }
+    },
+    {
+      "at": 0,
+      "actor": 1,
+      "op": "Cast",
+      "slot": "Skill2"
+    },
+    {
+      "at": 0,
+      "actor": 1,
+      "op": "Cast",
+      "slot": "Skill2"
+    }
+  ],
+  "checks": [
+    {
+      "at": 0.01,
+      "actor": 1,
+      "independent": [
+        "Skill2",
+        "Skill2"
+      ],
+      "independentSequences": [2, 3]
+    },
+    {
+      "at": 0.1,
+      "actor": 1,
+      "sequence": 1,
+      "control": "Chase"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "intent": "验证原英雄复活时保留独立属性修正及原句柄。",
+  "flow": "开局增加 500 最大生命和 15 护甲，死亡复活后依次移除原句柄。",
+  "expected": "复活生命等于有效上限 2150，护甲 75。撤销修正后恢复 1650 和 60，不产生伤害事件。",
+  "milestones": ["M6-06"],
+  "duration": 8.4,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 6, "heroId": 1002, "position": [5, 0]}
+    ],
+    "setup": [
+      {"actor": 1, "op": "Add", "attribute": "MaxHealth", "modifier": "AddBase", "magnitude": 500},
+      {"actor": 1, "op": "Add", "attribute": "Armor", "modifier": "AddBase", "magnitude": 15}
+    ]
+  },
+  "inputs": [
+    {"at": 0.2, "actor": 6, "op": "Kill", "target": {"unit": 1}},
+    {"at": 8.3, "actor": 1, "op": "Remove", "handle": 1},
+    {"at": 8.4, "actor": 1, "op": "Remove", "handle": 2}
+  ],
+  "checks": [
+    {
+      "at": 0.2,
+      "actor": 1,
+      "lifeState": "Dead",
+      "health": 0,
+      "collisionEnabled": false,
+      "animation": "Death",
+      "maxHealth": 2150,
+      "armor": 75
+    },
+    {
+      "at": 8.2,
+      "actor": 1,
+      "lifeState": "Alive",
+      "health": 2150,
+      "collisionEnabled": true,
+      "respawnTime": 0,
+      "maxHealth": 2150,
+      "armor": 75
+    },
+    {"at": 8.3, "actor": 1, "health": 1650, "maxHealth": 1650, "armor": 75},
+    {"at": 8.3, "events": []},
+    {"at": 8.4, "actor": 1, "armor": 60}
+  ]
+}

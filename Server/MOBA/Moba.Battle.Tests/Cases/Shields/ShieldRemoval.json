@@ -1,0 +1,21 @@
+{
+  "intent": "验证护盾句柄的单位作用域和自然到期。",
+  "flow": "两个目标分别得到 1 号盾，手动移除一方的 1 号盾，另一方在到期时受击。",
+  "expected": "手动移除只影响指定目标。到期的盾不再吸收伤害，移除和到期均不产生吸收事件。",
+  "milestones": ["M6-06"],
+  "duration": 0.6,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [5, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "AddShield", "target": {"unit": 1}, "type": "Universal", "amount": 30, "duration": 5},
+    {"at": 0.1, "actor": 1, "op": "AddShield", "target": {"unit": 6}, "type": "Universal", "amount": 50, "duration": 0.5},
+    {"at": 0.2, "actor": 1, "op": "RemoveShield", "target": {"unit": 1}, "handle": 1},
+    {"at": 0.6, "actor": 1, "op": "ApplyDamage", "target": {"unit": 6}, "type": "True", "amount": 10}
+  ],
+  "checks": [
+    {"at": 0.2, "actor": 1, "shield": 0},
+    {"at": 0.2, "actor": 6, "shield": 50, "until": 0.56},
+    {"at": 0.2, "events": []},
+    {"at": 0.6, "actor": 6, "shield": 0, "damageResult": {"shieldAbsorbed": 0, "healthLost": 10}},
+    {"at": 0.6, "events": [{"type": "HealthLost", "target": 6, "source": 1, "amount": 10}]}
+  ]
+}

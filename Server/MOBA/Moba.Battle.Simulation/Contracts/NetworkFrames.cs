@@ -6,6 +6,31 @@ internal sealed class NetworkFrames
     internal BattleFrameSnapshot[] Packets { get; }
     internal BattleFrameState[] States { get; }
 
+    private static void CompareLife(BattleFrameState left, BattleFrameState right, int step)
+    {
+        for (int i = 0; i < left.Heroes.Length; ++i)
+        {
+            ref readonly var a = ref left.Heroes[i];
+            ref readonly var b = ref right.Heroes[i];
+            if (a.LifeState != b.LifeState || a.RespawnTime != b.RespawnTime || a.Health != b.Health || a.Mana != b.Mana ||
+                a.PhysicalShield != b.PhysicalShield || a.MagicalShield != b.MagicalShield || a.UniversalShield != b.UniversalShield ||
+                a.CurrentAnimation.Type != b.CurrentAnimation.Type || a.CurrentAnimation.StartTime != b.CurrentAnimation.StartTime ||
+                a.CurrentAnimation.Sequence != b.CurrentAnimation.Sequence || a.Position != b.Position)
+                throw new ScenarioFailure($"Snapshot life state differs at step {step}, seat {i + 1}.");
+        }
+    }
+
+    internal void CompareReplay(BattleReplayFile replay)
+    {
+        if (replay.Count + 1 != States.Length) throw new ScenarioFailure("Replay and snapshots have different durations.");
+        for (int i = 1; i < States.Length; ++i)
+        {
+            var actual = replay.Seek(i);
+            CompareLife(States[i], actual, i);
+            if (!actual.Events.SequenceEqual(States[i].Events)) throw new ScenarioFailure($"Replay events differ at step {i}.");
+        }
+    }
+
     internal NetworkFrames(ScenarioRun run, int[]? fullSteps = null)
     {
         var battle = run.Runner.Battle;
@@ -33,6 +58,7 @@ internal sealed class NetworkFrames
                 var other = new BattleFrameState();
                 if (!decoder.TryDecode(delta, States[i - 1], other) || !other.Events.SequenceEqual(States[i].Events))
                     throw new ScenarioFailure($"Full and Delta events differ at {i}.");
+                CompareLife(States[i], other, i);
             }
             if (!battle.FrameEvents.SequenceEqual(States[i].Events))
                 throw new ScenarioFailure($"Events differ after snapshot decoding at {i}.");

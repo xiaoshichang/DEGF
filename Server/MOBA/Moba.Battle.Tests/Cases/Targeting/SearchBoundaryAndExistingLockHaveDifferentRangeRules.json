@@ -1,0 +1,101 @@
+{
+  "milestones": ["M6-04"],
+  "intent": "区分首次搜索范围和已有目标的保留条件。",
+  "flow": "在搜索边界自动普攻，移动远离后重复攻击，再依次击杀原目标和另一名敌人。",
+  "expected": "出圈后仍保留原序号，死亡不自动转火，新请求可重新选敌，无人可选时报告 NoCandidate。",
+  "duration": 0.4,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      { "seat": 1, "heroId": 1001, "position": [0, 0] },
+      { "seat": 6, "heroId": 1002, "position": [8, 0] },
+      { "seat": 7, "heroId": 1002, "position": [-8.0001, 0] }
+    ]
+  },
+  "inputs": [
+    {
+      "at": 0,
+      "actor": 1,
+      "op": "Move",
+      "stick": [-127, 0]
+    },
+    {
+      "at": 0,
+      "actor": 1,
+      "op": "Cast",
+      "slot": "BasicAttack"
+    },
+    {
+      "at": 0.1,
+      "actor": 1,
+      "op": "Cast",
+      "slot": "BasicAttack"
+    },
+    {
+      "at": 0.2,
+      "actor": 6,
+      "op": "Damage",
+      "amount": 9999
+    },
+    {
+      "at": 0.3,
+      "actor": 1,
+      "op": "Cast",
+      "slot": "BasicAttack"
+    },
+    {
+      "at": 0.4,
+      "actor": 7,
+      "op": "Damage",
+      "amount": 9999
+    },
+    {
+      "at": 0.4,
+      "actor": 1,
+      "op": "Cast",
+      "slot": "BasicAttack"
+    }
+  ],
+  "checks": [
+    {
+      "actor": 1,
+      "command": 2,
+      "result": "Accepted",
+      "status": "RequiresChase"
+    },
+    {
+      "at": 0.01,
+      "actor": 1,
+      "until": 0.1,
+      "target": { "unit": 6 }
+    },
+    {
+      "at": 0.1,
+      "actor": 1,
+      "sequence": 2
+    },
+    {
+      "at": 0.2,
+      "actor": 1,
+      "hasIntent": false,
+      "control": "Manual"
+    },
+    {
+      "at": 0.3,
+      "actor": 1,
+      "target": { "unit": 7 }
+    },
+    {
+      "actor": 1,
+      "command": 5,
+      "result": "InvalidTarget",
+      "status": "Invalid",
+      "failure": "NoCandidate"
+    },
+    {
+      "at": 0.4,
+      "actor": 1,
+      "hasIntent": false
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "intent": "验证同一步的首次致死归属不会被后续高额伤害覆盖。",
+  "flow": "7 号和 6 号依次命中 1 号，第一击恰好致死，第二击也足以单独致死。",
+  "expected": "7 号获得唯一击杀。第二击目标无效，无额外扣血、死亡或过量伤害。",
+  "milestones": ["M6-06"],
+  "duration": 0.2,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 6, "heroId": 1002, "position": [5, 0]},
+      {"seat": 7, "heroId": 1003, "position": [4, 1]}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 7, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 1650},
+    {"at": 0.1, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 4000}
+  ],
+  "checks": [
+    {
+      "at": 0.1,
+      "actor": 1,
+      "lifeState": "Dead",
+      "health": 0,
+      "collisionEnabled": false,
+      "animation": "Death",
+      "killer": 7,
+      "damageResult": {"index": 0, "source": 7, "lethal": true, "overkill": 0}
+    },
+    {
+      "at": 0.1,
+      "actor": 1,
+      "damageResult": {"index": 1, "source": 6, "outcome": "InvalidTarget", "lethal": false, "healthLost": 0, "overkill": 0}
+    },
+    {
+      "at": 0.1,
+      "events": [
+        {"type": "HealthLost", "target": 1, "source": 7, "amount": 1650},
+        {"type": "Death", "target": 1, "source": 7}
+      ]
+    },
+    {"at": 0.2, "events": []},
+    {"at": 0.2, "actor": 1, "killer": 7, "respawnTime": 8.1}
+  ]
+}

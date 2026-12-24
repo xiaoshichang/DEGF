@@ -1,0 +1,58 @@
+{
+  "format": "contract",
+  "intent": "验证吸收、扣血、死亡三条事件在写入前整笔检查容量。",
+  "flow": "同一步先直接扣血多次，再向持盾单位提交致死伤害。参数组分别留下 3 或 2 个空位。",
+  "expected": "三个空位时恰好写满 128 条，下一步清空。两个空位时结算报错，盾、生命和阶段都不改变。",
+  "milestones": ["M6-06", "M6-T"],
+  "initial": {
+    "seed": 100,
+    "duration": 0.2,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 6, "heroId": 1002, "position": [5, 0]}
+    ],
+    "setup": [
+      {"actor": 1, "op": "AddShield", "target": {"unit": 1}, "type": "Universal", "amount": 50, "duration": 5}
+    ]
+  },
+  "rows": [
+    {
+      "inputs": [
+        {
+          "op": "schedule",
+          "commands": [
+            {"at": 0.1, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 2000}
+          ]
+        },
+        {"op": "start"},
+        {"op": "until", "at": 0.06},
+        {"op": "resource", "action": "damage", "amount": 1, "repeat": 125},
+        {"op": "step"},
+        {"op": "state", "as": "state"},
+        {"op": "eventCount", "as": "count"},
+        {"op": "step"},
+        {"op": "eventCount", "as": "next"}
+      ],
+      "checks": {"state": {"lifeState": "Dead", "universalShield": 0, "health": 0}, "count": 128, "next": 0}
+    },
+    {
+      "inputs": [
+        {
+          "op": "schedule",
+          "commands": [
+            {"at": 0.1, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 2000}
+          ]
+        },
+        {"op": "start"},
+        {"op": "until", "at": 0.06},
+        {"op": "resource", "action": "damage", "amount": 1, "repeat": 126},
+        {"op": "step", "as": "limit"},
+        {"op": "state", "as": "state"}
+      ],
+      "checks": {
+        "limit": {"throws": "InvalidOperationException", "contains": ["128"]},
+        "state": {"lifeState": "Alive", "health": 1524, "universalShield": 50, "colliderPresent": true}
+      }
+    }
+  ]
+}

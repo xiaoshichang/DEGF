@@ -1,0 +1,28 @@
+{
+  "intent": "验证免疫和格挡共存时的优先级。",
+  "flow": "先添加一次格挡，再添加 0.2 秒免疫，连续三次受击。",
+  "expected": "第一击免疫且保留格挡，第二击格挡，第三击扣血。",
+  "milestones": ["M6-06"],
+  "duration": 0.3,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 6, "heroId": 1002, "position": [5, 0]}
+    ],
+    "setup": [
+      {"actor": 1, "op": "AddDefense", "target": {"unit": 1}, "type": "State.Block", "duration": 2},
+      {"actor": 1, "op": "AddDefense", "target": {"unit": 1}, "type": "State.DamageImmune", "duration": 0.2}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 25},
+    {"at": 0.2, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 25},
+    {"at": 0.3, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 25}
+  ],
+  "checks": [
+    {"at": 0.1, "actor": 1, "damageResult": {"outcome": "Immune"}},
+    {"at": 0.2, "actor": 1, "health": 1650, "damageResult": {"outcome": "Blocked"}},
+    {"at": 0.3, "actor": 1, "health": 1625, "damageResult": {"outcome": "Applied"}}
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "intent": "验证同一时刻按照请求顺序更新生命。",
+  "flow": "满血时同一步先受伤再治疗。另一组将两次操作对调。",
+  "expected": "先受伤时治疗实得 80，剩余 1630 生命。先治疗时全部溢出，剩余 1550 生命。",
+  "milestones": ["M6-06"],
+  "duration": 0.1,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [5, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 100},
+    {"at": 0.1, "actor": 1, "op": "ApplyHeal", "target": {"unit": 1}, "amount": 80}
+  ],
+  "checks": [
+    {"at": 0.1, "actor": 1, "health": 1630, "healResult": {"applied": 80, "overflow": 0}},
+    {
+      "at": 0.1,
+      "events": [
+        {"type": "HealthLost", "target": 1, "source": 6, "amount": 100},
+        {"type": "Healed", "target": 1, "source": 1, "amount": 80}
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "duration": 0.1,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [5, 0]}]},
+      "inputs": [
+        {"at": 0.1, "actor": 1, "op": "ApplyHeal", "target": {"unit": 1}, "amount": 80},
+        {"at": 0.1, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 100}
+      ],
+      "checks": [
+        {"at": 0.1, "actor": 1, "health": 1550, "healResult": {"applied": 0, "overflow": 80}},
+        {"at": 0.1, "events": [{"type": "HealthLost", "target": 1, "source": 6, "amount": 100}]}
+      ]
+    }
+  ]
+}

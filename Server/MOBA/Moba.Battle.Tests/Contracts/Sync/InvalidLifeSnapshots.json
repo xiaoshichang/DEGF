@@ -1,0 +1,38 @@
+{
+  "format": "contract",
+  "intent": "验证非法生命阶段、护盾和事件不能写入历史。",
+  "flow": "在有效基准上分别替换护盾和生命组件字段、事件数值，再提交合法格挡事件。",
+  "expected": "拒绝负盾、待死亡、存活时有复活时刻、带血死亡和事件数值错误，接受零数值格挡。",
+  "milestones": ["M6-06", "M6-T"],
+  "initial": {
+    "seed": 100,
+    "duration": 0.1,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 6, "heroId": 1002, "position": [5, 0]}
+    ]
+  },
+  "inputs": [
+    {"op": "start"},
+    {"op": "network", "action": "capture", "full": []},
+    {"op": "network", "action": "proxy"},
+    {"op": "network", "action": "decodePayload", "frame": 2, "as": "negativeShield", "hex": "00014001FFFFFFFF00"},
+    {"op": "network", "action": "decodePayload", "frame": 2, "as": "pending", "hex": "000110020100"},
+    {"op": "network", "action": "decodePayload", "frame": 2, "as": "deadWithHealth", "hex": "000110020200"},
+    {"op": "network", "action": "decodePayload", "frame": 2, "as": "liveRespawn", "hex": "000110010001388000"},
+    {"op": "network", "action": "decodePayload", "frame": 2, "as": "zeroAbsorb", "hex": "00000105000000060000000100000000"},
+    {"op": "network", "action": "decodePayload", "frame": 2, "as": "positiveDeath", "hex": "00000108000000060000000100000001"},
+    {"op": "network", "action": "decodePayload", "frame": 2, "as": "positiveRespawn", "hex": "00000109000000000000000100000001"},
+    {"op": "network", "action": "decodePayload", "frame": 2, "as": "validBlock", "hex": "00000107000000060000000100000000"}
+  ],
+  "checks": {
+    "negativeShield": false,
+    "pending": false,
+    "deadWithHealth": false,
+    "liveRespawn": false,
+    "zeroAbsorb": false,
+    "positiveDeath": false,
+    "positiveRespawn": false,
+    "validBlock": true
+  }
+}

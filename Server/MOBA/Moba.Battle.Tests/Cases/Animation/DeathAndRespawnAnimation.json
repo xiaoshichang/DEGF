@@ -1,0 +1,86 @@
+{
+  "intent": "验证死亡与复活动画的序号、前一状态及开始秒数。",
+  "flow": "从待机开始移动，跑步中死亡，等到普通复活。另覆盖零秒死亡和复活当步再次致死。",
+  "expected": "死亡段从死亡时刻开始且序号稳定，复活进入待机，上一段为死亡。复活当步再次死亡时，死亡动画从新致死点开始。",
+  "milestones": ["M6-06"],
+  "duration": 8.5,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [5, 0]}]},
+  "inputs": [
+    {"at": 0, "actor": 1, "op": "Move", "stick": [127, 0]},
+    {"at": 0.5, "actor": 6, "op": "Kill", "target": {"unit": 1}}
+  ],
+  "checks": [
+    {"at": 0, "actor": 1, "animation": "Idle", "animationSequence": 1},
+    {"at": 0.1, "actor": 1, "animation": "Run", "previousAnimation": "Idle", "animationSequence": 2, "animationStartTime": 0},
+    {
+      "at": 0.5,
+      "actor": 1,
+      "animation": "Death",
+      "previousAnimation": "Run",
+      "animationSequence": 3,
+      "animationStartTime": 0.5,
+      "until": 8.46
+    },
+    {"at": 8.5, "actor": 1, "animation": "Idle", "previousAnimation": "Death", "animationSequence": 4, "animationStartTime": 8.5}
+  ],
+  "variants": [
+    {
+      "duration": 8.2,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [5, 0]}]},
+      "inputs": [
+        {"at": 0.1, "actor": 6, "op": "Kill", "target": {"unit": 1}},
+        {"at": 8.1, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 1650}
+      ],
+      "checks": [
+        {"at": 0.1, "actor": 1, "animation": "Death", "animationStartTime": 0.1},
+        {"at": 8.1, "actor": 1, "lifeState": "Dead", "respawnTime": 16.1, "animation": "Death",
+          "previousAnimation": "Death", "animationSequence": 3, "animationStartTime": 8.1, "until": 8.2},
+        {"at": 8.1, "events": [
+          {"type": "Respawn", "target": 1},
+          {"type": "HealthLost", "source": 6, "target": 1, "amount": 1650},
+          {"type": "Death", "source": 6, "target": 1}
+        ]}
+      ]
+    },
+    {
+      "duration": 8,
+      "initial": {
+        "seed": 100,
+        "heroes": [
+          {"seat": 1, "heroId": 1001, "position": [0, 0]},
+          {"seat": 6, "heroId": 1002, "position": [5, 0]}
+        ],
+        "setup": [
+          {"actor": 6, "op": "Kill", "target": {"unit": 1}}
+        ]
+      },
+      "inputs": [],
+      "checks": [
+        {
+          "at": 0,
+          "actor": 1,
+          "lifeState": "Dead",
+          "health": 0,
+          "collisionEnabled": false,
+          "animation": "Death",
+          "animationSequence": 1,
+          "animationStartTime": 0,
+          "respawnTime": 8
+        },
+        {"at": 0, "events": []},
+        {
+          "at": 8,
+          "actor": 1,
+          "lifeState": "Alive",
+          "health": 1650,
+          "collisionEnabled": true,
+          "respawnTime": 0,
+          "animation": "Idle",
+          "previousAnimation": "Death",
+          "animationSequence": 2,
+          "animationStartTime": 8
+        }
+      ]
+    }
+  ]
+}

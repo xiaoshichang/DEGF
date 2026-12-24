@@ -140,7 +140,7 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 
 在两端都能看到同一英雄时，用 [GM 命令](#实际属性与资源修改)依次执行 `battle.resource.damage 200`、`battle.resource.heal 100`、`battle.resource.spendMana 100` 和 `battle.resource.restoreMana 30`。两端各按实际变化显示一次红色扣血、绿色治疗和蓝色法力数字。观察整秒回蓝时只有法力值变化。再执行 `battle.debug.properties`，检查主动作开始、阶段切换、再次开始、空差异和结束，探针不会提交技能。
 
-[同一步扣血回满](../Server/MOBA/Moba.Battle.Tests/Cases/M6-05/SameStepLossAndHealing.json)可以从 REPLAYS 打开。第 0.5 秒两个英雄的血条都保持满值，第一席有三条反馈，第二席有两条。拖过该时刻不补播，退回之前再播放应重新出现。暂停时反馈保持原进度，重开后旧局反馈应全部消失。
+[同一步扣血回满](../Server/MOBA/Moba.Battle.Tests/Cases/Events/SameStepLossAndHealing.json)可以从 REPLAYS 打开。第 0.5 秒两个英雄的血条都保持满值，第一席有三条反馈，第二席有两条。拖过该时刻不补播，退回之前再播放应重新出现。暂停时反馈保持原进度，重开后旧局反馈应全部消失。
 
 ### 战斗技能操作
 
@@ -678,6 +678,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 dotnet test Server/MOBA/Moba.Battle.Tests
 dotnet test Server/MOBA/Moba.Battle.Tests --filter "Milestone=M6-04"
 dotnet test Server/MOBA/Moba.Battle.Tests --filter "Milestone=M6-05"
+dotnet test Server/MOBA/Moba.Battle.Tests --filter "Milestone=M6-06"
 dotnet run --project Server/MOBA/Moba.Battle.Tools -- sample example.json
 dotnet run --project Server/MOBA/Moba.Battle.Tools -- verify example.json
 dotnet run --project Server/MOBA/Moba.Battle.Tools -- play example.json
@@ -686,7 +687,7 @@ dotnet run -c Release --project Server/MOBA/Moba.Battle.Tools -- bench 100 10
 
 ### JSON 场景和输入录像
 
-[用例目录](../Server/MOBA/Moba.Battle.Tests/Cases/)按技能 ID 或里程碑组织。每个 JSON 文件对应一个用例。保留 `intent`、`flow` 和 `expected` 说明意图、流程和预期。可参考[摇杆与追击切换](../Server/MOBA/Moba.Battle.Tests/Cases/M6-04/Scenarios/TurnReleaseAndTakeOver.json)、[生命修正](../Server/MOBA/Moba.Battle.Tests/Cases/M6-02/Attributes/AggregatesBaseAndPercentageAndClampsOnRemoval.json)和[蓄力技能](../Server/MOBA/Moba.Battle.Tests/Cases/Abilities/100703.json)。
+[用例目录](../Server/MOBA/Moba.Battle.Tests/Cases/)按功能组织，技能场景按技能 ID 命名。场景和契约通过顶层 `milestones` 数组保留里程碑筛选，技能场景由发现器按技能 ID 自动归类。每个 JSON 文件对应一个用例。保留 `intent`、`flow` 和 `expected` 说明意图、流程和预期。可参考[摇杆与追击切换](../Server/MOBA/Moba.Battle.Tests/Cases/Chase/TurnReleaseAndTakeOver.json)、[生命修正](../Server/MOBA/Moba.Battle.Tests/Cases/Attributes/AggregatesBaseAndPercentageAndClampsOnRemoval.json)和[蓄力技能](../Server/MOBA/Moba.Battle.Tests/Cases/Abilities/100703.json)。
 
 | 数据 | 约定 |
 | --- | --- |
@@ -701,12 +702,12 @@ dotnet run -c Release --project Server/MOBA/Moba.Battle.Tools -- bench 100 10
 - `Damage`、`Heal`、`SpendMana`、`RestoreMana` 指定 `amount`。`Add`、`Update` 指定 `attribute`、`modifier` 和 `magnitude`。每个英雄的修正从 1 独立编号，`Update` 和 `Remove` 指定 `handle`。
 - `ApplyDamage`、`ApplyHeal`、`AddShield`、`RemoveShield`、`AddDefense`、`Kill`、`Respawn` 使用 `actor` 作来源，`target.unit` 作目标。它们按声明顺序入队，在移动后结算。初态的 `setup` 单独在零秒结算且不交付事件。录像只保存初态和输入。
 - 伤害写 `type`（Physical、Magical、True）、`amount`，可选 `penetration` 和 `tags` 路径数组。治疗写 `amount`。加盾写 `type`（Physical、Magical、Universal）、整数 `amount` 和 `duration`，移除写目标的 `handle`。防御写 `type`（State.DamageImmune、State.Block）、`duration` 和可选过滤数组 `tags`。
-- 状态检查支持 `lifeState`、`respawnTime`、`killer`、`collisionEnabled`、`animation`、`shield` 总量及 `physicalShield`、`magicalShield`、`universalShield`。死亡、复活、免疫、格挡的事件量为 0，可省略。
+- 状态检查支持 `lifeState`、`respawnTime`、`killer`、`collisionEnabled`、`animation`、`shield` 总量及 `physicalShield`、`magicalShield`、`universalShield`。`colliderPresent` 通过碰撞世界查询英雄所在位置，验证碰撞体实际可命中。`animationSequence`、`animationStartTime` 和 `previousAnimation` 可验证同一动画再次进入的时间与序号。死亡、复活、免疫、格挡的事件量为 0，可省略。
 - `damageResult` 和 `healResult` 检查当步该目标的第 `index` 笔同类结果，默认从 0 开始。例如 `{"damageResult":{"effectiveResistance":50,"mitigatedDamage":103,"healthLost":103}}`。逐盾记录用 `absorptions` 数组，每项含 `handle`、`amount`、`broken`。治疗结果可检查 `adjusted`、`applied` 和 `overflow`。
 - [BattleCase](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleCase.cs)负责输入编译。[BattleCaseRunner](../Server/MOBA/Moba.Battle.Simulation/BattleCaseRunner.cs)负责检查条件。测试和播放都通过 [BattleReplaySimulation](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleReplaySimulation.cs) 运行独立的权威 `BattleInstance`，使用同一套整秒回蓝、指令、选敌和移动系统。检查条件不会影响战斗。失败场景可直接打开查看。
 
 ```powershell
-$case = 'Server/MOBA/Moba.Battle.Tests/Cases/M6-04/Scenarios/TurnReleaseAndTakeOver.json'
+$case = 'Server/MOBA/Moba.Battle.Tests/Cases/Chase/TurnReleaseAndTakeOver.json'
 dotnet run --project Server/MOBA/Moba.Battle.Tools -- verify $case
 dotnet run --project Server/MOBA/Moba.Battle.Tools -- play $case
 ```
@@ -749,10 +750,13 @@ dotnet test Server/MOBA/Moba.Battle.Tests --filter "AbilityId=100703"
 | 筛选值 | 用例入口 | 主要验证内容 |
 | --- | --- | --- |
 | M6-01 | [英雄装配](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/)、[30 个技能](../Server/MOBA/Moba.Battle.Tests/Cases/Abilities/) | 十席开局、本地定义、普攻与技能槽、配置校验和开局摘要 |
-| M6-02 | [属性场景](../Server/MOBA/Moba.Battle.Tests/Cases/M6-02/)、[资源](../Server/MOBA/Moba.Battle.Tests/Contracts/Resources/) | 修正叠加、攻速与射程、最强减速与重伤、资源变化通知、死亡和停步变速 |
-| M6-03 | [修正归属](../Server/MOBA/Moba.Battle.Tests/Cases/M6-03/)、[输入队列](../Server/MOBA/Moba.Battle.Tests/Contracts/Sync/)、[GM](../Server/MOBA/Moba.Battle.Tests/Contracts/Diagnostics/) | 跨英雄和跨局句柄、整组替换、失败原子性、整秒恢复与输入顺序、业务拒绝后的累计确认 |
-| M6-04 | [指令与意图](../Server/MOBA/Moba.Battle.Tests/Cases/M6-04/)、[冲突规则](../Server/MOBA/Moba.Battle.Tests/Contracts/Rules/)、[选敌](../Server/MOBA/Moba.Battle.Tests/Contracts/Targeting/)、[追击与快照](../Server/MOBA/Moba.Battle.Tests/Contracts/Chase/) | 编解码、按住与蓄力、阶段覆盖、阵营与距离、换路、控制权、双目标锁定和主控预测还原 |
-| M6-05 | [资源场景](../Server/MOBA/Moba.Battle.Tests/Cases/M6-05/)、[事件契约](../Server/MOBA/Moba.Battle.Tests/Contracts/M6-05/) | 同步主动作、按序交付反馈、仅事件差异、历史复用、非法事件、容量、预测和回放跳转 |
+| M6-02 | [属性场景](../Server/MOBA/Moba.Battle.Tests/Cases/Attributes/)、[资源](../Server/MOBA/Moba.Battle.Tests/Contracts/Resources/) | 修正叠加、攻速与射程、最强减速与重伤、资源变化通知、死亡和停步变速 |
+| M6-03 | [修正归属](../Server/MOBA/Moba.Battle.Tests/Cases/Modifiers/)、[输入队列](../Server/MOBA/Moba.Battle.Tests/Contracts/Sync/)、[GM](../Server/MOBA/Moba.Battle.Tests/Contracts/Diagnostics/) | 跨英雄和跨局句柄、整组替换、失败原子性、整秒恢复与输入顺序、业务拒绝后的累计确认 |
+| M6-04 | [指令与意图](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/)、[冲突规则](../Server/MOBA/Moba.Battle.Tests/Contracts/Rules/)、[选敌](../Server/MOBA/Moba.Battle.Tests/Contracts/Targeting/)、[追击与快照](../Server/MOBA/Moba.Battle.Tests/Contracts/Chase/) | 编解码、按住与蓄力、阶段覆盖、阵营与距离、换路、控制权、双目标锁定和主控预测还原 |
+| M6-05 | [资源场景](../Server/MOBA/Moba.Battle.Tests/Cases/Events/)、[事件契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Events/) | 同步主动作、按序交付反馈、仅事件差异、历史复用、非法事件、容量、预测和回放跳转 |
+| M6-06 | [伤害](../Server/MOBA/Moba.Battle.Tests/Cases/Damage/)、[防御](../Server/MOBA/Moba.Battle.Tests/Cases/Defense/)、[护盾](../Server/MOBA/Moba.Battle.Tests/Cases/Shields/)、[治疗](../Server/MOBA/Moba.Battle.Tests/Cases/Healing/)、[结算](../Server/MOBA/Moba.Battle.Tests/Cases/Settlement/)、[死亡](../Server/MOBA/Moba.Battle.Tests/Cases/Death/)、[复活](../Server/MOBA/Moba.Battle.Tests/Cases/Respawn/)、[动画](../Server/MOBA/Moba.Battle.Tests/Cases/Animation/)、[事件](../Server/MOBA/Moba.Battle.Tests/Cases/Events/SettlementEvents.json) | 来源标签、局部穿透、逐盾吸收、致死归属、复活与碰撞、快照、GM 和录像重算 |
+
+从 REPLAYS 打开 [DeathAndRespawnAnimation.json](../Server/MOBA/Moba.Battle.Tests/Cases/Animation/DeathAndRespawnAnimation.json) 可观察跑步、倒地与复活。路径追加 `#1` 可观察复活当步再次致死。用 [SettlementRoundTrip.json](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/SettlementRoundTrip.json) 检查录制后重算的状态与事件是否逐步匹配实际编码的快照。该文件属于契约测试，由测试驱动执行。
 
 30 个技能逐个核对输入方式、指示器、目标与槽位，再把对应指令送入正式战斗逻辑，检查解析结果和意图。手势采集、头像与血条、指示器绘制及双端弱网体验仍需 Unity 联机验收。主动作阶段由调试探针验证同步与还原，状态限制只验证编译与仲裁接口，技能执行和 Buff 结算随对应里程碑接入。
 

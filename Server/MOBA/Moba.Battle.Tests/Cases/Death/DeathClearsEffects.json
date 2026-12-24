@@ -1,0 +1,31 @@
+{
+  "intent": "验证死亡清除本应持续到复活后的护盾、免疫与格挡。",
+  "flow": "为英雄叠加 15 秒的三类盾和两项防御，直接击杀后等待普通复活，再造成伤害。",
+  "expected": "死亡时所有护盾清零。复活后第一击直接扣除 20 生命，无残留防御。",
+  "milestones": ["M6-06"],
+  "duration": 8.3,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 6, "heroId": 1002, "position": [5, 0]}
+    ],
+    "setup": [
+      {"actor": 1, "op": "AddShield", "target": {"unit": 1}, "type": "Physical", "amount": 50, "duration": 15},
+      {"actor": 1, "op": "AddShield", "target": {"unit": 1}, "type": "Magical", "amount": 50, "duration": 15},
+      {"actor": 1, "op": "AddShield", "target": {"unit": 1}, "type": "Universal", "amount": 50, "duration": 15},
+      {"actor": 1, "op": "AddDefense", "target": {"unit": 1}, "type": "State.Block", "duration": 15},
+      {"actor": 1, "op": "AddDefense", "target": {"unit": 1}, "type": "State.DamageImmune", "duration": 15}
+    ]
+  },
+  "inputs": [
+    {"at": 0.2, "actor": 6, "op": "Kill", "target": {"unit": 1}},
+    {"at": 8.3, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 20}
+  ],
+  "checks": [
+    {"at": 0, "actor": 1, "shield": 150},
+    {"at": 0.2, "actor": 1, "lifeState": "Dead", "health": 0, "collisionEnabled": false, "animation": "Death", "shield": 0},
+    {"at": 8.2, "actor": 1, "lifeState": "Alive", "health": 1650, "collisionEnabled": true, "respawnTime": 0, "shield": 0},
+    {"at": 8.3, "actor": 1, "health": 1630, "damageResult": {"outcome": "Applied", "shieldAbsorbed": 0, "healthLost": 20}}
+  ]
+}

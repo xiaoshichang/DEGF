@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Moba.Server/Battle/PlayerInputQueue.cs" Link="PlayerInputQueue.cs" />
+    <Compile Include="../Moba.Server/Battle/BattleSettlementCommands.cs" Link="BattleSettlementCommands.cs" />
     <Compile Include="../Moba.Server/Battle/BattleAttributeCommands.cs" Link="BattleAttributeCommands.cs" />
     <Compile Include="../Moba.Server/Battle/BattleTargetDiagnostics.cs" Link="BattleTargetDiagnostics.cs" />
     <ProjectReference Include="../Moba.Shared.Battle/Moba.Shared.Battle.csproj" />

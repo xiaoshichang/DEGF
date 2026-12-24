@@ -1,0 +1,76 @@
+{
+  "format": "contract",
+  "intent": "验证全量和差异快照在护盾、死亡与复活步产生一致的生命状态和事件。",
+  "flow": "给目标叠加三类盾，物理命中后直接致死。分别从全量和差异帧还原代理，再跳到复活帧。",
+  "expected": "代理恢复正确的各盾余量、生命、碰撞与动画。阶段切换不重复产生权威事件。",
+  "milestones": ["M6-06", "M6-T"],
+  "initial": {
+    "seed": 100,
+    "duration": 8.3,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 6, "heroId": 1002, "position": [5, 0]}
+    ]
+  },
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0.1, "actor": 1, "op": "AddShield", "target": {"unit": 1}, "type": "Physical", "amount": 50, "duration": 5},
+        {"at": 0.1, "actor": 1, "op": "AddShield", "target": {"unit": 1}, "type": "Magical", "amount": 30, "duration": 5},
+        {"at": 0.1, "actor": 1, "op": "AddShield", "target": {"unit": 1}, "type": "Universal", "amount": 60, "duration": 5},
+        {"at": 0.15, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "Physical", "amount": 128},
+        {"at": 0.2, "actor": 6, "op": "Kill", "target": {"unit": 1}}
+      ]
+    },
+    {"op": "start"},
+    {"op": "network", "action": "capture", "full": [3, 6, 246]},
+    {"op": "network", "action": "proxy"},
+    {"op": "network", "action": "apply", "frame": 3},
+    {"op": "network", "action": "client", "as": "full"},
+    {"op": "network", "action": "apply", "frame": 5},
+    {"op": "network", "action": "client", "as": "delta"},
+    {"op": "network", "action": "apply", "frame": 6},
+    {"op": "network", "action": "client", "as": "death"},
+    {"op": "network", "action": "apply", "frame": 245},
+    {"op": "network", "action": "client", "as": "waiting"},
+    {"op": "network", "action": "apply", "frame": 246},
+    {"op": "network", "action": "client", "as": "reborn"},
+    {"op": "network", "action": "clientEventCount", "as": "events"}
+  ],
+  "checks": {
+    "full": {
+      "lifeState": "Alive",
+      "colliderPresent": true,
+      "health": 1650,
+      "animation": "Idle",
+      "respawnTime": 0,
+      "physicalShield": 50,
+      "magicalShield": 30,
+      "universalShield": 60
+    },
+    "delta": {
+      "lifeState": "Alive",
+      "colliderPresent": true,
+      "health": 1650,
+      "animation": "Idle",
+      "respawnTime": 0,
+      "physicalShield": 0,
+      "magicalShield": 30,
+      "universalShield": 30
+    },
+    "death": {
+      "lifeState": "Dead",
+      "colliderPresent": false,
+      "health": 0,
+      "animation": "Death",
+      "respawnTime": 8.2,
+      "physicalShield": 0,
+      "magicalShield": 0,
+      "universalShield": 0
+    },
+    "waiting": {"lifeState": "Dead", "colliderPresent": false, "health": 0, "animation": "Death", "respawnTime": 8.2},
+    "reborn": {"lifeState": "Alive", "colliderPresent": true, "health": 1650, "animation": "Idle", "respawnTime": 0, "mana": 400},
+    "events": 0
+  }
+}

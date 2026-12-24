@@ -1,0 +1,49 @@
+{
+  "intent": "验证多层护盾逐笔吸收及未吸收伤害穿透。",
+  "flow": "物理伤害减免后剩余 150，依次经过两层物理盾、通用盾，保留不匹配的魔法盾。",
+  "expected": "三层分别吸收 20、40、30，合并一次吸收反馈，扣血 60。",
+  "milestones": ["M6-06"],
+  "duration": 0.1,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 6, "heroId": 1002, "position": [5, 0]}
+    ],
+    "setup": [
+      {"actor": 1, "op": "AddShield", "target": {"unit": 1}, "type": "Physical", "amount": 40, "duration": 3},
+      {"actor": 1, "op": "AddShield", "target": {"unit": 1}, "type": "Universal", "amount": 30, "duration": 5},
+      {"actor": 1, "op": "AddShield", "target": {"unit": 1}, "type": "Physical", "amount": 20, "duration": 2},
+      {"actor": 1, "op": "AddShield", "target": {"unit": 1}, "type": "Magical", "amount": 75, "duration": 5}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "Physical", "amount": 240}
+  ],
+  "checks": [
+    {
+      "at": 0.1,
+      "actor": 1,
+      "health": 1590,
+      "shield": 75,
+      "magicalShield": 75,
+      "damageResult": {
+        "mitigatedDamage": 150,
+        "absorptions": [
+          {"handle": 3, "amount": 20, "broken": true},
+          {"handle": 1, "amount": 40, "broken": true},
+          {"handle": 2, "amount": 30, "broken": true}
+        ],
+        "shieldAbsorbed": 90,
+        "healthLost": 60
+      }
+    },
+    {
+      "at": 0.1,
+      "events": [
+        {"type": "ShieldAbsorbed", "target": 1, "source": 6, "amount": 90},
+        {"type": "HealthLost", "target": 1, "source": 6, "amount": 60}
+      ]
+    }
+  ]
+}

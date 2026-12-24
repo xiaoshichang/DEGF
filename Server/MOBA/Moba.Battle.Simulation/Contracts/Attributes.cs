@@ -108,6 +108,10 @@ internal sealed partial class ContractRun
         var intent = h.Intent.AbilityIntent;
         return new
         {
+            lifeState = h.Life.State.ToString(), respawnTime = (decimal)h.Life.RespawnTime, animation = h.Animation.Current.Type.ToString(),
+            animationStartTime = (decimal)h.Animation.Current.StartTime, animationSequence = h.Animation.Current.Sequence,
+            colliderPresent = BattleCaseRunner.ColliderPresent(h), physicalShield = h.Shield.Physical,
+            magicalShield = h.Shield.Magical, universalShield = h.Shield.Universal,
             health = h.Resources.CurrentHealth, maxHealth = a.MaxHealth.CurrentValue, baseHealth = a.Health.BaseValue,
             baseMaxHealth = a.MaxHealth.BaseValue, mana = h.Resources.CurrentMana, baseMana = a.Mana.BaseValue,
             missingMana = h.Resources.MissingMana, armor = a.Armor.CurrentValue, tenacity = (decimal)a.Tenacity.CurrentValue,

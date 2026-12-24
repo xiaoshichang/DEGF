@@ -1,0 +1,38 @@
+{
+  "intent": "验证追击对象或双目标中的第二个死亡后立即撤销整组锁定。",
+  "flow": "第一组追击 6 号时将其击杀，另一组锁定 6、7 号后击杀 7 号。",
+  "expected": "当步丢弃原请求与路径，记录目标失效，不自动选择新目标。",
+  "milestones": ["M6-06"],
+  "duration": 0.2,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [5, 0]}]},
+  "inputs": [
+    {"at": 0, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+    {"at": 0.2, "actor": 1, "op": "Kill", "target": {"unit": 6}}
+  ],
+  "checks": [
+    {"at": 0.1, "actor": 1, "control": "Chase", "lock": {"unit": 6}},
+    {"at": 0.2, "actor": 1, "failure": "TargetInvalid", "hasIntent": false, "lock": null, "corners": 0, "control": "None"},
+    {"at": 0.2, "actor": 6, "lifeState": "Dead", "health": 0, "collisionEnabled": false, "animation": "Death"}
+  ],
+  "variants": [
+    {
+      "duration": 0.2,
+      "initial": {
+        "seed": 100,
+        "heroes": [
+          {"seat": 1, "heroId": 1009, "position": [0, 0]},
+          {"seat": 6, "heroId": 1001, "position": [8, 0]},
+          {"seat": 7, "heroId": 1002, "position": [3, 0]}
+        ]
+      },
+      "inputs": [
+        {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"unit": 6, "second": 7}},
+        {"at": 0.2, "actor": 1, "op": "Kill", "target": {"unit": 7}}
+      ],
+      "checks": [
+        {"at": 0.1, "actor": 1, "lock": {"unit": 6, "second": 7}},
+        {"at": 0.2, "actor": 1, "lock": null, "hasIntent": false, "failure": "TargetInvalid"}
+      ]
+    }
+  ]
+}

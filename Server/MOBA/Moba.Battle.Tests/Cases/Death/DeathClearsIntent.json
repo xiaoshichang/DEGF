@@ -1,0 +1,32 @@
+{
+  "intent": "验证死亡清除尚未释放的蓄力意图。",
+  "flow": "铆钉按住三技能后死亡，复活后尝试松开死亡前的操作。",
+  "expected": "死亡时清除按住序号和意图。复活后旧松手指令被判定为过期。",
+  "milestones": ["M6-06"],
+  "duration": 8.3,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1007, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [5, 0]}]},
+  "inputs": [
+    {"at": 0, "actor": 1, "op": "Begin", "slot": "Skill3"},
+    {"at": 0.2, "actor": 6, "op": "Kill", "target": {"unit": 1}},
+    {"at": 8.3, "actor": 1, "op": "Release", "begin": 1, "slot": "Skill3", "target": {"point": [2, 1]}}
+  ],
+  "checks": [
+    {"at": 0.1, "actor": 1, "held": 1, "hasIntent": true},
+    {
+      "at": 0.2,
+      "actor": 1,
+      "lifeState": "Dead",
+      "health": 0,
+      "collisionEnabled": false,
+      "animation": "Death",
+      "control": "None",
+      "hasIntent": false,
+      "corners": 0,
+      "lock": null,
+      "held": 0
+    },
+    {"at": 8.2, "actor": 1, "lifeState": "Alive", "held": 0, "hasIntent": false},
+    {"actor": 1, "command": 2, "result": "StaleOperation"},
+    {"at": 8.3, "actor": 1, "hasIntent": false}
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "milestones": ["M6-05"],
+  "intent": "验证同一步净变化为零时保留全部资源事件。",
+  "flow": "磐盾两次扣血，中间另一席扣血，随后两席回满。",
+  "expected": "两名英雄生命不变，五条反馈保持原序，下一步无事件。",
+  "duration": 2,
+  "initial": {
+    "seed": 100,
+    "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 2, "heroId": 1001, "position": [4, 0]}]
+  },
+  "inputs": [
+    {"at": 0.5, "actor": 1, "op": "Damage", "amount": 100},
+    {"at": 0.5, "actor": 2, "op": "Damage", "amount": 50},
+    {"at": 0.5, "actor": 1, "op": "Damage", "amount": 20},
+    {"at": 0.5, "actor": 1, "op": "Heal", "amount": 120},
+    {"at": 0.5, "actor": 2, "op": "Heal", "amount": 50}
+  ],
+  "checks": [
+    {
+      "at": 0.5,
+      "events": [
+        {"type": "HealthLost", "target": 1, "amount": 100},
+        {"type": "HealthLost", "target": 2, "amount": 50},
+        {"type": "HealthLost", "target": 1, "amount": 20},
+        {"type": "Healed", "target": 1, "amount": 120},
+        {"type": "Healed", "target": 2, "amount": 50}
+      ]
+    },
+    {"at": 0.5, "actor": 1, "health": 1650},
+    {"at": 0.5, "actor": 2, "health": 1650},
+    {"at": 0.51, "events": []}
+  ]
+}

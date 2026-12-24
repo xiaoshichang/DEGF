@@ -1,0 +1,67 @@
+{
+  "milestones": ["M6-04"],
+  "intent": "验证增程会扩大普攻搜索圈且边界包含在射程内。",
+  "flow": "让敌人位于 10 米处，先自动攻击，再增加 2 米射程重试，随后撤销。",
+  "expected": "初次搜索失败，增程后目标就绪且无需移动，撤销后沿用原请求开始追击。",
+  "duration": 0.2,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      { "seat": 1, "heroId": 1002, "position": [0, 0] },
+      { "seat": 6, "heroId": 1001, "position": [10, 0] }
+    ]
+  },
+  "inputs": [
+    {
+      "at": 0,
+      "actor": 1,
+      "op": "Cast",
+      "slot": "BasicAttack"
+    },
+    {
+      "at": 0.1,
+      "actor": 1,
+      "op": "Add",
+      "attribute": "AttackRange",
+      "modifier": "AddBase",
+      "magnitude": 2
+    },
+    {
+      "at": 0.1,
+      "actor": 1,
+      "op": "Cast",
+      "slot": "BasicAttack"
+    },
+    {
+      "at": 0.2,
+      "actor": 1,
+      "op": "Remove",
+      "handle": 1
+    }
+  ],
+  "checks": [
+    {
+      "actor": 1,
+      "command": 1,
+      "result": "InvalidTarget",
+      "status": "Invalid"
+    },
+    {
+      "actor": 1,
+      "command": 2,
+      "result": "Accepted",
+      "status": "Ready"
+    },
+    {
+      "at": 0.1,
+      "actor": 1,
+      "control": "None"
+    },
+    {
+      "at": 0.2,
+      "actor": 1,
+      "control": "Chase",
+      "sequence": 2
+    }
+  ]
+}

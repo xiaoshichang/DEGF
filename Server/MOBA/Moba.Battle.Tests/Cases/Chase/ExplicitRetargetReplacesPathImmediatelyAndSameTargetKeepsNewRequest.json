@@ -1,0 +1,57 @@
+{
+  "milestones": ["M6-04"],
+  "intent": "验证显式换目标和重复普攻的路径处理。",
+  "flow": "先向右追击，随后明确指定左侧敌人，再提交自动普攻。",
+  "expected": "立即转向左侧，重复普攻保留第二条请求和新路径。",
+  "duration": 0.1,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      { "seat": 1, "heroId": 1001, "position": [0, 0] },
+      { "seat": 6, "heroId": 1002, "position": [6, 0] },
+      { "seat": 7, "heroId": 1002, "position": [-6, 0] }
+    ]
+  },
+  "inputs": [
+    {
+      "at": 0,
+      "actor": 1,
+      "op": "Cast",
+      "slot": "BasicAttack",
+      "target": { "unit": 6 }
+    },
+    {
+      "at": 0.05,
+      "actor": 1,
+      "op": "Cast",
+      "slot": "BasicAttack",
+      "target": { "unit": 7 }
+    },
+    {
+      "at": 0.1,
+      "actor": 1,
+      "op": "Cast",
+      "slot": "BasicAttack"
+    }
+  ],
+  "checks": [
+    {
+      "at": 0.01,
+      "actor": 1,
+      "xSign": 1
+    },
+    {
+      "at": 0.05,
+      "actor": 1,
+      "until": 0.1,
+      "path": 2,
+      "sequence": 2
+    },
+    {
+      "at": 0.1,
+      "actor": 1,
+      "xSign": -1,
+      "target": { "unit": 7 }
+    }
+  ]
+}

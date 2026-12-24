@@ -138,9 +138,15 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
         actors.Add(seat, hero);
     }
 
-    private static BattleChange Change(JsonElement data) =>
-        new(data.EnumValue<BattleChangeKind>("op"), data.Int("amount"),
-            data.TryGetProperty("attribute", out _) ? Modifier(data) : default);
+    private static readonly JsonSerializerOptions OperationFields = new() { IncludeFields = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    private static BattleChange Change(JsonElement data)
+    {
+        var kind = data.EnumValue<BattleChangeKind>("op");
+        if (kind >= BattleChangeKind.ApplyDamage)
+            return data.Deserialize<BattleCase.Operation>(OperationFields)!.CombatChange();
+        return new BattleChange(kind, data.Int("amount"), data.TryGetProperty("attribute", out _) ? Modifier(data) : default);
+    }
 
     private static BattleCommand Command(JsonElement c)
     {
@@ -164,7 +170,7 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
         var at = scenario.At(c.GetProperty("at").GetDecimal());
         if (Enum.TryParse<BattleChangeKind>(c.Text("op"), out _))
         {
-            var source = c.TryGetProperty("handle", out var h) ? sources[h.GetInt32() - 1] : null;
+            var source = c.Text("op") is "Update" or "Remove" && c.TryGetProperty("handle", out var h) ? sources[h.GetInt32() - 1] : null;
             sources.Add(at.Change(actor, Change(c), source));
             return;
         }
@@ -222,6 +228,9 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
             case "events": return events;
 #if DEBUG
             case "gm": return Gm(input, Hero(Battle, seat));
+            case "settlementGm":
+                return BattleSettlementCommands.Execute(Hero(Battle, seat), input.Int("target"), input.Text("action"),
+                    input.Field("type").ToString(), input.Field("value").ToString(), input.Field("extra").ToString(), input.Field("tags").ToString());
 #endif
             default: throw new InvalidDataException($"Unknown operation {op}.");
         }

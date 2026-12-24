@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FixedNumerics;
+using Collision2D;
 
 namespace Moba.Battle.Simulation;
 
@@ -88,6 +89,7 @@ public static class BattleCaseRunner
         }
         var independent = new List<(BattleEntityId Hero, BattleAbilityIntent Intent)>();
         using var file = input.Simulate(assets.Heroes, assets.Map, Inspect);
+        file.VerifyRepeatability();
         if (events.Count != 0 || receipts.Count != 0 || state.Any(c => !c.Done))
             throw new ScenarioFailure($"{name}: unreached checks, missing commands {string.Join(", ", receipts.Keys)}.");
 
@@ -202,6 +204,7 @@ public static class BattleCaseRunner
                 "respawnTime" => state.RespawnTime,
                 "killer" => hero.Life.LastDeath?.Context.Instigator.Value ?? 0,
                 "collisionEnabled" => hero.Collision.Enabled,
+                "colliderPresent" => ColliderPresent(hero),
                 "physicalShield" => state.PhysicalShield,
                 "magicalShield" => state.MagicalShield,
                 "universalShield" => state.UniversalShield,
@@ -209,6 +212,9 @@ public static class BattleCaseRunner
                 "direction" => state.Direction,
                 "control" => state.Movement.Control.ToString(),
                 "animation" => state.CurrentAnimation.Type.ToString(),
+                "animationSequence" => state.CurrentAnimation.Sequence,
+                "animationStartTime" => state.CurrentAnimation.StartTime,
+                "previousAnimation" => state.PreviousAnimation.Type.ToString(),
                 "path" => hero.Movement.State.PathID,
                 "corners" => hero.Movement.RemainingPath.Length,
                 "failure" => hero.Movement.LastChaseFailure.ToString(),
@@ -295,6 +301,16 @@ public static class BattleCaseRunner
                 return $"{name}[{index}].{field.Name}: expected {field.Value}, actual {JsonSerializer.Serialize(actual)}.";
         }
         return null;
+    }
+
+    // 检查查询结果中的实际碰撞体，避免仅验证组件缓存的开关。
+    internal static bool ColliderPresent(BattleHero hero)
+    {
+        Span<ColliderId> hits = stackalloc ColliderId[BattleSeat.Capacity];
+        var world = hero.Battle.GetSystem<BattleCollisionSystem>();
+        var shape = ColliderShape2D.CreateCircle(hero.Collision.Radius);
+        var result = world.Overlap(shape, hero.Transform.Position, new CollisionFilter(BattleCollisionSystem.UnitLayer), hits);
+        return hits[..result.WrittenCount].Contains(hero.Collision.ColliderId);
     }
 
     private static bool MatchesSpec(JsonElement check, BattleHero hero, BattleAssets assets)

@@ -1,0 +1,39 @@
+{
+  "format": "contract",
+  "intent": "验证复活当步再次死亡时的两段死亡动画可以同步和重演。",
+  "flow": "在 0.1 秒和 8.1 秒分别致死，第二次死亡步同时编码全量、差异，并用录像重算。",
+  "expected": "快照能连续解码两个不同起点的死亡段，代理保持第二次死亡的开始时间和序号，录像与联机逐步一致。",
+  "milestones": ["M6-06", "M6-T"],
+  "initial": {
+    "seed": 100,
+    "duration": 8.2,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 6, "heroId": 1002, "position": [5, 0]}
+    ]
+  },
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0.1, "actor": 6, "op": "Kill", "target": {"unit": 1}},
+        {"at": 8.1, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 1650}
+      ]
+    },
+    {"op": "start", "record": true},
+    {"op": "network", "action": "capture", "full": [3, 243]},
+    {"op": "network", "action": "proxy"},
+    {"op": "network", "action": "apply", "frame": 242},
+    {"op": "network", "action": "client", "as": "before"},
+    {"op": "network", "action": "apply", "frame": 243},
+    {"op": "network", "action": "client", "as": "after"},
+    {"op": "close"},
+    {"op": "recording", "action": "open"},
+    {"op": "recording", "action": "verify"},
+    {"op": "recording", "action": "compareSnapshots"}
+  ],
+  "checks": {
+    "before": {"lifeState": "Dead", "animation": "Death", "animationStartTime": 0.1, "animationSequence": 2, "respawnTime": 8.1},
+    "after": {"lifeState": "Dead", "animation": "Death", "animationStartTime": 8.1, "animationSequence": 3, "respawnTime": 16.1}
+  }
+}

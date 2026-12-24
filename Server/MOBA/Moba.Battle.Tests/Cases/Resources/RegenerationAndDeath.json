@@ -1,0 +1,54 @@
+{
+  "milestones": ["M6-02"],
+  "intent": "验证首步前的法力初态、整秒回蓝和死亡后的资源变化。",
+  "flow": "开局消耗 20 点法力，1.1 秒受到致死伤害，再尝试治疗。",
+  "expected": "法力从 380 恢复到 388，死亡后停止回蓝且无法治疗。",
+  "duration": 2,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      { "seat": 1, "heroId": 1001, "position": [0, 0] }
+    ],
+    "setup": [
+      {
+        "actor": 1,
+        "op": "SpendMana",
+        "amount": 20
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "at": 1.1,
+      "actor": 1,
+      "op": "Damage",
+      "amount": 9999
+    },
+    {
+      "at": 1.5,
+      "actor": 1,
+      "op": "Heal",
+      "amount": 300
+    }
+  ],
+  "checks": [
+    {
+      "at": 0,
+      "until": 0.96,
+      "actor": 1,
+      "mana": 380
+    },
+    {
+      "at": 1,
+      "actor": 1,
+      "mana": 388
+    },
+    {
+      "at": 1.1,
+      "until": 2,
+      "actor": 1,
+      "health": 0,
+      "mana": 388
+    }
+  ]
+}

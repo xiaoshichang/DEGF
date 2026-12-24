@@ -1,0 +1,31 @@
+{
+  "intent": "验证复活先于同一步的输入处理。",
+  "flow": "移动中死亡，在 8 秒到期时推杆，随后回中并锁定敌方发起普攻。",
+  "expected": "原单位重新参与碰撞、接受移动并能开始追击。",
+  "milestones": ["M6-06"],
+  "duration": 8.2,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [5, 0]}]},
+  "inputs": [
+    {"at": 0, "actor": 1, "op": "Move", "stick": [127, 0]},
+    {"at": 0.1, "actor": 6, "op": "Kill", "target": {"unit": 1}},
+    {"at": 8.1, "actor": 1, "op": "Move", "stick": [127, 0]},
+    {"at": 8.2, "actor": 1, "op": "Move", "stick": [0, 0]},
+    {"at": 8.2, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
+  ],
+  "checks": [
+    {"at": 0.1, "actor": 1, "lifeState": "Dead", "health": 0, "collisionEnabled": false, "animation": "Death", "control": "None"},
+    {
+      "at": 8.1,
+      "actor": 1,
+      "lifeState": "Alive",
+      "health": 1650,
+      "collisionEnabled": true,
+      "respawnTime": 0,
+      "colliderPresent": true,
+      "position": [0.2166, 0],
+      "control": "Manual",
+      "animation": "Run"
+    },
+    {"at": 8.2, "actor": 1, "control": "Chase", "lock": {"unit": 6}, "hasIntent": true}
+  ]
+}

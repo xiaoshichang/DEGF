@@ -1,0 +1,21 @@
+{
+  "intent": "验证相同到期时间的护盾按创建顺序消耗。",
+  "flow": "同一时刻为目标依次添加两个来源的通用盾，再造成 50 点伤害。",
+  "expected": "先消耗句柄 1 的 30 点，再消耗句柄 2 的 20 点，第二个盾还剩 20。",
+  "milestones": ["M6-06"],
+  "duration": 0.1,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [5, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "AddShield", "target": {"unit": 1}, "type": "Universal", "amount": 30, "duration": 5},
+    {"at": 0.1, "actor": 6, "op": "AddShield", "target": {"unit": 1}, "type": "Universal", "amount": 40, "duration": 5},
+    {"at": 0.1, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 50}
+  ],
+  "checks": [
+    {
+      "at": 0.1,
+      "actor": 1,
+      "shield": 20,
+      "damageResult": {"absorptions": [{"handle": 1, "amount": 30, "broken": true}, {"handle": 2, "amount": 20, "broken": false}], "healthLost": 0}
+    }
+  ]
+}

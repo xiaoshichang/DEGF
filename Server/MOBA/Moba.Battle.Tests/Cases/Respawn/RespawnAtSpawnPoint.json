@@ -1,0 +1,43 @@
+{
+  "intent": "验证复活使用该席位初始位置与朝向。",
+  "flow": "磐盾出生在非原点，面朝正 Y，向右移动 0.4 秒后死亡。",
+  "expected": "尸体停在死亡点，8 秒后直接回到出生点，恢复正 Y 朝向并保持静止。",
+  "milestones": ["M6-06"],
+  "duration": 8.5,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [-2, 1], "direction": [0, 1]},
+      {"seat": 6, "heroId": 1002, "position": [5, 0]}
+    ]
+  },
+  "inputs": [
+    {"at": 0, "actor": 1, "op": "Move", "stick": [127, 0]},
+    {"at": 0.4, "actor": 6, "op": "Kill", "target": {"unit": 1}}
+  ],
+  "checks": [
+    {
+      "at": 0.4,
+      "actor": 1,
+      "lifeState": "Dead",
+      "health": 0,
+      "collisionEnabled": false,
+      "animation": "Death",
+      "position": [0.6, 1],
+      "direction": [1, 0],
+      "until": 8.36
+    },
+    {
+      "at": 8.4,
+      "actor": 1,
+      "lifeState": "Alive",
+      "health": 1650,
+      "collisionEnabled": true,
+      "respawnTime": 0,
+      "position": [-2, 1],
+      "direction": [0, 1],
+      "control": "None",
+      "until": 8.5
+    }
+  ]
+}

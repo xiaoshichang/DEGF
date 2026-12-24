@@ -1,0 +1,79 @@
+{
+  "format": "contract",
+  "intent": "验证 Debug 结算 GM 走正式入口并只记录成功输入。",
+  "flow": "添加带过滤条件的格挡和护盾，故意提交错误标签和无效句柄，测试格挡、穿透伤害、治疗、查询、强制死亡和提前复活。",
+  "expected": "非法请求立即报错。有效操作可录制重演，来源、护盾和生命变化符合预期。",
+  "milestones": ["M6-06", "M6-T"],
+  "initial": {
+    "seed": 100,
+    "duration": 1,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 6, "heroId": 1002, "position": [5, 0]}
+    ]
+  },
+  "inputs": [
+    {"op": "start"},
+    {"op": "recording", "action": "begin"},
+    {
+      "op": "settlementGm",
+      "actor": 6,
+      "target": 1,
+      "action": "AddDefense",
+      "type": "State.Block",
+      "extra": "1",
+      "tags": "Damage.Source.BasicAttack"
+    },
+    {"op": "settlementGm", "actor": 6, "target": 1, "action": "AddShield", "type": "physical", "value": "20", "extra": "3"},
+    {
+      "op": "settlementGm",
+      "actor": 6,
+      "target": 1,
+      "action": "ApplyDamage",
+      "as": "bad",
+      "type": "physical",
+      "value": "50",
+      "extra": "0",
+      "tags": "Ability.Skill"
+    },
+    {
+      "op": "settlementGm",
+      "actor": 6,
+      "target": 1,
+      "action": "ApplyDamage",
+      "type": "physical",
+      "value": "90",
+      "extra": "0",
+      "tags": "Damage.Source.BasicAttack"
+    },
+    {"op": "recording", "action": "tick"},
+    {"op": "settlementGm", "actor": 6, "target": 1, "action": "Shields", "as": "summary"},
+    {"op": "settlementGm", "actor": 6, "target": 1, "action": "RemoveShield", "as": "unknown", "value": "2"},
+    {"op": "settlementGm", "actor": 6, "target": 1, "action": "ApplyDamage", "type": "physical", "value": "155", "extra": "10"},
+    {"op": "settlementGm", "actor": 6, "target": 1, "action": "ApplyHeal", "value": "12.5"},
+    {"op": "recording", "action": "tick"},
+    {"op": "settlementGm", "actor": 6, "target": 1, "action": "Life", "as": "life"},
+    {"op": "settlementGm", "actor": 6, "target": 1, "action": "Kill"},
+    {"op": "recording", "action": "tick"},
+    {"op": "settlementGm", "actor": 6, "target": 1, "action": "Respawn"},
+    {"op": "recording", "action": "tick"},
+    {"op": "recording", "action": "finish"},
+    {"op": "recording", "action": "open"},
+    {"op": "recording", "action": "verify"},
+    {"op": "recording", "action": "read", "frame": 1, "as": "one"},
+    {"op": "recording", "action": "read", "frame": 2, "as": "two"},
+    {"op": "recording", "action": "read", "frame": 3, "as": "three"},
+    {"op": "recording", "action": "read", "frame": 4, "as": "four"}
+  ],
+  "checks": {
+    "bad": {"throws": "InvalidDataException"},
+    "summary": {"contains": ["Handle=1", "Source=6", "Remaining=20"]},
+    "unknown": {"throws": "ArgumentException"},
+    "life": {"contains": ["HP=1579", "Effective=50", "Lost=83", "Applied=12"]},
+    "one": {"count": 3, "shield": 20, "events": [{"type": "DamageBlocked", "source": 6, "target": 1, "amount": 0}]},
+    "two": {"count": 2, "health": 1579, "shield": 0},
+    "three": {"lifeState": "Dead"},
+    "four": {"lifeState": "Alive", "health": 1650}
+  },
+  "debugOnly": true
+}

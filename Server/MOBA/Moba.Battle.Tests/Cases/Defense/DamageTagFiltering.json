@@ -1,0 +1,244 @@
+{
+  "intent": "验证标签的父子匹配、多个过滤条件和派生伤害分类。",
+  "flow": "组合普攻、技能、周期、链接与反射标签，分别按叶节点和父节点筛选。",
+  "expected": "父标签匹配子标签，任一过滤条件满足即可免疫。普攻过滤不拦截普通技能，派生分类只命中链接和反射。",
+  "milestones": ["M6-06"],
+  "duration": 0.1,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 6, "heroId": 1002, "position": [5, 0]}
+    ],
+    "setup": [
+      {
+        "actor": 1,
+        "op": "AddDefense",
+        "target": {"unit": 1},
+        "type": "State.DamageImmune",
+        "duration": 2,
+        "tags": ["Damage.Source.BasicAttack"]
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "at": 0.1,
+      "actor": 6,
+      "op": "ApplyDamage",
+      "target": {"unit": 1},
+      "type": "True",
+      "amount": 50,
+      "tags": ["Damage.Source.BasicAttack"]
+    }
+  ],
+  "checks": [
+    {"at": 0.1, "actor": 1, "health": 1650, "damageResult": {"outcome": "Immune", "derived": false, "healthLost": 0}}
+  ],
+  "variants": [
+    {
+      "duration": 0.1,
+      "initial": {
+        "seed": 100,
+        "heroes": [
+          {"seat": 1, "heroId": 1001, "position": [0, 0]},
+          {"seat": 6, "heroId": 1002, "position": [5, 0]}
+        ],
+        "setup": [
+          {
+            "actor": 1,
+            "op": "AddDefense",
+            "target": {"unit": 1},
+            "type": "State.DamageImmune",
+            "duration": 2,
+            "tags": ["Damage.Source.BasicAttack"]
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "at": 0.1,
+          "actor": 6,
+          "op": "ApplyDamage",
+          "target": {"unit": 1},
+          "type": "True",
+          "amount": 50,
+          "tags": ["Damage.Source.Ability"]
+        }
+      ],
+      "checks": [
+        {"at": 0.1, "actor": 1, "health": 1600, "damageResult": {"outcome": "Applied", "derived": false, "healthLost": 50}}
+      ]
+    },
+    {
+      "duration": 0.1,
+      "initial": {
+        "seed": 100,
+        "heroes": [
+          {"seat": 1, "heroId": 1001, "position": [0, 0]},
+          {"seat": 6, "heroId": 1002, "position": [5, 0]}
+        ],
+        "setup": [
+          {
+            "actor": 1,
+            "op": "AddDefense",
+            "target": {"unit": 1},
+            "type": "State.DamageImmune",
+            "duration": 2,
+            "tags": ["Damage.Source.BasicAttack", "Damage.Periodic"]
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "at": 0.1,
+          "actor": 6,
+          "op": "ApplyDamage",
+          "target": {"unit": 1},
+          "type": "True",
+          "amount": 50,
+          "tags": ["Damage.Source.Ability", "Damage.Periodic"]
+        }
+      ],
+      "checks": [
+        {"at": 0.1, "actor": 1, "health": 1650, "damageResult": {"outcome": "Immune", "derived": false, "healthLost": 0}}
+      ]
+    },
+    {
+      "duration": 0.1,
+      "initial": {
+        "seed": 100,
+        "heroes": [
+          {"seat": 1, "heroId": 1001, "position": [0, 0]},
+          {"seat": 6, "heroId": 1002, "position": [5, 0]}
+        ],
+        "setup": [
+          {
+            "actor": 1,
+            "op": "AddDefense",
+            "target": {"unit": 1},
+            "type": "State.DamageImmune",
+            "duration": 2,
+            "tags": ["Damage.Derived"]
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "at": 0.1,
+          "actor": 6,
+          "op": "ApplyDamage",
+          "target": {"unit": 1},
+          "type": "True",
+          "amount": 50,
+          "tags": ["Damage.Derived.Link"]
+        }
+      ],
+      "checks": [
+        {"at": 0.1, "actor": 1, "health": 1650, "damageResult": {"outcome": "Immune", "derived": true, "healthLost": 0}}
+      ]
+    },
+    {
+      "duration": 0.1,
+      "initial": {
+        "seed": 100,
+        "heroes": [
+          {"seat": 1, "heroId": 1001, "position": [0, 0]},
+          {"seat": 6, "heroId": 1002, "position": [5, 0]}
+        ],
+        "setup": [
+          {
+            "actor": 1,
+            "op": "AddDefense",
+            "target": {"unit": 1},
+            "type": "State.DamageImmune",
+            "duration": 2,
+            "tags": ["Damage.Derived"]
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "at": 0.1,
+          "actor": 6,
+          "op": "ApplyDamage",
+          "target": {"unit": 1},
+          "type": "True",
+          "amount": 50,
+          "tags": ["Damage.Derived.Reflect"]
+        }
+      ],
+      "checks": [
+        {"at": 0.1, "actor": 1, "health": 1650, "damageResult": {"outcome": "Immune", "derived": true, "healthLost": 0}}
+      ]
+    },
+    {
+      "duration": 0.1,
+      "initial": {
+        "seed": 100,
+        "heroes": [
+          {"seat": 1, "heroId": 1001, "position": [0, 0]},
+          {"seat": 6, "heroId": 1002, "position": [5, 0]}
+        ],
+        "setup": [
+          {
+            "actor": 1,
+            "op": "AddDefense",
+            "target": {"unit": 1},
+            "type": "State.DamageImmune",
+            "duration": 2,
+            "tags": ["Damage.Derived.Link"]
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "at": 0.1,
+          "actor": 6,
+          "op": "ApplyDamage",
+          "target": {"unit": 1},
+          "type": "True",
+          "amount": 50,
+          "tags": ["Damage.Derived.Reflect"]
+        }
+      ],
+      "checks": [
+        {"at": 0.1, "actor": 1, "health": 1600, "damageResult": {"outcome": "Applied", "derived": true, "healthLost": 50}}
+      ]
+    },
+    {
+      "duration": 0.1,
+      "initial": {
+        "seed": 100,
+        "heroes": [
+          {"seat": 1, "heroId": 1001, "position": [0, 0]},
+          {"seat": 6, "heroId": 1002, "position": [5, 0]}
+        ],
+        "setup": [
+          {
+            "actor": 1,
+            "op": "AddDefense",
+            "target": {"unit": 1},
+            "type": "State.DamageImmune",
+            "duration": 2,
+            "tags": ["Damage.Source"]
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "at": 0.1,
+          "actor": 6,
+          "op": "ApplyDamage",
+          "target": {"unit": 1},
+          "type": "True",
+          "amount": 50,
+          "tags": ["Damage.Source.Ability"]
+        }
+      ],
+      "checks": [
+        {"at": 0.1, "actor": 1, "health": 1650, "damageResult": {"outcome": "Immune", "derived": false, "healthLost": 0}}
+      ]
+    }
+  ]
+}

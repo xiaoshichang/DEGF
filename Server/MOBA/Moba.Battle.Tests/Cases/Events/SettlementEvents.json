@@ -1,0 +1,87 @@
+{
+  "intent": "验证连续免疫、格挡、吸收、扣血、死亡和复活反馈的顺序与来源。",
+  "flow": "先免疫技能，再用两次普攻依次消耗格挡和护盾，随后致死并等待复活。",
+  "expected": "命中事件归属攻击者，吸收先于扣血，死亡在整批末尾确认，复活无施加者且不重复反馈。",
+  "milestones": ["M6-06"],
+  "duration": 8.2,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [0, 0]},
+      {"seat": 6, "heroId": 1002, "position": [5, 0]}
+    ],
+    "setup": [
+      {
+        "actor": 1,
+        "op": "AddDefense",
+        "target": {"unit": 1},
+        "type": "State.DamageImmune",
+        "duration": 1,
+        "tags": ["Damage.Source.Ability"]
+      },
+      {
+        "actor": 1,
+        "op": "AddDefense",
+        "target": {"unit": 1},
+        "type": "State.Block",
+        "duration": 1,
+        "tags": ["Damage.Source.BasicAttack"]
+      },
+      {"actor": 1, "op": "AddShield", "target": {"unit": 1}, "type": "Universal", "amount": 50, "duration": 5}
+    ]
+  },
+  "inputs": [
+    {
+      "at": 0.1,
+      "actor": 6,
+      "op": "ApplyDamage",
+      "target": {"unit": 1},
+      "type": "True",
+      "amount": 80,
+      "tags": ["Damage.Source.Ability"]
+    },
+    {
+      "at": 0.1,
+      "actor": 6,
+      "op": "ApplyDamage",
+      "target": {"unit": 1},
+      "type": "True",
+      "amount": 80,
+      "tags": ["Damage.Source.BasicAttack"]
+    },
+    {
+      "at": 0.1,
+      "actor": 6,
+      "op": "ApplyDamage",
+      "target": {"unit": 1},
+      "type": "True",
+      "amount": 80,
+      "tags": ["Damage.Source.BasicAttack"]
+    },
+    {
+      "at": 0.1,
+      "actor": 6,
+      "op": "ApplyDamage",
+      "target": {"unit": 1},
+      "type": "True",
+      "amount": 2000,
+      "tags": ["Damage.Source.BasicAttack"]
+    }
+  ],
+  "checks": [
+    {
+      "at": 0.1,
+      "events": [
+        {"type": "DamageImmune", "target": 1, "source": 6},
+        {"type": "DamageBlocked", "target": 1, "source": 6},
+        {"type": "ShieldAbsorbed", "target": 1, "source": 6, "amount": 50},
+        {"type": "HealthLost", "target": 1, "source": 6, "amount": 30},
+        {"type": "HealthLost", "target": 1, "source": 6, "amount": 1620},
+        {"type": "Death", "target": 1, "source": 6}
+      ]
+    },
+    {"at": 0.2, "events": []},
+    {"at": 8.1, "events": [{"type": "Respawn", "target": 1}]},
+    {"at": 8.2, "events": []}
+  ]
+}

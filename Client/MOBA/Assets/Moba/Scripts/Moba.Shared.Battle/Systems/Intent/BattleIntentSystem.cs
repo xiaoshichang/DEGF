@@ -46,11 +46,11 @@ namespace Moba.Battle
         private BattleCommandResult Apply(BattleEntityId executor, uint sequence, in BattleCommand command, out BattleTargetResult? target)
         {
             target = null;
-            if (!_entities.TryGetEntity(executor, out var entity) || entity is not BattleHero hero || !hero.IsSimulated)
+            if (!_entities.TryGetEntity(executor, out var entity) || entity is not BattleHero hero || !hero.IsSimulated || !hero.Life.IsAlive)
                 return BattleCommandResult.InvalidExecutor;
             if (command.Type == BattleCommandType.MoveDirection)
                 return ApplyMovement(hero, command.Movement);
-            if (hero.SimulationMode != BattleEntitySimulationMode.Authority || !BattleTargetRules.IsAlive(hero))
+            if (hero.SimulationMode != BattleEntitySimulationMode.Authority)
                 return BattleCommandResult.InvalidExecutor;
 
             var spec = hero.Abilities[command.Slot];

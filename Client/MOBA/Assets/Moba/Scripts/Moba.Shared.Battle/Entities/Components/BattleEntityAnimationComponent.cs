@@ -5,7 +5,8 @@ namespace Moba.Battle
     public enum BattleAnimationType : byte
     {
         Idle,
-        Run
+        Run,
+        Death
     }
 
     /// <summary>序号在英雄内递增，零表示没有上一段动画。进入时间为开局后的逻辑秒。</summary>
@@ -23,6 +24,8 @@ namespace Moba.Battle
 
         [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAnimationState Previous { get; private set; }
+
+        internal void SetInitialDeath() => Current = new BattleAnimationState { Sequence = 1, Type = BattleAnimationType.Death };
 
         internal void Update(BattleAnimationType type, FixedPoint startTime)
         {

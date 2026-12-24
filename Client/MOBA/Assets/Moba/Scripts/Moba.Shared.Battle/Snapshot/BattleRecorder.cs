@@ -86,7 +86,8 @@ namespace Moba.Battle
                 {
                     var change = item.Change;
                     op.Op = change.Kind.ToString();
-                    if (change.Handle != 0) op.Handle = change.Handle;
+                    if (change.Combat != null) change.Combat.Write(op);
+                    else if (change.Handle != 0) op.Handle = change.Handle;
                     else op.Amount = change.Amount;
                     if (change.Kind is BattleChangeKind.Add or BattleChangeKind.Update)
                     {

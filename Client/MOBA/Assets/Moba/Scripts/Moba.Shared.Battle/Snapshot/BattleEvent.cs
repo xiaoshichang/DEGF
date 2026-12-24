@@ -4,7 +4,11 @@ using Moba.Battle.Serialization;
 
 namespace Moba.Battle
 {
-    public enum BattleEventType : byte { HealthLost = 1, Healed = 2, ManaSpent = 3, ManaRestored = 4 }
+    public enum BattleEventType : byte
+    {
+        HealthLost = 1, Healed = 2, ManaSpent = 3, ManaRestored = 4,
+        ShieldAbsorbed = 5, DamageImmune = 6, DamageBlocked = 7, Death = 8, Respawn = 9
+    }
 
     /// <summary>序号是帧内下标。对局和帧号由外层提供，不在事件载荷中重复发送。</summary>
     public readonly struct BattleEventId
@@ -21,7 +25,7 @@ namespace Moba.Battle
         }
     }
 
-    /// <summary>权威模拟产生的实际资源变化，Amount 总是正数。没有施加者时 Source 为零。</summary>
+    /// <summary>权威模拟产生的表现事件。资源与吸收量为正数，其余为零。没有施加者时 Source 为零。</summary>
     public readonly struct BattleEvent : IEquatable<BattleEvent>
     {
         public readonly BattleEventType Type;
@@ -48,10 +52,29 @@ namespace Moba.Battle
         private int _count;
         internal BattleEvent[] Completed { get; private set; } = Array.Empty<BattleEvent>();
 
+        private int _reserved;
+
+        internal void EnsureCapacity(int count)
+        {
+            if (_count + _reserved + count > _pending.Length)
+                throw new InvalidOperationException($"Battle event limit exceeded ({_pending.Length} per step).");
+        }
+
+        internal void ReserveDeath()
+        {
+            EnsureCapacity(2);
+            _reserved++;
+        }
+
+        internal void ConfirmDeath(in BattleEvent item)
+        {
+            _reserved--;
+            Add(item);
+        }
+
         internal void Add(in BattleEvent item)
         {
-            if (_count == _pending.Length)
-                throw new InvalidOperationException($"Battle event limit exceeded ({_count} per step).");
+            EnsureCapacity(1);
             _pending[_count++] = item;
         }
 
@@ -94,7 +117,8 @@ namespace Moba.Battle
                 var source = new BattleEntityId(reader.ReadUInt32());
                 var target = new BattleEntityId(reader.ReadUInt32());
                 int amount = reader.ReadInt32();
-                if (type < BattleEventType.HealthLost || type > BattleEventType.ManaRestored || amount <= 0
+                if (type < BattleEventType.HealthLost || type > BattleEventType.Respawn
+                    || (type <= BattleEventType.ShieldAbsorbed ? amount <= 0 : amount != 0)
                     || !IsHero(init, target) || (source.IsValid && !IsHero(init, source)))
                     throw new InvalidDataException($"Invalid battle event at index {i}.");
                 events[i] = new BattleEvent(type, target, amount, source);

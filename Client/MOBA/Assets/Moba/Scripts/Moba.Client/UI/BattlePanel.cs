@@ -19,6 +19,8 @@ namespace Moba.Client
         private readonly RectTransform[] _billboards = new RectTransform[BattleSeat.Capacity];
         private readonly RectTransform[] _healthBars = new RectTransform[BattleSeat.Capacity];
         private BattleAttributePreview _attributes;
+        private readonly RectTransform[] _shieldBars = new RectTransform[BattleSeat.Capacity];
+        private readonly TMP_Text[] _respawnLabels = new TMP_Text[BattleSeat.Capacity];
         private BattleFloatingText _floatingText;
         private BattleGestures _gestures;
         private BattleMinimap _map;
@@ -85,6 +87,12 @@ namespace Moba.Client
                 bar.anchorMax = Vector2.one;
                 Fill(bar, Color.white);
                 _healthBars[slot] = bar;
+                var shield = Create(track, "Shield", Vector2.zero, Vector2.zero, Vector2.zero);
+                Fill(shield, new Color32(175, 229, 255, 255));
+                _shieldBars[slot] = shield;
+                var timer = _layout.Label(plate, "", 17, gold);
+                timer.rectTransform.anchoredPosition = new Vector2(0, -17);
+                _respawnLabels[slot] = timer;
                 plate.gameObject.SetActive(false);
                 _billboards[slot] = plate;
             }
@@ -292,7 +300,19 @@ namespace Moba.Client
                     RectTransformUtility.ScreenPointToLocalPointInRectangle(_layout.Body, screen, null, out var point);
                     plate.anchoredPosition = point;
                     var bar = _healthBars[slot];
+                    int seconds = views.RespawnSeconds(slot);
+                    var label = _respawnLabels[slot];
+                    label.gameObject.SetActive(seconds > 0);
+                    bar.parent.gameObject.SetActive(seconds == 0);
+                    if (seconds > 0)
+                    {
+                        label.SetText("Respawn {0}s", seconds);
+                        continue;
+                    }
                     float health = views.HealthRatio(slot);
+                    var shield = _shieldBars[slot];
+                    shield.anchorMin = new Vector2(health, 0);
+                    shield.anchorMax = new Vector2(health + views.ShieldRatio(slot), 1);
                     if (bar.anchorMax.x != health)
                         bar.anchorMax = new Vector2(health, 1);
                 }

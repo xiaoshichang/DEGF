@@ -21,7 +21,7 @@ DEGF · MOBA　/　英雄属性与结算规则　/　10 名英雄，30 个主动
 | 身上效果 | 护盾、属性加减、异常、免疫、标记、周期效果和链接 | 每份效果保留来源、目标、技能、实例和时限。按需记录层数、余量、下次触发时间 |
 | 当次结算 | 该次穿透、暴击、原始伤害、盾吸收、实际扣血、击杀归属 | 由一次出手或命中产生。已经飞出的箭保存自己的出手值，不能回写英雄面板 |
 
-**当前工程边界。** `BattleHero` 已装配属性、资源、变换、碰撞和移动组件，`BattleHeroState` 保存已结算的属性、当前资源和运动状态。技能、Buff、护盾、伤害减免和死亡流程仍属于后续工作。职业名称不参与数值计算。
+**当前工程边界。** 英雄已支持[生命结算与普通复活](MobaDemo.md#生命结算与普通复活)。技能执行、通用 Buff、反伤、链接、溢出转盾和复起在后续里程碑接入。职业名称不参与数值计算。
 
 ### 运行时读写
 
@@ -36,7 +36,8 @@ DEGF · MOBA　/　英雄属性与结算规则　/　10 名英雄，30 个主动
 | [BattleAttributeAggregator](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeModifier.cs) | 每次提交按目标属性汇总仍生效的修正，更新时也会重算旧组中已删除的属性。相同属性只计算一次 |
 
 **即时结算**。开局时属性组件按上限初始化生命和法力。`hero.Resources.CurrentHealth` 与 `hero.Attributes.Health.CurrentValue` 读取同一个值，法力同理。
-通过 `hero.Resources` 的 `LoseHealth`、`Heal`、`TrySpendMana`、`RestoreMana` 执行扣血、治疗、扣蓝、回蓝。`MissingHealth` 和 `MissingMana` 按有效上限与当前量计算。
+战斗命中通过 `BattleSettlementSystem.Enqueue` 提交 `BattleDamageRequest` 或 `BattleHealRequest`。来源上下文携带归属、直接载体、技能 ID、动作序号和提交时刻。命中时重读抗性、受治疗倍率与护盾。监听 `DamageResolved`、`HealResolved` 获取逐笔结果，派生请求追加到队尾。
+底层通过 `hero.Resources` 的 `LoseHealth`、`Heal`、`TrySpendMana`、`RestoreMana` 执行扣血、治疗、扣蓝、回蓝。`MissingHealth` 和 `MissingMana` 按有效上限与当前量计算。
 生命和法力只接受即时结算，`BaseValue` 与 `CurrentValue` 同步变化。客户端从快照静默还原两者。法力不足时整笔扣费失败。
 
 ```csharp

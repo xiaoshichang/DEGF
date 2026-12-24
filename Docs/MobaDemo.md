@@ -113,7 +113,28 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 | `battle.resource.restoreMana 30` | 回复 30 法力，最多到上限 |
 
 `battle.attr.add` 参数依次为属性名、运算名和数值，每次添加独立的一组修正。`update` 和 `remove` 用回执或列表中的实际编号，只能操作本局当前主控英雄上由 GM 创建的句柄。无效编号直接报错。
-数值最多四位小数，允许的属性与运算组合见[属性写入规则](MobaHeroAttributes.md#运行时读写)。资源命令使用正整数。直接扣至 0 生命后普通治疗和回蓝均停止，当前阶段需重新开局恢复。
+数值最多四位小数，允许的属性与运算组合见[属性写入规则](MobaHeroAttributes.md#运行时读写)。资源命令使用正整数。直接扣至 0 生命后普通治疗和回蓝均停止，8 秒后复活。
+
+### 生命结算与普通复活
+
+[结算系统](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/BattleSettlementSystem.cs)在移动后按入队顺序逐笔结算。来源可在命中前死亡。伤害类型决定抗性与护盾，`Damage.*` 标签标识本次伤害的来源和特征。免疫先于格挡，格挡消耗首个匹配项。空过滤条件命中所有伤害，多个条件中任一匹配即生效，父标签可匹配子标签。
+
+1. 物理取护甲，魔法取魔抗，本次有效抗性最低为零。原始量乘 100 再除以 100 加有效抗性，向下取整。真实伤害直接向下取整。
+2. 先消耗对应类型盾，再消耗通用盾。真实伤害仅消耗通用盾。同类按到期秒数、加入次序消耗。结果保留每个盾的句柄、来源、吸收量和破碎标记。
+3. 剩余伤害最多扣到零。普通治疗按受治疗倍率修正后向下取整，分别记录实得和溢出。待死亡和死亡目标不再接受伤害或治疗。
+4. 首次致死立即锁定来源，队列结束后只确认一次死亡。清除当前动作、方向、按住、追击、护盾、临时防御和其他英雄对该单位的锁定，关闭碰撞。8 秒后沿用原实体、席位、主控和 GM 修正，在出生位置与朝向恢复到当前生命和法力上限。复活不触发普通治疗或回蓝飘字。
+
+以下 Debug GM 使用局内实体 ID，来源为当前主控英雄。修改在下一逻辑步结算。输入伤害量或治疗量最多四位小数，时长单位为秒。用 `battle.life.show` 查看最近一次伤害和治疗结果。
+
+| 命令 | 作用 |
+| --- | --- |
+| `battle.damage 7 physical 155 10` | 物理伤害 155，穿透 10。类型可用 physical、magical 或 true，穿透默认 0 |
+| `battle.damage 7 physical 90 0 Damage.Source.BasicAttack` | 传入普攻标签，多个标签用英文逗号分隔 |
+| `battle.defense.add 7 State.Block 3 Damage.Source.BasicAttack` | 3 秒内格挡下一次普攻。使用 State.DamageImmune 可持续免疫，省略过滤条件则匹配所有来源 |
+| `battle.heal 7 119.5` | 按命中时受治疗倍率计算 |
+| `battle.shield.add 7 magical 60 5` | 增加 5 秒的 60 点魔法盾。类型可用 physical、magical 或 universal |
+| `battle.shield.list 7`、`battle.shield.remove 7 1` | 查看明细、移除目标上指定局部句柄的盾 |
+| `battle.life.show 7`、`battle.life.kill 7`、`battle.life.respawn 7` | 查询生命阶段及结果、直接致死、提前复活 |
 
 ### 资源反馈验收
 
@@ -479,14 +500,16 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 4 | `BattleEntitySystem` | 建立实体索引和有序集合，第二阶段才创建英雄 |
 | 5 | `BattleNavigationSystem` | 注册静态墙体、校验出生点，提供[目标修正、直线检测和寻路](MobaNavigation.md) |
 | 6 | `BattleTargetingSystem` | 按需搜索、解析和复核目标，不主动扫描或持有锁定 |
-| 7 | `BattleManaSystem` | 仅服务端注册，在每个整秒为有生命的权威英雄回复 8 点法力，上限封顶 |
-| 8 | `ServerBattleInput` 或 `ClientBattleInput` | 服务端消费各玩家的到期指令，客户端在预测与重放时消费本人输入 |
-| 9 | `BattleIntentSystem` | 输入阶段解析目标并仲裁，按序更新移动与能力意图 |
-| 10 | `BattleMovementControlSystem` | 权威端复核锁定、选择手动方向或追击路径，预测端仅接管摇杆 |
-| 11 | `BattleMovementSystem` | 根据方向或路径推进参与模拟的英雄，预测端跳过追击 |
-| 12 | `BattleAnimationSystem` | 根据移动条件切换待机和跑步，预测追击保留权威动画 |
+| 7 | `BattleHeroRespawnSystem` | 权威端移除到期防御和护盾，复活到时的英雄 |
+| 8 | `BattleManaSystem` | 权威端在每个整秒为存活英雄回复 8 点法力，上限封顶 |
+| 9 | `ServerBattleInput` 或 `ClientBattleInput` | 服务端消费各玩家的到期指令，客户端在预测与重放时消费本人输入 |
+| 10 | `BattleIntentSystem` | 输入阶段解析目标并仲裁，按序更新移动与能力意图 |
+| 11 | `BattleMovementControlSystem` | 权威端复核锁定、选择手动方向或追击路径，预测端仅接管摇杆 |
+| 12 | `BattleMovementSystem` | 根据方向或路径推进参与模拟的英雄，预测端跳过追击 |
+| 13 | `BattleSettlementSystem` | 权威端按序处理伤害、治疗和调试输入，最后确认死亡 |
+| 14 | `BattleAnimationSystem` | 根据生命和移动条件切换死亡、待机和跑步，预测追击保留权威动画 |
 
-`RegisterSystems` 用 `#if DE_SERVER` 限定服务端专用系统，用 `#if !DE_SERVER` 限定客户端专用系统。共享系统直接注册，输入系统由各端注入。客户端跳过回蓝系统，从权威快照恢复法力。
+`RegisterSystems` 按初始模拟模式决定是否注册权威系统。服务端和离线录像重算都使用 `Authority`，联机客户端从快照恢复资源、生命阶段和护盾。输入系统由各端注入。
 系统通过 `Battle.GetSystem<T>()` 获取。初始化和逐帧更新共用同一个系统列表，销毁时逆序清理。
 `BattleInstance.FixedTick` 校验帧号和帧率后用一个 `for` 循环顺序调用所有系统的 `FixedTick`，全部完成才提交帧号。仅提供查询的系统沿用空实现。
 逻辑步内禁止重入、增删系统或销毁对局。玩法结束条件统一留给帧末最后一个系统判定，外层驱动在逻辑步完成并同步最终状态后销毁对局。当前尚未接入胜负判定。
@@ -495,13 +518,14 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 `BattleEntitySystem.Entities` 按创建顺序遍历，`GetEntity` 和 `TryGetEntity` 按 ID 查询。真人和 AI 均为
 [BattleHero](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleHero.cs)，阵营与英雄配置来自冻结的 `Seat`。
-每名英雄依次初始化属性、资源、技能、姿态、碰撞、意图、动作、移动和动画组件，支持通过 `GetComponent<T>()` 访问，组件不单独逐帧更新。
+每名英雄依次初始化属性、生命阶段、护盾、资源、技能、姿态、碰撞、意图、动作、移动和动画组件，支持通过 `GetComponent<T>()` 访问，组件不单独逐帧更新。
 
 **组件命名**　所有局内实体组件继承 [BattleEntityComponent](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleEntityComponent.cs)。
 可跨实体复用的组件命名为 `BattleEntityXXXComponent`。英雄、小兵、野怪和塔等实体子类直接复用通用组件。需要专属实现或重写行为时，使用对应实体类名作为前缀，例如 `BattleHeroXXXComponent`。
 类名和文件名保持一致。实体上的访问入口使用简短的职责名称，例如 `hero.Attributes` 和 `hero.Abilities`。
 
 - `hero.Attributes` 直接返回 `BattleEntityAttributeComponent`，持有生命、法力、上限及其他战斗属性，负责即时写入、可撤销修正和属性通知，详见[运行时读写](MobaHeroAttributes.md#运行时读写)。
+- `hero.Life` 维护生命阶段、复活时刻、临时免疫与格挡，保留最近的致死记录。`hero.Shield` 在权威端管理局部句柄和吸收明细，对外同步三类护盾总量。
 - `BattleEntityResourceComponent` 负责扣血、治疗、扣蓝、回蓝和带原因的业务通知，直接读取属性组件。客户端从快照静默还原属性组件，预测期间不结算资源。
 - `BattleHeroAbilityComponent` 为普攻和三个主动技能各持有一个 [AbilitySpec](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleHeroAbilityComponent.cs)。固定槽位由本地定义建立，不进入逐帧快照。
 - `BattleEntityTransformComponent` 持有定点位置和朝向。调用 `SetPosition` 时，碰撞组件会同步移动圆形碰撞体。
@@ -675,6 +699,10 @@ dotnet run -c Release --project Server/MOBA/Moba.Battle.Tools -- bench 100 10
 
 - `Move` 使用 `stick`，回中为 `[0, 0]`。`Cast`、`Begin`、`Release`、`Cancel` 指定 `slot`，普攻为 `BasicAttack`。目标使用 `direction`、`point`、`unit` 或 `unit` 加 `second`。每个执行者的玩家指令从 1 编号，用 `begin` 关联按下序号。
 - `Damage`、`Heal`、`SpendMana`、`RestoreMana` 指定 `amount`。`Add`、`Update` 指定 `attribute`、`modifier` 和 `magnitude`。每个英雄的修正从 1 独立编号，`Update` 和 `Remove` 指定 `handle`。
+- `ApplyDamage`、`ApplyHeal`、`AddShield`、`RemoveShield`、`AddDefense`、`Kill`、`Respawn` 使用 `actor` 作来源，`target.unit` 作目标。它们按声明顺序入队，在移动后结算。初态的 `setup` 单独在零秒结算且不交付事件。录像只保存初态和输入。
+- 伤害写 `type`（Physical、Magical、True）、`amount`，可选 `penetration` 和 `tags` 路径数组。治疗写 `amount`。加盾写 `type`（Physical、Magical、Universal）、整数 `amount` 和 `duration`，移除写目标的 `handle`。防御写 `type`（State.DamageImmune、State.Block）、`duration` 和可选过滤数组 `tags`。
+- 状态检查支持 `lifeState`、`respawnTime`、`killer`、`collisionEnabled`、`animation`、`shield` 总量及 `physicalShield`、`magicalShield`、`universalShield`。死亡、复活、免疫、格挡的事件量为 0，可省略。
+- `damageResult` 和 `healResult` 检查当步该目标的第 `index` 笔同类结果，默认从 0 开始。例如 `{"damageResult":{"effectiveResistance":50,"mitigatedDamage":103,"healthLost":103}}`。逐盾记录用 `absorptions` 数组，每项含 `handle`、`amount`、`broken`。治疗结果可检查 `adjusted`、`applied` 和 `overflow`。
 - [BattleCase](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleCase.cs)负责输入编译。[BattleCaseRunner](../Server/MOBA/Moba.Battle.Simulation/BattleCaseRunner.cs)负责检查条件。测试和播放都通过 [BattleReplaySimulation](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleReplaySimulation.cs) 运行独立的权威 `BattleInstance`，使用同一套整秒回蓝、指令、选敌和移动系统。检查条件不会影响战斗。失败场景可直接打开查看。
 
 ```powershell

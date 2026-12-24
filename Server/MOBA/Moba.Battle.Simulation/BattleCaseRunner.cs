@@ -53,7 +53,8 @@ public static class BattleCaseRunner
             if (e.EnumerateObject().Any(p => p.Name is not ("type" or "target" or "amount" or "source")))
                 throw new InvalidDataException($"Unknown event field in {e}.");
             if (item.Type.ToString() != e.Text("type") || item.Target.Value != e.GetProperty("target").GetUInt32() ||
-                item.Amount != e.GetProperty("amount").GetInt32() || item.Source.Value != (e.TryGetProperty("source", out var s) ? s.GetUInt32() : 0))
+                item.Amount != (e.TryGetProperty("amount", out var amount) ? amount.GetInt32() : 0) ||
+                item.Source.Value != (e.TryGetProperty("source", out var s) ? s.GetUInt32() : 0))
                 throw new ScenarioFailure($"{name} step={frame.FrameID} event #{i}: expected {e}, " +
                     $"got {item.Type} {item.Source.Value}->{item.Target.Value} amount={item.Amount}.");
         }
@@ -189,8 +190,23 @@ public static class BattleCaseRunner
             var value = p.Value;
             if (p.Name is "at" or "actor" or "until" or "eventually") continue;
             hasExpectation = true;
+            if (p.Name is "damageResult" or "healResult")
+            {
+                var mismatch = CompareSettlement(hero, p.Name, value);
+                if (mismatch != null) return mismatch;
+                continue;
+            }
             object? actual = p.Name switch
             {
+                "lifeState" => state.LifeState.ToString(),
+                "respawnTime" => state.RespawnTime,
+                "killer" => hero.Life.LastDeath?.Context.Instigator.Value ?? 0,
+                "collisionEnabled" => hero.Collision.Enabled,
+                "physicalShield" => state.PhysicalShield,
+                "magicalShield" => state.MagicalShield,
+                "universalShield" => state.UniversalShield,
+                "shield" => state.TotalShield,
+                "direction" => state.Direction,
                 "control" => state.Movement.Control.ToString(),
                 "animation" => state.CurrentAnimation.Type.ToString(),
                 "path" => hero.Movement.State.PathID,
@@ -234,6 +250,50 @@ public static class BattleCaseRunner
             if (!equal) return $"{p.Name}: expected {value.GetRawText()}, actual {(actual is Array ? JsonSerializer.Serialize(actual) : actual ?? "null")}.";
         }
         if (!hasExpectation) throw new InvalidDataException($"Empty check {check}.");
+        return null;
+    }
+
+    // 结果只在产生它的逻辑步检查。index 是该目标在当步同类结果中的零基序号。
+    private static string? CompareSettlement(BattleHero hero, string name, JsonElement condition)
+    {
+        var system = hero.Battle.GetSystem<BattleSettlementSystem>();
+        int index = condition.TryGetProperty("index", out var number) ? number.GetInt32() : 0;
+        if (index < 0) throw new InvalidDataException("Negative settlement index.");
+        var damage = name == "damageResult" ? system.DamageResults.Where(r => r.Request.Target == hero.Id).ElementAtOrDefault(index) : null;
+        var heal = name == "healResult" ? system.HealResults.Where(r => r.Request.Target == hero.Id).ElementAtOrDefault(index) : null;
+        if (damage == null && heal == null) return $"Missing {name}[{index}].";
+        foreach (var field in condition.EnumerateObject())
+        {
+            if (field.Name == "index") continue;
+            object actual = damage != null ? field.Name switch
+            {
+                "source" => damage.Request.Context.Instigator.Value,
+                "type" => damage.Request.Type.ToString(),
+                "derived" => damage.Request.IsDerived,
+                "raw" => damage.Request.Amount.ToDecimal(),
+                "outcome" => damage.Outcome.ToString(),
+                "resistance" => damage.Resistance,
+                "effectiveResistance" => damage.EffectiveResistance,
+                "mitigatedDamage" => damage.MitigatedDamage,
+                "shieldAbsorbed" => damage.ShieldAbsorbed,
+                "absorptions" => damage.Absorptions.Select(a => new { handle = a.Shield.Handle, amount = a.Amount, broken = a.Broken }),
+                "healthLost" => damage.HealthLost,
+                "overkill" => damage.Overkill,
+                "lethal" => damage.Lethal,
+                _ => throw new InvalidDataException($"Unknown damage check {field.Name}.")
+            } : field.Name switch
+            {
+                "source" => heal!.Request.Context.Instigator.Value,
+                "raw" => heal!.Request.Amount.ToDecimal(),
+                "validTarget" => heal!.ValidTarget,
+                "adjusted" => heal!.Adjusted,
+                "applied" => heal!.Applied,
+                "overflow" => heal!.Overflow,
+                _ => throw new InvalidDataException($"Unknown heal check {field.Name}.")
+            };
+            if (!JsonElement.DeepEquals(field.Value, JsonSerializer.SerializeToElement(actual)))
+                return $"{name}[{index}].{field.Name}: expected {field.Value}, actual {JsonSerializer.Serialize(actual)}.";
+        }
         return null;
     }
 

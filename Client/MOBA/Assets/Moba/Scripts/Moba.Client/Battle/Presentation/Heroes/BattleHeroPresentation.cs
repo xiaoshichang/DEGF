@@ -11,6 +11,10 @@ namespace Moba.Client
         private BattleHeroView[] _views;
         private BattleAnimationSampler _animations;
         private readonly float[] _healthRatios = new float[BattleSeat.Capacity];
+        private readonly float[] _shieldRatios = new float[BattleSeat.Capacity];
+        private readonly int[] _respawnSeconds = new int[BattleSeat.Capacity];
+        internal float ShieldRatio(int slot) => _shieldRatios[slot];
+        internal int RespawnSeconds(int slot) => _respawnSeconds[slot];
         private BattleNavigationSystem _navigation;
         private readonly BattleRenderCorrection _correction = new BattleRenderCorrection();
         private bool _renderingChase;
@@ -78,6 +82,11 @@ namespace Moba.Client
             in BattleHeroState previous, in BattleHeroState current, float alpha)
         {
             // 追击播放权威轨迹，收到新位置是正常前进。切换时间轴时在 Render 按实际显示位置衔接。
+            if (oldCurrent.LifeState != current.LifeState || current.LifeState == BattleLifeState.Dead)
+            {
+                ResetCorrection();
+                return 0;
+            }
             if (_renderingChase || current.Movement.Control == BattleMovementControl.Chase) return 0;
             var before = BattleHeroPose.SamplePosition(oldPrevious, oldCurrent, alpha, _navigation);
             var after = BattleHeroPose.SamplePosition(previous, current, alpha, _navigation);
@@ -102,10 +111,12 @@ namespace Moba.Client
             for (int i = 0; i < frame.Heroes.Length; ++i)
             {
                 Pose pose;
-                if (i == frame.PredictedSlot)
+                ref readonly var displayed = ref (frame.RenderAlpha >= 1 ? ref next[i] : ref frame.Heroes[i]);
+                SampleAttributes(i, displayed, frame.RenderSeconds);
+                if (i == frame.PredictedSlot && displayed.LifeState == BattleLifeState.Alive &&
+                    frame.PredictedCurrent.LifeState == BattleLifeState.Alive)
                 {
                     // 预测只驱动本人姿态与动画，血条、属性面板和飘字统一采样权威播放端点。
-                    SampleAttributes(i, frame.Heroes[i]);
                     var control = frame.PredictedCurrent.Movement.Control;
                     // 追击结束后播完最后一段权威轨迹。新摇杆立即接管，不等播放时间轴追上。
                     bool chase = control == BattleMovementControl.Chase
@@ -129,8 +140,7 @@ namespace Moba.Client
                 else
                 {
                     // 生命按播放时刻离散切换，不提前显示下个插值端点的扣血。
-                    if (frame.RenderAlpha >= 1) SampleAttributes(i, next[i]);
-                    else SampleAttributes(i, frame.Heroes[i]);
+                    if (i == frame.PredictedSlot) ResetCorrection();
                     pose = BattleHeroPose.Sample(frame.Heroes[i], next[i], frame.RenderAlpha, _navigation, false);
                 }
                 _views[i].ApplyPose(pose, maxTurnDegrees);
@@ -138,9 +148,13 @@ namespace Moba.Client
             _animations.Sample(frame, predictedSlot);
         }
 
-        private void SampleAttributes(int slot, in BattleHeroState state)
+        private void SampleAttributes(int slot, in BattleHeroState state, double seconds)
         {
-            _healthRatios[slot] = (float)state.Health / state.MaxHealth;
+            float scale = Mathf.Max(state.MaxHealth, state.Health + state.TotalShield);
+            _healthRatios[slot] = state.Health / scale;
+            _shieldRatios[slot] = state.TotalShield / scale;
+            _respawnSeconds[slot] = state.LifeState == BattleLifeState.Dead
+                ? Mathf.Max(1, Mathf.CeilToInt((float)(state.RespawnTime.ToDouble() - seconds))) : 0;
             if (slot == LocalSlot)
                 LocalAttributes = state.Attributes;
         }

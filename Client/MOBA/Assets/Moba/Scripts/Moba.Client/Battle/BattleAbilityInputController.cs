@@ -69,7 +69,7 @@ namespace Moba.Client
         internal BattleAbilityPreview Preview => _state.Phase == BattleAbilityInputPhase.Idle ? default
             : new(_state, Spec, _state.PreviewTarget.Kind == BattleTargetKind.None ? default : Evaluate(_state.PreviewTarget));
         private AbilitySpec Spec => _hero.Abilities[_state.Slot];
-        internal bool CanInput => _battle.Controls?.CanControl == true && !_battle.FrameStateSync.IsStopped
+        internal bool CanInput => !_battle.Input.Dead && _battle.Controls?.CanControl == true && !_battle.FrameStateSync.IsStopped
             && _battle.Players.TryGetLocalEntityId(out var id) && id == _hero.Id && BattleTargetRules.IsAlive(_hero);
         internal bool SelectingAlly => _state.Phase == BattleAbilityInputPhase.SelectingTarget && Spec.Ability.TargetType == AbilityTargetType.Ally;
 

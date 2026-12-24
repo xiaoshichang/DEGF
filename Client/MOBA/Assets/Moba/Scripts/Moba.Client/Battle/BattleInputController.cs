@@ -21,7 +21,7 @@ namespace Moba.Client
         private BattleCamera ViewCamera => _battle.Presentation.Camera;
 
         internal bool CanControl => _actions.CanReadInput && ViewCamera.CameraReady;
-        internal bool MovementStopped => _battle.FrameStateSync.IsStopped;
+        internal bool MovementStopped => _battle.Input.Dead || _battle.FrameStateSync.IsStopped;
         internal float StickStartRadius => _battle.Input.StickThresholds.StartRadius;
         internal event Action Cancelled;
         internal BattleAbilityInputController Abilities { get; private set; }
@@ -126,7 +126,7 @@ namespace Moba.Client
             return blocked;
         }
 
-        private void Cancel()
+        internal void Cancel()
         {
             ViewCamera.StopDrag();
             Abilities?.Cancel();

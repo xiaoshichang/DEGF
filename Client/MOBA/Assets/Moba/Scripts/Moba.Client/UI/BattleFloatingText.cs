@@ -26,6 +26,7 @@ namespace Moba.Client
             for (int i = items.Count - 1; i >= 0; --i)
             {
                 var feedback = items[i];
+                if (feedback.Event.Type is BattleEventType.Death or BattleEventType.Respawn) continue;
                 int slot = feedback.Slot;
                 if (!_plates[slot].gameObject.activeSelf) continue;
                 int index = _used[slot]++;
@@ -51,7 +52,17 @@ namespace Moba.Client
                 text.alpha = Mathf.Clamp01((1 - progress) * 3);
                 bool loss = item.Type is BattleEventType.HealthLost or BattleEventType.ManaSpent;
                 int amount = loss ? -item.Amount : item.Amount;
-                if (previous != amount)
+                if (item.Type is BattleEventType.DamageImmune or BattleEventType.DamageBlocked or BattleEventType.ShieldAbsorbed)
+                {
+                    text.text = item.Type switch
+                    {
+                        BattleEventType.DamageImmune => "Immune",
+                        BattleEventType.DamageBlocked => "Block",
+                        _ => $"Shield -{amount}"
+                    };
+                    labels[index] = (text, 0);
+                }
+                else if (previous != amount)
                 {
                     text.text = amount.ToString("+0;-0");
                     labels[index] = (text, amount);

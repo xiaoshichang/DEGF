@@ -31,6 +31,11 @@ namespace Moba.Battle
                 if (entities[i] is not BattleHero hero || !hero.IsSimulated) continue;
 
                 var movement = hero.Movement;
+                if (!hero.Life.IsAlive)
+                {
+                    movement.Stop();
+                    continue;
+                }
                 var move = hero.Intent.MoveIntent;
                 // 即使玩家仍在移动，也要复核已有锁定。失效时只清除能力意图，不重新选敌。
                 bool authority = hero.SimulationMode == BattleEntitySimulationMode.Authority;

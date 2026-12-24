@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using FixedNumerics;
+using FixedTick;
+
+namespace Moba.Battle
+{
+    /// <summary>仅权威模拟注册。通知中追加的请求排在队尾，整批完成后按首次致死顺序确认死亡。</summary>
+    public sealed class BattleSettlementSystem : BattleSystem
+    {
+        private readonly Queue<Action<FixedPoint>> _queue = new();
+        private readonly List<BattleHero> _pendingDeaths = new();
+        internal void MarkLethal(BattleHero hero) => _pendingDeaths.Add(hero);
+        private readonly List<BattleDamageResult> _damage = new();
+        private readonly List<BattleHealResult> _healing = new();
+        public IReadOnlyList<BattleDamageResult> DamageResults => _damage;
+        public IReadOnlyList<BattleHealResult> HealResults => _healing;
+        public event Action<BattleDamageResult> DamageResolved;
+        public event Action<BattleHealResult> HealResolved;
+        private BattleEntitySystem _entities;
+        private bool _derived;
+        private readonly Dictionary<(BattleEntityId, BattleShieldType), long> _pendingShields = new();
+
+        protected override void OnInit() => _entities = Battle.GetSystem<BattleEntitySystem>();
+
+        public void Enqueue(BattleDamageRequest request)
+        {
+            if (_derived) throw new InvalidOperationException("Derived damage cannot trigger another settlement.");
+            if (request.Amount <= 0 || request.Amount > int.MaxValue || request.Penetration < 0 || request.Type > BattleDamageType.True)
+                throw new ArgumentException("Invalid damage.");
+            for (int i = 0; i < request.Tags.Count; i++)
+                if (!request.Tags[i].Matches(BattleTags.Damage)) throw new ArgumentException("Expected damage tags.");
+            ValidateSource(request.Context);
+            _queue.Enqueue(now => Damage(request, now));
+        }
+
+        public void Enqueue(BattleHealRequest request)
+        {
+            if (_derived) throw new InvalidOperationException("Derived damage cannot trigger healing.");
+            if (request.Amount <= 0 || request.Amount > int.MaxValue) throw new ArgumentException("Invalid healing.");
+            ValidateSource(request.Context);
+            _queue.Enqueue(now => Heal(request, now));
+        }
+
+        private void ValidateSource(BattleEffectContext context)
+        {
+            if (context.Instigator.IsValid && !_entities.TryGetEntity(context.Instigator, out _))
+                throw new ArgumentException("Unknown settlement source.");
+        }
+
+        internal void Enqueue(BattleHero actor, BattleCombatInput input)
+        {
+            if (_derived) throw new InvalidOperationException("Derived damage cannot trigger another settlement.");
+            if (!_entities.TryGetEntity(input.Target, out var entity) || entity is not BattleHero target)
+                throw new ArgumentException("Unknown settlement target.");
+            // 外部输入在入队前检查，不能让调试请求在逻辑步中途造成护盾总量溢出。
+            if (input.Kind == BattleChangeKind.AddShield)
+            {
+                var key = (target.Id, input.ShieldType);
+                if (!_pendingShields.TryGetValue(key, out long total))
+                    total = target.Shield.Total(input.ShieldType);
+                total += input.Amount.ToInt();
+                if (total > int.MaxValue) throw new ArgumentException("Shield total exceeds Int32.");
+                _pendingShields[key] = total;
+            }
+            _queue.Enqueue(now =>
+            {
+                var context = new BattleEffectContext(actor.Id, now);
+                switch (input.Kind)
+                {
+                    case BattleChangeKind.ApplyDamage:
+                        Damage(new BattleDamageRequest(context, target.Id, input.DamageType, input.Amount, input.Penetration, input.Tags), now);
+                        break;
+                    case BattleChangeKind.ApplyHeal:
+                        Heal(new BattleHealRequest(context, target.Id, input.Amount), now);
+                        break;
+                    case BattleChangeKind.AddShield when target.Life.IsAlive:
+                        target.Shield.Add(context, input.ShieldType, input.Amount.ToInt(), now + input.Duration);
+                        break;
+                    case BattleChangeKind.RemoveShield:
+                        target.Shield.Remove(input.Handle);
+                        break;
+                    case BattleChangeKind.AddDefense when target.Life.IsAlive:
+                        target.Life.AddDefense(context, input.Defense, input.Tags, now + input.Duration);
+                        break;
+                    case BattleChangeKind.Kill when target.Life.IsAlive:
+                        target.Resources.LoseHealth(target.Resources.CurrentHealth, context, null);
+                        break;
+                    case BattleChangeKind.Respawn when target.Life.State == BattleLifeState.Dead:
+                        BattleHeroRespawnSystem.Respawn(target);
+                        break;
+                }
+            });
+        }
+
+        private void Damage(BattleDamageRequest request, FixedPoint now)
+        {
+            _derived = request.IsDerived;
+            try { ResolveDamage(request, now); }
+            finally { _derived = false; }
+        }
+
+        private void ResolveDamage(BattleDamageRequest request, FixedPoint now)
+        {
+            _entities.TryGetEntity(request.Target, out var entity);
+            var target = entity as BattleHero;
+            var result = new BattleDamageResult
+            {
+                Request = request, HitTime = now, HealthBefore = target?.Resources.CurrentHealth ?? 0,
+                Outcome = target != null && target.Life.IsAlive ? target.Life.Defend(request.Tags) : BattleDamageOutcome.InvalidTarget
+            };
+            if (result.Outcome == BattleDamageOutcome.Applied)
+            {
+                result.Resistance = request.Type switch
+                {
+                    BattleDamageType.Physical => target.Attributes.Armor.CurrentValue,
+                    BattleDamageType.Magical => target.Attributes.MagicResist.CurrentValue,
+                    _ => 0
+                };
+                result.EffectiveResistance = Math.Max(0, result.Resistance - request.Penetration);
+                result.MitigatedDamage = (request.Amount * 100 / FixedPoint.FromInt(100L + result.EffectiveResistance)).ToInt();
+                target.Shield.Absorb(result);
+                result.HealthLost = Math.Min(result.HealthBefore, result.MitigatedDamage - result.ShieldAbsorbed);
+                target.Resources.LoseHealth(result.HealthLost, request.Context, result);
+            }
+            else if (result.Outcome != BattleDamageOutcome.InvalidTarget)
+            {
+                var type = result.Outcome == BattleDamageOutcome.Immune ? BattleEventType.DamageImmune : BattleEventType.DamageBlocked;
+                Battle.Events.Add(new BattleEvent(type, request.Target, 0, request.Context.Instigator));
+            }
+
+            if (target != null) target.Life.LastDamage = result;
+            _damage.Add(result);
+            DamageResolved?.Invoke(result);
+        }
+
+        private void Heal(BattleHealRequest request, FixedPoint now)
+        {
+            _entities.TryGetEntity(request.Target, out var entity);
+            var target = entity as BattleHero;
+            var result = new BattleHealResult
+            {
+                Request = request, HitTime = now, HealthBefore = target?.Resources.CurrentHealth ?? 0,
+                ValidTarget = target != null && target.Life.IsAlive
+            };
+            if (result.ValidTarget)
+                (result.Applied, result.Overflow) = target.Resources.Heal(request.Amount, request.Context);
+            if (target != null) target.Life.LastHeal = result;
+            _healing.Add(result);
+            HealResolved?.Invoke(result);
+        }
+
+        public override void FixedTick(in FixedFrameContext context) => Resolve(Battle.Time);
+
+        internal void Resolve(FixedPoint now)
+        {
+            _pendingShields.Clear();
+            _damage.Clear();
+            _healing.Clear();
+            int count = 0;
+            while (_queue.Count > 0)
+            {
+                if (++count > 4096) throw new InvalidOperationException("Settlement chain limit exceeded.");
+                _queue.Dequeue()(now);
+            }
+            foreach (var hero in _pendingDeaths)
+            {
+                hero.Life.ConfirmDeath(now);
+                hero.Action.End();
+                hero.Intent.Clear();
+                hero.Movement.Stop();
+                hero.Shield.Clear();
+                hero.Collision.SetEnabled(false);
+                if (now == 0) hero.Animation.SetInitialDeath();
+                foreach (var entity in _entities.Entities)
+                {
+                    if (entity is not BattleHero other ||
+                        (other.Intent.TargetId != hero.Id.Value && other.Intent.SecondTargetId != hero.Id.Value)) continue;
+                    other.Intent.AbilityIntent = null;
+                    other.Movement.LastChaseFailure = BattleChaseFailure.TargetInvalid;
+                    if (other.Movement.Control == BattleMovementControl.Chase) other.Movement.Stop();
+                }
+            }
+            _pendingDeaths.Clear();
+        }
+    }
+}

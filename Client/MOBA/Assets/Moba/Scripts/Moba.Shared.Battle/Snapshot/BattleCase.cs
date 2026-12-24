@@ -69,17 +69,38 @@ namespace Moba.Battle
             [DataMember(Name = "slot", EmitDefaultValue = false)] public string Slot;
             [DataMember(Name = "target", EmitDefaultValue = false)] public Target Target;
             [DataMember(Name = "begin", EmitDefaultValue = false)] public uint? Begin;
-            [DataMember(Name = "amount", EmitDefaultValue = false)] public int? Amount;
+            [DataMember(Name = "amount", EmitDefaultValue = false)] public decimal? Amount;
+            [DataMember(Name = "type", EmitDefaultValue = false)] public string Type;
+            [DataMember(Name = "tags", EmitDefaultValue = false)] public string[] Tags;
+            [DataMember(Name = "duration", EmitDefaultValue = false)] public decimal? Duration;
+            [DataMember(Name = "penetration", EmitDefaultValue = false)] public int? Penetration;
             [DataMember(Name = "attribute", EmitDefaultValue = false)] public string Attribute;
             [DataMember(Name = "modifier", EmitDefaultValue = false)] public string Modifier;
             [DataMember(Name = "magnitude", EmitDefaultValue = false)] public decimal? Magnitude;
             [DataMember(Name = "handle", EmitDefaultValue = false)] public ulong? Handle;
+
+            public BattleChange CombatChange()
+            {
+                var kind = Parse<BattleChangeKind>(Op);
+                if (kind < BattleChangeKind.ApplyDamage) throw new InvalidDataException("Expected a settlement operation.");
+                return new BattleChange(kind, this);
+            }
+
+            internal int ResourceAmount()
+            {
+                if (Amount.HasValue && Amount != (int)Amount.Value) throw new InvalidDataException("Expected integer resource amount.");
+                return (int)(Amount ?? 0);
+            }
 
             internal ReplayOperation Compile(int step, ref uint sequence, ref ulong lastHandle)
             {
                 var actor = Id(Actor);
                 bool change = Enum.TryParse<BattleChangeKind>(Op, out var kind)
                     && Enum.IsDefined(typeof(BattleChangeKind), kind) && kind.ToString() == Op;
+                if (change && kind >= BattleChangeKind.ApplyDamage)
+                    return new ReplayOperation(ReplayOperationKind.Change, actor, change: CombatChange());
+                if (Type != null || Tags != null || Duration.HasValue || Penetration.HasValue)
+                    throw new InvalidDataException($"Unexpected settlement arguments for {Op}.");
                 bool modify = change && kind is BattleChangeKind.Add or BattleChangeKind.Update;
                 bool source = change && kind is BattleChangeKind.Update or BattleChangeKind.Remove;
                 bool resource = change && !modify && !source;
@@ -94,7 +115,7 @@ namespace Moba.Battle
                         Parse<BattleModifierOp>(Modifier), (FixedPoint)Magnitude.Value) : default;
                     ulong handle = kind == BattleChangeKind.Add ? ++lastHandle : Handle ?? 0;
                     return new ReplayOperation(ReplayOperationKind.Change, actor,
-                        change: new BattleChange(kind, Amount ?? 0, modifier, handle));
+                        change: new BattleChange(kind, ResourceAmount(), modifier, handle));
                 }
                 if (step == 0) throw new InvalidDataException("Player commands must be scheduled in inputs.");
                 var slot = Slot == null ? default : Parse<AbilitySlot>(Slot);
@@ -114,7 +135,7 @@ namespace Moba.Battle
             }
         }
 
-        private static T Parse<T>(string value) where T : struct, Enum =>
+        internal static T Parse<T>(string value) where T : struct, Enum =>
             Enum.TryParse<T>(value, out var result) && Enum.IsDefined(typeof(T), result) && result.ToString() == value
                 ? result : throw new InvalidDataException($"Invalid {typeof(T).Name}: {value}.");
 
@@ -205,6 +226,9 @@ namespace Moba.Battle
                 foreach (var op in group)
                 {
                     if (!seats.Contains(op.Actor)) throw new InvalidDataException($"Undeclared actor {op.Actor}.");
+                    if (op.Target?.Unit is int target && !seats.Contains(target) &&
+                        Enum.TryParse<BattleChangeKind>(op.Op, out var kind) && kind >= BattleChangeKind.ApplyDamage)
+                        throw new InvalidDataException($"Undeclared settlement target {target}.");
                     operations.Add(op.Compile(group.Key, ref sequences[op.Actor - 1], ref handles[op.Actor - 1]));
                 }
                 var commands = operations.Where(o => o.Kind == ReplayOperationKind.Command).OrderBy(o => o.Entity.Value);

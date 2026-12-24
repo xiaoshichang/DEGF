@@ -109,6 +109,7 @@ namespace Moba.Client
                     _history.Clear();
                 }
                 // 零表示本帧没有新的确认，历史中保留先前的累计值。
+                _owner.Input.ApplyLife(_staging);
                 if (ack > LastProcessedCommandSeq)
                 {
                     LastProcessedCommandSeq = ack;

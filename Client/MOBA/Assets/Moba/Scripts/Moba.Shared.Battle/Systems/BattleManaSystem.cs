@@ -16,7 +16,7 @@ namespace Moba.Battle
             foreach (var entity in Battle.GetSystem<BattleEntitySystem>().Entities)
             {
                 if (entity is BattleHero hero && hero.SimulationMode == BattleEntitySimulationMode.Authority
-                    && hero.Resources.CurrentHealth > 0 && hero.Resources.MissingMana > 0)
+                    && hero.Life.IsAlive && hero.Resources.MissingMana > 0)
                 {
                     hero.Resources.RestoreMana(ManaPerSecond, report: false);
                 }

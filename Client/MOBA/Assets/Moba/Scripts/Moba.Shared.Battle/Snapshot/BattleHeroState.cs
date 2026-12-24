@@ -11,6 +11,12 @@ namespace Moba.Battle
         public BattleEntityAttributeValues Attributes => SyncAttributes;
         public int Health => SyncAttributes.Health;
         public int MaxHealth => SyncAttributes.MaxHealth;
+        public BattleLifeState LifeState => SyncLife.State;
+        public FixedPoint RespawnTime => SyncLife.RespawnTime;
+        public int PhysicalShield => SyncShield.Physical;
+        public int MagicalShield => SyncShield.Magical;
+        public int UniversalShield => SyncShield.Universal;
+        public long TotalShield => (long)PhysicalShield + MagicalShield + UniversalShield;
         public int Mana => SyncAttributes.Mana;
         public BattleAnimationState CurrentAnimation => new()
         {
@@ -49,13 +55,15 @@ namespace Moba.Battle
             var previous = PreviousAnimation;
             if (current.Sequence == 0 || previous.Sequence != current.Sequence - 1 || previous.Sequence > frameID
                 || previous.StartTime < 0 || previous.StartTime > current.StartTime
-                || (ulong)(current.StartTime * BattleInstance.FrameRate).ToLong() >= frameID)
+                || current.StartTime > FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate)
+                || (current.Type != BattleAnimationType.Death && previous.Type != BattleAnimationType.Death &&
+                    (ulong)(current.StartTime * BattleInstance.FrameRate).ToLong() >= frameID))
             {
                 return false;
             }
             if (previous.Sequence == 0)
             {
-                return previous.Type == BattleAnimationType.Idle && current.Type == BattleAnimationType.Idle && current.StartTime == 0;
+                return previous.Type == BattleAnimationType.Idle && current.Type != BattleAnimationType.Run && current.StartTime == 0;
             }
             return previous.Type != current.Type;
         }
@@ -63,6 +71,16 @@ namespace Moba.Battle
         internal bool Complete(in BattleEntityAttributeValues basis, ulong frameID)
         {
             SyncAttributes.MoveSpeed = Movement.Speed;
+            bool dead = LifeState == BattleLifeState.Dead;
+            if (LifeState == BattleLifeState.PendingDeath || dead != (Health == 0) || dead != (CurrentAnimation.Type == BattleAnimationType.Death)
+                || PhysicalShield < 0 || MagicalShield < 0 || UniversalShield < 0) return false;
+            if (dead)
+            {
+                if (RespawnTime <= FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate) || TotalShield != 0 ||
+                    Action.ActionSequence != 0 || !MoveIntent.IsZero || Movement.Control != BattleMovementControl.None ||
+                    SyncIntent.TargetId != 0 || SyncIntent.HeldCommandSeq != 0) return false;
+            }
+            else if (RespawnTime != 0) return false;
             return Action.IsValid && IsAnimationValid(frameID) && BattleMovementCodec.InMap(Position) && Direction != FixedVector2.Zero
                 && BattleMovementCodec.IsValid(Movement, MoveIntent)
                 && (SyncIntent.TargetId != 0 || (SyncIntent.SecondTargetId == 0 && SyncIntent.LockedSlot == default))

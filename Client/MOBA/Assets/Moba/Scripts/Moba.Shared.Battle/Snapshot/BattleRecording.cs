@@ -35,6 +35,8 @@ namespace Moba.Battle
                     case "Unbind": return new ReplayOperation(ReplayOperationKind.Unbind, id);
                 }
                 var kind = Parse<BattleChangeKind>(Op);
+                if (kind >= BattleChangeKind.ApplyDamage)
+                    return new ReplayOperation(ReplayOperationKind.Change, id, change: CombatChange());
                 bool hasHandle = kind is BattleChangeKind.Add or BattleChangeKind.Update or BattleChangeKind.Remove;
                 if (hasHandle ? !Handle.HasValue || Handle == 0 : !Amount.HasValue)
                     throw new InvalidDataException($"Missing handle or amount for {Op}.");
@@ -42,7 +44,7 @@ namespace Moba.Battle
                     ? new BattleAttributeModifier(Parse<BattleAttributeId>(Attribute), Parse<BattleModifierOp>(Modifier),
                         (FixedPoint)(Magnitude ?? throw new InvalidDataException("Missing magnitude."))) : default;
                 return new ReplayOperation(ReplayOperationKind.Change, id,
-                    change: new BattleChange(kind, Amount ?? 0, modifier, Handle ?? 0));
+                    change: new BattleChange(kind, ResourceAmount(), modifier, Handle ?? 0));
             }
         }
 

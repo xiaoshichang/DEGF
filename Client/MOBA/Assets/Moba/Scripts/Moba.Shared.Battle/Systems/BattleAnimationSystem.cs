@@ -16,7 +16,10 @@ namespace Moba.Battle
                 if (entities[i] is BattleHero hero && hero.Movement.ShouldSimulate)
                 {
                     // 顶墙时仍有主动移动，移速为零、禁止移动或追击结束时回到待机。
-                    hero.Animation.Update(hero.Movement.State.CanAdvance ? BattleAnimationType.Run : BattleAnimationType.Idle, startTime);
+                    var type = !hero.Life.IsAlive ? BattleAnimationType.Death
+                        : hero.Movement.State.CanAdvance ? BattleAnimationType.Run : BattleAnimationType.Idle;
+                    bool transition = type == BattleAnimationType.Death || hero.Animation.Current.Type == BattleAnimationType.Death;
+                    hero.Animation.Update(type, transition ? Battle.Time : startTime);
                 }
             }
         }

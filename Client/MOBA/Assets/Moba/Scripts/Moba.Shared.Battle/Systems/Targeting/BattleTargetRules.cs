@@ -5,7 +5,7 @@ namespace Moba.Battle
     /// <summary>单位锁定规则。范围命中、伤害免疫和地形通行各自独立。</summary>
     public static class BattleTargetRules
     {
-        public static bool IsAlive(BattleHero hero) => hero.Resources.CurrentHealth > 0;
+        public static bool IsAlive(BattleHero hero) => hero.Life.IsAlive;
         public static bool IsAlly(BattleHero source, BattleHero target) => source.Seat.TeamId == target.Seat.TeamId;
         public static bool IsEnemy(BattleHero source, BattleHero target) => !IsAlly(source, target);
 

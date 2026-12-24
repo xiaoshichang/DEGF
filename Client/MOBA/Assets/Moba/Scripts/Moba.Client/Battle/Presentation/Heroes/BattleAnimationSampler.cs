@@ -59,6 +59,8 @@ namespace Moba.Client
             private readonly AnimationMixerPlayable _mixer;
             private readonly AnimationClipPlayable _idle;
             private readonly AnimationClipPlayable _run;
+            private readonly AnimationClipPlayable _death;
+            private readonly float _deathLength;
             private readonly float _idleLength;
             private readonly float _runLength;
 
@@ -67,13 +69,17 @@ namespace Moba.Client
                 var clips = model.runtimeAnimatorController.animationClips;
                 var idle = FindClip(clips, "_Idle");
                 var run = FindClip(clips, "_Run");
+                var death = FindClip(clips, "_Death");
+                _deathLength = death.length;
                 _idleLength = idle.length;
                 _runLength = run.length;
                 // 只接管本局模型实例，避免自动状态机再次写入骨骼。
                 model.runtimeAnimatorController = null;
                 _idle = AnimationClipPlayable.Create(graph, idle);
                 _run = AnimationClipPlayable.Create(graph, run);
-                _mixer = AnimationMixerPlayable.Create(graph, 2);
+                _death = AnimationClipPlayable.Create(graph, death);
+                _mixer = AnimationMixerPlayable.Create(graph, 3);
+                graph.Connect(_death, 0, _mixer, 2);
                 graph.Connect(_idle, 0, _mixer, 0);
                 graph.Connect(_run, 0, _mixer, 1);
                 _mixer.SetInputWeight(0, 1f);
@@ -91,21 +97,23 @@ namespace Moba.Client
             internal void Sample(in BattleHeroState from, in BattleHeroState to, float alpha, double seconds)
             {
                 // 整步取左端点。进入下一段后，右端点描述该段的动画及其进入时间。
-                ref readonly var hero = ref (alpha > 0 ? ref to : ref from);
+                bool next = from.LifeState == to.LifeState ? alpha > 0 : alpha >= 1;
+                ref readonly var hero = ref (next ? ref to : ref from);
                 var current = hero.CurrentAnimation;
                 var previous = hero.PreviousAnimation;
-                double elapsed = seconds - current.StartTime.ToDouble();
-                float weight = previous.Sequence == 0 ? 1f : Mathf.Clamp01((float)(elapsed / BlendSeconds));
-                float runWeight = current.Type == BattleAnimationType.Run ? weight : 1f - weight;
-                _mixer.SetInputWeight(0, 1f - runWeight);
-                _mixer.SetInputWeight(1, runWeight);
+                double elapsed = Math.Max(0, seconds - current.StartTime.ToDouble());
+                bool snap = previous.Sequence == 0 || previous.Type == BattleAnimationType.Death || current.Type == BattleAnimationType.Death;
+                float weight = snap ? 1f : Mathf.Clamp01((float)(elapsed / BlendSeconds));
+                for (int i = 0; i < 3; i++)
+                    _mixer.SetInputWeight(i, i == (int)current.Type ? weight : i == (int)previous.Type ? 1f - weight : 0f);
                 SampleClip(current.Type, elapsed);
                 if (weight < 1f) SampleClip(previous.Type, seconds - previous.StartTime.ToDouble());
             }
 
             private void SampleClip(BattleAnimationType type, double time)
             {
-                if (type == BattleAnimationType.Run) _run.SetTime(time % _runLength);
+                if (type == BattleAnimationType.Death) _death.SetTime(Math.Min(time, _deathLength));
+                else if (type == BattleAnimationType.Run) _run.SetTime(time % _runLength);
                 else _idle.SetTime(time % _idleLength);
             }
         }

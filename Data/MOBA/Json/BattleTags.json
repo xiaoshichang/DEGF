@@ -84,6 +84,11 @@
           ]
         },
         {
+          "name": "Periodic",
+          "displayName": "周期伤害",
+          "description": "由持续效果的周期触发产生，可同时携带技能来源。"
+        },
+        {
           "name": "Source",
           "displayName": "伤害来源",
           "description": "区分直接造成这次伤害的是普通攻击还是技能。近战挥击和远程箭矢都可以是普攻，判断来源时应看触发伤害的动作，不能只看是否使用弹道。",
@@ -99,6 +104,23 @@
               "description": "由普通攻击直接造成的伤害，包含近战打击和远程普攻弹道的命中。用于筛选只对普攻生效的格挡、反伤和吸血规则。"
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "State",
+      "displayName": "战斗状态",
+      "description": "标识当前生效的状态。持续时间和来源由持有该状态的组件维护。",
+      "children": [
+        {
+          "name": "DamageImmune",
+          "displayName": "伤害免疫",
+          "description": "持续期间免疫符合来源条件的伤害，先于格挡判断，不消耗护盾。"
+        },
+        {
+          "name": "Block",
+          "displayName": "格挡",
+          "description": "抵挡下一次符合来源条件的伤害。未命中条件和已免疫的伤害不消耗次数。"
         }
       ]
     }

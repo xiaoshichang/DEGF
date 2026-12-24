@@ -61,6 +61,35 @@ namespace Moba.Battle
                 Vector("Position", hero.Transform.Position);
                 Vector("Direction", hero.Transform.Direction);
                 Number("Health", hero.Resources.CurrentHealth);
+                Add("Life.State", (byte)hero.Life.State);
+                Number("Life.RespawnTime", hero.Life.RespawnTime.Raw);
+                Add("Life.Killer", hero.Life.LastDeath?.Context.Instigator.Value ?? 0);
+                Add("Shield.LastHandle", hero.Shield.LastHandle);
+                Number("Shield.Count", hero.Shield.Shields.Count);
+                var heroPrefix = prefix;
+                for (int i = 0; i < hero.Shield.Shields.Count; ++i)
+                {
+                    var shield = hero.Shield.Shields[i];
+                    if (fields != null) prefix = $"{heroPrefix}Shield[{i}].";
+                    Add("Handle", shield.Handle);
+                    Add("Type", (byte)shield.Type);
+                    Add("Source", shield.Context.Instigator.Value);
+                    Number("Remaining", shield.Remaining);
+                    Number("ExpireTime", shield.ExpireTime.Raw);
+                }
+                prefix = heroPrefix;
+                Number("Defense.Count", hero.Life.Defenses.Count);
+                for (int i = 0; i < hero.Life.Defenses.Count; ++i)
+                {
+                    var defense = hero.Life.Defenses[i];
+                    if (fields != null) prefix = $"{heroPrefix}Defense[{i}].";
+                    Add("State", defense.State.Id);
+                    Add("Source", defense.Source.Instigator.Value);
+                    Number("End", defense.End.Raw);
+                    Number("Filter.Count", defense.Filter.Count);
+                    for (int t = 0; t < defense.Filter.Count; t++) Add(fields == null ? "" : $"Filter[{t}]", defense.Filter[t].Id);
+                }
+                prefix = heroPrefix;
                 Number("Mana", hero.Resources.CurrentMana);
                 Number("MaxHealth", attributes.MaxHealth.CurrentValue);
                 Number("AttackDamage", attributes.AttackDamage.CurrentValue);

@@ -13,7 +13,7 @@
 | [Scene](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Scene/BattleSceneView.cs) | 每局一个场景，加载地图预制体，持有本局资源句柄 | 地图根节点及其销毁 |
 | [Heroes](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroPresentation.cs) | 每局一份英雄列表，按席位读取开局名单和帧状态 | 视图映射、姿态采样、本人显示偏移、生命比例与本人属性值副本 |
 | [BattleHeroView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroView.cs) | 每个英雄实例一个，接收最终姿态 | 根节点、阵营圈、本人圈和模拟阴影 |
-| [BattleAnimationSampler](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleAnimationSampler.cs) | 每局共用一个手动更新的 PlayableGraph，每个英雄独立采样 | Idle 和 Run 片段的播放位置、混合权重与骨骼姿势 |
+| [BattleAnimationSampler](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleAnimationSampler.cs) | 每局共用一个手动更新的 PlayableGraph，每个英雄独立采样 | Idle、Run 和 Death 片段的播放位置、混合权重与骨骼姿势 |
 | [Events](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleEventPresentation.cs) | 按帧号和帧内顺序交付的权威资源变化 | 按席位保留可见反馈，由 [BattleFloatingText](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleFloatingText.cs) 复用头顶名牌和文字对象 |
 | [Camera](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattleCamera.cs) | 每局一个镜头，接收本人最终显示位置和本地观察操作 | 焦点、拖动、回跟与缩放 |
 | [BattlePoseBindings](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePoseBindings.cs) | 每个独立本地对象绑定一个姿态读取函数 | 对应的本地 Transform，和联机英雄分开更新 |
@@ -64,8 +64,10 @@ flowchart TD
 - 本人追击和其他英雄使用权威播放时间。缺少下一份快照时保持最近的姿势。
 - 回放使用录像播放时间。录像 JSON 只记录初态和输入，预模拟生成动画快照。联机保留转向限速，回放直接应用采样朝向。
 
-整步读取当前状态，进入下一个移动区间后读取该区间的帧末状态。两段动画都按播放时间减去各自的进入时间循环采样，Run 匀速播放，移速变化不影响步频。
-切换后的 0.2 秒内线性混合，若过渡中再次切换，只保留最近两段。暂停、倒拖和跳转都按目标时刻重新计算权重。
+整步读取当前状态，进入下一个移动区间后读取该区间的帧末状态。待机和跑步按播放时间减去各自的进入时间循环采样，Run 匀速播放，移速变化不影响步频。
+死亡和复活只在权威端点切换。Death 按死亡经过时间采样，到末尾后保持姿势。复活时直接切换到出生姿态，重置预测位置校正。名牌在存活时按生命和总护盾显示分段条，死亡时改为按播放时间计算的复活倒计时。
+
+Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，只保留最近两段。暂停、倒拖和跳转都按目标时刻重新计算权重。
 
 ## 后续战斗功能的接入规则
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FixedTick;
+using FixedNumerics;
 
 namespace Moba.Battle
 {
@@ -25,6 +26,7 @@ namespace Moba.Battle
         {
             if (CurrentFrameID != 0 || _isTicking || Events == null)
                 throw new InvalidOperationException("Initial setup requires an authority before its first tick.");
+            GetSystem<BattleSettlementSystem>().Resolve(0);
             Events.Clear();
         }
 
@@ -32,6 +34,9 @@ namespace Moba.Battle
 
         /// <summary>本局最近完成的逻辑帧，首帧执行前为零。</summary>
         public ulong CurrentFrameID { get; private set; }
+
+        /// <summary>当前逻辑秒，系统推进时取正在处理的逻辑步末，初态为零。</summary>
+        public FixedPoint Time => FixedPoint.FromRatio((long)CurrentFrameID + (_isTicking ? 1 : 0), FrameRate);
 
         public T GetSystem<T>() where T : BattleSystem => (T)_systemMap[typeof(T)];
 
@@ -51,11 +56,16 @@ namespace Moba.Battle
             RegisterSystem(new BattleTargetingSystem());
 
             // 离线回放在客户端也使用权威模拟，联机代理和预测不结算法力。
-            if (initialMode == BattleEntitySimulationMode.Authority) RegisterSystem(new BattleManaSystem());
+            if (initialMode == BattleEntitySimulationMode.Authority)
+            {
+                RegisterSystem(new BattleHeroRespawnSystem());
+                RegisterSystem(new BattleManaSystem());
+            }
             RegisterSystem(input);
             RegisterSystem(new BattleIntentSystem());
             RegisterSystem(new BattleMovementControlSystem());
             RegisterSystem(new BattleMovementSystem());
+            if (initialMode == BattleEntitySimulationMode.Authority) RegisterSystem(new BattleSettlementSystem());
             RegisterSystem(new BattleAnimationSystem());
         }
 

@@ -27,6 +27,24 @@ public partial class ServerMOBAAvatar
     }
 
     [ServerRpc]
+    public void RequestBattleSettlement(Guid battleId, int target, string op, string type, string value, string extra, string tags)
+    {
+        if (!SessionCmpt.IsClientReady || SpaceCmpt.CurrentSpace is not ServerMOBASpace { CurrentBattle: { } battle }
+            || !battle.Players.TryGetControlledEntityId(battleId, this, out var id)
+            || !battle.Battle.GetSystem<BattleEntitySystem>().TryGetEntity(id, out var entity) || entity is not BattleHero hero)
+            return;
+        try
+        {
+            var result = BattleSettlementCommands.Execute(hero, target, op, type, value, extra, tags);
+            CallClient("ReceiveBattleAttributeResult", battleId, 0, result);
+        }
+        catch (Exception ex) when (ex is ArgumentException or OverflowException or InvalidDataException or FormatException)
+        {
+            CallClient("ReceiveBattleAttributeResult", battleId, 1, ex.Message);
+        }
+    }
+
+    [ServerRpc]
     public void RequestBattleAttributeCommand(Guid battleId, string command, int amount, string handle, string attribute, string operation, string magnitude)
     {
         if (!SessionCmpt.IsClientReady || SpaceCmpt.CurrentSpace is not ServerMOBASpace { CurrentBattle: { } battle }

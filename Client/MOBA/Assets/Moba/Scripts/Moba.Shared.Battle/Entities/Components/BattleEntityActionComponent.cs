@@ -52,7 +52,8 @@ namespace Moba.Battle
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || (DE_SERVER && DEBUG)
         internal void Probe(int step)
         {
-            var time = FixedPoint.FromRatio((long)Owner.Battle.CurrentFrameID, BattleInstance.FrameRate);
+            if (!Owner.GetComponent<BattleEntityLifeComponent>().IsAlive) return;
+            var time = Owner.Battle.Time;
             switch (step)
             {
                 case 0:
@@ -60,7 +61,7 @@ namespace Moba.Battle
                     End();
                     Begin(AbilitySlot.Skill1, AbilityPhase.Windup, time, FixedPoint.FromRatio(1, 4));
                     break;
-                case 1:
+                case 1 when Current.ActionSequence != 0:
                     ChangePhase(AbilityPhase.Recovery, time, FixedPoint.FromRatio(1, 2));
                     break;
                 case 4:

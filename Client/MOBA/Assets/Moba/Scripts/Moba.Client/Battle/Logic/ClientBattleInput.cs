@@ -96,6 +96,7 @@ namespace Moba.Client
         // 起步和停止不等换帧，转向只采当前逻辑步前最后一次拖动。未校时时用权威帧节流。
         internal void UpdateMovement()
         {
+            if (Dead) return;
             if (!FlushFinish()) return;
             if (_owner.FrameStateSync.IsStopped)
             {
@@ -155,7 +156,7 @@ namespace Moba.Client
         private bool SendCommand(ulong targetFrameID, in BattleCommand command, out uint commandSeq)
         {
             commandSeq = 0;
-            if (_pending.Count >= Capacity || GameInstance.Instance is not MobaGameInstance game || !ReferenceEquals(game.CurrentBattle, _owner)
+            if (Dead || _pending.Count >= Capacity || GameInstance.Instance is not MobaGameInstance game || !ReferenceEquals(game.CurrentBattle, _owner)
                 || game.RoomPlayer is not { } player || !_owner.Players.TryGetLocalEntityId(out _))
             {
                 return false;
@@ -233,6 +234,21 @@ namespace Moba.Client
             }
         }
 
+        internal bool Dead { get; private set; }
+
+        // 无新指令确认的快照也可能报告死亡。保留发包序号，丢弃旧生命期的预测输入和手势。
+        internal void ApplyLife(BattleFrameState frame)
+        {
+            if (!_owner.Players.TryGetLocalEntityId(out var id)) return;
+            var hero = (BattleHero)_owner.Battle.GetSystem<BattleEntitySystem>().GetEntity(id);
+            bool dead = frame.Heroes[hero.Seat.SeatId - 1].LifeState == BattleLifeState.Dead;
+            if (dead == Dead) return;
+            Dead = dead;
+            if (!dead) return;
+            ClearPending();
+            _owner.Controls?.Cancel();
+        }
+
         internal void Acknowledge(uint commandSeq, sbyte margin, BattleFrameState frame)
         {
             while (_pending.Count > 0 && _pending.Peek().Input.CommandSeq <= commandSeq)
@@ -255,7 +271,7 @@ namespace Moba.Client
         }
 
         /// <summary>随本局系统一起清空未确认输入和预测消费进度。</summary>
-        protected override void OnUnInit()
+        private void ClearPending()
         {
             _pending.Clear();
             StickDirection = default;
@@ -265,6 +281,12 @@ namespace Moba.Client
             _releasePending = _stopBeforeFinish = false;
             _beforeFinish = default;
             _lastSampleFrameID = 0;
+        }
+
+        protected override void OnUnInit()
+        {
+            Dead = false;
+            ClearPending();
             _lastPredictedCommandSeq = 0;
             LastSentCommandSeq = 0;
             base.OnUnInit();

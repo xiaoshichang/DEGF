@@ -16,6 +16,7 @@ namespace Moba.Client
         internal static Pose Sample(in BattleHeroState from, in BattleHeroState to, float alpha,
             BattleNavigationSystem navigation, bool predicted)
         {
+            if (from.LifeState == BattleLifeState.Dead && alpha < 1) return ToPose(from.Position, from.Direction);
             var rotation = Quaternion.LookRotation(ToWorld(to.Direction));
             if (!predicted && from.Direction != to.Direction)
             {

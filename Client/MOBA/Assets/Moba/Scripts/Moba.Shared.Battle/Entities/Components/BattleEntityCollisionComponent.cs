@@ -27,6 +27,15 @@ namespace Moba.Battle
             _transform.PositionChanging += SetPosition;
         }
 
+        public bool Enabled { get; private set; } = true;
+
+        internal void SetEnabled(bool enabled)
+        {
+            if (Enabled == enabled) return;
+            _collision.SetEnabled(ColliderId, enabled);
+            Enabled = enabled;
+        }
+
         private void SetPosition(FixedVector2 position) => _collision.SetPosition(ColliderId, position);
 
         /// <summary>释放碰撞体以及对应的实体映射。</summary>

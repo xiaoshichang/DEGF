@@ -15,6 +15,8 @@ namespace Moba.Battle
         public BattleEntityAnimationComponent Animation { get; } = new();
         public BattleHeroIntentComponent Intent { get; } = new();
         public BattleEntityAttributeComponent Attributes { get; }
+        public BattleEntityLifeComponent Life { get; } = new();
+        public BattleEntityShieldComponent Shield { get; } = new();
         public BattleEntityResourceComponent Resources { get; } = new();
         public HeroDefinition Definition { get; }
         public BattleHeroAbilityComponent Abilities { get; }
@@ -30,6 +32,7 @@ namespace Moba.Battle
         {
             ref readonly var state = ref frame.Heroes[Seat.SeatId - 1];
             state.Restore(this);
+            Collision.SetEnabled(Life.IsAlive);
             Movement.RestoreControl(Intent.MoveIntent);
             Attributes.RestoreDerived(state.Attributes);
         }
@@ -48,6 +51,8 @@ namespace Moba.Battle
         protected override void OnInit()
         {
             AddComponent(Attributes);
+            AddComponent(Life);
+            AddComponent(Shield);
             AddComponent(Resources);
             AddComponent(Abilities);
             AddComponent(Transform);

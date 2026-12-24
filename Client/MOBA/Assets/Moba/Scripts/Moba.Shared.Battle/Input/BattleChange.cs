@@ -4,7 +4,8 @@ namespace Moba.Battle
 {
     public enum BattleChangeKind : byte
     {
-        Damage, Heal, SpendMana, RestoreMana, Add, Update, Remove
+        Damage, Heal, SpendMana, RestoreMana, Add, Update, Remove,
+        ApplyDamage, ApplyHeal, AddShield, RemoveShield, AddDefense, Kill, Respawn
     }
 
     /// <summary>外部直接作用于权威英雄的修改。录像的编号仅在该局和该单位内有效，不接受网络输入。</summary>
@@ -15,8 +16,16 @@ namespace Moba.Battle
         public BattleAttributeModifier Modifier { get; }
         public ulong Handle { get; }
 
+        internal BattleCombatInput Combat { get; }
+
+        internal BattleChange(BattleChangeKind kind, BattleCase.Operation op) : this(kind)
+        {
+            Combat = new BattleCombatInput(kind, op);
+        }
+
         public BattleChange(BattleChangeKind kind, int amount = 0, BattleAttributeModifier modifier = default, ulong handle = 0)
         {
+            Combat = null;
             Kind = kind;
             Amount = amount;
             Modifier = modifier;
@@ -25,6 +34,14 @@ namespace Moba.Battle
 
         public BattleModifierHandle Apply(BattleHero hero, BattleModifierHandle source = default)
         {
+            if (Combat != null)
+            {
+                hero.Battle.GetSystem<BattleSettlementSystem>().Enqueue(hero, Combat);
+#if DE_SERVER
+                hero.Battle.Recorder?.Change(hero.Id, this);
+#endif
+                return default;
+            }
             BattleModifierHandle added = default;
             var resources = hero.Resources;
             switch (Kind)

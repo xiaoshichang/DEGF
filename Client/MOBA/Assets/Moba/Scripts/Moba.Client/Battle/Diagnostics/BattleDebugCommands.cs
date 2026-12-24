@@ -35,7 +35,7 @@ namespace Moba.Client
         [Preserve, GMCommand("List current attributes and active modifiers.", "battle.attr.list")]
         private static string ListAttributes() => SendAttributeCommand("list", 0);
 
-        [Preserve, GMCommand("Lose health directly, before damage rules are available.", "battle.resource.damage")]
+        [Preserve, GMCommand("Lose health directly, bypassing mitigation and shields.", "battle.resource.damage")]
         private static string Damage(int amount) => SendAttributeCommand("damage", amount);
 
         [Preserve, GMCommand("Heal by an amount before healing modifiers.", "battle.resource.heal")]
@@ -46,6 +46,45 @@ namespace Moba.Client
 
         [Preserve, GMCommand("Restore mana up to the maximum.", "battle.resource.restoreMana")]
         private static string RestoreMana(int amount) => SendAttributeCommand("restoreMana", amount);
+
+        [Preserve, GMCommand("Damage target by ID, type, amount, optional penetration and comma-separated damage tags.", "battle.damage")]
+        private static string ApplyDamage(int target, string type, string amount, int penetration = 0, string tags = "")
+            => Settlement(target, "ApplyDamage", type, amount, penetration.ToString(), tags);
+
+        [Preserve, GMCommand("Heal target by ID and raw amount.", "battle.heal")]
+        private static string ApplyHeal(int target, string amount) => Settlement(target, "ApplyHeal", value: amount);
+
+        [Preserve, GMCommand("Add Physical, Magical or Universal shield for a duration in seconds.", "battle.shield.add")]
+        private static string Shield(int target, string type, int amount, string duration)
+            => Settlement(target, "AddShield", type, amount.ToString(), duration);
+
+        [Preserve, GMCommand("Remove a shield by target ID and local handle.", "battle.shield.remove")]
+        private static string RemoveShield(int target, string handle) => Settlement(target, "RemoveShield", value: handle);
+
+        [Preserve, GMCommand("Show active shields on the target.", "battle.shield.list")]
+        private static string Shields(int target) => Settlement(target, "Shields");
+
+        [Preserve, GMCommand("Add State.DamageImmune or State.Block with seconds and optional damage tag filters.", "battle.defense.add")]
+        private static string Defense(int target, string type, string duration, string tags = "")
+            => Settlement(target, "AddDefense", type, extra: duration, tags: tags);
+
+        [Preserve, GMCommand("Show life, respawn and the last settlement.", "battle.life.show")]
+        private static string Life(int target) => Settlement(target, "Life");
+
+        [Preserve, GMCommand("Kill target directly.", "battle.life.kill")]
+        private static string Kill(int target) => Settlement(target, "Kill");
+
+        [Preserve, GMCommand("Respawn dead target immediately.", "battle.life.respawn")]
+        private static string Respawn(int target) => Settlement(target, "Respawn");
+
+        private static string Settlement(int target, string op, string type = "", string value = "", string extra = "", string tags = "")
+        {
+            var battle = Current;
+            if (battle?.Timeline.IsInitialized != true || battle.FrameStateSync.IsStopped || !battle.Players.TryGetLocalEntityId(out _)
+                || GameInstance.Instance is not MobaGameInstance { RoomPlayer: { } player }) return NoBattle;
+            return player.CallServer("RequestBattleSettlement", battle.BattleId, target, op, type, value, extra, tags)
+                ? $"Sent {op} to the battle server." : "Failed to send settlement.";
+        }
 
         private static string SendAttributeCommand(string command, int amount, string handle = "", string attribute = "",
             string operation = "", string magnitude = "")

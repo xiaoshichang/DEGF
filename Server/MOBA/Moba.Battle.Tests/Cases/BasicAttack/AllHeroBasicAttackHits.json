@@ -2,7 +2,7 @@
   "milestones": ["M6-07", "M6-07D", "M6-07E"],
   "intent": "验证十名英雄在真实配置下都能完成普攻出手和命中。",
   "flow": "按英雄 ID 从 1001 到 1010 依次测试。攻击者在 0.1 秒攻击 1.6 米外的张飞，检查各自前摇到期步及命中步。",
-  "expected": "近战当步结算，远程飞行两个逻辑步。每名英雄都消耗零法力，按各自攻击力和 60 护甲结算一次。",
+  "expected": "近战当步结算，远程飞行四个逻辑步。每名英雄都消耗零法力，按各自攻击力和 60 护甲结算一次。",
   "duration": 0.55,
   "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [1.6, 0]}]},
   "inputs": [
@@ -47,12 +47,12 @@
             {"at": 0.3, "action": 1, "command": 1, "target": 6}
           ],
           "projectiles": [
-            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [0, 0]}
+            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [0, 0]}
           ]
         },
-        {"at": 0.1, "until": 0.3326, "actor": 6, "health": 1650, "damageCount": 0},
+        {"at": 0.1, "until": 0.4, "actor": 6, "health": 1650, "damageCount": 0},
         {
-          "at": 0.3666,
+          "at": 0.4333,
           "actor": 6,
           "damageCount": 1,
           "damageResult": {
@@ -60,7 +60,7 @@
             "abilityId": 2,
             "action": 1,
             "commitTime": 0.3,
-            "hitTime": 0.3666,
+            "hitTime": 0.4333,
             "raw": 90,
             "tags": ["Damage.Source.BasicAttack"],
             "type": "Physical",
@@ -94,12 +94,12 @@
             {"at": 0.4, "action": 1, "command": 1, "target": 6}
           ],
           "projectiles": [
-            {"id": 1, "action": 1, "target": 6, "at": 0.4, "raw": 48, "speed": 24, "position": [0, 0]}
+            {"id": 1, "action": 1, "target": 6, "at": 0.4, "raw": 48, "speed": 12, "position": [0, 0]}
           ]
         },
-        {"at": 0.1, "until": 0.4326, "actor": 6, "health": 1650, "damageCount": 0},
+        {"at": 0.1, "until": 0.5, "actor": 6, "health": 1650, "damageCount": 0},
         {
-          "at": 0.4666,
+          "at": 0.5333,
           "actor": 6,
           "damageCount": 1,
           "damageResult": {
@@ -107,7 +107,7 @@
             "abilityId": 2,
             "action": 1,
             "commitTime": 0.4,
-            "hitTime": 0.4666,
+            "hitTime": 0.5333,
             "raw": 48,
             "tags": ["Damage.Source.BasicAttack"],
             "type": "Physical",
@@ -141,12 +141,12 @@
             {"at": 0.4, "action": 1, "command": 1, "target": 6}
           ],
           "projectiles": [
-            {"id": 1, "action": 1, "target": 6, "at": 0.4, "raw": 55, "speed": 24, "position": [0, 0]}
+            {"id": 1, "action": 1, "target": 6, "at": 0.4, "raw": 55, "speed": 12, "position": [0, 0]}
           ]
         },
-        {"at": 0.1, "until": 0.4326, "actor": 6, "health": 1650, "damageCount": 0},
+        {"at": 0.1, "until": 0.5, "actor": 6, "health": 1650, "damageCount": 0},
         {
-          "at": 0.4666,
+          "at": 0.5333,
           "actor": 6,
           "damageCount": 1,
           "damageResult": {
@@ -154,7 +154,7 @@
             "abilityId": 2,
             "action": 1,
             "commitTime": 0.4,
-            "hitTime": 0.4666,
+            "hitTime": 0.5333,
             "raw": 55,
             "tags": ["Damage.Source.BasicAttack"],
             "type": "Physical",
@@ -264,12 +264,12 @@
             {"at": 0.4, "action": 1, "command": 1, "target": 6}
           ],
           "projectiles": [
-            {"id": 1, "action": 1, "target": 6, "at": 0.4, "raw": 62, "speed": 24, "position": [0, 0]}
+            {"id": 1, "action": 1, "target": 6, "at": 0.4, "raw": 62, "speed": 12, "position": [0, 0]}
           ]
         },
-        {"at": 0.1, "until": 0.4326, "actor": 6, "health": 1650, "damageCount": 0},
+        {"at": 0.1, "until": 0.5, "actor": 6, "health": 1650, "damageCount": 0},
         {
-          "at": 0.4666,
+          "at": 0.5333,
           "actor": 6,
           "damageCount": 1,
           "damageResult": {
@@ -277,7 +277,7 @@
             "abilityId": 2,
             "action": 1,
             "commitTime": 0.4,
-            "hitTime": 0.4666,
+            "hitTime": 0.5333,
             "raw": 62,
             "tags": ["Damage.Source.BasicAttack"],
             "type": "Physical",
@@ -311,12 +311,12 @@
             {"at": 0.4, "action": 1, "command": 1, "target": 6}
           ],
           "projectiles": [
-            {"id": 1, "action": 1, "target": 6, "at": 0.4, "raw": 45, "speed": 24, "position": [0, 0]}
+            {"id": 1, "action": 1, "target": 6, "at": 0.4, "raw": 45, "speed": 12, "position": [0, 0]}
           ]
         },
-        {"at": 0.1, "until": 0.4326, "actor": 6, "health": 1650, "damageCount": 0},
+        {"at": 0.1, "until": 0.5, "actor": 6, "health": 1650, "damageCount": 0},
         {
-          "at": 0.4666,
+          "at": 0.5333,
           "actor": 6,
           "damageCount": 1,
           "damageResult": {
@@ -324,7 +324,7 @@
             "abilityId": 2,
             "action": 1,
             "commitTime": 0.4,
-            "hitTime": 0.4666,
+            "hitTime": 0.5333,
             "raw": 45,
             "tags": ["Damage.Source.BasicAttack"],
             "type": "Physical",
@@ -358,12 +358,12 @@
             {"at": 0.4, "action": 1, "command": 1, "target": 6}
           ],
           "projectiles": [
-            {"id": 1, "action": 1, "target": 6, "at": 0.4, "raw": 48, "speed": 24, "position": [0, 0]}
+            {"id": 1, "action": 1, "target": 6, "at": 0.4, "raw": 48, "speed": 12, "position": [0, 0]}
           ]
         },
-        {"at": 0.1, "until": 0.4326, "actor": 6, "health": 1650, "damageCount": 0},
+        {"at": 0.1, "until": 0.5, "actor": 6, "health": 1650, "damageCount": 0},
         {
-          "at": 0.4666,
+          "at": 0.5333,
           "actor": 6,
           "damageCount": 1,
           "damageResult": {
@@ -371,7 +371,7 @@
             "abilityId": 2,
             "action": 1,
             "commitTime": 0.4,
-            "hitTime": 0.4666,
+            "hitTime": 0.5333,
             "raw": 48,
             "tags": ["Damage.Source.BasicAttack"],
             "type": "Physical",

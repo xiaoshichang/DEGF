@@ -2,8 +2,8 @@
   "milestones": ["M6-07", "M6-07E"],
   "intent": "H04 跟踪原目标移动后的中心，忽略射程与途经的其他英雄。",
   "flow": "目标从 8 米处向外移动后折返，路径中有另一名敌人。另一组让 6 米外的目标在第一步飞行时横移。",
-  "expected": "箭穿过中间英雄，目标离开射程仍可命中。横移当步弹道已偏向新位置。0.5666 秒时仍差一个定点单位，0.6 秒才命中。",
-  "duration": 0.8,
+  "expected": "箭穿过中间英雄，目标离开射程仍可命中。横移当步弹道已偏向新位置，目标在 0.9666 秒仍未被击中，1 秒时命中。",
+  "duration": 1,
   "initial": {
     "seed": 100,
     "heroes": [
@@ -19,22 +19,22 @@
   ],
   "checks": [
     {
-      "at": 0.4666,
+      "at": 0.6333,
       "actor": 1,
       "projectiles": [
-        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [4, 0]}
+        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [4, 0]}
       ]
     },
     {"at": 0.5, "actor": 6, "position": [8.8666, 0], "health": 1650},
     {
-      "at": 0.6333,
+      "at": 0.8666,
       "actor": 1,
       "projectiles": [
-        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [8, 0]}
+        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [6.8, 0]}
       ]
     },
     {
-      "at": 0.6666,
+      "at": 0.9,
       "actor": 6,
       "health": 1594,
       "damageResult": {
@@ -42,19 +42,19 @@
         "abilityId": 2,
         "action": 1,
         "commitTime": 0.3,
-        "hitTime": 0.6666,
+        "hitTime": 0.9,
         "raw": 90,
         "tags": ["Damage.Source.BasicAttack"],
         "type": "Physical",
         "healthLost": 56
       }
     },
-    {"at": 0, "until": 0.8, "actor": 7, "health": 1650, "damageCount": 0}
+    {"at": 0, "until": 1, "actor": 7, "health": 1650, "damageCount": 0}
   ],
   "variants": [
     {
-      "duration": 0.7,
-      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [6, 0]}]},
+      "duration": 1.1,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [-3, 0]}, {"seat": 6, "heroId": 1001, "position": [3, 0]}]},
       "inputs": [
         {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
         {"at": 0.3333, "actor": 6, "op": "Move", "stick": [0, 127]}
@@ -64,20 +64,20 @@
           "at": 0.3333,
           "actor": 1,
           "projectiles": [
-            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [0.7994, 0.0288]}
+            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [-2.6003, 0.0144]}
           ]
         },
-        {"at": 0.3333, "actor": 6, "position": [6, 0.2166]},
+        {"at": 0.3333, "actor": 6, "position": [3, 0.2166]},
         {
-          "at": 0.5666,
+          "at": 0.9666,
           "actor": 1,
           "projectiles": [
-            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [5.9999, 1.7332]}
+            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [2.9753, 4.1751]}
           ]
         },
-        {"at": 0.5666, "actor": 6, "position": [6, 1.7333], "health": 1650, "damageCount": 0},
+        {"at": 0.9666, "actor": 6, "position": [3, 4.3333], "health": 1650, "damageCount": 0},
         {
-          "at": 0.6,
+          "at": 1,
           "actor": 6,
           "health": 1594,
           "damageResult": {
@@ -85,7 +85,7 @@
             "abilityId": 2,
             "action": 1,
             "commitTime": 0.3,
-            "hitTime": 0.6,
+            "hitTime": 1,
             "raw": 90,
             "tags": ["Damage.Source.BasicAttack"],
             "type": "Physical",

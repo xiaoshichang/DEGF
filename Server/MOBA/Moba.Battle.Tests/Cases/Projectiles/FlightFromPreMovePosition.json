@@ -20,7 +20,7 @@
       "position": [-0.24, 0],
       "control": "Manual",
       "projectiles": [
-        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [0, 0]}
+        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [0, 0]}
       ],
       "hasIntent": false
     },
@@ -28,11 +28,11 @@
       "at": 0.3333,
       "actor": 1,
       "projectiles": [
-        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [0.8, 0]}
+        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [0.4, 0]}
       ]
     },
     {
-      "at": 0.5666,
+      "at": 0.8,
       "actor": 6,
       "health": 1594,
       "damageResult": {
@@ -40,7 +40,7 @@
         "abilityId": 2,
         "action": 1,
         "commitTime": 0.3,
-        "hitTime": 0.5666,
+        "hitTime": 0.8,
         "raw": 90,
         "tags": ["Damage.Source.BasicAttack"],
         "type": "Physical",

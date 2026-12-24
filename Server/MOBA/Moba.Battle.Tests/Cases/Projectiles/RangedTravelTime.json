@@ -1,8 +1,8 @@
 {
   "milestones": ["M6-07", "M6-07E"],
   "intent": "H02 追踪弹从下一逻辑步才开始飞行，刚好抵达和越过终点均只结算一次。",
-  "flow": "太史慈在 0.1 秒点按，0.3 秒出手。目标分别在 6 米、5.6 米和 0 米处。",
-  "expected": "出手步只有一枚位于起点的箭，下一步起每步前进 0.8 米。对张飞造成 56 点物理伤害，不重复命中。",
+  "flow": "太史慈在 0.1 秒点按，0.3 秒出手。目标分别在 6 米、5.5 米和 0 米处。",
+  "expected": "出手步只有一枚位于起点的箭，下一步起每步前进 0.4 米。对张飞造成 56 点物理伤害，不重复命中。",
   "duration": 0.89,
   "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [6, 0]}]},
   "inputs": [
@@ -35,7 +35,7 @@
         {"at": 0.3, "action": 1, "command": 1, "target": 6}
       ],
       "projectiles": [
-        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [0, 0]}
+        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [0, 0]}
       ]
     },
     {"at": 0.3, "events": [{"type": "BasicAttackReleased", "target": 6, "source": 1, "action": 1}]},
@@ -43,27 +43,27 @@
       "at": 0.3333,
       "actor": 1,
       "projectiles": [
-        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [0.8, 0]}
+        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [0.4, 0]}
       ]
     },
     {
-      "at": 0.5,
+      "at": 0.7,
       "actor": 1,
       "projectiles": [
-        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [4.8, 0]}
+        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [4.8, 0]}
       ]
     },
     {
-      "at": 0.5333,
+      "at": 0.7666,
       "actor": 1,
       "projectiles": [
-        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [5.6, 0]}
+        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [5.6, 0]}
       ]
     },
-    {"at": 0.3, "until": 0.5333, "actor": 6, "health": 1650, "damageCount": 0},
-    {"at": 0.5666, "until": 0.89, "actor": 1, "projectiles": []},
+    {"at": 0.3, "until": 0.7666, "actor": 6, "health": 1650, "damageCount": 0},
+    {"at": 0.8, "until": 0.89, "actor": 1, "projectiles": []},
     {
-      "at": 0.5666,
+      "at": 0.8,
       "actor": 6,
       "health": 1594,
       "damageCount": 1,
@@ -72,7 +72,7 @@
         "abilityId": 2,
         "action": 1,
         "commitTime": 0.3,
-        "hitTime": 0.5666,
+        "hitTime": 0.8,
         "raw": 90,
         "tags": ["Damage.Source.BasicAttack"],
         "type": "Physical",
@@ -81,13 +81,13 @@
         "mitigatedDamage": 56
       }
     },
-    {"at": 0.5666, "events": [{"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
-    {"at": 0.6, "until": 0.89, "actor": 6, "health": 1594, "damageCount": 0}
+    {"at": 0.8, "events": [{"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
+    {"at": 0.8333, "until": 0.89, "actor": 6, "health": 1594, "damageCount": 0}
   ],
   "variants": [
     {
       "duration": 0.89,
-      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [5.6, 0]}]},
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [5.5, 0]}]},
       "inputs": [
         {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
       ],
@@ -118,7 +118,7 @@
             {"at": 0.3, "action": 1, "command": 1, "target": 6}
           ],
           "projectiles": [
-            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [0, 0]}
+            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [0, 0]}
           ]
         },
         {"at": 0.3, "events": [{"type": "BasicAttackReleased", "target": 6, "source": 1, "action": 1}]},
@@ -126,20 +126,20 @@
           "at": 0.3333,
           "actor": 1,
           "projectiles": [
-            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [0.8, 0]}
+            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [0.4, 0]}
           ]
         },
         {
-          "at": 0.5,
+          "at": 0.7,
           "actor": 1,
           "projectiles": [
-            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [4.8, 0]}
+            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [4.8, 0]}
           ]
         },
-        {"at": 0.3, "until": 0.5, "actor": 6, "health": 1650, "damageCount": 0},
-        {"at": 0.5333, "until": 0.89, "actor": 1, "projectiles": []},
+        {"at": 0.3, "until": 0.7, "actor": 6, "health": 1650, "damageCount": 0},
+        {"at": 0.7666, "until": 0.89, "actor": 1, "projectiles": []},
         {
-          "at": 0.5333,
+          "at": 0.7666,
           "actor": 6,
           "health": 1594,
           "damageCount": 1,
@@ -148,7 +148,7 @@
             "abilityId": 2,
             "action": 1,
             "commitTime": 0.3,
-            "hitTime": 0.5333,
+            "hitTime": 0.7666,
             "raw": 90,
             "tags": ["Damage.Source.BasicAttack"],
             "type": "Physical",
@@ -157,8 +157,8 @@
             "mitigatedDamage": 56
           }
         },
-        {"at": 0.5333, "events": [{"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
-        {"at": 0.6, "until": 0.89, "actor": 6, "health": 1594, "damageCount": 0}
+        {"at": 0.7666, "events": [{"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
+        {"at": 0.8333, "until": 0.89, "actor": 6, "health": 1594, "damageCount": 0}
       ]
     },
     {
@@ -194,7 +194,7 @@
             {"at": 0.3, "action": 1, "command": 1, "target": 6}
           ],
           "projectiles": [
-            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [0, 0]}
+            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [0, 0]}
           ]
         },
         {"at": 0.3, "events": [{"type": "BasicAttackReleased", "target": 6, "source": 1, "action": 1}]},
@@ -220,7 +220,7 @@
           }
         },
         {"at": 0.3333, "events": [{"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
-        {"at": 0.6, "until": 0.89, "actor": 6, "health": 1594, "damageCount": 0}
+        {"at": 0.8333, "until": 0.89, "actor": 6, "health": 1594, "damageCount": 0}
       ]
     }
   ]

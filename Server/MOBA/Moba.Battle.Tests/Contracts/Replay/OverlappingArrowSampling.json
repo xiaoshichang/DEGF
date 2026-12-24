@@ -5,7 +5,7 @@
   "flow": "提升攻速，使第二箭在第一箭命中前发出。先看第一箭命中后，再倒拖到两箭共存的区间。",
   "expected": "第二箭在列表缩容后沿自己的轨迹继续飞行。第二段攻击从头起播。",
   "initial": {
-    "duration": 0.7,
+    "duration": 0.9,
     "seed": 100,
     "heroes": [
       {"seat": 1, "heroId": 1002, "position": [0, 0]},
@@ -17,23 +17,23 @@
       "op": "schedule",
       "commands": [
         {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
-        {"at": 0.2, "actor": 1, "op": "Add", "attribute": "AttackSpeedBonus", "modifier": "AddBase", "magnitude": 7}
+        {"at": 0.2, "actor": 1, "op": "Add", "attribute": "AttackSpeedBonus", "modifier": "AddBase", "magnitude": 1}
       ]
     },
     {"op": "start", "record": true},
-    {"op": "network", "action": "capture", "full": [9, 16]},
+    {"op": "network", "action": "capture", "full": [9, 21, 23]},
     {"op": "close"},
     {"op": "recording", "action": "open"},
     {"op": "recording", "action": "compareSnapshots"},
-    {"op": "recording", "action": "sampleAttack", "frame": 17, "as": "one", "alpha": 0, "releasePoint": 0.5},
-    {"op": "recording", "action": "sampleAttack", "frame": 16, "as": "both", "alpha": 0.5, "releasePoint": 0.5},
-    {"op": "recording", "action": "sampleAttack", "frame": 15, "as": "before", "alpha": 0.5, "releasePoint": 0.5},
-    {"op": "recording", "action": "sampleAttack", "frame": 10, "as": "restart", "alpha": 0, "releasePoint": 0.5}
+    {"op": "recording", "action": "sampleAttack", "frame": 24, "as": "one", "alpha": 0, "releasePoint": 0.5},
+    {"op": "recording", "action": "sampleAttack", "frame": 23, "as": "both", "alpha": 0.5, "releasePoint": 0.5},
+    {"op": "recording", "action": "sampleAttack", "frame": 20, "as": "before", "alpha": 0.5, "releasePoint": 0.5},
+    {"op": "recording", "action": "sampleAttack", "frame": 15, "as": "restart", "alpha": 0, "releasePoint": 0.5}
   ],
   "checks": {
-    "one": {"shots": [{"id": 2, "position": [0.8, 0]}]},
-    "both": {"shots": [{"id": 1, "position": [5.8, 0]}, {"id": 2, "position": [0.4, 0]}]},
-    "before": {"shots": [{"id": 1, "position": [5.2, 0]}]},
+    "one": {"shots": [{"id": 2, "position": [1.2, 0]}]},
+    "both": {"shots": [{"id": 1, "position": [5.8, 0]}, {"id": 2, "position": [1, 0]}]},
+    "before": {"shots": [{"id": 1, "position": [4.6, 0]}]},
     "restart": {"animation": "Attack", "action": 2, "progress": 0}
   }
 }

@@ -22,7 +22,7 @@
       "at": 0.3333,
       "actor": 1,
       "projectiles": [
-        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [0.8, 0]}
+        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [0.4, 0]}
       ]
     },
     {"at": 0.4, "actor": 6, "lifeState": "Dead"},

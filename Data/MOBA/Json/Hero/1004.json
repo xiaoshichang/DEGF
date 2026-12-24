@@ -19,7 +19,7 @@
   "basicAttack": {
     "type": "Ranged",
     "recoverySeconds": 0.3,
-    "projectileSpeed": 24
+    "projectileSpeed": 12
   },
   "presentation": {
     "prefabPath": "Moba/Asb/Character/Merchant/Merchant.prefab",

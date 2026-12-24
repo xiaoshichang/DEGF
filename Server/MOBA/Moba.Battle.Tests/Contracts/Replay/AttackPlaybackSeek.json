@@ -5,7 +5,7 @@
   "flow": "原地起手后顺播到命中，暂停，倒拖至飞行途中和前摇，再跳过命中。回查出手姿态、末段插值和事件游标。",
   "expected": "前后摇连续，松弦落在逻辑出手时刻。倒拖的箭位置一致，跳转不补发，顺播重过时只交付一次。",
   "initial": {
-    "duration": 0.8,
+    "duration": 0.89,
     "seed": 100,
     "heroes": [
       {"seat": 1, "heroId": 1002, "position": [0, 0]},
@@ -22,10 +22,10 @@
     {"op": "recording", "action": "compareSnapshots"},
     {"op": "recording", "action": "sampleAttack", "frame": 9, "as": "release", "alpha": 0, "releasePoint": 0.5},
     {"op": "recording", "action": "sampleAttack", "frame": 12, "as": "flight", "alpha": 0.5, "releasePoint": 0.5},
-    {"op": "recording", "action": "sampleAttack", "frame": 16, "as": "arriving", "alpha": 0.5, "releasePoint": 0.5},
-    {"op": "recording", "action": "sampleAttack", "frame": 17, "as": "arrived", "alpha": 0, "releasePoint": 0.5},
-    {"op": "network", "action": "consume", "frame": 17, "as": "first", "fromReplay": true},
-    {"op": "network", "action": "consume", "frame": 17, "as": "paused", "fromReplay": true},
+    {"op": "recording", "action": "sampleAttack", "frame": 23, "as": "arriving", "alpha": 0.5, "releasePoint": 0.5},
+    {"op": "recording", "action": "sampleAttack", "frame": 24, "as": "arrived", "alpha": 0, "releasePoint": 0.5},
+    {"op": "network", "action": "consume", "frame": 24, "as": "first", "fromReplay": true},
+    {"op": "network", "action": "consume", "frame": 24, "as": "paused", "fromReplay": true},
     {"op": "network", "action": "seekEvents", "frame": 12},
     {"op": "recording", "action": "sampleAttack", "frame": 12, "as": "rewound", "alpha": 0.5, "releasePoint": 0.5},
     {"op": "network", "action": "consume", "frame": 12, "as": "silent", "fromReplay": true},
@@ -33,21 +33,21 @@
     {"op": "recording", "action": "sampleAttack", "frame": 6, "as": "windup", "alpha": 0, "releasePoint": 0.5},
     {"op": "network", "action": "consume", "frame": 9, "as": "released", "fromReplay": true},
     {"op": "network", "action": "consume", "frame": 9, "as": "repeat", "fromReplay": true},
-    {"op": "network", "action": "seekEvents", "frame": 20},
-    {"op": "network", "action": "consume", "frame": 21, "as": "skip", "fromReplay": true},
-    {"op": "recording", "action": "sampleAttack", "frame": 21, "as": "idle", "alpha": 0, "releasePoint": 0.5}
+    {"op": "network", "action": "seekEvents", "frame": 25},
+    {"op": "network", "action": "consume", "frame": 26, "as": "skip", "fromReplay": true},
+    {"op": "recording", "action": "sampleAttack", "frame": 26, "as": "idle", "alpha": 0, "releasePoint": 0.5}
   ],
   "checks": {
     "release": {"progress": 0.5, "animation": "Attack", "action": 1, "shots": [{"id": 1, "position": [0, 0]}]},
-    "flight": {"progress": 0.69444, "shots": [{"id": 1, "position": [2.8, 0]}]},
+    "flight": {"progress": 0.69444, "shots": [{"id": 1, "position": [1.4, 0]}]},
     "arriving": {"shots": [{"id": 1, "position": [5.8, 0]}]},
     "arrived": {"shots": []},
     "first": [
       {"frame": 9, "sequence": 0, "type": "BasicAttackReleased", "target": 6, "amount": 0},
-      {"frame": 17, "sequence": 0, "type": "HealthLost", "target": 6, "amount": 56}
+      {"frame": 24, "sequence": 0, "type": "HealthLost", "target": 6, "amount": 56}
     ],
     "paused": [],
-    "rewound": {"progress": 0.69444, "shots": [{"id": 1, "position": [2.8, 0]}]},
+    "rewound": {"progress": 0.69444, "shots": [{"id": 1, "position": [1.4, 0]}]},
     "silent": [],
     "windup": {"progress": 0.25, "animation": "Attack", "action": 1, "shots": []},
     "released": [

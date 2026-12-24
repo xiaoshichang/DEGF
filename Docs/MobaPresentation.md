@@ -72,7 +72,7 @@ Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，�
 
 普攻的前摇和后摇共用动作序号。连续起手时按新序号从头采样。前摇对齐实际可出手的首个逻辑步，后摇采样至片段末尾。现有模型没有出手事件标记，按动作曲线暂取 Archer 的 50% 和其他三套模型的 75% 作为出手姿势。Attack 与移动的混合时间为 0.06 秒。出手后直接恢复跑步时，上一段 Attack 仍可参与混合。
 
-[攻击采样](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/BattleAttackSampling.cs)按弹道编号插值。新箭从发射步出现，消失前的最后一段最多前进一个步长。视图使用 `Moba/Asb/SkillArt/Props/SM_Prop_Arrow_01.prefab`。出手事件使攻击者阵营圈在 0.12 秒内短暂加粗。伤害、格挡、吸收等反馈跟随各自的结算事件。跳转清空瞬时反馈，箭和动作直接从目标时刻恢复。
+[攻击采样](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/BattleAttackSampling.cs)按弹道编号插值。新箭从发射步出现，消失前的最后一段最多前进一个步长。视图使用 `Moba/Asb/SkillArt/Props/SM_Prop_Arrow_01.prefab`，实例沿箭身长度方向（局部 Z 轴）缩放至原模型的 1.6 倍，横截面两个方向均缩放至 2.6 倍。出手事件使攻击者阵营圈在 0.12 秒内短暂加粗。伤害、格挡、吸收等反馈跟随各自的结算事件。跳转清空瞬时反馈，箭和动作直接从目标时刻恢复。
 
 ## 后续战斗功能的接入规则
 

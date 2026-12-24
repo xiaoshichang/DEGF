@@ -3,7 +3,7 @@
   "intent": "T04 自动选择普攻目标使用精确搜索边界。",
   "flow": "太史慈在 8 米和 8.01 米处分别提交无目标 ATK。",
   "expected": "8 米处可以起手并发弹，8.01 米处返回 NoCandidate，无意图、空挥、间隔或弹道。",
-  "duration": 0.7,
+  "duration": 1,
   "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [8, 0]}]},
   "inputs": [
     {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"}
@@ -23,11 +23,11 @@
       "at": 0.3,
       "actor": 1,
       "projectiles": [
-        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [0, 0]}
+        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [0, 0]}
       ],
       "nextAttackTime": 1.1
     },
-    {"at": 0.6333, "actor": 6, "health": 1594, "damageCount": 1}
+    {"at": 0.9666, "actor": 6, "health": 1594, "damageCount": 1}
   ],
   "variants": [
     {

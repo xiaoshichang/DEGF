@@ -36,7 +36,11 @@ namespace Moba.Client
                         _heroes[i].Definition.AttackProjectileSpeed, frame.RenderAlpha);
                     var direction = target.Position == position ? source.Direction : target.Position - position;
                     if (used == _views.Count)
-                        _views.Add(Object.Instantiate(_arrow, _scene.Root).transform);
+                    {
+                        var arrow = Object.Instantiate(_arrow, _scene.Root).transform;
+                        arrow.localScale = Vector3.Scale(arrow.localScale, new Vector3(2.6f, 2.6f, 1.6f));
+                        _views.Add(arrow);
+                    }
                     var view = _views[used++];
                     view.SetPositionAndRotation(BattleHeroPose.ToWorld(position) + Vector3.up * 1.15f,
                         Quaternion.LookRotation(BattleHeroPose.ToWorld(direction)));

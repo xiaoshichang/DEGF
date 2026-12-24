@@ -49,12 +49,12 @@
       "previousAnimation": "Attack",
       "previousAnimationAction": 1,
       "projectiles": [
-        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [0, 0]}
+        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [0, 0]}
       ]
     },
     {"at": 0.3, "events": [{"type": "BasicAttackReleased", "target": 6, "source": 1, "action": 1}]},
     {"at": 0.3333, "events": []},
-    {"at": 0.5666, "events": [{"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
+    {"at": 0.8, "events": [{"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
     {
       "at": 0.6,
       "until": 1.2,
@@ -118,12 +118,12 @@
           "previousAnimation": "Attack",
           "previousAnimationAction": 1,
           "projectiles": [
-            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [0, 0]}
+            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [0, 0]}
           ]
         },
         {"at": 0.3, "events": [{"type": "BasicAttackReleased", "target": 6, "source": 1, "action": 1}]},
         {"at": 0.3333, "events": []},
-        {"at": 0.5666, "events": [{"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
+        {"at": 0.8, "events": [{"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
         {
           "at": 0.6,
           "until": 1.2,

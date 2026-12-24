@@ -23,11 +23,11 @@
       "lifeState": "Dead",
       "lock": null,
       "projectiles": [
-        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [2.4, 0]}
+        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [1.2, 0]}
       ]
     },
     {
-      "at": 0.5666,
+      "at": 0.8,
       "actor": 6,
       "health": 1594,
       "damageResult": {
@@ -35,14 +35,14 @@
         "abilityId": 2,
         "action": 1,
         "commitTime": 0.3,
-        "hitTime": 0.5666,
+        "hitTime": 0.8,
         "raw": 90,
         "tags": ["Damage.Source.BasicAttack"],
         "type": "Physical",
         "healthLost": 56
       }
     },
-    {"at": 0.6, "actor": 1, "projectiles": []},
+    {"at": 0.8333, "actor": 1, "projectiles": []},
     {"at": 0.6, "until": 1.1, "actor": 7, "health": 1650, "damageCount": 0},
     {"at": 1.1, "actor": 1, "projectiles": [], "releases": [{"at": 0.3, "action": 1, "command": 1, "target": 6}]}
   ],
@@ -68,11 +68,11 @@
           "lifeState": "Alive",
           "lock": {"unit": 7},
           "projectiles": [
-            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [2.4, 0]}
+            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [1.2, 0]}
           ]
         },
         {
-          "at": 0.5666,
+          "at": 0.8,
           "actor": 6,
           "health": 1594,
           "damageResult": {
@@ -80,20 +80,20 @@
             "abilityId": 2,
             "action": 1,
             "commitTime": 0.3,
-            "hitTime": 0.5666,
+            "hitTime": 0.8,
             "raw": 90,
             "tags": ["Damage.Source.BasicAttack"],
             "type": "Physical",
             "healthLost": 56
           }
         },
-        {"at": 0.6, "actor": 1, "projectiles": []},
+        {"at": 0.8333, "actor": 1, "projectiles": []},
         {"at": 0.6, "until": 1.1, "actor": 7, "health": 1650, "damageCount": 0},
         {
           "at": 1.1,
           "actor": 1,
           "projectiles": [
-            {"id": 2, "action": 2, "target": 7, "at": 1.1, "raw": 90, "speed": 24, "position": [0, 0]}
+            {"id": 2, "action": 2, "target": 7, "at": 1.1, "raw": 90, "speed": 12, "position": [0, 0]}
           ],
           "releases": [
             {"at": 0.3, "action": 1, "command": 1, "target": 6},
@@ -124,11 +124,11 @@
           "lifeState": "Alive",
           "lock": null,
           "projectiles": [
-            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [2.4, 0]}
+            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [1.2, 0]}
           ]
         },
         {
-          "at": 0.5666,
+          "at": 0.8,
           "actor": 6,
           "health": 1594,
           "damageResult": {
@@ -136,14 +136,14 @@
             "abilityId": 2,
             "action": 1,
             "commitTime": 0.3,
-            "hitTime": 0.5666,
+            "hitTime": 0.8,
             "raw": 90,
             "tags": ["Damage.Source.BasicAttack"],
             "type": "Physical",
             "healthLost": 56
           }
         },
-        {"at": 0.6, "actor": 1, "projectiles": []},
+        {"at": 0.8333, "actor": 1, "projectiles": []},
         {"at": 0.6, "until": 1.1, "actor": 7, "health": 1650, "damageCount": 0},
         {"at": 1.1, "actor": 1, "projectiles": [], "releases": [{"at": 0.3, "action": 1, "command": 1, "target": 6}]}
       ]

@@ -5,7 +5,7 @@
   "flow": "太史慈连续攻击。分别在前摇、出手、飞行中、后摇、等待和第二次前摇编码全量，交错应用差异到代理，再与输入重算逐步比较。",
   "expected": "意图、动作目标和时钟分别恢复。第一箭命中后清除，第二箭序号递增，两次扣血正确。",
   "initial": {
-    "duration": 1.4,
+    "duration": 1.7,
     "seed": 100,
     "heroes": [
       {"seat": 1, "heroId": 1002, "position": [0, 0]},
@@ -15,7 +15,7 @@
   "inputs": [
     {"op": "schedule", "commands": [{"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}]},
     {"op": "start", "record": true},
-    {"op": "network", "action": "capture", "full": [5, 9, 12, 17, 21, 27]},
+    {"op": "network", "action": "capture", "full": [5, 9, 12, 17, 24, 27]},
     {"op": "network", "action": "proxy"},
     {"op": "network", "action": "apply", "frame": 5},
     {"op": "network", "action": "client", "as": "windup", "actor": 1},
@@ -27,15 +27,15 @@
     {"op": "network", "action": "client", "as": "advanced", "actor": 1},
     {"op": "network", "action": "apply", "frame": 17},
     {"op": "network", "action": "client", "as": "recovery", "actor": 1},
-    {"op": "network", "action": "apply", "frame": 17},
+    {"op": "network", "action": "apply", "frame": 24},
     {"op": "network", "action": "client", "as": "firstHit", "actor": 6},
-    {"op": "network", "action": "apply", "frame": 21},
+    {"op": "network", "action": "apply", "frame": 24},
     {"op": "network", "action": "client", "as": "waiting", "actor": 1},
     {"op": "network", "action": "apply", "frame": 27},
     {"op": "network", "action": "client", "as": "second", "actor": 1},
     {"op": "network", "action": "apply", "frame": 33},
     {"op": "network", "action": "client", "as": "secondArrow", "actor": 1},
-    {"op": "network", "action": "apply", "frame": 42},
+    {"op": "network", "action": "apply", "frame": 51},
     {"op": "network", "action": "client", "as": "end", "actor": 6},
     {"op": "close"},
     {"op": "recording", "action": "open"},
@@ -70,13 +70,14 @@
       "animationStartTime": 0.1,
       "animationAction": 1,
       "projectiles": [
-        {"id": 1, "action": 1, "target": 6, "position": [2.4, 0], "damage": 90}
+        {"id": 1, "action": 1, "target": 6, "position": [1.2, 0], "damage": 90}
       ]
     },
-    "advanced": {"projectiles": [{"id": 1, "action": 1, "target": 6, "position": [3.2, 0], "damage": 90}]},
-    "recovery": {"phase": "Recovery", "projectiles": []},
+    "advanced": {"projectiles": [{"id": 1, "action": 1, "target": 6, "position": [1.6, 0], "damage": 90}]},
+    "recovery": {"phase": "Recovery", "projectiles": [{"id": 1, "action": 1, "target": 6, "position": [3.2, 0], "damage": 90}]},
     "firstHit": {"health": 1594},
-    "waiting": {"action": 0, "actionTarget": 0, "slot": "BasicAttack", "target": {"unit": 6}, "nextAttackTime": 1.1, "animation": "Idle"},
+    "waiting": {
+      "projectiles": [],"action": 0, "actionTarget": 0, "slot": "BasicAttack", "target": {"unit": 6}, "nextAttackTime": 1.1, "animation": "Idle"},
     "second": {"sequence": 1, "action": 2, "command": 1, "actionTarget": 6, "phase": "Windup", "animationAction": 2},
     "secondArrow": {"nextAttackTime": 1.9, "projectiles": [{"id": 2, "action": 2, "target": 6, "position": [0, 0], "damage": 90}]},
     "end": {"health": 1538}

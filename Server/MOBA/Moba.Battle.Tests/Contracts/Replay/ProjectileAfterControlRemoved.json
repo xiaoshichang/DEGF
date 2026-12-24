@@ -5,7 +5,7 @@
   "flow": "太史慈发箭后在 0.4 秒解除主控，继续到第二次普攻应命中的时刻。打开只保存初态和输入的录像并回查。",
   "expected": "原目标从 1650 降至 1594，未被第二次命中。录像重算后旧箭的时刻和伤害来源不变。",
   "initial": {
-    "duration": 1.5,
+    "duration": 1.7,
     "seed": 100,
     "heroes": [
       {"seat": 1, "heroId": 1002, "position": [0, 0]},
@@ -25,9 +25,9 @@
     {"op": "recording", "action": "open"},
     {"op": "recording", "action": "verify"},
     {"op": "recording", "action": "read", "frame": 13, "actor": 6, "as": "unbound"},
-    {"op": "recording", "action": "read", "frame": 16, "actor": 6, "as": "before"},
-    {"op": "recording", "action": "read", "frame": 17, "actor": 6, "as": "after"},
-    {"op": "recording", "action": "read", "frame": 45, "actor": 6, "as": "end"}
+    {"op": "recording", "action": "read", "frame": 23, "actor": 6, "as": "before"},
+    {"op": "recording", "action": "read", "frame": 24, "actor": 6, "as": "after"},
+    {"op": "recording", "action": "read", "frame": 51, "actor": 6, "as": "end"}
   ],
   "checks": {
     "source": {"slot": null, "control": "None"},

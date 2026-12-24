@@ -54,7 +54,7 @@ T09、T10 是验证指令层的场景。可使用 [选敌 GM](MobaDemo.md#选敌
 | [张飞](../Data/MOBA/Json/Hero/1001.json) | 近战 | 1.9 | 0.3 | 1.1 | 70 |
 | [太史慈](../Data/MOBA/Json/Hero/1002.json) | 远程 | 8 | 0.2 | 0.8 | 90 |
 
-其余英雄沿用自己的 `basicAttack.type` 和有效属性。十名英雄的 `basicAttack.recoverySeconds` 均为 0.3 秒，六名远程英雄的 `basicAttack.projectileSpeed` 均为 24 米/秒。
+其余英雄沿用自己的 `basicAttack.type` 和有效属性。十名英雄的 `basicAttack.recoverySeconds` 均为 0.3 秒，六名远程英雄的 `basicAttack.projectileSpeed` 均为 12 米/秒。
 
 ### 时间计算
 

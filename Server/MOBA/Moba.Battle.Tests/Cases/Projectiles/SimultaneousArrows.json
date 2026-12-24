@@ -3,7 +3,7 @@
   "intent": "验证弹道编号按局分配，多枚同时到达时按发射顺序结算。",
   "flow": "同队两位太史慈从等距位置同时出手，张飞有一次普攻格挡。",
   "expected": "两枚弹的动作号相同且弹道号不同。第一枚消耗格挡，第二枚扣血，两枚弹都只结算一次。",
-  "duration": 0.7,
+  "duration": 0.9,
   "initial": {
     "seed": 100,
     "heroes": [
@@ -30,33 +30,33 @@
       "at": 0.3,
       "actor": 1,
       "projectiles": [
-        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [0, 0]}
+        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [0, 0]}
       ]
     },
     {
       "at": 0.3,
       "actor": 2,
       "projectiles": [
-        {"id": 2, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [12, 0]}
+        {"id": 2, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 12, "position": [12, 0]}
       ]
     },
     {
-      "at": 0.5666,
+      "at": 0.8,
       "actor": 6,
       "health": 1594,
       "damageCount": 2,
       "damageResult": {"index": 0, "source": 1, "outcome": "Blocked", "healthLost": 0}
     },
-    {"at": 0.5666, "actor": 6, "damageResult": {"index": 1, "source": 2, "outcome": "Applied", "healthLost": 56}},
+    {"at": 0.8, "actor": 6, "damageResult": {"index": 1, "source": 2, "outcome": "Applied", "healthLost": 56}},
     {
-      "at": 0.5666,
+      "at": 0.8,
       "events": [
         {"type": "DamageBlocked", "target": 6, "source": 1},
         {"type": "HealthLost", "target": 6, "source": 2, "amount": 56}
       ]
     },
-    {"at": 0.5666, "actor": 1, "projectiles": []},
-    {"at": 0.5666, "actor": 2, "projectiles": []},
-    {"at": 0.6, "until": 0.7, "actor": 6, "damageCount": 0}
+    {"at": 0.8, "actor": 1, "projectiles": []},
+    {"at": 0.8, "actor": 2, "projectiles": []},
+    {"at": 0.8333, "until": 0.9, "actor": 6, "damageCount": 0}
   ]
 }

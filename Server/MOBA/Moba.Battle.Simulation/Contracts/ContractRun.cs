@@ -70,20 +70,29 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
                 ? type.GetString() : null;
             if (error != null && expected.EnumerateObject().Any(p => p.Name is not ("throws" or "contains" or "excludes")))
                 throw new InvalidDataException($"{context}: unknown exception check {expected}.");
-            object? value;
-            try { value = Execute(input); }
-            catch (Exception e) when (error == e.GetType().Name || error == "IOException" && e is IOException)
+            try
             {
-                if (expected.TryGetProperty("contains", out var parts)) Contains(context, e.Message, parts, true);
-                if (expected.TryGetProperty("excludes", out var excluded)) Contains(context, e.Message, excluded, false);
-                continue;
-            }
-            catch (Exception e) { throw new InvalidOperationException(context, e); }
-            if (error != null) throw new ScenarioFailure($"{context}: expected {error}, operation succeeded.");
-            if (expected.ValueKind != JsonValueKind.Undefined)
+                object? value;
+                try { value = Execute(input); }
+                catch (Exception e) when (error != null)
+                {
+                    if (error != e.GetType().Name && !(error == "IOException" && e is IOException))
+                        throw new ScenarioFailure($"{context}: expected {error}, actual {e.GetType().Name}: {e.Message}");
+                    if (expected.TryGetProperty("contains", out var parts)) Contains(context, e.Message, parts, true);
+                    if (expected.TryGetProperty("excludes", out var excluded)) Contains(context, e.Message, excluded, false);
+                    continue;
+                }
+                catch (Exception e) { throw new InvalidOperationException(context, e); }
+                if (expected.ValueKind == JsonValueKind.Undefined) continue;
+                if (error != null) throw new ScenarioFailure($"{context}: expected {error}, operation succeeded.");
                 Compare(context, JsonSerializer.SerializeToElement(value), expected);
+            }
+            catch (ScenarioFailure failure)
+            {
+                throw new ScenarioFailure(failure.Message, $"checks.{input.Text("as")} = {expected.GetRawText()}");
+            }
         }
-        if (checks.Count > 0) throw new ScenarioFailure($"{name}: unreached checks {string.Join(", ", checks.Keys)}.");
+        if (checks.Count > 0) throw new ScenarioFailure($"{name}: unreached checks.", JsonSerializer.Serialize(checks));
     }
 
     private JsonElement TakeCheck(JsonElement input)

@@ -41,7 +41,10 @@ public readonly struct ScenarioAssertions(BattleScenario scenario, decimal start
     }
 }
 
-public sealed class ScenarioFailure(string message) : Exception(message);
+public sealed class ScenarioFailure(string message, string? condition = null) : Exception(message)
+{
+    public string? Condition { get; } = condition;
+}
 
 /// <summary>一次执行拥有独立的输入进度、修正句柄与断言结果。复用场景时重新创建该对象。</summary>
 public sealed class ScenarioRun : IDisposable

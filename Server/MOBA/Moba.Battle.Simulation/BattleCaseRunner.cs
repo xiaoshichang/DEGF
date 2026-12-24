@@ -7,7 +7,7 @@ namespace Moba.Battle.Simulation;
 /// <summary>只在测试端解释检查条件。播放同一份 JSON 时无需执行任何检查。</summary>
 public static class BattleCaseRunner
 {
-    public static int Run(string path, BattleAssets assets, int selectedVariant = 0)
+    public static int Run(string path, BattleAssets assets, int selectedVariant = 0, bool includeVariants = true)
     {
         using var json = JsonDocument.Parse(File.ReadAllBytes(path), new JsonDocumentOptions { AllowDuplicateProperties = false });
         var root = json.RootElement;
@@ -33,7 +33,7 @@ public static class BattleCaseRunner
         }
         RunOne(path, main, root, assets);
         int count = 1;
-        if (root.TryGetProperty("variants", out var variants))
+        if (includeVariants && root.TryGetProperty("variants", out var variants))
             foreach (var variant in variants.EnumerateArray())
             {
                 RunOne($"{path}#{count}", main.Variants[count - 1], variant, assets);
@@ -46,7 +46,8 @@ public static class BattleCaseRunner
     {
         var actual = frame.Events;
         if (actual.Length != expected.GetArrayLength())
-            throw new ScenarioFailure($"{name} step={frame.FrameID}: expected {expected.GetArrayLength()} events, got {actual.Length}.");
+            throw new ScenarioFailure($"{name} step={frame.FrameID}: expected {expected.GetArrayLength()} events, got {actual.Length}.",
+                expected.GetRawText());
         for (int i = 0; i < actual.Length; ++i)
         {
             var e = expected[i];
@@ -57,7 +58,7 @@ public static class BattleCaseRunner
                 item.Amount != (e.TryGetProperty("amount", out var amount) ? amount.GetInt32() : 0) ||
                 item.Source.Value != (e.TryGetProperty("source", out var s) ? s.GetUInt32() : 0))
                 throw new ScenarioFailure($"{name} step={frame.FrameID} event #{i}: expected {e}, " +
-                    $"got {item.Type} {item.Source.Value}->{item.Target.Value} amount={item.Amount}.");
+                    $"got {item.Type} {item.Source.Value}->{item.Target.Value} amount={item.Amount}.", e.GetRawText());
         }
     }
 
@@ -91,7 +92,10 @@ public static class BattleCaseRunner
         using var file = input.Simulate(assets.Heroes, assets.Map, Inspect);
         file.VerifyRepeatability();
         if (events.Count != 0 || receipts.Count != 0 || state.Any(c => !c.Done))
-            throw new ScenarioFailure($"{name}: unreached checks, missing commands {string.Join(", ", receipts.Keys)}.");
+        {
+            var pending = receipts.Values.Concat(events.Values).Concat(state.Where(c => !c.Done).Select(c => c.Check));
+            throw new ScenarioFailure($"{name}: unreached checks.", string.Join("\n", pending.Select(check => check.GetRawText())));
+        }
 
         void Inspect(BattleInstance battle, ReplayFrame frame)
         {
@@ -107,7 +111,7 @@ public static class BattleCaseRunner
                 if (!receipts.Remove(key, out var check))
                 {
                     if (item.Result != BattleCommandResult.Accepted)
-                        throw new ScenarioFailure($"{context}: expected Accepted, actual {item.Result}.");
+                        throw new ScenarioFailure($"{context}: expected Accepted, actual {item.Result}.", "result = Accepted");
                     continue;
                 }
                 if (!check.TryGetProperty("result", out _)) throw new InvalidDataException($"{context}: result required.");
@@ -127,7 +131,7 @@ public static class BattleCaseRunner
                         default: throw new InvalidDataException($"{context}: unknown command check {p.Name}.");
                     }
                     if (p.Name == "resolved" || p.Value.GetString() != actual)
-                        throw new ScenarioFailure($"{context} {p.Name}: expected {p.Value}, actual {actual}.");
+                        throw new ScenarioFailure($"{context} {p.Name}: expected {p.Value}, actual {actual}.", check.GetRawText());
                 }
             }
 
@@ -137,7 +141,8 @@ public static class BattleCaseRunner
                 var hero = (BattleHero)battle.GetSystem<BattleEntitySystem>().Entities[condition.Actor - 1];
                 var mismatch = Compare(condition.Check, hero, frame, assets, independent);
                 if (mismatch != null && (!condition.Any || step == condition.Last))
-                    throw new ScenarioFailure($"{Context(hero.Id.Value)} at={condition.Check.GetProperty("at")}s {mismatch}");
+                    throw new ScenarioFailure($"{Context(hero.Id.Value)} at={condition.Check.GetProperty("at")}s {mismatch}",
+                        condition.Check.GetRawText());
                 condition.Done = condition.Any ? mismatch == null : step == condition.Last;
             }
         }

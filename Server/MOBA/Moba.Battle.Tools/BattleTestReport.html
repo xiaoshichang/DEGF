@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOBA 战斗测试报告 · @@DATE@@</title>
+<style>
+:root{--ink:#152941;--muted:#53687c;--line:#dae3eb;--green:#076549;--red:#ad283c;--blue:#275cb5}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5f9;color:var(--ink);font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}
+main{max-width:1240px;margin:auto;padding:38px 28px}
+header,nav,.tools,summary{display:flex;align-items:center;gap:16px}
+header,.tools{justify-content:space-between;flex-wrap:wrap}
+h1{font-size:28px;letter-spacing:-.4px;margin:0}
+.meta,small,.time,#count{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.meta{margin-top:6px}
+nav{gap:10px}
+button,input{background:white;border:1px solid var(--line);border-radius:9px;color:inherit;font:inherit}
+button{cursor:pointer;padding:10px 19px}
+button b{display:block;font-size:24px;line-height:1.2}
+button[aria-pressed=true]{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+button[data-status=pass],.pass .badge{color:var(--green)}
+button[data-status=fail],.fail .badge,h3{color:var(--red)}
+.tools{margin:26px 0 14px}
+input{width:min(100%,440px);padding:10px 14px}
+#list{border:1px solid var(--line);border-radius:12px;background:white;overflow:hidden}
+details{border-bottom:1px solid var(--line)}
+details:last-of-type{border:0}
+summary{display:grid;grid-template-columns:56px minmax(210px,1fr) 1.35fr 88px 14px;padding:15px 20px;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary:hover,details[open] summary{background:#f8fafd}
+summary:after{content:"+";font-size:20px;color:var(--muted)}
+details[open] summary:after{content:"−"}
+.badge{text-align:center;background:#def5eb;padding:4px 0;border-radius:6px;font-weight:600;font-size:13px}
+.fail .badge{background:#ffe3e6}
+.name,.intent,.body{overflow-wrap:anywhere}
+.name small{display:block;margin-bottom:3px}
+.name b{font-weight:600}
+em{font-size:13px;color:var(--blue);font-style:normal;white-space:nowrap}
+.time{text-align:right}
+.body{padding:4px 40px 22px 92px;background:#f8fafd}
+.body p{margin:6px 0}
+strong{margin-right:14px}
+h3{font-size:14px;margin:8px 0 4px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff0f1;color:#832337;border-left:3px solid #e88792;
+    padding:10px 14px;font:14px/1.6 Consolas,monospace;margin:0 0 12px}
+a{color:var(--blue);font-size:13px}
+#empty{text-align:center;padding:30px}
+@media(max-width:760px){
+ main{padding:20px 12px}
+ summary{padding:12px;grid-template-columns:48px 1fr 15px;gap:8px 12px}
+ .intent{grid-column:2/4}
+ .time{grid-column:2/4;text-align:left}
+ summary:after{grid-area:1/3}
+ .body{padding:0 14px 16px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <h1>MOBA 战斗测试报告</h1>
+    <div class="meta">@@DATE@@ · @@FILES@@ 个 JSON 文件 · 用时 @@TIME@@ 秒</div>
+  </div>
+  <nav aria-label="按结果筛选">
+    <button data-status="all" aria-pressed="true"><b>@@TOTAL@@</b>全部</button>
+    <button data-status="pass" aria-pressed="false"><b>@@PASSED@@</b>通过</button>
+    <button data-status="fail" aria-pressed="false"><b>@@FAILED@@</b>失败</button>
+  </nav>
+</header>
+<div class="tools">
+  <input type="search" placeholder="搜索功能、用例名、意图或失败条件" aria-label="搜索用例">
+  <span id="count" aria-live="polite">显示 @@TOTAL@@ 项 · 每组参数单独计数</span>
+</div>
+<section id="list" aria-label="测试明细">
+@@ROWS@@
+<div id="empty" hidden>没有符合条件的用例</div>
+</section>
+</main>
+<script>
+const search=document.querySelector('input');
+const buttons=document.querySelectorAll('button');
+const items=Array.from(document.querySelectorAll('details'),node=>({node,text:node.textContent.toLowerCase()}));
+function filter(){
+  const status=document.querySelector('[aria-pressed=true]').dataset.status;
+  const term=search.value.trim().toLowerCase();
+  let count=0;
+  for(const item of items){
+    item.node.hidden=(status!=='all'&&!item.node.classList.contains(status))||!item.text.includes(term);
+    if(!item.node.hidden) count++;
+  }
+  document.querySelector('#count').textContent='显示 '+count+' 项 · 每组参数单独计数';
+  document.querySelector('#empty').hidden=count!==0;
+}
+for(const button of buttons) button.addEventListener('click',()=>{
+  for(const b of buttons) b.setAttribute('aria-pressed',String(b===button));
+  filter();
+});
+search.addEventListener('input',filter);
+</script>
+</body>
+</html>

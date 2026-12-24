@@ -672,7 +672,13 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 ## 战斗测试与回放工具
 
-在仓库根目录使用 .NET 10。场景、录像重演和基准均加载随工程复制的正式 JSON 与 `Lane.bytes`，无需启动 Unity 或集群。专项测试只运行 [Moba.Battle.Tests](../Server/MOBA/Moba.Battle.Tests)。
+在仓库根目录使用 .NET 10。场景、录像重演和基准均加载随工程复制的正式 JSON 与 `Lane.bytes`，无需启动 Unity 或集群。
+
+双击 [run_battle_tests.bat](../Server/MOBA/Scripts/run_battle_tests.bat) 会构建 Debug 工具，递归执行 [Moba.Battle.Tests](../Server/MOBA/Moba.Battle.Tests) 下 Cases 和 Contracts 的全部 JSON，并打开本次生成的 `Server\.local\MOBA\BattleTests\report.html`。报告按主场景、场景变体和契约参数行分别计数，可搜索和筛选。失败项置顶展开，显示失败的检查条件与错误详情。单个用例失败后继续执行其余用例。
+
+在命令行运行 `Server\MOBA\Scripts\run_battle_tests.bat --no-open` 可只生成报告。退出码 `0` 表示全部通过，`1` 表示有失败用例，`2` 表示构建或报告生成失败。
+
+也可以通过 .NET 命令运行专项测试和回放工具。
 
 ```powershell
 dotnet test Server/MOBA/Moba.Battle.Tests

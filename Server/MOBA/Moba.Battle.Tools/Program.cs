@@ -44,6 +44,8 @@ try
     var assets = new BattleAssets();
     switch (args)
     {
+        case ["report", var directory, var outputPath]:
+            return BattleTestReport.Run(directory, outputPath, assets);
         case ["sample", var path]:
         {
             if (!path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
@@ -118,7 +120,7 @@ try
             Benchmark(assets, int.Parse(matches), int.Parse(seconds), true);
             break;
         default:
-            Console.Error.WriteLine("sample <new.json> | verify <file.json> | play <file.json> | bench <matches> <seconds>");
+            Console.Error.WriteLine("report <tests-directory> <report.html> | sample <new.json> | verify <file.json> | play <file.json> | bench <matches> <seconds>");
             return 2;
     }
     return 0;
@@ -126,5 +128,5 @@ try
 catch (Exception error)
 {
     Console.Error.WriteLine(error.Message);
-    return 1;
+    return args is ["report", ..] ? 2 : 1;
 }

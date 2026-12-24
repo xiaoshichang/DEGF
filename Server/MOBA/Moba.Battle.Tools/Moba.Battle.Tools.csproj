@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="BattleTestReport.html" LogicalName="BattleTestReport.html" />
     <ProjectReference Include="../Moba.Battle.Simulation/Moba.Battle.Simulation.csproj" />
   </ItemGroup>
 </Project>

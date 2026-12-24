@@ -91,6 +91,8 @@ dotnet build Client/MOBA/MOBA.sln -c Debug
 不要手改生成的 C# 文件或 Unity 自动生成的工程文件。
 
 [战斗属性生成器](../Server/MOBA/Moba.BattlePropertySG) 由 MOBA 服务端工程以 Analyzer 引用。修改生成器后先编译并更新 Unity 插件，再刷新 MOBA 工程。
+同一插件中的 [BattleTagGenerator](../Server/MOBA/Moba.BattlePropertySG/BattleTagGenerator.cs) 通过 Unity 的 `csc.rsp` 和服务端的 `AdditionalFiles` 读取同一份[标签词典](../Data/MOBA/Json/BattleTags.json)。[词典校验代码](../Client/MOBA/Assets/Moba/Editor/BattleTagDictionary.cs) 由生成器和编辑器共用，改动后也需更新插件。仅修改词典时重新编译客户端和服务端即可。
+
 仅修改战斗属性声明时，双端各自从共享源码生成快照，无需复制插件。协议或布局变化时同步更新[开局示例](Protocol/MobaBattleSerialization.md#开局数据)。
 
 ```powershell

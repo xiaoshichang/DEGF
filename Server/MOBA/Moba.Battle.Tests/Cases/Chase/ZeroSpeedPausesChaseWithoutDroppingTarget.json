@@ -1,6 +1,6 @@
 {
-  "milestones": ["M6-04"],
-  "intent": "验证零移速只暂停追击，目标死亡才取消。",
+  "milestones": ["M6-04", "M6-07", "M6-07D"],
+  "intent": "T07 验证零移速只暂停追击，目标死亡才取消。",
   "flow": "追击时把移速降至零，撤销减速后击杀目标。",
   "expected": "零移速时保留追击控制，位置不变且切入 Idle。恢复后继续前进并切入 Run，目标死亡后停止追击并报告目标失效。",
   "duration": 1,
@@ -41,6 +41,7 @@
     }
   ],
   "checks": [
+    {"at": 0.01, "until": 1, "actor": 1, "actionSequence": 0, "nextAttackTime": 0, "releases": []},
     {
       "at": 0.05,
       "actor": 1,

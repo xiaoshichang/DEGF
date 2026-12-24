@@ -1,0 +1,152 @@
+{
+  "milestones": ["M6-07", "M6-07E"],
+  "intent": "H05 发弹后来源死亡、改换目标或受到控制不撤回旧箭。",
+  "flow": "太史慈锁定目标 6，弹道飞行中分别击杀来源、改选 7、施加缴械和致盲。",
+  "expected": "旧箭始终保留原攻击者及原目标，命中一次。死亡和缴械阻止后续普攻，换目标后新箭独立编号。",
+  "duration": 1.1,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1002, "position": [0, 0]},
+      {"seat": 6, "heroId": 1001, "position": [6, 0]},
+      {"seat": 7, "heroId": 1001, "position": [0, 4]}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+    {"at": 0.4, "actor": 1, "op": "Kill", "target": {"unit": 1}}
+  ],
+  "checks": [
+    {
+      "at": 0.4,
+      "actor": 1,
+      "lifeState": "Dead",
+      "lock": null,
+      "projectiles": [
+        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [2.4, 0]}
+      ]
+    },
+    {
+      "at": 0.5666,
+      "actor": 6,
+      "health": 1594,
+      "damageResult": {
+        "source": 1,
+        "abilityId": 2,
+        "action": 1,
+        "commitTime": 0.3,
+        "hitTime": 0.5666,
+        "raw": 90,
+        "tags": ["Damage.Source.BasicAttack"],
+        "type": "Physical",
+        "healthLost": 56
+      }
+    },
+    {"at": 0.6, "actor": 1, "projectiles": []},
+    {"at": 0.6, "until": 1.1, "actor": 7, "health": 1650, "damageCount": 0},
+    {"at": 1.1, "actor": 1, "projectiles": [], "releases": [{"at": 0.3, "action": 1, "command": 1, "target": 6}]}
+  ],
+  "variants": [
+    {
+      "duration": 1.1,
+      "initial": {
+        "seed": 100,
+        "heroes": [
+          {"seat": 1, "heroId": 1002, "position": [0, 0]},
+          {"seat": 6, "heroId": 1001, "position": [6, 0]},
+          {"seat": 7, "heroId": 1001, "position": [0, 4]}
+        ]
+      },
+      "inputs": [
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+        {"at": 0.4, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 7}}
+      ],
+      "checks": [
+        {
+          "at": 0.4,
+          "actor": 1,
+          "lifeState": "Alive",
+          "lock": {"unit": 7},
+          "projectiles": [
+            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [2.4, 0]}
+          ]
+        },
+        {
+          "at": 0.5666,
+          "actor": 6,
+          "health": 1594,
+          "damageResult": {
+            "source": 1,
+            "abilityId": 2,
+            "action": 1,
+            "commitTime": 0.3,
+            "hitTime": 0.5666,
+            "raw": 90,
+            "tags": ["Damage.Source.BasicAttack"],
+            "type": "Physical",
+            "healthLost": 56
+          }
+        },
+        {"at": 0.6, "actor": 1, "projectiles": []},
+        {"at": 0.6, "until": 1.1, "actor": 7, "health": 1650, "damageCount": 0},
+        {
+          "at": 1.1,
+          "actor": 1,
+          "projectiles": [
+            {"id": 2, "action": 2, "target": 7, "at": 1.1, "raw": 90, "speed": 24, "position": [0, 0]}
+          ],
+          "releases": [
+            {"at": 0.3, "action": 1, "command": 1, "target": 6},
+            {"at": 1.1, "action": 2, "command": 2, "target": 7}
+          ]
+        }
+      ]
+    },
+    {
+      "duration": 1.1,
+      "initial": {
+        "seed": 100,
+        "heroes": [
+          {"seat": 1, "heroId": 1002, "position": [0, 0]},
+          {"seat": 6, "heroId": 1001, "position": [6, 0]},
+          {"seat": 7, "heroId": 1001, "position": [0, 4]}
+        ]
+      },
+      "inputs": [
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+        {"at": 0.4, "actor": 1, "op": "ActivateStatus", "type": "Disarm"},
+        {"at": 0.4, "actor": 1, "op": "ActivateStatus", "type": "Blind"}
+      ],
+      "checks": [
+        {
+          "at": 0.4,
+          "actor": 1,
+          "lifeState": "Alive",
+          "lock": null,
+          "projectiles": [
+            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [2.4, 0]}
+          ]
+        },
+        {
+          "at": 0.5666,
+          "actor": 6,
+          "health": 1594,
+          "damageResult": {
+            "source": 1,
+            "abilityId": 2,
+            "action": 1,
+            "commitTime": 0.3,
+            "hitTime": 0.5666,
+            "raw": 90,
+            "tags": ["Damage.Source.BasicAttack"],
+            "type": "Physical",
+            "healthLost": 56
+          }
+        },
+        {"at": 0.6, "actor": 1, "projectiles": []},
+        {"at": 0.6, "until": 1.1, "actor": 7, "health": 1650, "damageCount": 0},
+        {"at": 1.1, "actor": 1, "projectiles": [], "releases": [{"at": 0.3, "action": 1, "command": 1, "target": 6}]}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "milestones": ["M6-07", "M6-07E"],
+  "intent": "H10 同一英雄对同一目标的多枚在途箭互相独立。",
+  "flow": "太史慈提高攻速，向 8 米外只有 50 点生命的张飞连续射两箭。",
+  "expected": "两箭编号和动作序号不同。第一箭致死，后箭当步失效，只产生一次扣血和死亡反馈。",
+  "duration": 1,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1002, "position": [0, 0]},
+      {"seat": 6, "heroId": 1001, "position": [8, 0]}
+    ],
+    "setup": [
+      {"actor": 6, "op": "Damage", "amount": 1600}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+    {"at": 0.2, "actor": 1, "op": "Add", "attribute": "AttackSpeedBonus", "modifier": "AddBase", "magnitude": 7}
+  ],
+  "checks": [
+    {
+      "at": 0.5333,
+      "actor": 1,
+      "projectiles": [
+        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [5.6, 0]},
+        {"id": 2, "action": 2, "target": 6, "at": 0.5333, "raw": 90, "speed": 24, "position": [0, 0]}
+      ]
+    },
+    {
+      "at": 0.6,
+      "actor": 1,
+      "projectiles": [
+        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [7.2, 0]},
+        {"id": 2, "action": 2, "target": 6, "at": 0.5333, "raw": 90, "speed": 24, "position": [1.6, 0]}
+      ]
+    },
+    {
+      "at": 0.6333,
+      "until": 1,
+      "actor": 1,
+      "projectiles": [],
+      "hasIntent": false,
+      "releases": [
+        {"at": 0.3, "action": 1, "command": 1, "target": 6},
+        {"at": 0.5333, "action": 2, "command": 1, "target": 6}
+      ]
+    },
+    {
+      "at": 0.6333,
+      "actor": 6,
+      "lifeState": "Dead",
+      "killer": 1,
+      "damageCount": 1,
+      "damageResult": {
+        "source": 1,
+        "abilityId": 2,
+        "action": 1,
+        "commitTime": 0.3,
+        "hitTime": 0.6333,
+        "raw": 90,
+        "tags": ["Damage.Source.BasicAttack"],
+        "type": "Physical",
+        "healthLost": 50,
+        "lethal": true
+      }
+    },
+    {
+      "at": 0.6333,
+      "events": [
+        {"type": "HealthLost", "target": 6, "source": 1, "amount": 50},
+        {"type": "Death", "target": 6, "source": 1}
+      ]
+    },
+    {"at": 0.6666, "until": 1, "actor": 6, "damageCount": 0},
+    {"at": 0.8666, "events": []}
+  ]
+}

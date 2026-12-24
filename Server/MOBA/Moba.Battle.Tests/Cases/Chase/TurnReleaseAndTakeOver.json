@@ -1,6 +1,6 @@
 {
-  "milestones": ["M6-04"],
-  "intent": "验证摇杆和追击之间的控制权切换。",
+  "milestones": ["M6-04", "M6-07", "M6-07D"],
+  "intent": "T06 验证摇杆和追击之间的控制权切换。",
   "flow": "移动中请求普攻，转向后回中，再次起步并回中。",
   "expected": "转向保留原普攻，首次回中开始追击，再起步清除旧路径与意图。移动控制权切换时维持 Run，最终回中切换到 Idle。",
   "duration": 1,
@@ -51,6 +51,7 @@
     }
   ],
   "checks": [
+    {"at": 0.01, "until": 1, "actor": 1, "actionSequence": 0, "nextAttackTime": 0, "releases": []},
     {
       "at": 0,
       "actor": 1,

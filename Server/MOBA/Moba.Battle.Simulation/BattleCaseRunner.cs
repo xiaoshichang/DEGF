@@ -239,6 +239,14 @@ public static class BattleCaseRunner
                 "magicResist" => state.Attributes.MagicResist,
                 "moveSpeed" => state.Attributes.MoveSpeed,
                 "attackInterval" => state.Attributes.AttackIntervalSeconds,
+                "projectiles" => hero.Battle.GetSystem<BattleProjectileSystem>().Active
+                    .Where(x => x.Hit.Context.Instigator == hero.Id).Select(x => new
+                    {
+                        id = x.Id, action = x.Hit.Context.ActionSequence, target = x.Hit.Target.Value,
+                        at = x.Hit.Context.CommitTime.ToDecimal(), raw = x.Hit.Amount.ToDecimal(),
+                        speed = x.Speed.ToDecimal(), position = new[] { x.Position.X.ToDecimal(), x.Position.Y.ToDecimal() }
+                    }).ToArray(),
+                "damageCount" => hero.Battle.GetSystem<BattleSettlementSystem>().DamageResults.Count(x => x.Request.Target == hero.Id),
                 "nextAttackTime" => hero.Abilities[AbilitySlot.BasicAttack].NextAttackTime,
                 "consumeOnRelease" => ability?.ConsumeOnRelease,
                 "actionSequence" => state.Action.ActionSequence,
@@ -297,6 +305,11 @@ public static class BattleCaseRunner
             object actual = damage != null ? field.Name switch
             {
                 "source" => damage.Request.Context.Instigator.Value,
+                "abilityId" => damage.Request.Context.AbilityId,
+                "action" => damage.Request.Context.ActionSequence,
+                "commitTime" => damage.Request.Context.CommitTime.ToDecimal(),
+                "hitTime" => damage.HitTime.ToDecimal(),
+                "tags" => Enumerable.Range(0, damage.Request.Tags.Count).Select(i => damage.Request.Tags[i].Name).ToArray(),
                 "type" => damage.Request.Type.ToString(),
                 "derived" => damage.Request.IsDerived,
                 "raw" => damage.Request.Amount.ToDecimal(),

@@ -9,7 +9,7 @@ namespace Moba.Battle
         private BattleEntitySystem _entities;
         private AbilityInstanceHandler _handler;
 
-        /// <summary>只通知本次出手已经提交。伤害、弹道和网络表现事件由后续系统处理。</summary>
+        /// <summary>每次出手提交后通知一次，命中和伤害结果由结算系统交付。</summary>
         public event Action<BattleHero, AbilityInstance> Released;
 
         protected override void OnInit()

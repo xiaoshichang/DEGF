@@ -1,0 +1,106 @@
+{
+  "milestones": ["M6-07", "M6-07E"],
+  "intent": "H03 对比出手时的攻击力与命中时的防御。",
+  "flow": "箭在途中时把攻击力从 90 提高到 150。分别给目标增加 100 点通用盾或在命中当步把护甲提高到 100。",
+  "expected": "旧箭保存 90，新箭使用 150。旧箭按命中时的防御结算，护盾剩余 44 或按 100 护甲扣 45。",
+  "duration": 1.4,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [6, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+    {"at": 0.4, "actor": 1, "op": "Add", "attribute": "AttackDamage", "modifier": "AddBase", "magnitude": 60},
+    {"at": 0.4, "actor": 6, "op": "AddShield", "target": {"unit": 6}, "amount": 100, "type": "Universal", "duration": 3}
+  ],
+  "checks": [
+    {
+      "at": 0.4,
+      "actor": 1,
+      "attackDamage": 150,
+      "projectiles": [
+        {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [2.4, 0]}
+      ]
+    },
+    {"at": 0.4, "actor": 6, "shield": 100, "health": 1650},
+    {
+      "at": 0.5666,
+      "actor": 6,
+      "health": 1650,
+      "shield": 44,
+      "damageResult": {
+        "source": 1,
+        "abilityId": 2,
+        "action": 1,
+        "commitTime": 0.3,
+        "hitTime": 0.5666,
+        "raw": 90,
+        "tags": ["Damage.Source.BasicAttack"],
+        "type": "Physical",
+        "healthLost": 0,
+        "shieldAbsorbed": 56
+      }
+    },
+    {"at": 0.5666, "events": [{"type": "ShieldAbsorbed", "target": 6, "source": 1, "amount": 56}]},
+    {
+      "at": 1.1,
+      "actor": 1,
+      "projectiles": [
+        {"id": 2, "action": 2, "target": 6, "at": 1.1, "raw": 150, "speed": 24, "position": [0, 0]}
+      ]
+    },
+    {
+      "at": 1.3666,
+      "actor": 6,
+      "health": 1601,
+      "shield": 0,
+      "damageResult": {
+        "source": 1,
+        "abilityId": 2,
+        "action": 2,
+        "commitTime": 1.1,
+        "hitTime": 1.3666,
+        "raw": 150,
+        "tags": ["Damage.Source.BasicAttack"],
+        "type": "Physical",
+        "healthLost": 49,
+        "mitigatedDamage": 93,
+        "shieldAbsorbed": 44
+      }
+    }
+  ],
+  "variants": [
+    {
+      "duration": 0.7,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [6, 0]}]},
+      "inputs": [
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+        {"at": 0.4, "actor": 1, "op": "Add", "attribute": "AttackDamage", "modifier": "AddBase", "magnitude": 60},
+        {"at": 0.5666, "actor": 6, "op": "Add", "attribute": "Armor", "modifier": "AddBase", "magnitude": 40}
+      ],
+      "checks": [
+        {
+          "at": 0.4,
+          "actor": 1,
+          "projectiles": [
+            {"id": 1, "action": 1, "target": 6, "at": 0.3, "raw": 90, "speed": 24, "position": [2.4, 0]}
+          ]
+        },
+        {
+          "at": 0.5666,
+          "actor": 6,
+          "health": 1605,
+          "damageResult": {
+            "source": 1,
+            "abilityId": 2,
+            "action": 1,
+            "commitTime": 0.3,
+            "hitTime": 0.5666,
+            "raw": 90,
+            "tags": ["Damage.Source.BasicAttack"],
+            "type": "Physical",
+            "healthLost": 45,
+            "resistance": 100
+          }
+        }
+      ]
+    }
+  ]
+}

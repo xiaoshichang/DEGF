@@ -166,6 +166,7 @@ namespace Moba.Battle
             foreach (var hero in _pendingDeaths)
             {
                 hero.Life.ConfirmDeath(now);
+                Battle.GetSystem<BattleProjectileSystem>().InvalidateTarget(hero.Id);
                 hero.Action.End();
                 hero.Abilities.ClearStatuses();
                 hero.Intent.Clear();

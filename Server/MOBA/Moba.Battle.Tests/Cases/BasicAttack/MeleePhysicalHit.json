@@ -1,0 +1,110 @@
+{
+  "milestones": ["M6-07", "M6-07D"],
+  "intent": "H01 近战普攻在出手当步按物理伤害结算。",
+  "flow": "张飞与太史慈相距 1.8 米，0.1 秒点按一次，依次检查前摇、结算、下一击。另测出手步目标刚开始向外移动。",
+  "expected": "首击在 0.4 秒扣 56 点生命，保留来源与动作序号，不耗蓝、不产生弹道。目标当步移动不撤回本击。",
+  "duration": 1.5,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [1.8, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"}
+  ],
+  "checks": [
+    {
+      "at": 0.1,
+      "until": 0.36,
+      "actor": 1,
+      "phase": "Windup",
+      "phaseStart": 0.1,
+      "actionSequence": 1,
+      "actionCommand": 1,
+      "actionTarget": {"unit": 6},
+      "fullMana": true,
+      "projectiles": []
+    },
+    {"at": 0, "until": 0.36, "actor": 6, "health": 980, "damageCount": 0},
+    {
+      "at": 0.4,
+      "actor": 1,
+      "phase": "Recovery",
+      "phaseStart": 0.4,
+      "actionSequence": 1,
+      "actionCommand": 1,
+      "actionTarget": {"unit": 6},
+      "fullMana": true,
+      "projectiles": [],
+      "nextAttackTime": 1.5,
+      "releases": [
+        {"at": 0.4, "action": 1, "command": 1, "target": 6}
+      ]
+    },
+    {
+      "at": 0.4,
+      "actor": 6,
+      "health": 924,
+      "damageCount": 1,
+      "damageResult": {
+        "source": 1,
+        "abilityId": 1,
+        "action": 1,
+        "commitTime": 0.4,
+        "hitTime": 0.4,
+        "raw": 70,
+        "tags": ["Damage.Source.BasicAttack"],
+        "type": "Physical",
+        "healthLost": 56,
+        "resistance": 24,
+        "mitigatedDamage": 56
+      }
+    },
+    {"at": 0.4, "events": [{"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
+    {"at": 0.41, "until": 1.46, "actor": 6, "health": 924, "damageCount": 0},
+    {
+      "at": 1.5,
+      "actor": 6,
+      "health": 868,
+      "damageCount": 1,
+      "damageResult": {
+        "source": 1,
+        "abilityId": 1,
+        "action": 2,
+        "commitTime": 1.5,
+        "hitTime": 1.5,
+        "raw": 70,
+        "tags": ["Damage.Source.BasicAttack"],
+        "type": "Physical",
+        "healthLost": 56
+      }
+    },
+    {"at": 1.5, "actor": 1, "fullMana": true, "projectiles": []}
+  ],
+  "variants": [
+    {
+      "duration": 0.5,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [1.8, 0]}]},
+      "inputs": [
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+        {"at": 0.4, "actor": 6, "op": "Move", "stick": [127, 0]}
+      ],
+      "checks": [
+        {
+          "at": 0.4,
+          "actor": 6,
+          "position": [2.04, 0],
+          "health": 924,
+          "damageResult": {
+            "source": 1,
+            "abilityId": 1,
+            "action": 1,
+            "commitTime": 0.4,
+            "hitTime": 0.4,
+            "raw": 70,
+            "tags": ["Damage.Source.BasicAttack"],
+            "type": "Physical",
+            "healthLost": 56
+          }
+        },
+        {"at": 0.4, "actor": 1, "nextAttackTime": 1.5, "projectiles": []}
+      ]
+    }
+  ]
+}

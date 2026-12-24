@@ -1,6 +1,6 @@
 # MOBA 普攻与走 A 操作规范
 
-本文规定 [M6-07](MobaDevelopmentPlan.md#开发顺序与验收) 的目标行为，供战斗逻辑、客户端表现和 JSON 用例验收使用。目前已实现 M6-07A～C。权威模拟在出手时登记间隔，更新主动作并触发本地 `BattleAbilitySystem.Released` 回调。下文的近战伤害、追踪弹、攻击表现和完整快照恢复仍待后续任务接入。下文按默认[战斗规则](../Data/MOBA/Json/BattleRules.json)描述，时间单位为秒，距离单位为米。
+本文规定 [M6-07](MobaDevelopmentPlan.md#开发顺序与验收) 的目标行为，供战斗逻辑、客户端表现和 JSON 用例验收使用。目前已实现 M6-07A～E。权威模拟在出手时登记间隔，提交近战伤害或生成追踪弹，更新主动作并触发本地 `BattleAbilitySystem.Released` 回调。攻击表现、弹道同步和完整快照恢复待后续任务接入。下文按默认[战斗规则](../Data/MOBA/Json/BattleRules.json)描述，时间单位为秒，距离单位为米。
 
 ## 常用操作
 
@@ -178,7 +178,7 @@ C05、C06 只验收操作仲裁和请求交付。主动技能执行、扣蓝、�
 
 近战和远程都通过 [BattleSettlementSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/BattleSettlementSystem.cs) 提交物理伤害，来源标签为 `Damage.Source.BasicAttack`。出手锁定攻击方数值和间隔，命中时读取目标当前防御。护盾细分、免疫、格挡、伤害取整和生命变化沿用[生命结算](MobaDemo.md#生命结算与普通复活)。
 
-后续接入异常状态后，缴械或眩晕取消未出手普攻，沉默与定身本身不禁止射程内普攻。致盲在出手时判定落空并消耗本击。已发出的箭不受之后的缴械、致盲影响，目标单纯隐身不取消旧箭，进入不可选中则使旧箭失效。这些属于[状态联动约定](MobaHeroAttributes.md)，本期不要求新增这些状态的产生方式。
+通过状态开关施加缴械或眩晕会取消未出手普攻，沉默与定身本身不禁止射程内普攻。致盲在出手时判定落空并消耗本击。有效攻击力为零时也消耗本击，不创建伤害请求或弹道。已发出的箭不受之后的缴械、致盲影响，目标单纯隐身不取消旧箭，进入不可选中则使旧箭失效。这些属于[状态联动约定](MobaHeroAttributes.md)，本期不要求新增这些状态的产生方式。
 
 ## 执行与同步约定
 

@@ -1,0 +1,104 @@
+{
+  "milestones": ["M6-07", "M6-07D", "M6-07E"],
+  "intent": "H09 前摇中死亡后普通复活不能补发死亡前的请求。",
+  "flow": "分别让张飞和太史慈在前摇中死亡，等待八秒普通复活。",
+  "expected": "复活后没有主动作、旧目标、追击或弹道。目标从未受到伤害。",
+  "duration": 9.4,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [1.8, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+    {"at": 0.2, "actor": 1, "op": "Kill", "target": {"unit": 1}}
+  ],
+  "checks": [
+    {
+      "at": 0.1,
+      "actor": 1,
+      "phase": "Windup",
+      "phaseStart": 0.1,
+      "actionSequence": 1,
+      "actionCommand": 1,
+      "actionTarget": {"unit": 6}
+    },
+    {
+      "at": 0.2,
+      "actor": 1,
+      "lifeState": "Dead",
+      "respawnTime": 8.2,
+      "phase": null,
+      "actionSequence": 0,
+      "actionCommand": null,
+      "actionTarget": null,
+      "releases": [],
+      "nextAttackTime": 0,
+      "hasIntent": false,
+      "projectiles": []
+    },
+    {
+      "at": 8.2,
+      "until": 9.4,
+      "actor": 1,
+      "lifeState": "Alive",
+      "phase": null,
+      "actionSequence": 0,
+      "actionCommand": null,
+      "actionTarget": null,
+      "releases": [],
+      "nextAttackTime": 0,
+      "lock": null,
+      "control": "None",
+      "projectiles": []
+    },
+    {"at": 0.2, "until": 9.4, "actor": 6, "health": 1650, "damageCount": 0}
+  ],
+  "variants": [
+    {
+      "duration": 9.4,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [1.8, 0]}]},
+      "inputs": [
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+        {"at": 0.2, "actor": 1, "op": "Kill", "target": {"unit": 1}}
+      ],
+      "checks": [
+        {
+          "at": 0.1,
+          "actor": 1,
+          "phase": "Windup",
+          "phaseStart": 0.1,
+          "actionSequence": 1,
+          "actionCommand": 1,
+          "actionTarget": {"unit": 6}
+        },
+        {
+          "at": 0.2,
+          "actor": 1,
+          "lifeState": "Dead",
+          "respawnTime": 8.2,
+          "phase": null,
+          "actionSequence": 0,
+          "actionCommand": null,
+          "actionTarget": null,
+          "releases": [],
+          "nextAttackTime": 0,
+          "hasIntent": false,
+          "projectiles": []
+        },
+        {
+          "at": 8.2,
+          "until": 9.4,
+          "actor": 1,
+          "lifeState": "Alive",
+          "phase": null,
+          "actionSequence": 0,
+          "actionCommand": null,
+          "actionTarget": null,
+          "releases": [],
+          "nextAttackTime": 0,
+          "lock": null,
+          "control": "None",
+          "projectiles": []
+        },
+        {"at": 0.2, "until": 9.4, "actor": 6, "health": 1650, "damageCount": 0}
+      ]
+    }
+  ]
+}

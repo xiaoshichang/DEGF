@@ -51,6 +51,24 @@ namespace Moba.Battle
             var random = battle.GetSystem<BattleRandomSystem>().CaptureState();
             Add("Random.State", random.State);
             Add("Random.Increment", random.Increment);
+            var projectiles = battle.GetSystem<BattleProjectileSystem>();
+            Add("Projectiles.LastId", projectiles.LastId);
+            Number("Projectiles.Count", projectiles.Active.Count);
+            foreach (var projectile in projectiles.Active)
+            {
+                if (fields != null) prefix = $"Projectile[{projectile.Id}].";
+                var hit = projectile.Hit;
+                Add("Id", projectile.Id);
+                Add("Source", hit.Context.Instigator.Value);
+                Add("Action", hit.Context.ActionSequence);
+                Number("Ability", hit.Context.AbilityId);
+                Number("CommitTime", hit.Context.CommitTime.Raw);
+                Add("Target", hit.Target.Value);
+                Number("Amount", hit.Amount.Raw);
+                Vector("Position", projectile.Position);
+                Number("Speed", projectile.Speed.Raw);
+                Number("Remainder", projectile.Remainder.Raw);
+            }
             foreach (var entity in battle.GetSystem<BattleEntitySystem>().Entities)
             {
                 var hero = (BattleHero)entity;

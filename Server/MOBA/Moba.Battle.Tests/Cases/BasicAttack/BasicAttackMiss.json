@@ -1,0 +1,102 @@
+{
+  "milestones": ["M6-07", "M6-07D", "M6-07E"],
+  "intent": "消耗已出手但落空或攻击力为零的单次普攻。",
+  "flow": "移动中请求近战或远程普攻，在前摇中施加致盲或把攻击力降至零，出手后恢复。",
+  "expected": "消耗本次请求并登记间隔，没有伤害、弹道或补发。",
+  "duration": 1.6,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [1.8, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Move", "stick": [-127, 0]},
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+    {"at": 0.2, "actor": 1, "op": "ActivateStatus", "type": "Blind"},
+    {"at": 0.5, "actor": 1, "op": "DeactivateStatus", "type": "Blind"}
+  ],
+  "checks": [
+    {
+      "at": 0.4,
+      "until": 1.6,
+      "actor": 1,
+      "hasIntent": false,
+      "nextAttackTime": 1.5,
+      "projectiles": [],
+      "releases": [
+        {"at": 0.4, "action": 1, "command": 2, "target": 6}
+      ]
+    },
+    {"at": 0.1, "until": 1.6, "actor": 6, "damageCount": 0, "health": 980}
+  ],
+  "variants": [
+    {
+      "duration": 1.6,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [1.8, 0]}]},
+      "inputs": [
+        {"at": 0.1, "actor": 1, "op": "Move", "stick": [-127, 0]},
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+        {"at": 0.2, "actor": 1, "op": "Add", "attribute": "AttackDamage", "modifier": "AddBase", "magnitude": -70},
+        {"at": 0.5, "actor": 1, "op": "Remove", "handle": 1}
+      ],
+      "checks": [
+        {
+          "at": 0.4,
+          "until": 1.6,
+          "actor": 1,
+          "hasIntent": false,
+          "nextAttackTime": 1.5,
+          "projectiles": [],
+          "releases": [
+            {"at": 0.4, "action": 1, "command": 2, "target": 6}
+          ]
+        },
+        {"at": 0.1, "until": 1.6, "actor": 6, "damageCount": 0, "health": 980}
+      ]
+    },
+    {
+      "duration": 1.6,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [6, 0]}]},
+      "inputs": [
+        {"at": 0.1, "actor": 1, "op": "Move", "stick": [-127, 0]},
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+        {"at": 0.2, "actor": 1, "op": "ActivateStatus", "type": "Blind"},
+        {"at": 0.5, "actor": 1, "op": "DeactivateStatus", "type": "Blind"}
+      ],
+      "checks": [
+        {
+          "at": 0.3,
+          "until": 1.6,
+          "actor": 1,
+          "hasIntent": false,
+          "nextAttackTime": 1.1,
+          "projectiles": [],
+          "releases": [
+            {"at": 0.3, "action": 1, "command": 2, "target": 6}
+          ]
+        },
+        {"at": 0.1, "until": 1.6, "actor": 6, "damageCount": 0, "health": 1650}
+      ]
+    },
+    {
+      "duration": 1.6,
+      "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [6, 0]}]},
+      "inputs": [
+        {"at": 0.1, "actor": 1, "op": "Move", "stick": [-127, 0]},
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack"},
+        {"at": 0.2, "actor": 1, "op": "Add", "attribute": "AttackDamage", "modifier": "AddBase", "magnitude": -90},
+        {"at": 0.5, "actor": 1, "op": "Remove", "handle": 1}
+      ],
+      "checks": [
+        {
+          "at": 0.3,
+          "until": 1.6,
+          "actor": 1,
+          "hasIntent": false,
+          "nextAttackTime": 1.1,
+          "projectiles": [],
+          "releases": [
+            {"at": 0.3, "action": 1, "command": 2, "target": 6}
+          ]
+        },
+        {"at": 0.1, "until": 1.6, "actor": 6, "damageCount": 0, "health": 1650}
+      ]
+    }
+  ]
+}

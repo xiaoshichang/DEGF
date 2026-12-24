@@ -1,6 +1,6 @@
 {
-  "milestones": ["M6-04"],
-  "intent": "区分首次搜索范围和已有目标的保留条件。",
+  "milestones": ["M6-04", "M6-07", "M6-07D"],
+  "intent": "T05 区分首次搜索范围和已有目标的保留条件。",
   "flow": "在搜索边界自动普攻，移动远离后重复攻击，再依次击杀原目标和另一名敌人。",
   "expected": "出圈后仍保留原序号，死亡不自动转火，新请求可重新选敌，无人可选时报告 NoCandidate。",
   "duration": 0.4,
@@ -57,6 +57,7 @@
     }
   ],
   "checks": [
+    {"at": 0.01, "until": 0.4, "actor": 1, "actionSequence": 0, "nextAttackTime": 0, "releases": []},
     {
       "actor": 1,
       "command": 2,

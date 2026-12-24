@@ -40,7 +40,7 @@ flowchart TD
 1. **开局**　`ClientBattle` 读取导航数据并释放字节资源，完成共享模拟和玩家绑定。表现层接收英雄名单、主控 ID 和导航查询依赖。先建场景，再建英雄，最后让镜头对准本人。无主控的本地空局只建立本地绑定。
 2. **同步和校正**　每轮先应用快照、推进时间轴并采集输入，旧显示偏移衰减一次。预测接管、停止或重建基准时，`ClientBattle.OnPredictionReset` 清除旧偏移。可对齐的重放结束后，`OnPredictionCorrected` 在正向补帧前用相同插值进度比较新旧路径。校正只改变显示偏移，重放期间不写视图、不触发外部表现。
 3. **正向推进**　每个首次通知的逻辑步结束后采集本地绑定的相邻姿态。若回调已经结束对局，停止本轮更新。
-4. **显示**　每轮只调用一次 `Render`，即使没有推进逻辑步。[BattlePresentationFrame](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePresentationFrame.cs) 用 `readonly ref struct` 传递只读样本，权威帧切片仅供本次同步调用使用。本人手动移动取相邻预测状态和本地进度，追击期间的姿态与跑步状态和其他英雄一起按权威时间轴采样。摇杆接管立即切回预测，切换时沿用位置校正。缺少下一帧时保持端点。镜头读取校正后的本人位置，面板在 `LateUpdate` 用同一画面的镜头和位置投影名牌、血条与小地图。血条与本人属性预览读取同一显示样本。预测只推进移动，生命和法力沿用权威值。代理的生命按播放时间离散切换，不提前取下一端点或插值计算。
+4. **显示**　每轮只调用一次 `Render`，即使没有推进逻辑步。[BattlePresentationFrame](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePresentationFrame.cs) 用 `readonly ref struct` 传递只读样本，权威帧切片仅供本次同步调用使用。本人手动移动取相邻预测状态和本地进度，追击期间的姿态与跑步状态和其他英雄一起按权威时间轴采样。摇杆接管立即切回预测，切换时沿用位置校正。缺少下一帧时保持端点。镜头读取校正后的本人位置，面板在 `LateUpdate` 用同一画面的镜头和位置投影名牌、血条与小地图。血条与本人属性预览读取同一显示样本。预测推进手动移动和对应动画，生命和法力沿用权威值。代理的生命按播放时间离散切换，不提前取下一端点或插值计算。
 5. **结束或加载中断**　先释放镜头，解除英雄与导航引用，再销毁场景根节点并归还句柄，清空本地绑定。外部拥有的绑定对象由调用方在释放前 `Unbind`。下局重新创建表现状态。
 
 跨模块优先使用有明确调用方的同步方法。逻辑和同步模块不访问 Unity 视图，表现模块不持有预测器、可写实体或历史窗口。导航只用于查询可行路径和裁剪显示偏移。[手势](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleGestures.cs) 将移动意图交给 `ClientBattleInput`，观察、回跟和缩放只交给镜头。UI 和诊断读取最终显示值，不另算插值或改写模型。
@@ -51,7 +51,15 @@ flowchart TD
 
 客户端使用[事件游标](Protocol/MobaBattleHistory.md#事件交付)，一次更新跨过多步时按顺序处理。扣血显示红色负数，治疗显示绿色正数，法力显示蓝色正负数。文字按播放时钟上浮并在 0.85 秒内淡出。暂停时保留当前画面，继续播放或向前单步时消费经过的事件。拖动、后退和重播清理旧反馈，并将游标对齐目标时刻，后续经过同一事件可以再次显示。
 
-回放的 Idle 和 Run 使用[动画时间轴](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleAnimationTimeline.cs)按播放位置采样，分别按停留秒数和实际位移除以基础移速累计。联机移动继续使用 Animator。
+### 回放动画
+
+[动画系统](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/BattleAnimationSystem.cs)在移动更新后根据 `BattleMovementState.CanAdvance` 选择 Idle 或 Run。持续推摇杆顶墙时保持 Run，移速为零、禁止移动或结束追击且无手动输入时进入 Idle。
+每个英雄的[动画组件](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAnimationComponent.cs)只在切换时更新当前和上一段动画的类型、序号及进入时间。
+时间以开局后的逻辑秒表示，取本次移动区间的起点。联机使用同一份动画类型驱动 Animator，预测追击保留权威动画。
+
+录像 JSON 仍只记录初态和输入，预模拟生成动画快照。[动画时间轴](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleAnimationTimeline.cs)直接读取快照，无需另建逐步时间表。
+整步读取当前状态，进入下一个移动区间后读取该区间的帧末状态。两段动画都按播放时间减去各自的进入时间循环采样，Run 匀速播放，移速变化不影响步频。
+切换后的 0.2 秒内线性混合，若过渡中再次切换，只保留最近两段。暂停、倒拖和跳转都按目标时刻重新计算权重。
 
 ## 后续战斗功能的接入规则
 

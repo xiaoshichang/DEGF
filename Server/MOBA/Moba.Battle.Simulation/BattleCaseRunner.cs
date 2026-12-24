@@ -192,7 +192,7 @@ public static class BattleCaseRunner
             object? actual = p.Name switch
             {
                 "control" => state.Movement.Control.ToString(),
-                "moving" => state.IsMoving,
+                "animation" => state.CurrentAnimation.Type.ToString(),
                 "path" => hero.Movement.State.PathID,
                 "corners" => hero.Movement.RemainingPath.Length,
                 "failure" => hero.Movement.LastChaseFailure.ToString(),

@@ -1,0 +1,34 @@
+using FixedNumerics;
+
+namespace Moba.Battle
+{
+    public enum BattleAnimationType : byte
+    {
+        Idle,
+        Run
+    }
+
+    /// <summary>序号在英雄内递增，零表示没有上一段动画。进入时间为开局后的逻辑秒。</summary>
+    public struct BattleAnimationState
+    {
+        [BattleProperty] public BattleAnimationType Type;
+        [BattleProperty] public uint Sequence;
+        [BattleProperty] public FixedPoint StartTime;
+    }
+
+    public sealed partial class BattleAnimationComponent : BattleComponent
+    {
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        public BattleAnimationState Current { get; private set; } = new() { Sequence = 1 };
+
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        public BattleAnimationState Previous { get; private set; }
+
+        internal void Update(BattleAnimationType type, FixedPoint startTime)
+        {
+            if (Current.Type == type) return;
+            Previous = Current;
+            Current = new BattleAnimationState { Type = type, Sequence = checked(Previous.Sequence + 1), StartTime = startTime };
+        }
+    }
+}

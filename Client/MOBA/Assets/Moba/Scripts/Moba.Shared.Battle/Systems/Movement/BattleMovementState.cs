@@ -11,13 +11,6 @@ namespace Moba.Battle
         Chase
     }
 
-    /// <summary>本步主动移动的结果，供预测和代理播放相同的动作。</summary>
-    public enum BattleLocomotionState : byte
-    {
-        Idle = 0,
-        Run = 1
-    }
-
     public enum BattleMovementMode : byte
     {
         Idle = 0,

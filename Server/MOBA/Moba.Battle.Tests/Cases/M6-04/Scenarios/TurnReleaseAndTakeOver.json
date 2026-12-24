@@ -1,7 +1,7 @@
 {
   "intent": "验证摇杆和追击之间的控制权切换。",
   "flow": "移动中请求普攻，转向后回中，再次起步并回中。",
-  "expected": "转向保留原普攻，首次回中开始追击，再起步清除旧路径与意图，最终保持静止。",
+  "expected": "转向保留原普攻，首次回中开始追击，再起步清除旧路径与意图。移动控制权切换时维持 Run，最终回中切换到 Idle。",
   "duration": 1,
   "initial": {
     "seed": 100,
@@ -53,6 +53,7 @@
     {
       "at": 0,
       "actor": 1,
+      "animation": "Idle",
       "control": "None"
     },
     {
@@ -65,6 +66,7 @@
       "at": 0.2,
       "actor": 1,
       "until": 0.4,
+      "animation": "Run",
       "control": "Manual"
     },
     {
@@ -76,11 +78,13 @@
     {
       "at": 0.5,
       "actor": 1,
+      "animation": "Run",
       "control": "Chase"
     },
     {
       "at": 0.6,
       "actor": 1,
+      "animation": "Run",
       "control": "Manual",
       "corners": 0
     },
@@ -88,6 +92,7 @@
       "at": 0.7,
       "actor": 1,
       "until": 1,
+      "animation": "Idle",
       "control": "None"
     },
     {

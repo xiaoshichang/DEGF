@@ -81,11 +81,11 @@ namespace Moba.Client
         }
 
         /// <summary>从上次显示的朝向转向采样目标，每个渲染帧仅推进一次，预测重放不消耗转角。</summary>
-        internal void ApplyPose(Pose pose, BattleLocomotionState locomotion, float maxTurnDegrees)
+        internal void ApplyPose(Pose pose, BattleAnimationType animation, float maxTurnDegrees)
         {
             var rotation = Quaternion.RotateTowards(_root.localRotation, pose.rotation, maxTurnDegrees);
             _root.SetLocalPositionAndRotation(pose.position, rotation);
-            bool running = locomotion == BattleLocomotionState.Run;
+            bool running = animation == BattleAnimationType.Run;
             Model.SetFloat(Speed, running ? 1 : 0);
         }
 

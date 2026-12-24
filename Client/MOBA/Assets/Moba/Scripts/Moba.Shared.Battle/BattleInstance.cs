@@ -56,6 +56,7 @@ namespace Moba.Battle
             RegisterSystem(new BattleIntentSystem());
             RegisterSystem(new BattleMovementControlSystem());
             RegisterSystem(new BattleMovementSystem());
+            RegisterSystem(new BattleAnimationSystem());
         }
 
         /// <summary>先注册并初始化全部系统，再创建开局实体。两个阶段都完成后才允许推进第 1 帧。</summary>

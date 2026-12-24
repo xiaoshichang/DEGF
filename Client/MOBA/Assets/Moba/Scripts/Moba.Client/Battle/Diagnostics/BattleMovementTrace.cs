@@ -158,8 +158,8 @@ namespace Moba.Client
                 using (var writer = new StreamWriter(path, false, Encoding.UTF8))
                 {
                     writer.WriteLine("seconds,received,applied,sent,ack,predict,sim,extra,lead,render,available,ema,target,scale,underruns,waitSeconds,"
-                        + "smooth,replayFrames,rebased,correctionM,authX,authZ,authDirX,authDirY,authBlocked,authRemainder,authLocomotion,"
-                        + "simX,simZ,simDirX,simDirY,simBlocked,simRemainder,simLocomotion,displayX,displayZ,"
+                        + "smooth,replayFrames,rebased,correctionM,authX,authZ,authDirX,authDirY,authBlocked,authRemainder,authAnimation,"
+                        + "simX,simZ,simDirX,simDirY,simBlocked,simRemainder,simAnimation,displayX,displayZ,"
                         + "frameMs,stickX,stickZ,logicDirX,logicDirZ,modelDirX,modelDirZ,logicMps,sliding,displayMps,"
                         + "focusX,focusZ,cameraX,cameraY,cameraZ");
                     for (int i = 0; i < _count; ++i)
@@ -208,7 +208,7 @@ namespace Moba.Client
             var move = state.Movement;
             double remainder = move.Remainder.ToDouble();
             writer.Write(FormattableString.Invariant($"{p.x:F6},{p.z:F6},{state.MoveIntent.DirectionX},{state.MoveIntent.DirectionY},{move.IsBlocked},{remainder:F4},"));
-            writer.Write($"{move.Locomotion},");
+            writer.Write($"{state.CurrentAnimation.Type},");
         }
 
         internal void Clear()

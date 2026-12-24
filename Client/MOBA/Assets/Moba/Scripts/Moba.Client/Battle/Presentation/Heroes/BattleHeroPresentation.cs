@@ -93,7 +93,7 @@ namespace Moba.Client
             LocalSlot = slot;
         }
 
-        internal void InitReplay(BattleReplayFile file) => _replayAnimations = new BattleAnimationTimeline(file, _views);
+        internal void InitReplay() => _replayAnimations = new BattleAnimationTimeline(_views);
 
         internal void RenderReplay(in BattlePresentationFrame frame, int step)
         {
@@ -135,8 +135,8 @@ namespace Moba.Client
                     {
                         pose.position = _correction.Apply(pose.position, frame.PredictedCurrent, _navigation);
                     }
-                    var locomotion = chase ? next[i].Movement.Locomotion : frame.PredictedCurrent.Movement.Locomotion;
-                    _views[i].ApplyPose(pose, locomotion, maxTurnDegrees);
+                    var animation = chase ? next[i].CurrentAnimation.Type : frame.PredictedCurrent.CurrentAnimation.Type;
+                    _views[i].ApplyPose(pose, animation, maxTurnDegrees);
                 }
                 else
                 {
@@ -144,7 +144,7 @@ namespace Moba.Client
                     if (frame.RenderAlpha >= 1) SampleAttributes(i, next[i]);
                     else SampleAttributes(i, frame.Heroes[i]);
                     var pose = BattleHeroPose.Sample(frame.Heroes[i], next[i], frame.RenderAlpha, _navigation, false);
-                    _views[i].ApplyPose(pose, next[i].Movement.Locomotion, maxTurnDegrees);
+                    _views[i].ApplyPose(pose, next[i].CurrentAnimation.Type, maxTurnDegrees);
                 }
             }
         }

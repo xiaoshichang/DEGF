@@ -33,7 +33,7 @@ internal static class BattleTargetDiagnostics
         var movement = hero.Movement;
         var state = movement.State;
         header += $" MoveIntent=({move.DirectionX},{move.DirectionY}) MovementControl={movement.Control}" +
-            $" MovementMode={state.Mode} Locomotion={movement.Locomotion} Speed={state.Speed} Blocked={state.IsBlocked}";
+            $" MovementMode={state.Mode} Animation={hero.Animation.Current.Type} Speed={state.Speed} Blocked={state.IsBlocked}";
         if (movement.Control == BattleMovementControl.Chase)
             header += $" PathId={state.PathID} RemainingCorners={state.RemainingPath.Length} RepathElapsed={movement.RepathElapsed}s";
         if (movement.LastChaseFailure != BattleChaseFailure.None)

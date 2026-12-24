@@ -72,7 +72,12 @@ namespace Moba.Battle
                 Number("Move.X", hero.Intent.MoveIntent.DirectionX);
                 Number("Move.Y", hero.Intent.MoveIntent.DirectionY);
                 Add("Control", (byte)hero.Movement.Control);
-                Add("Locomotion", (byte)hero.Movement.Locomotion);
+                Add("Animation.Current.Type", (byte)hero.Animation.Current.Type);
+                Add("Animation.Current.Sequence", hero.Animation.Current.Sequence);
+                Number("Animation.Current.StartTime", hero.Animation.Current.StartTime.Raw);
+                Add("Animation.Previous.Type", (byte)hero.Animation.Previous.Type);
+                Add("Animation.Previous.Sequence", hero.Animation.Previous.Sequence);
+                Number("Animation.Previous.StartTime", hero.Animation.Previous.StartTime.Raw);
                 Add("Mode", (byte)state.Mode);
                 Number("Movement.X", state.DirectionX);
                 Number("Movement.Y", state.DirectionY);

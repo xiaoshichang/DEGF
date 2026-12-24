@@ -51,7 +51,7 @@ if (battle.FrameStateSync.TryGetFrame(serverFrameID, out var frame))
 {
     var hero = frame.Heroes[seatId - 1];
     var position = hero.Position;
-    var moving = hero.IsMoving;
+    var animation = hero.CurrentAnimation.Type;
 }
 ```
 

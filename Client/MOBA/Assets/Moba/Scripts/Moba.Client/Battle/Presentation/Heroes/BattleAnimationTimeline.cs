@@ -6,18 +6,17 @@ using UnityEngine.Playables;
 
 namespace Moba.Client
 {
-    /// <summary>仅回放创建。动作类型复用战斗快照，每步每个席位只缓存动作内的秒数。</summary>
+    /// <summary>仅回放创建。按播放时刻直接采样快照中的最近两段动画。</summary>
     internal sealed class BattleAnimationTimeline : IDisposable
     {
-        private readonly float[] _seconds;
+        private const double BlendSeconds = 0.2;
         private readonly Track[] _tracks;
         private PlayableGraph _graph;
         private int _lastStep = -1;
         private float _lastAlpha;
 
-        internal BattleAnimationTimeline(BattleReplayFile file, BattleHeroView[] views)
+        internal BattleAnimationTimeline(BattleHeroView[] views)
         {
-            _seconds = BuildTimes(file);
             _tracks = new Track[views.Length];
             _graph = PlayableGraph.Create("Battle replay");
             try
@@ -34,54 +33,16 @@ namespace Moba.Client
             }
         }
 
-        private static float[] BuildTimes(BattleReplayFile file)
-        {
-            int count = file.Init.Heroes.Count;
-            var seconds = new float[(file.Count + 1) * count];
-            var elapsed = new double[count];
-            var baseSpeed = new double[count];
-            for (int i = 0; i < count; ++i)
-                baseSpeed[i] = file.Init.Heroes[i].Attributes.MoveSpeed.ToDouble();
-
-            var previous = file.Seek(0).Heroes;
-            for (int step = 1; step <= file.Count; ++step)
-            {
-                var current = file.Seek(step).Heroes;
-                for (int i = 0; i < count; ++i)
-                {
-                    ref readonly var from = ref previous[i];
-                    ref readonly var to = ref current[i];
-                    if (from.IsMoving != to.IsMoving) elapsed[i] = 0;
-                    // 跑步按本段实际路程推进。基础移速下跑一个周期的距离为基础移速 × 片段时长。
-                    elapsed[i] += to.IsMoving
-                        ? (to.Position - from.Position).Length.ToDouble() / baseSpeed[i]
-                        : 1.0 / BattleInstance.FrameRate;
-                    seconds[step * count + i] = (float)elapsed[i];
-                }
-                previous = current;
-            }
-            return seconds;
-        }
-
         internal void Sample(int step, in BattlePresentationFrame frame)
         {
             float alpha = frame.RenderAlpha;
             if (step == _lastStep && alpha == _lastAlpha) return;
 
-            int offset = step * _tracks.Length;
+            double seconds = (step + (double)alpha) / BattleInstance.FrameRate;
+            // 整步取当前快照，进入下一段后取描述该路段的帧末状态。
+            var heroes = alpha > 0 ? frame.NextHeroes : frame.Heroes;
             for (int i = 0; i < _tracks.Length; ++i)
-            {
-                bool running = frame.Heroes[i].IsMoving;
-                float time = _seconds[offset + i];
-                if (alpha > 0)
-                {
-                    // 下一步的移动结果描述两帧之间的路段。切换动作时从新片段的零点插值。
-                    bool nextRunning = frame.NextHeroes[i].IsMoving;
-                    time = Mathf.Lerp(running == nextRunning ? time : 0, _seconds[offset + _tracks.Length + i], alpha);
-                    running = nextRunning;
-                }
-                _tracks[i].Sample(running, time);
-            }
+                _tracks[i].Sample(heroes[i].CurrentAnimation, heroes[i].PreviousAnimation, seconds);
             _graph.Evaluate(0);
             _lastStep = step;
             _lastAlpha = alpha;
@@ -125,11 +86,20 @@ namespace Moba.Client
                 throw new InvalidOperationException($"Missing replay animation {suffix}.");
             }
 
-            internal void Sample(bool running, float time)
+            internal void Sample(in BattleAnimationState current, in BattleAnimationState previous, double seconds)
             {
-                _mixer.SetInputWeight(0, running ? 0 : 1);
-                _mixer.SetInputWeight(1, running ? 1 : 0);
-                if (running) _run.SetTime(time % _runLength);
+                double elapsed = seconds - current.StartTime.ToDouble();
+                float weight = previous.Sequence == 0 ? 1f : Mathf.Clamp01((float)(elapsed / BlendSeconds));
+                float runWeight = current.Type == BattleAnimationType.Run ? weight : 1f - weight;
+                _mixer.SetInputWeight(0, 1f - runWeight);
+                _mixer.SetInputWeight(1, runWeight);
+                SampleClip(current.Type, elapsed);
+                if (weight < 1f) SampleClip(previous.Type, seconds - previous.StartTime.ToDouble());
+            }
+
+            private void SampleClip(BattleAnimationType type, double time)
+            {
+                if (type == BattleAnimationType.Run) _run.SetTime(time % _runLength);
                 else _idle.SetTime(time % _idleLength);
             }
         }

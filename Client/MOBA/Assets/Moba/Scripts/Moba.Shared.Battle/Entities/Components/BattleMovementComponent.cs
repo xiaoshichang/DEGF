@@ -15,10 +15,10 @@ namespace Moba.Battle
 
         public BattleMovementState State => _state;
         public ReadOnlySpan<FixedVector2> RemainingPath => _state.RemainingPath;
-        public bool IsMoving => Locomotion == BattleLocomotionState.Run;
 
-        [BattleProperty(BattlePropertyFlag.Sync)]
-        public BattleLocomotionState Locomotion { get; private set; }
+        // 代理以及没有权威路径的预测追击都沿用快照中的位置和动画。
+        internal bool ShouldSimulate => Owner.IsSimulated
+            && !(Owner.SimulationMode == BattleEntitySimulationMode.Prediction && Control == BattleMovementControl.Chase);
 
         // 路径及其积分只归模拟端。手动方向由意图组件同步。
         [BattleProperty(BattlePropertyFlag.Sync)]
@@ -75,13 +75,8 @@ namespace Moba.Battle
 
         internal void Advance(BattleTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius)
         {
-            if (!_state.CanAdvance)
-            {
-                Locomotion = BattleLocomotionState.Idle;
-                return;
-            }
+            if (!_state.CanAdvance) return;
 
-            var start = transform.Position;
             var total = _state.Speed + _state.Remainder;
             var distance = total / BattleInstance.FrameRate;
             _state.Remainder = total - distance * BattleInstance.FrameRate;
@@ -94,8 +89,6 @@ namespace Moba.Battle
             {
                 AdvancePath(transform, distance, navigation, radius);
             }
-            // 只统计主动移动造成的位移。顶墙保持待机，抵达终点的最后一步仍有跑步动作。
-            Locomotion = transform.Position == start ? BattleLocomotionState.Idle : BattleLocomotionState.Run;
         }
 
         private void AdvanceDirection(BattleTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius, FixedPoint distance)

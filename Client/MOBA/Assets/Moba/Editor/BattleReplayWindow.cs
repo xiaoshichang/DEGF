@@ -163,7 +163,7 @@ namespace Moba.Editor
             EditorGUILayout.Space();
             GUILayout.Label($"实体 {_file.Init.Heroes[_slot].EntityId.Value}     位置 {selected.Position}");
             GUILayout.Label($"法力 {a.Mana}/{a.MaxMana}    攻击 {a.AttackDamage}    护甲 {a.Armor}    魔抗 {a.MagicResist}");
-            GUILayout.Label($"移速 {a.MoveSpeed}    射程 {a.AttackRange}    {selected.Movement.Locomotion}");
+            GUILayout.Label($"移速 {a.MoveSpeed}    射程 {a.AttackRange}    动画 {selected.CurrentAnimation.Type}");
             GUILayout.Label("当前步操作", EditorStyles.boldLabel);
             GUILayout.Label(_events, EditorStyles.wordWrappedLabel);
             GUILayout.Label("操作时间轴", EditorStyles.boldLabel);

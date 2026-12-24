@@ -12,6 +12,18 @@ namespace Moba.Battle
         public int Health => SyncAttributes.Health;
         public int MaxHealth => SyncAttributes.MaxHealth;
         public int Mana => SyncAttributes.Mana;
+        public BattleAnimationState CurrentAnimation => new()
+        {
+            Type = SyncAnimation.Current_Type,
+            Sequence = SyncAnimation.Current_Sequence,
+            StartTime = SyncAnimation.Current_StartTime
+        };
+        public BattleAnimationState PreviousAnimation => new()
+        {
+            Type = SyncAnimation.Previous_Type,
+            Sequence = SyncAnimation.Previous_Sequence,
+            StartTime = SyncAnimation.Previous_StartTime
+        };
         public BattleActionState Action => new()
         {
             ActionSequence = SyncAction.Current_ActionSequence,
@@ -22,7 +34,6 @@ namespace Moba.Battle
         };
         public BattleMovementValues Movement => SyncMovement;
         public BattleMoveIntent MoveIntent => new(SyncIntent.DirectionX, SyncIntent.DirectionY);
-        public bool IsMoving => Movement.Locomotion == BattleLocomotionState.Run;
 
         internal void CaptureState(BattleHero hero)
         {
@@ -32,10 +43,27 @@ namespace Moba.Battle
             SyncAttributes.AttackIntervalSeconds = hero.Attributes.AttackIntervalSeconds.CurrentValue;
         }
 
-        internal bool Complete(in BattleAttributeValues basis)
+        private bool IsAnimationValid(ulong frameID)
+        {
+            var current = CurrentAnimation;
+            var previous = PreviousAnimation;
+            if (current.Sequence == 0 || previous.Sequence != current.Sequence - 1 || previous.Sequence > frameID
+                || previous.StartTime < 0 || previous.StartTime > current.StartTime
+                || (ulong)(current.StartTime * BattleInstance.FrameRate).ToLong() >= frameID)
+            {
+                return false;
+            }
+            if (previous.Sequence == 0)
+            {
+                return previous.Type == BattleAnimationType.Idle && current.Type == BattleAnimationType.Idle && current.StartTime == 0;
+            }
+            return previous.Type != current.Type;
+        }
+
+        internal bool Complete(in BattleAttributeValues basis, ulong frameID)
         {
             SyncAttributes.MoveSpeed = Movement.Speed;
-            return Action.IsValid && BattleMovementCodec.InMap(Position) && Direction != FixedVector2.Zero
+            return Action.IsValid && IsAnimationValid(frameID) && BattleMovementCodec.InMap(Position) && Direction != FixedVector2.Zero
                 && BattleMovementCodec.IsValid(Movement, MoveIntent)
                 && (SyncIntent.TargetId != 0 || (SyncIntent.SecondTargetId == 0 && SyncIntent.LockedSlot == default))
                 && (SyncIntent.SecondTargetId == 0 || SyncIntent.SecondTargetId != SyncIntent.TargetId)

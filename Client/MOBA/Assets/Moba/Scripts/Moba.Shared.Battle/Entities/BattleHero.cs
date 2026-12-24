@@ -12,6 +12,7 @@ namespace Moba.Battle
         public BattleCollisionComponent Collision { get; }
         public BattleMovementComponent Movement { get; } = new();
         public BattleActionComponent Action { get; } = new();
+        public BattleAnimationComponent Animation { get; } = new();
         public BattleIntentComponent Intent { get; } = new();
         public BattleAttributeComponent Attributes { get; }
         public BattleResourceComponent Resources { get; } = new();
@@ -54,6 +55,7 @@ namespace Moba.Battle
             AddComponent(Intent);
             AddComponent(Action);
             AddComponent(Movement);
+            AddComponent(Animation);
         }
     }
 }

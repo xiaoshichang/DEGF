@@ -1,7 +1,7 @@
 {
   "intent": "验证零移速只暂停追击，目标死亡才取消。",
   "flow": "追击时把移速降至零，撤销减速后击杀目标。",
-  "expected": "暂停时保留追击控制，恢复后继续移动，目标死亡清除意图并报告目标失效。",
+  "expected": "零移速时保留追击控制，位置不变且切入 Idle。恢复后继续前进并切入 Run，目标死亡后停止追击并报告目标失效。",
   "duration": 1,
   "initial": {
     "seed": 100,
@@ -41,20 +41,30 @@
   ],
   "checks": [
     {
+      "at": 0.05,
+      "actor": 1,
+      "position": [0.4333, 0],
+      "animation": "Run"
+    },
+    {
       "at": 0.1,
+      "until": 0.16,
       "actor": 1,
       "control": "Chase",
-      "moving": false
+      "position": [0.4333, 0],
+      "animation": "Idle"
     },
     {
       "at": 0.2,
       "actor": 1,
       "control": "Chase",
-      "moving": true
+      "position": [0.65, 0],
+      "animation": "Run"
     },
     {
       "at": 0.3,
       "actor": 1,
+      "animation": "Idle",
       "hasIntent": false,
       "failure": "TargetInvalid"
     }

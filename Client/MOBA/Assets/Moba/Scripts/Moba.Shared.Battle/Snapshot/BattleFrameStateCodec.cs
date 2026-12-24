@@ -130,7 +130,7 @@ namespace Moba.Battle
                             state.SyncAttributes = basis;
                         }
                         state.Read(ref reader, full);
-                        if (!state.Complete(basis))
+                        if (!state.Complete(basis, frameID))
                         {
                             return false;
                         }

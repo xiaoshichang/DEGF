@@ -1,6 +1,6 @@
 {
   "id": 100301,
-  "name": "弧光接力",
+  "name": "连环落雷",
   "description": "发射电弧，在尚未命中的敌人之间弹射。",
   "targetType": "Enemy",
   "inputMode": "SelectTarget",

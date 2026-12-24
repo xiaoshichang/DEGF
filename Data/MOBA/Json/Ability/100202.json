@@ -1,6 +1,6 @@
 {
   "id": 100202,
-  "name": "封路箭雨",
+  "name": "北海箭雨",
   "description": "向指定区域降下箭雨，对区域内的敌人造成伤害和减速。",
   "targetType": "Point",
   "inputMode": "Aim",

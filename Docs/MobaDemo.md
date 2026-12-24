@@ -165,7 +165,7 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 
 [目标标记](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleTargetPresentation.cs)跟随模型的最终显示位置。四角弧线表示候选，断续圆环表示本机已选或等待确认，实线圆环和向内箭头表示服务器锁定。双目标按 1、2 标出，确认后虚线改为实线。FAR 表示距离不足，CHASE 表示已由自动追击控制。数值为按权威位置计算的剩余直线距离，虚线只提示目标方向。按住 ATK 显示当前攻击距离，松手仍由服务器选敌。
 
-[技能范围](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleIndicatorPresentation.cs)只随本机操作绘制。蓝色表示正常预览，琥珀色表示需要追击，红色表示非法或取消。位移、回旋和击退画理论路径，熔炉炮使用最大射程。地形截停、蓄力曲线和实际命中由后续执行逻辑确定。
+[技能范围](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleIndicatorPresentation.cs)只随本机操作绘制。蓝色表示正常预览，琥珀色表示需要追击，红色表示非法或取消。位移、回旋和击退画理论路径，霹雳炮使用最大射程。地形截停、蓄力曲线和实际命中由后续执行逻辑确定。
 
 ### 选敌 GM
 
@@ -178,10 +178,10 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 | `battle.target.list` | 按距离和 ID 列出普攻搜索圈内的合法敌人。远处已锁定的目标可能只在 show 中出现 |
 | `battle.target.attack` / `battle.target.attack 7` | 自动普攻或点选局内实体 7，传入的编号不是英雄配置 ID |
 | `battle.target.cast 1 7` / `battle.target.cast 2` | 提交技能 1 的单体目标或技能 2 的自身请求。独立技能只看本次回执，不占用待处理槽 |
-| `battle.target.pair 3 7 8` | 星帷的同命盘按顺序选择两个不同敌人 |
-| `battle.target.point 2 10 5` | 风弦的封路箭雨请求世界坐标 (10, 5) |
-| `battle.target.direction 1 1 0` | 风弦发起方向请求，磐盾则按下迎锋壁，记录回执中的开始序号 |
-| `battle.target.begin 3` → `battle.target.point 3 10 5 100` | 铆钉按下熔炉炮，再用实际开始序号替换 100 松手提交落点 |
+| `battle.target.pair 3 7 8` | 貂蝉的连环计按顺序选择两个不同敌人 |
+| `battle.target.point 2 10 5` | 太史慈的北海箭雨请求世界坐标 (10, 5) |
+| `battle.target.direction 1 1 0` | 太史慈发起方向请求，张飞则按下据水横盾，记录回执中的开始序号 |
+| `battle.target.begin 3` → `battle.target.point 3 10 5 100` | 诸葛亮按下霹雳炮，再用实际开始序号替换 100 松手提交落点 |
 | `battle.target.release 1 100` / `battle.target.cancel 3 100` | 松开按住维持的技能，或取消指定开始序号的维持、蓄力请求 |
 
 查询通过本人 Avatar 的只读 RPC 获取。其他指令使用正式 `ClientBattleInput.SendCommand` 和服务端输入队列。客户端的 `Submitted` 只表示已发送。Debug 服务端在处理非移动指令后向本人回送序号、指令结果和本次目标解析结果。按下蓄力、取消和结束维持不解析施法目标。请求被仲裁拒绝时，以 `Result` 为准。查询与排队输入并非同一时序，需要查看操作后的意图时先等对应序号回执。
@@ -309,22 +309,22 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 
 [英雄配置目录](../Data/MOBA/Json/Hero) 中每个英雄使用一份 `<id>.json`。双端和英雄编辑器共用 [HeroConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/HeroConfig.cs) 与 [SG 生成的 HeroConfigLoader](Data/DataProjects.md#json-配置与生成的-loader)。
 [英雄专属校验](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/HeroConfig.Validation.cs) 检查属性范围、普攻方式和资源路径。错误配置会阻止整批加载。编辑器在列表中标出错误文件，选中后显示原因，源文件修正后可重新扫描。表单输入无效时禁止保存。
-文件名与正整数 `id` 一致，0 保留给未选角状态。`name` 是房间显示的英文名，`title` 和 `role` 记录中文称号与职业。`presentation.prefabPath` 和 `presentation.iconPath` 使用相对 Assets 的逻辑路径。
+文件名与正整数 `id` 一致，0 保留给未选角状态。`name` 是房间与回放显示的三国人物拼音名，`title` 和 `role` 记录中文人名与职业。`presentation.prefabPath` 和 `presentation.iconPath` 使用相对 Assets 的逻辑路径。
 十个角色的 `attributes.collisionRadius` 均为 0.5 米。双端各自将本地属性转换成定点数。
 选角按钮按英雄 ID 升序排列，每行五个。服务器检查 ID 是否存在，允许重复选角。更换英雄取消就绪。战斗中禁止换座、选角和修改就绪。
 
 | HeroID | 角色 | 本工程资源 |
 | --- | --- | --- |
-| 1001 | 磐盾 · 守护坦克 | [Warrior](../Client/MOBA/Assets/Moba/Asb/Character/Warrior) |
-| 1002 | 风弦 · 游击射手 | [Archer](../Client/MOBA/Assets/Moba/Asb/Character/Archer) |
-| 1003 | 雷烛 · 连锁法师 | [Mage](../Client/MOBA/Assets/Moba/Asb/Character/Mage) |
-| 1004 | 铜壶 · 炼金药商 | [Merchant](../Client/MOBA/Assets/Moba/Asb/Character/Merchant) |
-| 1005 | 断契 · 处决斗士 | [Headsman](../Client/MOBA/Assets/Moba/Asb/Character/Headsman) |
-| 1006 | 假面 · 诡术刺客 | [Jester](../Client/MOBA/Assets/Moba/Asb/Character/Jester) |
-| 1007 | 铆钉 · 阵地工程师 | [Engineer](../Client/MOBA/Assets/Moba/Asb/Character/Engineer) |
-| 1008 | 晨钟 · 祈愈祭司 | [Priest](../Client/MOBA/Assets/Moba/Asb/Character/Priest) |
-| 1009 | 星帷 · 梦境术士 | [Oracle](../Client/MOBA/Assets/Moba/Asb/Character/Oracle) |
-| 1010 | 行云 · 破阵武僧 | [Monk](../Client/MOBA/Assets/Moba/Asb/Character/Monk) |
+| 1001 | 张飞（Zhang Fei） · 守护坦克 | [Warrior](../Client/MOBA/Assets/Moba/Asb/Character/Warrior) |
+| 1002 | 太史慈（Taishi Ci） · 游击射手 | [Archer](../Client/MOBA/Assets/Moba/Asb/Character/Archer) |
+| 1003 | 张角（Zhang Jiao） · 连锁法师 | [Mage](../Client/MOBA/Assets/Moba/Asb/Character/Mage) |
+| 1004 | 贾诩（Jia Xu） · 炼金药商 | [Merchant](../Client/MOBA/Assets/Moba/Asb/Character/Merchant) |
+| 1005 | 徐晃（Xu Huang） · 处决斗士 | [Headsman](../Client/MOBA/Assets/Moba/Asb/Character/Headsman) |
+| 1006 | 左慈（Zuo Ci） · 诡术刺客 | [Jester](../Client/MOBA/Assets/Moba/Asb/Character/Jester) |
+| 1007 | 诸葛亮（Zhuge Liang） · 阵地工程师 | [Engineer](../Client/MOBA/Assets/Moba/Asb/Character/Engineer) |
+| 1008 | 华佗（Hua Tuo） · 祈愈祭司 | [Priest](../Client/MOBA/Assets/Moba/Asb/Character/Priest) |
+| 1009 | 貂蝉（Diao Chan） · 梦境术士 | [Oracle](../Client/MOBA/Assets/Moba/Asb/Character/Oracle) |
+| 1010 | 许褚（Xu Chu） · 破阵武僧 | [Monk](../Client/MOBA/Assets/Moba/Asb/Character/Monk) |
 
 `attributes` 保存 [11 项基础属性](MobaHeroAttributes.md)，普攻间隔和前摇分别为 `attackIntervalSeconds` 和 `attackWindupSeconds`。`basicAttack.type` 区分近战 `Melee` 和远程 `Ranged`。英雄移动使用本单位的有效移速。
 
@@ -341,17 +341,17 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 
 | 输入方式 | 玩家操作 | 技能 |
 | --- | --- | --- |
-| 点击释放 `Tap` | 点击技能键提交一次 | 喝阵、替身戏 |
-| 点击开关 `Toggle` | 点击开启，再次点击关闭 | 血契 |
-| 移动定向点击 `MoveTap` | 点击时取移动摇杆方向，摇杆回中时取角色当前朝向 | 跃步连弦、斧刃外环、换步拳 |
-| 按住维持 `Hold` | 按下时锁定当前朝向并生效，松手结束。盾破或格挡成功可提前结束对应技能 | 迎锋壁、截腕 |
-| 点选单体 `SelectTarget` | 点击技能后点选单位或头像 | 弧光接力、封咒、兑火、落铡、续灯、清祷、牵心、过山踢 |
-| 点选双目标 `SelectPair` | 点击技能后依次点选两名不同的敌人 | 同命盘 |
-| 点击地面 `TapPoint` | 点击技能后点选场景中的放置位置 | 架弩、警戒钉、归魂旗 |
-| 拖动瞄准 `Aim` | 拖动技能轮盘预判方向或落点，松手确认 | 撞城、贯风箭、封路箭雨、雷幕、苦藤瓶、黑市烟幕、双程飞刃、折幕、碎梦星 |
-| 按住蓄力 `Charge` | 按住蓄力并调整瞄准，松手或满蓄时释放 | 熔炉炮 |
+| 点击释放 `Tap` | 点击技能键提交一次 | 当阳怒喝、幻身遁影 |
+| 点击开关 `Toggle` | 点击开启，再次点击关闭 | 浴血长驱 |
+| 移动定向点击 `MoveTap` | 点击时取移动摇杆方向，摇杆回中时取角色当前朝向 | 驰步连珠、开山横斩、虎痴连拳 |
+| 按住维持 `Hold` | 按下时锁定当前朝向并生效，松手结束。盾破或格挡成功可提前结束对应技能 | 据水横盾、空手夺刃 |
+| 点选单体 `SelectTarget` | 点击技能后点选单位或头像 | 连环落雷、太平禁咒、毒发攻心、斧下授首、青囊回春、刮骨疗毒、倾城一舞、撼军飞踢 |
+| 点选双目标 `SelectPair` | 点击技能后依次点选两名不同的敌人 | 连环计 |
+| 点击地面 `TapPoint` | 点击技能后点选场景中的放置位置 | 元戎连弩、八阵伏钉、回生灵幡 |
+| 拖动瞄准 `Aim` | 拖动技能轮盘预判方向或落点，松手确认 | 燕人破阵、贯阵神箭、北海箭雨、黄天雷阵、鸩毒入骨、疑兵迷烟、回风仙刃、缩地成寸、闭月惊梦 |
+| 按住蓄力 `Charge` | 按住蓄力并调整瞄准，松手或满蓄时释放 | 霹雳炮 |
 
-`inputMode` 描述首次施法的操作。雷幕确认落点后的引导、折幕的二段返回由技能行为处理。蓄力和可用次数的充能分开配置。
+`inputMode` 描述首次施法的操作。黄天雷阵确认落点后的引导、缩地成寸的二段返回由技能行为处理。蓄力和可用次数的充能分开配置。
 新增选项时，在 [AbilityOperationOptions](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/AbilityOperationOptions.cs) 中为对应维度补充枚举值、中文标题和适用的目标类型，输入方式另附操作说明。编辑器和双端加载器共用这些规则。目标类型和超距策略进入战斗定义，指示器留在数据层。输入方式映射为 `AbilityInputTrigger`，Hold、Charge 各自保留，其余和普攻使用 Instant。
 
 `manaCost` 为首次施放消耗，不能超过英雄最大法力。`cooldownSeconds`、`castPointSeconds`、`recoverySeconds` 分别表示冷却、前摇和后摇。
@@ -361,14 +361,14 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 已明确的消耗与充能沿用[英雄属性设计](MobaHeroAttributes.md)，其余距离、时序和消耗为首轮配置值，待技能接入时调整。
 
 客户端启动和服务端首次建房时分别通过 [BattleConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/BattleConfig.cs) 校验引用并创建 `HeroDefinition` 和只读 `Ability`。名称、描述和美术信息留在数据层。
-以风弦为例，`hero.Abilities[AbilitySlot.BasicAttack]` 取得远程普攻（ID 2），`hero.Abilities[AbilitySlot.Skill1]` 取得贯风箭（ID 100201）。重复选角时各实体拥有独立的 `AbilitySpec`，共享只读的 [Ability](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/InitData/Ability.cs)。
+以太史慈为例，`hero.Abilities[AbilitySlot.BasicAttack]` 取得远程普攻（ID 2），`hero.Abilities[AbilitySlot.Skill1]` 取得贯阵神箭（ID 100201）。重复选角时各实体拥有独立的 `AbilitySpec`，共享只读的 [Ability](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/InitData/Ability.cs)。
 
 普攻以敌方单体为目标，超距策略为 `Chase`，激活策略为 `Repeat`，法力消耗为零。三个主动技能按 `Once` 激活。运行时通过 `AbilitySpec.CastRange` 和 `CastPointSeconds` 取得有效射程与前摇。普攻实时读取该单位的属性，主动技能取自身定义。`AbilitySpec.AttackIntervalSeconds` 仅普攻有值，按[出手到出手](MobaHeroAttributes.md)计算，与技能冷却分开。
 M6-01 只装配槽位。后续施法阶段使用 `AbilityInstance` 表示单次施法，`AbilityInstanceHandler` 处理该次施法的行为。当前没有施法实例、扣费、冷却推进或命中逻辑。
 
 在 Unity 的 **MOBA → 英雄编辑器** 打开[英雄窗口](../Client/MOBA/Assets/Moba/Editor/HeroEditorWindow.cs)，按 ID、名字或职业搜索。右侧依次显示头像与模型、英雄信息、基础信息、移动、普通攻击和技能槽。
 
-- 点击槽位中的“选择技能”打开[技能选择器](../Client/MOBA/Assets/Moba/Editor/AbilityPicker.cs)。仅按 ID、名称和描述模糊搜索，可用空格组合关键词。例如“贯箭”可匹配“贯风箭”。点击结果或用方向键和回车确认，Esc 取消。更换槽位后在英雄窗口保存。
+- 点击槽位中的“选择技能”打开[技能选择器](../Client/MOBA/Assets/Moba/Editor/AbilityPicker.cs)。仅按 ID、名称和描述模糊搜索，可用空格组合关键词。例如“贯箭”可匹配“贯阵神箭”。点击结果或用方向键和回车确认，Esc 取消。更换槽位后在英雄窗口保存。
 - 点击槽位的“编辑技能”直达[技能编辑器](../Client/MOBA/Assets/Moba/Editor/AbilityEditorWindow.cs)，也可从 **MOBA → 技能编辑器** 打开。在“基础配置”中编辑名称、描述、法力、前后摇、冷却和充能。在“操作方式”中编辑以上四项、施法距离与对应的几何尺寸。切换目标后，不兼容的值会保留并报错，手动修正后才能保存。“技能行为”仅预留页签。
 - 两个窗口分别保存对应的 JSON，ID 与文件名固定。修改共享技能会影响所有引用它的英雄。技能保存后英雄窗口刷新预览，并保留正在编辑的英雄内容。若磁盘文件已被外部修改，需先重新加载。
 
@@ -405,11 +405,11 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | 状态限制 | 分别配置禁止项、旧意图处理、打断阶段、强制行为、优先级和能否净化 | 静态模板与预览 |
 | 规则预览 | 组合待处理意图、当前动作及阶段、新操作和多项状态，查看规则来源。连续普攻可选同目标。读取窗口中的全局草稿和已保存技能 | 不修改配置或对局 |
 
-**MOBA → 技能编辑器 → 冲突规则** 编辑技能 JSON 的可选 `conflict` 并查看最终值。默认激活组为 `Exclusive`。独立组 `Independent` 仅用于自身点击或开关，要求无前后摇、无位移和引导、超距策略为拒绝。[血契](../Data/MOBA/Json/Ability/100502.json) 使用独立组，默认保留正在等待的普攻。激活组与表示单次或重复激活的 `ActivationPolicy` 分开。
+**MOBA → 技能编辑器 → 冲突规则** 编辑技能 JSON 的可选 `conflict` 并查看最终值。默认激活组为 `Exclusive`。独立组 `Independent` 仅用于自身点击或开关，要求无前后摇、无位移和引导、超距策略为拒绝。[浴血长驱](../Data/MOBA/Json/Ability/100502.json) 使用独立组，默认保留正在等待的普攻。激活组与表示单次或重复激活的 `ActivationPolicy` 分开。
 
 - 当前等待的技能用 `intentOverrides` 覆盖技能意图行。新技能不能用自己的覆盖绕过旧请求的限制。
 - 动作逐字段取全局阶段行、技能 `actionOverrides`、相应的 `phaseOverrides`，后者优先。省略字段或选择 `Inherit` 继承上一层。前后摇取正时长，按住和蓄力取输入方式，引导和位移取 `Ability.Skill.Channel` 和 `Ability.Skill.Displacement` 标签。
-- [迎锋壁](../Data/MOBA/Json/Ability/100101.json)、截腕、熔炉炮在等待激活时保留移动后的能力请求，按住或蓄力阶段允许新移动并保持已有移动。[雷幕](../Data/MOBA/Json/Ability/100303.json) 在引导阶段允许移动与普攻打断，拒绝其他普通技能。
+- [据水横盾](../Data/MOBA/Json/Ability/100101.json)、空手夺刃、霹雳炮在等待激活时保留移动后的能力请求，按住或蓄力阶段允许新移动并保持已有移动。[黄天雷阵](../Data/MOBA/Json/Ability/100303.json) 在引导阶段允许移动与普攻打断，拒绝其他普通技能。
 - 预览先合并状态。禁止项和打断阶段取并集，仅对受限的待处理意图按清除、暂停、保留的顺序取最强限制。强制行为单独取最高优先级，模拟净化会先移除可净化项。随后仲裁新操作，任一层拒绝都不会提交新操作造成的替换或打断。状态本身已造成的清除或打断仍生效。
 
 ### 目标选择
@@ -436,7 +436,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 [移动控制系统](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleMovementControlSystem.cs) 在整帧输入结束后复核单位锁定。非零摇杆始终驱动 Manual，回中后仅 RequiresChase 进入 Chase，其余为 None。失效时撤销能力意图，不影响正在进行的手动移动。
 
-摇杆起步按意图矩阵仲裁。Clear 取消能力，Keep 允许手动调整位置并在松手后继续追击，Reject 保留原操作。持续转向和回中不触发新的意图冲突。普攻、落铡、过山踢共用追击逻辑。进入射程保留意图，目标再次离开可继续追击，Once 只在后续激活成功时消费。
+摇杆起步按意图矩阵仲裁。Clear 取消能力，Keep 允许手动调整位置并在松手后继续追击，Reject 保留原操作。持续转向和回中不触发新的意图冲突。普攻、斧下授首、撼军飞踢共用追击逻辑。进入射程保留意图，目标再次离开可继续追击，Once 只在后续激活成功时消费。
 
 [追击路径](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleChase.cs) 按目标本步移动前的位置裁剪。首次追击、换目标、换意图、射程改变或旧路走完立即规划。其余情况需同时达到重规划间隔和目标位移，默认 0.2 秒与 0.5 米，在战斗规则编辑器的意图页修改。受限或零速时暂停推进。
 
@@ -749,7 +749,7 @@ dotnet run --project Server/MOBA/Moba.Battle.Tools -- verify $case
 dotnet run --project Server/MOBA/Moba.Battle.Tools -- verify "$case#1"
 ```
 
-筛选[熔炉炮](../Server/MOBA/Moba.Battle.Tests/Cases/Abilities/100703.json)可执行
+筛选[霹雳炮](../Server/MOBA/Moba.Battle.Tests/Cases/Abilities/100703.json)可执行
 
 ```powershell
 dotnet test Server/MOBA/Moba.Battle.Tests --filter "AbilityId=100703"

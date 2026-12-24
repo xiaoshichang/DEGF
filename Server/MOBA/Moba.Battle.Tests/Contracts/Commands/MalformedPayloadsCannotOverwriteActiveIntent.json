@@ -1,7 +1,7 @@
 {
   "format": "contract",
   "intent": "保护已存在的能力意图。",
-  "flow": "先提交喝阵，再注入截断、尾随数据、废弃类型、错误槽位和无效关联序号。",
+  "flow": "先提交当阳怒喝，再注入截断、尾随数据、废弃类型、错误槽位和无效关联序号。",
   "expected": "各报文返回对应错误，原能力意图保持不变。",
   "milestones": ["M6-04"],
   "initial": {"seed": 100, "duration": 0.1, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}]},

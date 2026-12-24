@@ -1,6 +1,6 @@
 {
   "id": 100402,
-  "name": "黑市烟幕",
+  "name": "疑兵迷烟",
   "description": "制造烟幕，限制敌人视野并造成致盲。",
   "targetType": "Point",
   "inputMode": "Aim",

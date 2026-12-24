@@ -1,7 +1,7 @@
 {
   "format": "contract",
   "intent": "验证单次技能进圈后等待激活。",
-  "flow": "向 6 米外敌人请求落铡，推进 1 秒后通知技能已激活。",
+  "flow": "向 6 米外敌人请求斧下授首，推进 1 秒后通知技能已激活。",
   "expected": "英雄在相距 3 米处停步并释放路径，激活后清除意图和锁定。",
   "milestones": ["M6-04"],
   "initial": {"duration": 1, "seed": 100, "heroes": [{"seat": 1, "heroId": 1005, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [6, 0]}]},

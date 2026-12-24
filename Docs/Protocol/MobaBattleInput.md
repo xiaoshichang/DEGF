@@ -58,7 +58,7 @@
 | 3 Entity | UInt32 | 非零局内 ID |
 | 4 EntityPair | UInt32 × 2 | 两个不同的非零局内 ID |
 
-例如熔炉炮按下报文 `64 00 05 03 00` 使用序号 100，随后 `69 00 06 03 64 02 00 00 4E 20 FF FF D8 F0` 使用序号 105，关联 100 并提交落点 (2, −1)。
+例如霹雳炮按下报文 `64 00 05 03 00` 使用序号 100，随后 `69 00 06 03 64 02 00 00 4E 20 FF FF D8 F0` 使用序号 105，关联 100 并提交落点 (2, −1)。
 
 `BattleIntentSystem` 校验执行者和操作阶段，对新能力请求先[解析实际目标](../MobaDemo.md#目标选择)，再由 [BattleCommandArbiter](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Intent/BattleCommandArbiter.cs) 查询[冲突矩阵](../MobaDemo.md#战斗冲突规则)。目标失败返回 `InvalidTarget`，冲突拒绝返回 `ConflictRejected`，均保留原意图。接受后一次提交。移动与能力各保留一个持久意图。
 

@@ -1,6 +1,6 @@
 {
   "id": 100802,
-  "name": "清祷",
+  "name": "刮骨疗毒",
   "description": "净化友方目标，短暂免疫可解除的控制并获得魔法盾。",
   "targetType": "Ally",
   "inputMode": "SelectTarget",

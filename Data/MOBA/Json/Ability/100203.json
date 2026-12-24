@@ -1,6 +1,6 @@
 {
   "id": 100203,
-  "name": "跃步连弦",
+  "name": "驰步连珠",
   "description": "沿移动方向滑步，落地后重置普攻并强化下一击。",
   "targetType": "Direction",
   "inputMode": "MoveTap",

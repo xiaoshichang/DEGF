@@ -1,7 +1,7 @@
 {
   "id": 1007,
-  "name": "Engineer",
-  "title": "铆钉",
+  "name": "Zhuge Liang",
+  "title": "诸葛亮",
   "role": "阵地工程师",
   "attributes": {
     "maxHealth": 1100,

@@ -1,6 +1,6 @@
 {
   "id": 100303,
-  "name": "雷幕",
+  "name": "黄天雷阵",
   "description": "持续引导雷幕，周期性打击区域中的敌人。",
   "targetType": "Point",
   "inputMode": "Aim",

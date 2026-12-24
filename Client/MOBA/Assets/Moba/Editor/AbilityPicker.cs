@@ -38,7 +38,7 @@ namespace Moba.Editor
             RevealSelection();
         }
 
-        // 允许间隔字符，例如“贯箭”匹配“贯风箭”。多个关键词可分别命中不同字段。
+        // 允许间隔字符，例如“贯箭”匹配“贯阵神箭”。多个关键词可分别命中不同字段。
         private static bool Matches(string text, string term)
         {
             int start = 0;

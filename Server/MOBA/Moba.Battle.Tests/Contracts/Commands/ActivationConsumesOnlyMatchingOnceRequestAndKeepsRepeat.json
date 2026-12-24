@@ -1,7 +1,7 @@
 {
   "format": "contract",
   "intent": "验证激活回调只消费匹配的单次意图。",
-  "flow": "依次激活普攻、提交喝阵，再分别回调旧普攻序号和当前技能序号。",
+  "flow": "依次激活普攻、提交当阳怒喝，再分别回调旧普攻序号和当前技能序号。",
   "expected": "重复普攻保留，旧回调不清除新请求，匹配的单次技能回调清除意图。",
   "milestones": ["M6-04"],
   "initial": {"duration": 0.2, "seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [1, 0]}]},

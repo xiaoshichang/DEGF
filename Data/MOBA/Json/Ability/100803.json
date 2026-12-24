@@ -1,6 +1,6 @@
 {
   "id": 100803,
-  "name": "归魂旗",
+  "name": "回生灵幡",
   "description": "立旗为友军提供移速光环，拦截一次致死并使该友军复起。",
   "targetType": "Point",
   "inputMode": "TapPoint",

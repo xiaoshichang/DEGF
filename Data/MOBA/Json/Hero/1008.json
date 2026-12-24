@@ -1,7 +1,7 @@
 {
   "id": 1008,
-  "name": "Priest",
-  "title": "晨钟",
+  "name": "Hua Tuo",
+  "title": "华佗",
   "role": "祈愈祭司",
   "attributes": {
     "maxHealth": 990,

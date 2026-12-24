@@ -1,6 +1,6 @@
 {
   "id": 100603,
-  "name": "折幕",
+  "name": "缩地成寸",
   "description": "闪现至指定位置并短暂不可选中，限时内可返回原点。",
   "targetType": "Point",
   "inputMode": "Aim",

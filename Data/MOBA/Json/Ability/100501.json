@@ -1,6 +1,6 @@
 {
   "id": 100501,
-  "name": "斧刃外环",
+  "name": "开山横斩",
   "description": "沿移动方向挥斧攻击扇形区域，外圈斧刃使敌人流血。",
   "targetType": "Direction",
   "inputMode": "MoveTap",

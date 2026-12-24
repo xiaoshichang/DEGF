@@ -1,6 +1,6 @@
 {
   "id": 100302,
-  "name": "封咒",
+  "name": "太平禁咒",
   "description": "沉默目标并降低其魔法抗性，两种效果独立到期。",
   "targetType": "Enemy",
   "inputMode": "SelectTarget",

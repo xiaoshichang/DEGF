@@ -1,6 +1,6 @@
 {
   "id": 100903,
-  "name": "同命盘",
+  "name": "连环计",
   "description": "链接两名敌人，一方实际损失生命时向另一方传递伤害。",
   "targetType": "EnemyPair",
   "inputMode": "SelectPair",

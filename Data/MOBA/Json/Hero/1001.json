@@ -1,7 +1,7 @@
 {
   "id": 1001,
-  "name": "Warrior",
-  "title": "磐盾",
+  "name": "Zhang Fei",
+  "title": "张飞",
   "role": "守护坦克",
   "attributes": {
     "maxHealth": 1650,

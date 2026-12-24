@@ -1,6 +1,6 @@
 {
   "id": 100703,
-  "name": "熔炉炮",
+  "name": "霹雳炮",
   "description": "蓄力提高射程和伤害，炮弹延迟落地并击飞中心的敌人。",
   "targetType": "Point",
   "inputMode": "Charge",

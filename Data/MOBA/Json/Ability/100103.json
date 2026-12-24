@@ -1,6 +1,6 @@
 {
   "id": 100103,
-  "name": "撞城",
+  "name": "燕人破阵",
   "description": "向前冲锋并推行敌人，撞墙时使其眩晕。",
   "targetType": "Direction",
   "inputMode": "Aim",

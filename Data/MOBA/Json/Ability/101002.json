@@ -1,6 +1,6 @@
 {
   "id": 101002,
-  "name": "截腕",
+  "name": "空手夺刃",
   "description": "按住防御，格挡一次正面攻击并缴械攻击来源。松开或格挡成功时结束。",
   "targetType": "Direction",
   "inputMode": "Hold",

@@ -1,6 +1,6 @@
 {
   "id": 101003,
-  "name": "过山踢",
+  "name": "撼军飞踢",
   "description": "踢退目标并击飞沿途敌人，目标撞墙后停止移动。",
   "targetType": "Enemy",
   "inputMode": "SelectTarget",

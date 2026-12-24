@@ -1,6 +1,6 @@
 {
   "id": 100101,
-  "name": "迎锋壁",
+  "name": "据水横盾",
   "description": "按住向前举盾，强化防御并反击正面普攻，松开或盾破时结束。",
   "targetType": "Direction",
   "inputMode": "Hold",

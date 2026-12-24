@@ -1,6 +1,6 @@
 {
   "id": 100403,
-  "name": "兑火",
+  "name": "毒发攻心",
   "description": "引爆自己施加的毒素，消耗三层时额外传播一次。",
   "targetType": "Enemy",
   "inputMode": "SelectTarget",

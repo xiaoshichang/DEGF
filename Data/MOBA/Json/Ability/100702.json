@@ -1,6 +1,6 @@
 {
   "id": 100702,
-  "name": "警戒钉",
+  "name": "八阵伏钉",
   "description": "放置警戒钉，触发后定身并显形敌人。",
   "targetType": "Point",
   "inputMode": "TapPoint",

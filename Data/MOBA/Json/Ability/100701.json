@@ -1,6 +1,6 @@
 {
   "id": 100701,
-  "name": "架弩",
+  "name": "元戎连弩",
   "description": "在指定位置架设自动索敌的弩机，替换原有弩机。",
   "targetType": "Point",
   "inputMode": "TapPoint",

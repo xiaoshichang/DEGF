@@ -1,6 +1,6 @@
 {
   "id": 100503,
-  "name": "落铡",
+  "name": "斧下授首",
   "description": "根据目标已损生命造成真实伤害，直接击杀可刷新冷却。",
   "targetType": "Enemy",
   "inputMode": "SelectTarget",

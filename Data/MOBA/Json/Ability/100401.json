@@ -1,6 +1,6 @@
 {
   "id": 100401,
-  "name": "苦藤瓶",
+  "name": "鸩毒入骨",
   "description": "投出毒瓶，对区域内的敌人叠加毒素并降低其受治疗量。",
   "targetType": "Point",
   "inputMode": "Aim",

@@ -65,7 +65,7 @@ namespace Moba.Battle
             {
                 return previous.Type == BattleAnimationType.Idle && current.Type != BattleAnimationType.Run && current.StartTime == 0;
             }
-            return previous.Type != current.Type;
+            return previous.Type != current.Type || (current.Type == BattleAnimationType.Death && previous.StartTime < current.StartTime);
         }
 
         internal bool Complete(in BattleEntityAttributeValues basis, ulong frameID)

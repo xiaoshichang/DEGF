@@ -97,7 +97,8 @@ namespace Moba.Client
             internal void Sample(in BattleHeroState from, in BattleHeroState to, float alpha, double seconds)
             {
                 // 整步取左端点。进入下一段后，右端点描述该段的动画及其进入时间。
-                bool next = from.LifeState == to.LifeState ? alpha > 0 : alpha >= 1;
+                bool movingInterval = from.LifeState == BattleLifeState.Alive && to.LifeState == BattleLifeState.Alive;
+                bool next = movingInterval ? alpha > 0 : alpha >= 1;
                 ref readonly var hero = ref (next ? ref to : ref from);
                 var current = hero.CurrentAnimation;
                 var previous = hero.PreviousAnimation;

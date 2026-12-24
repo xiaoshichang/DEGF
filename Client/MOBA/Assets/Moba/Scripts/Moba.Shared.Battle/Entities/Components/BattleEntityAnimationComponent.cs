@@ -29,7 +29,7 @@ namespace Moba.Battle
 
         internal void Update(BattleAnimationType type, FixedPoint startTime)
         {
-            if (Current.Type == type) return;
+            if (Current.Type == type && (type != BattleAnimationType.Death || Current.StartTime == startTime)) return;
             Previous = Current;
             Current = new BattleAnimationState { Type = type, Sequence = checked(Previous.Sequence + 1), StartTime = startTime };
         }

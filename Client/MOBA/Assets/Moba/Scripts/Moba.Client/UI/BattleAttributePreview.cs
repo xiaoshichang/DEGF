@@ -25,7 +25,7 @@ namespace Moba.Client
         private TMP_Text _title;
         private TMP_Text _health;
         private TMP_Text _mana;
-        private RectTransform _healthBar;
+        private BattleHealthBar _healthBar;
         private RectTransform _manaBar;
         private GameObject _panel;
         private BattleInputController _controls;
@@ -45,7 +45,8 @@ namespace Moba.Client
             _title.richText = false;
             Text(layout, panel, "HERO STATS", 227, 172, 226, 19, Muted, true);
 
-            _health = Resource(layout, panel, "HEALTH", -180, HealthColor, out _healthBar);
+            _health = Resource(layout, panel, "HEALTH", -180, HealthColor, out var health);
+            _healthBar = new BattleHealthBar(health);
             _mana = Resource(layout, panel, "MANA", 180, ManaColor, out _manaBar);
             for (int i = 0; i < Labels.Length; ++i)
             {
@@ -147,8 +148,8 @@ namespace Moba.Client
             {
                 _lastHealth = (a.Health, a.MaxHealth);
                 _health.text = $"{a.Health} / {a.MaxHealth}";
-                _healthBar.anchorMax = new((float)a.Health / a.MaxHealth, 1);
             }
+            _healthBar.Refresh(_heroes, _heroes.LocalSlot);
             if (_first || _lastMana != (a.Mana, a.MaxMana))
             {
                 _lastMana = (a.Mana, a.MaxMana);

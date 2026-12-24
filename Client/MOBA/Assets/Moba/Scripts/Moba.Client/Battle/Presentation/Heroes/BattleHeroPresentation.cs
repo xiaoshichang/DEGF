@@ -10,17 +10,15 @@ namespace Moba.Client
     {
         private BattleHeroView[] _views;
         private BattleAnimationSampler _animations;
-        private readonly float[] _healthRatios = new float[BattleSeat.Capacity];
-        private readonly float[] _shieldRatios = new float[BattleSeat.Capacity];
+        private readonly (float, float, float, float)[] _healthBarEnds = new (float, float, float, float)[BattleSeat.Capacity];
         private readonly int[] _respawnSeconds = new int[BattleSeat.Capacity];
-        internal float ShieldRatio(int slot) => _shieldRatios[slot];
+        internal (float Health, float Universal, float Physical, float Magical) HealthBarEnds(int slot) => _healthBarEnds[slot];
         internal int RespawnSeconds(int slot) => _respawnSeconds[slot];
         private BattleNavigationSystem _navigation;
         private readonly BattleRenderCorrection _correction = new BattleRenderCorrection();
         private bool _renderingChase;
 
         internal BattleEntityAttributeValues LocalAttributes { get; private set; }
-        internal float HealthRatio(int slot) => _healthRatios[slot];
         internal int LocalSlot { get; private set; }
         internal Vector3 LocalPosition => HeroPosition(LocalSlot);
         internal Vector3 HeroPosition(int slot) => _views[slot].Position;
@@ -63,7 +61,8 @@ namespace Moba.Client
                     LocalSlot = slot;
                     LocalAttributes = hero.Attributes;
                 }
-                _healthRatios[slot] = (float)hero.Attributes.Health / hero.Attributes.MaxHealth;
+                float health = (float)hero.Attributes.Health / hero.Attributes.MaxHealth;
+                _healthBarEnds[slot] = (health, health, health, health);
                 _views[slot] = new BattleHeroView(scene.Root, hero, heroAssets.Prefab, heroAssets.Icon,
                     hero.Seat.TeamId == 1 ? blue : red, local ? gold : null, quad, shadow);
             }
@@ -150,9 +149,12 @@ namespace Moba.Client
 
         private void SampleAttributes(int slot, in BattleHeroState state, double seconds)
         {
-            float scale = Mathf.Max(state.MaxHealth, state.Health + state.TotalShield);
-            _healthRatios[slot] = state.Health / scale;
-            _shieldRatios[slot] = state.TotalShield / scale;
+            // 同一标尺下按累计值计算各段右端点，满血加盾也能完整显示。
+            long universal = (long)state.Health + state.UniversalShield;
+            long physical = universal + state.PhysicalShield;
+            long magical = physical + state.MagicalShield;
+            float scale = Mathf.Max(state.MaxHealth, magical);
+            _healthBarEnds[slot] = (state.Health / scale, universal / scale, physical / scale, magical / scale);
             _respawnSeconds[slot] = state.LifeState == BattleLifeState.Dead
                 ? Mathf.Max(1, Mathf.CeilToInt((float)(state.RespawnTime.ToDouble() - seconds))) : 0;
             if (slot == LocalSlot)

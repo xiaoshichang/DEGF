@@ -15,7 +15,7 @@ public sealed class ServerBattleFrameStateSync
 
     private BattleFrameEncoder? _encoder;
 
-#if DEBUG
+#if DE_DEBUG
     private (ServerMOBAAvatar Player, ulong Session, BattleHero Hero, ulong First)? _check;
 
     internal ulong BeginPropertyCheck(ServerMOBAAvatar player, BattleHero hero, ulong frame)
@@ -65,7 +65,7 @@ public sealed class ServerBattleFrameStateSync
 
     internal void AfterFixedTick(ServerBattle battle, long serverTimeUs)
     {
-#if DEBUG
+#if DE_DEBUG
         AdvancePropertyCheck(battle);
 #endif
         _encoder!.PrepareFrame();
@@ -89,7 +89,7 @@ public sealed class ServerBattleFrameStateSync
                 continue;
             }
 
-#if DEBUG
+#if DE_DEBUG
             // 首个样本包含非空容器，仅为发起者重发一次 Full，其他成员仍接收 Delta。
             first |= _check is { } run && run.First == frameID && run.Player == player;
 #endif
@@ -122,7 +122,7 @@ public sealed class ServerBattleFrameStateSync
     {
         _room = null;
         _encoder = null;
-#if DEBUG
+#if DE_DEBUG
         _check = null;
 #endif
         LastSnapshotFrameID = 0;

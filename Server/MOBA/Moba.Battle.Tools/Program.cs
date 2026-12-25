@@ -48,9 +48,13 @@ try
             return BattleTestReport.Run(directory, outputPath, assets);
         case ["trace", var path, var destination]:
         {
+#if DE_DEBUG
             using var output = new StreamWriter(File.Open(destination, FileMode.CreateNew, FileAccess.Write));
             BattleNavigationTrace.Run(path, assets.Heroes, assets.Map, output.WriteLine);
             break;
+#else
+            throw new InvalidOperationException("Navigation tracing requires DE_DEBUG.");
+#endif
         }
         case ["sample", var path]:
         {

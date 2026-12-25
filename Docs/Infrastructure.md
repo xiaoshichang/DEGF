@@ -36,6 +36,9 @@
 [共享源码](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle) 包含定点数、二维几何、确定性随机数、固定帧时钟、[战斗载荷编解码](Protocol/MobaBattleSerialization.md)和战斗实例。
 统一使用 C# 9 和 .NET Standard 2.1 可用的标准类库。两端各自编译出一个 `Moba.Shared.Battle.dll`。
 
+- 双端都编译完整的战斗模拟、录像读写、重复模拟校验和状态摘要。运行时由 `BattleEntitySimulationMode` 区分权威模拟、预测和代理。客户端预计算回放时使用 `Authority`。
+- 共享战斗库用 `DE_DEBUG` 控制属性与动作探针、探针录制和回放、导航追踪。调试属性会改变快照布局，联机双方须使用一致的调试配置。
+- [MOBA 服务端构建配置](../Server/MOBA/Directory.Build.props) 在 Debug 构建中定义 `DE_DEBUG`。Unity 侧在使用该宏的文件开头通过 `UNITY_EDITOR || DEVELOPMENT_BUILD` 定义它。C# 的 `#define` 仅在当前文件有效。
 - Unity 通过同目录的 `Moba.Shared.Battle.asmdef` 编译，禁用引擎引用。`Moba.Client` 显式引用该程序集，无需复制插件。
 - [服务端工程](../Server/MOBA/Moba.Shared.Battle/Moba.Shared.Battle.csproj) 递归引用同一目录下的 `.cs`，由 `Moba.Server` 通过项目引用构建。
   `Moba.Server` 还会嵌入仓库中的 [Lane.bytes](MobaNavigation.md)。已有烘焙产物时，无需打开 Unity 或生成客户端工程。

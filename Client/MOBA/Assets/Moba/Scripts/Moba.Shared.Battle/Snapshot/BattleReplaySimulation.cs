@@ -1,3 +1,7 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#define DE_DEBUG
+#endif
+
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -58,7 +62,7 @@ namespace Moba.Battle
             foreach (var item in frame.Operations)
             {
                 if (item.Kind != ReplayOperationKind.Probe) continue;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || (DE_SERVER && DEBUG)
+#if DE_DEBUG
                 var attributes = ((BattleHero)entities.GetEntity(item.Entity)).Attributes;
                 if (item.Probe == -1) attributes.ResetPropertyProbe();
                 else attributes.ApplyPropertyProbe(item.Probe);

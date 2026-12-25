@@ -62,7 +62,9 @@ public partial class ServerMOBAAvatar
             CallClient("ReceiveBattleAttributeResult", battleId, 1, ex.Message);
         }
     }
+#endif
 
+#if DE_DEBUG
     // 同步检查只允许本人触发固定的调试序列。
     [ServerRpc]
     public void RequestBattlePropertyCheck(Guid battleId, int requestId)

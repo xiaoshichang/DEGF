@@ -16,10 +16,8 @@ namespace Moba.Battle
         private bool _isTicking;
         internal BattleEventBuffer Events { get; private set; }
         public ReadOnlySpan<BattleEvent> FrameEvents => Events == null ? ReadOnlySpan<BattleEvent>.Empty : Events.Completed;
-#if DE_SERVER
         internal BattleRecorder Recorder { get; set; }
         internal bool IsTicking => _isTicking;
-#endif
 
         /// <summary>离线场景的第零步属于初始状态，不向第一个逻辑步交付表现事件。</summary>
         public void EndInitialSetup()

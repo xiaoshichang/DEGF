@@ -1,4 +1,8 @@
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || (DE_SERVER && DEBUG)
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#define DE_DEBUG
+#endif
+
+#if DE_DEBUG
 using System;
 using System.Collections.Generic;
 using FixedNumerics;
@@ -83,7 +87,6 @@ namespace Moba.Battle
         [BattleProperty(BattlePropertyFlag.Sync, MaxCount = 1)]
         public Dictionary<long, bool> ProbeSigned { get; } = new();
 
-#if !DE_SERVER
         // 使用独立实例逐帧静默还原。预测校正可能在一轮内跨过多份权威快照。
         public sealed class ProbeReader
         {
@@ -106,7 +109,7 @@ namespace Moba.Battle
                 return _target;
             }
         }
-#endif
+
         private static ProbeRow Row(int id, int value) => new ProbeRow { Id = id, Value = value, Local = -99 };
 
         /// <summary>仅在发起者的权威英雄上逐步改变调试数据。最后一步还原全部调试字段。</summary>

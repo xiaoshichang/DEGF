@@ -1,4 +1,7 @@
-#if DE_SERVER
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#define DE_DEBUG
+#endif
+
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -70,7 +73,9 @@ namespace Moba.Battle
         public void Change(BattleEntityId id, BattleChange change) =>
             _operations.Add(new ReplayOperation(ReplayOperationKind.Change, id, change: change));
 
+#if DE_DEBUG
         public void Probe(BattleEntityId id, int step) => _operations.Add(new ReplayOperation(ReplayOperationKind.Probe, id, probe: step));
+#endif
 
         private void FlushInputs(int step)
         {
@@ -98,7 +103,9 @@ namespace Moba.Battle
                         op.Magnitude = change.Modifier.Magnitude.ToDecimal();
                     }
                 }
+#if DE_DEBUG
                 else if (item.Kind == ReplayOperationKind.Probe) op.Probe = item.Probe;
+#endif
                 WriteInput(op);
             }
             _operations.Clear();
@@ -142,4 +149,3 @@ namespace Moba.Battle
         }
     }
 }
-#endif

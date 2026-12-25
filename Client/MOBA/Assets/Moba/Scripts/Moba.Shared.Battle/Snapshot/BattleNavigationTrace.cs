@@ -1,4 +1,8 @@
-#if DE_SERVER || UNITY_EDITOR
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#define DE_DEBUG
+#endif
+
+#if DE_DEBUG
 using System;
 using System.Collections.Generic;
 using System.IO;

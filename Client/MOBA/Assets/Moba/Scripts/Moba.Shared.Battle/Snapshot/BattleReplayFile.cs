@@ -89,7 +89,6 @@ namespace Moba.Battle
             }
         }
 
-#if DE_SERVER
         /// <summary>输入录像没有历史结果。用另一局独立执行，比较每一步的回执和可见状态。</summary>
         public void VerifyRepeatability()
         {
@@ -112,7 +111,6 @@ namespace Moba.Battle
                         throw new InvalidDataException($"step={step} seat={i + 1} state diverged.");
             }
         }
-#endif
 
         public ReplayFrame Read(int step) => step >= 0 && step <= Count
             ? _frames[step] : throw new ArgumentOutOfRangeException(nameof(step));

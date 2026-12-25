@@ -1,10 +1,7 @@
 using System;
 using System.Collections.Generic;
-using FixedNumerics;
-#if DE_SERVER
 using System.Linq;
-using ShareLibrary.Randomness;
-#endif
+using FixedNumerics;
 
 namespace Moba.Battle
 {
@@ -27,7 +24,6 @@ namespace Moba.Battle
             return hash;
         }
 
-#if DE_SERVER
         public static BattleStateDigest Capture(BattleInstance battle, ReadOnlySpan<byte> full, uint lastEntityId,
             IDictionary<string, ulong> fields = null)
         {
@@ -186,6 +182,5 @@ namespace Moba.Battle
             fields?.Add("FullPayload", sync);
             return new BattleStateDigest(sync, hash);
         }
-#endif
     }
 }

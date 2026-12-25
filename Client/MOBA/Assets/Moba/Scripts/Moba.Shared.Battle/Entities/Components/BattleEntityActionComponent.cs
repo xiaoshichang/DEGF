@@ -1,3 +1,7 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#define DE_DEBUG
+#endif
+
 using System;
 using FixedNumerics;
 
@@ -83,7 +87,7 @@ namespace Moba.Battle
             Current = default;
         }
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || (DE_SERVER && DEBUG)
+#if DE_DEBUG
         internal void Probe(int step)
         {
             if (!Owner.GetComponent<BattleEntityLifeComponent>().IsAlive) return;

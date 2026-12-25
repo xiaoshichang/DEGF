@@ -18,7 +18,6 @@ namespace Moba.Battle
         /// <summary>实体销毁后，已发出的句柄全部失效。</summary>
         protected override void OnUnInit() => _modifiers.Clear();
 
-#if DE_SERVER
         // 调试查询只读出值副本，不暴露可变数组。
         public IEnumerable<(BattleModifierHandle Handle, BattleAttributeModifier Modifier)> EnumerateModifiers()
         {
@@ -26,7 +25,6 @@ namespace Moba.Battle
                 foreach (var modifier in pair.Value)
                     yield return (pair.Key, modifier);
         }
-#endif
 
         /// <summary>一起生效和撤销的修正共用一个句柄。</summary>
         public BattleModifierHandle AddModifiers(params BattleAttributeModifier[] modifiers) =>

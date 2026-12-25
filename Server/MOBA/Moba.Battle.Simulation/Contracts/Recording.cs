@@ -114,7 +114,7 @@ internal sealed partial class ContractRun
                         difference = StateDifference.First(left, right)?.Field });
                 }
                 return samples.Distinct().ToArray();
-#if DEBUG
+#if DE_DEBUG
             case "probe":
                 var encoder = Encoder(run);
                 var actor = Hero(Battle, seat);

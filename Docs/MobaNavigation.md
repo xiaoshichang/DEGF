@@ -69,12 +69,12 @@
 
 在仓库根目录运行 `Server\MOBA\Scripts\run_battle_tests.bat --no-open`，报告为 `Server/.local/MOBA/BattleTests/report.html`。[导航契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Navigation/) 用于几何、快照和版本检查。[绕墙追击](../Server/MOBA/Moba.Battle.Tests/Cases/Navigation/ChaseAcrossBrokenWall.json) 可以直接在游戏中播放。
 
-跨端核对使用同一份场景或服务器录像。下列 PowerShell 命令要求 Unity 工程已关闭，输出文件使用新路径。记录中的 step 表示逻辑步序号，位置和移动进度使用原始刻度。Unity 首次不一致时报告行号、双方值及对应字段。
+跨端核对使用同一份场景或服务器录像。导航追踪仅在定义了 `DE_DEBUG` 时可用。下列 PowerShell 命令要求 Unity 工程已关闭，输出文件使用新路径。记录中的 step 表示逻辑步序号，位置和移动进度使用原始刻度。Unity 首次不一致时报告行号、双方值及对应字段。
 
 ```powershell
 $case = (Resolve-Path Server/MOBA/Moba.Battle.Tests/Cases/Navigation/ChaseAcrossBrokenWall.json).Path
 $trace = Join-Path $env:TEMP ("lane-" + [guid]::NewGuid() + ".trace")
-dotnet run --project Server/MOBA/Moba.Battle.Tools -- trace $case $trace
+dotnet run --project Server/MOBA/Moba.Battle.Tools -c Debug -- trace $case $trace
 $unity = "C:/Program Files/Unity/Hub/Editor/2022.3.62f3c1/Editor/Unity.exe"
 & $unity -batchmode -nographics -quit -projectPath "$PWD/Client/MOBA" -executeMethod Moba.Editor.LaneReplayCheck.Verify -laneReplay $case $trace -logFile "$trace.log"
 ```

@@ -30,9 +30,7 @@ namespace Moba.Battle
             target = null;
             var result = BattleCommandCodec.Decode(input, out var command);
             if (result == BattleCommandResult.Accepted) result = Apply(executor, input.CommandSeq, command, out target);
-#if DE_SERVER
             Battle.Recorder?.Input(executor, input);
-#endif
             return result;
         }
 
@@ -150,9 +148,7 @@ namespace Moba.Battle
             {
                 hero.Intent.Clear();
                 if (hero.SimulationMode == BattleEntitySimulationMode.Authority) hero.Action.End();
-#if DE_SERVER
                 Battle.Recorder?.Clear(executor, Battle.IsTicking);
-#endif
                 hero.Movement.LastChaseFailure = BattleChaseFailure.None;
                 hero.Movement.Stop();
             }

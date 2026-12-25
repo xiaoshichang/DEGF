@@ -265,7 +265,7 @@ namespace Moba.Editor
 
         private void Rim(Vector2[] points)
         {
-            // 只沿靠近战场的一侧布置林带，外围不参与战斗射线净空检查。
+            // 只在靠近战场的一侧铺低矮岩石，避免遮挡俯视镜头。
             for (int i = 0; i < points.Length; ++i)
             {
                 var a = points[i];
@@ -276,12 +276,9 @@ namespace Moba.Editor
                 for (float d = 2; d < length; d += 4.2f)
                 {
                     var p = Ground(Vector2.Lerp(a, b, d / length) + Vector2.Perpendicular((b - a).normalized) * 1.4f);
-                    var tree = Asset<GameObject>(LaneBaker.Folder + "Env_Tree_Large_01/Env_Tree_Large_01.prefab");
-                    var item = Object.Instantiate(tree, _root);
-                    item.name = "Rear trees";
-                    item.transform.SetPositionAndRotation(p, Quaternion.Euler(0, Roll(0, 360), 0));
-                    item.transform.localScale = Vector3.one * Roll(.4f, .69f);
-                    foreach (var collider in item.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(collider);
+                    // 保留原先树木旋转和缩放占用的随机序列，避免重排其余布景。
+                    _random.NextDouble();
+                    _random.NextDouble();
                     Prop("SM_Env_Rock_03", p + Vector3.up * .1f, Roll(0, 360), new Vector3(11, 5, 10));
                 }
             }

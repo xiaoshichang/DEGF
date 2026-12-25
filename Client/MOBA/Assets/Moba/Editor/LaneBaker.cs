@@ -28,7 +28,21 @@ namespace Moba.Editor
         }
 
         [MenuItem("MOBA/Lane/Bake Active Scene")]
-        public static void Bake()
+        public static void Bake() => Execute(false);
+
+        public static void BakeFromDisk()
+        {
+            EditorSceneManager.OpenScene(ScenePath);
+            Bake();
+        }
+
+        public static void CheckGeometryFromDisk()
+        {
+            EditorSceneManager.OpenScene(ScenePath);
+            Execute(true);
+        }
+
+        internal static void Execute(bool previewOnly)
         {
             Scene scene = SceneManager.GetActiveScene();
             var report = LaneBakeReport.Start(scene.path);
@@ -50,6 +64,14 @@ namespace Moba.Editor
                 var polygons = new LanePolygons();
                 report.Run(2, () => polygons.Quantize(contours, report), "scene.jsonl");
                 polygons.Build(report);
+                var mesh = LaneTriangulation.Build(polygons.Walkable, report);
+                if (previewOnly)
+                {
+                    Debug.Log($"Lane geometry: {mesh.TriangleCount} triangles, {mesh.BoundaryCount} boundary edges.");
+                    if (!Application.isBatchMode) LaneSurfacePreview.Display(polygons, mesh);
+                    report.publication = "Preview";
+                    return;
+                }
 
                 BattleNavigationMap map = null;
                 report.Run(9, () =>

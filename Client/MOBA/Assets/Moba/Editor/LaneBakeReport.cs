@@ -140,7 +140,7 @@ namespace Moba.Editor
         {
             elapsedSeconds = _clock.Elapsed.TotalSeconds;
             ended = DateTime.UtcNow.ToString("O");
-            succeeded = publication == "Published" && errorCount == 0;
+            succeeded = (publication == "Published" || publication == "Preview") && errorCount == 0;
             Save();
             Debug.Log($"Lane Bake {publication} ({elapsedSeconds:F4}s) {directory}/report.json");
             if (!Application.isBatchMode) LaneBakeWindow.ShowReport(this);

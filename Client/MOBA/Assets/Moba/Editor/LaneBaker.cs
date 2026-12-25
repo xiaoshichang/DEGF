@@ -16,24 +16,12 @@ namespace Moba.Editor
     public static class LaneBaker
     {
         internal const string Folder = "Assets/Moba/Asb/Map/";
-        private const string ScenePath = "Assets/Moba/Lane.unity";
-
-        [MenuItem("MOBA/Lane/Open Authoring Scene")]
-        public static void Open()
-        {
-            if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
-            {
-                EditorSceneManager.OpenScene(ScenePath);
-            }
-        }
-
-        [MenuItem("MOBA/Lane/Bake Active Scene")]
-        public static void Bake() => Execute(false);
+        internal const string ScenePath = "Assets/Moba/Lane.unity";
 
         public static void BakeFromDisk()
         {
             EditorSceneManager.OpenScene(ScenePath);
-            Bake();
+            Execute(false);
         }
 
         public static void CheckGeometryFromDisk()
@@ -42,7 +30,7 @@ namespace Moba.Editor
             Execute(true);
         }
 
-        internal static void Execute(bool previewOnly)
+        internal static BattleNavigationMap Execute(bool previewOnly)
         {
             Scene scene = SceneManager.GetActiveScene();
             var report = LaneBakeReport.Start(scene.path);
@@ -124,13 +112,13 @@ namespace Moba.Editor
                 }, "rings.txt", "walls.txt", "vertices.txt", "triangles.txt", "topology.txt", "index.txt", "clearance.txt", "spawn.txt");
                 if (previewOnly)
                 {
-                    if (!Application.isBatchMode) LaneSurfacePreview.Display(polygons, meshes.ToArray());
                     foreach (var mesh in meshes)
                         Debug.Log($"Lane R={mesh.RadiusTicks}: {mesh.TriangleCount} triangles, {mesh.BoundaryCount} boundary edges.");
                     report.publication = "Preview";
-                    return;
+                    return surface;
                 }
                 report.Run(12, () => Publish(scene, root, scenery.FoundationMesh, candidate, report), "Lane.bytes", "scenery.txt");
+                return surface;
             }
             finally
             {
@@ -194,27 +182,8 @@ namespace Moba.Editor
 
     }
 
-    public sealed class LanePreview : EditorWindow
+    internal static class LanePreview
     {
-        private Texture2D _texture;
-
-        [MenuItem("MOBA/Lane/Show Navigation")]
-        public static void ShowNavigation()
-        {
-            var window = GetWindow<LanePreview>("Lane navigation");
-            window.Reload();
-        }
-
-        private void Reload()
-        {
-            if (_texture != null)
-            {
-                DestroyImmediate(_texture);
-            }
-            using var file = File.OpenRead(LaneBaker.Folder + "Lane.bytes");
-            _texture = CreateTexture(BattleNavigationMap.Read(file));
-        }
-
         internal static Texture2D CreateTexture(BattleNavigationMap map)
         {
             const int size = 800;
@@ -237,24 +206,6 @@ namespace Moba.Editor
             texture.SetPixels32(pixels);
             texture.Apply();
             return texture;
-        }
-
-        private void OnGUI()
-        {
-            if (_texture == null || GUILayout.Button("Reload baked map"))
-            {
-                Reload();
-            }
-            GUILayout.Label("Dark: walls    Orange: blocked    Gold: lane    Blue: bases    Green: ground");
-            GUI.DrawTexture(new Rect(0, 50, position.width, position.height - 50), _texture, ScaleMode.ScaleToFit);
-        }
-
-        private void OnDisable()
-        {
-            if (_texture != null)
-            {
-                DestroyImmediate(_texture);
-            }
         }
     }
 }

@@ -4,14 +4,14 @@
 
 ## 编辑与烘焙
 
-以下菜单都在 Unity 的 `MOBA/Lane` 下。
+在 Unity 选择 `MOBA/场景编辑器`，自动打开 Lane。点击 `退出编辑` 或关闭窗口回到 Runtime。切换场景前，Unity 会提示处理未保存的修改。取消退出会继续编辑。
 
-1. 用 `Open Authoring Scene` 打开场景。编辑 `/Regions` 下启用的 [LaneShape](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/LaneShape.cs)，用 `Add Terrain Shape` 新增。保留一个 Boundary 外环。Wall 代表实体，Lane、Base 是可叠加的主路和基地标记。不要直接编辑生成的 `/Lane`。
+1. 在 `场景` 页编辑 `/Regions` 下启用的 [LaneShape](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/LaneShape.cs)，用 `添加地形` 新增。保留一个 Boundary 外环。Wall 代表实体，Lane、Base 是可叠加的主路和基地标记。不要直接编辑生成的 `/Lane`。
 2. Rectangle 填大小，Circle 填半径，Polygon 按顺序放顶点，允许凹角。Polyline 只用于墙体，填宽度并画中心线。Scene 里拖动顶点，点边中点插入，Shift 点击顶点删除。可平移、旋转、非均匀缩放及倾斜。烘焙时应用完整世界变换再投影到 XZ，不要求对齐格线。自交、重复环、折返和量化后塌边均报错。
-3. 选 Wall 的 Style。Rubble 沿边摆碎石残墙，Fortification 摆拒马，Signal 放灯火，Camp 放军旗和营地，Rim 用于外围林带。普通装饰不增加阻挡。布景使用独立固定种子。
-4. 用 `Preview Contours and Mesh` 计算当前未发布的几何。选择半径，切换黄色原始墙、绿色净空边、三角形和编号。开启 Route / portals，拖动 S、E。红色标直接移动的首次阻挡，黄色线段为搜索经过的公共边，白线为路径。编辑后点 Refresh。
-5. 用 `Bake Active Scene` 发布。先核对十席出生点、中心和两侧验证路线，全部通过后才保存场景、预制体、地面网格和地图字节。用 `Show Navigation` 读取已发布文件，深色为实体，橙色为净空不足区域，金色为主路，蓝色为基地，绿色为普通地面。重烘后点 Reload baked map。
-6. 用 `Latest Bake Report` 展开分步输入和产物，失败时先查首个失败步骤。用 `Capture Battlefield` 导出五个默认战斗机位和俯视图到 `Library/Moba/LaneViews`。该功能需要图形设备。
+3. 选 Wall 的 Style。Rubble 沿边摆碎石残墙，Fortification 摆拒马，Signal 放灯火，Camp 放军旗和营地，Rim 沿外围铺设低矮岩石。普通装饰不增加阻挡。布景使用独立固定种子。
+4. 在 `场景高亮` 勾选墙体（橙红）、可通行边界（黄绿）或导航网格（青），可叠加或一键 `清除高亮`。可通行边界表示英雄中心能到达的极限位置。烘焙时按寻路半径和精度补偿向外扩张墙体、向内收缩地图外沿。默认显示已发布数据。修改地形后点 `预览导航` 或 `刷新预览` 查看当前几何，`关闭预览` 返回已发布数据。高亮只在 Scene 视图绘制。可按寻路半径切换导航面，显示三角形编号。开启 `路径与公共边` 后拖动 S、E，红线标出首次阻挡，黄线为搜索经过的公共边，白线为路径。
+5. 点 `烘焙发布`。先核对十席出生点、中心和两侧验证路线，全部通过后才保存场景、预制体、地面网格和地图字节。在 `导航图` 页查看已发布文件，深色为实体，橙色为英雄中心无法到达的区域，金色为主路，蓝色为基地，绿色为普通地面。重新发布后导航图自动刷新。
+6. 在 `烘焙报告` 页展开最近一次预览或发布的分步输入和产物，失败时先查首个失败步骤。在 `场景` 页点 `导出截图`，保存五个默认战斗机位和俯视图到 `Library/Moba/LaneViews`。该功能需要图形设备。
 7. 一起提交场景、地图、预制体、[LaneCover.asset](../Client/MOBA/Assets/Moba/Asb/Map/LaneCover.asset)、资源依赖和对应元数据。重编 [moba-server.sln](../Server/MOBA/moba-server.sln)，让服务端嵌入最新的 `Moba.Lane.bytes`。联机开局只校验静态配置摘要。
 
 烘焙按英雄配置中的 `attributes.pathingRadius` 去重，每种寻路半径生成一个导航面。新增寻路半径需要重新烘焙，修改战斗碰撞半径 `attributes.collisionRadius` 无需重烘焙。

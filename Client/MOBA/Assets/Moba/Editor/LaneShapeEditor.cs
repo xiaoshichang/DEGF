@@ -9,8 +9,7 @@ namespace Moba.Editor
     [CustomEditor(typeof(LaneShape))]
     internal sealed class LaneShapeEditor : UnityEditor.Editor
     {
-        [MenuItem("MOBA/Lane/Add Terrain Shape")]
-        private static void Create()
+        internal static void Create()
         {
             var root = GameObject.Find("/Regions");
             if (!root) throw new InvalidOperationException("Open Lane first.");
@@ -35,7 +34,7 @@ namespace Moba.Editor
             {
                 if (form == LaneShape.Form.Polyline) Field("Width");
                 Field("Points");
-                EditorGUILayout.HelpBox("Drag a vertex to move. Click a midpoint to insert. Shift-click a vertex to delete.", MessageType.Info);
+                EditorGUILayout.HelpBox("拖动顶点移动，点击边中点插入，按住 Shift 点击顶点删除。", MessageType.Info);
             }
             serializedObject.ApplyModifiedProperties();
             try
@@ -48,7 +47,7 @@ namespace Moba.Editor
             }
         }
 
-        [DrawGizmo(GizmoType.Selected | GizmoType.NonSelected)]
+        [DrawGizmo(GizmoType.Selected)]
         private static void Draw(LaneShape shape, GizmoType type)
         {
             Gizmos.color = shape.Kind == LaneShape.Usage.Wall ? Color.yellow : Color.cyan;

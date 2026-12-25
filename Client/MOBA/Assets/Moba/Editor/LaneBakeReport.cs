@@ -169,34 +169,26 @@ namespace Moba.Editor
             succeeded = (publication == "Published" || publication == "Preview") && errorCount == 0;
             Save();
             Debug.Log($"Lane Bake {publication} ({elapsedSeconds:F4}s) {directory}/report.json");
-            if (!Application.isBatchMode) LaneBakeWindow.ShowReport(this);
         }
 
         private void Save() => File.WriteAllText(directory + "/report.json", JsonUtility.ToJson(this, true));
     }
 
-    internal sealed class LaneBakeWindow : EditorWindow
+    internal sealed class LaneBakeReportView
     {
-        private LaneBakeReport _report;
+        private readonly LaneBakeReport _report;
         private Vector2 _scroll;
         private readonly HashSet<string> _open = new();
 
-        [MenuItem("MOBA/Lane/Latest Bake Report")]
-        private static void Latest()
+        internal LaneBakeReportView()
         {
-            if (!Directory.Exists(LaneBakeReport.Root)) throw new FileNotFoundException("Bake Lane first.");
-            string path = Directory.GetFiles(LaneBakeReport.Root, "report.json", SearchOption.AllDirectories)
-                .OrderByDescending(p => p, StringComparer.Ordinal).First();
-            ShowReport(JsonUtility.FromJson<LaneBakeReport>(File.ReadAllText(path)));
-        }
-
-        internal static void ShowReport(LaneBakeReport report)
-        {
-            var window = GetWindow<LaneBakeWindow>("Lane Bake");
-            window._report = report;
-            window._open.Clear();
-            foreach (var step in report.steps.Where(s => s.status == "Failed")) window._open.Add(Key(step));
-            window.Repaint();
+            if (!Directory.Exists(LaneBakeReport.Root)) return;
+            var path = Directory.EnumerateDirectories(LaneBakeReport.Root)
+                .OrderByDescending(p => p, StringComparer.Ordinal)
+                .Select(dir => Path.Combine(dir, "report.json")).FirstOrDefault(File.Exists);
+            if (path == null) return;
+            _report = JsonUtility.FromJson<LaneBakeReport>(File.ReadAllText(path));
+            foreach (var step in _report.steps.Where(s => s.status == "Failed")) _open.Add(Key(step));
         }
 
         private static void Locate(string message)
@@ -204,7 +196,7 @@ namespace Moba.Editor
             int index = message.IndexOf("/Regions[", StringComparison.Ordinal);
             if (index < 0) return;
             string path = message.Substring(index).Split(' ')[0];
-            if (!GUILayout.Button("Locate " + path)) return;
+            if (!GUILayout.Button("定位 " + path)) return;
             Transform item = GameObject.Find("/Regions")?.transform;
             foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(message.Substring(index), @"\[(\d+)\]"))
             {
@@ -219,21 +211,24 @@ namespace Moba.Editor
         private static string Key(LaneBakeReport.Step step) => step.radiusTicks == 0 ? step.id :
             $"{step.id}  R={step.radiusTicks / (decimal)Moba.Battle.NavPoint.Scale} m";
 
-        private void OnGUI()
+        internal void Draw()
         {
             if (_report == null)
             {
-                if (GUILayout.Button("Latest Bake Report")) Latest();
+                EditorGUILayout.HelpBox("暂无报告。预览或烘焙后可在这里查看。", MessageType.Info);
                 return;
             }
             var r = _report;
-            GUILayout.Label($"{r.runId}  {r.publication}  {r.elapsedSeconds:F4}s  warnings {r.warningCount}  errors {r.errorCount}");
-            if (GUILayout.Button("Open report folder")) EditorUtility.RevealInFinder(r.directory + "/report.json");
+            string result = r.succeeded ? (r.publication == "Preview" ? "预览完成" : "已发布") : $"失败于 {r.firstFailure} · {r.publication}";
+            GUILayout.Label($"{result}    {r.elapsedSeconds:F3} 秒    {r.warningCount} 个警告    {r.errorCount} 个错误", EditorStyles.boldLabel);
+            if (GUILayout.Button("打开报告目录")) EditorUtility.RevealInFinder(r.directory + "/report.json");
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
             foreach (var step in r.steps)
             {
                 string key = Key(step);
-                var title = $"{key}  {step.name}  {step.status}  {step.elapsedSeconds:F5}s  ({step.warnings.Count} warnings)";
+                string status = step.status switch { "Succeeded" => "成功", "Failed" => "失败", _ => "跳过" };
+                var title = $"{key}  {step.name}  {status}  {step.elapsedSeconds:F4} 秒";
+                if (step.warnings.Count != 0) title += $"  {step.warnings.Count} 个警告";
                 if (!EditorGUILayout.Foldout(_open.Contains(key), title, true))
                 {
                     _open.Remove(key);
@@ -242,7 +237,7 @@ namespace Moba.Editor
                 _open.Add(key);
                 if (!string.IsNullOrEmpty(step.reason))
                 {
-                    EditorGUILayout.HelpBox(step.reason, MessageType.Info);
+                    EditorGUILayout.HelpBox(step.reason, step.status == "Failed" ? MessageType.Error : MessageType.Info);
                     Locate(step.reason);
                 }
                 foreach (var warning in step.warnings) EditorGUILayout.HelpBox(warning, MessageType.Warning);
@@ -251,13 +246,13 @@ namespace Moba.Editor
                     string file = r.directory + "/" + input;
                     if (File.Exists(file))
                     {
-                        if (GUILayout.Button("Input   " + input)) EditorUtility.OpenWithDefaultApp(file);
+                        if (GUILayout.Button("输入   " + input)) EditorUtility.OpenWithDefaultApp(file);
                     }
-                    else GUILayout.Label("Input   " + input);
+                    else GUILayout.Label("输入   " + input);
                 }
                 foreach (var file in step.outputs)
                 {
-                    if (GUILayout.Button($"Output   {Path.GetFileName(file.path)}   ×{file.count}   {file.bytes} bytes"))
+                    if (GUILayout.Button($"输出   {Path.GetFileName(file.path)}   ×{file.count}   {file.bytes} bytes"))
                         EditorUtility.RevealInFinder(file.path);
                 }
             }

@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -12,14 +11,13 @@ namespace Moba.Editor
     {
         public static void CaptureFromDisk()
         {
-            EditorSceneManager.OpenScene("Assets/Moba/Lane.unity");
+            EditorSceneManager.OpenScene(LaneBaker.ScenePath);
             Capture();
         }
 
-        [MenuItem("MOBA/Lane/Capture Battlefield")]
-        private static void Capture()
+        internal static string Capture()
         {
-            if (EditorSceneManager.GetActiveScene().path != "Assets/Moba/Lane.unity") throw new InvalidOperationException("Open Lane first.");
+            if (EditorSceneManager.GetActiveScene().path != LaneBaker.ScenePath) throw new InvalidOperationException("Open Lane first.");
             string dir = "Library/Moba/LaneViews/" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
             Directory.CreateDirectory(dir);
             var camera = new GameObject("Lane capture").AddComponent<Camera>();
@@ -41,6 +39,7 @@ namespace Moba.Editor
                 camera.transform.SetPositionAndRotation(Vector3.up * 80, Quaternion.Euler(90, 0, 0));
                 Render(camera, dir + "/overview.png", 2816, 704);
                 Debug.Log("Lane views: " + dir);
+                return dir;
             }
             finally
             {

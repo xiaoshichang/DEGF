@@ -125,17 +125,7 @@ namespace Moba.Editor
         {
             var mesh = new Mesh { name = "Lane foundations" };
             if (walls.Length == 0) return mesh;
-            var points = walls.SelectMany(r => r).Distinct().OrderBy(p => p).ToArray();
-            var ids = points.Select((p, i) => (p, i)).ToDictionary(x => x.p, x => x.i);
-            var edges = new List<int>();
-            foreach (var wall in walls)
-                for (int i = 0; i < wall.Length; ++i)
-                {
-                    edges.Add(ids[wall[i]]);
-                    edges.Add(ids[wall[(i + 1) % wall.Length]]);
-                }
-            var top = FPConstrainedDelaunay.Triangulate(points.Select(p => (long)p.X).ToArray(),
-                points.Select(p => (long)p.Y).ToArray(), edges.ToArray());
+            var top = LaneTriangulation.Triangulate(walls, out var points, out _);
             var vertices = points.Select(p => Point(p) + Vector3.up * .009f).ToList();
             var colors = Enumerable.Repeat(new Color(.048f, .027f, .014f, .58f), vertices.Count).ToList();
             var dust = top.Reverse().ToList();

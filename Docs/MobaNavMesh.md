@@ -34,7 +34,7 @@
 
 ## 从场景到地图文件
 
-沿用 [LaneBaker](../Client/MOBA/Assets/Moba/Editor/LaneBaker.cs) 的 `MOBA/Lane/Open Authoring Scene`、`Bake Active Scene` 和 `Show Navigation` 入口。以下步骤编号同时用于 Bake 报告。B04～B09 对每个实际使用的碰撞半径分别记录，当前十名英雄只需 0.5 米一份。
+从 [MOBA/场景编辑器](../Client/MOBA/Assets/Moba/Editor/SceneEditorWindow.cs) 进入 Lane，在同一窗口内编辑地形、预览导航、烘焙发布和查看报告。退出时回到 Runtime。以下步骤编号同时用于 Bake 报告。B04～B09 对每个实际使用的寻路半径分别记录，当前十名英雄只需 0.5 米一份。
 
 | 步骤 | 输入 | 处理和输出 | 拒绝发布的典型原因 |
 | --- | --- | --- | --- |

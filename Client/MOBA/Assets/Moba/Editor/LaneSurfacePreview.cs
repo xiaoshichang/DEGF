@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Moba.Battle;
 using UnityEditor;
@@ -5,62 +6,115 @@ using UnityEngine;
 
 namespace Moba.Editor
 {
-    /// <summary>显示本次编辑几何的离线计算结果，不覆盖正式地图。</summary>
-    internal sealed class LaneSurfacePreview : EditorWindow
+    /// <summary>仅在 Scene 视图绘制。轮廓和导航面始终来自同一份已发布地图或预览。</summary>
+    internal sealed class LaneSurfacePreview
     {
-        private LanePolygons _terrain;
-        private NavMeshData[] _meshes;
+        private static readonly Color Wall = new(1f, .31f, .16f);
+        private static readonly Color Navigation = new(.12f, .80f, 1f);
+        private static readonly Color Clearance = new(.82f, 1f, .2f);
+        private Vector3[] _wallFill;
+        private readonly Vector3[] _triangle = new Vector3[3];
+        private BattleNavigationMap _map;
         private string[] _labels;
         private int _index;
         private NavMeshData _mesh;
         private Vector3 _start = new(16, 0, 0), _target = new(26, 0, 0);
-        private bool _route;
         private NavMeshPathfinder _pathfinder;
-        private bool _walls = true, _edges = true, _cells = true, _numbers;
+        private bool _walls, _edges, _cells, _numbers, _route;
+        internal bool IsPreview { get; private set; }
 
-        [MenuItem("MOBA/Lane/Preview Contours and Mesh")]
-        private static void Preview() => LaneBaker.Execute(true);
-
-        internal static void Display(LanePolygons terrain, NavMeshData[] meshes)
+        internal void SetMap(BattleNavigationMap map, bool preview)
         {
-            var window = GetWindow<LaneSurfacePreview>("Lane geometry");
-            window._terrain = terrain;
-            window._meshes = meshes;
-            window._labels = meshes.Select(m => $"{m.RadiusTicks / (decimal)NavPoint.Scale} m").ToArray();
-            window.SelectRadius(0);
+            _map = map;
+            IsPreview = preview;
+            _wallFill = null;
+            _labels = map.Surfaces.Select(m => $"{m.RadiusTicks / (decimal)NavPoint.Scale} 米").ToArray();
+            if (preview && !(_walls || _edges || _cells || _numbers || _route))
+                _cells = _edges = true;
+            SelectRadius(Math.Min(_index, _labels.Length - 1));
         }
 
         private void SelectRadius(int index)
         {
             _index = index;
-            _mesh = _meshes[index];
+            _mesh = _map.Surfaces[index];
             _pathfinder = new NavMeshPathfinder(_mesh);
             SceneView.RepaintAll();
         }
 
-        private void OnEnable() => SceneView.duringSceneGui += Draw;
-        private void OnDisable()
+        internal void DrawControls()
         {
-            SceneView.duringSceneGui -= Draw;
-            SceneView.RepaintAll();
+            EditorGUI.BeginChangeCheck();
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Label(IsPreview ? "场景高亮 · 本次预览" : "场景高亮 · 已发布", EditorStyles.boldLabel);
+                GUILayout.FlexibleSpace();
+                if (GUILayout.Button("清除高亮", EditorStyles.miniButton))
+                {
+                    _walls = _cells = _edges = _numbers = _route = false;
+                    SceneView.RepaintAll();
+                }
+            }
+            Row("墙体", Wall, ref _walls, "可通行边界", Clearance, ref _edges);
+            Row("导航网格", Navigation, ref _cells, "三角形编号", Color.white, ref _numbers);
+            _route = Toggle(EditorGUILayout.GetControlRect(), "路径与公共边", Color.yellow, _route);
+            if (_cells || _edges || _numbers || _route)
+            {
+                if (_labels.Length > 1)
+                {
+                    int index = EditorGUILayout.Popup("寻路半径", _index, _labels);
+                    if (index != _index) SelectRadius(index);
+                }
+                GUILayout.Label($"半径 {_labels[_index]}    {_mesh.TriangleCount} 个三角形    {_mesh.BoundaryCount} 条边界");
+            }
+            if (_edges)
+                EditorGUILayout.LabelField("黄绿线表示英雄中心能到达的边界，已为寻路半径留出空间。", EditorStyles.wordWrappedMiniLabel);
+            if (_route)
+                EditorGUILayout.HelpBox("在场景中拖动起点 S 和终点 E。红色表示首次阻挡，黄色为公共边，白色为路径。", MessageType.Info);
+            if (EditorGUI.EndChangeCheck()) SceneView.RepaintAll();
         }
 
-        private void OnGUI()
+        private static void Row(string left, Color a, ref bool first, string right, Color b, ref bool second)
         {
-            if (GUILayout.Button("Refresh from active Lane")) Preview();
-            if (_mesh == null) return;
-            int index = EditorGUILayout.Popup("Radius", _index, _labels);
-            if (index != _index) SelectRadius(index);
-            GUILayout.Label($"{_mesh.TriangleCount} triangles / {_mesh.BoundaryCount} boundary edges");
-            EditorGUI.BeginChangeCheck();
-            _walls = EditorGUILayout.Toggle("Terrain", _walls);
-            _edges = EditorGUILayout.Toggle("Clearance", _edges);
-            _cells = EditorGUILayout.Toggle("Regions / triangles", _cells);
-            _numbers = EditorGUILayout.Toggle("Triangle IDs", _numbers);
-            _route = EditorGUILayout.Toggle("Route / portals", _route);
-            if (_route)
-                EditorGUILayout.HelpBox("Drag S and E in Scene. Red is the first hit, yellow shows portals and white the route.", MessageType.Info);
-            if (EditorGUI.EndChangeCheck()) SceneView.RepaintAll();
+            var rect = EditorGUILayout.GetControlRect();
+            rect.width *= .5f;
+            first = Toggle(rect, left, a, first);
+            rect.x += rect.width;
+            second = Toggle(rect, right, b, second);
+        }
+
+        private static bool Toggle(Rect rect, string label, Color color, bool value)
+        {
+            EditorGUI.DrawRect(new Rect(rect.x, rect.center.y - 5, 10, 10), color);
+            rect.xMin += 16;
+            return EditorGUI.ToggleLeft(rect, label, value);
+        }
+
+        private Vector3[] BuildWallFill()
+        {
+            var rings = _map.Contours.Where(c => c.Kind == BattleTerrain.Wall).Select(c => c.Points.ToArray()).ToArray();
+            if (rings.Length == 0) return Array.Empty<Vector3>();
+            var triangles = LaneTriangulation.Triangulate(rings, out var points, out _);
+            return triangles.Select(i => World(points[i])).ToArray();
+        }
+
+        private void DrawWalls()
+        {
+            var points = _wallFill ??= BuildWallFill();
+            Handles.color = new Color(Wall.r, Wall.g, Wall.b, .54f);
+            for (int i = 0; i < points.Length; i += 3)
+            {
+                Array.Copy(points, i, _triangle, 0, 3);
+                Handles.DrawAAConvexPolygon(_triangle);
+            }
+            Handles.color = Wall;
+            foreach (var ring in _map.Contours)
+            {
+                if (ring.Kind != BattleTerrain.Wall) continue;
+                var p = ring.Points;
+                for (int i = 0; i < p.Count; i++)
+                    Handles.DrawLine(World(p[i]), World(p[(i + 1) % p.Count]), 2);
+            }
         }
 
         private static Vector3 World(NavPoint p) => new((float)p.X / NavPoint.Scale, 0.06f, (float)p.Y / NavPoint.Scale);
@@ -82,7 +136,7 @@ namespace Moba.Editor
             var target = Point(_target);
             if (!_pathfinder.Query.CanStand(start))
             {
-                Handles.Label(_start, "Blocked");
+                Handles.Label(_start, "起点不可通行");
                 return;
             }
             if (!_pathfinder.Query.TraceSegment(start, target, out var hit))
@@ -106,43 +160,47 @@ namespace Moba.Editor
             }
         }
 
-        private void Draw(SceneView view)
+        internal void Draw()
         {
-            if (_mesh == null) return;
-            if (_route) DrawRoute();
-            if (Event.current.type != EventType.Repaint) return;
             using var scope = new Handles.DrawingScope(Color.white);
-            if (_cells || _numbers)
+            if (Event.current.type == EventType.Repaint)
             {
-                for (int i = 0; i < _mesh.TriangleCount; ++i)
+                if (_walls) DrawWalls();
+                if (_cells || _numbers) DrawMesh();
+                if (_edges)
                 {
-                    var a = World(_mesh.Vertex(3 * i));
-                    var b = World(_mesh.Vertex(3 * i + 1));
-                    var c = World(_mesh.Vertex(3 * i + 2));
-                    if (_cells)
+                    Handles.color = Clearance;
+                    for (int i = 0; i < _mesh.BoundaryCount; ++i)
                     {
-                        Handles.color = Color.HSVToRGB((0.52f + _mesh.Region(i) * 0.618f) % 1, 0.72f, 1);
-                        Handles.DrawLine(a, b);
-                        Handles.DrawLine(b, c);
-                        Handles.DrawLine(c, a);
+                        int e = _mesh.Boundary(i);
+                        Handles.DrawLine(World(_mesh.Vertex(e)), World(_mesh.Vertex(NavMeshData.Next(e))), 3);
                     }
-                    if (_numbers) Handles.Label((a + b + c) / 3, i.ToString());
                 }
             }
-            if (_walls)
+            if (_route) DrawRoute();
+        }
+
+        private void DrawMesh()
+        {
+            for (int i = 0; i < _mesh.TriangleCount; ++i)
             {
-                Handles.color = Color.yellow;
-                foreach (var ring in _terrain.Walls)
-                    for (int i = 0; i < ring.Length; ++i)
-                        Handles.DrawLine(World(ring[i]), World(ring[(i + 1) % ring.Length]), 3);
-            }
-            if (_edges)
-            {
-                Handles.color = Color.green;
-                for (int i = 0; i < _mesh.BoundaryCount; ++i)
+                int edge = 3 * i;
+                for (int j = 0; j < 3; ++j) _triangle[j] = World(_mesh.Vertex(edge + j));
+                if (_cells)
                 {
-                    int e = _mesh.Boundary(i);
-                    Handles.DrawLine(World(_mesh.Vertex(e)), World(_mesh.Vertex(NavMeshData.Next(e))), 3);
+                    int region = _mesh.Region(i);
+                    Color color = region == 0 ? Navigation : Color.HSVToRGB((.52f + region * .618f) % 1, .72f, 1);
+                    Handles.color = new Color(color.r, color.g, color.b, .23f);
+                    Handles.DrawAAConvexPolygon(_triangle);
+                    Handles.color = color;
+                    for (int j = 0; j < 3; ++j)
+                        if (_mesh.Across(edge + j) < edge)
+                            Handles.DrawLine(_triangle[j], _triangle[(j + 1) % 3]);
+                }
+                if (_numbers)
+                {
+                    Handles.color = Color.white;
+                    Handles.Label((_triangle[0] + _triangle[1] + _triangle[2]) / 3, i.ToString());
                 }
             }
         }

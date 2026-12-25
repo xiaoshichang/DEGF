@@ -11,6 +11,8 @@ namespace Moba.Battle
         public const uint UnitLayer = 1u;
         public const uint TerrainLayer = 2u;
         private readonly Dictionary<ColliderId, BattleEntityId> _owners = new();
+        private readonly Dictionary<ColliderId, int> _terrainEdges = new();
+        private BattleNavigationMap _map;
         private ICollisionWorld2D _world;
 
         public int Count => _world.Count;
@@ -23,6 +25,8 @@ namespace Moba.Battle
         protected override void OnUnInit()
         {
             _owners.Clear();
+            _terrainEdges.Clear();
+            _map = null;
             _world?.UnInit();
             _world = null;
         }
@@ -35,6 +39,27 @@ namespace Moba.Battle
         }
 
         internal ColliderId AddTerrain(AABB2D box) => _world.Add(box, FixedVector2.Zero, TerrainLayer);
+
+        /// <summary>按地图轮廓顺序分配稳定边号。场地与墙体共用地形层，角色的净空轮廓不进碰撞世界。</summary>
+        internal void RegisterTerrain(BattleNavigationMap map)
+        {
+            _map = map;
+            foreach (var ring in map.Contours)
+            {
+                if (ring.Kind != BattleTerrain.Ground && ring.Kind != BattleTerrain.Wall) continue;
+                var points = ring.Points;
+                for (int i = 0; i < points.Count; ++i)
+                {
+                    var edge = new Segment2D(points[i].Position, points[(i + 1) % points.Count].Position);
+                    var id = _world.Add(edge, FixedVector2.Zero, TerrainLayer);
+                    _terrainEdges.Add(id, _terrainEdges.Count);
+                }
+            }
+        }
+
+        public bool TryGetTerrainEdge(ColliderId id, out int edge) => _terrainEdges.TryGetValue(id, out edge);
+
+        public bool IsTerrain(FixedVector2 position) => (_map.TerrainAt(new NavPoint(position)) & BattleTerrain.Wall) != 0;
 
         public bool RemoveCollider(ColliderId id)
         {

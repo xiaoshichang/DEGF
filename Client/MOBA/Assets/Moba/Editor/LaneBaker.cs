@@ -47,10 +47,9 @@ namespace Moba.Editor
                     contours = LaneContour.Collect(regions.transform);
                     report.Detail("scene.jsonl", contours.Select(c => JsonUtility.ToJson(c)));
                 }, scene.path);
-                report.Run(2, () =>
-                {
-                    report.Detail("rings.txt", contours.Select(c => $"{c.usage} {c.source} {string.Join(" ", c.Quantize())}"));
-                }, "scene.jsonl");
+                var polygons = new LanePolygons();
+                report.Run(2, () => polygons.Quantize(contours, report), "scene.jsonl");
+                polygons.Build(report);
 
                 BattleNavigationMap map = null;
                 report.Run(9, () =>

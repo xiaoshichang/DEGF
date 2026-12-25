@@ -75,6 +75,7 @@ namespace Moba.Editor
         internal void Run(int number, Action action, params string[] inputs)
         {
             _current = steps[number - 1];
+            if (number >= 4 && number <= 9) _current.radiusTicks = LanePolygons.Radius;
             _current.inputs.AddRange(inputs);
             _current.reason = null;
             var timer = Stopwatch.StartNew();

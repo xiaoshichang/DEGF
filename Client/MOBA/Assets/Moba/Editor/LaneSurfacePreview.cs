@@ -9,6 +9,9 @@ namespace Moba.Editor
     {
         private LanePolygons _terrain;
         private NavMeshData _mesh;
+        private Vector3 _start = new(16, 0, 0), _target = new(26, 0, 0);
+        private bool _route;
+        private NavMeshPathfinder _pathfinder;
         private bool _walls = true, _edges = true, _cells = true, _numbers;
 
         [MenuItem("MOBA/Lane/Preview Contours and Mesh")]
@@ -19,6 +22,7 @@ namespace Moba.Editor
             var window = GetWindow<LaneSurfacePreview>("Lane geometry");
             window._terrain = terrain;
             window._mesh = mesh;
+            window._pathfinder = new NavMeshPathfinder(mesh);
             SceneView.RepaintAll();
         }
 
@@ -39,14 +43,60 @@ namespace Moba.Editor
             _edges = EditorGUILayout.Toggle("Clearance", _edges);
             _cells = EditorGUILayout.Toggle("Regions / triangles", _cells);
             _numbers = EditorGUILayout.Toggle("Triangle IDs", _numbers);
+            _route = EditorGUILayout.Toggle("Route / portals", _route);
+            if (_route)
+                EditorGUILayout.HelpBox("Drag S and E in Scene. Red is the first hit, yellow shows portals and white the route.", MessageType.Info);
             if (EditorGUI.EndChangeCheck()) SceneView.RepaintAll();
         }
 
         private static Vector3 World(NavPoint p) => new((float)p.X / NavPoint.Scale, 0.06f, (float)p.Y / NavPoint.Scale);
 
+        private void DrawRoute()
+        {
+            using var scope = new Handles.DrawingScope(Color.white);
+            Vector3 Drag(Vector3 p, string label)
+            {
+                Handles.Label(p + Vector3.forward * 0.6f, label);
+                return Handles.Slider2D(p, Vector3.up, Vector3.right, Vector3.forward,
+                    HandleUtility.GetHandleSize(p) * .12f, Handles.DotHandleCap, Vector2.zero);
+            }
+            NavPoint Point(Vector3 p) => new(Mathf.RoundToInt(p.x * NavPoint.Scale), Mathf.RoundToInt(p.z * NavPoint.Scale));
+            _start = Drag(_start, "S");
+            _target = Drag(_target, "E");
+            if (Event.current.type != EventType.Repaint) return;
+            var start = Point(_start);
+            var target = Point(_target);
+            if (!_pathfinder.Query.CanStand(start))
+            {
+                Handles.Label(_start, "Blocked");
+                return;
+            }
+            if (!_pathfinder.Query.TraceSegment(start, target, out var hit))
+            {
+                Handles.color = Color.red;
+                Handles.DrawLine(World(start), World(hit.Position), 3);
+                Handles.DrawWireDisc(World(hit.Position), Vector3.up, .2f);
+            }
+            var path = _pathfinder.FindPath(start, target);
+            Handles.color = Color.yellow;
+            foreach (int edge in _pathfinder.EntryEdges)
+                Handles.DrawLine(World(_mesh.Vertex(edge)), World(_mesh.Vertex(NavMeshData.Next(edge))), 2);
+            Handles.color = Color.white;
+            var previous = World(start);
+            foreach (var corner in path)
+            {
+                var next = World(new NavPoint(corner));
+                Handles.DrawLine(previous, next, 4);
+                Handles.DrawWireDisc(next, Vector3.up, .1f);
+                previous = next;
+            }
+        }
+
         private void Draw(SceneView view)
         {
-            if (_mesh == null || Event.current.type != EventType.Repaint) return;
+            if (_mesh == null) return;
+            if (_route) DrawRoute();
+            if (Event.current.type != EventType.Repaint) return;
             using var scope = new Handles.DrawingScope(Color.white);
             if (_cells || _numbers)
             {

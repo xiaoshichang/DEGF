@@ -1,14 +1,14 @@
 {
   "milestones": ["M6-07", "M6-07F"],
   "intent": "M12 零移速或顶墙时摇杆仍代表单次攻击。",
-  "flow": "太史慈朝墙持续推杆，或将移速降到零后推杆，攻击身后的目标。",
+  "flow": "太史慈站在 x=20 的墙体净空边缘 (19.4978, 0) 朝墙持续推杆，或将移速降到零后推杆，攻击身后的目标。",
   "expected": "出手后恢复手动控制，零速待机、顶墙跑步，位置不变且只出手一次。",
   "duration": 1.2,
   "initial": {
     "seed": 100,
     "heroes": [
-      {"seat": 1, "heroId": 1002, "position": [19.2499, 0]},
-      {"seat": 6, "heroId": 1001, "position": [14.4999, 0]}
+      {"seat": 1, "heroId": 1002, "position": [19.4978, 0]},
+      {"seat": 6, "heroId": 1001, "position": [14.7478, 0]}
     ]
   },
   "inputs": [
@@ -31,7 +31,7 @@
       "releases": [
         {"at": 0.3, "action": 1, "command": 2, "target": 6}
       ],
-      "position": [19.2499, 0],
+      "position": [19.4978, 0],
       "control": "Manual",
       "animation": "Run"
     }

@@ -38,8 +38,6 @@ namespace Moba.Battle
             return id;
         }
 
-        internal ColliderId AddTerrain(AABB2D box) => _world.Add(box, FixedVector2.Zero, TerrainLayer);
-
         /// <summary>按地图轮廓顺序分配稳定边号。场地与墙体共用地形层，角色的净空轮廓不进碰撞世界。</summary>
         internal void RegisterTerrain(BattleNavigationMap map)
         {

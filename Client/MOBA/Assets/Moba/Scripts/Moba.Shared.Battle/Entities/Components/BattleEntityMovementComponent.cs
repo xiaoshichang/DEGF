@@ -120,6 +120,9 @@ namespace Moba.Battle
                 }
                 var traveled = _state.Traveled + distance;
                 var end = traveled < length ? FixedVector2.MoveTowards(origin, target, traveled) : target;
+                // 路径段已校验。沿斜边插值可能偏到墙内一个刻度，按角色本步位置选择合法邻点。
+                if (traveled < length)
+                    end = navigation.Query(radius).Snap(new NavPoint(transform.Position), new NavPoint(end)).Position;
                 // 目标尚未达到重规划阈值也可能已靠近，本步逐段截停，不能穿过整个射程圆。
                 if (Chase.TargetPosition != Chase.LastTargetPosition
                     && BattleChase.TryEnterRange(transform.Position, end, Chase.TargetPosition, Chase.LastCastRange, out var stop)

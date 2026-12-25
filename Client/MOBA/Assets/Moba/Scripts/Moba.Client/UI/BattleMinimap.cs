@@ -63,18 +63,19 @@ namespace Moba.Client
 
         private static Texture2D DrawTerrain(BattleNavigationMap map)
         {
-            const int width = Width * BattleNavigationMap.Precision / BattleNavigationMap.Step;
-            const int height = Height * BattleNavigationMap.Precision / BattleNavigationMap.Step;
-            const int left = (BattleNavigationMap.Size - width) / 2;
-            const int bottom = (BattleNavigationMap.Size - height) / 2;
+            const int pixelsPerMeter = 4;
+            const int width = Width * pixelsPerMeter, height = Height * pixelsPerMeter;
+            int Coordinate(int pixel, int size) => (2 * pixel + 1 - size) * NavPoint.Scale / (2 * pixelsPerMeter);
+            var mesh = map.Surface(map.Radius);
             var pixels = new Color32[width * height];
             for (int y = 0; y < height; ++y)
             {
                 for (int x = 0; x < width; ++x)
                 {
-                    var cell = map.TerrainAt(left + x, bottom + y);
+                    var point = new NavPoint(Coordinate(x, width), Coordinate(y, height));
+                    var cell = map.TerrainAt(point);
                     pixels[y * width + x] = (cell & BattleTerrain.Wall) != 0 ? new Color32(11, 24, 39, 255)
-                        : (cell & BattleTerrain.Blocked) != 0 ? new Color32(22, 49, 62, 255)
+                        : mesh.FindTriangle(point) < 0 ? new Color32(22, 49, 62, 255)
                         : (cell & BattleTerrain.Base) != 0 ? (x < width / 2 ? new Color32(35, 135, 191, 255) : new Color32(187, 71, 77, 255))
                         : (cell & BattleTerrain.Lane) != 0 ? new Color32(70, 132, 137, 255)
                         : new Color32(32, 80, 88, 255);

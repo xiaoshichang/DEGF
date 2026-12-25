@@ -104,7 +104,7 @@ namespace Moba.Battle
             return hash;
         }
 
-        public void WriteSurface(Stream output)
+        public void Write(Stream output)
         {
             using var bytes = new MemoryStream();
             using var writer = new BinaryWriter(bytes, Encoding.UTF8, true);
@@ -145,7 +145,7 @@ namespace Moba.Battle
             }
         }
 
-        public static BattleNavigationMap ReadSurface(Stream stream)
+        public static BattleNavigationMap Read(Stream stream)
         {
             using var input = new BinaryReader(stream, Encoding.UTF8, true);
             long length = stream.Length - stream.Position;

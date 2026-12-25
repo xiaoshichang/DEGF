@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using FixedNumerics;
 using Moba.Battle;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -12,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace Moba.Editor
 {
-    /// <summary>编辑 Lane 场景里的地形盒，烘焙时同步导出地图数据和表现预制体。</summary>
+    /// <summary>编辑 Lane 场景里的地形轮廓，烘焙时同步导出地图数据和表现预制体。</summary>
     public static class LaneBaker
     {
         internal const string Folder = "Assets/Moba/Asb/Map/";
@@ -70,21 +69,6 @@ namespace Moba.Editor
                 {
                     surface = LaneSurfaceCheck.Create(polygons, mesh, report);
                 }, "walls.txt", "boundary.txt", "topology.txt", "edges.txt", "index.txt");
-                BattleNavigationMap map = null;
-                if (!previewOnly)
-                {
-                    if (boxes.Length != contours.Count) throw new InvalidDataException("Free contours require MNAV v2.");
-                    var regions = new List<TerrainRect>();
-                    foreach (var box in boxes)
-                    {
-                        if (box.transform.rotation != Quaternion.identity) throw new InvalidDataException("Rotated boxes require MNAV v2.");
-                        var b = box.bounds;
-                        var kind = Enum.Parse<BattleTerrain>(box.name.Split(' ')[0]);
-                        regions.Add(new TerrainRect(kind, Grid(b.min.x), Grid(b.min.z), Grid(b.max.x), Grid(b.max.z)));
-                    }
-                    map = BattleNavigationMap.Bake(regions, FixedPoint.FromRatio(1, 2));
-                }
-
                 report.Run(10, () =>
                 {
                     root = new GameObject("Lane");
@@ -95,21 +79,18 @@ namespace Moba.Editor
                 string candidate = report.directory + "/Lane.bytes";
                 report.Run(11, () =>
                 {
-                    string path = report.directory + "/Surface.bytes";
-                    using (var stream = File.Create(path)) surface.WriteSurface(stream);
+                    string path = candidate;
+                    using (var stream = File.Create(path)) surface.Write(stream);
                     using (var stream = File.OpenRead(path))
                     {
-                        var decoded = BattleNavigationMap.ReadSurface(stream);
+                        var decoded = BattleNavigationMap.Read(stream);
                         var check = decoded.Surface(surface.Radius);
                         if (check.TriangleCount != mesh.TriangleCount || surface.ContentHash != decoded.ContentHash
                             || !LaneSurfaceCheck.CheckSpawns(check).SequenceEqual(LaneSurfaceCheck.CheckSpawns(mesh)))
                             throw new InvalidDataException("MNAV readback differs from source.");
                     }
                     report.Record(path);
-                    if (previewOnly) return;
-                    using (var stream = File.Create(candidate)) map.Write(stream);
-                    using (var stream = File.OpenRead(candidate)) BattleNavigationMap.Read(stream);
-                    report.Record(candidate);
+
                 }, "rings.txt", "walls.txt", "vertices.txt", "triangles.txt", "topology.txt", "index.txt", "clearance.txt", "spawn.txt");
                 if (previewOnly)
                 {
@@ -164,15 +145,6 @@ namespace Moba.Editor
             }
         }
 
-        private static int Grid(float value)
-        {
-            float cell = (value + BattleNavigationMap.HalfExtent) / BattleNavigationMap.CellSize.ToFloat();
-            if (Mathf.Abs(cell - Mathf.Round(cell)) > .001f)
-            {
-                throw new InvalidDataException($"Align terrain edges to the quarter-meter grid. Invalid coordinate {value}.");
-            }
-            return Mathf.RoundToInt(cell);
-        }
     }
 
     public sealed class LanePreview : EditorWindow
@@ -198,16 +170,18 @@ namespace Moba.Editor
 
         internal static Texture2D CreateTexture(BattleNavigationMap map)
         {
-            const int size = BattleNavigationMap.Size;
+            const int size = 800;
+            var mesh = map.Surface(map.Radius);
             var texture = new Texture2D(size, size, TextureFormat.RGB24, false) { filterMode = FilterMode.Point };
             var pixels = new Color32[size * size];
             for (int y = 0; y < size; ++y)
             {
                 for (int x = 0; x < size; ++x)
                 {
-                    var terrain = map.TerrainAt(x, y);
+                    var point = new NavPoint((2 * x + 1 - size) * NavPoint.Limit / size, (2 * y + 1 - size) * NavPoint.Limit / size);
+                    var terrain = map.TerrainAt(point);
                     pixels[y * size + x] = (terrain & BattleTerrain.Wall) != 0 ? new Color32(26, 32, 44, 255)
-                        : !map.CanStand(x, y) ? new Color32(224, 114, 70, 255)
+                        : mesh.FindTriangle(point) < 0 ? new Color32(224, 114, 70, 255)
                         : (terrain & BattleTerrain.Base) != 0 ? new Color32(102, 183, 222, 255)
                         : (terrain & BattleTerrain.Lane) != 0 ? new Color32(238, 207, 146, 255)
                         : new Color32(82, 146, 112, 255);

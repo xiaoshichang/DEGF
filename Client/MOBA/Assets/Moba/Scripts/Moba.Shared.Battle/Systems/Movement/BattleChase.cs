@@ -45,7 +45,7 @@ namespace Moba.Battle
             var path = navigation.FindPath(start, target, hero.Collision.Radius);
             if (path.Length == 0) return BattleChaseFailure.NoPath;
 
-            // 导航可能将目标投影到可站立格。只接受能进入真实射程的路径，按首次入圈点裁剪。
+            // 导航可能将目标投影到可站立区域。只接受能进入真实射程的路径，按首次入圈点裁剪。
             var from = start;
             for (int i = 0; i < path.Length; ++i)
             {

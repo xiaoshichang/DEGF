@@ -22,6 +22,7 @@ namespace Moba.Client
         internal int LocalSlot { get; private set; }
         internal Vector3 LocalPosition => HeroPosition(LocalSlot);
         internal Vector3 HeroPosition(int slot) => _views[slot].Position;
+        internal float HeroScale(int slot) => _views[slot].Scale;
         internal Sprite HeroIcon(int slot) => _views[slot].Icon;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal Vector3 LocalForward => _views[LocalSlot].Forward;
@@ -91,7 +92,7 @@ namespace Moba.Client
             var after = BattleHeroPose.SamplePosition(previous, current, alpha, _navigation);
             if (_correction.Enabled)
             {
-                _correction.AddCorrection(before, after, current.CollisionRadius, _navigation);
+                _correction.AddCorrection(before, after, current.PathingRadius, _navigation);
             }
             return Vector3.Distance(before, after);
         }
@@ -138,7 +139,7 @@ namespace Moba.Client
                         _renderingChase = chase;
                         _correction.Reset();
                         if (_correction.Enabled)
-                            _correction.AddCorrection(LocalPosition, pose.position, frame.PredictedCurrent.CollisionRadius, _navigation);
+                            _correction.AddCorrection(LocalPosition, pose.position, frame.PredictedCurrent.PathingRadius, _navigation);
                     }
                     if (_correction.Enabled)
                     {
@@ -151,7 +152,7 @@ namespace Moba.Client
                     if (i == frame.PredictedSlot) ResetCorrection();
                     pose = BattleHeroPose.Sample(frame.Heroes[i], next[i], frame.RenderAlpha, _navigation, false);
                 }
-                _views[i].ApplyPose(pose, maxTurnDegrees);
+                _views[i].ApplyPose(pose, maxTurnDegrees, displayed.CollisionRadius.ToFloat());
             }
             _animations.Sample(frame, predictedSlot);
         }

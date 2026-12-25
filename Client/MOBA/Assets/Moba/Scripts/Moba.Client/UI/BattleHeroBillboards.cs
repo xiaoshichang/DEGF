@@ -83,7 +83,7 @@ namespace Moba.Client
             for (int slot = 0; slot < Plates.Length; ++slot)
             {
                 var plate = Plates[slot];
-                var screen = camera.WorldToScreenPoint(views.HeroPosition(slot) + Vector3.up * 2.6f);
+                var screen = camera.WorldToScreenPoint(views.HeroPosition(slot) + Vector3.up * (2.6f * views.HeroScale(slot)));
                 bool visible = screen.z > 0 && viewport.Contains(screen);
                 if (plate.gameObject.activeSelf != visible)
                 {

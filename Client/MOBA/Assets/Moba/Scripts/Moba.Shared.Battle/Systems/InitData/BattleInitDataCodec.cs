@@ -146,6 +146,7 @@ namespace Moba.Battle
                 Add(a.AttackIntervalSeconds.Raw);
                 Add(a.AttackWindupSeconds.Raw);
                 Add(a.CollisionRadius.Raw);
+                Add(definition.PathingRadius.Raw);
                 AddAbility(definition.BasicAttack);
                 Add(definition.AttackRecoverySeconds.Raw);
                 Add(definition.AttackProjectileSpeed.Raw);

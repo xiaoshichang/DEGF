@@ -42,7 +42,7 @@ namespace Moba.Battle
             }
 
             var start = hero.Transform.Position;
-            var path = navigation.FindPath(start, target, hero.Collision.Radius);
+            var path = navigation.FindPath(start, target, hero.Definition.PathingRadius);
             if (path.Length == 0) return BattleChaseFailure.NoPath;
 
             // 导航可能将目标投影到可站立区域。只接受能进入真实射程的路径，按首次入圈点裁剪。
@@ -50,7 +50,7 @@ namespace Moba.Battle
             for (int i = 0; i < path.Length; ++i)
             {
                 if (i == BattleMovementCodec.MaxCorners) return BattleChaseFailure.PathTooLong;
-                if (TryEnterRange(from, path[i], target, range, out var end) && navigation.CanMove(from, end, hero.Collision.Radius))
+                if (TryEnterRange(from, path[i], target, range, out var end) && navigation.CanMove(from, end, hero.Definition.PathingRadius))
                 {
                     path[i] = end;
                     Array.Resize(ref path, i + 1);

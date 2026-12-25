@@ -105,6 +105,7 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 | `battle.attr.add MoveSpeed MultiplyAdditive 0.3` | 加速 30%，静止期间也同步新移速 |
 | `battle.attr.add MoveSpeed MultiplyCompound 0.55` | 减速 45%，多个减速取最低的剩余倍率 |
 | `battle.attr.add AttackRange AddBase 1.5` | 普攻射程增加 1.5 米，联动攻击圈与追击停步距离 |
+| `battle.attr.add CollisionRadius MultiplyAdditive 0.3` | 战斗碰撞半径和模型体型增加 30%，寻路半径保持不变 |
 | `battle.attr.add AttackSpeedBonus AddBase 0.3` | 攻速加成增加 30 个百分点，联动普攻间隔 |
 | `battle.attr.update 1 MaxHealth AddBase 800` | 将句柄 1 的修正替换为增加 800 最大生命，保留其他句柄 |
 | `battle.attr.remove 1` | 撤销句柄 1 的修正 |
@@ -326,7 +327,7 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 | 1009 | 貂蝉（Diao Chan） · 梦境术士 | [Oracle](../Client/MOBA/Assets/Moba/Asb/Character/Oracle) |
 | 1010 | 许褚（Xu Chu） · 破阵武僧 | [Monk](../Client/MOBA/Assets/Moba/Asb/Character/Monk) |
 
-`attributes` 保存 [11 项基础属性](MobaHeroAttributes.md)，普攻间隔和前摇分别为 `attackIntervalSeconds` 和 `attackWindupSeconds`。`basicAttack.type` 区分近战 `Melee` 和远程 `Ranged`。`basicAttack.recoverySeconds` 是非负后摇秒数。`basicAttack.projectileSpeed` 以米/秒计，远程必须为正，近战省略或填零。英雄移动使用本单位的有效移速。
+`attributes` 保存 [11 项基础属性](MobaHeroAttributes.md) 和静态寻路半径 `pathingRadius`，普攻间隔和前摇分别为 `attackIntervalSeconds` 和 `attackWindupSeconds`。`basicAttack.type` 区分近战 `Melee` 和远程 `Ranged`。`basicAttack.recoverySeconds` 是非负后摇秒数。`basicAttack.projectileSpeed` 以米/秒计，远程必须为正，近战省略或填零。英雄移动使用本单位的有效移速。
 
 [技能配置目录](../Data/MOBA/Json/Ability) 中的 30 份 [AbilityConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/AbilityConfig.cs) 由 SG 生成的 `AbilityConfigLoader` 加载。
 各英雄的 `abilities` 按 `slot` 绑定 `abilityId`。必须各有一个 `Skill1`、`Skill2`、`Skill3`，数组顺序无关。同一英雄的三个 ID 须互异且存在。第 0 槽 `BasicAttack` 由 `basicAttack.type` 自动装配。ID 1、2 分别留给内置近战和远程普攻，技能 JSON 不能占用。
@@ -460,7 +461,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 - 服务器按席位号生成 [BattleSeat](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/BattleSeat.cs) 阵容。真人保留所选英雄，
   AI 按席位顺序循环使用升序英雄 ID，`AvatarId` 为空。AI 不创建局外 Avatar、连接或输入队列，不参与房主转移和就绪校验。
 - 房间从本局分配器按席位取 ID，生成随机种子和出生姿态。原型阵型的蓝、红队分别在 X = −65、+65 处面向对方，队内 Y 依次为 −4、−2、0、2、4。
-  同队相邻中心间隔 2 米，此阵型要求 `0 < CollisionRadius < 1`，确保初始碰撞体互不接触。
+  同队相邻中心间隔 2 米，此阵型要求 `0 < PathingRadius < 1`。英雄编辑器的「移动」区配置寻路半径，「基础信息」区配置战斗碰撞半径 `CollisionRadius`。新增寻路半径时需要重新烘焙地图。
 - 服务端一次编码[开局数据](Protocol/MobaBattleSerialization.md#开局数据)，同一局向各真人发送相同的 593 字节。静态定义只传英雄 ID 和四个能力 ID。客户端核对协议、布局摘要、配置摘要、房间和本人席位后，使用统一的 `BattleStartTimeUs` 启动。
   接管会话从空间快照取得对局 ID，通过 `RequestBattleLineup(roomId, battleId)` 取得原始开局包。发送成功后仅该成员下一份快照从全量开始。
   开局包只描述第 0 帧，不能恢复进行中的动态玩法状态。

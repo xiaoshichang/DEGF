@@ -40,6 +40,7 @@ namespace Moba.Share.Data
         [DataMember(Name = "attackIntervalSeconds", Order = 8, IsRequired = true)] public double AttackIntervalSeconds;
         [DataMember(Name = "attackWindupSeconds", Order = 9, IsRequired = true)] public double AttackWindupSeconds;
         [DataMember(Name = "collisionRadius", Order = 10, IsRequired = true)] public double CollisionRadius;
+        [DataMember(Name = "pathingRadius", Order = 11, IsRequired = true)] public double PathingRadius;
     }
 
     [Serializable, DataContract]

@@ -110,7 +110,7 @@ internal sealed class BattleAttributeCommands
         text.AppendLine($"HP {a.Health.CurrentValue}/{a.MaxHealth.CurrentValue}  MP {a.Mana.CurrentValue}/{a.MaxMana.CurrentValue}");
         text.AppendLine($"AttackDamage {a.AttackDamage.CurrentValue}  AbilityPower {a.AbilityPower.CurrentValue}");
         text.AppendLine($"Armor {a.Armor.CurrentValue}  MagicResist {a.MagicResist.CurrentValue}  Tenacity {a.Tenacity.CurrentValue}");
-        text.AppendLine($"MoveSpeed {a.MoveSpeed.CurrentValue}  CollisionRadius {a.CollisionRadius.CurrentValue}  AttackRange {a.AttackRange.CurrentValue}");
+        text.AppendLine($"MoveSpeed {a.MoveSpeed.CurrentValue}  PathingRadius {hero.Definition.PathingRadius}  CollisionRadius {a.CollisionRadius.CurrentValue}  AttackRange {a.AttackRange.CurrentValue}");
         text.AppendLine($"AttackInterval {a.AttackIntervalSeconds.CurrentValue}s  AttackWindup {a.AttackWindupSeconds.CurrentValue}s");
         text.AppendLine($"AttackSpeedBonus {a.AttackSpeedBonus.CurrentValue}  HealingReceivedMultiplier {a.HealingReceivedMultiplier.CurrentValue}");
         foreach (var (handle, modifier) in a.EnumerateModifiers())

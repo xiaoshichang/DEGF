@@ -43,7 +43,7 @@ namespace Moba.Client
 
             var end = ToWorld(to.Position);
             // 只对相邻权威或预测位置插值。直线受阻时保持前帧位置，禁止在表现层切过墙角。
-            return navigation.CanMove(from.Position, to.Position, from.CollisionRadius) ? Vector3.Lerp(start, end, alpha) : start;
+            return navigation.CanMove(from.Position, to.Position, from.PathingRadius) ? Vector3.Lerp(start, end, alpha) : start;
         }
     }
 }

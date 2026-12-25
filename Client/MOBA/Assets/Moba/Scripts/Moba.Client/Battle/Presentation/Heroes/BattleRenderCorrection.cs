@@ -52,9 +52,9 @@ namespace Moba.Client
             else if (_smoother.Offset.sqrMagnitude > 0)
             {
                 // 英雄可能已绕过墙角。裁剪后的候选点也不能从上一次显示位置切过障碍。
-                ConstrainOffset(position, hero.CollisionRadius, navigation);
+                ConstrainOffset(position, hero.PathingRadius, navigation);
                 Vector3 candidate = position + _smoother.Offset;
-                if (!_lastDisplayed.HasValue || navigation.CanMove(ToGround(_lastDisplayed.Value), ToGround(candidate), hero.CollisionRadius))
+                if (!_lastDisplayed.HasValue || navigation.CanMove(ToGround(_lastDisplayed.Value), ToGround(candidate), hero.PathingRadius))
                 {
                     position = candidate;
                 }

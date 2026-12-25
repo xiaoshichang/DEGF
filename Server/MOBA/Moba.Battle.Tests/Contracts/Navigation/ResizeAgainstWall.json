@@ -1,0 +1,47 @@
+{
+  "format": "contract",
+  "milestones": ["M6-Map"],
+  "intent": "验证贴墙改变战斗碰撞半径时，寻路半径和移动边界保持不变。",
+  "flow": "向右顶墙，依次放大 30%、缩小 20%、移除体型修正。解码增量快照，客户端恢复各阶段并回退到变大时。",
+  "expected": "中心始终停在 X=19.4978，寻路半径固定为 0.5 米。战斗半径和碰撞组件同步变化，回退时还原。",
+  "initial": {
+    "duration": 0.5,
+    "seed": 100,
+    "heroes": [{"seat": 1, "heroId": 1001, "position": [19.4, 0]}]
+  },
+  "inputs": [
+    {"op": "schedule", "commands": [
+      {"at": 0, "actor": 1, "op": "Move", "stick": [127, 0]},
+      {"at": 0.1, "actor": 1, "op": "Add", "attribute": "CollisionRadius", "modifier": "MultiplyAdditive", "magnitude": 0.3},
+      {"at": 0.2, "actor": 1, "op": "Update", "handle": 1, "attribute": "CollisionRadius", "modifier": "MultiplyAdditive", "magnitude": -0.2},
+      {"at": 0.3, "actor": 1, "op": "Remove", "handle": 1}
+    ]},
+    {"op": "start", "record": true},
+    {"op": "network", "action": "capture"},
+    {"op": "close"},
+    {"op": "recording", "action": "open"},
+    {"op": "network", "action": "proxy", "actor": 1, "predict": true, "fromReplay": true},
+    {"op": "network", "action": "snapshot", "frame": 2, "as": "before"},
+    {"op": "network", "action": "snapshot", "frame": 5, "as": "large"},
+    {"op": "network", "action": "snapshot", "frame": 8, "as": "small"},
+    {"op": "network", "action": "snapshot", "frame": 12, "as": "after"},
+    {"op": "network", "action": "restore", "frame": 5},
+    {"op": "network", "action": "client", "as": "grown"},
+    {"op": "network", "action": "restore", "frame": 8},
+    {"op": "network", "action": "client", "as": "shrunk"},
+    {"op": "network", "action": "restore", "frame": 12},
+    {"op": "network", "action": "client", "as": "removed"},
+    {"op": "network", "action": "restore", "frame": 5},
+    {"op": "network", "action": "client", "as": "rewound"}
+  ],
+  "checks": {
+    "before": {"position": [19.4978, 0], "pathingRadius": 0.5, "collisionRadius": 0.5},
+    "large": {"position": [19.4978, 0], "pathingRadius": 0.5, "collisionRadius": 0.65},
+    "small": {"position": [19.4978, 0], "pathingRadius": 0.5, "collisionRadius": 0.4},
+    "after": {"position": [19.4978, 0], "pathingRadius": 0.5, "collisionRadius": 0.5},
+    "grown": {"collisionRadius": 0.65, "colliderRadius": 0.65},
+    "shrunk": {"collisionRadius": 0.4, "colliderRadius": 0.4},
+    "removed": {"collisionRadius": 0.5, "colliderRadius": 0.5},
+    "rewound": {"collisionRadius": 0.65, "colliderRadius": 0.65, "pathingRadius": 0.5}
+  }
+}

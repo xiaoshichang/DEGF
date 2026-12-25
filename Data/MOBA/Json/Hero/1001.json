@@ -14,7 +14,8 @@
     "attackRange": 1.9,
     "attackIntervalSeconds": 1.1,
     "attackWindupSeconds": 0.3,
-    "collisionRadius": 0.5
+    "collisionRadius": 0.5,
+    "pathingRadius": 0.5
   },
   "basicAttack": {
     "type": "Melee",

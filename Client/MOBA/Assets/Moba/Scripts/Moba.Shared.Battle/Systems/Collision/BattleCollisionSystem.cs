@@ -70,6 +70,7 @@ namespace Moba.Battle
         }
 
         public bool TryGetEntityId(ColliderId id, out BattleEntityId entityId) => _owners.TryGetValue(id, out entityId);
+        internal void SetShape(ColliderId id, in ColliderShape2D shape) => _world.SetShape(id, shape);
         public void SetPosition(ColliderId id, FixedVector2 position) => _world.SetPosition(id, position);
         public void SetEnabled(ColliderId id, bool enabled) => _world.SetEnabled(id, enabled);
 

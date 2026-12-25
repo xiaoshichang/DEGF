@@ -33,6 +33,7 @@ namespace Moba.Battle
             ref readonly var state = ref frame.Heroes[Seat.SeatId - 1];
             state.Restore(this);
             Intent.RestoreAttack();
+            Collision.SetRadius(state.CollisionRadius);
             Collision.SetEnabled(Life.IsAlive);
             Movement.RestoreControl(Intent.MoveIntent);
             Attributes.RestoreDerived(state.Attributes);
@@ -45,7 +46,7 @@ namespace Moba.Battle
             Attributes = new BattleEntityAttributeComponent(hero.Attributes, Movement, Resources);
             Abilities = new BattleHeroAbilityComponent(this);
             Transform = new BattleEntityTransformComponent(hero.SpawnPosition, hero.SpawnDirection);
-            Collision = new BattleEntityCollisionComponent(hero.CollisionRadius);
+            Collision = new BattleEntityCollisionComponent(hero.Attributes.CollisionRadius);
         }
 
         /// <summary>资源与移动依赖基础属性，碰撞注册依赖出生姿态。</summary>

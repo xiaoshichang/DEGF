@@ -13,7 +13,6 @@ namespace Moba.Battle
         public FixedPoint MoveSpeed { get; internal set; }
         public FixedPoint AttackIntervalSeconds { get; internal set; }
         public FixedPoint AttackWindupSeconds { get; internal set; }
-        public FixedPoint CollisionRadius { get; internal set; }
 
         // 双端按本地定义的两个上限建立满血、满蓝的初值。
         private BattleEntityAttributeValues(int maxHealth, int maxMana) : this()
@@ -46,7 +45,7 @@ namespace Moba.Battle
 
         internal bool IsValidBase => MaxHealth > 0 && MaxMana > 0 && AttackDamage >= 0 && AbilityPower >= 0 && Armor >= 0 && MagicResist >= 0
             && MoveSpeed > 0 && AttackRange > 0 && AttackIntervalSeconds > 0 && AttackWindupSeconds >= 0 && AttackWindupSeconds <= AttackIntervalSeconds
-            && CollisionRadius > 0 && CollisionRadius < 1 && AttackSpeedBonus == 0 && Tenacity == 0 && HealingReceivedMultiplier == 1;
+            && CollisionRadius > 0 && CollisionRadius.Raw <= int.MaxValue && AttackSpeedBonus == 0 && Tenacity == 0 && HealingReceivedMultiplier == 1;
 
         internal bool TryUpdateAttackInterval(in BattleEntityAttributeValues basis)
         {

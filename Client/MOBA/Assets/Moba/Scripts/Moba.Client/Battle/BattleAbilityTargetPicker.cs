@@ -64,7 +64,8 @@ namespace Moba.Client
                 int slot = candidate.Seat.SeatId - 1;
                 var plate = _plates[slot];
                 var position = _views.HeroPosition(slot);
-                var center = camera.WorldToScreenPoint(position + Vector3.up * 1.15f);
+                var height = Vector3.up * (2.3f * _views.HeroScale(slot));
+                var center = camera.WorldToScreenPoint(position + height * .5f);
                 if (center.z <= 0) continue;
                 bool hit = plate.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(plate, screen);
                 float distance = (screen - (Vector2)(hit ? plate.position : center)).sqrMagnitude;
@@ -72,7 +73,7 @@ namespace Moba.Client
                 {
                     // 拉近镜头后，脚底和头部也应当能点中。
                     Vector2 feet = camera.WorldToScreenPoint(position);
-                    Vector2 axis = (Vector2)camera.WorldToScreenPoint(position + Vector3.up * 2.3f) - feet;
+                    Vector2 axis = (Vector2)camera.WorldToScreenPoint(position + height) - feet;
                     float along = Mathf.Clamp01(Vector2.Dot(screen - feet, axis) / Mathf.Max(axis.sqrMagnitude, 1f));
                     distance = (screen - feet - axis * along).sqrMagnitude;
                 }

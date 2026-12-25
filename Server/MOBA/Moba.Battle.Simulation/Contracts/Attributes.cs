@@ -111,6 +111,7 @@ internal sealed partial class ContractRun
         {
             lifeState = h.Life.State.ToString(), respawnTime = (decimal)h.Life.RespawnTime, animation = h.Animation.Current.Type.ToString(),
             animationStartTime = (decimal)h.Animation.Current.StartTime, animationSequence = h.Animation.Current.Sequence,
+            pathingRadius = (decimal)state.PathingRadius, collisionRadius = (decimal)state.CollisionRadius, colliderRadius = (decimal)h.Collision.Radius,
             colliderPresent = BattleCaseRunner.ColliderPresent(h), physicalShield = h.Shield.Physical,
             magicalShield = h.Shield.Magical, universalShield = h.Shield.Universal,
             health = h.Resources.CurrentHealth, maxHealth = a.MaxHealth.CurrentValue, baseHealth = a.Health.BaseValue,

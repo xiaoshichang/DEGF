@@ -140,6 +140,7 @@ internal sealed partial class ContractRun
             case "snapshot":
                 var state = frames.States[frame].Heroes[seat - 1];
                 return new { position = Position(state.Position), control = state.Movement.Control.ToString(),
+                    pathingRadius = (decimal)state.PathingRadius, collisionRadius = (decimal)state.CollisionRadius,
                     moveSpeed = (decimal)state.Attributes.MoveSpeed, attackInterval = (decimal)state.Attributes.AttackIntervalSeconds };
             case "proxy":
                 client = Own(new Proxy()).Client;

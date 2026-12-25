@@ -8,8 +8,7 @@ namespace Moba.Battle
         private BattleCollisionSystem _collision;
         private BattleEntityTransformComponent _transform;
 
-        [BattleProperty(BattlePropertyFlag.Initial)]
-        public FixedPoint Radius { get; }
+        public FixedPoint Radius { get; private set; }
 
         public ColliderId ColliderId { get; private set; }
 
@@ -28,6 +27,13 @@ namespace Moba.Battle
         }
 
         public bool Enabled { get; private set; } = true;
+
+        internal void SetRadius(FixedPoint radius)
+        {
+            if (Radius == radius) return;
+            _collision.SetShape(ColliderId, ColliderShape2D.CreateCircle(radius));
+            Radius = radius;
+        }
 
         internal void SetEnabled(bool enabled)
         {

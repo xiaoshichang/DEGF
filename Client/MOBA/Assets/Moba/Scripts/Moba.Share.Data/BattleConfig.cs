@@ -35,7 +35,7 @@ namespace Moba.Share.Data
                 var attributes = BattleEntityAttributeValues.FromConfig(a.MaxHealth, a.MaxMana, a.AttackDamage, a.AbilityPower, a.Armor, a.MagicResist,
                     a.MoveSpeed, a.AttackRange, a.AttackIntervalSeconds, a.AttackWindupSeconds, a.CollisionRadius);
                 Ability Resolve(AbilitySlot slot) => abilities[hero.Abilities.Single(binding => binding.Slot == slot.ToString()).AbilityId];
-                definitions.Add(hero.Id, new HeroDefinition(hero.Id, attributes, Enum.Parse<BasicAttackType>(hero.BasicAttack.Type),
+                definitions.Add(hero.Id, new HeroDefinition(hero.Id, attributes, (FixedPoint)a.PathingRadius, Enum.Parse<BasicAttackType>(hero.BasicAttack.Type),
                     (FixedPoint)hero.BasicAttack.RecoverySeconds, (FixedPoint)hero.BasicAttack.ProjectileSpeed,
                     Resolve(AbilitySlot.Skill1), Resolve(AbilitySlot.Skill2), Resolve(AbilitySlot.Skill3), rules));
             }

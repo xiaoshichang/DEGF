@@ -3,10 +3,13 @@ using FixedNumerics;
 namespace Moba.Battle
 {
     /// <summary>生成的同步成员保留在独立值快照中。外部只读取已完成联动的英雄状态。</summary>
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Auto)]
     public partial struct BattleHeroState
     {
         public FixedVector2 Position => SyncTransform.Position;
         public FixedVector2 Direction => SyncTransform.Direction;
+        // 由本地英雄定义补齐，不写入网络快照。
+        public FixedPoint PathingRadius { get; internal set; }
         public FixedPoint CollisionRadius => SyncAttributes.CollisionRadius;
         public BattleEntityAttributeValues Attributes => SyncAttributes;
         public int Health => SyncAttributes.Health;
@@ -53,6 +56,7 @@ namespace Moba.Battle
 
         internal void CaptureState(BattleHero hero)
         {
+            PathingRadius = hero.Definition.PathingRadius;
             SyncAttributes = hero.Attributes.Basis;
             Capture(hero);
             SyncAttributes.MoveSpeed = Movement.Speed;
@@ -130,7 +134,7 @@ namespace Moba.Battle
                 && (SyncIntent.TargetId != 0 || (SyncIntent.SecondTargetId == 0 && SyncIntent.LockedSlot == default))
                 && (SyncIntent.SecondTargetId == 0 || SyncIntent.SecondTargetId != SyncIntent.TargetId)
                 && SyncAttributes.MaxHealth > 0 && Health >= 0 && Health <= SyncAttributes.MaxHealth && Mana >= 0 && Mana <= basis.MaxMana
-                && SyncAttributes.AttackRange > 0 && SyncAttributes.AttackDamage >= 0 && SyncAttributes.Armor >= 0 && SyncAttributes.MagicResist >= 0
+                && CollisionRadius > 0 && SyncAttributes.AttackRange > 0 && SyncAttributes.AttackDamage >= 0 && SyncAttributes.Armor >= 0 && SyncAttributes.MagicResist >= 0
                 && SyncAttributes.Tenacity >= 0 && SyncAttributes.Tenacity <= 1
                 && SyncAttributes.HealingReceivedMultiplier >= 0 && SyncAttributes.HealingReceivedMultiplier <= 1
                 && SyncAttributes.TryUpdateAttackInterval(basis);

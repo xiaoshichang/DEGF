@@ -88,6 +88,7 @@ namespace Moba.Battle
         public BattleAttributeData<FixedPoint> AttackIntervalSeconds { get; }
         [BattleProperty(BattlePropertyFlag.Initial)]
         public BattleAttributeData<FixedPoint> AttackWindupSeconds { get; }
+        [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAttributeData<FixedPoint> CollisionRadius { get; }
         [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAttributeData<FixedPoint> AttackSpeedBonus { get; }
@@ -157,6 +158,7 @@ namespace Moba.Battle
             changed |= Armor.SetCurrentValue(state.Armor);
             changed |= MagicResist.SetCurrentValue(state.MagicResist);
             changed |= MoveSpeed.SetCurrentValue(state.MoveSpeed);
+            changed |= CollisionRadius.SetCurrentValue(state.CollisionRadius);
             changed |= AttackRange.SetCurrentValue(state.AttackRange);
             changed |= AttackIntervalSeconds.SetCurrentValue(state.AttackIntervalSeconds);
             changed |= AttackSpeedBonus.SetCurrentValue(state.AttackSpeedBonus);
@@ -172,6 +174,7 @@ namespace Moba.Battle
             Armor.Publish(previous.Armor);
             MagicResist.Publish(previous.MagicResist);
             MoveSpeed.Publish(previous.MoveSpeed);
+            CollisionRadius.Publish(previous.CollisionRadius);
             AttackRange.Publish(previous.AttackRange);
             AttackIntervalSeconds.Publish(previous.AttackIntervalSeconds);
             AttackSpeedBonus.Publish(previous.AttackSpeedBonus);
@@ -189,7 +192,7 @@ namespace Moba.Battle
             var op = modifier.Operation;
             bool valid = modifier.Attribute switch
             {
-                BattleAttributeId.MaxHealth when op == BattleModifierOp.MultiplyAdditive => value > -1 && value.Raw <= int.MaxValue,
+                BattleAttributeId.MaxHealth or BattleAttributeId.CollisionRadius when op == BattleModifierOp.MultiplyAdditive => value > -1 && value.Raw <= int.MaxValue,
                 BattleAttributeId.MaxHealth or BattleAttributeId.AttackDamage or BattleAttributeId.Armor or BattleAttributeId.MagicResist =>
                     op == BattleModifierOp.AddBase && value.Raw % FixedPoint.Scale == 0 && value >= int.MinValue && value <= int.MaxValue,
                 BattleAttributeId.MoveSpeed when op == BattleModifierOp.MultiplyAdditive => value >= 0 && value.Raw <= int.MaxValue,
@@ -242,6 +245,11 @@ namespace Moba.Battle
                             throw new ArgumentException($"MoveSpeed {next.MoveSpeed} exceeds snapshot precision.");
                         }
                         break;
+                    case BattleAttributeId.CollisionRadius:
+                        next.CollisionRadius = aggregator.Evaluate(CollisionRadius.BaseValue);
+                        if (next.CollisionRadius <= 0 || next.CollisionRadius.Raw > int.MaxValue)
+                            throw new ArgumentException($"Invalid CollisionRadius {next.CollisionRadius}.");
+                        break;
                     case BattleAttributeId.AttackRange:
                         next.AttackRange = aggregator.Evaluate(AttackRange.BaseValue);
                         if (next.AttackRange <= 0 || next.AttackRange.Raw > int.MaxValue)
@@ -275,6 +283,10 @@ namespace Moba.Battle
             if (Health.CurrentValue > MaxHealth.CurrentValue)
             {
                 Health.SetResourceValue(MaxHealth.CurrentValue);
+            }
+            if (CollisionRadius.CurrentValue != previous.CollisionRadius)
+            {
+                Owner.GetComponent<BattleEntityCollisionComponent>().SetRadius(CollisionRadius.CurrentValue);
             }
             if (MoveSpeed.CurrentValue != previous.MoveSpeed)
             {

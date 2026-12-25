@@ -114,7 +114,7 @@
 
 [BattleCollisionSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Collision/BattleCollisionSystem.cs) 注册 B03 的原始墙边，复用 `Segment2D`、射线和扫掠查询。保留实心轮廓用于判断起点在墙内的情况。共享顶点命中按稳定地形边编号处理。每项技能独立决定是否查询墙体，已有追踪箭继续越墙。
 
-角色中心使用对应半径的净空网，站立、寻路、贴墙、插值检查和校正只计算一次半径。沿用 `CanMove`、`MoveAndSlide` 和 `FindPath` 的业务入口。
+角色中心使用静态 `PathingRadius` 对应的净空网，站立、寻路、贴墙、插值检查和校正只计算一次半径。战斗碰撞半径 `CollisionRadius` 随体型变化时不切换导航面。沿用 `CanMove`、`MoveAndSlide` 和 `FindPath` 的业务入口。
 
 | 查询 | 输入 | 输出与边界行为 |
 | --- | --- | --- |

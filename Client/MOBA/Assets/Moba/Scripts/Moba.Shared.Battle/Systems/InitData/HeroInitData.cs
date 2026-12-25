@@ -11,7 +11,7 @@ namespace Moba.Battle
         public FixedVector2 SpawnDirection { get; }
         public HeroDefinition Definition { get; }
         public BattleEntityAttributeValues Attributes => Definition.Attributes;
-        public FixedPoint CollisionRadius => Attributes.CollisionRadius;
+        public FixedPoint PathingRadius => Definition.PathingRadius;
 
         public static HeroInitData AtSpawn(BattleSeat seat, BattleEntityId id, HeroDefinition definition)
         {

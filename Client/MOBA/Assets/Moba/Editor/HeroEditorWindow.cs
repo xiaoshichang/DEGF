@@ -298,10 +298,11 @@ namespace Moba.Editor
             a.AbilityPower = EditorGUILayout.IntField("法术强度", a.AbilityPower);
             a.Armor = EditorGUILayout.IntField("护甲", a.Armor);
             a.MagicResist = EditorGUILayout.IntField("魔法抗性", a.MagicResist);
+            a.CollisionRadius = EditorGUILayout.DoubleField(new GUIContent("战斗碰撞半径（米）", "决定战斗碰撞体大小，可由体型效果修改。"), a.CollisionRadius);
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("移动", EditorStyles.boldLabel);
             a.MoveSpeed = EditorGUILayout.DoubleField("移动速度（米/秒）", a.MoveSpeed);
-            a.CollisionRadius = EditorGUILayout.DoubleField("碰撞半径（米）", a.CollisionRadius);
+            a.PathingRadius = EditorGUILayout.DoubleField(new GUIContent("寻路半径（米）", "决定地形通行范围，战斗中固定。新增半径需重新烘焙地图。"), a.PathingRadius);
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("普通攻击", EditorStyles.boldLabel);
             var attack = _hero.BasicAttack;

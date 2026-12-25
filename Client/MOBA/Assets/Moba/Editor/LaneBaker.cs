@@ -61,7 +61,7 @@ namespace Moba.Editor
                     contours = LaneContour.Collect(regions.transform);
                     report.Detail("scene.jsonl", contours.Select(c => JsonUtility.ToJson(c)));
                     var heroes = new BattleConfig(HeroEditorWindow.DataRoot).Definitions.OrderBy(pair => pair.Key)
-                        .Select(h => (h.Key, Radius: (int)(h.Value.Attributes.CollisionRadius.ToDecimal() * NavPoint.Scale))).ToArray();
+                        .Select(h => (h.Key, Radius: (int)(h.Value.PathingRadius.ToDecimal() * NavPoint.Scale))).ToArray();
                     radii = heroes.Select(h => h.Radius).Distinct().OrderBy(r => r).ToArray();
                     report.SetRadii(radii);
                     report.Detail("heroes.txt", heroes.Select(h => $"hero={h.Key} radiusTicks={h.Radius}"));

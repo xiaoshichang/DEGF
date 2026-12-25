@@ -14,7 +14,8 @@
     "attackRange": 6,
     "attackIntervalSeconds": 1.0,
     "attackWindupSeconds": 0.26666666666666666,
-    "collisionRadius": 0.5
+    "collisionRadius": 0.5,
+    "pathingRadius": 0.5
   },
   "basicAttack": {
     "type": "Ranged",

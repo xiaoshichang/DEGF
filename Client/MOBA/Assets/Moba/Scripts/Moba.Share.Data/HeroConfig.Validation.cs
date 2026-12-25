@@ -26,9 +26,11 @@ namespace Moba.Share.Data
             {
                 throw new InvalidDataException("移动速度和普攻射程必须为正数。");
             }
-            if (!Positive(a.CollisionRadius) || a.CollisionRadius >= 0.99995)
+            if (!Positive(a.CollisionRadius))
+                throw new InvalidDataException("战斗碰撞半径量化后须为正数且不能超出定点范围。");
+            if (!AbilityConfig.ValidNumber(a.PathingRadius) || a.PathingRadius <= 0 || a.PathingRadius >= 1)
             {
-                throw new InvalidDataException("当前出生阵型要求碰撞半径量化后大于 0 且小于 1 米。");
+                throw new InvalidDataException("当前出生阵型要求寻路半径大于 0 且小于 1 米，最多四位小数。");
             }
             if (!Positive(a.AttackIntervalSeconds) || !(a.AttackWindupSeconds >= 0 && a.AttackWindupSeconds <= a.AttackIntervalSeconds))
             {

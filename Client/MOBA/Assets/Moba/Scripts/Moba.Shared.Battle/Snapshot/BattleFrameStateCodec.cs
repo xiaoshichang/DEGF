@@ -127,6 +127,7 @@ namespace Moba.Battle
                         if (full)
                         {
                             state = default;
+                            state.PathingRadius = _init.Heroes[i].PathingRadius;
                             state.SyncAttributes = basis;
                         }
                         state.Read(ref reader, full);

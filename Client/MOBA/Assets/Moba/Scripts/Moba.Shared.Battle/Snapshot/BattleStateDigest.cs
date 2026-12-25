@@ -113,6 +113,7 @@ namespace Moba.Battle
                 Number("AttackDamage", attributes.AttackDamage.CurrentValue);
                 Number("Armor", attributes.Armor.CurrentValue);
                 Number("MagicResist", attributes.MagicResist.CurrentValue);
+                Number("CollisionRadius", attributes.CollisionRadius.CurrentValue.Raw);
                 Number("Tenacity", attributes.Tenacity.CurrentValue.Raw);
                 Number("AttackSpeedBonus", attributes.AttackSpeedBonus.CurrentValue.Raw);
                 Number("HealingReceivedMultiplier", attributes.HealingReceivedMultiplier.CurrentValue.Raw);

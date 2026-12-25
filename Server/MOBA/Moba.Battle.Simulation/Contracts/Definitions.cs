@@ -82,7 +82,7 @@ internal sealed partial class ContractRun
             config.ChaseRepathInterval = interval.GetDouble();
             rules = config.Compile(assets.Config.Abilities.Values);
         }
-        local[id] = new HeroDefinition(id, h.Attributes, h.BasicAttack.AttackType!.Value,
+        local[id] = new HeroDefinition(id, h.Attributes, h.PathingRadius, h.BasicAttack.AttackType!.Value,
             d.TryGetProperty("recoverySeconds", out var recovery) ? (FixedPoint)recovery.GetDecimal() : h.AttackRecoverySeconds,
             d.TryGetProperty("projectileSpeed", out var speed) ? (FixedPoint)speed.GetDecimal() : h.AttackProjectileSpeed,
             first, h.Skill2, h.Skill3, rules);
@@ -119,7 +119,7 @@ internal sealed partial class ContractRun
                 stats = basis.MaxHealth == state.Health && basis.MaxMana == state.Mana && state.Mana > 0 &&
                     basis.AttackDamage == state.AttackDamage && basis.AbilityPower == state.AbilityPower &&
                     basis.Armor == state.Armor && basis.MagicResist == state.MagicResist &&
-                    (FixedPoint)basis.CollisionRadius == state.CollisionRadius && (FixedPoint)basis.MoveSpeed == state.MoveSpeed,
+                    (FixedPoint)basis.PathingRadius == seat.PathingRadius && (FixedPoint)basis.CollisionRadius == state.CollisionRadius && (FixedPoint)basis.MoveSpeed == state.MoveSpeed,
                 attack = ReferenceEquals(attack.Ability, Ability.MeleeBasicAttack) ? "Melee" :
                     ReferenceEquals(attack.Ability, Ability.RangedBasicAttack) ? "Ranged" : null,
                 activation = attack.Ability.ActivationPolicy.ToString(), policy = attack.Ability.OutOfRangePolicy.ToString(),

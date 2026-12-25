@@ -23,7 +23,7 @@ namespace Moba.Battle
         }
     }
 
-    /// <summary>只读、无工作区的点和线段查询。碰撞半径已经体现在净空边上。</summary>
+    /// <summary>只读、无工作区的点和线段查询。寻路半径已经体现在净空边上。</summary>
     public sealed class NavMeshQuery
     {
         private readonly NavMeshData _mesh;

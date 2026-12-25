@@ -7,6 +7,7 @@ namespace Moba.Battle
     {
         public int Id { get; }
         public BattleEntityAttributeValues Attributes { get; }
+        public FixedPoint PathingRadius { get; }
         public Ability BasicAttack { get; }
         public FixedPoint AttackRecoverySeconds { get; }
         public FixedPoint AttackProjectileSpeed { get; }
@@ -15,12 +16,13 @@ namespace Moba.Battle
         public Ability Skill3 { get; }
         public BattleConflictRules ConflictRules { get; }
 
-        public HeroDefinition(int id, in BattleEntityAttributeValues attributes, BasicAttackType basicAttack,
+        public HeroDefinition(int id, in BattleEntityAttributeValues attributes, FixedPoint pathingRadius, BasicAttackType basicAttack,
             FixedPoint attackRecoverySeconds, FixedPoint attackProjectileSpeed,
             Ability skill1, Ability skill2, Ability skill3, BattleConflictRules conflictRules)
         {
             Id = id;
             Attributes = attributes;
+            PathingRadius = pathingRadius;
             BasicAttack = basicAttack switch
             {
                 BasicAttackType.Melee => Ability.MeleeBasicAttack,

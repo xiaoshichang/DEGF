@@ -15,7 +15,7 @@ namespace Moba.Battle
             Map = map;
         }
 
-        /// <summary>注册原始地形，按每个角色的实际半径检查出生点。</summary>
+        /// <summary>注册原始地形，按每个角色的寻路半径检查出生点。</summary>
         protected override void OnInit()
         {
             Battle.GetSystem<BattleCollisionSystem>().RegisterTerrain(Map);
@@ -23,7 +23,7 @@ namespace Moba.Battle
                 _paths.Add(FixedPoint.FromRaw(mesh.RadiusTicks), new NavMeshPathfinder(mesh));
             foreach (var hero in Battle.GetSystem<BattleInitDataSystem>().Heroes)
             {
-                var mesh = Map.Surface(hero.CollisionRadius);
+                var mesh = Map.Surface(hero.PathingRadius);
                 if (mesh.FindTriangle(new NavPoint(hero.SpawnPosition)) < 0)
                     throw new InvalidOperationException($"Blocked spawn at seat {hero.Seat.SeatId}: {hero.SpawnPosition}.");
             }

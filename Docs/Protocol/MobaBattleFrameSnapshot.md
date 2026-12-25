@@ -98,7 +98,7 @@ ServerTimeUs = BattleStartTimeUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 | 0 Abilities | 最早下次出手时间和在途弹道列表 | Byte，位 0 NextAttackTime，位 1 Projectiles |
 | 1 Action | 当前动作的序号、来源、阶段、时间、能力槽和目标，每项 4 字节 | Byte，位 0～6 依次为 ActionSequence、CommandSeq、Phase、PhaseDuration、PhaseStartTime、Slot、TargetId |
 | 2 Animation | 当前和上一段动画，各含两个 UInt32 序号、定点 Int32 进入秒数及 Byte 类型 | Byte，位 0～3 为 Current 的 ActionSequence、Sequence、StartTime、Type，位 4～7 为 Previous 的相同字段 |
-| 3 Attributes | 10 个 Int32，定点属性使用 10,000 刻度 | UInt16，位 0～9 对应下文顺序 |
+| 3 Attributes | 11 个 Int32，定点属性使用 10,000 刻度 | UInt16，位 0～10 对应下文顺序 |
 | 4 Intent | 普攻请求、手动方向、按住操作和单位锁定 | Byte，位 0～7 依次为 AttackCommandSeq、ConsumeOnRelease、DirectionX、DirectionY、HeldCommandSeq、LockedSlot、SecondTargetId、TargetId |
 | 5 Life | 复活时刻为定点 Int32 秒，生命阶段为 Byte | Byte，位 0 RespawnTime，位 1 State |
 | 6 Movement | 控制来源、移动限制、余数与移速 | Byte，位 0～3 对应下文顺序 |
@@ -131,10 +131,10 @@ Attack（3）的 ActionSequence 对应当前普攻动作，其他动画为零。
 
 以 7 米/秒为例，首步可走 0.2333 米，余数为 0.0010。下一步先将余数加回速度再除以 30。转向和变速保留余数，停止清零。
 
-**属性与资源** 按 Armor、AttackDamage、AttackRange、AttackSpeedBonus、HealingReceivedMultiplier、Health、MagicResist、Mana、MaxHealth、Tenacity 顺序编码。
-生命和法力在零与上限之间，最大生命和普攻射程为正，攻击、护甲和魔抗非负，韧性和受治疗倍率在 0～1 之间。
+**属性与资源** 按 Armor、AttackDamage、AttackRange、AttackSpeedBonus、CollisionRadius、HealingReceivedMultiplier、Health、MagicResist、Mana、MaxHealth、Tenacity 顺序编码。
+生命和法力在零与上限之间，最大生命、战斗碰撞半径和普攻射程为正，攻击、护甲和魔抗非负，韧性和受治疗倍率在 0～1 之间。
 解码完所有组件后检查方向输入、积分余数与位置。无论属性组件是否变化，均从 Movement.Speed 取得移速，并由开局基础间隔及攻速重建正的普攻间隔。
-客户端静默还原已结算值，保留监听者，生命和法力同时恢复基础值。修正来源集合和组件内的 C# 通知保留在本地，当步业务反馈单独编码。
+`PathingRadius` 取自本地英雄定义，不占同步位。恢复快照时按 `CollisionRadius` 更新战斗碰撞体。客户端静默还原已结算值，保留监听者，生命和法力同时恢复基础值。修正来源集合和组件内的 C# 通知保留在本地，当步业务反馈单独编码。
 
 **主动作**　每名英雄独立分配 UInt32 序号。同一动作的阶段变化保留序号，重新开始时递增。序号为零表示空闲，其余字段必须为零。阶段和槽位沿用 Int32 枚举，两个时间均为非负定点秒。权威端在普攻实际起手时创建动作。等待间隔和追击本身不会创建动作。普攻的 CommandSeq 和 TargetId 记录本击来源与目标。单次请求出手后可以先于动作结束而清空。出手后当步取消后摇时可能直接看到空闲，出手信号仍由事件区交付。
 
@@ -161,8 +161,8 @@ Attack（3）的 ActionSequence 对应当前普攻动作，其他动画为零。
 02 00 00 00 00 00 00 00 01 00 00 00 C8
 ```
 
-**字节预算**　发行布局 10 名英雄无弹道、无事件全量为 `2 + 10 × (5 + 28 + 26 + 40 + 23 + 5 + 10 + 12 + 16) + 1 = 1,653` 字节。每枚在途弹道为全量增加 28 字节。
-事件区上限 `1 + 128 × 13 = 1,665` 字节，每席弹道列表差异上限为 `2 + 64 × (1 + 1 + 28) = 1,922` 字节。生成器按最大差异校验 `2 + 10 × (164 + 1,922 + 12) + 1,665 = 22,647` 字节。加上最长快照头共 22,672 字节。
+**字节预算**　发行布局 10 名英雄无弹道、无事件全量为 `2 + 10 × (5 + 28 + 26 + 44 + 23 + 5 + 10 + 12 + 16) + 1 = 1,693` 字节。每枚在途弹道为全量增加 28 字节。
+事件区上限 `1 + 128 × 13 = 1,665` 字节，每席弹道列表差异上限为 `2 + 64 × (1 + 1 + 28) = 1,922` 字节。生成器按最大差异校验 `2 + 10 × (168 + 1,922 + 12) + 1,665 = 22,687` 字节。加上最长快照头共 22,712 字节。
 
 例如第 300 帧，时间 11,000,000 微秒，确认到序号 105，仅 2 号英雄生命变为 800，法力变为 450，无附加反馈，含头共 28 字节。
 
@@ -170,7 +170,7 @@ Attack（3）的 ActionSequence 对应当前普攻动作，其他动画为零。
 AC 02 00 00 00 00 00 A7 D8 C0 69 FF 01  快照头
 00 02                                   席位 2
 00 08                                   Attributes
-00 A0                                   Health、Mana
+01 40                                   Health、Mana
 00 00 03 20 00 00 01 C2                 800、450
 00                                      事件数
 ```
@@ -178,7 +178,7 @@ AC 02 00 00 00 00 00 A7 D8 C0 69 FF 01  快照头
 ## 玩法接入约定
 
 编辑器、Development Build 和 Debug 服务端额外编入 [调试属性](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleEntityAttributeComponent.Probe.cs)。
-属性组件共 70 个动态位，前 64 位占 8 字节，后 6 位占 1 字节。含弹道、动作、动画和事件的最大业务载荷为 25,597 字节。
+属性组件共 71 个动态位，前 64 位占 8 字节，后 7 位占 1 字节。含弹道、动作、动画和事件的最大业务载荷为 25,637 字节。
 使用 [battle.debug.properties](../MobaDemo.md#战斗-gm-指令) 检查整数边界、枚举、定点数、向量、泛型值、嵌套结构、未标记成员及集合变化。
 检查依次执行非空全量、更新与扩容、缩容与删除、同帧撤销、清空、插入零值、恢复默认值。其他玩家仍按通常的差异链收包。
 

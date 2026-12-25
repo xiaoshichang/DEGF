@@ -27,7 +27,7 @@ namespace Moba.Battle
             {
                 if (entities[i] is BattleHero hero && hero.Movement.ShouldSimulate)
                 {
-                    hero.Movement.Advance(hero.Transform, _navigation, hero.Collision.Radius);
+                    hero.Movement.Advance(hero.Transform, _navigation, hero.Definition.PathingRadius);
                 }
             }
         }

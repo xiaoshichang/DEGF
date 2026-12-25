@@ -14,6 +14,8 @@
 6. 用 `Latest Bake Report` 展开分步输入和产物，失败时先查首个失败步骤。用 `Capture Battlefield` 导出五个默认战斗机位和俯视图到 `Library/Moba/LaneViews`。该功能需要图形设备。
 7. 一起提交场景、地图、预制体、[LaneCover.asset](../Client/MOBA/Assets/Moba/Asb/Map/LaneCover.asset)、资源依赖和对应元数据。重编 [moba-server.sln](../Server/MOBA/moba-server.sln)，让服务端嵌入最新的 `Moba.Lane.bytes`。联机开局只校验静态配置摘要。
 
+烘焙按英雄配置中的 `attributes.pathingRadius` 去重，每种寻路半径生成一个导航面。新增寻路半径需要重新烘焙，修改战斗碰撞半径 `attributes.collisionRadius` 无需重烘焙。
+
 批处理指定 Unity 工程 `Client/MOBA`，加 `-batchmode -quit -executeMethod Moba.Editor.LaneBaker.BakeFromDisk`。只计算与回读时改为 `Moba.Editor.LaneBaker.CheckGeometryFromDisk`。两者从磁盘打开场景。
 
 ## 烘焙报告
@@ -23,7 +25,7 @@
 | 步骤 | 复查内容 |
 | --- | --- |
 | B01～B03 | `scene.jsonl` 中的对象来源、变换与投影，`heroes.txt`、`seats.txt`、定点轮廓、地图外环和合并墙体 |
-| B04～B06 | 每个实际英雄半径的内缩边界、外扩墙体和求差后保留的可行走环 |
+| B04～B06 | 每个英雄寻路半径的内缩边界、外扩墙体和求差后保留的可行走环 |
 | B07～B08 | 顶点、约束边、三角形、邻接、连通区和查询索引 |
 | B09 | `clearance.txt` 逐边最小距离，`spawn.txt` 记录十个出生位到中心、从 (−10, ±10) 到 (10, ±10) 的路线和门户数 |
 | B10 | `scenery.txt`、`heights.txt`、`navigation.png`。箭矢高度以实际模型包络和 0.04 米余量估算，超高仅告警 |

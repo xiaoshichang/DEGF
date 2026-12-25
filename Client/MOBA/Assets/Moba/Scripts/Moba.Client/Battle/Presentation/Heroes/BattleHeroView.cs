@@ -7,12 +7,14 @@ namespace Moba.Client
     internal sealed class BattleHeroView
     {
         private readonly Transform _root;
+        private readonly float _baseRadius;
         private Transform _highlight;
         private readonly LineRenderer _teamRing;
 
         internal Animator Model { get; }
         internal Sprite Icon { get; }
         internal Vector3 Position => _root.position;
+        internal float Scale => _root.localScale.x;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal Vector3 Forward => _root.forward;
 #endif
@@ -21,6 +23,7 @@ namespace Moba.Client
             Material teamRing, Material localRing, Mesh quad, Material shadow)
         {
             Icon = icon;
+            _baseRadius = hero.Attributes.CollisionRadius.ToFloat();
             _root = new GameObject($"Hero {hero.EntityId.Value}").transform;
             _root.SetParent(parent, false);
             var model = Object.Instantiate(prefab, _root, false);
@@ -87,8 +90,10 @@ namespace Moba.Client
         }
 
         /// <summary>联机每次显示只推进一次转角。回放直接使用采样朝向，倒拖时不依赖上一画面。</summary>
-        internal void ApplyPose(Pose pose, float? maxTurnDegrees)
+        internal void ApplyPose(Pose pose, float? maxTurnDegrees, float collisionRadius)
         {
+            float scale = collisionRadius / _baseRadius;
+            if (Scale != scale) _root.localScale = Vector3.one * scale;
             var rotation = maxTurnDegrees.HasValue
                 ? Quaternion.RotateTowards(_root.localRotation, pose.rotation, maxTurnDegrees.Value)
                 : pose.rotation;

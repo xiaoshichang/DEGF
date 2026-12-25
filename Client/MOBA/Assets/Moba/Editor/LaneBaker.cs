@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using FixedNumerics;
 using Moba.Battle;
 using UnityEditor;
@@ -30,54 +31,100 @@ namespace Moba.Editor
         public static void Bake()
         {
             Scene scene = SceneManager.GetActiveScene();
-            if (scene.path != ScenePath)
-            {
-                throw new InvalidOperationException("Open the MOBA Lane authoring scene first.");
-            }
-
-            Physics.SyncTransforms();
-            var regions = new List<TerrainRect>();
-            var boxes = GameObject.Find("/Regions").GetComponentsInChildren<BoxCollider>();
-            foreach (var box in boxes)
-            {
-                if (box.transform.rotation != Quaternion.identity || !box.enabled)
-                {
-                    throw new InvalidDataException($"Use enabled axis-aligned boxes for {box.name}.");
-                }
-                var bounds = box.bounds;
-                var kind = Enum.Parse<BattleTerrain>(box.name.Split(' ')[0]);
-                regions.Add(new TerrainRect(kind, Grid(bounds.min.x), Grid(bounds.min.z), Grid(bounds.max.x), Grid(bounds.max.z)));
-            }
-
-            var map = BattleNavigationMap.Bake(regions, FixedPoint.FromRatio(1, 2));
-            var preview = GameObject.Find("/Lane");
-            if (preview != null && PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(preview) == Folder + "Lane.prefab")
-            {
-                Object.DestroyImmediate(preview);
-            }
-            var root = new GameObject("Lane");
+            var report = LaneBakeReport.Start(scene.path);
+            GameObject root = null;
             try
             {
-                new LaneScenery(root.transform).Build(boxes);
-                var prefab = PrefabUtility.SaveAsPrefabAsset(root, Folder + "Lane.prefab");
-                if (prefab == null)
+                List<LaneContour> contours = null;
+                BoxCollider[] boxes = null;
+                report.Run(1, () =>
                 {
-                    throw new IOException("Failed to export the lane prefab.");
-                }
-                PrefabUtility.InstantiatePrefab(prefab, scene);
+                    if (scene.path != ScenePath) throw new InvalidOperationException("Open the MOBA Lane authoring scene first.");
+                    var regions = GameObject.Find("/Regions");
+                    if (!regions) throw new InvalidDataException("Missing /Regions in Lane.");
+                    Physics.SyncTransforms();
+                    boxes = regions.GetComponentsInChildren<BoxCollider>();
+                    contours = LaneContour.Collect(regions.transform);
+                    report.Detail("scene.jsonl", contours.Select(c => JsonUtility.ToJson(c)));
+                }, scene.path);
+                report.Run(2, () =>
+                {
+                    report.Detail("rings.txt", contours.Select(c => $"{c.usage} {c.source} {string.Join(" ", c.Quantize())}"));
+                }, "scene.jsonl");
+
+                BattleNavigationMap map = null;
+                report.Run(9, () =>
+                {
+                    if (boxes.Length != contours.Count) throw new InvalidDataException("Free contours require MNAV v2.");
+                    var regions = new List<TerrainRect>();
+                    foreach (var box in boxes)
+                    {
+                        if (box.transform.rotation != Quaternion.identity) throw new InvalidDataException("Rotated boxes require MNAV v2.");
+                        var b = box.bounds;
+                        var kind = Enum.Parse<BattleTerrain>(box.name.Split(' ')[0]);
+                        regions.Add(new TerrainRect(kind, Grid(b.min.x), Grid(b.min.z), Grid(b.max.x), Grid(b.max.z)));
+                    }
+                    map = BattleNavigationMap.Bake(regions, FixedPoint.FromRatio(1, 2));
+                }, "rings.txt");
+
+                report.Run(10, () =>
+                {
+                    root = new GameObject("Lane");
+                    new LaneScenery(root.transform).Build(boxes);
+                    report.Detail("scenery.txt", root.GetComponentsInChildren<Renderer>().Select(r => $"{r.name} {r.bounds}"));
+                }, "scene.jsonl");
+
+                string candidate = report.directory + "/Lane.bytes";
+                report.Run(11, () =>
+                {
+                    using (var stream = File.Create(candidate)) map.Write(stream);
+                    using (var stream = File.OpenRead(candidate)) BattleNavigationMap.Read(stream);
+                    report.Record(candidate);
+                }, "rings.txt");
+                report.Run(12, () => Publish(scene, root, candidate, report), "Lane.bytes", "scenery.txt");
             }
             finally
             {
-                Object.DestroyImmediate(root);
+                if (root != null) Object.DestroyImmediate(root);
+                report.Finish();
             }
-            using (var stream = File.Create(Folder + "Lane.bytes"))
+        }
+
+        private static void Publish(Scene scene, GameObject root, string candidate, LaneBakeReport report)
+        {
+            const string prefabPath = Folder + "Lane.prefab";
+            const string bytesPath = Folder + "Lane.bytes";
+            string[] paths = { prefabPath, bytesPath, ScenePath };
+            var backups = paths.Select(File.ReadAllBytes).ToArray();
+            GameObject instance = null;
+            Undo.IncrementCurrentGroup();
+            int undo = Undo.GetCurrentGroup();
+            try
             {
-                map.Write(stream);
+                var preview = GameObject.Find("/Lane");
+                if (preview && PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(preview) == prefabPath)
+                    Undo.DestroyObjectImmediate(preview);
+                var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+                if (!prefab) throw new IOException("Failed to export Lane.prefab.");
+                Object.DestroyImmediate(root);
+                File.Copy(candidate, bytesPath, true);
+                AssetDatabase.ImportAsset(bytesPath, ImportAssetOptions.ForceSynchronousImport);
+                instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+                if (!instance || !EditorSceneManager.SaveScene(scene)) throw new IOException("Failed to save Lane preview.");
+                foreach (var path in paths) report.Record(path);
+                report.publication = "Published";
             }
-            AssetDatabase.ImportAsset(Folder + "Lane.bytes");
-            EditorSceneManager.SaveScene(scene);
-            AssetDatabase.SaveAssets();
-            Debug.Log($"Exported Lane with {regions.Count} regions and {BattleNavigationMap.Size} cells per side.");
+            catch
+            {
+                report.publication = "RestoreFailed";
+                if (instance) Object.DestroyImmediate(instance);
+                for (int i = 0; i < paths.Length; ++i) File.WriteAllBytes(paths[i], backups[i]);
+                AssetDatabase.ImportAsset(prefabPath, ImportAssetOptions.ForceSynchronousImport);
+                AssetDatabase.ImportAsset(bytesPath, ImportAssetOptions.ForceSynchronousImport);
+                Undo.RevertAllDownToGroup(undo);
+                report.publication = "Restored";
+                throw;
+            }
         }
 
         private static int Grid(float value)

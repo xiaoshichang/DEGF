@@ -38,7 +38,7 @@ namespace Moba.Battle
     }
 
     /// <summary>地图中心为原点。只读地图可跨局复用，寻路工作区归每局的导航系统。</summary>
-    public sealed class BattleNavigationMap
+    public sealed partial class BattleNavigationMap
     {
         public const int Size = 800;
         public const int HalfExtent = 100;

@@ -32,6 +32,8 @@ namespace Moba.Battle
                 new DataContractJsonSerializer(typeof(BattleCase.InitialState)).WriteObject(output, new BattleCase.InitialState
                 {
                     BattleId = init.BattleId, StartTimeUs = init.BattleStartTimeUs, Seed = init.RandomSeed,
+                    NavigationVersion = BattleNavigationMap.AlgorithmVersion,
+                    MapHash = battle.GetSystem<BattleNavigationSystem>().Map.ContentHash.ToString("X16"),
                     Heroes = init.Heroes.Select(h => new BattleCase.Hero
                     {
                         Seat = h.Seat.SeatId, HeroId = h.Seat.HeroId, EntityId = h.EntityId.Value, AvatarId = h.Seat.AvatarId,

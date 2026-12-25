@@ -80,9 +80,9 @@ namespace Moba.Client
             if (GameInstance.Instance is MobaGameInstance game && game.RoomPlayer == this
                 && SpaceCmpt.Space.Guid == roomId && game.CurrentBattle == null)
             {
-                if (!BattleInitDataCodec.TryDecode(battleId, data, game.Config.Definitions, out var initData))
+                if (!BattleInitDataCodec.TryDecode(battleId, data, game.Config.Definitions, ClientBattle.Lane, out var initData))
                 {
-                    RoomError = "Invalid match data or incompatible hero and ability configurations.";
+                    RoomError = "Invalid match data or incompatible map, navigation version or battle definitions.";
                     return;
                 }
                 if (!initData.Heroes.Any(hero => hero.Seat.AvatarId == Guid))

@@ -34,6 +34,38 @@ namespace Moba.Battle
             Candidates = candidates;
         }
 
+        internal static NavMeshData Load(int radius, NavPoint[] points, int[] indices, int[] opposite, int[] regions,
+            int[] edges, int[] offsets, int[] candidates)
+        {
+            int count = regions.Length;
+            if (count == 0 || indices.Length != count * 3 || indices.Length != opposite.Length
+                || offsets.Length != Columns * Columns + 1 || offsets[0] != 0 || offsets[^1] != candidates.Length)
+                throw new InvalidDataException("Invalid navigation array lengths.");
+            int wall = 0;
+            for (int i = 0; i < indices.Length; ++i)
+            {
+                int neighbor = opposite[i];
+                if (indices[i] < 0 || indices[i] >= points.Length || regions[i / 3] < 0 || regions[i / 3] >= count)
+                    throw new InvalidDataException($"Invalid triangle reference at edge {i}.");
+                if (neighbor == -1)
+                {
+                    if (wall >= edges.Length || edges[wall++] != i) throw new InvalidDataException("Invalid boundary list.");
+                }
+                else if (neighbor < 0 || neighbor >= indices.Length || opposite[neighbor] != i || regions[neighbor / 3] != regions[i / 3]
+                    || indices[i] != indices[Next(neighbor)] || indices[Next(i)] != indices[neighbor])
+                    throw new InvalidDataException($"Asymmetric adjacency {i} / {neighbor}.");
+            }
+            if (wall != edges.Length) throw new InvalidDataException("Extra boundary edges.");
+            for (int i = 0; i < indices.Length; i += 3)
+                if (NavPoint.Orient(points[indices[i]], points[indices[i + 1]], points[indices[i + 2]]) <= 0)
+                    throw new InvalidDataException($"Invalid triangle winding at {i / 3}.");
+            for (int i = 1; i < offsets.Length; ++i)
+                if (offsets[i] < offsets[i - 1]) throw new InvalidDataException("Invalid spatial offset.");
+            foreach (int triangle in candidates)
+                if (triangle < 0 || triangle >= count) throw new InvalidDataException("Invalid spatial candidate.");
+            return new NavMeshData(radius, points, indices, opposite, regions, edges, offsets, candidates);
+        }
+
         public static NavMeshData Build(int radiusTicks, NavPoint[] points, int[] indices, int[] constraints)
         {
             if (points.Length < 3 || indices.Length < 3 || indices.Length % 3 != 0)

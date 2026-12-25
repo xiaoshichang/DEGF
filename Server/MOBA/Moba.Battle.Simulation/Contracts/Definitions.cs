@@ -87,15 +87,15 @@ internal sealed partial class ContractRun
             d.TryGetProperty("projectileSpeed", out var speed) ? (FixedPoint)speed.GetDecimal() : h.AttackProjectileSpeed,
             first, h.Skill2, h.Skill3, rules);
         if (d.Flag("remove")) local.Remove(id);
-        return BattleInitDataCodec.TryDecode(run.Init.BattleId, BattleInitDataCodec.Encode(run.Init), local, out _);
+        return BattleInitDataCodec.TryDecode(run.Init.BattleId, BattleInitDataCodec.Encode(run.Init, assets.Map), local, assets.Map, out _);
     }
 
     private object Lineup()
     {
         var client = new BattleConfig(Root);
         var init = run.Init;
-        var payload = BattleInitDataCodec.Encode(init);
-        if (!BattleInitDataCodec.TryDecode(init.BattleId, payload, client.Definitions, out var decoded))
+        var payload = BattleInitDataCodec.Encode(init, assets.Map);
+        if (!BattleInitDataCodec.TryDecode(init.BattleId, payload, client.Definitions, assets.Map, out var decoded))
             return new { decoded = false };
         var skills = new List<int>();
         var seats = new List<object>();

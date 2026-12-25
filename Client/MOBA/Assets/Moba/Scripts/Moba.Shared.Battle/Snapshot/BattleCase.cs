@@ -22,6 +22,8 @@ namespace Moba.Battle
         {
             [DataMember(Name = "battleId")] public Guid? BattleId;
             [DataMember(Name = "startTimeUs")] public long StartTimeUs;
+            [DataMember(Name = "navigationVersion")] public int NavigationVersion;
+            [DataMember(Name = "mapHash")] public string MapHash;
             [DataMember(Name = "seed", IsRequired = true)] public ulong Seed;
             [DataMember(Name = "heroes", IsRequired = true)] public Hero[] Heroes;
             [DataMember(Name = "setup", EmitDefaultValue = false)] public Operation[] Setup;

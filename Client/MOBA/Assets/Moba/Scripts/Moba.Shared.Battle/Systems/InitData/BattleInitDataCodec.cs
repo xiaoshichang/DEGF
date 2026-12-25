@@ -10,10 +10,10 @@ namespace Moba.Battle
     {
         private const int Precision = 10000;
         private const int HeroBytes = 16 + 4 + 4 + 8 + 8 + 4 * 4;
-        private const byte Version = 4;
+        private const byte Version = 5;
         public const int MessageBytes = 1 + 8 + 8 + 8 + 8 + BattleSeat.Capacity * HeroBytes;
 
-        public static byte[] Encode(BattleInitData data)
+        public static byte[] Encode(BattleInitData data, BattleNavigationMap map)
         {
             if (data.Heroes.Count != BattleSeat.Capacity)
             {
@@ -23,7 +23,7 @@ namespace Moba.Battle
             var writer = new BattleWriter(message);
             writer.WriteByte(Version);
             writer.WriteUInt64(BattleHeroState.SchemaHash);
-            writer.WriteUInt64(ConfigHash(data.Heroes));
+            writer.WriteUInt64(ConfigHash(data.Heroes, map));
             writer.WriteUInt64(data.RandomSeed);
             writer.WriteInt64(data.BattleStartTimeUs);
             foreach (var hero in data.Heroes)
@@ -42,7 +42,7 @@ namespace Moba.Battle
         }
 
         public static bool TryDecode(Guid battleId, ReadOnlySpan<byte> message,
-            IReadOnlyDictionary<int, HeroDefinition> definitions, out BattleInitData data)
+            IReadOnlyDictionary<int, HeroDefinition> definitions, BattleNavigationMap map, out BattleInitData data)
         {
             data = null;
             if (battleId == Guid.Empty || message.Length != MessageBytes)
@@ -73,7 +73,7 @@ namespace Moba.Battle
                 }
                 heroes[i] = new HeroInitData(seat, id, position, direction, definition);
             }
-            if (ConfigHash(heroes) != configHash)
+            if (ConfigHash(heroes, map) != configHash)
             {
                 return false;
             }
@@ -89,7 +89,7 @@ namespace Moba.Battle
         }
 
         // 按席位和槽位顺序比较实际参与模拟的值。排除本地名称、描述、资源路径与未出场的英雄。
-        private static ulong ConfigHash(IReadOnlyList<HeroInitData> heroes)
+        private static ulong ConfigHash(IReadOnlyList<HeroInitData> heroes, BattleNavigationMap map)
         {
             ulong hash = 14695981039346656037UL;
             void Add(long value) => hash = unchecked((hash ^ (ulong)value) * 1099511628211UL);
@@ -200,6 +200,8 @@ namespace Moba.Battle
             Add(global.BasicAttackAcquireRange.Raw);
             Add(global.ChaseRepathInterval.Raw);
             Add(global.ChaseRepathDistance.Raw);
+            Add(BattleNavigationMap.AlgorithmVersion);
+            Add(unchecked((long)map.ContentHash));
             return hash;
         }
     }

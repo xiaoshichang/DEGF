@@ -52,6 +52,8 @@ namespace Moba.Battle
         {
             if (Initial.Heroes.Length != BattleSeat.Capacity || Initial.Setup != null || Variants != null || Duration != 0)
                 throw new InvalidDataException("Invalid recorded lineup or setup.");
+            if (Initial.NavigationVersion != BattleNavigationMap.AlgorithmVersion || Initial.MapHash != map.ContentHash.ToString("X16"))
+                throw new InvalidDataException($"Recording uses incompatible Lane map or navigation version ({Initial.MapHash}, {Initial.NavigationVersion}).");
             var heroes = new HeroInitData[BattleSeat.Capacity];
             for (int i = 0; i < heroes.Length; ++i)
             {

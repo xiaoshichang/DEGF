@@ -42,7 +42,7 @@ public sealed class ServerBattle
     internal void Init(ServerMOBASpace room, BattleInitData initData,
         Action<FixedFrameContext>? onFixedTick, Action onFailure)
     {
-        InitPayload = BattleInitDataCodec.Encode(initData);
+        InitPayload = BattleInitDataCodec.Encode(initData, Lane);
         BattleId = initData.BattleId;
         try
         {

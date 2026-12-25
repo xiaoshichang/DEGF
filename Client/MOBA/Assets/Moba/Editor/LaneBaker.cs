@@ -65,16 +65,13 @@ namespace Moba.Editor
                 report.Run(2, () => polygons.Quantize(contours, report), "scene.jsonl");
                 polygons.Build(report);
                 var mesh = LaneTriangulation.Build(polygons.Walkable, report);
-                if (previewOnly)
-                {
-                    Debug.Log($"Lane geometry: {mesh.TriangleCount} triangles, {mesh.BoundaryCount} boundary edges.");
-                    if (!Application.isBatchMode) LaneSurfacePreview.Display(polygons, mesh);
-                    report.publication = "Preview";
-                    return;
-                }
-
-                BattleNavigationMap map = null;
+                BattleNavigationMap surface = null;
                 report.Run(9, () =>
+                {
+                    surface = LaneSurfaceCheck.Create(polygons, mesh, report);
+                }, "walls.txt", "boundary.txt", "topology.txt", "edges.txt", "index.txt");
+                BattleNavigationMap map = null;
+                if (!previewOnly)
                 {
                     if (boxes.Length != contours.Count) throw new InvalidDataException("Free contours require MNAV v2.");
                     var regions = new List<TerrainRect>();
@@ -86,7 +83,7 @@ namespace Moba.Editor
                         regions.Add(new TerrainRect(kind, Grid(b.min.x), Grid(b.min.z), Grid(b.max.x), Grid(b.max.z)));
                     }
                     map = BattleNavigationMap.Bake(regions, FixedPoint.FromRatio(1, 2));
-                }, "rings.txt");
+                }
 
                 report.Run(10, () =>
                 {
@@ -98,10 +95,29 @@ namespace Moba.Editor
                 string candidate = report.directory + "/Lane.bytes";
                 report.Run(11, () =>
                 {
+                    string path = report.directory + "/Surface.bytes";
+                    using (var stream = File.Create(path)) surface.WriteSurface(stream);
+                    using (var stream = File.OpenRead(path))
+                    {
+                        var decoded = BattleNavigationMap.ReadSurface(stream);
+                        var check = decoded.Surface(surface.Radius);
+                        if (check.TriangleCount != mesh.TriangleCount || surface.ContentHash != decoded.ContentHash
+                            || !LaneSurfaceCheck.CheckSpawns(check).SequenceEqual(LaneSurfaceCheck.CheckSpawns(mesh)))
+                            throw new InvalidDataException("MNAV readback differs from source.");
+                    }
+                    report.Record(path);
+                    if (previewOnly) return;
                     using (var stream = File.Create(candidate)) map.Write(stream);
                     using (var stream = File.OpenRead(candidate)) BattleNavigationMap.Read(stream);
                     report.Record(candidate);
-                }, "rings.txt");
+                }, "rings.txt", "walls.txt", "vertices.txt", "triangles.txt", "topology.txt", "index.txt", "clearance.txt", "spawn.txt");
+                if (previewOnly)
+                {
+                    if (!Application.isBatchMode) LaneSurfacePreview.Display(polygons, mesh);
+                    Debug.Log($"Lane geometry: {mesh.TriangleCount} triangles, {mesh.BoundaryCount} boundary edges.");
+                    report.publication = "Preview";
+                    return;
+                }
                 report.Run(12, () => Publish(scene, root, candidate, report), "Lane.bytes", "scenery.txt");
             }
             finally

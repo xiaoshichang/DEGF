@@ -16,8 +16,13 @@ namespace Moba.Battle
         public static HeroInitData AtSpawn(BattleSeat seat, BattleEntityId id, HeroDefinition definition)
         {
             int facing = seat.TeamId == 1 ? 1 : -1;
-            int offset = ((seat.SeatId - 1) % BattleSeat.TeamSize - BattleSeat.TeamSize / 2) * 2;
-            return new HeroInitData(seat, id, new FixedVector2(-65 * facing, offset), new FixedVector2(facing, 0), definition);
+            return new HeroInitData(seat, id, SpawnAt(seat.SeatId), new FixedVector2(facing, 0), definition);
+        }
+
+        public static FixedVector2 SpawnAt(int seatId)
+        {
+            int offset = ((seatId - 1) % BattleSeat.TeamSize - BattleSeat.TeamSize / 2) * 2;
+            return new FixedVector2(seatId <= BattleSeat.TeamSize ? -65 : 65, offset);
         }
 
         public HeroInitData(BattleSeat seat, BattleEntityId entityId, FixedVector2 spawnPosition, FixedVector2 spawnDirection,

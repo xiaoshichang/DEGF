@@ -56,7 +56,7 @@ namespace Moba.Client
             BattleId = initData.BattleId;
             try
             {
-                Battle.Init(initData, LoadMap(), BattleEntitySimulationMode.Proxy, Input);
+                Battle.Init(initData, Lane, BattleEntitySimulationMode.Proxy, Input);
                 FrameStateSync.Init();
                 Players.Init(localAvatarId, initData.Heroes);
                 if (initData.Heroes.Count != 0)
@@ -97,6 +97,9 @@ namespace Moba.Client
                 throw;
             }
         }
+
+        private static BattleNavigationMap _lane;
+        internal static BattleNavigationMap Lane => _lane ??= LoadMap();
 
         private static BattleNavigationMap LoadMap()
         {

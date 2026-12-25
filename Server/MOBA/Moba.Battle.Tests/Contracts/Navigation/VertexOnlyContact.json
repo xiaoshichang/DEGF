@@ -1,0 +1,23 @@
+{
+  "format": "contract",
+  "milestones": ["M6-Map"],
+  "intent": "顶点接触不能成为通行门户。",
+  "flow": "两个区域仅共享一个顶点，分别从两侧高速撞向对向区域。另检查精确停在接缝后下一步起步的情况。",
+  "expected": "尽管两端都可站立，路径和滑动都不跨区。接触点不能直接成为下一步起点。",
+  "initial": {
+    "duration": 1,
+    "seed": 100,
+    "heroes": [{"seat": 1, "heroId": 1001, "position": [0,0]}],
+    "mesh": {"vertices": [[0,0], [2,0], [2,2], [4,2], [2,4]], "triangles": [0,1,2,2,3,4], "boundary": [0,1,1,2,2,0,2,3,3,4,4,2]}
+  },
+  "inputs": [
+    {"op": "navigation", "from": [1.5,1], "to": [2.5,3], "as": "out"},
+    {"op": "navigation", "from": [2.5,3], "to": [1.5,1], "as": "back"},
+    {"op": "navigation", "from": [2.5,3], "to": [2,2], "as": "stop"}
+  ],
+  "checks": {
+    "out": {"stand": true, "direct": false, "slide": [2,1.9999], "reachable": true},
+    "back": {"stand": true, "direct": false, "slide": [2,2.0001], "reachable": true},
+    "stop": {"stand": false, "direct": false, "slide": [2,2.0001], "reachable": true}
+  }
+}

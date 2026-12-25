@@ -1,6 +1,6 @@
 # M6-Map 单路战场与二维 NavMesh
 
-本文规定 [M6-Map 开发与验收](MobaDevelopmentPlan.md#开发顺序与验收)的目标，安排在 M6-07 与 M6-08 之间。当前运行版本仍按 [Lane 网格导航](MobaNavigation.md)工作。下文的 MNAV v2、编辑工具、场景改造和报告均待实现。长度用米，时间用秒。
+本文规定 [M6-Map 开发与验收](MobaDevelopmentPlan.md#开发顺序与验收)的目标，安排在 M6-07 与 M6-08 之间。已接入 MNAV v2。编辑操作、实际资源清单、文件字段顺序和跨端比对命令见 [Lane 操作说明](MobaNavigation.md)。长度用米，时间用秒。
 
 ## 交付边界
 
@@ -22,7 +22,7 @@
 | 交战地面 | `Environments/SM_Env_Ground_Crater_01.prefab`、`Props/BattleGround/SM_Prop_Arrow_Group_01.prefab` | 零散布置，避开瞄准与落点提示，检查地表闪烁 |
 | 阵地和后景 | `Props/Banners/SM_Prop_Battle_Banner_01.prefab`、`Props/BattleGround/SM_Prop_Camp_Brazier_01.prefab`、`Props/BattleGround/SM_Prop_Camp_Weapon_Rack_01.prefab`、`SiegeEngines/SM_Wep_Catapult_01.prefab` | 高件放在可交战区域外，观察双方视角下的英雄、血条和箭矢 |
 
-仅将实际选用的资源及依赖导入 MOBA 工程，保留所需材质、贴图和有效的 Unity 引用。交付时列出来源、工程内路径、用途和依赖。移除运行期对 ArtTest 的任何路径依赖。[LaneScenery](../Client/MOBA/Assets/Moba/Editor/LaneScenery.cs) 改读布景实例与逻辑轮廓，保留固定种子，场景预览、[Lane.prefab](../Client/MOBA/Assets/Moba/Asb/Map/Lane.prefab) 和 [Lane.png](../Client/MOBA/Assets/Moba/Asb/Map/Lane.png) 一同检查。
+仅将实际选用的资源及依赖导入 MOBA 工程，保留所需材质、贴图和有效的 Unity 引用。详见[战场资源](MobaNavigation.md#战场资源)。移除运行期对 ArtTest 的任何路径依赖。[LaneScenery](../Client/MOBA/Assets/Moba/Editor/LaneScenery.cs) 改读布景实例与逻辑轮廓，保留固定种子，场景预览、[Lane.prefab](../Client/MOBA/Assets/Moba/Asb/Map/Lane.prefab) 和 [Lane.png](../Client/MOBA/Assets/Moba/Asb/Map/Lane.png) 一同检查。
 
 **高度按箭身实际包络验收。** [普攻箭矢表现](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleProjectilePresentation.cs)目前将模型原点放在地面上方 1.15 米，并对模型做非均匀缩放。先用实际预制体、最终缩放和朝向测量箭身最低点，给出正的安全余量并随烘焙参数记录。按下式检查交战区内可被箭跨越的模型。
 
@@ -61,7 +61,7 @@
 
 ## 烘焙报告与失败处理
 
-每次执行 Bake 都产生一份独立报告，成功、失败和部分步骤未执行均可查。建议写入 Unity 工程的 `Library/Moba/LaneBake/<runId>/`，以 `report.json` 保存详细数据，在编辑器显示可展开的步骤表，提供打开报告目录、定位场景对象和查看输入输出按钮。报告及中间文件不进资源包、地图摘要和版本库。
+每次执行 Bake 都产生一份独立报告，成功、失败和部分步骤未执行均可查。写入 Unity 工程的 `Library/Moba/LaneBake/<runId>/`，以 `report.json` 保存详细数据，在编辑器显示可展开的步骤表，提供打开报告目录、定位场景对象和查看输入输出按钮。报告及中间文件不进资源包、地图摘要和版本库。
 
 | 层级 | 必备内容 |
 | --- | --- |
@@ -101,7 +101,7 @@
 | 按半径保存的顶点、三角形、边界、连通区、空间索引 | 站立、移动、寻路和轨迹校正。没有匹配半径时报告配置错误，不临时烘焙 |
 | 每个三角形的三个顶点、三个邻居与连通区编号 | 按逆时针 `V0→V1`、`V1→V2`、`V2→V0` 对应三个邻居，外边界或孔洞边为 `-1` |
 
-用顶点编号的无序对匹配共享边。单次出现为边界，两次出现必须反向，超过两次视为非法。仅共用一个顶点不建立邻接。按稳定编号遍历邻居，广度优先标记连通区。空间索引保存候选三角形编号及区间，点定位还要用三条边的方向判定复核。
+用顶点编号的无序对匹配共享边。单次出现为边界，两次出现必须反向，超过两次视为非法。仅共用一个顶点不建立邻接。多条边界出边汇合的零宽接缝不可站立，以免相邻两步在该点换区。按稳定编号遍历邻居，广度优先标记连通区。空间索引保存候选三角形编号及区间，点定位还要用三条边的方向判定复核。
 
 ### 精度与排序
 
@@ -154,7 +154,7 @@ A* 使用两倍整数坐标表示公共边中点，边代价向上取整，直�
 
 ## 验收矩阵
 
-各项均为待验收目标。复用 [M6-T](MobaDevelopmentPlan.md#m6-t-战斗测试与回放) 的 JSON 场景、权威重演和首差定位，按功能组织用例。场景外观及工具交互以真实 Unity 画面和 Bake 报告核对。
+以下为验收标准，实际覆盖情况见文末。复用 [M6-T](MobaDevelopmentPlan.md#m6-t-战斗测试与回放) 的 JSON 场景、权威重演和首差定位，按功能组织用例。场景外观及工具交互以真实 Unity 画面和 Bake 报告核对。
 
 | 编号 | 操作 | 通过条件与留存结果 |
 | --- | --- | --- |
@@ -168,3 +168,11 @@ A* 使用两倍整数坐标表示公共边中点，边代价向上取整，直�
 | A08 联机与重演 | 双端在延迟下转向、绕墙追击和普攻。用同一初态与输入在服务器模拟和 Unity 回放中重算，再换错误地图加载 | 对比每步位置、追击目标、路径拐点和进度、攻击和命中结果。差异能定位到首步与字段，版本不符时在模拟前拒绝。表现插值不参与逻辑比较 |
 
 迁移前清点绑定旧墙体坐标、格心或出生位的 JSON 用例。保留原意图和预期行为，例如越墙用例的弹道确实横穿实体轮廓，不能因墙体移走而空验。必要时成组调整起终点、障碍布局及由距离推导的时刻，记录变更理由。交付时同步更新 [Lane 操作说明](MobaNavigation.md)、实际资源清单和地图格式说明。
+
+## 验收记录
+
+- A01～A03 已从 ArtTest 引入十个模型与砖墙贴图。场景设有斜墙、倾斜缩放、凹形、圆形及折线组合。用 Unity 批处理按战斗镜头导出前后对照、俯视图和实际小地图底图。越墙场景按录像坐标逐步采样模型，0.6333 秒的箭位于实体墙内的 (21, 0)，0.9666 秒造成一次伤害。四块碎砖超过预留安全余量，最大约 0.004 米，未超过估算箭身最低点。
+- A04～A05 正式 Lane 只有 0.5 米半径，共 2,214 个三角形。连续发布后场景、预制体、地面网格与地图文件摘要相同。另以 0.4 和 0.5 米验证多半径预览。自交与量化塌边在 B02 失败，出生位受阻在 B09 失败。B12 保存后注入异常，四个正式文件均恢复至原摘要。
+- A06～A07 在场景副本中验证 0.9、1、1.2 米通道，仅最后一条可通过。新增[导航契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Navigation/)覆盖零宽接缝、斜墙滑动、投影、长通道和等距绕行。旧[顶墙走 A](../Server/MOBA/Moba.Battle.Tests/Cases/AttackMovement/BlockedAttackMovement.json)的双方起点等距平移到新净空边，保持原射程和出手预期。
+- A08 [延迟转向与追击](../Server/MOBA/Moba.Battle.Tests/Contracts/Navigation/DelayedWallTurnAndChase.json)通过实际快照编解码、本人恢复重推和代理更新验证。服务器录制的[绕墙追击](../Server/MOBA/Moba.Battle.Tests/Cases/Navigation/ChaseAcrossBrokenWall.json)和越墙弹场景分别与 Unity 重算的 1,217 行、313 行记录一致。联机配置摘要不匹配、录像地图摘要或导航版本不匹配均拒载。
+- 仍需人工复核两个真实客户端的弱网操作手感、英雄血条与技能指示器的遮挡、回放慢放及拖动时间轴时的画面。上述自动化比较仅针对逻辑和离线采样。

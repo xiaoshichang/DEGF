@@ -189,7 +189,7 @@ namespace Moba.Battle
         {
             if (Initial?.Heroes == null || Initial.Heroes.Length == 0 || Inputs == null)
                 throw new InvalidDataException("Missing initial heroes or inputs.");
-            if (IsRecording) return Replay(definitions, map);
+            if (IsRecording) return Replay(definitions, map, inspect);
             int steps = StepAt(Duration);
             BattleReplayFile.ValidateDuration(steps);
             var lineup = new HeroInitData[BattleSeat.Capacity];

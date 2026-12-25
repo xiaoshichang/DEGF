@@ -46,6 +46,12 @@ try
     {
         case ["report", var directory, var outputPath]:
             return BattleTestReport.Run(directory, outputPath, assets);
+        case ["trace", var path, var destination]:
+        {
+            using var output = new StreamWriter(File.Open(destination, FileMode.CreateNew, FileAccess.Write));
+            BattleNavigationTrace.Run(path, assets.Heroes, assets.Map, output.WriteLine);
+            break;
+        }
         case ["sample", var path]:
         {
             if (!path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
@@ -120,7 +126,7 @@ try
             Benchmark(assets, int.Parse(matches), int.Parse(seconds), true);
             break;
         default:
-            Console.Error.WriteLine("report <tests-directory> <report.html> | sample <new.json> | verify <file.json> | play <file.json> | bench <matches> <seconds>");
+            Console.Error.WriteLine("report <tests-directory> <report.html> | sample <new.json> | verify <file.json> | play <file.json> | trace <file.json> <new.trace> | bench <matches> <seconds>");
             return 2;
     }
     return 0;

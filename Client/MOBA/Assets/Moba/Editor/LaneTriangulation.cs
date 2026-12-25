@@ -8,7 +8,7 @@ namespace Moba.Editor
 {
     internal static class LaneTriangulation
     {
-        internal static NavMeshData Build(NavPoint[][] rings, LaneBakeReport report)
+        internal static NavMeshData Build(int radius, NavPoint[][] rings, LaneBakeReport report)
         {
             report.parameters += ", Klotho=9f6ebdd";
             NavPoint[] vertices = null;
@@ -45,7 +45,7 @@ namespace Moba.Editor
             NavMeshData mesh = null;
             report.Run(8, () =>
             {
-                mesh = NavMeshData.Build(LanePolygons.Radius, vertices, indices, constraints.ToArray());
+                mesh = NavMeshData.Build(radius, vertices, indices, constraints.ToArray());
                 report.Detail("topology.txt", Enumerable.Range(0, mesh.TriangleCount).Select(i =>
                     $"{i}: region={mesh.Region(i)} oppositeEdges={mesh.Across(i * 3)},{mesh.Across(i * 3 + 1)},{mesh.Across(i * 3 + 2)}"));
                 report.Detail("edges.txt", Enumerable.Range(0, mesh.BoundaryCount).Select(i => mesh.Boundary(i).ToString()));

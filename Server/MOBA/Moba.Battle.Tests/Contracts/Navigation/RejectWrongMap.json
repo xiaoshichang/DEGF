@@ -1,0 +1,23 @@
+{
+  "format": "contract",
+  "milestones": ["M6-Map"],
+  "intent": "防止使用不匹配的地图或算法重演旧录像。",
+  "flow": "先用不同地图尝试解码开局包，再录制一局并重开，分别篡改地图摘要和导航版本后再次加载。",
+  "expected": "原始录像可重演，两种错误都在模拟前被拒绝。",
+  "initial": {"duration": 1, "seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0,0]}]},
+  "inputs": [
+    {"op": "start", "record": true},
+    {"op": "navigation", "action": "handshake", "as": "join"},
+    {"op": "complete"},
+    {"op": "close"},
+    {"op": "recording", "action": "open", "as": "original"},
+    {"op": "recording", "action": "open", "replace": ["initial", "mapHash"], "value": "0000000000000000", "as": "hash"},
+    {"op": "recording", "action": "open", "replace": ["initial", "navigationVersion"], "value": 999, "as": "algorithm"}
+  ],
+  "checks": {
+    "join": {"original": true, "changed": false},
+    "original": {"count": 30},
+    "hash": {"throws": "InvalidDataException", "contains": ["incompatible Lane"]},
+    "algorithm": {"throws": "InvalidDataException", "contains": ["incompatible Lane"]}
+  }
+}

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Moba.Battle;
+using Moba.Share.Data;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -50,6 +51,7 @@ namespace Moba.Editor
             try
             {
                 List<LaneContour> contours = null;
+                int[] radii = null;
                 report.Run(1, () =>
                 {
                     if (scene.path != ScenePath) throw new InvalidOperationException("Open the MOBA Lane authoring scene first.");
@@ -58,19 +60,31 @@ namespace Moba.Editor
                     Physics.SyncTransforms();
                     contours = LaneContour.Collect(regions.transform);
                     report.Detail("scene.jsonl", contours.Select(c => JsonUtility.ToJson(c)));
-                }, scene.path);
+                    var heroes = new BattleConfig(HeroEditorWindow.DataRoot).Definitions.OrderBy(pair => pair.Key)
+                        .Select(h => (h.Key, Radius: (int)(h.Value.Attributes.CollisionRadius.ToDecimal() * NavPoint.Scale))).ToArray();
+                    radii = heroes.Select(h => h.Radius).Distinct().OrderBy(r => r).ToArray();
+                    report.SetRadii(radii);
+                    report.Detail("heroes.txt", heroes.Select(h => $"hero={h.Key} radiusTicks={h.Radius}"));
+                    report.Detail("seats.txt", Enumerable.Range(1, BattleSeat.Capacity)
+                        .Select(seat => $"seat={seat} position={new NavPoint(HeroInitData.SpawnAt(seat))}"));
+                }, scene.path, "Data/MOBA/Json/Hero", "HeroInitData.SpawnAt");
                 var polygons = new LanePolygons();
                 report.Run(2, () => polygons.Quantize(contours, report), "scene.jsonl");
-                polygons.Build(report);
-                var mesh = LaneTriangulation.Build(polygons.Walkable, report);
+                polygons.Merge(report);
+                var meshes = new List<NavMeshData>();
                 BattleNavigationMap surface = null;
-                report.Run(9, () =>
+                foreach (int radius in radii)
                 {
-                    surface = LaneSurfaceCheck.Create(polygons, mesh, report);
-                }, "walls.txt", "boundary.txt", "topology.txt", "edges.txt", "index.txt");
+                    polygons.Offset(radius, report);
+                    meshes.Add(LaneTriangulation.Build(radius, polygons.Walkable, report));
+                    report.Run(9, () =>
+                    {
+                        surface = LaneSurfaceCheck.Create(polygons, meshes, report);
+                    }, "walls.txt", "boundary.txt", "topology.txt", "edges.txt", "index.txt", "seats.txt");
+                }
                 report.Run(10, () =>
                 {
-                    root = new GameObject("Lane");
+                    root = new GameObject("Lane candidate");
                     scenery = new LaneScenery(root.transform);
                     scenery.Build(contours, polygons, report);
                     var texture = LanePreview.CreateTexture(surface);
@@ -95,18 +109,24 @@ namespace Moba.Editor
                     using (var stream = File.OpenRead(path))
                     {
                         var decoded = BattleNavigationMap.Read(stream);
-                        var check = decoded.Surface(surface.Radius);
-                        if (check.TriangleCount != mesh.TriangleCount || surface.ContentHash != decoded.ContentHash
-                            || !LaneSurfaceCheck.CheckSpawns(check).SequenceEqual(LaneSurfaceCheck.CheckSpawns(mesh)))
+                        if (decoded.Surfaces.Count != meshes.Count || surface.ContentHash != decoded.ContentHash)
                             throw new InvalidDataException("MNAV readback differs from source.");
+                        for (int i = 0; i < meshes.Count; ++i)
+                        {
+                            var check = decoded.Surfaces[i];
+                            if (check.RadiusTicks != meshes[i].RadiusTicks || check.TriangleCount != meshes[i].TriangleCount ||
+                                !LaneSurfaceCheck.CheckSpawns(check).SequenceEqual(LaneSurfaceCheck.CheckSpawns(meshes[i])))
+                                throw new InvalidDataException($"MNAV readback differs for radius {meshes[i].RadiusTicks}.");
+                        }
                     }
                     report.Record(path);
 
                 }, "rings.txt", "walls.txt", "vertices.txt", "triangles.txt", "topology.txt", "index.txt", "clearance.txt", "spawn.txt");
                 if (previewOnly)
                 {
-                    if (!Application.isBatchMode) LaneSurfacePreview.Display(polygons, mesh);
-                    Debug.Log($"Lane geometry: {mesh.TriangleCount} triangles, {mesh.BoundaryCount} boundary edges.");
+                    if (!Application.isBatchMode) LaneSurfacePreview.Display(polygons, meshes.ToArray());
+                    foreach (var mesh in meshes)
+                        Debug.Log($"Lane R={mesh.RadiusTicks}: {mesh.TriangleCount} triangles, {mesh.BoundaryCount} boundary edges.");
                     report.publication = "Preview";
                     return;
                 }
@@ -140,16 +160,21 @@ namespace Moba.Editor
                 cover = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
                 foreach (var filter in root.GetComponentsInChildren<MeshFilter>())
                     if (filter.sharedMesh == mesh) filter.sharedMesh = cover;
+                // Unity 覆盖预制体时按名称匹配旧对象。重复的碎石和子网格也要有唯一名称。
+                int ordinal = 0;
+                foreach (var child in root.GetComponentsInChildren<Transform>(true))
+                    if (child != root.transform) child.name += $"_{++ordinal}";
                 var preview = GameObject.Find("/Lane");
-                if (preview && PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(preview) == prefabPath)
-                    Undo.DestroyObjectImmediate(preview);
+                if (preview && PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(preview) != prefabPath)
+                    throw new InvalidDataException("Unexpected /Lane object in authoring scene.");
+                root.name = "Lane";
                 var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
                 if (!prefab) throw new IOException("Failed to export Lane.prefab.");
                 Object.DestroyImmediate(root);
                 File.Copy(candidate, bytesPath, true);
                 AssetDatabase.ImportAsset(bytesPath, ImportAssetOptions.ForceSynchronousImport);
-                instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
-                if (!instance || !EditorSceneManager.SaveScene(scene)) throw new IOException("Failed to save Lane preview.");
+                if (!preview) instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+                if ((!preview && !instance) || !EditorSceneManager.SaveScene(scene)) throw new IOException("Failed to save Lane preview.");
                 foreach (var path in paths) report.Record(path);
                 report.publication = "Published";
             }

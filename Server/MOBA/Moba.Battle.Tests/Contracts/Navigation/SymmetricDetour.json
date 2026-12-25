@@ -1,0 +1,25 @@
+{
+  "format": "contract",
+  "milestones": ["M6-Map"],
+  "intent": "复现设计文档中的矩形障碍。",
+  "flow": "对八三角形通道从中线和近下边缘分别寻路。",
+  "expected": "等距选择可重复，偏向下边缘时依次经过两处下角。",
+  "initial": {
+    "duration": 1,
+    "seed": 100,
+    "heroes": [{"seat": 1, "heroId": 1001, "position": [0,0]}],
+    "mesh": {
+      "vertices": [[0,0], [12,0], [12,8], [0,8], [4.5,1.5], [4.5,6.5], [7.5,6.5], [7.5,1.5]],
+      "triangles": [0,5,3,0,4,5,0,7,4,0,1,7,1,6,7,1,2,6,3,5,6,3,6,2],
+      "boundary": [0,1,1,2,2,3,3,0,4,5,5,6,6,7,7,4]
+    }
+  },
+  "inputs": [
+    {"op": "navigation", "from": [2,4], "to": [10,4], "as": "equal"},
+    {"op": "navigation", "from": [2,2], "to": [10,2], "as": "lower"}
+  ],
+  "checks": {
+    "equal": {"direct": false, "repeatable": true, "cornerCount": 3, "destination": [10,4]},
+    "lower": {"corners": [[4.5,1.5], [7.5,1.5], [10,2]]}
+  }
+}

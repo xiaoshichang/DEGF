@@ -1,0 +1,20 @@
+{
+  "format": "contract",
+  "milestones": ["M6-Map"],
+  "intent": "验证高速位移和斜墙切向滑动。",
+  "flow": "向远端可站立点高速横穿残墙，再斜推、从接触面反向离开，最后斜向撞击倾斜障碍。",
+  "expected": "首次接触截停，不因终点可站立而越墙。剩余量沿墙滑动，反向离开不受限。",
+  "initial": {"duration": 1, "seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0,0]}]},
+  "inputs": [
+    {"op": "navigation", "from": [17,0], "to": [45,0], "as": "fast"},
+    {"op": "navigation", "from": [19,0], "to": [21,-1], "as": "tangent"},
+    {"op": "navigation", "from": [19.4978,0], "to": [17,0], "as": "leave"},
+    {"op": "navigation", "from": [11.2619,7.1436], "to": [12.4311,6.5733], "as": "slope"}
+  ],
+  "checks": {
+    "fast": {"direct": false, "stand": true, "slide": [19.4978,0], "reachable": true},
+    "tangent": {"contact": [19.4978,-0.2489], "slide": [19.4978,-1], "reachable": true},
+    "leave": {"direct": true, "slide": [17,0]},
+    "slope": {"direct": false, "contact": [11.8465,6.8585], "slide": [12.2813,7.0082], "reachable": true}
+  }
+}

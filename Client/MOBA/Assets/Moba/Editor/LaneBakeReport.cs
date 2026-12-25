@@ -72,11 +72,30 @@ namespace Moba.Editor
 
         private const int NavPointScale = Moba.Battle.NavPoint.Scale;
 
+        internal void SetRadii(int[] radii)
+        {
+            if (radii.Length == 0) throw new InvalidDataException("Missing hero radii.");
+            steps.RemoveRange(3, 6);
+            int index = 3;
+            foreach (int radius in radii)
+                for (int i = 4; i <= 9; ++i)
+                    steps.Insert(index++, new Step { id = $"B{i:D2}", name = Names[i - 1], radiusTicks = radius,
+                        status = "Skipped", reason = "Not scheduled" });
+        }
+
+        private int _next;
+
         internal void Run(int number, Action action, params string[] inputs)
         {
-            _current = steps[number - 1];
-            if (number >= 4 && number <= 9) _current.radiusTicks = LanePolygons.Radius;
-            _current.inputs.AddRange(inputs);
+            _current = steps[_next++];
+            if (_current.id != $"B{number:D2}") throw new InvalidOperationException($"Unexpected bake step {number}.");
+            foreach (string name in inputs)
+            {
+                var paths = steps.Where(s => s.radiusTicks == 0 || _current.radiusTicks == 0 || s.radiusTicks == _current.radiusTicks)
+                    .SelectMany(s => s.outputs).Where(o => Path.GetFileName(o.path) == name)
+                    .Select(o => o.path.Substring(directory.Length + 1));
+                _current.inputs.AddRange(paths.DefaultIfEmpty(name));
+            }
             _current.reason = null;
             var timer = Stopwatch.StartNew();
             try
@@ -91,7 +110,7 @@ namespace Moba.Editor
                 _current.reason = ex.Message;
                 firstFailure = _current.id;
                 errorCount++;
-                foreach (var step in steps.Skip(number)) step.reason = $"Blocked by {firstFailure}";
+                foreach (var step in steps.Skip(_next)) step.reason = $"Blocked by {firstFailure}";
                 throw;
             }
             finally
@@ -116,16 +135,22 @@ namespace Moba.Editor
         internal void Detail(string name, IEnumerable<string> content)
         {
             int count = 0;
-            string path = directory + "/" + name;
-            using (var file = File.CreateText(path))
+            string folder = _current.radiusTicks == 0 ? directory : $"{directory}/r{_current.radiusTicks}";
+            Directory.CreateDirectory(folder);
+            string path = folder + "/" + name;
+            try
             {
+                using var file = File.CreateText(path);
                 foreach (string line in content)
                 {
                     file.WriteLine(line);
                     count++;
                 }
             }
-            Record(path, count);
+            finally
+            {
+                if (File.Exists(path)) Record(path, count);
+            }
         }
 
         internal void Record(string path, int count = 1)
@@ -133,7 +158,8 @@ namespace Moba.Editor
             var bytes = File.ReadAllBytes(path);
             var output = new Artifact { path = path, count = count, bytes = bytes.LongLength, sha256 = Digest(bytes) };
             _current.outputs.Add(output);
-            if (_current.id == "B01") inputHash = output.sha256;
+            if (_current.id == "B01")
+                inputHash = Digest(System.Text.Encoding.UTF8.GetBytes(string.Concat(_current.outputs.Select(o => o.sha256))));
         }
 
         internal void Finish()
@@ -169,7 +195,7 @@ namespace Moba.Editor
             var window = GetWindow<LaneBakeWindow>("Lane Bake");
             window._report = report;
             window._open.Clear();
-            window._open.Add(report.firstFailure);
+            foreach (var step in report.steps.Where(s => s.status == "Failed")) window._open.Add(Key(step));
             window.Repaint();
         }
 
@@ -190,6 +216,9 @@ namespace Moba.Editor
             if (item) Selection.activeGameObject = item.gameObject;
         }
 
+        private static string Key(LaneBakeReport.Step step) => step.radiusTicks == 0 ? step.id :
+            $"{step.id}  R={step.radiusTicks / (decimal)Moba.Battle.NavPoint.Scale} m";
+
         private void OnGUI()
         {
             if (_report == null)
@@ -203,13 +232,14 @@ namespace Moba.Editor
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
             foreach (var step in r.steps)
             {
-                var title = $"{step.id}  {step.name}  {step.status}  {step.elapsedSeconds:F5}s  ({step.warnings.Count} warnings)";
-                if (!EditorGUILayout.Foldout(_open.Contains(step.id), title, true))
+                string key = Key(step);
+                var title = $"{key}  {step.name}  {step.status}  {step.elapsedSeconds:F5}s  ({step.warnings.Count} warnings)";
+                if (!EditorGUILayout.Foldout(_open.Contains(key), title, true))
                 {
-                    _open.Remove(step.id);
+                    _open.Remove(key);
                     continue;
                 }
-                _open.Add(step.id);
+                _open.Add(key);
                 if (!string.IsNullOrEmpty(step.reason))
                 {
                     EditorGUILayout.HelpBox(step.reason, MessageType.Info);

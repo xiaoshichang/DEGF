@@ -59,7 +59,19 @@ namespace Moba.Battle
                     den = from - to;
                     edge = e;
                 }
-                if (edge < 0) return true;
+                if (edge < 0)
+                {
+                    if (!_mesh.IsPinch(end)) return true;
+                    // 恰好走到零宽接缝时同样按接触处理，由 Snap 取入射侧的合法刻度。
+                    for (int e = triangle * 3; e < triangle * 3 + 3; ++e)
+                        if (_mesh.Vertex(e).Equals(end))
+                        {
+                            edge = e;
+                            other = Next(Next(e));
+                            return false;
+                        }
+                    throw new InvalidDataException($"Missing contact vertex {end}.");
+                }
                 int corner = OnRay(edge) ? edge : OnRay(Next(edge)) ? Next(edge) : -1;
                 if (corner >= 0)
                 {
@@ -147,6 +159,7 @@ namespace Moba.Battle
 
             void Consider(NavPoint p)
             {
+                if (_mesh.IsPinch(p)) return;
                 long distance = NavPoint.Dot(target, p, p);
                 if (distance >= best) return;
                 best = distance;

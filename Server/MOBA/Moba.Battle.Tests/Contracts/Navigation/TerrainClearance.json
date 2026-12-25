@@ -1,0 +1,18 @@
+{
+  "format": "contract",
+  "milestones": ["M6-Map"],
+  "intent": "区分实体墙、半径净空带和可站立边界。",
+  "flow": "检查太史慈越墙箭的中点及其左侧净空边两侧，向墙内发起投影。",
+  "expected": "箭穿过实体，净空带无实体但不能站立，边界可站立，墙内目标投影到可达侧。",
+  "initial": {"duration": 1, "seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0,0]}]},
+  "inputs": [
+    {"op": "navigation", "from": [17,0], "to": [21,0], "as": "wall"},
+    {"op": "navigation", "to": [19.4979,0], "as": "margin"},
+    {"op": "navigation", "to": [19.4978,0], "as": "edge"}
+  ],
+  "checks": {
+    "wall": {"wall": true, "stand": false, "direct": false, "contact": [19.4978,0], "destination": [20.3733,1.2979]},
+    "margin": {"wall": false, "stand": false},
+    "edge": {"wall": false, "stand": true}
+  }
+}

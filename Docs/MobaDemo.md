@@ -72,7 +72,7 @@ Android 玩家和 AI 英雄共用 [HeroShadow 材质](../Client/MOBA/Assets/Moba
 [战斗面板](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattlePanel.cs)在镜头更新后刷新[英雄头顶状态牌](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleHeroBillboards.cs)。本人名字为金色、血条为绿色，其他英雄的名字和血条按阵营显示蓝色或红色。状态牌和属性详情不拦截触摸。
 
 头顶血条与头像详情使用相同的分段显示。生命右侧依次是灰白色通用盾、橙色物理盾、紫色魔法盾。同类护盾合并显示，分段位置固定，吸收顺序仍由结算系统决定。整条以最大生命和当前生命加护盾总量中的较大值为刻度上限。联机和回放都按当前播放时刻的快照刷新。
-[小地图](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleMinimap.cs)按局从导航格绘制，按相同的偏航角旋转。双方英雄头像裁成圆形并保持正向，跟随场景中的显示位置，靠近时允许重叠。头像、镜头四角的地面投影和按住观察共用底图坐标。
+[小地图](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleMinimap.cs)按局从 [MNAV v2](MobaNavigation.md) 的原始地形和净空面采样绘制，按相同的偏航角旋转。双方英雄头像裁成圆形并保持正向，跟随场景中的显示位置，靠近时允许重叠。头像、镜头四角的地面投影和按住观察共用底图坐标。
 
 没有触控手势且菜单关闭时，滚轮缩放，中键拖动镜头，空格恢复跟随。右键点地和 S 键不再控制英雄。
 斜推向墙时英雄面朝摇杆方向沿墙滑动。正顶墙或卡角时停住，转离即可继续。摇杆回中时允许[自动追击](#追击与移动控制)。
@@ -781,6 +781,7 @@ dotnet test Server/MOBA/Moba.Battle.Tests --filter "AbilityId=100703"
 | M6-05 | [资源场景](../Server/MOBA/Moba.Battle.Tests/Cases/Events/)、[事件契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Events/) | 同步主动作、按序交付反馈、仅事件差异、历史复用、非法事件、容量、预测和回放跳转 |
 | M6-06 | [伤害](../Server/MOBA/Moba.Battle.Tests/Cases/Damage/)、[防御](../Server/MOBA/Moba.Battle.Tests/Cases/Defense/)、[护盾](../Server/MOBA/Moba.Battle.Tests/Cases/Shields/)、[治疗](../Server/MOBA/Moba.Battle.Tests/Cases/Healing/)、[结算](../Server/MOBA/Moba.Battle.Tests/Cases/Settlement/)、[死亡](../Server/MOBA/Moba.Battle.Tests/Cases/Death/)、[复活](../Server/MOBA/Moba.Battle.Tests/Cases/Respawn/)、[动画](../Server/MOBA/Moba.Battle.Tests/Cases/Animation/)、[事件](../Server/MOBA/Moba.Battle.Tests/Cases/Events/SettlementEvents.json) | 来源标签、局部穿透、逐盾吸收、致死归属、复活与碰撞、快照、GM 和录像重算 |
 | M6-07 | [普攻场景](../Server/MOBA/Moba.Battle.Tests/Cases/BasicAttack/)、[配置与摘要](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/)、[打断录像](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/AttackInterruptionRoundTrip.json) | 用 M6-07A、M6-07B、M6-07C 分别筛选计时与配置、主动作、冲突仲裁。覆盖 C01～C08 的指令部分和 F01～F08 |
+| M6-Map | [绕墙追击](../Server/MOBA/Moba.Battle.Tests/Cases/Navigation/)、[导航契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Navigation/) | 原始实体、净空与滑动、共点、绕行、延迟校正、地图版本与[跨端重演](MobaNavigation.md#移动追击与回放) |
 | M6-07D、M6-07E | [十英雄普攻](../Server/MOBA/Moba.Battle.Tests/Cases/BasicAttack/AllHeroBasicAttackHits.json)、[追踪弹](../Server/MOBA/Moba.Battle.Tests/Cases/Projectiles/)、[主控撤销录像](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/ProjectileAfterControlRemoved.json) | 出手复核、同刻互杀、出手与命中取值、弹道轨迹、死亡清理和 H01～H10 |
 | M6-07F～H | [走 A 场景](../Server/MOBA/Moba.Battle.Tests/Cases/AttackMovement/)、[全量与差异恢复](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/AttackFrameRestore.json)、[回放跳转](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/AttackPlaybackSeek.json) | M01～M12、P01～P02、P05～P06。用 REPLAYS 打开 `Cases/AttackMovement/TurnAndRelease.json` 查看转向和移动单发，打开 `ConsecutiveAttackAnimation.json` 查看连续起手 |
 | M6-07I | [本人普攻预演](../Server/MOBA/Moba.Battle.Tests/Contracts/Prediction/) | P03、P04、P07。覆盖近远程起手、移动打断、重放、批量确认、拒绝、追击、超时与主控清理 |

@@ -1,0 +1,20 @@
+{
+  "format": "contract",
+  "milestones": ["M6-Map"],
+  "intent": "验证直达捷径、长通道及双侧绕行稳定性。",
+  "flow": "穿过中路、从蓝方出生区横贯全图，再从桥两端的上下两侧起步，逐段验证路径并重复查询。",
+  "expected": "直达不执行搜索，长通道的拐点数小于经过的门户数，重复查询的每个拐点一致。",
+  "initial": {"duration": 1, "seed": 100, "heroes": [{"seat": 1, "heroId": 1001, "position": [0,0]}]},
+  "inputs": [
+    {"op": "navigation", "from": [0,0], "to": [4,0], "as": "direct"},
+    {"op": "navigation", "from": [-65,-4], "to": [65,-4], "as": "long"},
+    {"op": "navigation", "from": [-10,10], "to": [10,10], "as": "north"},
+    {"op": "navigation", "from": [-10,-10], "to": [10,-10], "as": "south"}
+  ],
+  "checks": {
+    "direct": {"searched": false, "corners": [[4,0]]},
+    "long": {"searched": true, "repeatable": true, "portals": 323, "cornerCount": 29, "destination": [65,-4]},
+    "north": {"searched": true, "repeatable": true, "destination": [10,10]},
+    "south": {"searched": true, "repeatable": true, "destination": [10,-10]}
+  }
+}

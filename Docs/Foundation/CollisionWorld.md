@@ -8,8 +8,8 @@
 ## 单位与地形
 
 `UnitLayer = 1` 包含英雄圆形碰撞体，`TerrainLayer = 2` 包含静态墙体。`Count` 包含两层，查询英雄时应指定单位层。
-[导航系统](../MobaNavigation.md)在初始化时按原始矩形注册 AABB，结束时移除。地形没有实体 ID，`TryGetEntityId` 对其返回 `false`。
-英雄半径只在生成导航净空网格时扩张一次。原始墙体保留实际边界，供几何查询使用。
+[导航系统](../MobaNavigation.md)在初始化时按原始地图边界和合并墙体的每条边注册 `Segment2D`，结束时随碰撞世界释放。地形没有实体 ID，`TryGetEntityId` 对其返回 `false`。
+英雄半径只在烘焙导航面时扩张一次。用 `TryGetTerrainEdge` 查询地形边编号，用 `IsTerrain` 判断起点是否在实体内。
 
 ## 注册与更新
 

@@ -1,0 +1,61 @@
+{
+  "format": "contract",
+  "milestones": ["M6-Map"],
+  "intent": "验证同一局内贴墙转向的本人预测和隔墙追击的远端代理。",
+  "flow": "二号位顶墙后提前两步转向，一号位隔墙追击六号位。按不均匀批次解码快照，恢复本人并重推，再以一号位视角恢复追击和攻击。",
+  "expected": "提前转向产生位置差，收到确认后与录像一致。代理位置跟随权威，追击和近战命中可以恢复。",
+  "initial": {
+    "duration": 1.5,
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [17,0]},
+      {"seat": 2, "heroId": 1002, "position": [19.4,0]},
+      {"seat": 6, "heroId": 1002, "position": [25,0]}
+    ]
+  },
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0, "actor": 2, "op": "Move", "stick": [127,0]},
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+        {"at": 0.15, "actor": 2, "op": "Move", "stick": [0,-127]}
+      ]
+    },
+    {"op": "start", "record": true},
+    {"op": "network", "action": "capture"},
+    {"op": "close"},
+    {"op": "recording", "action": "open"},
+    {
+      "op": "network",
+      "action": "proxy",
+      "actor": 2,
+      "predict": true,
+      "fromReplay": true,
+      "local": [{"sequence": 2, "actor": 2, "frame": 3, "command": {"op": "Move", "stick": [0,-127]}}]
+    },
+    {"op": "network", "action": "snapshot", "frame": 2, "actor": 2, "as": "wall"},
+    {"op": "network", "action": "predict", "actor": 2, "frame": 6, "baseline": 1, "as": "ahead"},
+    {"op": "network", "action": "receive", "actor": 2, "frame": 2, "proxy": 1, "advance": 6, "as": "arrival2"},
+    {"op": "network", "action": "receive", "actor": 2, "frame": 5, "proxy": 1, "advance": 7, "as": "arrival5"},
+    {"op": "network", "action": "receive", "actor": 2, "frame": 16, "proxy": 1, "advance": 18, "as": "arrival16"},
+    {"op": "network", "action": "receive", "actor": 2, "frame": 45, "proxy": 1, "advance": 45, "as": "arrival45"},
+    {"op": "network", "action": "client", "actor": 6, "as": "victim"},
+    {"op": "network", "action": "proxy", "actor": 1, "predict": true, "fromReplay": true},
+    {"op": "network", "action": "restore", "frame": 20},
+    {"op": "network", "action": "client", "actor": 1, "as": "chasing"},
+    {"op": "network", "action": "restore", "frame": 36},
+    {"op": "network", "action": "client", "actor": 1, "as": "windup"}
+  ],
+  "checks": {
+    "wall": {"position": [19.4978,0]},
+    "ahead": false,
+    "arrival2": {"proxyMatches": true, "restored": true, "matchesPrediction": true},
+    "arrival5": {"proxyMatches": true, "restored": true, "matchesReplay": true},
+    "arrival16": {"proxyMatches": true, "restored": true, "matchesReplay": true},
+    "arrival45": {"proxyMatches": true, "restored": true, "matchesReplay": true},
+    "victim": {"health": 924},
+    "chasing": {"position": [20.6224,1.4449], "control": "Chase"},
+    "windup": {"position": [23.2572,0.7567], "phase": "Windup"}
+  }
+}

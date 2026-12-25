@@ -120,7 +120,7 @@ namespace Moba.Editor
             CheckHeights(renderers, report);
         }
 
-        // 低台精确覆盖合并后的墙体，避免斜墙和凹角下出现矩形底板。
+        // 压暗合并后的实体范围，保留原有石板、草地纹理和边缘阴影。
         private Mesh Foundation(NavPoint[][] walls)
         {
             var mesh = new Mesh { name = "Lane foundations" };
@@ -136,18 +136,9 @@ namespace Moba.Editor
                 }
             var top = FPConstrainedDelaunay.Triangulate(points.Select(p => (long)p.X).ToArray(),
                 points.Select(p => (long)p.Y).ToArray(), edges.ToArray());
-            var vertices = points.Select(p => Point(p) + Vector3.up * .08f).ToList();
-            var indices = top.Reverse().ToList();
-            for (int i = 0; i < edges.Count; i += 2)
-            {
-                int k = vertices.Count;
-                var a = vertices[edges[i]];
-                var b = vertices[edges[i + 1]];
-                vertices.AddRange(new[] { a, b, a - Vector3.up * .1f, b - Vector3.up * .1f });
-                indices.AddRange(new[] { k, k + 1, k + 2, k + 1, k + 3, k + 2 });
-            }
-            var colors = Enumerable.Repeat(Color.white, vertices.Count).ToList();
-            var dust = new List<int>();
+            var vertices = points.Select(p => Point(p) + Vector3.up * .009f).ToList();
+            var colors = Enumerable.Repeat(new Color(.048f, .027f, .014f, .58f), vertices.Count).ToList();
+            var dust = top.Reverse().ToList();
             // 边界和弹坑的接触阴影烘进同一个网格，不需要静态实时投影。
             void Patch(Vector3 center, float radius, Color tint, bool ragged)
             {
@@ -188,14 +179,11 @@ namespace Moba.Editor
             mesh.indexFormat = vertices.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
-            mesh.subMeshCount = 2;
-            mesh.SetTriangles(indices, 0);
-            mesh.SetTriangles(dust, 1);
-            mesh.RecalculateNormals();
+            mesh.SetTriangles(dust, 0);
             var go = new GameObject("Fortification footprint", typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.SetParent(_root, false);
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            go.GetComponent<MeshRenderer>().sharedMaterials = new[] { Asset<Material>(LaneBaker.Folder + "Basalt.mat"), Asset<Material>(Art + "Dust.mat") };
+            go.GetComponent<MeshRenderer>().sharedMaterial = Asset<Material>(Art + "Dust.mat");
             return mesh;
         }
 
@@ -256,7 +244,7 @@ namespace Moba.Editor
                 Prop(Block, center + rot * Vector3.forward * .75f + Vector3.up * .18f,
                     rot.eulerAngles.y, new Vector3(.82f, .58f, .82f));
             }
-            Prop(Brazier, center + Vector3.up * .08f, 45, Vector3.one * 1.35f);
+            Prop(Brazier, center + Vector3.up * .01f, 45, Vector3.one * 1.35f);
             Piece(PrimitiveType.Sphere, accent, center + Vector3.up * .84f, new Vector3(.56f, .28f, .56f));
         }
 

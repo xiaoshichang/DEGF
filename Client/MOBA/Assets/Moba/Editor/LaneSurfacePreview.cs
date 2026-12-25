@@ -1,3 +1,4 @@
+using System.Linq;
 using Moba.Battle;
 using UnityEditor;
 using UnityEngine;
@@ -8,6 +9,9 @@ namespace Moba.Editor
     internal sealed class LaneSurfacePreview : EditorWindow
     {
         private LanePolygons _terrain;
+        private NavMeshData[] _meshes;
+        private string[] _labels;
+        private int _index;
         private NavMeshData _mesh;
         private Vector3 _start = new(16, 0, 0), _target = new(26, 0, 0);
         private bool _route;
@@ -17,12 +21,20 @@ namespace Moba.Editor
         [MenuItem("MOBA/Lane/Preview Contours and Mesh")]
         private static void Preview() => LaneBaker.Execute(true);
 
-        internal static void Display(LanePolygons terrain, NavMeshData mesh)
+        internal static void Display(LanePolygons terrain, NavMeshData[] meshes)
         {
             var window = GetWindow<LaneSurfacePreview>("Lane geometry");
             window._terrain = terrain;
-            window._mesh = mesh;
-            window._pathfinder = new NavMeshPathfinder(mesh);
+            window._meshes = meshes;
+            window._labels = meshes.Select(m => $"{m.RadiusTicks / (decimal)NavPoint.Scale} m").ToArray();
+            window.SelectRadius(0);
+        }
+
+        private void SelectRadius(int index)
+        {
+            _index = index;
+            _mesh = _meshes[index];
+            _pathfinder = new NavMeshPathfinder(_mesh);
             SceneView.RepaintAll();
         }
 
@@ -37,6 +49,8 @@ namespace Moba.Editor
         {
             if (GUILayout.Button("Refresh from active Lane")) Preview();
             if (_mesh == null) return;
+            int index = EditorGUILayout.Popup("Radius", _index, _labels);
+            if (index != _index) SelectRadius(index);
             GUILayout.Label($"{_mesh.TriangleCount} triangles / {_mesh.BoundaryCount} boundary edges");
             EditorGUI.BeginChangeCheck();
             _walls = EditorGUILayout.Toggle("Terrain", _walls);

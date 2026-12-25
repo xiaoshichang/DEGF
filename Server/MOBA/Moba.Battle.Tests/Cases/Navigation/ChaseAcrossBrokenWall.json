@@ -1,0 +1,26 @@
+{
+  "milestones": ["M6-Map", "M6-07"],
+  "intent": "张飞隔墙追击太史慈，验证真实绕行、进入射程及近战命中。",
+  "flow": "从 (17, 0) 向 (25, 0) 发起普攻，沿断墙上侧追击，进入攻击范围后停止并攻击。",
+  "expected": "路径绕过净空边缘，全程不穿墙，命中前目标生命值保持不变。",
+  "duration": 4,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [17, 0]},
+      {"seat": 6, "heroId": 1002, "position": [25, 0]}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
+  ],
+  "checks": [
+    {"at": 0.1, "actor": 1, "control": "Chase", "corners": 7, "lock": {"unit": 6}},
+    {"at": 0.6666, "actor": 1, "position": [20.6224, 1.4449], "control": "Chase"},
+    {"at": 1, "actor": 1, "corners": 1, "control": "Chase"},
+    {"at": 1.1666, "actor": 1, "position": [23.2572, 0.7567], "corners": 0, "phase": "Windup", "actionTarget": {"unit": 6}},
+    {"at": 0, "until": 1.4333, "actor": 6, "health": 980},
+    {"at": 1.4666, "actor": 6, "health": 924, "damageCount": 1},
+    {"at": 4, "actor": 6, "health": 812}
+  ]
+}

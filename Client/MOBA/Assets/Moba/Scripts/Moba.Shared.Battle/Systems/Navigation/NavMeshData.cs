@@ -11,6 +11,9 @@ namespace Moba.Battle
         internal const int Columns = NavPoint.Limit * 2 / CellWidth;
         internal readonly NavPoint[] Points;
         internal readonly int[] Indices, Opposite, Regions, Edges, Offsets, Candidates;
+        private readonly HashSet<NavPoint> _pinches = new();
+        internal bool IsPinch(NavPoint p) => _pinches.Count != 0 && _pinches.Contains(p);
+
         public int RadiusTicks { get; }
         public int TriangleCount => Regions.Length;
         public int BoundaryCount => Edges.Length;
@@ -32,6 +35,11 @@ namespace Moba.Battle
             Edges = edges;
             Offsets = offsets;
             Candidates = candidates;
+
+            // 每个正常边界顶点只有一条出边。共点的两个扇区无法用坐标区分，不能把该点当落脚点。
+            var outgoing = new HashSet<NavPoint>();
+            foreach (int edge in edges)
+                if (!outgoing.Add(Vertex(edge))) _pinches.Add(Vertex(edge));
         }
 
         internal static NavMeshData Load(int radius, NavPoint[] points, int[] indices, int[] opposite, int[] regions,
@@ -160,7 +168,7 @@ namespace Moba.Battle
 
         public int FindTriangle(NavPoint p, int region = -1)
         {
-            if (!p.InBounds) return -1;
+            if (!p.InBounds || IsPinch(p)) return -1;
             int cell = Cell(p.Y) * Columns + Cell(p.X);
             for (int i = Offsets[cell]; i < Offsets[cell + 1]; ++i)
             {

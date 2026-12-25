@@ -1,63 +1,78 @@
 # MOBA 单路地图与导航
 
-从 [Runtime 场景](../Client/MOBA/Assets/Scenes/Runtime.unity)登录并开局。首图采用单路对称布局，蓝红出生点分居东西两端，中路石桥跨过浅水河道，岩壁两侧留出绕行和折返的通道。地面花草、林带、喷泉和阵营灯塔只提供视觉提示，阻挡以地形盒为准。
-[地图资源](../Client/MOBA/Assets/Moba/Asb/Map)中的岩石、两种树和喷泉复用 MMO 资源的独立副本，运行时不读取 MMO 工程。
+[Lane.unity](../Client/MOBA/Assets/Moba/Lane.unity) 是地图编辑场景。游戏从 [Runtime](../Client/MOBA/Assets/Scenes/Runtime.unity) 启动，加载 [Lane.prefab](../Client/MOBA/Assets/Moba/Asb/Map/Lane.prefab) 和 [Lane.bytes](../Client/MOBA/Assets/Moba/Asb/Map/Lane.bytes)。世界 XZ 对应逻辑 XY，范围为 ±100 米。蓝红阵地分居东西两端，中路跨过浅水河，桥头和侧翼设有低矮工事。英雄之间允许穿过。
 
 ## 编辑与烘焙
 
-1. 在 MOBA Unity 工程选择 `MOBA/Lane/Open Authoring Scene`，打开 [Lane.unity](../Client/MOBA/Assets/Moba/Lane.unity)。该场景用于编辑地形，游戏运行时加载烘焙出的预制体。
-2. 调整 `Regions` 下的 `BoxCollider`。保持物体与组件启用、世界旋转为零，X、Z 边缘对齐 0.25 米。世界中心为 (0, 0)，边界为 ±100 米。保留中心格与两侧出生点之间的连通性。
-3. 执行 `MOBA/Lane/Bake Active Scene`。[LaneBaker](../Client/MOBA/Assets/Moba/Editor/LaneBaker.cs) 检查边界，生成 `Lane.bytes` 和 `Lane.prefab`，替换场景中的 `Lane` 预览并保存场景。不要直接修改生成的预览。
-4. 使用 `MOBA/Lane/Show Navigation` 查看烘焙结果。深色是原始墙体，橙色是净空不足或不可达的格子，金色是主路，蓝色是基地，绿色是普通地面。再次烘焙后点击 `Reload baked map` 刷新。
-5. 同步场景、预制体、地图数据及其依赖。重新编译 [moba-server.sln](../Server/MOBA/moba-server.sln)，使 `Moba.Server.dll` 嵌入最新的 `Moba.Lane.bytes`。双方使用同一份地图，开局包不传地图。
+以下菜单都在 Unity 的 `MOBA/Lane` 下。
 
-| 盒子名称 | 用途 |
+1. 用 `Open Authoring Scene` 打开场景。编辑 `/Regions` 下启用的 [LaneShape](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/LaneShape.cs)，用 `Add Terrain Shape` 新增。保留一个 Boundary 外环。Wall 代表实体，Lane、Base 是可叠加的主路和基地标记。不要直接编辑生成的 `/Lane`。
+2. Rectangle 填大小，Circle 填半径，Polygon 按顺序放顶点，允许凹角。Polyline 只用于墙体，填宽度并画中心线。Scene 里拖动顶点，点边中点插入，Shift 点击顶点删除。可平移、旋转、非均匀缩放及倾斜。烘焙时应用完整世界变换再投影到 XZ，不要求对齐格线。自交、重复环、折返和量化后塌边均报错。
+3. 选 Wall 的 Style。Rubble 沿边摆碎石残墙，Fortification 摆拒马，Signal 放灯火，Camp 放军旗和营地，Rim 用于外围林带。普通装饰不增加阻挡。布景使用独立固定种子。
+4. 用 `Preview Contours and Mesh` 计算当前未发布的几何。选择半径，切换黄色原始墙、绿色净空边、三角形和编号。开启 Route / portals，拖动 S、E。红色标直接移动的首次阻挡，黄色线段为搜索经过的公共边，白线为路径。编辑后点 Refresh。
+5. 用 `Bake Active Scene` 发布。先核对十席出生点、中心和两侧验证路线，全部通过后才保存场景、预制体、地面网格和地图字节。用 `Show Navigation` 读取已发布文件，深色为实体，橙色为净空不足区域，金色为主路，蓝色为基地，绿色为普通地面。重烘后点 Reload baked map。
+6. 用 `Latest Bake Report` 展开分步输入和产物，失败时先查首个失败步骤。用 `Capture Battlefield` 导出五个默认战斗机位和俯视图到 `Library/Moba/LaneViews`。该功能需要图形设备。
+7. 一起提交场景、地图、预制体、[LaneCover.asset](../Client/MOBA/Assets/Moba/Asb/Map/LaneCover.asset)、资源依赖和对应元数据。重编 [moba-server.sln](../Server/MOBA/moba-server.sln)，让服务端嵌入最新的 `Moba.Lane.bytes`。联机开局只校验静态配置摘要。
+
+批处理指定 Unity 工程 `Client/MOBA`，加 `-batchmode -quit -executeMethod Moba.Editor.LaneBaker.BakeFromDisk`。只计算与回读时改为 `Moba.Editor.LaneBaker.CheckGeometryFromDisk`。两者从磁盘打开场景。
+
+## 烘焙报告
+
+每次输出到 `Client/MOBA/Library/Moba/LaneBake/<运行编号>/`。入口为 `report.json`，记录输入摘要、时间、工具参数、各步骤状态与耗时（秒）、文件、数量、字节数、SHA-256、警告和错误。输入名对应上游同名产物。原始 Unity 资源通过路径定位。不同半径的中间文件分别放入 `r<半径刻度>`。
+
+| 步骤 | 复查内容 |
 | --- | --- |
-| `Lane`、`Base` | 标记主路和基地，可重叠。调整道路、河道或出生区布局时同步更新 [Lane.png](../Client/MOBA/Assets/Moba/Asb/Map/Lane.png) 和对应的出生点 |
-| `Wall Rock` | 生成障碍岩石和少量灌木 |
-| `Wall Rim` | 封闭场地外围，生成岩石和林带 |
-| `Wall Beacon`、`Wall Fountain` | 标记灯塔和喷泉的占地区域 |
+| B01～B03 | `scene.jsonl` 中的对象来源、变换与投影，`heroes.txt`、`seats.txt`、定点轮廓、地图外环和合并墙体 |
+| B04～B06 | 每个实际英雄半径的内缩边界、外扩墙体和求差后保留的可行走环 |
+| B07～B08 | 顶点、约束边、三角形、邻接、连通区和查询索引 |
+| B09 | `clearance.txt` 逐边最小距离，`spawn.txt` 记录十个出生位到中心、从 (−10, ±10) 到 (10, ±10) 的路线和门户数 |
+| B10 | `scenery.txt`、`heights.txt`、`navigation.png`。箭矢高度以实际模型包络和 0.04 米余量估算，超高仅告警 |
+| B11～B12 | 从候选 `Lane.bytes` 回读各半径并比较通行结果，再发布四个正式文件。失败时检查 Unchanged、Restored 或 RestoreFailed |
 
-[LaneScenery](../Client/MOBA/Assets/Moba/Editor/LaneScenery.cs) 在编辑期按固定种子布景，不消耗对局随机流。Unity 场景物件不参加局内碰撞或寻路。
+[Clipper2](../Client/MOBA/Assets/Moba/Editor/Clipper2/LICENSE.txt) 与 [Klotho 静态约束剖分](../Client/MOBA/Assets/Moba/Editor/Klotho/LICENSE.txt) 只参与编辑器烘焙。形状投影精度为每米 10,000 刻度，半刻度向远离零的方向取整。墙体圆角额外补偿弦高与取整，当前 0.5 米半径对应偏移 5,022 刻度。通道必须在求差后仍有正宽度。
 
-地面使用 [Riverstone.mat](../Client/MOBA/Assets/Moba/Asb/Map/Riverstone.mat) 和静态贴图。8192 × 2048 的贴图覆盖 X 为 ±100 米、Z 为 ±25 米的区域，外围使用 Clamp 延伸边缘颜色。中路石桥的铺装宽约 16 米，导航区域仍由场景中的地形盒定义。Unity 内置 Plane 的 U、V 分别沿负 X、负 Z 增长，因此源图右侧对应蓝方基地。地图烘焙会复用该材质，不会重绘贴图。
+## 战场资源
 
-地图烘焙时关闭所有静态布景的投影。Windows 上只有战斗实体模型投射实时阴影，[地面着色器](../Client/MOBA/Assets/Moba/Asb/Map/Lane.shader) 将主光阴影叠加到贴图上。Android 关闭实时阴影，地面直接显示贴图，英雄脚下使用模拟阴影。
+来源为 `D:\UnityProjects\ArtTest\Assets\PolygonFantasyKingdom`。以下 FBX 及砖墙贴图已复制到 [Battlefield](../Client/MOBA/Assets/Moba/Asb/Map/Battlefield/)，运行时无外部工程依赖。
+
+| 用途 | 模型文件名（省略 .fbx） |
+| --- | --- |
+| 残墙及碎石 | `SM_Bld_Castle_DestroyedWall_RubbleBlock_01`、`SM_Bld_Castle_DestroyedWall_RubblePile_01`、`SM_Env_Rock_03` |
+| 拒马和交战痕迹 | `SM_Prop_Spike_Fortification_01`、`SM_Env_Ground_Crater_01`、`SM_Prop_Arrow_Group_01` |
+| 营地和阵营标志 | `SM_Prop_Battle_Banner_01`、`SM_Prop_Camp_Brazier_01`、`SM_Prop_Camp_Weapon_Rack_01` |
+| 后方攻城器械 | `SM_Wep_Catapult_01` |
+
+[LaneScenery](../Client/MOBA/Assets/Moba/Editor/LaneScenery.cs) 复用角色图集材质 `Kingdom_01_A`、阵营材质 Dawn 和 Dusk。Masonry 引用 `PolygonFantasyKingdon_Texture_Wall_Brick_01.png`，搭配 Ash、Dust 和 LaneDust 着色器表现石块明暗、焦痕和墙脚阴影。按实体轮廓生成地表阴影，保留原有石板和草地纹理。
+
+地面使用 [Riverstone.mat](../Client/MOBA/Assets/Moba/Asb/Map/Riverstone.mat) 和静态贴图。8192 × 2048 的贴图覆盖 X 为 ±100 米、Z 为 ±25 米的区域，外围使用 Clamp 延伸边缘颜色。中路石桥的铺装宽约 16 米，导航区域仍由场景中的轮廓定义。Unity 内置 Plane 的 U、V 分别沿负 X、负 Z 增长，因此源图右侧对应蓝方基地。地图烘焙会复用该材质，不会重绘贴图。
+
+[小地图](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleMinimap.cs) 按局采样原始区域和最小半径导航面。调整道路或河道布局时，单独更新地面贴图 [Lane.png](../Client/MOBA/Assets/Moba/Asb/Map/Lane.png)。
 
 ## 双端地图格式
 
-[BattleNavigationMap](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Navigation/BattleNavigationMap.cs) 负责读写。
-Unity XZ 对应逻辑 XY，单位为米。每轴格号为 `floor((坐标 + 100) / 0.25)`，范围 0～799。格心坐标为 `(格号 + 0.5) × 0.25 − 100`。
+[MNAV v2 读写](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Navigation/BattleNavigationMap.Surface.cs) 使用小端序。除特别标注外为 Int32。数组前写长度，点为 X、Y 两个定点刻度。
 
-`MNAV` v1 使用小端定宽整数，与网络载荷分开。文件头共 24 字节，随后是矩形和网格，无填充或尾部数据。
+| 顺序 | 内容 |
+| --- | --- |
+| 文件头 | ASCII `MNAV`、格式版本 2、算法版本、每米刻度、地图半边长 |
+| 原始轮廓 | 环数，每环一个 Byte 地形类型和点数组。首环为地图边界，其余含合并实体、孔洞、主路和基地 |
+| 导航面 | 面数，按半径升序。每面写半径刻度、点数组，再依次写三角形顶点下标、对边号、连通区、边界边号、空间索引偏移、候选三角形六组数组 |
+| 内容摘要 | UInt64 FNV-1a，覆盖此前全部字节。开局配置摘要与 JSON 录像初态同时绑定地图及导航算法 |
 
-| 偏移 | 字段 | 编码 |
-| ---: | --- | --- |
-| 0 | 文件标记 | ASCII `MNAV` |
-| 4 | 版本 | Int32，当前为 1 |
-| 8 | 每边格数 | Int32，800 |
-| 12 | 格宽 | Int32，2500，每米 10,000 刻度 |
-| 16 | 烘焙半径 | Int32，5000 对应 0.5 米 |
-| 20 | 矩形数 N | Int32，1～512 |
-| 24 | N 个原始矩形 | 每条 9 字节，类型 Byte，随后左、下、右、上各 UInt16。左下含，右上不含 |
-| 24 + 9N | 网格 | 每格 1 字节，索引 `y × 800 + x`，共 640,000 字节 |
+三角形逆时针。边号为三角形编号乘 3 加边序号，对边号 −1 代表边界。4 米分桶只缩小候选范围。站立用三条边的精确朝向判定，共点无共边的接缝不可作落脚点。缺少匹配半径时拒绝开局。修改寻路规则时同步更新算法版本，旧地图与不匹配的录像直接拒载。
 
-矩形类型为主路 1、基地 2 或墙体 4。网格按位合并标记，普通地面初值为 0，禁止通行位为 8。当前 47 条矩形，文件共 640,447 字节。
+## 移动、追击与回放
 
-## 导航与移动
+[BattleNavigationSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Navigation/BattleNavigationSystem.cs) 为每局复用按半径区分的搜索工作区。[碰撞世界](Foundation/CollisionWorld.md#单位与地形) 保存实体原始边。角色中心在已扣除半径的导航面内行走。摇杆、预演和位置校正共用逐面通行与滑动判定。寻路先在起点连通区投影目标，直达时跳过搜索，绕行时按公共边运行 A*，再由 Funnel 生成可执行拐点。追击按真实目标和当前射程截停。完整路径仅由权威模拟维护，联机不传路径。详见 [M6-Map 设计与验收矩阵](MobaNavMesh.md)。
 
-[BattleNavigationSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Navigation/BattleNavigationSystem.cs) 是每局独立的 `BattleSystem`。
-服务端跨局共享只读地图，搜索队列、代价和父节点均归本局。所有系统初始化完成后，`BattleEntitySystem` 才创建英雄。
+在仓库根目录运行 `Server\MOBA\Scripts\run_battle_tests.bat --no-open`，报告为 `Server/.local/MOBA/BattleTests/report.html`。[导航契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Navigation/) 用于几何、快照和版本检查。[绕墙追击](../Server/MOBA/Moba.Battle.Tests/Cases/Navigation/ChaseAcrossBrokenWall.json) 可以直接在游戏中播放。
 
-- **净空**　按整个格子到原始墙体的最近距离判断，相切也标为阻挡。仅保留与地图中心相连的区域。默认半径直接用文件中的网格，其他半径按原始矩形每局各烘焙一次。开局校验十个出生点。碰撞世界注册[原始墙体](Foundation/CollisionWorld.md#单位与地形)，不重复扩张。
-- **路径目标**　寻路时保留可通行目标的精确坐标。目标不可达时向外逐圈找最近的可达格心，距离相同取行优先索引较小者。
-- **直达与绕行**　逐格检查线段，经过角点时两个侧格必须都可通行。直达跳过 A*，否则按直走 10、斜走 14 搜索八邻域，同样禁止切角。依次按预计总成本、剩余估价、格号决定出队顺序。回溯后合并共线段，再用相同的直线判定跳过可省略的拐点。
-- **移动**　[BattleMovementSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleMovementSystem.cs) 只为参与模拟的实体处理[移动与停止](Protocol/MobaBattleInput.md#移动与停止)。按英雄有效移速（米/秒）以 30 Hz 积分，变速保留除法余数和路径进度。单位之间允许穿过。
-- **方向移动**　摇杆回中立即结束方向移动并保留朝向，不中断路径移动。非零方向用定点数归一化，逻辑朝向跟随摇杆方向，模型按转速上限转身，正面顶墙时也能转向。
-- **贴墙滑动**　`MoveAndSlide` 与 `CanMove` 共用按英雄半径烘焙的网格和线段检查。以最先碰到的格边确定墙面法线，将法向位移限制到墙边，保留原切向位移。滑动遇到第二面墙时限制另一轴，禁止穿过墙角。
-- **路径移动**　[自动追击](MobaDemo.md#追击与移动控制)在服务端逐段求射程圆的首个交点，导航投影点不能替代目标位置。从段起点计算累计距离，跨段时继续消耗剩余距离。目标移动后按本步开始时的位置逐段截停，旧路耗尽仍超距时下一步立即重规划。路径及其推进进度不进入快照。
-- **重放**　从[权威移动状态](Protocol/MobaBattleFrameSnapshot.md#移动状态)恢复方向和积分余数。未确认的转向和停止按序应用。摇杆移动不寻路。
-- **表现**　本人手动移动使用相邻预测状态，追击与代理使用相邻权威状态。位置沿可通行的直线插值，动画组件决定待机或跑步。持续推摇杆顶墙时位置不变，仍播放跑步动画。
-- **校正安全检查**　[本人位置平滑](MobaNetworkTiming.md#本人表现平滑修正)复用 `MoveAndSlide`，从基础位置裁剪穿墙的显示偏移，保留沿墙的平滑速度。从上一显示位置到候选点仍被阻挡时，清除偏移并直接显示基础姿态。
+跨端核对使用同一份场景或服务器录像。下列 PowerShell 命令要求 Unity 工程已关闭，输出文件使用新路径。记录中的 step 表示逻辑步序号，位置和移动进度使用原始刻度。Unity 首次不一致时报告行号、双方值及对应字段。
 
-[本人预测](MobaNetworkTiming.md#本人寻路与移动预测)与服务器使用相同的量化方向和固定步长积分规则。模型插值和镜头偏移不参与模拟。
+```powershell
+$case = (Resolve-Path Server/MOBA/Moba.Battle.Tests/Cases/Navigation/ChaseAcrossBrokenWall.json).Path
+$trace = Join-Path $env:TEMP ("lane-" + [guid]::NewGuid() + ".trace")
+dotnet run --project Server/MOBA/Moba.Battle.Tools -- trace $case $trace
+$unity = "C:/Program Files/Unity/Hub/Editor/2022.3.62f3c1/Editor/Unity.exe"
+& $unity -batchmode -nographics -quit -projectPath "$PWD/Client/MOBA" -executeMethod Moba.Editor.LaneReplayCheck.Verify -laneReplay $case $trace -logFile "$trace.log"
+```

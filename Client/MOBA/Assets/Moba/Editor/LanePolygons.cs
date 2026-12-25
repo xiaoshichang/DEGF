@@ -12,7 +12,6 @@ namespace Moba.Editor
     /// <summary>Clipper2 1.5.4 仅在离线烘焙中使用。原始碰撞和净空通行区共用整数轮廓。</summary>
     internal sealed class LanePolygons
     {
-        internal const int Radius = NavPoint.Scale / 2;
         private const double ArcError = 20; // 0.002 m
         private readonly Paths64 _boundary = new();
         private readonly Paths64 _obstacles = new();
@@ -77,30 +76,36 @@ namespace Moba.Editor
             return rings.ToArray();
         }
 
-        internal void Build(LaneBakeReport report)
+        private Paths64 _walls;
+
+        internal void Merge(LaneBakeReport report)
         {
-            // 补偿弦高和两次整数取整。通行校验还会检查整条净空边。
-            const double distance = Radius + ArcError + 2;
-            report.parameters += $", Clipper2=1.5.4, radiusTicks={Radius}, offsetTicks={distance}, arcErrorTicks={ArcError}";
-            Paths64 walls = null, inner = null, expanded = null;
             report.Run(3, () =>
             {
-                walls = Clipper.Union(_obstacles, FillRule.NonZero);
-                if (walls.Count == 0 && _obstacles.Count > 0) throw new InvalidDataException("Empty terrain union.");
-                Walls = Record(walls, "walls.txt", report);
+                _walls = Clipper.Union(_obstacles, FillRule.NonZero);
+                if (_walls.Count == 0 && _obstacles.Count > 0) throw new InvalidDataException("Empty terrain union.");
+                Walls = Record(_walls, "walls.txt", report);
             }, "rings.txt");
+        }
+
+        internal void Offset(int radius, LaneBakeReport report)
+        {
+            // 补偿弦高和两次整数取整。通行校验还会检查整条净空边。
+            double distance = radius + ArcError + 2;
+            report.parameters += $", Clipper2=1.5.4, radiusTicks={radius}, offsetTicks={distance}, arcErrorTicks={ArcError}";
+            Paths64 inner = null, expanded = null;
             report.Run(4, () =>
             {
                 inner = Clipper.InflatePaths(_boundary, -distance, JoinType.Round, EndType.Polygon, arcTolerance: ArcError);
                 Record(inner, "inner.txt", report);
                 if (inner.Count == 0) throw new InvalidDataException("Boundary collapsed.");
-            }, "boundary.txt");
+            }, "boundary.txt", "heroes.txt");
             report.Run(5, () =>
             {
-                expanded = Clipper.InflatePaths(walls, distance, JoinType.Round, EndType.Polygon, arcTolerance: ArcError);
+                expanded = Clipper.InflatePaths(_walls, distance, JoinType.Round, EndType.Polygon, arcTolerance: ArcError);
                 Record(expanded, "expanded.txt", report);
-                if (expanded.Count == 0 && walls.Count > 0) throw new InvalidDataException("Empty wall offset.");
-            }, "walls.txt");
+                if (expanded.Count == 0 && _walls.Count > 0) throw new InvalidDataException("Empty wall offset.");
+            }, "walls.txt", "heroes.txt");
             report.Run(6, () =>
             {
                 Walkable = Record(Clipper.Difference(inner, expanded, FillRule.NonZero), "walkable.txt", report);

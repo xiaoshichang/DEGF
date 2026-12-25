@@ -130,6 +130,7 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
     private void Init(JsonElement data)
     {
         scenario = new BattleScenario("contract", data.GetProperty("duration").GetDecimal(), data.GetProperty("seed").GetUInt64());
+        if (data.TryGetProperty("mesh", out var mesh)) navigationMesh = ReadMesh(mesh);
         actors.Clear();
         sources.Clear();
         if (data.TryGetProperty("heroes", out var heroes))
@@ -223,6 +224,7 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
             case "config": return Config(input);
             case "rule": return Rule(input);
             case "network": return Network(input, seat);
+            case "navigation": return Navigation(input);
             case "recording": return Recording(input, seat);
             case "modifier": return Modify(input, seat);
             case "resource":

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.Serialization;
@@ -48,7 +49,8 @@ namespace Moba.Battle
             }
         }
 
-        private BattleReplayFile Replay(IReadOnlyDictionary<int, HeroDefinition> definitions, BattleNavigationMap map)
+        private BattleReplayFile Replay(IReadOnlyDictionary<int, HeroDefinition> definitions, BattleNavigationMap map,
+            Action<BattleInstance, ReplayFrame> inspect)
         {
             if (Initial.Heroes.Length != BattleSeat.Capacity || Initial.Setup != null || Variants != null || Duration != 0)
                 throw new InvalidDataException("Invalid recorded lineup or setup.");
@@ -90,7 +92,7 @@ namespace Moba.Battle
                 operations.Add(op.RecordedOperation());
             }
             if (previous >= 0) batches.Add(previous, operations.ToArray());
-            return new BattleReplayFile(init, map, steps, batches, null);
+            return new BattleReplayFile(init, map, steps, batches, inspect);
         }
     }
 }

@@ -4,6 +4,13 @@ using UnityEngine;
 
 namespace Moba.Client
 {
+    /// <summary>烘焙时用同一模型姿态估计箭身高度。</summary>
+    public static class LaneArrowPose
+    {
+        public const float Height = 1.15f;
+        public static readonly Vector3 Scale = new(2.6f, 2.6f, 1.6f);
+    }
+
     /// <summary>视图按当前播放位置复用。场景根节点统一释放模型和资源句柄。</summary>
     internal sealed class BattleProjectilePresentation
     {
@@ -38,11 +45,11 @@ namespace Moba.Client
                     if (used == _views.Count)
                     {
                         var arrow = Object.Instantiate(_arrow, _scene.Root).transform;
-                        arrow.localScale = Vector3.Scale(arrow.localScale, new Vector3(2.6f, 2.6f, 1.6f));
+                        arrow.localScale = Vector3.Scale(arrow.localScale, LaneArrowPose.Scale);
                         _views.Add(arrow);
                     }
                     var view = _views[used++];
-                    view.SetPositionAndRotation(BattleHeroPose.ToWorld(position) + Vector3.up * 1.15f,
+                    view.SetPositionAndRotation(BattleHeroPose.ToWorld(position) + Vector3.up * LaneArrowPose.Height,
                         Quaternion.LookRotation(BattleHeroPose.ToWorld(direction)));
                     view.gameObject.SetActive(true);
                 }

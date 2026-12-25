@@ -46,17 +46,16 @@ namespace Moba.Editor
             Scene scene = SceneManager.GetActiveScene();
             var report = LaneBakeReport.Start(scene.path);
             GameObject root = null;
+            LaneScenery scenery = null;
             try
             {
                 List<LaneContour> contours = null;
-                BoxCollider[] boxes = null;
                 report.Run(1, () =>
                 {
                     if (scene.path != ScenePath) throw new InvalidOperationException("Open the MOBA Lane authoring scene first.");
                     var regions = GameObject.Find("/Regions");
                     if (!regions) throw new InvalidDataException("Missing /Regions in Lane.");
                     Physics.SyncTransforms();
-                    boxes = regions.GetComponentsInChildren<BoxCollider>();
                     contours = LaneContour.Collect(regions.transform);
                     report.Detail("scene.jsonl", contours.Select(c => JsonUtility.ToJson(c)));
                 }, scene.path);
@@ -72,9 +71,21 @@ namespace Moba.Editor
                 report.Run(10, () =>
                 {
                     root = new GameObject("Lane");
-                    new LaneScenery(root.transform).Build(boxes);
-                    report.Detail("scenery.txt", root.GetComponentsInChildren<Renderer>().Select(r => $"{r.name} {r.bounds}"));
-                }, "scene.jsonl");
+                    scenery = new LaneScenery(root.transform);
+                    scenery.Build(contours, polygons, report);
+                    var texture = LanePreview.CreateTexture(surface);
+                    try
+                    {
+                        string overlay = report.directory + "/navigation.png";
+                        File.WriteAllBytes(overlay, texture.EncodeToPNG());
+                        report.Record(overlay);
+                    }
+                    finally
+                    {
+                        Object.DestroyImmediate(texture);
+                    }
+                }, "scene.jsonl", "walls.txt", "topology.txt", "Assets/Moba/Asb/Map/Battlefield",
+                    "Assets/Moba/Asb/SkillArt/Props/SM_Prop_Arrow_01.prefab");
 
                 string candidate = report.directory + "/Lane.bytes";
                 report.Run(11, () =>
@@ -99,26 +110,36 @@ namespace Moba.Editor
                     report.publication = "Preview";
                     return;
                 }
-                report.Run(12, () => Publish(scene, root, candidate, report), "Lane.bytes", "scenery.txt");
+                report.Run(12, () => Publish(scene, root, scenery.FoundationMesh, candidate, report), "Lane.bytes", "scenery.txt");
             }
             finally
             {
                 if (root != null) Object.DestroyImmediate(root);
+                if (scenery?.FoundationMesh && !AssetDatabase.Contains(scenery.FoundationMesh)) Object.DestroyImmediate(scenery.FoundationMesh);
                 report.Finish();
             }
         }
 
-        private static void Publish(Scene scene, GameObject root, string candidate, LaneBakeReport report)
+        private static void Publish(Scene scene, GameObject root, Mesh mesh, string candidate, LaneBakeReport report)
         {
             const string prefabPath = Folder + "Lane.prefab";
             const string bytesPath = Folder + "Lane.bytes";
-            string[] paths = { prefabPath, bytesPath, ScenePath };
+            const string meshPath = Folder + "LaneCover.asset";
+            string[] paths = { prefabPath, bytesPath, ScenePath, meshPath };
             var backups = paths.Select(File.ReadAllBytes).ToArray();
             GameObject instance = null;
             Undo.IncrementCurrentGroup();
             int undo = Undo.GetCurrentGroup();
             try
             {
+                var cover = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+                if (!cover) throw new InvalidDataException("Missing LaneCover.asset.");
+                EditorUtility.CopySerialized(mesh, cover);
+                AssetDatabase.SaveAssetIfDirty(cover);
+                AssetDatabase.ImportAsset(meshPath, ImportAssetOptions.ForceSynchronousImport);
+                cover = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+                foreach (var filter in root.GetComponentsInChildren<MeshFilter>())
+                    if (filter.sharedMesh == mesh) filter.sharedMesh = cover;
                 var preview = GameObject.Find("/Lane");
                 if (preview && PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(preview) == prefabPath)
                     Undo.DestroyObjectImmediate(preview);
@@ -137,6 +158,7 @@ namespace Moba.Editor
                 report.publication = "RestoreFailed";
                 if (instance) Object.DestroyImmediate(instance);
                 for (int i = 0; i < paths.Length; ++i) File.WriteAllBytes(paths[i], backups[i]);
+                AssetDatabase.ImportAsset(meshPath, ImportAssetOptions.ForceSynchronousImport);
                 AssetDatabase.ImportAsset(prefabPath, ImportAssetOptions.ForceSynchronousImport);
                 AssetDatabase.ImportAsset(bytesPath, ImportAssetOptions.ForceSynchronousImport);
                 Undo.RevertAllDownToGroup(undo);

@@ -10,7 +10,10 @@ namespace Moba.Client
         public enum Usage { Wall, Lane, Base, Boundary }
         public enum Form { Rectangle, Circle, Polygon, Polyline }
 
+        public enum Dressing { Rubble, Fortification, Signal, Camp, Rim }
+
         public Usage Kind;
+        public Dressing Style;
         public Form Shape;
         public Vector2 Size = new(4, 2);
         public float Radius = 1;

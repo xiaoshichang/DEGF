@@ -26,6 +26,7 @@ namespace Moba.Editor
             serializedObject.Update();
             void Field(string key) => EditorGUILayout.PropertyField(serializedObject.FindProperty(key), true);
             Field("Kind");
+            if (serializedObject.FindProperty("Kind").enumValueIndex == (int)LaneShape.Usage.Wall) Field("Style");
             Field("Shape");
             var form = (LaneShape.Form)serializedObject.FindProperty("Shape").enumValueIndex;
             if (form == LaneShape.Form.Rectangle) Field("Size");

@@ -14,21 +14,24 @@ namespace Moba.Editor
     {
         public string source;
         public Usage usage;
+        public Dressing style;
+        public Matrix4x4 transform;
         public Vector2[] vertices;
         public const float CurveError = 0.005f;
 
         public static List<LaneContour> Collect(Transform root)
         {
             var list = new List<LaneContour>();
-            foreach (var box in root.GetComponentsInChildren<BoxCollider>())
-            {
-                if (!box.enabled || box.GetComponent<LaneShape>() != null)
-                    throw new InvalidDataException($"Invalid or ambiguous collider at {PathOf(box.transform)}");
-                var type = (Usage)Enum.Parse(typeof(Usage), box.name.Split(' ')[0]);
-                list.Add(Project(box.transform, type, Rectangle(new Vector2(box.size.x, box.size.z)), box.center));
-            }
+            if (root.GetComponentInChildren<BoxCollider>())
+                throw new InvalidDataException("Use LaneShape for terrain under /Regions.");
             foreach (var shape in root.GetComponentsInChildren<LaneShape>())
-                list.AddRange(Extract(shape));
+            {
+                foreach (var ring in Extract(shape))
+                {
+                    ring.style = shape.Style;
+                    list.Add(ring);
+                }
+            }
             return list;
         }
 
@@ -40,15 +43,15 @@ namespace Moba.Editor
             new(size.x / 2, size.y / 2), new(-size.x / 2, size.y / 2)
         };
 
-        private static LaneContour Project(Transform t, Usage kind, Vector2[] points, Vector3 center = default)
+        private static LaneContour Project(Transform t, Usage kind, Vector2[] points)
         {
             var coords = new Vector2[points.Length];
             for (int i = 0; i < points.Length; ++i)
             {
-                var p = t.TransformPoint(center + new Vector3(points[i].x, 0, points[i].y));
+                var p = t.TransformPoint(new Vector3(points[i].x, 0, points[i].y));
                 coords[i] = new Vector2(p.x, p.z);
             }
-            return new LaneContour { source = PathOf(t), usage = kind, vertices = coords };
+            return new LaneContour { source = PathOf(t), usage = kind, vertices = coords, transform = t.localToWorldMatrix };
         }
 
         // 用外接正多边形包住圆形。局部非均匀缩放和父节点变换也计入世界误差上限。

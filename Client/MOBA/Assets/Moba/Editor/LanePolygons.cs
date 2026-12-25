@@ -56,8 +56,7 @@ namespace Moba.Editor
                         break;
                 }
             }
-            const int m = NavPoint.Limit;
-            Boundary ??= new[] { new NavPoint(-m, -m), new NavPoint(m, -m), new NavPoint(m, m), new NavPoint(-m, m) };
+            if (Boundary == null) throw new InvalidDataException("Missing Lane boundary.");
             _boundary.Add(PathOf(Boundary));
             report.Detail("boundary.txt", Boundary.Select(p => p.ToString()));
         }

@@ -37,7 +37,7 @@ namespace Moba.Editor
 
         private void OnEnable()
         {
-            minSize = new Vector2(490, 460);
+            minSize = new Vector2(740, 460);
             wantsMouseMove = true;
             BattleRulesEditorWindow.Saved += LoadGlobal;
             LoadGlobal();
@@ -63,6 +63,7 @@ namespace Moba.Editor
                     throw new InvalidDataException("技能目录中没有 JSON 文件。");
                 long writeTime = File.GetLastWriteTimeUtc(path).Ticks;
                 _ability = AbilityConfigLoader.Read(path);
+                ResetGraphView();
                 _writeTime = writeTime;
                 _readError = null;
                 _scroll = default;
@@ -162,11 +163,34 @@ namespace Moba.Editor
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField($"{_ability.Id}   {_ability.Name}", EditorStyles.boldLabel);
-            int tab = GUILayout.Toolbar(_tab, Tabs);
-            if (tab != _tab) _scroll = default;
-            if (tab == 2 && _tab != 2) LoadGlobal();
-            _tab = tab;
-            if (tab == 2 && GUILayout.Button("打开全局战斗规则编辑器")) BattleRulesEditorWindow.Open();
+            using var body = new EditorGUILayout.HorizontalScope();
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox, GUILayout.Width(96), GUILayout.ExpandHeight(true)))
+            {
+                var tabStyle = new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleCenter };
+                for (int i = 0; i < Tabs.Length; ++i)
+                {
+                    var rect = GUILayoutUtility.GetRect(90, 32);
+                    if (_tab == i)
+                    {
+                        EditorGUI.DrawRect(rect, new Color(.19f, .49f, .76f, .32f));
+                        EditorGUI.DrawRect(new Rect(rect.x, rect.y, 3, rect.height), new Color(.3f, .7f, 1));
+                    }
+                    if (!GUI.Button(rect, Tabs[i], tabStyle) || _tab == i) continue;
+                    GUI.FocusControl(null);
+                    _tab = i;
+                    _scroll = default;
+                    if (_tab == 2) LoadGlobal();
+                    GUIUtility.ExitGUI();
+                }
+                GUILayout.FlexibleSpace();
+            }
+            using var content = new EditorGUILayout.VerticalScope(GUILayout.ExpandWidth(true));
+            if (_tab == 2 && GUILayout.Button("打开全局战斗规则编辑器")) BattleRulesEditorWindow.Open();
+            if (_tab == 3)
+            {
+                DrawGraph();
+                return;
+            }
             using var view = new EditorGUILayout.ScrollViewScope(_scroll);
             _scroll = view.scrollPosition;
             EditorGUI.BeginChangeCheck();
@@ -175,87 +199,109 @@ namespace Moba.Editor
                 case 0: DrawConfig(); break;
                 case 1: DrawOperation(); break;
                 case 2: DrawConflict(); break;
-                case 3: EditorGUILayout.HelpBox("技能行为的编辑方式待定。", MessageType.Info); break;
             }
             if (EditorGUI.EndChangeCheck()) SetDirty(true);
             string error = AbilityConfigLoader.Validate(_ability);
             if (error != null) EditorGUILayout.HelpBox(error, MessageType.Error);
         }
 
+        // Unity 的 EnumPopup 会拆开复合名称，技能配置直接使用持久化枚举名。
+        private static string EnumName(GUIContent label, Type type, string current, params GUILayoutOption[] options)
+        {
+            string[] names = Enum.GetNames(type);
+            int index = Array.IndexOf(names, current);
+            int next = label == null ? EditorGUILayout.Popup(index, names, options)
+                : EditorGUILayout.Popup(label, index, names.Select(name => new GUIContent(name)).ToArray(), options);
+            return names[next];
+        }
+
+        private static T EnumField<T>(string label, T value, params GUILayoutOption[] options) where T : struct, Enum =>
+            Enum.Parse<T>(EnumName(label == null ? null : new GUIContent(label, typeof(T).Name), typeof(T), value.ToString(), options));
+
         private void DrawConfig()
         {
             EditorGUILayout.Space();
-            using (new EditorGUI.DisabledScope(true)) EditorGUILayout.IntField("技能 ID", _ability.Id);
-            _ability.Name = EditorGUILayout.TextField("名称", _ability.Name);
-            BattleRuleFields.SkillTags("技能标签", ref _ability.Tags);
-            EditorGUILayout.LabelField("描述");
+            EditorGUILayout.LabelField(nameof(AbilityConfig), EditorStyles.boldLabel);
+            using (new EditorGUI.DisabledScope(true)) EditorGUILayout.IntField("id", _ability.Id);
+            _ability.Name = EditorGUILayout.TextField("name", _ability.Name);
+            BattleRuleFields.SkillTags("tags", ref _ability.Tags, useNames: true);
+            EditorGUILayout.LabelField("description");
             _ability.Description = EditorGUILayout.TextArea(_ability.Description, EditorStyles.textArea, GUILayout.MinHeight(58));
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("施法", EditorStyles.boldLabel);
-            _ability.ManaCost = EditorGUILayout.IntField("法力消耗", _ability.ManaCost);
-            _ability.CastPointSeconds = EditorGUILayout.DoubleField("前摇（秒）", _ability.CastPointSeconds);
-            _ability.RecoverySeconds = EditorGUILayout.DoubleField("后摇（秒）", _ability.RecoverySeconds);
+            _ability.ManaCost = EditorGUILayout.IntField("manaCost", _ability.ManaCost);
+            _ability.ManaCostTiming = EnumField("manaCostTiming", _ability.ManaCostTiming);
+            _ability.CastPointSeconds = EditorGUILayout.DoubleField("castPointSeconds", _ability.CastPointSeconds);
+            _ability.RecoverySeconds = EditorGUILayout.DoubleField("recoverySeconds", _ability.RecoverySeconds);
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("冷却与充能", EditorStyles.boldLabel);
-            _ability.CooldownSeconds = EditorGUILayout.DoubleField("冷却（秒）", _ability.CooldownSeconds);
-            _ability.MaxCharges = EditorGUILayout.IntField("充能上限", _ability.MaxCharges);
-            _ability.RechargeSeconds = EditorGUILayout.DoubleField("每层恢复时间（秒）", _ability.RechargeSeconds);
+            _ability.CooldownSeconds = EditorGUILayout.DoubleField("cooldownSeconds", _ability.CooldownSeconds);
+            _ability.CooldownStartTiming = EnumField("cooldownStartTiming", _ability.CooldownStartTiming);
+            if (_ability.ManaCostTiming == AbilityCastTiming.WindupStart || _ability.CooldownStartTiming == AbilityCastTiming.WindupStart)
+                EditorGUILayout.HelpBox("WindupStart 时已扣除的法力或已登记的冷却，在施法被打断时保留。", MessageType.Info);
+            _ability.MaxCharges = EditorGUILayout.IntField("maxCharges", _ability.MaxCharges);
+            _ability.RechargeSeconds = EditorGUILayout.DoubleField("rechargeSeconds", _ability.RechargeSeconds);
         }
 
         private void DrawOperation()
         {
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("目标与距离", EditorStyles.boldLabel);
-            _ability.TargetType = DrawOption("目标类型", _ability.TargetType, AbilityOperationOptions.Targets);
+            EditorGUILayout.LabelField(nameof(AbilityOperationOptions), EditorStyles.boldLabel);
+            _ability.TargetType = DrawOption<AbilityTargetType>("targetType", _ability.TargetType, AbilityOperationOptions.Targets);
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("操作与预览", EditorStyles.boldLabel);
             var target = Enum.Parse<AbilityTargetType>(_ability.TargetType);
-            _ability.InputMode = DrawOption("输入方式", _ability.InputMode, AbilityOperationOptions.InputModes, target);
-            _ability.OutOfRangePolicy = DrawOption("超距策略", _ability.OutOfRangePolicy, AbilityOperationOptions.OutOfRangePolicies, target);
+            _ability.InputMode = DrawOption<AbilityInputMode>("inputMode", _ability.InputMode, AbilityOperationOptions.InputModes, target);
+            _ability.OutOfRangePolicy = DrawOption<AbilityOutOfRangePolicy>("outOfRangePolicy", _ability.OutOfRangePolicy,
+                AbilityOperationOptions.OutOfRangePolicies, target);
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("范围与指示器", EditorStyles.boldLabel);
-            _ability.CastRange = EditorGUILayout.DoubleField("施法距离（米）", _ability.CastRange);
-            _ability.IndicatorType = DrawOption("指示器", _ability.IndicatorType, AbilityOperationOptions.IndicatorTypes, target);
+            _ability.CastRange = EditorGUILayout.DoubleField(new GUIContent("castRange", "施法距离（米）"), _ability.CastRange);
+            _ability.IndicatorType = DrawOption<AbilityIndicatorType>("indicatorType", _ability.IndicatorType, AbilityOperationOptions.IndicatorTypes, target);
             var type = Enum.Parse<AbilityIndicatorType>(_ability.IndicatorType);
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("shape · " + nameof(AbilityShapeConfig), EditorStyles.boldLabel);
             ref var shape = ref _ability.Shape;
             // 切换类型后保留旧值供编辑者手动清除，直到校验通过。
             bool circle = type is AbilityIndicatorType.SelfCircle or AbilityIndicatorType.GroundCircle or AbilityIndicatorType.PlacementCircle;
             if (circle || shape.Radius != 0)
-                shape.Radius = EditorGUILayout.DoubleField("作用半径（米）", shape.Radius);
+                shape.Radius = EditorGUILayout.DoubleField(new GUIContent("radius", "作用半径（米）"), shape.Radius);
             if (circle || type == AbilityIndicatorType.Sector || shape.InnerRadius != 0)
-                shape.InnerRadius = EditorGUILayout.DoubleField("内圈半径（米，0 关闭）", shape.InnerRadius);
+                shape.InnerRadius = EditorGUILayout.DoubleField(new GUIContent("innerRadius", "内圈半径（米，0 关闭）"), shape.InnerRadius);
             if (type is AbilityIndicatorType.DirectionArrow or AbilityIndicatorType.ReturnArrow or AbilityIndicatorType.Rectangle
                 or AbilityIndicatorType.Knockback || shape.Width != 0)
-                shape.Width = EditorGUILayout.DoubleField("完整宽度（米）", shape.Width);
+                shape.Width = EditorGUILayout.DoubleField(new GUIContent("width", "完整宽度（米）"), shape.Width);
             if (type == AbilityIndicatorType.Sector || shape.AngleDegrees != 0)
-                shape.AngleDegrees = EditorGUILayout.DoubleField("扇形夹角（度）", shape.AngleDegrees);
+                shape.AngleDegrees = EditorGUILayout.DoubleField(new GUIContent("angleDegrees", "扇形夹角（度）"), shape.AngleDegrees);
             if (type == AbilityIndicatorType.Knockback || shape.Distance != 0)
-                shape.Distance = EditorGUILayout.DoubleField("击退距离（米）", shape.Distance);
+                shape.Distance = EditorGUILayout.DoubleField(new GUIContent("distance", "击退距离（米）"), shape.Distance);
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("技能描述", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("description", EditorStyles.boldLabel);
             EditorGUILayout.LabelField(_ability.Description, EditorStyles.wordWrappedLabel);
         }
 
-        private static string DrawOption(string label, string current, IReadOnlyList<AbilityOperationOption> options,
-            AbilityTargetType? target = null)
+        private static string DrawOption<T>(string label, string current, IReadOnlyList<AbilityOperationOption> options,
+            AbilityTargetType? target = null) where T : struct, Enum
         {
             var choices = new List<AbilityOperationOption>();
-            var titles = new List<string>();
+            var titles = new List<GUIContent>();
             foreach (var option in options)
             {
                 if (target.HasValue && !option.Supports(target.Value)) continue;
                 choices.Add(option);
-                titles.Add($"{option.Title}  ({option.Name})");
+                titles.Add(new GUIContent(option.Name, option.Title));
             }
             // 切换目标后保留冲突的原值，由编辑者明确选择替代项。
             int index = choices.FindIndex(option => option.Name == current);
             if (index < 0)
             {
                 index = choices.Count;
-                titles.Add($"不兼容  ({current})");
+                titles.Add(new GUIContent(current, "当前 targetType 不支持此选项"));
             }
-            int selected = EditorGUILayout.Popup(label, index, titles.ToArray());
-            if (selected == choices.Count) return current;
+            int selected = EditorGUILayout.Popup(new GUIContent(label, typeof(T).Name), index, titles.ToArray());
+            if (selected == choices.Count)
+            {
+                EditorGUILayout.HelpBox($"{label} = {current} 与 targetType = {target} 不兼容。", MessageType.Warning);
+                return current;
+            }
             var choice = choices[selected];
             if (choice.Hint != null)
                 EditorGUILayout.HelpBox(choice.Hint, MessageType.Info);

@@ -147,7 +147,7 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 
 ### 战斗技能操作
 
-[按钮](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleAbilityButton.cs)按槽位读取本局技能配置。[本地控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAbilityInputController.cs) 保存手势和预览，确认后提交[标准战斗指令](Protocol/MobaBattleInput.md#客户端发送)。本机预览施法范围，提交后显示服务器锁定和追击状态。当前尚未执行技能、扣蓝、更新冷却或判定命中。
+[按钮](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleAbilityButton.cs)按槽位读取本局技能配置。[本地控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAbilityInputController.cs) 保存手势和预览，确认后提交[标准战斗指令](Protocol/MobaBattleInput.md#客户端发送)。本机预览施法范围，提交后显示服务器锁定和追击状态。太史慈一技能「贯阵神箭」已接入[技能节点图](#技能节点图)，其他主动技能目前只提交请求。
 
 | 按钮提示 | 操作 |
 | --- | --- |
@@ -374,18 +374,118 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 
 追踪弹在本局按发射顺序编号，发射当步停在出手位置。下一步起，在英雄移动完成后按弹速追踪原目标的中心。它不再检查射程，不受墙体、其他英雄、来源死亡、解除主控或换目标影响。目标死亡当步清除指向该目标的所有在途弹。命中时由[结算系统](#生命结算与普通复活)读取当前护甲、护盾、免疫和格挡。
 
-[AbilityInstanceHandler](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/AbilityInstanceHandler.cs) 目前只推进普攻。主动技能通过仲裁后按原有方式交付请求，尚未处理施法、扣费、冷却或命中。
+[AbilityInstanceHandler](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/AbilityInstanceHandler.cs) 推进普攻和配置了节点图的主动技能。动作流程负责扣蓝、登记槽位冷却和出手提交。普通复活保留冷却。
 
 在 Unity 的 **MOBA → 英雄编辑器** 打开[英雄窗口](../Client/MOBA/Assets/Moba/Editor/HeroEditorWindow.cs)，按 ID、名字或职业搜索。右侧依次显示头像与模型、英雄信息、基础信息、移动、普通攻击和技能槽。
 
 - 点击槽位中的“选择技能”打开[技能选择器](../Client/MOBA/Assets/Moba/Editor/AbilityPicker.cs)。仅按 ID、名称和描述模糊搜索，可用空格组合关键词。例如“贯箭”可匹配“贯阵神箭”。点击结果或用方向键和回车确认，Esc 取消。更换槽位后在英雄窗口保存。
-- 点击槽位的“编辑技能”直达[技能编辑器](../Client/MOBA/Assets/Moba/Editor/AbilityEditorWindow.cs)，也可从 **MOBA → 技能编辑器** 打开。在“基础配置”中编辑名称、描述、法力、前后摇、冷却和充能。在“操作方式”中编辑以上四项、施法距离与对应的几何尺寸。切换目标后，不兼容的值会保留并报错，手动修正后才能保存。“技能行为”仅预留页签。
+- 点击槽位的“编辑技能”直达[技能编辑器](../Client/MOBA/Assets/Moba/Editor/AbilityEditorWindow.cs)，也可从 **MOBA → 技能编辑器** 打开。在左侧切换页签，右侧编辑当前页。配置字段沿用 JSON 键名，枚举选项保留代码原名，例如 `manaCostTiming` 的 `WindupStart` 和 `WindupEnd`。“基础配置”可编辑名称、描述、法力、前后摇、冷却和充能，可分别选择扣蓝时机和冷却起算时机。在“操作方式”中编辑以上四项、施法距离与对应的几何尺寸。切换目标后，不兼容的值会保留并报错，手动修正后才能保存。“技能行为”页签编辑[技能节点图](#技能节点图)。
 - 两个窗口分别保存对应的 JSON，ID 与文件名固定。修改共享技能会影响所有引用它的英雄。技能保存后英雄窗口刷新预览，并保留正在编辑的英雄内容。若磁盘文件已被外部修改，需先重新加载。
 
 保存只更新源文件。客户端重新进入运行模式、服务端重启后加载新值，已发布的客户端需重新打包。
 
 MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自预制体的待机姿势，选角、席位和小地图共用同一张图。新增角色沿用 Polygon Fantasy Kingdom 骨架，祭司和术士共用 Mage 控制器，其他四名新增角色共用 Warrior 控制器。
 [技能美术资源](../Client/MOBA/Assets/Moba/Asb/SkillArt) 中的 Props 放置手持物、投射物、战旗和器械，Effects 存放基础粒子。道具使用本工程的角色材质，部分网格与英雄共用。粒子中的循环、范围与节奏需由后续技能表现接入时调整，命中判定由战斗逻辑负责。
+
+### 技能节点图
+
+在 **MOBA → 技能编辑器** 选择[贯阵神箭](../Data/MOBA/Json/Ability/100201.json)，再打开左侧的“技能行为”。
+选中 `AbilityGraphConfig` 入口或画布空白处，在右侧声明局部变量。选中节点时，右侧显示该节点的属性。
+
+| 画布操作 | 效果 |
+| --- | --- |
+| 左键拖动卡片或空白处 | 移动节点或平移画布。按住 Alt 在空白处上下拖动可缩放 |
+| 右键菜单 | 自动排列、添加节点。选中节点后可删除该节点 |
+| 从右侧出端口拖到目标的左侧进端口 | 建立连线。回调和 `Sequence` 按执行顺序从左向右串联。在中间插入新节点时保留后续节点 |
+| 从出端口拖到空白处松开 | 直接选择节点类型，创建节点并接到该位置。取消菜单保留原连线 |
+| 从已连接的进端口拖到空白处 | 断开该引用。顺序链的前后节点自动接续 |
+| 从已有进端口拖到另一个节点 | 改接目标。真、假分支和弹道事件分别使用独立端口 |
+
+事件和单个分支各引用一个节点。在这类节点后继续串联时，编辑器会用 `Sequence` 包含原节点和新节点。
+弹道事件从发射节点的黄色端口引出，独立于主流程的出端口。
+
+**节点卡片**　标题采用 `#08 [LaunchLinear]` 格式。选中后，右侧按字段上的 `NodeField` 标注反射生成参数和变量选择控件。连线只在画布中编辑。
+每个节点可单独填写“卡片摘要”，留空时按类型生成。摘要可用面板列出的字段名作为占位符。
+例如 `穿透箭 · {Speed} m/s · 最多 {Limit} 人` 随弹速和命中上限变化。摘要与画布坐标只影响编辑器显示。
+
+**局部变量**　`AbilityGraphConfig.Variables` 按声明顺序保存变量名和类型。同一张图最多声明 64 个变量，跨类型也不能重名。
+节点下拉框只列出类型匹配的变量。重命名或更改类型时需同步修改引用和表达式，校验通过后点“保存 JSON”。
+
+| 类型 | 初值 | 用途 |
+| --- | --- | --- |
+| `Number` | 定点数零 | 属性、计数器和定点表达式 |
+| `Vector` | 二维零向量 | 位置等二维定点数据 |
+| `Target` | 空实体 ID | 施法者、选中目标或本次命中目标 |
+
+每份 [AbilityGraphConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/AbilityGraphConfig.cs) 随技能保存。
+加载时编译为只读的 [AbilityGraphDefinition](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/AbilityGraphDefinition.cs)。
+每次起手由 `AbilityInstance` 管理一个 [AbilityGraph](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/AbilityGraph.cs)
+及其 [AbilityContext](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/AbilityContext.cs)。
+局部变量按声明顺序分配在本次上下文中。重复选角、同一英雄再次施法均使用不同上下文。图仅在权威模拟与权威回放中执行。
+客户端可预演起手和暂停移动，正式扣蓝、发射和命中等待服务器结果。首版支持独占、普通冷却、单次释放的技能。
+
+| 入口 | 调用时机 |
+| --- | --- |
+| `AbilityInitSeq` | 实例创建后初始化局部数据 |
+| `AbilityWindupStartSeq` | 起手进入前摇，前摇计时开始 |
+| `AbilityWindupEndSeq` | 必填。前摇到期且动作系统提交成功后，执行出手效果 |
+| `AbilityRecoveryStartSeq` | 提交成功且前摇结束流程执行完毕，进入后摇 |
+| `AbilityRecoveryEndSeq` | 后摇自然结束，随后清除主动作 |
+| `AbilityAbortSeq` | 初始化或提交前失败、动作被打断或失去控制权时触发一次。已经发射的箭继续飞行 |
+
+**固定阶段**　动作系统按 `castPointSeconds` 和 `recoverySeconds` 推进前后摇。阶段时长为零时，开始与结束在同一逻辑步依次触发。
+中断后不补发尚未发生的阶段回调。前摇结束时复核失败会触发中断，不进入后摇。
+
+**扣蓝与冷却**　在技能基础配置中分别设置 `manaCostTiming` 和 `cooldownStartTiming`。两者使用 `AbilityCastTiming` 枚举，省略时均按 `WindupEnd` 处理。
+起手时统一检查法力和槽位冷却。两个时机由动作系统各处理一次，与节点图的连线、循环次数无关。
+
+| 时机 | 固定流程 |
+| --- | --- |
+| `WindupStart` 前摇开始 | 初始化成功后，先处理选在此时机的扣蓝和冷却，再执行 `AbilityWindupStartSeq` |
+| `WindupEnd` 前摇结束 | 复核状态和目标，处理选在此时机的扣蓝和冷却。成功后记录出手来源，发布 `SkillCommitted`，再执行 `AbilityWindupEndSeq` |
+
+同一时机先扣蓝。法力不足时中断，不登记该时机的冷却。已经扣除的法力与已经起算的冷却在后续中断时保留。
+例如起手扣蓝、出手起算冷却时，前摇被打断会消耗法力，槽位不会进入冷却。出手后的节点失败不会回滚提交。
+客户端预演在前摇结束起算冷却时通过槽位时钟确认出手。在前摇开始起算冷却时，通过后摇或匹配施法者和动作序号的提交事件确认出手。
+
+**组装节点**　`AbilityGraphConfig` 的六条回调序列分别保存有序的节点 ID。序列按顺序执行，遇到失败停止，允许多个入口复用同一段逻辑。
+例如贯阵神箭的 `abilityInitSeq` 为 `[2]`，`abilityWindupEndSeq` 为 `[5, 6, 7, 8]`，依次获取施法者、读取攻击力、计算原始伤害并发射箭。
+将需要在起手时保存的数据写入前摇开始流程，将需要在出手时读取的属性放入前摇结束流程。
+禁止回边。循环用 `Loop` 显式表达。
+
+| 节点 | 规则 |
+| --- | --- |
+| `Sequence` / `Selector` | 按连线顺序执行。顺序遇失败停止，选择遇成功停止 |
+| `Parallel` | 同一逻辑步启动所有分支，按连线顺序读写共享局部变量，全部成功才返回成功。独立弹道随后各自推进 |
+| `Condition` / `Branch` / `Loop` | 表达式非零为真。条件返回真假，分支选择两条线之一，循环每轮重算条件，最多 1～64 次，子节点失败即停止 |
+| `GetTarget` | 从 Caster、Target1、Target2、Hit、NearestEnemy 或 NearestAlly 取目标写入变量。最近目标按施法距离搜索，距离相同取较小实体 ID。取不到时清空并返回失败 |
+| `ReadAttribute` | 读取目标当前的 `BattleAttributeId` 属性并写入数值变量，例如选择 Target1 后将 AttackDamage 写到 ATK1 |
+| `ReadPosition` | 读取 `Target` 变量所指单位的当前位置，写入 `Vector` 变量 |
+| `VectorLength` | 读取 `Vector` 变量的长度，写入 `Number` 变量，可继续参与定点表达式 |
+| `Set` | 将定点表达式写入数值变量，例如 `ATK1 + 10` 或 `Count + 1`。支持括号、加减乘除、比较、逻辑与或非，除零和溢出返回失败 |
+| `LaunchLinear` | 在前摇结束入口沿已锁定方向发射。使用技能射程和完整宽度，节点设置弹速、命中人数上限和事件连线 |
+| `Damage` | 在前摇结束入口或弹道事件中向存活敌人发起物理、魔法或真实伤害请求，表达式给出原始伤害，穿透只对本次请求生效 |
+
+**弹道事件**　每枚箭保留发射节点和本次施法的上下文。即使动作已结束，箭仍沿原节点的连线执行。
+同一次施法发射的多枚箭共享局部变量，各自记录命中过的单位。三个事件均可选，事件子流程的返回值不决定弹道是否继续飞行。
+
+| 发射节点端口 | 触发时机 |
+| --- | --- |
+| `OnLaunch` | 弹道加入在途列表后触发一次 |
+| `OnHit` | 每次接触新目标时触发。仅此子流程能通过 `GetTarget(Hit)` 读取本次接触的目标 |
+| `OnDestroy` | 达到命中上限、飞完射程或飞出地图时触发一次。最后一次命中先于销毁，对局卸载时直接清理 |
+
+**贯阵神箭**　在初始化时清零 HitCount。0.15 秒前摇到期并通过复核后，动作系统扣除 40 点法力，开始 6 秒冷却。
+`AbilityWindupEndSeq` 将施法者攻击力写入 ATK1，保存 RawDamage = ATK1 + 65 并发射直线弹。动作随后进入 0.15 秒后摇。
+箭以 18 米/秒从英雄中心直线飞行，发射步停在起点，下一步开始推进，射程 14 米，完整宽度 0.36 米，可越过低墙。
+按箭和英雄的相对运动扫掠，读取战斗碰撞半径，接触时间相同按实体 ID 排序。每枚箭最多命中三个不同敌人。
+发射节点的 `OnHit` 子流程读取 Hit，提交 `RawDamage * (1 - HitCount * 0.25)` 物理伤害和 10 点穿透，随后递增 HitCount。护盾全额吸收也算一次命中。
+
+**扩展**　在共享战斗库继承 [AbilityNode](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/AbilityNode.cs)，
+在 `AbilityNodeKind` 和 `AbilityNode.Create` 登记新节点。用 `AbilityNodeConfig` 的 `NodeField` 标注指定适用节点、变量类型、枚举或事件端口。
+[编辑器](../Client/MOBA/Assets/Moba/Editor/AbilityEditorWindow.Graph.cs)按节点类型缓存反射结果，可在 `Brief` 中定义该类型的默认卡片摘要。
+节点只持有参数和变量索引，执行状态放入上下文。新增弹道行为继承 `BattleProjectile`，复用编号、固定步长积分和发布流程。
+新增影响后续模拟的状态要同步更新回放摘要，新增表现字段需核对[快照协议](Protocol/MobaBattleFrameSnapshot.md)。
 
 ### 战斗标签
 
@@ -415,10 +515,14 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | 状态限制 | 分别配置禁止项、旧意图处理、打断阶段、强制行为、优先级和能否净化 | 已接入禁止项、旧意图处理与打断，强制行为和净化仅供预览 |
 | 规则预览 | 组合待处理意图、当前动作及阶段、新操作和多项状态，查看规则来源。连续普攻可选同目标。读取窗口中的全局草稿和已保存技能 | 不修改配置或对局 |
 
-**MOBA → 技能编辑器 → 冲突规则** 编辑技能 JSON 的可选 `conflict` 并查看最终值。默认激活组为 `Exclusive`。独立组 `Independent` 仅用于自身点击或开关，要求无前后摇、无位移和引导、超距策略为拒绝。[浴血长驱](../Data/MOBA/Json/Ability/100502.json) 使用独立组，默认保留正在等待的普攻。激活组与表示单次或重复激活的 `ActivationPolicy` 分开。
+**MOBA → 技能编辑器 → 冲突规则** 始终显示 `activationGroup`，默认值为 `Exclusive`。独立组 `Independent` 仅用于自身点击或开关，要求无前后摇、无位移和引导、超距策略为拒绝。[浴血长驱](../Data/MOBA/Json/Ability/100502.json) 使用独立组，默认保留正在等待的普攻。激活组与表示单次或重复激活的 `ActivationPolicy` 分开。
+
+技能编辑器在一张表中显示当前技能和已保存的全局规则合并后的结果。行对应待处理意图或 `AbilityPhase`，前四列使用 `BattleOperation`，最后一列 `existingMovement` 表示进入该阶段前已有的移动。
+灰色表示继承，蓝色粗体表示当前行显式覆盖。悬停查看枚举类型和来源。左键选择新值，右键清除当前单元格的覆盖。带星号的阶段已不适用，需清除旧覆盖或恢复该阶段。
+例如要让移动打断本技能前摇，在 `Windup` 行的 `Move` 列选 `Interrupt`。若要覆盖所有阶段，在阶段单元格的 `actionOverrides` 子菜单中选择。设定后表中会出现同名行，可在该行修改或清除共用值。
 
 - 当前等待的技能用 `intentOverrides` 覆盖技能意图行。新技能不能用自己的覆盖绕过旧请求的限制。
-- 动作逐字段取全局阶段行、技能 `actionOverrides`、相应的 `phaseOverrides`，后者优先。省略字段或选择 `Inherit` 继承上一层。前后摇取正时长，按住和蓄力取输入方式，引导和位移取 `Ability.Skill.Channel` 和 `Ability.Skill.Displacement` 标签。
+- 动作逐字段取全局阶段行、技能 `actionOverrides`、相应的 `phaseOverrides`，后者优先。省略字段或在 JSON 中写 `Inherit` 继承上一层。编辑器恢复继承时会移除相应字段，最后一项覆盖清除后默认组无需保留 `conflict`。前后摇取正时长，按住和蓄力取输入方式，引导和位移取 `Ability.Skill.Channel` 和 `Ability.Skill.Displacement` 标签。
 - [据水横盾](../Data/MOBA/Json/Ability/100101.json)、空手夺刃、霹雳炮在等待激活时保留移动后的能力请求，按住或蓄力阶段允许新移动并保持已有移动。[黄天雷阵](../Data/MOBA/Json/Ability/100303.json) 在引导阶段允许移动与普攻打断，拒绝其他普通技能。
 - 权威端通过 `hero.Abilities.SetStatusActive(kind, active)` 传入汇总后的状态开关。状态生效时按打断表结束匹配的动作。禁止新操作不会自动打断已有动作。多个状态同时存在时，任一禁止项都能拒绝新指令，受限意图按 Clear、Suspend、Keep 取最强限制。状态来源、层数和持续时间由后续效果系统维护。
 - 预览先合并状态。禁止项和打断阶段取并集，仅对受限的待处理意图按清除、暂停、保留的顺序取最强限制。强制行为单独取最高优先级，模拟净化会先移除可净化项。随后仲裁新操作，任一层拒绝都不会提交新操作造成的替换或打断。状态本身已造成的清除或打断仍生效。
@@ -441,7 +545,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | 敌方或友方单体 | 按阵营校验，友方允许自己。超距时按 `Reject` 拒绝或按 `Chase` 保留目标 |
 | 两个敌人 | 保留选择顺序，两名不同的敌人都要在施法者射程内，任一失败则整体拒绝 |
 
-`Ready` 表示目标条件满足，`RequiresChase` 表示超距且允许追击。普攻在目标就绪、间隔与状态允许时进入前摇。主动技能仍只交付请求。
+`Ready` 表示目标条件满足，`RequiresChase` 表示超距且允许追击。普攻在目标就绪、间隔与状态允许时进入前摇。配置了节点图的主动技能在目标就绪、冷却结束、法力充足且动作允许时起手。
 
 ### 追击与移动控制
 
@@ -517,10 +621,10 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 8 | `BattleManaSystem` | 权威端在每个整秒为存活英雄回复 8 点法力，上限封顶 |
 | 9 | `ServerBattleInput` 或 `ClientBattleInput` | 服务端消费各玩家的到期指令，客户端在预测与重放时消费本人输入 |
 | 10 | `BattleIntentSystem` | 输入阶段解析目标并仲裁，按序更新移动与能力意图 |
-| 11 | `BattleAbilitySystem` | 权威端复核普攻目标，推进起手、出手和后摇，登记下一次最早出手时间 |
+| 11 | `BattleAbilitySystem` | 权威端复核目标，推进普攻和节点图技能的起手、提交和后摇，登记攻击间隔或技能冷却 |
 | 12 | `BattleMovementControlSystem` | 权威端复核锁定、选择手动方向或追击路径，预测端仅接管摇杆 |
 | 13 | `BattleMovementSystem` | 根据方向或路径推进参与模拟的英雄，预测端跳过追击 |
-| 14 | `BattleProjectileSystem` | 权威端推进已有追踪弹，按发射顺序提交命中请求，移除失效弹道 |
+| 14 | `BattleProjectileSystem` | 按发射顺序推进追踪弹和直线弹，触发命中并移除失效弹道 |
 | 15 | `BattleSettlementSystem` | 权威端按序处理伤害、治疗和调试输入，最后确认死亡 |
 | 16 | `BattleAnimationSystem` | 根据生命和移动条件切换死亡、待机和跑步，预测追击保留权威动画 |
 
@@ -700,6 +804,7 @@ dotnet test Server/MOBA/Moba.Battle.Tests
 dotnet test Server/MOBA/Moba.Battle.Tests --filter "Milestone=M6-04"
 dotnet test Server/MOBA/Moba.Battle.Tests --filter "Milestone=M6-05"
 dotnet test Server/MOBA/Moba.Battle.Tests --filter "Milestone=M6-06"
+dotnet test Server/MOBA/Moba.Battle.Tests --filter "Milestone=M6-08"
 dotnet run --project Server/MOBA/Moba.Battle.Tools -- sample example.json
 dotnet run --project Server/MOBA/Moba.Battle.Tools -- verify example.json
 dotnet run --project Server/MOBA/Moba.Battle.Tools -- play example.json
@@ -724,10 +829,11 @@ dotnet run -c Release --project Server/MOBA/Moba.Battle.Tools -- bench 100 10
 - `ActivateStatus`、`DeactivateStatus` 使用 `actor` 指定受影响英雄，`type` 填写规则中的状态名，如 `Disarm`。在同一步玩家指令前切换状态，直至显式解除或英雄死亡。它们不占用指令序号。示例见[缴械打断](../Server/MOBA/Moba.Battle.Tests/Cases/BasicAttack/DisarmDuringAttack.json)。
 - `ApplyDamage`、`ApplyHeal`、`AddShield`、`RemoveShield`、`AddDefense`、`Kill`、`Respawn` 使用 `actor` 作来源，`target.unit` 作目标。它们按声明顺序入队，在移动后结算。初态的 `setup` 单独在零秒结算且不交付事件。录像只保存初态和输入。
 - 伤害写 `type`（Physical、Magical、True）、`amount`，可选 `penetration` 和 `tags` 路径数组。治疗写 `amount`。加盾写 `type`（Physical、Magical、Universal）、整数 `amount` 和 `duration`，移除写目标的 `handle`。防御写 `type`（State.DamageImmune、State.Block）、`duration` 和可选过滤数组 `tags`。
+- `skill1CooldownEnd` 检查一技能冷却结束的绝对秒数，尚未起算时为 0。`SkillCommitted` 以施法者为目标，`SkillHit` 以命中单位为目标，两者都记录 `source` 和 `action`。
 - 普攻检查用 `nextAttackTime`、`attackInterval`、`consumeOnRelease`、`movementBlocked`，主动作检查用 `actionSequence`、`actionSlot`、`phase`、`phaseStart`、`phaseDuration`、`actionCommand` 和 `actionTarget`。空闲时动作序号为 0，阶段、槽位、来源和目标为 null。
-- `stick` 检查保留的量化摇杆，`direction` 检查实际朝向。`animationAction` 和 `previousAnimationAction` 是当前与上一段动画关联的普攻动作序号，非攻击动画为零。`events` 中 `BasicAttackReleased` 必须给出 `source`、`target` 和 `action`，与命中事件分开检查。
+- `stick` 检查保留的量化摇杆，`direction` 检查实际朝向。`animationAction` 和 `previousAnimationAction` 是当前与上一段动画关联的普攻或技能动作序号，非攻击动画为零。`events` 中 `BasicAttackReleased` 必须给出 `source`、`target` 和 `action`，与命中事件分开检查。
 - `releases` 逐项比较该英雄从开局到检查时刻的全部出手回调。每项记录出手秒数 `at`、动作序号 `action`、请求序号 `command` 和目标 ID `target`。当步取消后摇也能检查出手次数。示例见[同一步重复点按](../Server/MOBA/Moba.Battle.Tests/Cases/BasicAttack/DuplicateAttackAtRelease.json)。
-- `projectiles` 按发射顺序检查该英雄的全部在途弹，逐项比较编号 `id`、动作号 `action`、原目标 `target`、出手秒数 `at`、原始伤害 `raw`、弹速 `speed` 和当前位置 `position`。空数组表示没有在途弹。`damageCount` 统计该英雄当步收到的伤害结果，`damageResult` 可检查 `abilityId`、`action`、`commitTime`、`hitTime` 和 `tags`。示例见[远程飞行与命中](../Server/MOBA/Moba.Battle.Tests/Cases/Projectiles/RangedTravelTime.json)。
+- `projectiles` 按发射顺序检查该英雄的全部在途弹，逐项比较编号 `id`、动作号 `action`、出手秒数 `at` 和当前位置 `position`。追踪弹另查原目标 `target`、原始伤害 `raw` 和弹速 `speed`。直线弹另查 `slot` 和下一步位移 `step`。空数组表示没有在途弹。`damageCount` 统计该英雄当步收到的伤害结果，`damageResult` 可检查 `abilityId`、`action`、`commitTime`、`hitTime` 和 `tags`。示例见[远程飞行与命中](../Server/MOBA/Moba.Battle.Tests/Cases/Projectiles/RangedTravelTime.json)。
 - 状态检查支持 `lifeState`、`respawnTime`、`killer`、`collisionEnabled`、`animation`、`shield` 总量及 `physicalShield`、`magicalShield`、`universalShield`。`colliderPresent` 通过碰撞世界查询英雄所在位置，验证碰撞体实际可命中。`animationSequence`、`animationStartTime` 和 `previousAnimation` 可验证同一动画再次进入的时间与序号。死亡、复活、免疫、格挡的事件量为 0，可省略。
 - `damageResult` 和 `healResult` 检查当步该目标的第 `index` 笔同类结果，默认从 0 开始。例如 `{"damageResult":{"effectiveResistance":50,"mitigatedDamage":103,"healthLost":103}}`。逐盾记录用 `absorptions` 数组，每项含 `handle`、`amount`、`broken`。治疗结果可检查 `adjusted`、`applied` 和 `overflow`。
 - [BattleCase](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleCase.cs)负责输入编译。[BattleCaseRunner](../Server/MOBA/Moba.Battle.Simulation/BattleCaseRunner.cs)负责检查条件。测试和播放都通过 [BattleReplaySimulation](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleReplaySimulation.cs) 运行独立的权威 `BattleInstance`，使用同一套整秒回蓝、指令、选敌和移动系统。检查条件不会影响战斗。失败场景可直接打开查看。
@@ -785,6 +891,7 @@ dotnet test Server/MOBA/Moba.Battle.Tests --filter "AbilityId=100703"
 | M6-Map | [绕墙追击](../Server/MOBA/Moba.Battle.Tests/Cases/Navigation/)、[导航契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Navigation/) | 原始实体、净空与滑动、共点、绕行、延迟校正、地图版本与[跨端重演](MobaNavigation.md#移动追击与回放) |
 | M6-07D、M6-07E | [十英雄普攻](../Server/MOBA/Moba.Battle.Tests/Cases/BasicAttack/AllHeroBasicAttackHits.json)、[追踪弹](../Server/MOBA/Moba.Battle.Tests/Cases/Projectiles/)、[主控撤销录像](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/ProjectileAfterControlRemoved.json) | 出手复核、同刻互杀、出手与命中取值、弹道轨迹、死亡清理和 H01～H10 |
 | M6-07F～H | [走 A 场景](../Server/MOBA/Moba.Battle.Tests/Cases/AttackMovement/)、[全量与差异恢复](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/AttackFrameRestore.json)、[回放跳转](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/AttackPlaybackSeek.json) | M01～M12、P01～P02、P05～P06。用 REPLAYS 打开 `Cases/AttackMovement/TurnAndRelease.json` 查看转向和移动单发，打开 `ConsecutiveAttackAnimation.json` 查看连续起手 |
+| M6-08 | [技能图配置](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/AbilityGraph.json)、[施法阶段](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/SkillCastLifecycle.json)、[重复施法](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/SkillRecast.json)、[穿透与衰减](../Server/MOBA/Moba.Battle.Tests/Cases/Projectiles/PiercingArrow.json)、[同步与回放](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/LinearSkillRestore.json) | 检查扣费、冷却、打断、扫掠、护盾和死亡归属。代理模拟覆盖批量确认和跳帧恢复，Unity 编辑器交互和双客户端画面需另行核对。 |
 | M6-07I | [本人普攻预演](../Server/MOBA/Moba.Battle.Tests/Contracts/Prediction/) | P03、P04、P07。覆盖近远程起手、移动打断、重放、批量确认、拒绝、追击、超时与主控清理 |
 
 从 REPLAYS 打开 [DeathAndRespawnAnimation.json](../Server/MOBA/Moba.Battle.Tests/Cases/Animation/DeathAndRespawnAnimation.json) 可观察跑步、倒地与复活。路径追加 `#1` 可观察复活当步再次致死。用 [SettlementRoundTrip.json](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/SettlementRoundTrip.json) 检查录制后重算的状态与事件是否逐步匹配实际编码的快照。该文件属于契约测试，由测试驱动执行。

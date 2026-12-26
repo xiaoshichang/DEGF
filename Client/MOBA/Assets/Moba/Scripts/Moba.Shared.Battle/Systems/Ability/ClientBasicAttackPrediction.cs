@@ -3,19 +3,21 @@ using FixedNumerics;
 
 namespace Moba.Battle
 {
-    /// <summary>仅供主控预测和离线契约使用。不会创建 AbilityInstance 或提交出手。</summary>
+    /// <summary>基于输入序号预演普攻及节点图技能前摇。不会创建 AbilityInstance 或提交出手。</summary>
     public sealed class ClientBasicAttackPrediction
     {
         // 未确认输入保留首次判断。重放不得重选目标、重置起手时刻或把未起手的预约升级为预演。
         public readonly struct Request
         {
             public readonly uint CommandSeq;
+            public readonly AbilitySlot Slot;
             public readonly BattleTarget Target;
             public readonly FixedPoint StartTime, Windup;
 
-            internal Request(uint commandSeq, BattleTarget target, FixedPoint start, FixedPoint windup)
+            internal Request(uint commandSeq, AbilitySlot slot, BattleTarget target, FixedPoint start, FixedPoint windup)
             {
                 CommandSeq = commandSeq;
+                Slot = slot;
                 Target = target;
                 StartTime = start;
                 Windup = windup;
@@ -26,7 +28,8 @@ namespace Moba.Battle
         private readonly BattleHero _hero;
         private readonly BattleTargetingSystem _targeting;
         private ulong _confirmedFrame;
-        private FixedPoint _attackClock;
+        private FixedPoint _releaseClock;
+        private bool _skillCommitted;
         private uint _sampledCommand;
         private double _progress;
 
@@ -70,15 +73,36 @@ namespace Moba.Battle
             // 若权威仍保留这个动作，先撤回本地打断。未确认的起步会在还原后重新仲裁。
             if (action.ActionSequence == CancelledActionSequence) CancelledActionSequence = 0;
             if (Current.CommandSeq == 0 || acknowledged < Current.CommandSeq) return;
+            bool basic = Current.Slot == AbilitySlot.BasicAttack;
+            var clock = basic ? state.NextAttackTime : state.CooldownEnd(Current.Slot);
             if (ConfirmedActionSequence != 0)
             {
-                // 动作消失且攻击时钟没有提交，说明前摇被打断。已出手则等待播放轴接管。
-                if (action.ActionSequence != ConfirmedActionSequence && state.NextAttackTime == _attackClock)
-                    CancelWindup(ConfirmedActionSequence);
+                // 后摇和提交事件都可能在两份快照之间结束。出手时才更新的时钟仍可跨帧确认。
+                if (basic || _hero.Abilities[Current.Slot].Ability.CooldownStartTiming == AbilityCastTiming.WindupEnd)
+                {
+                    if (action.ActionSequence != ConfirmedActionSequence && clock == _releaseClock)
+                        CancelWindup(ConfirmedActionSequence);
+                    return;
+                }
+
+                // 起手即进入冷却的技能用后摇确认，零后摇使用同一动作的提交事件。
+                if (_skillCommitted) return;
+                if (action.ActionSequence == ConfirmedActionSequence)
+                {
+                    _skillCommitted = action.Phase == AbilityPhase.Recovery;
+                    return;
+                }
+                foreach (var ev in frame.Events)
+                {
+                    if (ev.Type != BattleEventType.SkillCommitted || ev.Source != _hero.Id || ev.ActionSequence != ConfirmedActionSequence) continue;
+                    _skillCommitted = true;
+                    return;
+                }
+                CancelWindup(ConfirmedActionSequence);
                 return;
             }
             if (action.CommandSeq != Current.CommandSeq || action.TargetId != Current.Target.EntityId.Value ||
-                action.Slot != AbilitySlot.BasicAttack || action.Phase != AbilityPhase.Windup)
+                action.Slot != Current.Slot || action.Phase != AbilityPhase.Windup)
             {
                 // 拒绝、等待、转追击、改选或首次已越过出手点，直接交还权威播放。
                 Clear();
@@ -86,7 +110,8 @@ namespace Moba.Battle
             }
             ConfirmedActionSequence = action.ActionSequence;
             _confirmedFrame = frame.FrameID;
-            _attackClock = state.NextAttackTime;
+            _releaseClock = clock;
+            _skillCommitted = false;
             _hero.Movement.PreviewPaused = false;
         }
 
@@ -118,21 +143,20 @@ namespace Moba.Battle
                 return;
             }
             if (command.Type != BattleCommandType.CastAbility) return;
-            if (command.Slot != AbilitySlot.BasicAttack)
+            var spec = _hero.Abilities[command.Slot];
+            if (command.Slot != AbilitySlot.BasicAttack && spec.Ability.Graph == null)
             {
-                var op = _hero.Definition.ConflictRules.Operation(_hero.Abilities[command.Slot].Ability);
-                if (Interrupts(op)) Clear();
+                if (Interrupts(_hero.Definition.ConflictRules.Operation(spec.Ability))) Clear();
                 return;
             }
-            var spec = _hero.Abilities[AbilitySlot.BasicAttack];
             if (!first.HasValue)
             {
                 first = default(Request);
                 var target = _targeting.ResolveTarget(_hero, spec, command.Target);
                 if (target.Status != BattleTargetStatus.Ready ||
-                    (ConfirmedActionSequence == 0 && target.Target.EntityId == Current.Target.EntityId) ||
+                    (command.Slot == AbilitySlot.BasicAttack && ConfirmedActionSequence == 0 && target.Target.EntityId == Current.Target.EntityId) ||
                     !CanStart(spec, target.Target)) return;
-                first = new Request(input.CommandSeq, target.Target, _hero.Battle.Time, spec.CastPointSeconds);
+                first = new Request(input.CommandSeq, command.Slot, target.Target, _hero.Battle.Time, spec.CastPointSeconds);
             }
             else
             {
@@ -151,29 +175,36 @@ namespace Moba.Battle
 
         private bool CanStart(AbilitySpec spec, BattleTarget target)
         {
-            if (!_hero.Life.IsAlive || _hero.Movement.Control == BattleMovementControl.Chase ||
-                _hero.Action.Current.ActionSequence != 0 || !spec.CanStart(_hero.Battle.Time)) return false;
-            return BattleCommandArbiter.Evaluate(_hero, BattleOperation.BasicAttack, target, spec.Ability.Tags,
+            if (!_hero.Life.IsAlive || !spec.CanStart(_hero.Battle.Time)) return false;
+            if (spec.Slot == AbilitySlot.BasicAttack && (_hero.Movement.Control == BattleMovementControl.Chase ||
+                _hero.Action.Current.ActionSequence != 0)) return false;
+            var op = _hero.Definition.ConflictRules.Operation(spec.Ability);
+            if (Current.CommandSeq != 0 && ConfirmedActionSequence == 0 && Current.Slot != AbilitySlot.BasicAttack &&
+                _hero.Definition.ConflictRules[_hero.Abilities[Current.Slot].Ability].TryGetAction(AbilityPhase.Windup, out var row) &&
+                row.Incoming[op] == BattleActionConflict.Reject) return false;
+            return BattleCommandArbiter.Evaluate(_hero, op, target, spec.Ability.Tags,
                 out var conflict, out _) == BattleCommandResult.Accepted && conflict == BattleIntentConflict.Replace;
         }
 
         private bool Interrupts(BattleOperation operation) => Current.CommandSeq != 0 &&
-            _hero.Definition.ConflictRules.BasicAttack.TryGetAction(AbilityPhase.Windup, out var rule) &&
+            _hero.Definition.ConflictRules[_hero.Abilities[Current.Slot].Ability].TryGetAction(AbilityPhase.Windup, out var rule) &&
             rule.Incoming[operation] == BattleActionConflict.Interrupt;
 
         // 在整个输入队列之后、移动积分之前执行。保留摇杆和权威移动限制。
         public void FinishInput()
         {
             if (Current.CommandSeq == 0 || ConfirmedActionSequence != 0) return;
+            var spec = _hero.Abilities[Current.Slot];
             if (_hero.Battle.Time >= Current.StartTime + Current.Windup + WaitAfterWindup ||
-                _targeting.ValidateTarget(_hero, _hero.Abilities[AbilitySlot.BasicAttack], Current.Target).Status == BattleTargetStatus.Invalid)
+                _targeting.ValidateTarget(_hero, spec, Current.Target).Status == BattleTargetStatus.Invalid)
             {
                 Clear();
                 return;
             }
-            _hero.Movement.PreviewPaused = _hero.Definition.ConflictRules.BasicAttack.TryGetAction(
+            _hero.Movement.PreviewPaused = _hero.Definition.ConflictRules[spec.Ability].TryGetAction(
                 AbilityPhase.Windup, out var rule) && rule.ExistingMovement == BattleExistingMovement.Suspend;
-            BasicAttackInstanceHandler.FaceTarget(_hero, Current.Target);
+            if (Current.Slot == AbilitySlot.BasicAttack) BasicAttackInstanceHandler.FaceTarget(_hero, Current.Target);
+            else if (Current.Target.Kind == BattleTargetKind.Direction) _hero.Transform.Direction = Current.Target.Vector;
         }
 
         // 返回前摇内的进度，1 只表示到达出手姿势。确认后让播放轴追上，不能把已显示的攻击倒回起点。

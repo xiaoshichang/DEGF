@@ -9,6 +9,15 @@ namespace Moba.Client
     {
         internal enum Kind { Stick, Knob, Attack, Skill }
         internal Kind Control;
+        private int _cooldownSteps;
+        internal void SetCooldown(float fraction)
+        {
+            int steps = Mathf.CeilToInt(Mathf.Clamp01(fraction) * 64);
+            if (_cooldownSteps == steps) return;
+            _cooldownSteps = steps;
+            SetVerticesDirty();
+        }
+
         private bool _highlight;
         internal bool Highlight
         {
@@ -39,6 +48,8 @@ namespace Moba.Client
             Ring(mesh, 0, r, _highlight ? new Color32(25, 116, 154, 241) : new Color32(9, 24, 46, stick ? (byte)95 : (byte)186));
             Ring(mesh, r - (_highlight ? 6 : 3), r, rim);
             Ring(mesh, r - 9, r - 8, new Color32(190, 227, 255, 105));
+            if (_cooldownSteps > 0)
+                Ring(mesh, 0, r - 6, new Color32(2, 8, 24, 205), _cooldownSteps);
             if (knob)
             {
                 Ring(mesh, 0, r - 8, new Color32(111, 206, 238, 215));
@@ -58,12 +69,12 @@ namespace Moba.Client
             }
         }
 
-        private static void Ring(VertexHelper mesh, float inner, float outer, Color32 color)
+        private static void Ring(VertexHelper mesh, float inner, float outer, Color32 color, int end = 64)
         {
             const int steps = 64;
-            for (int i = 0; i <= steps; ++i)
+            for (int i = 0; i <= end; ++i)
             {
-                float angle = i * (2 * Mathf.PI / steps);
+                float angle = Mathf.PI * .5f + i * (2 * Mathf.PI / steps);
                 var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
                 int index = mesh.currentVertCount;
                 mesh.AddVert(direction * inner, color, Vector2.zero);

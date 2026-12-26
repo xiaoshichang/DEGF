@@ -66,6 +66,25 @@ namespace Moba.Share.Data
         [DataMember(Name = "shape", Order = 15, EmitDefaultValue = false)] public AbilityShapeConfig Shape;
         [DataMember(Name = "tags", Order = 16, EmitDefaultValue = false)] public string[] Tags;
 
+        public AbilityCastTiming ManaCostTiming;
+        public AbilityCastTiming CooldownStartTiming;
+
+        [DataMember(Name = "manaCostTiming", Order = 17)]
+        private string ManaCostTimingName
+        {
+            get => ManaCostTiming.ToString();
+            set => ManaCostTiming = BattleRulesConfig.Parse<AbilityCastTiming>(value, "manaCostTiming");
+        }
+
+        [DataMember(Name = "cooldownStartTiming", Order = 18)]
+        private string CooldownStartTimingName
+        {
+            get => CooldownStartTiming.ToString();
+            set => CooldownStartTiming = BattleRulesConfig.Parse<AbilityCastTiming>(value, "cooldownStartTiming");
+        }
+
+        [DataMember(Name = "graph", Order = 19, EmitDefaultValue = false)] public AbilityGraphConfig Graph;
+
         public BattleTagContainer ResolveTags() => BattleTagContainer.Parse(Tags, BattleTags.Ability);
 
         partial void ValidateConfig()
@@ -89,6 +108,7 @@ namespace Moba.Share.Data
                 || tags.HasTag(BattleTags.Ability_Skill_Toggle) && InputMode != nameof(AbilityInputMode.Toggle))
                 throw new InvalidDataException("Charge 和 Toggle 标签必须与输入方式匹配。");
             Conflict?.Validate(this, tags);
+            Graph?.Build(this);
         }
 
         internal static bool ValidNumber(double value) =>
@@ -104,7 +124,8 @@ namespace Moba.Share.Data
             };
             return new Ability(Id, Enum.Parse<AbilityTargetType>(TargetType), Enum.Parse<AbilityOutOfRangePolicy>(OutOfRangePolicy),
                 trigger, (FixedPoint)CastRange, ManaCost, (FixedPoint)CooldownSeconds, (FixedPoint)CastPointSeconds,
-                (FixedPoint)RecoverySeconds, MaxCharges, (FixedPoint)RechargeSeconds, Shape.Build(), ResolveTags());
+                (FixedPoint)RecoverySeconds, MaxCharges, (FixedPoint)RechargeSeconds, Shape.Build(), ResolveTags(), Graph?.Build(this),
+                ManaCostTiming, CooldownStartTiming);
         }
     }
 }

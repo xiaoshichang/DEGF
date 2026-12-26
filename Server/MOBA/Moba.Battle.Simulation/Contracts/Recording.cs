@@ -59,20 +59,30 @@ internal sealed partial class ContractRun
                 var next = file.Seek(Math.Min(frame + 1, file.Count));
                 float alpha = d.TryGetProperty("alpha", out var fraction) ? fraction.GetSingle() : 0;
                 var definition = file.Init.Heroes[seat - 1];
+                if (alpha >= 1) from = next.Heroes[seat - 1];
                 var animation = from.CurrentAnimation;
+                var slot = from.Action.Slot;
+                var windup = slot == AbilitySlot.BasicAttack ? definition.Attributes.AttackWindupSeconds : definition.Definition[slot].CastPointSeconds;
+                var recovery = slot == AbilitySlot.BasicAttack ? definition.Definition.AttackRecoverySeconds : definition.Definition[slot].RecoverySeconds;
                 var shots = new List<object>();
                 for (int i = 0; i < from.ProjectileCount; ++i)
                 {
                     var shot = from.Projectile(i);
-                    var target = file.Init.Heroes.First(x => x.EntityId.Value == shot.TargetId);
-                    var position = BattleAttackSampling.ProjectilePosition(shot, next.Heroes[seat - 1],
-                        next.Heroes[target.Seat.SeatId - 1], definition.Definition.AttackProjectileSpeed, alpha);
+                    var position = shot.Position;
+                    if (shot.Slot == AbilitySlot.BasicAttack)
+                    {
+                        var target = file.Init.Heroes.First(x => x.EntityId.Value == shot.TargetId);
+                        position = BattleAttackSampling.ProjectilePosition(shot, next.Heroes[seat - 1],
+                            next.Heroes[target.Seat.SeatId - 1], definition.Definition.AttackProjectileSpeed, alpha);
+                    }
+                    else if (alpha < 1)
+                        position = BattleAttackSampling.LinearProjectilePosition(shot, alpha);
                     shots.Add(new { id = shot.Id, position = Position(position) });
                 }
                 return new { animation = animation.Type.ToString(), action = animation.ActionSequence, shots,
                     progress = animation.Type == BattleAnimationType.Attack
-                        ? Math.Round(BattleAttackSampling.ClipProgress(animation.StartTime, definition.Attributes.AttackWindupSeconds,
-                            definition.Definition.AttackRecoverySeconds, (frame + (double)alpha) / BattleInstance.FrameRate,
+                        ? Math.Round(BattleAttackSampling.ClipProgress(animation.StartTime, windup, recovery,
+                            (frame + (double)alpha) / BattleInstance.FrameRate,
                             d.GetProperty("releasePoint").GetDouble()), 5) : (double?)null };
             case "action":
                 var action = file.Seek(frame).Heroes[seat - 1].Action;

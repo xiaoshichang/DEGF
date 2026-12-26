@@ -1,5 +1,5 @@
 {
-  "milestones": ["M6-07", "M6-07B", "M6-07C"],
+  "milestones": ["M6-07", "M6-07B", "M6-07C", "M6-08"],
   "intent": "C07 拒绝无效目标和被状态禁止的指令，保留原操作。",
   "flow": "前摇内依次指定队友、不存在的实体、提交受沉默限制的技能。到期步在定身中尝试移动和位移技，后摇中再提交非法目标。",
   "expected": "各条指令独立拒绝，原普攻按时出手。沉默解除后定身仍限制位移，普通技能仍能接管。",
@@ -65,12 +65,12 @@
     {
       "at": 0.5,
       "actor": 1,
-      "phase": null,
-      "actionSequence": 0,
-      "actionCommand": null,
+      "phase": "Windup",
+      "actionSequence": 2,
+      "actionCommand": 8,
       "actionTarget": null,
-      "slot": "Skill1",
-      "sequence": 8,
+      "actionSlot": "Skill1",
+      "intent": null,
       "releases": [
         {"at": 0.3, "action": 1, "command": 1, "target": 6}
       ],

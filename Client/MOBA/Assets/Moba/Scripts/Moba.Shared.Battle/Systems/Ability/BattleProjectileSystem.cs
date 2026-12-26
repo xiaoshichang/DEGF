@@ -4,7 +4,7 @@ using FixedTick;
 
 namespace Moba.Battle
 {
-    /// <summary>按发射者分组的在途弹道。速度由英雄配置提供，积分余量只在权威模拟中使用。</summary>
+    /// <summary>在途表现状态。追踪弹提供目标，直线弹提供下一步位移。命中记录和施法变量仅留在权威端。</summary>
     public struct BattleProjectileState
     {
         [BattleProperty] public uint Id;
@@ -13,40 +13,71 @@ namespace Moba.Battle
         [BattleProperty] public FixedVector2 Position;
         [BattleProperty] public FixedPoint LaunchTime;
         [BattleProperty] public int Damage;
+        [BattleProperty] public AbilitySlot Slot;
+        [BattleProperty] public FixedVector2 Step;
     }
 
-    /// <summary>独立的追踪弹，出手后只读取原目标的位置与可选中性。</summary>
-    public sealed class BattleProjectile
+    /// <summary>共用身份、时间与速度积分。各类弹道自行判定目标、推进轨迹及终止条件。</summary>
+    public abstract class BattleProjectile
     {
         public uint Id { get; }
-        public BattleDamageRequest Hit { get; }
-        public FixedVector2 Position { get; private set; }
+        public BattleEffectContext Origin { get; }
+        public FixedVector2 Position { get; protected set; }
         public FixedPoint Speed { get; }
         internal FixedPoint Remainder { get; private set; }
+        internal virtual BattleEntityId Target => default;
+        internal virtual int Damage => 0;
+        internal virtual AbilitySlot Slot => AbilitySlot.BasicAttack;
+        internal virtual FixedVector2 Step => default;
+        protected FixedPoint StepDistance => (Speed + Remainder) / BattleInstance.FrameRate;
 
-        internal BattleProjectile(uint id, FixedVector2 origin, FixedPoint speed, in BattleDamageRequest hit)
+        internal BattleProjectile(uint id, FixedVector2 origin, FixedPoint speed, BattleEffectContext source)
         {
             Id = id;
             Position = origin;
             Speed = speed;
-            Hit = hit;
+            Origin = source;
         }
 
-        internal bool Advance(FixedVector2 destination)
+        internal bool Advance(BattleInstance battle, BattleEntitySystem entities)
         {
-            // 复用移动的定点积分方式。极低速度斜向投影为零时，保留本步预算。
-            var total = Speed + Remainder;
-            var distance = total / BattleInstance.FrameRate;
-            var next = FixedVector2.MoveTowards(Position, destination, distance);
-            Remainder = next == Position ? total : total - distance * BattleInstance.FrameRate;
-            Position = next;
-            return next == destination;
+            if (Origin.CommitTime >= battle.Time) return true;
+            var start = Position;
+            var distance = StepDistance;
+            bool active = Move(battle, entities, distance);
+            if (!active) OnDestroy();
+            Remainder += Speed - (start == Position ? 0 : distance * BattleInstance.FrameRate);
+            return active;
+        }
+
+        internal virtual void OnDestroy() { }
+        internal abstract bool Move(BattleInstance battle, BattleEntitySystem entities, FixedPoint distance);
+    }
+
+    internal sealed class TrackingProjectile : BattleProjectile
+    {
+        private readonly BattleDamageRequest _hit;
+        internal override BattleEntityId Target => _hit.Target;
+        internal override int Damage => _hit.Amount.ToInt();
+
+        internal TrackingProjectile(uint id, FixedVector2 origin, FixedPoint speed, in BattleDamageRequest hit)
+            : base(id, origin, speed, hit.Context) => _hit = hit;
+
+        internal override bool Move(BattleInstance battle, BattleEntitySystem entities, FixedPoint distance)
+        {
+            if (!entities.TryGetEntity(Target, out var entity) || entity is not BattleHero target ||
+                !BattleTargetRules.IsSelectable(target)) return false;
+            Position = FixedVector2.MoveTowards(Position, target.Transform.Position, distance);
+            if (Position != target.Transform.Position) return true;
+            battle.GetSystem<BattleSettlementSystem>().Enqueue(_hit);
+            return false;
         }
     }
 
-    /// <summary>权威端在常规移动后、结算前按发射顺序推进。追踪弹不参与地形和单位碰撞。</summary>
+    /// <summary>按发射顺序统一编号、推进、回收和发布。发射步停在出手点。</summary>
     public sealed class BattleProjectileSystem : BattleSystem
     {
+        internal const int MaxPerHero = 64;
         private readonly List<BattleProjectile> _active = new();
         private BattleEntitySystem _entities;
 
@@ -55,33 +86,42 @@ namespace Moba.Battle
 
         protected override void OnInit() => _entities = Battle.GetSystem<BattleEntitySystem>();
 
-        internal void Launch(FixedVector2 origin, FixedPoint speed, in BattleDamageRequest hit) =>
-            _active.Add(new BattleProjectile(checked(++LastId), origin, speed, hit));
+        private bool HasSpace(BattleEntityId owner)
+        {
+            if (_active.Count < MaxPerHero) return true;
+            int count = 0;
+            foreach (var shot in _active)
+                if (shot.Origin.Instigator == owner && ++count == MaxPerHero) return false;
+            return true;
+        }
 
-        // 死亡在弹道更新之后确认，当步清理，防止复活后旧弹继续飞向相同实体。
-        internal void InvalidateTarget(BattleEntityId id) => _active.RemoveAll(p => p.Hit.Target == id);
+        internal void Launch(FixedVector2 origin, FixedPoint speed, in BattleDamageRequest hit)
+        {
+            if (HasSpace(hit.Context.Instigator))
+                _active.Add(new TrackingProjectile(checked(++LastId), origin, speed, hit));
+        }
+
+        internal bool LaunchLinear(AbilityGraph graph, LaunchLinearNode launch)
+        {
+            if (!HasSpace(graph.Context.Caster.Id)) return false;
+            _active.Add(new LinearProjectile(checked(++LastId), graph, launch));
+            return true;
+        }
+
+        // 仅锁定该目标的弹道随其死亡清理。
+        internal void InvalidateTarget(BattleEntityId id) => _active.RemoveAll(p => p.Target == id);
 
         public override void FixedTick(in FixedFrameContext context)
         {
-            if (_active.Count == 0) return;
-            var now = Battle.Time;
             int keep = 0;
             for (int i = 0; i < _active.Count; ++i)
             {
-                var projectile = _active[i];
-                if (!_entities.TryGetEntity(projectile.Hit.Target, out var entity) || entity is not BattleHero target ||
-                    !BattleTargetRules.IsSelectable(target)) continue;
-
-                // 发射步保持在出手点，下一步起追踪目标移动后的中心。
-                if (projectile.Hit.Context.CommitTime < now && projectile.Advance(target.Transform.Position))
-                    Battle.GetSystem<BattleSettlementSystem>().Enqueue(projectile.Hit);
-                else
-                    _active[keep++] = projectile;
+                var shot = _active[i];
+                if (shot.Advance(Battle, _entities)) _active[keep++] = shot;
             }
             _active.RemoveRange(keep, _active.Count - keep);
         }
 
-        // 本步死亡清理结束后再发布，发射者死亡不影响已发出的弹道。
         internal void Publish()
         {
             var entities = _entities.Entities;
@@ -90,12 +130,12 @@ namespace Moba.Battle
 
             foreach (var shot in _active)
             {
-                var hit = shot.Hit;
-                var source = (BattleHero)_entities.GetEntity(hit.Context.Instigator);
+                var source = (BattleHero)_entities.GetEntity(shot.Origin.Instigator);
                 source.Abilities.Projectiles.Add(new BattleProjectileState
                 {
-                    Id = shot.Id, ActionSequence = hit.Context.ActionSequence, TargetId = hit.Target.Value,
-                    Position = shot.Position, LaunchTime = hit.Context.CommitTime, Damage = hit.Amount.ToInt()
+                    Id = shot.Id, ActionSequence = shot.Origin.ActionSequence, TargetId = shot.Target.Value,
+                    Position = shot.Position, LaunchTime = shot.Origin.CommitTime, Damage = shot.Damage,
+                    Slot = shot.Slot, Step = shot.Step
                 });
             }
         }

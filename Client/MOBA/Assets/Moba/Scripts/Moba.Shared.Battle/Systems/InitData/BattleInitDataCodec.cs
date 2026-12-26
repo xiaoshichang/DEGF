@@ -128,6 +128,12 @@ namespace Moba.Battle
                 Add(ability.RecoverySeconds.Raw);
                 Add(ability.MaxCharges);
                 Add(ability.RechargeSeconds.Raw);
+                if (ability.Graph != null)
+                {
+                    Add((int)ability.ManaCostTiming);
+                    Add((int)ability.CooldownStartTiming);
+                    ability.Graph.Hash(Add);
+                }
             }
 
             foreach (var hero in heroes)

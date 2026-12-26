@@ -282,6 +282,8 @@ namespace Moba.Client
             if (input == null) return;
             var state = input.State;
             foreach (var button in _buttons) button.Highlight(state);
+            var now = FixedNumerics.FixedPoint.FromRatio((long)battle.FrameStateSync.LastAppliedServerFrameID, BattleInstance.FrameRate);
+            for (int i = 1; i < _buttons.Length; ++i) _buttons[i].Refresh(_buttonHints[i], now);
             _cancelAbility.gameObject.SetActive(state.Phase != BattleAbilityInputPhase.Idle);
             _cancelAbility.color = state.IsCancelling ? new Color32(205, 56, 67, 250) : new Color32(110, 44, 62, 230);
             _aim.gameObject.SetActive(state.Aiming);

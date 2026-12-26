@@ -16,6 +16,15 @@ namespace Moba.Battle
         public Ability Skill3 { get; }
         public BattleConflictRules ConflictRules { get; }
 
+        public Ability this[AbilitySlot slot] => slot switch
+        {
+            AbilitySlot.BasicAttack => BasicAttack,
+            AbilitySlot.Skill1 => Skill1,
+            AbilitySlot.Skill2 => Skill2,
+            AbilitySlot.Skill3 => Skill3,
+            _ => throw new System.ArgumentOutOfRangeException(nameof(slot))
+        };
+
         public HeroDefinition(int id, in BattleEntityAttributeValues attributes, FixedPoint pathingRadius, BasicAttackType basicAttack,
             FixedPoint attackRecoverySeconds, FixedPoint attackProjectileSpeed,
             Ability skill1, Ability skill2, Ability skill3, BattleConflictRules conflictRules)

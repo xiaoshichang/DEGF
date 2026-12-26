@@ -23,7 +23,7 @@ namespace Moba.Battle
                         continue;
                     }
                     var action = hero.Action.Current;
-                    if (action.ActionSequence != 0 && action.Slot == AbilitySlot.BasicAttack)
+                    if (action.CommandSeq != 0)
                     {
                         // 同一击从前摇切到后摇不重播，下一击即使直接衔接也从头采样。
                         hero.Animation.Update(BattleAnimationType.Attack, Battle.Time, action.ActionSequence);
@@ -31,7 +31,8 @@ namespace Moba.Battle
                     }
                     // 顶墙时仍有主动移动，移速为零、禁止移动或追击结束时回到待机。
                     var type = hero.Movement.State.CanAdvance ? BattleAnimationType.Run : BattleAnimationType.Idle;
-                    hero.Animation.Update(type, hero.Animation.Current.Type is BattleAnimationType.Death or BattleAnimationType.Attack ? Battle.Time : startTime);
+                    bool transition = hero.Animation.Current.Type is BattleAnimationType.Death or BattleAnimationType.Attack;
+                    hero.Animation.Update(type, transition ? Battle.Time : startTime);
                 }
             }
         }

@@ -42,6 +42,25 @@ namespace Moba.Battle
                 Number(fields == null ? name : name + ".Y", value.Y.Raw);
             }
 
+            void Context(AbilityContext context)
+            {
+                Vector("Cast.Direction", context.Target.Vector);
+                Add("Cast.Target1", context.Target.EntityId.Value);
+                Add("Cast.Target2", context.Target.SecondEntityId.Value);
+                var variables = context.Spec.Ability.Graph.Variables;
+                for (int i = 0; i < variables.Length; ++i)
+                {
+                    string name = fields == null ? "" : $"Cast.Local[{variables[i].Name}]";
+                    ref var value = ref context.Locals[i];
+                    switch (variables[i].Type)
+                    {
+                        case AbilityVariableType.Number: Number(name, value.Number.Raw); break;
+                        case AbilityVariableType.Vector: Vector(name, value.Vector); break;
+                        case AbilityVariableType.Target: Add(name, value.Target.Value); break;
+                    }
+                }
+            }
+
             Add("Step", battle.CurrentFrameID);
             Add("LastEntityId", lastEntityId);
             var random = battle.GetSystem<BattleRandomSystem>().CaptureState();
@@ -53,17 +72,26 @@ namespace Moba.Battle
             foreach (var projectile in projectiles.Active)
             {
                 if (fields != null) prefix = $"Projectile[{projectile.Id}].";
-                var hit = projectile.Hit;
                 Add("Id", projectile.Id);
-                Add("Source", hit.Context.Instigator.Value);
-                Add("Action", hit.Context.ActionSequence);
-                Number("Ability", hit.Context.AbilityId);
-                Number("CommitTime", hit.Context.CommitTime.Raw);
-                Add("Target", hit.Target.Value);
-                Number("Amount", hit.Amount.Raw);
+                Add("Source", projectile.Origin.Instigator.Value);
+                Add("Action", projectile.Origin.ActionSequence);
+                Number("Ability", projectile.Origin.AbilityId);
+                Number("CommitTime", projectile.Origin.CommitTime.Raw);
+                Add("Target", projectile.Target.Value);
+                Number("Amount", ((FixedPoint)projectile.Damage).Raw);
                 Vector("Position", projectile.Position);
                 Number("Speed", projectile.Speed.Raw);
                 Number("Remainder", projectile.Remainder.Raw);
+                if (projectile is LinearProjectile linear)
+                {
+                    Number("LaunchNode", linear.NodeId);
+                    Number("Remaining", linear.Remaining.Raw);
+                    Number("Limit", linear.Limit);
+                    Number("Hits", linear.Hits.Count);
+                    for (int i = 0; i < linear.Hits.Count; ++i)
+                        Add(fields == null ? "" : $"Hit[{i}]", linear.Hits[i].Value);
+                    Context(linear.Context);
+                }
             }
             foreach (var entity in battle.GetSystem<BattleEntitySystem>().Entities)
             {
@@ -137,6 +165,7 @@ namespace Moba.Battle
                 Add("Intent.Seq", intent.CommandSeq);
                 Number("Intent.ConsumeOnRelease", intent.ConsumeOnRelease ? 1 : 0);
                 Number("BasicAttack.NextAttackTime", hero.Abilities[AbilitySlot.BasicAttack].NextAttackTime.Raw);
+                if (hero.Action.Instance?.Context is AbilityContext context) Context(context);
                 Add("Action.LastSequence", hero.Action.LastSequence);
                 Add("Action.CommandSeq", hero.Action.Instance?.CommandSeq ?? 0);
                 Add("Action.Target", hero.Action.Instance?.Target.EntityId.Value ?? 0);

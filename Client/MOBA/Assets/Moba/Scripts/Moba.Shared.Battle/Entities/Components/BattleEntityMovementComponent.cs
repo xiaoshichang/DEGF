@@ -76,8 +76,11 @@ namespace Moba.Battle
             _state.SetPath(frameID, position, path);
         }
 
+        internal FixedVector2 StepStart { get; private set; }
+
         internal void Advance(BattleEntityTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius)
         {
+            StepStart = transform.Position;
             if (PreviewPaused || !_state.CanAdvance) return;
 
             var total = _state.Speed + _state.Remainder;

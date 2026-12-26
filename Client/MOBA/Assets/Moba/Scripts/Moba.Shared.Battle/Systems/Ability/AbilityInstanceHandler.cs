@@ -2,12 +2,17 @@ using FixedNumerics;
 
 namespace Moba.Battle
 {
-    /// <summary>推进前摇、出手和后摇。当前仅开放普攻槽，主动技能仍停留在意图层。</summary>
+    /// <summary>推进前摇、出手和后摇。技能动作结束后，已发射的弹道继续持有本次上下文。</summary>
     internal sealed class AbilityInstanceHandler
     {
         private readonly BasicAttackInstanceHandler _basicAttack;
+        private readonly BattleTargetingSystem _targeting;
 
-        internal AbilityInstanceHandler(BattleTargetingSystem targeting) => _basicAttack = new BasicAttackInstanceHandler(targeting);
+        internal AbilityInstanceHandler(BattleTargetingSystem targeting)
+        {
+            _targeting = targeting;
+            _basicAttack = new BasicAttackInstanceHandler(targeting);
+        }
 
         internal AbilityInstance? Advance(BattleHero hero, FixedPoint now)
         {
@@ -16,17 +21,62 @@ namespace Moba.Battle
             {
                 var phase = action.Current;
                 if (phase.Phase == AbilityPhase.Windup)
-                    return _basicAttack.AdvanceWindup(hero, active, now);
+                    return active.Graph == null ? _basicAttack.AdvanceWindup(hero, active, now) : AdvanceSkill(hero, active, now);
 
                 if (now >= phase.PhaseStartTime + phase.PhaseDuration)
-                    action.End();
-                else if (BattleCommandArbiter.CurrentRule(hero)?.Incoming[BattleOperation.BasicAttack] == BattleActionConflict.Reject)
-                    return null;
+                    action.End(interrupted: false);
+                else if (hero.Intent.AbilityIntent is BattleAbilityIntent pending)
+                {
+                    var op = hero.Definition.ConflictRules.Operation(hero.Abilities[pending.Slot].Ability);
+                    if (BattleCommandArbiter.CurrentRule(hero)?.Incoming[op] == BattleActionConflict.Reject) return null;
+                }
             }
             else if (action.Current.ActionSequence != 0) return null; // 调试探针拥有的阶段。
 
-            return hero.Intent.AbilityIntent is BattleAbilityIntent request && request.Slot == AbilitySlot.BasicAttack
-                ? _basicAttack.TryStart(hero, request, now) : null;
+            if (hero.Intent.AbilityIntent is not BattleAbilityIntent request) return null;
+            if (request.Slot == AbilitySlot.BasicAttack) return _basicAttack.TryStart(hero, request, now);
+            var spec = hero.Abilities[request.Slot];
+            if (spec.Ability.Graph == null || !spec.CanStart(now) || hero.Abilities.Restriction(BattleOperation.Skill, spec.Ability.Tags).HasValue ||
+                _targeting.ValidateTarget(hero, spec, request.Target).Status != BattleTargetStatus.Ready) return null;
+
+            if (action.Instance.HasValue) action.End();
+            hero.Battle.GetSystem<BattleIntentSystem>().OnAbilityActivated(hero, request.CommandSeq);
+            if (request.Target.Kind == BattleTargetKind.Direction) hero.Transform.Direction = request.Target.Vector;
+            action.Begin(spec, request, now);
+            var instance = action.Instance.Value;
+            if (!instance.Graph.AbilityInitSeq() || !spec.ApplyCastTiming(AbilityCastTiming.WindupStart, now) ||
+                !instance.Graph.AbilityWindupStartSeq())
+            {
+                action.End();
+                return null;
+            }
+            return AdvanceSkill(hero, instance, now);
+        }
+
+        private AbilityInstance? AdvanceSkill(BattleHero hero, in AbilityInstance instance, FixedPoint now)
+        {
+            var action = hero.Action;
+            var phase = action.Current;
+            if (now < phase.PhaseStartTime + phase.PhaseDuration) return null;
+
+            var spec = instance.Spec;
+            if (hero.Abilities.Restriction(BattleOperation.Skill, spec.Ability.Tags).HasValue ||
+                _targeting.ValidateTarget(hero, spec, instance.Target).Status != BattleTargetStatus.Ready ||
+                !spec.ApplyCastTiming(AbilityCastTiming.WindupEnd, now))
+            {
+                action.End();
+                return null;
+            }
+
+            // 出手由动作流程提交。图只执行后续效果，分支失败不会撤销出手。
+            instance.Context.Origin = new BattleEffectContext(hero.Id, now, abilityId: spec.AbilityId, actionSequence: instance.ActionSequence);
+            hero.Battle.Events.Add(new BattleEvent(BattleEventType.SkillCommitted, hero.Id, 0, hero.Id, instance.ActionSequence));
+            instance.Graph.AbilityWindupEndSeq();
+            var recovery = spec.RecoverySeconds;
+            action.ChangePhase(AbilityPhase.Recovery, now, recovery);
+            instance.Graph.AbilityRecoveryStartSeq();
+            if (recovery == 0) action.End(interrupted: false);
+            return instance;
         }
     }
 }

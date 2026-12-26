@@ -69,6 +69,7 @@ namespace Moba.Client
             private readonly float _attackLength;
             private readonly double _releasePoint;
             private readonly FixedPoint _windup, _recovery;
+            private readonly HeroDefinition _definition;
             private readonly float _deathLength;
             private readonly float _idleLength;
             private readonly float _runLength;
@@ -83,6 +84,7 @@ namespace Moba.Client
                 // 现有片段无动画事件。按弓手松弦、其余模型挥击伸展的位置分段采样。
                 _releasePoint = attack.name == "Archer_Attack" ? 0.5 : 0.75;
                 _attackLength = attack.length;
+                _definition = hero.Definition;
                 _windup = hero.Attributes.AttackWindupSeconds;
                 _recovery = hero.Definition.AttackRecoverySeconds;
                 _deathLength = death.length;
@@ -128,21 +130,26 @@ namespace Moba.Client
                 var current = hero.CurrentAnimation;
                 var previous = hero.PreviousAnimation;
                 double elapsed = Math.Max(0, seconds - current.StartTime.ToDouble());
-                bool snap = previous.Sequence == 0 || current.Type == previous.Type || previous.Type == BattleAnimationType.Death || current.Type == BattleAnimationType.Death;
+                bool snap = previous.Sequence == 0 || current.Type == previous.Type ||
+                    previous.Type == BattleAnimationType.Death || current.Type == BattleAnimationType.Death;
                 double blend = current.Type == BattleAnimationType.Attack || previous.Type == BattleAnimationType.Attack ? 0.06 : BlendSeconds;
                 float weight = snap ? 1f : Mathf.Clamp01((float)(elapsed / blend));
                 for (int i = 0; i < 4; i++)
                     _mixer.SetInputWeight(i, i == (int)current.Type ? weight : i == (int)previous.Type ? 1f - weight : 0f);
-                SampleClip(current, seconds);
+                SampleClip(current, seconds, hero.Action.Slot);
                 if (weight < 1f) SampleClip(previous, seconds);
             }
 
-            private void SampleClip(BattleAnimationState state, double seconds)
+            private void SampleClip(BattleAnimationState state, double seconds, AbilitySlot slot = AbilitySlot.BasicAttack)
             {
                 var type = state.Type;
                 double time = Math.Max(0, seconds - state.StartTime.ToDouble());
                 if (type == BattleAnimationType.Attack)
-                    _attack.SetTime(_attackLength * BattleAttackSampling.ClipProgress(state.StartTime, _windup, _recovery, seconds, _releasePoint));
+                {
+                    var windup = slot == AbilitySlot.BasicAttack ? _windup : _definition[slot].CastPointSeconds;
+                    var recovery = slot == AbilitySlot.BasicAttack ? _recovery : _definition[slot].RecoverySeconds;
+                    _attack.SetTime(_attackLength * BattleAttackSampling.ClipProgress(state.StartTime, windup, recovery, seconds, _releasePoint));
+                }
                 else if (type == BattleAnimationType.Death) _death.SetTime(Math.Min(time, _deathLength));
                 else if (type == BattleAnimationType.Run) _run.SetTime(time % _runLength);
                 else _idle.SetTime(time % _idleLength);

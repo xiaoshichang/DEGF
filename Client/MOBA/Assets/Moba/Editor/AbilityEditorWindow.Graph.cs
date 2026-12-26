@@ -1,0 +1,640 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.Serialization;
+using Moba.Battle;
+using Moba.Share.Data;
+using UnityEditor;
+using UnityEngine;
+
+namespace Moba.Editor
+{
+    public sealed partial class AbilityEditorWindow
+    {
+        private Vector2 _graphPan, _inspectorScroll;
+        private int _selectedNode;
+        private float _graphZoom = 1;
+        private Vector2 _dragStart, _dragOffset;
+        private Outlet _dragPort;
+        private bool _pullInput, _zooming;
+        private AbilityGraphConfig _emptyGraph = new();
+        private AbilityGraphConfig Graph => _ability.Graph ?? _emptyGraph;
+        private static readonly AbilityCallback[] Callbacks = (AbilityCallback[])Enum.GetValues(typeof(AbilityCallback));
+
+        // 反射只在首次遇到该节点类型时执行。面板、卡片占位符和事件端口共用字段定义。
+        private sealed class NodeSchema
+        {
+            internal readonly List<(FieldInfo Field, NodeFieldAttribute Options, GUIContent Label)> Fields = new();
+            internal readonly List<FieldInfo> Ports = new();
+            internal bool HasChildren;
+
+            internal NodeSchema(AbilityNodeKind kind)
+            {
+                foreach (var field in typeof(AbilityNodeConfig).GetFields(BindingFlags.Instance | BindingFlags.Public))
+                {
+                    if (field.Name is nameof(AbilityNodeConfig.Id) or nameof(AbilityNodeConfig.Type)
+                        or nameof(AbilityNodeConfig.X) or nameof(AbilityNodeConfig.Y)) continue;
+                    var rules = field.GetCustomAttributes<NodeFieldAttribute>().ToArray();
+                    var options = rules.Length == 0 ? new NodeFieldAttribute(field.Name)
+                        : rules.FirstOrDefault(r => r.Kinds.Length == 0 || r.Kinds.Contains(kind));
+                    if (options == null) continue;
+                    string key = field.GetCustomAttribute<DataMemberAttribute>()?.Name ?? field.Name;
+                    string type = options.Choices?.Name ?? options.Variable?.ToString() ?? field.FieldType.Name;
+                    Fields.Add((field, options, new GUIContent(key, $"{type} · {options.Label}")));
+                    if (options.Port) Ports.Add(field);
+                    if (field.Name == nameof(AbilityNodeConfig.Children)) HasChildren = true;
+                }
+            }
+        }
+
+        private static readonly Dictionary<AbilityNodeKind, NodeSchema> Schemas = new();
+        private static NodeSchema Schema(AbilityNodeConfig node)
+        {
+            var kind = Kind(node);
+            if (!Schemas.TryGetValue(kind, out var schema)) Schemas.Add(kind, schema = new NodeSchema(kind));
+            return schema;
+        }
+
+        private void ResetGraphView()
+        {
+            _selectedNode = 0;
+            _emptyGraph = new AbilityGraphConfig();
+            _dragPort = null;
+            _inspectorScroll = default;
+            _graphPan = new Vector2(20, 20);
+            _graphZoom = 1;
+        }
+
+        private AbilityNodeConfig FindNode(int id) => Graph.Nodes.FirstOrDefault(n => n.Id == id);
+        private static AbilityNodeKind Kind(AbilityNodeConfig n) => Enum.Parse<AbilityNodeKind>(n.Type);
+        private static int[] Edges(AbilityNodeConfig n) => n.Children ?? Array.Empty<int>();
+        private static string NodeTitle(AbilityNodeConfig n) => $"#{n.Id:D2} [{n.Type}]";
+        private static string EdgeText(int[] ids) => string.Join("  ", ids.Select(id => $"→ #{id:D2}"));
+
+        private void DrawGraph()
+        {
+            string error = AbilityConfigLoader.Validate(_ability);
+            if (error != null) EditorGUILayout.HelpBox(error, MessageType.Warning);
+            using var row = new EditorGUILayout.HorizontalScope();
+            var rect = GUILayoutUtility.GetRect(100, 100, GUILayout.ExpandHeight(true), GUILayout.ExpandWidth(true));
+            GUI.BeginGroup(rect);
+            DrawCanvas(new Rect(Vector2.zero, rect.size));
+            GUI.EndGroup();
+            using var panel = new EditorGUILayout.ScrollViewScope(_inspectorScroll, GUILayout.Width(Mathf.Clamp(position.width * .25f, 235, 320)));
+            _inspectorScroll = panel.scrollPosition;
+            EditorGUI.BeginChangeCheck();
+            if (FindNode(_selectedNode) is AbilityNodeConfig selected) InspectNode(selected);
+            else InspectGraph();
+            if (EditorGUI.EndChangeCheck()) SetDirty(true);
+        }
+
+        private void SelectNode(int id)
+        {
+            if (id != _selectedNode) _inspectorScroll = default;
+            _selectedNode = id;
+        }
+
+        private void GraphChanged()
+        {
+            _ability.Graph = Graph;
+            SetDirty(true);
+            Repaint();
+        }
+
+        private void InspectGraph()
+        {
+            EditorGUILayout.LabelField("graph · " + nameof(AbilityGraphConfig), EditorStyles.boldLabel);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Label("variables", EditorStyles.miniBoldLabel);
+                if (GUILayout.Button("+", GUILayout.Width(28)))
+                {
+                    Graph.Variables ??= Array.Empty<AbilityVariableConfig>();
+                    ArrayUtility.Add(ref Graph.Variables, new AbilityVariableConfig { Name = "" });
+                    GraphChanged();
+                    GUIUtility.ExitGUI();
+                }
+            }
+            if (Graph.Variables?.Length > 0)
+            {
+                using var header = new EditorGUILayout.HorizontalScope();
+                GUILayout.Label("name", EditorStyles.miniLabel);
+                GUILayout.Label(new GUIContent("type", nameof(AbilityVariableType)), EditorStyles.miniLabel, GUILayout.Width(86));
+                GUILayout.Space(30);
+            }
+            for (int i = 0; i < (Graph.Variables?.Length ?? 0); ++i)
+            {
+                using var row = new EditorGUILayout.HorizontalScope();
+                var variable = Graph.Variables[i];
+                variable.Name = EditorGUILayout.TextField(variable.Name, GUILayout.MinWidth(48));
+                variable.Type = EnumField(null, variable.Type, GUILayout.Width(86));
+                if (!GUILayout.Button("−", GUILayout.Width(28))) continue;
+                ArrayUtility.RemoveAt(ref Graph.Variables, i);
+                GraphChanged();
+                GUIUtility.ExitGUI();
+            }
+        }
+
+        // 画布上的一条线对应原配置中的一个位置。顺序线从上一节点引出，实际仍属于原序列。
+        private sealed class Outlet
+        {
+            internal AbilityNodeConfig Owner, From, To;
+            internal AbilityCallback Callback;
+            internal FieldInfo Event;
+            internal int Index;
+            internal string Label;
+            internal Vector2 Start, End;
+            internal bool Serial => Owner == null || Kind(Owner) == AbilityNodeKind.Sequence;
+            internal Color Tint => Event != null ? Color.yellow : From == null ? RootTint : Color.cyan;
+        }
+
+        private readonly List<Outlet> _outlets = new();
+        private readonly Dictionary<int, float> _heights = new();
+        private static Vector2 RootSize => new(240, 62 + Callbacks.Length * 32);
+        private Rect RootBox => new(_graphPan, RootSize * _graphZoom);
+        private Rect Box(AbilityNodeConfig n) => new(new Vector2(n.X, n.Y) * _graphZoom + _graphPan, new Vector2(208, _heights[n.Id]) * _graphZoom);
+        private Vector2 RootPort(AbilityCallback callback) => new(RootBox.xMax, RootBox.y + (70 + (int)callback * 32) * _graphZoom);
+        private Vector2 Input(AbilityNodeConfig n) => new(Box(n).xMin, Box(n).y + 44 * _graphZoom);
+
+        private void AddSequence(AbilityNodeConfig owner, AbilityCallback callback, int[] ids)
+        {
+            var from = owner;
+            for (int i = 0; i <= (ids?.Length ?? 0); ++i)
+            {
+                var to = ids != null && i < ids.Length ? FindNode(ids[i]) : null;
+                _outlets.Add(new Outlet
+                {
+                    Owner = owner, Callback = callback, Index = i, From = from, To = to,
+                    Label = i == 0 && owner != null ? nameof(AbilityNodeKind.Sequence) : null
+                });
+                from = to;
+            }
+        }
+
+        private void BuildPorts()
+        {
+            _outlets.Clear();
+            _heights.Clear();
+            foreach (var callback in Callbacks) AddSequence(null, callback, Graph.Sequence(callback));
+            foreach (var n in Graph.Nodes)
+                if (Kind(n) == AbilityNodeKind.Sequence) AddSequence(n, default, Edges(n));
+
+            foreach (var n in Graph.Nodes)
+            {
+                var kind = Kind(n);
+                var schema = Schema(n);
+                if (!_outlets.Any(p => p.From == n && p.Label == null))
+                {
+                    if (kind == AbilityNodeKind.Sequence)
+                        _outlets.First(p => p.Owner == n && p.Index == 0).Label = null;
+                    else _outlets.Add(new Outlet { Owner = n, From = n, Index = -1 });
+                }
+
+                if (schema.HasChildren && kind != AbilityNodeKind.Sequence)
+                {
+                    var ids = Edges(n);
+                    int count = kind switch
+                    {
+                        AbilityNodeKind.Branch => 2,
+                        AbilityNodeKind.Loop => 1,
+                        _ => Math.Min(ids.Length + 1, 128)
+                    };
+                    for (int i = 0; i < count; ++i)
+                    {
+                        string label = kind switch
+                        {
+                            AbilityNodeKind.Branch => i == 0 ? "true" : "false",
+                            AbilityNodeKind.Loop => nameof(AbilityNodeKind.Loop),
+                            _ => i == ids.Length ? "+" : (i + 1).ToString()
+                        };
+                        _outlets.Add(new Outlet { Owner = n, From = n, Index = i, Label = label, To = i < ids.Length ? FindNode(ids[i]) : null });
+                    }
+                }
+                foreach (var field in schema.Ports)
+                    _outlets.Add(new Outlet { Owner = n, From = n, Event = field, Label = field.Name, To = FindNode((int)field.GetValue(n)) });
+            }
+
+            foreach (var port in _outlets)
+                if (port.From == null) port.Start = RootPort(port.Callback);
+            foreach (var n in Graph.Nodes)
+            {
+                var origin = new Vector2(n.X, n.Y) * _graphZoom + _graphPan;
+                var inputs = _outlets.Where(p => p.To == n).ToArray();
+                int rows = 0;
+                bool main = false;
+                foreach (var port in _outlets.Where(p => p.From == n))
+                {
+                    if (port.Label == null && main)
+                        port.Label = port.Owner == null ? port.Callback.ToString() : $"Sequence #{port.Owner.Id:D2}";
+                    if (port.Label == null) main = true;
+                    port.Start = origin + new Vector2(208, port.Label == null ? 44 : 99 + 24 * rows++) * _graphZoom;
+                }
+                _heights[n.Id] = Mathf.Max(88 + rows * 24, 64 + (inputs.Length - 1) * 24);
+                for (int i = 0; i < inputs.Length; ++i)
+                    inputs[i].End = origin + new Vector2(0, 44 + i * 24) * _graphZoom;
+            }
+        }
+
+        private ref int[] Links(Outlet port)
+        {
+            if (port.Owner == null) return ref Graph.Sequence(port.Callback);
+            return ref port.Owner.Children;
+        }
+
+        private void Disconnect(Outlet port)
+        {
+            if (port.Event != null) port.Event.SetValue(port.Owner, 0);
+            else
+            {
+                ref var ids = ref Links(port);
+                if (port.Owner != null && Kind(port.Owner) == AbilityNodeKind.Branch) ids[port.Index] = 0;
+                else ArrayUtility.RemoveAt(ref ids, port.Index);
+            }
+        }
+
+        private void Connect(Outlet port, AbilityNodeConfig node)
+        {
+            if (port.Event != null) port.Event.SetValue(port.Owner, node.Id);
+            else if (port.Index == -1)
+            {
+                // 单个事件或分支只有一个子节点槽。继续串联时用现有 Sequence 承载这段流程。
+                var first = port.From;
+                var sequence = AddNode(AbilityNodeKind.Sequence, new Vector2(first.X, first.Y - 130));
+                sequence.Children = new[] { first.Id, node.Id };
+                foreach (var input in _outlets.Where(p => p.To == first))
+                {
+                    if (input.Event != null) input.Event.SetValue(input.Owner, sequence.Id);
+                    else Links(input)[input.Index] = sequence.Id;
+                }
+            }
+            else
+            {
+                ref var ids = ref Links(port);
+                ids ??= Array.Empty<int>();
+                int index = port.Index;
+                if (port.Serial)
+                {
+                    int previous = Array.IndexOf(ids, node.Id);
+                    if (previous >= 0)
+                    {
+                        ArrayUtility.RemoveAt(ref ids, previous);
+                        if (previous < index) --index;
+                    }
+                    Array.Resize(ref ids, ids.Length + 1);
+                    Array.Copy(ids, index, ids, index + 1, ids.Length - index - 1);
+                }
+                else if (index >= ids.Length) Array.Resize(ref ids, index + 1);
+                ids[index] = node.Id;
+            }
+        }
+
+        private AbilityNodeConfig AddNode(AbilityNodeKind kind, Vector2 point)
+        {
+            var node = new AbilityNodeConfig
+            {
+                Id = Graph.Nodes.Length == 0 ? 1 : Graph.Nodes.Max(n => n.Id) + 1,
+                Type = kind.ToString(), X = Mathf.RoundToInt(point.x), Y = Mathf.RoundToInt(point.y)
+            };
+            while (Graph.Nodes.Any(n => n.X == node.X && n.Y == node.Y)) { node.X += 26; node.Y += 26; }
+            if (kind == AbilityNodeKind.GetTarget) node.Source = nameof(AbilityTargetSource.Caster);
+            if (kind == AbilityNodeKind.ReadAttribute) node.Attribute = nameof(BattleAttributeId.AttackDamage);
+            if (kind == AbilityNodeKind.Damage) node.DamageType = nameof(BattleDamageType.Physical);
+            if (kind == AbilityNodeKind.Loop) node.Limit = 8;
+            if (kind == AbilityNodeKind.LaunchLinear) { node.Speed = 18; node.Limit = 1; }
+            ArrayUtility.Add(ref Graph.Nodes, node);
+            return node;
+        }
+
+        private void NodeMenu(Vector2 mouse, Outlet source = null)
+        {
+            var menu = new GenericMenu();
+            var point = (mouse - _graphPan) / _graphZoom;
+            if (source == null) menu.AddItem(new GUIContent("自动排列"), false, Arrange);
+            else point.y -= 44;
+            if (RootBox.Contains(mouse)) point.x = RootSize.x + 60;
+            foreach (AbilityNodeKind kind in Enum.GetValues(typeof(AbilityNodeKind)))
+            {
+                string prefix = source == null ? "添加节点/" : "";
+                menu.AddItem(new GUIContent(prefix + kind), false, () =>
+                {
+                    var node = AddNode(kind, point);
+                    if (source != null) Connect(source, node);
+                    SelectNode(node.Id);
+                    GraphChanged();
+                });
+            }
+            if (source == null && FindNode(_selectedNode) is AbilityNodeConfig selected)
+                menu.AddItem(new GUIContent("删除节点"), false, () => DeleteNode(selected));
+            menu.ShowAsContext();
+        }
+
+        private void Arrange()
+        {
+            var placed = new HashSet<int>();
+            int y = 24;
+            void Place(AbilityNodeConfig node, int column)
+            {
+                if (node == null || !placed.Add(node.Id)) return;
+                node.X = 304 + 268 * column;
+                node.Y = y;
+                foreach (var port in _outlets.Where(p => p.From == node && p.To != null).OrderBy(p => p.Start.y))
+                {
+                    if (placed.Contains(port.To.Id)) continue;
+                    if (port.Label != null) y = Math.Max(y, node.Y + (int)_heights[node.Id] + 38);
+                    Place(port.To, column + 1);
+                }
+                y = Math.Max(y, node.Y + (int)_heights[node.Id] + 38);
+            }
+            foreach (var port in _outlets)
+                if (port.From == null) Place(port.To, 0);
+            foreach (var n in Graph.Nodes)
+                if (!_outlets.Any(p => p.To == n)) Place(n, 0);
+            foreach (var n in Graph.Nodes) Place(n, 0);
+            _graphPan = new Vector2(20, 20);
+            if (placed.Count != 0) GraphChanged();
+        }
+
+        private static void Wire(Vector2 from, Vector2 to, Color color)
+        {
+            float dx = Mathf.Max(35, Mathf.Abs(to.x - from.x) * .45f);
+            Handles.DrawBezier(from, to, from + Vector2.right * dx, to - Vector2.right * dx, color, null, 2);
+        }
+
+        private void PaintCanvas(Rect rect, Vector2 mouse)
+        {
+            EditorGUI.DrawRect(rect, new Color(.105f, .12f, .15f));
+            var grid = new Color(1, 1, 1, .045f);
+            float interval = 32 * _graphZoom;
+            for (float x = _graphPan.x % interval; x < rect.width; x += interval) EditorGUI.DrawRect(new Rect(x, 0, 1, rect.height), grid);
+            for (float y = _graphPan.y % interval; y < rect.height; y += interval) EditorGUI.DrawRect(new Rect(0, y, rect.width, 1), grid);
+            foreach (var port in _outlets)
+                if (port.To != null && !(_pullInput && port == _dragPort)) Wire(port.Start, port.End, port.Tint);
+            if (_dragPort != null) Wire(_dragPort.Start, mouse, Color.yellow);
+            DrawRoot();
+            foreach (var n in Graph.Nodes) DrawCard(n);
+        }
+
+        private void DrawCanvas(Rect rect)
+        {
+            var ev = Event.current;
+            var mouse = ev.mousePosition;
+            int control = GUIUtility.GetControlID(FocusType.Passive, rect);
+            if (ev.type == EventType.Repaint)
+            {
+                if (GUIUtility.hotControl != control) _dragPort = null;
+                if (_dragPort == null) BuildPorts();
+                PaintCanvas(rect, mouse);
+                return;
+            }
+
+            float radius = Mathf.Min(12, 12 * _graphZoom);
+            if (ev.type == EventType.MouseDown && rect.Contains(mouse) && GUIUtility.hotControl == 0)
+            {
+                if (ev.button != 0 && ev.button != 1) return;
+                GUI.FocusControl(null);
+                BuildPorts();
+                var node = Graph.Nodes.LastOrDefault(n => Box(n).Contains(mouse));
+                if (ev.button == 1)
+                {
+                    if (node != null) SelectNode(node.Id);
+                    NodeMenu(mouse);
+                    ev.Use();
+                    return;
+                }
+
+                GUIUtility.hotControl = control;
+                _dragStart = mouse;
+                _dragPort = _outlets.LastOrDefault(p => Vector2.Distance(p.Start, mouse) <= radius);
+                _pullInput = false;
+                if (_dragPort == null)
+                {
+                    _dragPort = _outlets.LastOrDefault(p => p.To != null && Vector2.Distance(p.End, mouse) <= radius);
+                    _pullInput = _dragPort != null;
+                }
+                if (_dragPort == null)
+                {
+                    SelectNode(node?.Id ?? 0);
+                    _zooming = node == null && ev.alt;
+                    _dragOffset = node == null ? mouse - _graphPan : mouse - Box(node).position;
+                }
+                ev.Use();
+                Repaint();
+                return;
+            }
+
+            if (GUIUtility.hotControl != control) return;
+            if (ev.type == EventType.MouseDrag && ev.button == 0)
+            {
+                if (_dragPort == null)
+                {
+                    if (_selectedNode != 0)
+                    {
+                        var n = FindNode(_selectedNode);
+                        var pos = (mouse - _dragOffset - _graphPan) / _graphZoom;
+                        n.X = Mathf.RoundToInt(pos.x);
+                        n.Y = Mathf.RoundToInt(pos.y);
+                        GraphChanged();
+                    }
+                    else if (_zooming)
+                    {
+                        var pivot = (_dragStart - _graphPan) / _graphZoom;
+                        _graphZoom = Mathf.Clamp(_graphZoom * Mathf.Pow(1.01f, -ev.delta.y), .35f, 1.5f);
+                        _graphPan = _dragStart - pivot * _graphZoom;
+                    }
+                    else _graphPan = mouse - _dragOffset;
+                }
+                ev.Use();
+                Repaint();
+                return;
+            }
+
+            if (ev.type != EventType.MouseUp || ev.button != 0) return;
+            GUIUtility.hotControl = 0;
+            var source = _dragPort;
+            _dragPort = null;
+            if (source != null && rect.Contains(mouse) && Vector2.Distance(mouse, _dragStart) > 4)
+            {
+                var target = Graph.Nodes.LastOrDefault(n => Box(n).Contains(mouse) || Vector2.Distance(Input(n), mouse) <= radius);
+                if (target != null && target != source.From && target != source.Owner && target != source.To)
+                {
+                    if (_pullInput && source.Serial) Disconnect(source);
+                    Connect(source, target);
+                    GraphChanged();
+                }
+                else if (target == null && !RootBox.Contains(mouse) && !_outlets.Any(p => Vector2.Distance(p.Start, mouse) <= radius))
+                {
+                    if (_pullInput)
+                    {
+                        Disconnect(source);
+                        GraphChanged();
+                    }
+                    else NodeMenu(mouse, source);
+                }
+            }
+            ev.Use();
+            Repaint();
+        }
+
+        private static readonly Color RootTint = new(.30f, .85f, .68f);
+
+        private GUIStyle DrawHeader(Rect r, string title, Color tint, bool selected)
+        {
+            if (selected) EditorGUI.DrawRect(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), new Color(1, .79f, .32f));
+            EditorGUI.DrawRect(r, new Color(.18f, .21f, .26f));
+            EditorGUI.DrawRect(new Rect(r.x, r.y, r.width, 29 * _graphZoom), tint * .72f);
+            var style = new GUIStyle(EditorStyles.whiteLabel)
+            {
+                fontSize = Mathf.Max(7, Mathf.RoundToInt(12 * _graphZoom)), alignment = TextAnchor.MiddleLeft
+            };
+            GUI.Label(new Rect(r.x + 6 * _graphZoom, r.y, r.width - 8 * _graphZoom, 29 * _graphZoom), title, style);
+            return style;
+        }
+
+        private static void DrawPort(Vector2 point, Color tint) =>
+            EditorGUI.DrawRect(new Rect(point.x - 4, point.y - 4, 8, 8), tint);
+
+        private void DrawRoot()
+        {
+            var r = RootBox;
+            var style = DrawHeader(r, nameof(AbilityGraphConfig), RootTint, _selectedNode == 0);
+            GUI.Label(new Rect(r.x + 6, r.y + 30 * _graphZoom, r.width - 10, 21 * _graphZoom),
+                $"variables  {Graph.Variables?.Length ?? 0}", style);
+            foreach (var callback in Callbacks)
+            {
+                var point = RootPort(callback);
+                int count = Graph.Sequence(callback)?.Length ?? 0;
+                style.normal.textColor = count > 0 ? Color.white : new Color(.7f, .74f, .8f);
+                GUI.Label(new Rect(r.x + 6, point.y - 14 * _graphZoom, r.width - 12, 28 * _graphZoom), $"{callback}   ({count})", style);
+                DrawPort(point, RootTint);
+            }
+        }
+
+        private static string Brief(AbilityNodeConfig node)
+        {
+            string text = node.Summary;
+            if (string.IsNullOrWhiteSpace(text))
+                text = Kind(node) switch
+                {
+                    AbilityNodeKind.Set => "{Output} = {Expression}",
+                    AbilityNodeKind.GetTarget => "{Output} ← {Source}",
+                    AbilityNodeKind.ReadAttribute => "{Output} ← {Source}.{Attribute}",
+                    AbilityNodeKind.ReadPosition => "{Output} ← {Source}.Position",
+                    AbilityNodeKind.VectorLength => "{Output} ← {Source}.Length",
+                    AbilityNodeKind.Damage => "{Source} · {DamageType}\n{Expression}",
+                    AbilityNodeKind.LaunchLinear => "{Speed} m/s · 最多 {Limit} 人",
+                    AbilityNodeKind.Loop => "{Expression} · 最多 {Limit} 次",
+                    AbilityNodeKind.Branch or AbilityNodeKind.Condition => "{Expression}",
+                    _ => "{Children}"
+                };
+            foreach (var (field, _, _) in Schema(node).Fields)
+            {
+                if (field.Name == nameof(AbilityNodeConfig.Summary)) continue;
+                string key = "{" + field.Name + "}";
+                if (!text.Contains(key)) continue;
+                string value = field.FieldType == typeof(int[]) ? EdgeText(Edges(node)) : field.GetValue(node)?.ToString();
+                text = text.Replace(key, value ?? "…");
+            }
+            return text;
+        }
+
+        private void DrawCard(AbilityNodeConfig n)
+        {
+            var r = Box(n);
+            var tint = Kind(n) <= AbilityNodeKind.Condition ? new Color(.48f, .42f, .86f) : new Color(.19f, .53f, .77f);
+            var style = DrawHeader(r, NodeTitle(n), tint, _selectedNode == n.Id || _dragPort?.From == n);
+            style.wordWrap = true;
+            GUI.Label(new Rect(r.x + 6, r.y + 30 * _graphZoom, r.width - 13, 54 * _graphZoom), Brief(n), style);
+            style.alignment = TextAnchor.MiddleRight;
+            bool connected = false;
+            foreach (var port in _outlets)
+            {
+                if (port.To == n)
+                {
+                    DrawPort(port.End, port.Tint);
+                    connected = true;
+                }
+                if (port.From != n) continue;
+                if (port.Label != null)
+                    GUI.Label(new Rect(r.x, port.Start.y - 12 * _graphZoom, r.width - 10, 24 * _graphZoom), port.Label, style);
+                DrawPort(port.Start, port.Tint);
+            }
+            if (!connected) DrawPort(Input(n), Color.cyan);
+        }
+
+        private string VariableChoice(GUIContent label, string current, AbilityVariableType type)
+        {
+            var names = (Graph.Variables ?? Array.Empty<AbilityVariableConfig>()).Where(v => v.Type == type).Select(v => v.Name).ToList();
+            int index = names.IndexOf(current) + 1;
+            names.Insert(0, index == 0 && !string.IsNullOrEmpty(current) ? $"{current}（无效）" : "请选择");
+            int choice = EditorGUILayout.Popup(label, index, names.Select(name => new GUIContent(name)).ToArray());
+            return choice == index ? current : choice == 0 ? null : names[choice];
+        }
+
+        private void InspectField(AbilityNodeConfig n, FieldInfo field, NodeFieldAttribute options, GUIContent label)
+        {
+            object value = field.GetValue(n);
+            EditorGUI.BeginChangeCheck();
+            if (options.Variable.HasValue) value = VariableChoice(label, (string)value, options.Variable.Value);
+            else if (options.Choices != null)
+                value = EnumName(label, options.Choices, (string)value);
+            else if (field.FieldType == typeof(int)) value = EditorGUILayout.IntField(label, (int)value);
+            else if (field.FieldType == typeof(double)) value = EditorGUILayout.DoubleField(label, (double)value);
+            else if (field.FieldType == typeof(bool)) value = EditorGUILayout.Toggle(label, (bool)value);
+            else if (field.FieldType.IsEnum) value = Enum.Parse(field.FieldType, EnumName(label, field.FieldType, value.ToString()));
+            else if (field.FieldType == typeof(string))
+            {
+                EditorGUILayout.LabelField(label);
+                value = EditorGUILayout.TextArea((string)value ?? "", GUILayout.MinHeight(42));
+                if (field.Name == nameof(AbilityNodeConfig.Expression))
+                    EditorGUILayout.HelpBox("例如 ATK1 + 10 或 Count < 3 && ATK1 > 0", MessageType.None);
+                if (field.Name == nameof(AbilityNodeConfig.Summary))
+                {
+                    var tokens = Schema(n).Fields.Where(f => f.Field != field).Select(f => "{" + f.Field.Name + "}");
+                    EditorGUILayout.HelpBox("留空使用默认摘要。可引用 " + string.Join(" ", tokens), MessageType.None);
+                    if (string.IsNullOrWhiteSpace((string)value)) value = null;
+                }
+            }
+            else EditorGUILayout.HelpBox($"不支持的字段 {field.Name} ({field.FieldType.Name})", MessageType.Error);
+            if (EditorGUI.EndChangeCheck()) field.SetValue(n, value);
+        }
+
+        private static void Unlink(ref int[] edges, int id)
+        {
+            if (edges != null && edges.Contains(id)) edges = edges.Where(child => child != id).ToArray();
+        }
+
+        private void InspectNode(AbilityNodeConfig n)
+        {
+            EditorGUILayout.LabelField(NodeTitle(n), EditorStyles.boldLabel);
+            float old = EditorGUIUtility.labelWidth;
+            EditorGUIUtility.labelWidth = 87;
+            try
+            {
+                foreach (var (field, options, label) in Schema(n).Fields)
+                    if (!options.Port && field.FieldType != typeof(int[])) InspectField(n, field, options, label);
+            }
+            finally { EditorGUIUtility.labelWidth = old; }
+        }
+
+        private void DeleteNode(AbilityNodeConfig n)
+        {
+            foreach (var callback in Callbacks) Unlink(ref Graph.Sequence(callback), n.Id);
+            foreach (var parent in Graph.Nodes)
+            {
+                if (Kind(parent) == AbilityNodeKind.Branch)
+                {
+                    var children = Edges(parent);
+                    for (int i = 0; i < children.Length; ++i)
+                        if (children[i] == n.Id) children[i] = 0;
+                }
+                else Unlink(ref parent.Children, n.Id);
+                foreach (var port in Schema(parent).Ports)
+                    if ((int)port.GetValue(parent) == n.Id) port.SetValue(parent, 0);
+            }
+            ArrayUtility.Remove(ref Graph.Nodes, n);
+            SelectNode(0);
+            GraphChanged();
+        }
+    }
+}

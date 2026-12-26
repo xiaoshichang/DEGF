@@ -19,6 +19,9 @@ internal sealed class NetworkFrames
                 !a.MoveIntent.Equals(b.MoveIntent) || a.Direction != b.Direction || a.ProjectileCount != b.ProjectileCount ||
                 !a.CurrentAnimation.Equals(b.CurrentAnimation) || !a.PreviousAnimation.Equals(b.PreviousAnimation))
                 throw new ScenarioFailure($"Snapshot intent, attack clock, animation or projectile count differs at step {step}, seat {i + 1}.");
+            for (var slot = AbilitySlot.Skill1; slot <= AbilitySlot.Skill3; ++slot)
+                if (a.CooldownEnd(slot) != b.CooldownEnd(slot))
+                    throw new ScenarioFailure($"Cooldown {slot} differs at step {step}, seat {i + 1}.");
             for (int j = 0; j < a.ProjectileCount; ++j)
                 if (!a.Projectile(j).Equals(b.Projectile(j)))
                     throw new ScenarioFailure($"Projectile {j} differs at step {step}, seat {i + 1}.");

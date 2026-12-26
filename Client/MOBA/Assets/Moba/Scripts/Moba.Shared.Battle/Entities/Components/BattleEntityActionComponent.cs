@@ -21,7 +21,7 @@ namespace Moba.Battle
         internal bool IsValid => ActionSequence == 0
             ? CommandSeq == 0 && TargetId == 0 && Slot == default && Phase == default && PhaseStartTime == 0 && PhaseDuration == 0
             : PhaseStartTime >= 0 && PhaseDuration >= 0 && (Slot == AbilitySlot.BasicAttack
-                ? CommandSeq != 0 && TargetId != 0 : CommandSeq == 0 && TargetId == 0);
+                ? CommandSeq != 0 && TargetId != 0 : CommandSeq != 0 || TargetId == 0);
     }
 
     /// <summary>只保存已开始的动作。锁定、追击、按住操作均不自动创建动作。</summary>
@@ -35,7 +35,7 @@ namespace Moba.Battle
         internal void Begin(AbilitySpec spec, in BattleAbilityIntent request, FixedPoint now)
         {
             Begin(spec.Slot, AbilityPhase.Windup, now, spec.CastPointSeconds, request.CommandSeq, request.Target.EntityId.Value);
-            Instance = new AbilityInstance(Current.ActionSequence, spec, request);
+            Instance = new AbilityInstance(Current.ActionSequence, spec, request, (BattleHero)Owner);
         }
 
         [BattleProperty(BattlePropertyFlag.Sync)]
@@ -74,9 +74,12 @@ namespace Moba.Battle
             }
         }
 
-        internal void End()
+        internal void End(bool interrupted = true)
         {
+            var graph = Instance?.Graph;
             Instance = null;
+            if (interrupted) graph?.AbilityAbortSeq();
+            else graph?.AbilityRecoveryEndSeq();
             Current = default;
             if (Owner is BattleHero hero) BattleCommandArbiter.RefreshMovementBlock(hero);
         }

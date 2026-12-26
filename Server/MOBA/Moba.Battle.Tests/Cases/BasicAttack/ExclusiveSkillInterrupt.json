@@ -1,8 +1,8 @@
 {
-  "milestones": ["M6-07", "M6-07B", "M6-07C"],
+  "milestones": ["M6-07", "M6-07B", "M6-07C", "M6-08"],
   "intent": "C05 独占技能在前摇或后摇取代普攻。",
   "flow": "在普攻即将出手时或已出手后提交贯阵神箭。",
-  "expected": "原动作结束并只保留技能请求，前摇取消没有出手，后摇被打断保留已登记的时钟。",
+  "expected": "原动作结束并进入技能前摇，前摇取消没有出手，后摇被打断保留已登记的时钟。",
   "duration": 1.2,
   "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [3, 0]}]},
   "inputs": [
@@ -21,19 +21,34 @@
       "actionTarget": {"unit": 6}
     },
     {
-      "at": 0.3,
-      "until": 1.2,
+"at": 0.3,
+      "until": 0.43,
       "actor": 1,
-      "phase": null,
-      "actionSequence": 0,
-      "actionCommand": null,
+      "phase": "Windup",
+      "actionSequence": 2,
+      "actionCommand": 2,
       "actionTarget": null,
-      "sequence": 2,
-      "slot": "Skill1",
-      "intent": "CastAbility",
+      "actionSlot": "Skill1",
+      "intent": null,
       "fullMana": true,
-      "movementBlocked": false,
-      "releases": [],
+      "movementBlocked": true,
+            "releases": [],
+      "nextAttackTime": 0
+    },
+    {
+      "at": 0.4666,
+      "actor": 1,
+      "mana": 380,
+      "phase": "Recovery",
+      "actionSlot": "Skill1"
+    },
+    {
+      "at": 1.2,
+      "actor": 1,
+      "mana": 388,
+      "phase": null,
+      "skill1CooldownEnd": 6.4666,
+      "releases": [{"at": 0.4666, "action": 2, "command": 2, "target": 0}],
       "nextAttackTime": 0
     }
   ],
@@ -66,21 +81,36 @@
           "actionTarget": {"unit": 6}
         },
         {
-          "at": 0.4,
-          "until": 1.2,
+"at": 0.4,
+          "until": 0.53,
           "actor": 1,
-          "phase": null,
-          "actionSequence": 0,
-          "actionCommand": null,
+          "phase": "Windup",
+          "actionSequence": 2,
+          "actionCommand": 2,
           "actionTarget": null,
-          "sequence": 2,
-          "slot": "Skill1",
-          "intent": "CastAbility",
+          "actionSlot": "Skill1",
+          "intent": null,
           "fullMana": true,
-          "movementBlocked": false,
-          "releases": [
+          "movementBlocked": true,
+                    "releases": [
             {"at": 0.3, "action": 1, "command": 1, "target": 6}
           ],
+          "nextAttackTime": 1.1
+        },
+        {
+          "at": 0.5666,
+          "actor": 1,
+          "mana": 380,
+          "phase": "Recovery",
+          "actionSlot": "Skill1"
+        },
+        {
+          "at": 1.2,
+          "actor": 1,
+          "mana": 388,
+          "phase": null,
+          "skill1CooldownEnd": 6.5666,
+          "releases": [{"at": 0.3, "action": 1, "command": 1, "target": 6}, {"at": 0.5666, "action": 2, "command": 2, "target": 0}],
           "nextAttackTime": 1.1
         }
       ]

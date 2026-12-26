@@ -38,7 +38,7 @@ namespace Moba.Client
             for (ushort i = 0; i < events.Length; i++)
             {
                 var item = events[i];
-                bool release = item.Type == BattleEventType.BasicAttackReleased;
+                bool release = item.Type is BattleEventType.BasicAttackReleased or BattleEventType.SkillCommitted;
                 var subject = release ? item.Source : item.Target;
                 int slot = 0;
                 while (_heroes[slot].EntityId != subject) ++slot;

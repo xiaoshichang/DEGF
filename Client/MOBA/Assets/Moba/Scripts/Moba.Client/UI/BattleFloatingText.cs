@@ -52,10 +52,11 @@ namespace Moba.Client
                 text.alpha = Mathf.Clamp01((1 - progress) * 3);
                 bool loss = item.Type is BattleEventType.HealthLost or BattleEventType.ManaSpent;
                 int amount = loss ? -item.Amount : item.Amount;
-                if (item.Type is BattleEventType.DamageImmune or BattleEventType.DamageBlocked or BattleEventType.ShieldAbsorbed)
+                if (item.Type is BattleEventType.DamageImmune or BattleEventType.DamageBlocked or BattleEventType.ShieldAbsorbed or BattleEventType.SkillHit)
                 {
                     text.text = item.Type switch
                     {
+                        BattleEventType.SkillHit => "HIT",
                         BattleEventType.DamageImmune => "Immune",
                         BattleEventType.DamageBlocked => "Block",
                         _ => $"Shield -{amount}"

@@ -21,6 +21,9 @@ namespace Moba.Battle
             return releasePoint + (1 - releasePoint) * Math.Min(1, (seconds - release) / recovery.ToDouble());
         }
 
+        public static FixedVector2 LinearProjectilePosition(in BattleProjectileState shot, float alpha) =>
+            shot.Position + shot.Step * (FixedPoint)alpha;
+
         // 两端列表的索引可能不同。新弹在发射步才出现，消失前的最后一段插值到命中点。
         public static FixedVector2 ProjectilePosition(in BattleProjectileState shot, in BattleHeroState next,
             in BattleHeroState target, FixedPoint speed, float alpha)

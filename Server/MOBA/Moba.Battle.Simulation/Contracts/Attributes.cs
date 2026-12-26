@@ -121,6 +121,7 @@ internal sealed partial class ContractRun
             attackRange = (decimal)attack.CastRange, attackInterval = (decimal?)attack.AttackIntervalSeconds,
             consumeOnRelease = intent?.ConsumeOnRelease, nextAttackTime = (decimal)attack.NextAttackTime,
             movementBlocked = state.Movement.IsBlocked, action = state.Action.ActionSequence, command = state.Action.CommandSeq,
+            skill1CooldownEnd = (decimal)h.Abilities[AbilitySlot.Skill1].CooldownEnd, actionSlot = state.Action.Slot.ToString(),
             actionTarget = state.Action.TargetId, phase = state.Action.ActionSequence == 0 ? null : state.Action.Phase.ToString(),
             animationAction = state.CurrentAnimation.ActionSequence,
             projectiles = Enumerable.Range(0, state.ProjectileCount).Select(state.Projectile).Select(p => new

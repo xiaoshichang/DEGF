@@ -49,6 +49,13 @@ namespace Moba.Battle
         public bool ConsumeOnRelease => SyncIntent.ConsumeOnRelease;
         public uint LockedTargetId => SyncIntent.TargetId;
         public FixedPoint NextAttackTime => SyncAbilities.NextAttackTime;
+        public FixedPoint CooldownEnd(AbilitySlot slot) => slot switch
+        {
+            AbilitySlot.Skill1 => SyncAbilities.Cooldown1,
+            AbilitySlot.Skill2 => SyncAbilities.Cooldown2,
+            AbilitySlot.Skill3 => SyncAbilities.Cooldown3,
+            _ => throw new System.ArgumentOutOfRangeException(nameof(slot))
+        };
         public int ProjectileCount => SyncAbilities.Projectiles.Count;
         public BattleProjectileState Projectile(int index) => SyncAbilities.Projectiles[index];
         public BattleEntityMovementValues Movement => SyncMovement;
@@ -69,7 +76,7 @@ namespace Moba.Battle
             var previous = PreviousAnimation;
             if ((current.Type == BattleAnimationType.Attack) != (current.ActionSequence != 0)
                 || (previous.Type == BattleAnimationType.Attack) != (previous.ActionSequence != 0)
-                || current.ActionSequence != (Action.Slot == AbilitySlot.BasicAttack ? Action.ActionSequence : 0)
+                || current.ActionSequence != (Action.CommandSeq != 0 ? Action.ActionSequence : 0)
                 || current.Sequence == 0 || previous.Sequence != current.Sequence - 1 || previous.Sequence > frameID
                 || previous.StartTime < 0 || previous.StartTime > current.StartTime
                 || current.StartTime > FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate)
@@ -80,7 +87,8 @@ namespace Moba.Battle
             }
             if (previous.Sequence == 0)
             {
-                return previous.Type == BattleAnimationType.Idle && (current.Type == BattleAnimationType.Idle || current.Type == BattleAnimationType.Death) && current.StartTime == 0;
+                return previous.Type == BattleAnimationType.Idle && current.Type is BattleAnimationType.Idle or BattleAnimationType.Death
+                    && current.StartTime == 0;
             }
             return previous.Type != current.Type || (previous.StartTime < current.StartTime &&
                 (current.Type == BattleAnimationType.Death || current.Type == BattleAnimationType.Attack &&
@@ -98,19 +106,59 @@ namespace Moba.Battle
                 return false;
             }
 
+            bool ValidActionTarget(BattleActionState action)
+            {
+                if (action.CommandSeq == 0) return action.TargetId == 0;
+                var ability = source.Definition[action.Slot];
+                if (action.Slot != AbilitySlot.BasicAttack && ability.Graph == null) return false;
+                switch (ability.TargetType)
+                {
+                    case AbilityTargetType.Enemy:
+                    case AbilityTargetType.EnemyPair:
+                        return Enemy(action.TargetId);
+                    case AbilityTargetType.Self:
+                        return action.TargetId == source.EntityId.Value;
+                    case AbilityTargetType.Ally:
+                        for (int i = 0; i < init.Heroes.Count; ++i)
+                            if (init.Heroes[i].EntityId.Value == action.TargetId)
+                                return init.Heroes[i].Seat.TeamId == source.Seat.TeamId;
+                        return false;
+                    default:
+                        return action.TargetId == 0;
+                }
+            }
+
             bool locked = SyncIntent.LockedSlot == AbilitySlot.BasicAttack && LockedTargetId != 0;
             if (NextAttackTime < 0 || locked != (AttackCommandSeq != 0) || (!locked && ConsumeOnRelease) ||
                 (locked && (SyncIntent.SecondTargetId != 0 || !Enemy(LockedTargetId))) ||
-                (Action.TargetId != 0 && !Enemy(Action.TargetId)) ||
-                (ProjectileCount != 0 && source.Definition.BasicAttack.AttackType != BasicAttackType.Ranged)) return false;
+                !ValidActionTarget(Action))
+                return false;
+            for (var ability = AbilitySlot.Skill1; ability <= AbilitySlot.Skill3; ++ability)
+            {
+                var end = CooldownEnd(ability);
+                if (end < 0 || end > 0 && (source.Definition[ability].Graph == null ||
+                    end > FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate) + source.Definition[ability].CooldownSeconds)) return false;
+            }
 
             uint last = 0;
             for (int i = 0; i < ProjectileCount; ++i)
             {
                 var shot = Projectile(i);
-                if (shot.Id <= last || shot.ActionSequence == 0 || shot.Damage <= 0 ||
+                if (shot.Id <= last || shot.ActionSequence == 0 ||
                     shot.LaunchTime < 0 || shot.LaunchTime > FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate) ||
-                    !BattleMovementCodec.InMap(shot.Position) || !Enemy(shot.TargetId)) return false;
+                    !BattleMovementCodec.InMap(shot.Position)) return false;
+                if (shot.Slot == AbilitySlot.BasicAttack)
+                {
+                    if (shot.Damage <= 0 || !Enemy(shot.TargetId) || shot.Step != FixedVector2.Zero ||
+                        source.Definition.BasicAttack.AttackType != BasicAttackType.Ranged) return false;
+                }
+                else
+                {
+                    var graph = source.Definition[shot.Slot].Graph;
+                    if (shot.TargetId != 0 || shot.Damage != 0 || graph == null || graph.MaxLinearSpeed <= 0) return false;
+                    var bound = graph.MaxLinearSpeed / BattleInstance.FrameRate + FixedPoint.FromRaw(2);
+                    if (FixedMath.Abs(shot.Step.X) > bound || FixedMath.Abs(shot.Step.Y) > bound) return false;
+                }
                 last = shot.Id;
             }
             return true;
@@ -134,7 +182,8 @@ namespace Moba.Battle
                 && (SyncIntent.TargetId != 0 || (SyncIntent.SecondTargetId == 0 && SyncIntent.LockedSlot == default))
                 && (SyncIntent.SecondTargetId == 0 || SyncIntent.SecondTargetId != SyncIntent.TargetId)
                 && SyncAttributes.MaxHealth > 0 && Health >= 0 && Health <= SyncAttributes.MaxHealth && Mana >= 0 && Mana <= basis.MaxMana
-                && CollisionRadius > 0 && SyncAttributes.AttackRange > 0 && SyncAttributes.AttackDamage >= 0 && SyncAttributes.Armor >= 0 && SyncAttributes.MagicResist >= 0
+                && CollisionRadius > 0 && SyncAttributes.AttackRange > 0 && SyncAttributes.AttackDamage >= 0
+                && SyncAttributes.Armor >= 0 && SyncAttributes.MagicResist >= 0
                 && SyncAttributes.Tenacity >= 0 && SyncAttributes.Tenacity <= 1
                 && SyncAttributes.HealingReceivedMultiplier >= 0 && SyncAttributes.HealingReceivedMultiplier <= 1
                 && SyncAttributes.TryUpdateAttackInterval(basis);

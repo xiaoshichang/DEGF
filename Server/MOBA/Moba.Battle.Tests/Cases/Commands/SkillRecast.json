@@ -1,0 +1,31 @@
+{
+  "milestones": ["M6-08", "M6-08D", "M6-08H"],
+  "intent": "冷却边界和两次贯阵神箭的局部变量隔离。",
+  "flow": "第一箭穿过两人后，增加 60 点攻击力。分别在冷却结束前一步和到期步请求再次施法。",
+  "expected": "提前输入被拒绝，到期步起手。第二箭重新读取攻击力，首击不继承上一箭的衰减。",
+  "duration": 6.6,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1002, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [2.4, 0]},
+    {"seat": 7, "heroId": 1001, "position": [4.2, 0]}
+  ]},
+  "inputs": [
+    {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+    {"at": 1, "actor": 1, "op": "Add", "attribute": "AttackDamage", "modifier": "AddBase", "magnitude": 60},
+    {"at": 6.16, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+    {"at": 6.2, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}}
+  ],
+  "checks": [
+    {"actor": 1, "command": 2, "result": "InvalidAbility"},
+    {"actor": 1, "command": 3, "result": "Accepted"},
+    {"at": 0.3, "actor": 6, "damageResult": {"action": 1, "raw": 155}},
+    {"at": 0.4, "actor": 7, "damageResult": {"action": 1, "raw": 116.25}},
+    {"at": 0.96, "actor": 1, "projectiles": [{"id": 1, "action": 1, "slot": "Skill1", "at": 0.2, "step": [0.2, 0], "position": [13.8, 0]}]},
+    {"at": 1, "actor": 1, "projectiles": []},
+    {"at": 6.16, "actor": 1, "phase": null, "skill1CooldownEnd": 6.2},
+    {"at": 6.2, "actor": 1, "actionSequence": 2, "actionCommand": 3, "phase": "Windup"},
+    {"at": 6.4, "actor": 1, "mana": 380, "skill1CooldownEnd": 12.3666},
+    {"at": 6.46, "actor": 6, "damageResult": {"action": 2, "raw": 215}},
+    {"at": 6.56, "actor": 7, "damageResult": {"action": 2, "raw": 161.25}}
+  ]
+}

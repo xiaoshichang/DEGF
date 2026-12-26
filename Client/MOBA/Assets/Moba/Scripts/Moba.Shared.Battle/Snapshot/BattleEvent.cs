@@ -8,7 +8,7 @@ namespace Moba.Battle
     {
         HealthLost = 1, Healed = 2, ManaSpent = 3, ManaRestored = 4,
         ShieldAbsorbed = 5, DamageImmune = 6, DamageBlocked = 7, Death = 8, Respawn = 9,
-        BasicAttackReleased = 10
+        BasicAttackReleased = 10, SkillCommitted = 11, SkillHit = 12
     }
 
     /// <summary>序号是帧内下标。对局和帧号由外层提供，不在事件载荷中重复发送。</summary>
@@ -105,8 +105,8 @@ namespace Moba.Battle
                 writer.WriteByte((byte)item.Type);
                 writer.WriteUInt32(item.Source.Value);
                 writer.WriteUInt32(item.Target.Value);
-                // 出手没有数值，复用末尾四字节记录该英雄的动作序号。
-                if (item.Type == BattleEventType.BasicAttackReleased) writer.WriteUInt32(item.ActionSequence);
+                // 普攻出手、技能提交和命中按来源英雄的动作序号关联。
+                if (item.Type >= BattleEventType.BasicAttackReleased) writer.WriteUInt32(item.ActionSequence);
                 else writer.WriteInt32(item.Amount);
             }
         }
@@ -122,11 +122,11 @@ namespace Moba.Battle
                 var type = (BattleEventType)reader.ReadByte();
                 var source = new BattleEntityId(reader.ReadUInt32());
                 var target = new BattleEntityId(reader.ReadUInt32());
-                bool release = type == BattleEventType.BasicAttackReleased;
+                bool release = type >= BattleEventType.BasicAttackReleased;
                 uint action = release ? reader.ReadUInt32() : 0;
                 int amount = release ? 0 : reader.ReadInt32();
-                if (type < BattleEventType.HealthLost || type > BattleEventType.BasicAttackReleased
-                    || (release && (action == 0 || !source.IsValid || source == target))
+                if (type < BattleEventType.HealthLost || type > BattleEventType.SkillHit
+                    || (release && (action == 0 || !source.IsValid || (source == target) != (type == BattleEventType.SkillCommitted)))
                     || (type <= BattleEventType.ShieldAbsorbed ? amount <= 0 : amount != 0)
                     || !IsHero(init, target) || (source.IsValid && !IsHero(init, source)))
                     throw new InvalidDataException($"Invalid battle event at index {i}.");

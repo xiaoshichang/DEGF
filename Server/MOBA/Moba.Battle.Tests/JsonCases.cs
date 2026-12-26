@@ -17,16 +17,11 @@ public sealed class BattleCaseDiscoverer(IMessageSink diagnostics) : TheoryDisco
         {
             var path = (string)row[0];
             var group = path.Split(Path.DirectorySeparatorChar)[1];
-            if (group != "Abilities")
-            {
-                using var json = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, path)));
-                test.Traits["Milestone"] = json.RootElement.GetProperty("milestones").Deserialize<List<string>>()!;
-            }
-            else
-            {
+            using var json = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, path)));
+            if (group == "Abilities")
                 test.Traits["AbilityId"] = [Path.GetFileNameWithoutExtension(path)];
-                test.Traits["Milestone"] = ["M6-01", "M6-04"];
-            }
+            test.Traits["Milestone"] = group == "Abilities" && !json.RootElement.TryGetProperty("milestones", out _)
+                ? ["M6-01", "M6-04"] : json.RootElement.GetProperty("milestones").Deserialize<List<string>>()!;
             yield return test;
         }
     }

@@ -8,6 +8,9 @@ namespace Moba.Battle
 
     public enum AbilityActivationPolicy { Once, Repeat }
 
+    /// <summary>固定施法流程的结算时机。未指定时沿用前摇结束。</summary>
+    public enum AbilityCastTiming { WindupEnd, WindupStart }
+
     public enum AbilityInputTrigger { Instant, Hold, Charge }
 
     public enum BasicAttackType { Melee, Ranged }
@@ -47,7 +50,10 @@ namespace Moba.Battle
         public AbilityOutOfRangePolicy OutOfRangePolicy { get; }
         public FixedPoint CastRange { get; }
         public AbilityShape Shape { get; }
+        public AbilityGraphDefinition Graph { get; }
         public int ManaCost { get; }
+        public AbilityCastTiming ManaCostTiming { get; }
+        public AbilityCastTiming CooldownStartTiming { get; }
         public FixedPoint CooldownSeconds { get; }
         public FixedPoint CastPointSeconds { get; }
         public FixedPoint RecoverySeconds { get; }
@@ -68,7 +74,8 @@ namespace Moba.Battle
         public Ability(int id, AbilityTargetType targetType, AbilityOutOfRangePolicy outOfRangePolicy, AbilityInputTrigger inputTrigger,
             FixedPoint castRange, int manaCost, FixedPoint cooldownSeconds,
             FixedPoint castPointSeconds, FixedPoint recoverySeconds, int maxCharges, FixedPoint rechargeSeconds, AbilityShape shape,
-            BattleTagContainer tags)
+            BattleTagContainer tags, AbilityGraphDefinition graph = null,
+            AbilityCastTiming manaCostTiming = AbilityCastTiming.WindupEnd, AbilityCastTiming cooldownStartTiming = AbilityCastTiming.WindupEnd)
         {
             Id = id;
             Type = AbilityType.Skill;
@@ -79,7 +86,10 @@ namespace Moba.Battle
             CastRange = castRange;
             Shape = shape;
             Tags = tags;
+            Graph = graph;
             ManaCost = manaCost;
+            ManaCostTiming = manaCostTiming;
+            CooldownStartTiming = cooldownStartTiming;
             CooldownSeconds = cooldownSeconds;
             CastPointSeconds = castPointSeconds;
             RecoverySeconds = recoverySeconds;

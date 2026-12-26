@@ -32,7 +32,19 @@ namespace Moba.Battle
         /// <summary>本槽两次出手之间的下限。开始前摇和取消动作都不修改它。</summary>
         public FixedPoint NextAttackTime { get; internal set; }
 
-        internal bool CanStart(FixedPoint now) => now + CastPointSeconds >= NextAttackTime;
+        public FixedPoint CooldownEnd { get; internal set; }
+
+        internal bool CanStart(FixedPoint now) => Slot == AbilitySlot.BasicAttack
+            ? now + CastPointSeconds >= NextAttackTime
+            : now >= CooldownEnd && _owner.Resources.CurrentMana >= Ability.ManaCost;
+
+        // 每个时机只由动作流程调用一次。同一时机先扣蓝，失败时不登记冷却。
+        internal bool ApplyCastTiming(AbilityCastTiming timing, FixedPoint now)
+        {
+            if (Ability.ManaCostTiming == timing && Ability.ManaCost > 0 && !_owner.Resources.TrySpendMana(Ability.ManaCost)) return false;
+            if (Ability.CooldownStartTiming == timing) CooldownEnd = now + Ability.CooldownSeconds;
+            return true;
+        }
 
         internal void CommitRelease(FixedPoint now)
         {
@@ -62,7 +74,14 @@ namespace Moba.Battle
             private set => _basicAttack.NextAttackTime = value;
         }
 
-        [BattleProperty(BattlePropertyFlag.Sync, MaxCount = 64)]
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        internal FixedPoint Cooldown1 { get => _skill1.CooldownEnd; private set => _skill1.CooldownEnd = value; }
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        internal FixedPoint Cooldown2 { get => _skill2.CooldownEnd; private set => _skill2.CooldownEnd = value; }
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        internal FixedPoint Cooldown3 { get => _skill3.CooldownEnd; private set => _skill3.CooldownEnd = value; }
+
+        [BattleProperty(BattlePropertyFlag.Sync, MaxCount = BattleProjectileSystem.MaxPerHero)]
         internal List<BattleProjectileState> Projectiles { get; } = new();
 
         internal BattleHeroAbilityComponent(BattleHero owner)

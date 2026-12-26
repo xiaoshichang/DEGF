@@ -24,8 +24,19 @@ namespace Moba.Client
             _graphic = GetComponent<BattleControlGraphic>();
         }
 
+        internal void Refresh(TMPro.TMP_Text hint, FixedNumerics.FixedPoint now)
+        {
+            var spec = Input.Hero.Abilities[_slot];
+            if (spec.Ability.Graph == null) return;
+            float remaining = (spec.CooldownEnd - now).ToFloat();
+            _graphic.SetCooldown(remaining > 0 ? remaining / spec.Ability.CooldownSeconds.ToFloat() : 0);
+            if (remaining > 0) hint.SetText("{0:1}s", Mathf.Ceil(remaining * 10) / 10);
+            else hint.text = Input.Hero.Resources.CurrentMana < spec.Ability.ManaCost ? "NO MP" : Input.ButtonHint(_slot);
+        }
+
         internal void Highlight(in BattleAbilityInputState state)
         {
+            if (Input == null) _graphic.SetCooldown(0);
             _graphic.Highlight = state.Phase != BattleAbilityInputPhase.Idle && state.Slot == _slot;
         }
 

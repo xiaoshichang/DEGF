@@ -21,25 +21,37 @@ namespace Moba.Editor
         };
         private static readonly GUIStyle Heading = new(Center) { fontStyle = FontStyle.Bold };
 
+        private static readonly GUIStyle Inherited = new(Center)
+        {
+            normal = { textColor = EditorGUIUtility.isProSkin ? new Color(.69f, .69f, .69f) : new Color(.36f, .36f, .36f) }
+        };
+        private static readonly GUIStyle Overridden = new(Heading)
+        {
+            normal = { textColor = EditorGUIUtility.isProSkin ? new Color(.52f, .84f, 1f) : new Color(.02f, .25f, .58f) }
+        };
+
         private readonly Rect _rect;
-        private readonly float _label, _width, _height, _top;
+        private readonly float _label, _width, _height, _top, _lastExtra;
         private readonly int _columns, _hoverRow, _hoverColumn;
 
-        private BattleRuleMatrix(int rows, int columns, bool status)
+        private BattleRuleMatrix(int rows, int columns, bool status, bool skill = false)
         {
             _columns = columns;
             _label = status ? 76 : 120;
             _height = status ? 23 : 27;
             _top = status ? 76 : 30;
             float height = _top + rows * _height;
-            _rect = GUILayoutUtility.GetRect(_label + columns * (status ? 30 : 58), 10000, height, height);
-            _width = Mathf.Floor(Mathf.Clamp((_rect.width - _label) / columns, status ? 30 : 58, status ? 42 : 106));
+            // 技能页的 existingMovement 比其他列名更长。
+            int minWidth = skill ? 92 : status ? 30 : 58;
+            _lastExtra = skill ? 34 : 0;
+            _rect = GUILayoutUtility.GetRect(_label + columns * minWidth + _lastExtra, 10000, height, height);
+            _width = Mathf.Floor(Mathf.Clamp((_rect.width - _label - _lastExtra) / columns, minWidth, skill ? 160 : status ? 42 : 106));
             var mouse = Event.current.mousePosition;
             _hoverRow = _hoverColumn = -1;
-            if (_rect.Contains(mouse) && mouse.x < _rect.x + _label + columns * _width)
+            if (_rect.Contains(mouse) && mouse.x < _rect.x + _label + columns * _width + _lastExtra)
             {
                 if (mouse.y >= _rect.y + _top) _hoverRow = (int)((mouse.y - _rect.y - _top) / _height);
-                if (mouse.x >= _rect.x + _label) _hoverColumn = (int)((mouse.x - _rect.x - _label) / _width);
+                if (mouse.x >= _rect.x + _label) _hoverColumn = Math.Min(columns - 1, (int)((mouse.x - _rect.x - _label) / _width));
             }
         }
 
@@ -47,7 +59,7 @@ namespace Moba.Editor
         {
             var rect = new Rect(column < 0 ? _rect.x : _rect.x + _label + column * _width,
                 row < 0 ? _rect.y : _rect.y + _top + row * _height,
-                (column < 0 ? _label : _width) - 1, (row < 0 ? _top : _height) - 1);
+                (column < 0 ? _label : _width + (column == _columns - 1 ? _lastExtra : 0)) - 1, (row < 0 ? _top : _height) - 1);
             if (Event.current.type == EventType.Repaint)
             {
                 EditorGUI.DrawRect(rect, row < 0 || column < 0 ? Header : new Color(0.5f, 0.5f, 0.5f, 0.06f));
@@ -72,16 +84,6 @@ namespace Moba.Editor
 
         internal void Label(int row, string title) => GUI.Label(Cell(row, -1), title, Center);
 
-        internal bool Override(int row, string title, bool enabled)
-        {
-            var label = Cell(row, -1);
-            label.xMin += 8;
-            bool selected = EditorGUI.ToggleLeft(label, title, enabled);
-            if (!selected)
-                for (int i = 0; i < _columns; i++) Empty(row, i);
-            return selected;
-        }
-
         private void Empty(int row, int col) => GUI.Label(Cell(row, col), "—", EditorStyles.centeredGreyMiniLabel);
 
         private static Color Tint(string value) => value switch
@@ -94,59 +96,81 @@ namespace Moba.Editor
         };
 
         // 使用 Unity 的 Popup 保留键盘和菜单操作，只替换折叠时的绘制样式。
-        private string Select<T>(int row, int col, string value, bool inherit) where T : struct, Enum
+        private string Select<T>(int row, int col, string value) where T : struct, Enum
         {
             var choices = Enum.GetNames(typeof(T));
             if (typeof(T) == typeof(BattleIntentConflict))
                 choices = choices.Where(name => IntentRuleConfig.Supports((BattleOperation)col,
                     Enum.Parse<BattleIntentConflict>(name))).ToArray();
-            if (inherit) choices = choices.Prepend("Inherit").ToArray();
-            int index = Array.IndexOf(choices, value ?? "Inherit");
+            int index = Array.IndexOf(choices, value);
             var rect = Cell(row, col, Tint(value));
             EditorGUIUtility.AddCursorRect(rect, MouseCursor.Link);
             int next = EditorGUI.Popup(rect, index, choices.Select(Title).ToArray(), Center);
             return next == index ? value : choices[next];
         }
 
-        internal void Intent(int row, IntentRuleConfig rule, bool inherit = false)
+        internal void Intent(int row, IntentRuleConfig rule)
         {
-            rule.Move = Select<BattleIntentConflict>(row, 0, rule.Move, inherit);
-            rule.BasicAttack = Select<BattleIntentConflict>(row, 1, rule.BasicAttack, inherit);
-            rule.Skill = Select<BattleIntentConflict>(row, 2, rule.Skill, inherit);
-            rule.Independent = Select<BattleIntentConflict>(row, 3, rule.Independent, inherit);
+            rule.Move = Select<BattleIntentConflict>(row, 0, rule.Move);
+            rule.BasicAttack = Select<BattleIntentConflict>(row, 1, rule.BasicAttack);
+            rule.Skill = Select<BattleIntentConflict>(row, 2, rule.Skill);
+            rule.Independent = Select<BattleIntentConflict>(row, 3, rule.Independent);
             if (_columns == 5) Empty(row, 4);
         }
 
-        internal void Action(int row, ActionRuleConfig rule, bool inherit = false)
+        internal void Action(int row, ActionRuleConfig rule)
         {
-            rule.Move = Select<BattleActionConflict>(row, 0, rule.Move, inherit);
-            rule.BasicAttack = Select<BattleActionConflict>(row, 1, rule.BasicAttack, inherit);
-            rule.Skill = Select<BattleActionConflict>(row, 2, rule.Skill, inherit);
-            rule.Independent = Select<BattleActionConflict>(row, 3, rule.Independent, inherit);
-            rule.ExistingMovement = Select<BattleExistingMovement>(row, 4, rule.ExistingMovement, inherit);
+            rule.Move = Select<BattleActionConflict>(row, 0, rule.Move);
+            rule.BasicAttack = Select<BattleActionConflict>(row, 1, rule.BasicAttack);
+            rule.Skill = Select<BattleActionConflict>(row, 2, rule.Skill);
+            rule.Independent = Select<BattleActionConflict>(row, 3, rule.Independent);
+            rule.ExistingMovement = Select<BattleExistingMovement>(row, 4, rule.ExistingMovement);
         }
 
-        private void Value(int row, int col, string value) => GUI.Label(Cell(row, col, Tint(value)), Title(value), Center);
-
-        internal static void Resolved(AbilityConflictRules rules)
+        internal static BattleRuleMatrix BeginSkill(int rows)
         {
-            if (rules.ActivationGroup == AbilityActivationGroup.Independent)
+            var grid = new BattleRuleMatrix(rows, 5, false, true);
+            GUI.Label(grid.Cell(-1, -1), new GUIContent("phase", nameof(AbilityPhase)), Heading);
+            for (int i = 0; i < 4; ++i)
+                GUI.Label(grid.Cell(-1, i), new GUIContent(((BattleOperation)i).ToString(), Operations[i]), Heading);
+            GUI.Label(grid.Cell(-1, 4), new GUIContent("existingMovement", nameof(BattleExistingMovement)), Heading);
+            grid.Empty(0, 4);
+            return grid;
+        }
+
+        internal void SkillCell<T>(int row, int col, string value, bool overridden, string source,
+            Action<string> change, Action<string> changeCommon = null, bool inactive = false) where T : struct, Enum
+        {
+            var rect = Cell(row, col, overridden ? Highlight : default);
+            GUI.Label(rect, new GUIContent(value ?? "—", $"{typeof(T).Name} · {source}"), overridden ? Overridden : Inherited);
+            if (inactive && !overridden) return;
+
+            EditorGUIUtility.AddCursorRect(rect, MouseCursor.Link);
+            var ev = Event.current;
+            if (ev.type != EventType.MouseDown || !rect.Contains(ev.mousePosition)) return;
+            if (ev.button == 1)
             {
-                EditorGUILayout.HelpBox("独立请求不占待激活槽。使用时读取当前意图和动作的“独立能力”列。", MessageType.Info);
+                ev.Use();
+                if (overridden) change(null);
                 return;
             }
-            var phases = Enum.GetValues(typeof(AbilityPhase)).Cast<AbilityPhase>().Where(p => rules.TryGetAction(p, out _)).ToArray();
-            var grid = Begin("阶段", phases.Length + 1);
-            grid.Label(0, "待处理意图");
-            for (int col = 0; col < 4; col++) grid.Value(0, col, rules.Intent[(BattleOperation)col].ToString());
-            grid.Empty(0, 4);
-            for (int i = 0; i < phases.Length; i++)
+            if (ev.button != 0 || inactive) return;
+
+            var menu = new GenericMenu();
+            foreach (string choice in Enum.GetNames(typeof(T)))
             {
-                rules.TryGetAction(phases[i], out var action);
-                grid.Label(i + 1, Title(phases[i].ToString()));
-                for (int col = 0; col < 4; col++) grid.Value(i + 1, col, action.Incoming[(BattleOperation)col].ToString());
-                grid.Value(i + 1, 4, action.ExistingMovement.ToString());
+                if (typeof(T) == typeof(BattleIntentConflict) &&
+                    !IntentRuleConfig.Supports((BattleOperation)col, Enum.Parse<BattleIntentConflict>(choice))) continue;
+                menu.AddItem(new GUIContent(choice), overridden && value == choice, () => change(choice));
             }
+            if (changeCommon != null)
+            {
+                menu.AddSeparator("");
+                foreach (string choice in Enum.GetNames(typeof(T)))
+                    menu.AddItem(new GUIContent("actionOverrides/" + choice), false, () => changeCommon(choice));
+            }
+            menu.ShowAsContext();
+            ev.Use();
         }
 
         private void Group(int start, int count, string name)

@@ -1,0 +1,60 @@
+{
+  "format": "contract",
+  "milestones": ["M6-08", "M6-08I", "M6-08J", "M6-08K", "M6-08L", "M6-T"],
+  "intent": "贯阵神箭在本人预演、远端代理和录像之间保持一致。",
+  "flow": "本人先预测再批量确认前摇与提交。另一代理跳过前摇，从飞行中恢复并追到命中。对比全量、差异和重算帧，再倒拖采样。",
+  "expected": "预演不扣蓝、不发弹。两端只交付权威提交和命中，冷却一致。录像按技能时长和直线步长插值。",
+  "initial": {"duration": 1.2, "seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1002, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [6, 0]}
+  ]},
+  "inputs": [
+    {"op": "schedule", "commands": [
+      {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}}
+    ]},
+    {"op": "start", "record": true},
+    {"op": "network", "action": "capture", "full": [3, 8, 12, 17, 32]},
+    {"op": "network", "action": "proxy", "predict": true, "preview": true, "local": [
+      {"sequence": 1, "frame": 3, "command": {"op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}}}
+    ]},
+    {"op": "network", "action": "restore", "frame": 1, "ack": 0},
+    {"op": "network", "action": "advance", "frame": 6},
+    {"op": "network", "action": "preview", "frame": 1, "as": "pending"},
+    {"op": "network", "action": "restore", "frame": 8, "ack": 1, "batch": [{"frame": 3, "ack": 1}]},
+    {"op": "network", "action": "preview", "frame": 6, "as": "confirmed"},
+    {"op": "network", "action": "preview", "frame": 8, "as": "released"},
+    {"op": "network", "action": "consume", "frame": 17, "as": "events"},
+    {"op": "network", "action": "consume", "frame": 17, "as": "again"},
+    {"op": "network", "action": "proxy"},
+    {"op": "network", "action": "apply", "frame": 12},
+    {"op": "network", "action": "client", "actor": 1, "as": "flight"},
+    {"op": "network", "action": "apply", "frame": 17},
+    {"op": "network", "action": "client", "actor": 6, "as": "hit"},
+    {"op": "close"},
+    {"op": "recording", "action": "open"},
+    {"op": "recording", "action": "verify"},
+    {"op": "recording", "action": "compareSnapshots"},
+    {"op": "recording", "action": "sampleAttack", "frame": 12, "alpha": 0.5, "releasePoint": 0.5, "as": "arrow"},
+    {"op": "recording", "action": "sampleAttack", "frame": 8, "alpha": 0, "releasePoint": 0.5, "as": "launch"}
+  ],
+  "checks": {
+    "pending": {"sequence": 1, "paused": true, "action": 0, "direction": [1, 0], "progress": 0.6, "events": 0,
+      "local": {"phase": null, "mana": 420, "skill1CooldownEnd": 0, "projectiles": []}},
+    "confirmed": {"sequence": 1, "action": 1, "progress": 0.6},
+    "released": {"sequence": 0, "action": 0, "progress": null,
+      "local": {"phase": "Recovery", "actionSlot": "Skill1", "mana": 380, "skill1CooldownEnd": 6.2666,
+        "projectiles": [{"id": 1, "action": 1, "target": 0, "position": [0, 0], "damage": 0}]}},
+    "events": [
+      {"frame": 8, "sequence": 0, "type": "ManaSpent", "target": 1, "amount": 40},
+      {"frame": 8, "sequence": 1, "type": "SkillCommitted", "target": 1, "amount": 0},
+      {"frame": 17, "sequence": 0, "type": "SkillHit", "target": 6, "amount": 0},
+      {"frame": 17, "sequence": 1, "type": "HealthLost", "target": 6, "amount": 103}
+    ],
+    "again": [],
+    "flight": {"mana": 380, "skill1CooldownEnd": 6.2666,
+      "projectiles": [{"id": 1, "action": 1, "target": 0, "position": [2.4, 0], "damage": 0}]},
+    "hit": {"health": 1547},
+    "arrow": {"shots": [{"id": 1, "position": [2.7, 0]}]},
+    "launch": {"animation": "Attack", "progress": 0.5, "shots": [{"id": 1, "position": [0, 0]}]}
+  }
+}

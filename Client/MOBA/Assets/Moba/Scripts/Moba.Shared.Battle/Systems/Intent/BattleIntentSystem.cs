@@ -69,6 +69,8 @@ namespace Moba.Battle
                 if (target.Value.Status == BattleTargetStatus.Invalid) return BattleCommandResult.InvalidTarget;
             }
 
+            // 被拒绝的技能不得提前打断普攻或清掉原意图。
+            if (spec.Ability.Graph != null && !spec.CanStart(Battle.Time)) return BattleCommandResult.InvalidAbility;
             var operation = hero.Definition.ConflictRules.Operation(spec.Ability);
             var resolved = target?.Target ?? BattleTarget.None;
             var result = BattleCommandArbiter.Evaluate(hero, operation, resolved, spec.Ability.Tags, out var conflict, out var action);

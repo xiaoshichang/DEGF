@@ -243,13 +243,20 @@ public static class BattleCaseRunner
                 "magicResist" => state.Attributes.MagicResist,
                 "moveSpeed" => state.Attributes.MoveSpeed,
                 "attackInterval" => state.Attributes.AttackIntervalSeconds,
-                "projectiles" => Enumerable.Range(0, state.ProjectileCount).Select(state.Projectile).Select(x => new
+                "projectiles" => Enumerable.Range(0, state.ProjectileCount).Select(state.Projectile).Select(x => x.Slot != AbilitySlot.BasicAttack
+                    ? (object)new
+                    {
+                        id = x.Id, action = x.ActionSequence, slot = x.Slot.ToString(), at = x.LaunchTime.ToDecimal(),
+                        step = new[] { x.Step.X.ToDecimal(), x.Step.Y.ToDecimal() }, position = new[] { x.Position.X.ToDecimal(), x.Position.Y.ToDecimal() }
+                    }
+                    : new
                     {
                         id = x.Id, action = x.ActionSequence, target = x.TargetId,
                         at = x.LaunchTime.ToDecimal(), raw = x.Damage,
                         speed = hero.Definition.AttackProjectileSpeed.ToDecimal(), position = new[] { x.Position.X.ToDecimal(), x.Position.Y.ToDecimal() }
                     }).ToArray(),
                 "damageCount" => hero.Battle.GetSystem<BattleSettlementSystem>().DamageResults.Count(x => x.Request.Target == hero.Id),
+                "skill1CooldownEnd" => state.CooldownEnd(AbilitySlot.Skill1),
                 "nextAttackTime" => state.NextAttackTime,
                 "consumeOnRelease" => ability?.ConsumeOnRelease,
                 "actionSequence" => state.Action.ActionSequence,

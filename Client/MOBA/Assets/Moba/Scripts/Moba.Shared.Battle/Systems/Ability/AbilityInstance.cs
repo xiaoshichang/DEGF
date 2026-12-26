@@ -8,12 +8,16 @@ namespace Moba.Battle
         public AbilitySpec Spec { get; }
         public BattleTarget Target { get; }
 
-        internal AbilityInstance(uint sequence, AbilitySpec spec, in BattleAbilityIntent request)
+        public AbilityGraph Graph { get; }
+        public AbilityContext Context => Graph?.Context;
+
+        internal AbilityInstance(uint sequence, AbilitySpec spec, in BattleAbilityIntent request, BattleHero owner)
         {
             ActionSequence = sequence;
             CommandSeq = request.CommandSeq;
             Spec = spec;
             Target = request.Target;
+            Graph = spec.Ability.Graph == null ? null : new AbilityGraph(owner, spec, Target);
         }
     }
 }

@@ -38,10 +38,18 @@ namespace Moba.Client
                 for (int j = 0; j < source.ProjectileCount; ++j)
                 {
                     var shot = source.Projectile(j);
-                    ref readonly var target = ref frame.NextHeroes[_slots[shot.TargetId]];
-                    var position = BattleAttackSampling.ProjectilePosition(shot, frame.NextHeroes[i], target,
-                        _heroes[i].Definition.AttackProjectileSpeed, frame.RenderAlpha);
-                    var direction = target.Position == position ? source.Direction : target.Position - position;
+                    var position = shot.Position;
+                    var direction = shot.Step;
+                    if (shot.Slot == AbilitySlot.BasicAttack)
+                    {
+                        ref readonly var target = ref frame.NextHeroes[_slots[shot.TargetId]];
+                        position = BattleAttackSampling.ProjectilePosition(shot, frame.NextHeroes[i], target,
+                            _heroes[i].Definition.AttackProjectileSpeed, frame.RenderAlpha);
+                        direction = target.Position - position;
+                    }
+                    else if (frame.RenderAlpha < 1)
+                        position = BattleAttackSampling.LinearProjectilePosition(shot, frame.RenderAlpha);
+                    if (direction == FixedNumerics.FixedVector2.Zero) direction = source.Direction;
                     if (used == _views.Count)
                     {
                         var arrow = Object.Instantiate(_arrow, _scene.Root).transform;

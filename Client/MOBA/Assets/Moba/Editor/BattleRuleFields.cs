@@ -30,11 +30,12 @@ namespace Moba.Editor
             return names[next];
         }
 
-        internal static void SkillTags(string label, ref string[] names)
+        internal static void SkillTags(string label, ref string[] names, bool useNames = false)
         {
             var selected = names ?? Array.Empty<string>();
             var options = BattleTagRegistry.All.Where(t => t.Matches(BattleTags.Ability) && !selected.Contains(t.Name)).ToArray();
-            GUIContent Label(BattleTag tag) => new($"{tag.DisplayName}    {tag.Name}", tag.Description);
+            GUIContent Label(BattleTag tag) => useNames ? new GUIContent(tag.Name, $"{tag.DisplayName}  {tag.Description}")
+                : new GUIContent($"{tag.DisplayName}    {tag.Name}", tag.Description);
             using (new EditorGUILayout.HorizontalScope())
             {
                 int pick = EditorGUILayout.Popup(new GUIContent(label), 0, options.Select(Label).Prepend(new GUIContent("＋ 添加标签")).ToArray());

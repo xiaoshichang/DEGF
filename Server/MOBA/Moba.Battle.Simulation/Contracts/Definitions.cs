@@ -15,12 +15,34 @@ internal sealed partial class ContractRun
         int id = d.Int("id");
         switch (d.Text("action"))
         {
+            case "saveAbility":
+                var edited = SkillConfig(id);
+                var graph = edited.Graph;
+                graph.AbilityAbortSeq = d.GetProperty("abort").Deserialize<int[]>();
+                edited.ManaCostTiming = Enum.Parse<AbilityCastTiming>(d.Text("manaCostTiming"));
+                var folder = Directory.CreateTempSubdirectory("MobaAbility-");
+                try
+                {
+                    AbilityConfigLoader.Save(edited, folder.FullName);
+                    var loaded = AbilityConfigLoader.Load(id, folder.FullName);
+                    return new
+                    {
+                        stable = AbilityConfigLoader.Serialize(edited) == AbilityConfigLoader.Serialize(loaded),
+                        abort = loaded.Graph.AbilityAbortSeq, windupEnd = loaded.Graph.AbilityWindupEndSeq,
+                        onHit = loaded.Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.LaunchLinear)).OnHit,
+                        manaCostTiming = loaded.ManaCostTiming.ToString(), cooldownStartTiming = loaded.CooldownStartTiming.ToString()
+                    };
+                }
+                finally { folder.Delete(recursive: true); }
             case "ability":
                 var skill = SkillConfig(id);
                 foreach (var p in d.GetProperty("set").EnumerateObject())
                 {
                     switch (p.Name)
                     {
+                        case "windupEnd": skill.Graph.AbilityWindupEndSeq = p.Value.Deserialize<int[]>(); break;
+                        case "onHit": skill.Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.LaunchLinear)).OnHit = p.Value.GetInt32(); break;
+                        case "damageExpression": skill.Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.Damage)).Expression = p.Value.GetString(); break;
                         case "castPointSeconds": skill.CastPointSeconds = p.Value.GetDouble(); break;
                         case "maxCharges": skill.MaxCharges = p.Value.GetInt32(); break;
                         case "rechargeSeconds": skill.RechargeSeconds = p.Value.GetDouble(); break;

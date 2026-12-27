@@ -1,0 +1,76 @@
+using System.Runtime.Serialization.Json;
+using System.Text;
+using System.Text.Json;
+using FixedNumerics;
+using Moba.Share.Data;
+
+namespace Moba.Battle.Simulation;
+
+internal sealed partial class ContractRun
+{
+    private BuffGraph? _buff;
+
+    private static T ReadGraph<T>(JsonElement input)
+    {
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(input.GetProperty("graph").GetRawText()));
+        return (T)new DataContractJsonSerializer(typeof(T)).ReadObject(stream)!;
+    }
+
+    private object? GraphOperation(JsonElement input, int seat)
+    {
+        switch (input.Text("action"))
+        {
+            case "start":
+                // 通过正式配置装载流程替换单个技能，不改变其他场景共享的定义。
+                var skill = SkillConfig(input.Int("id"));
+                skill.Graph = ReadGraph<AbilityGraphConfig>(input);
+                if (input.TryGetProperty("cooldown", out var cooldown)) skill.CooldownSeconds = cooldown.GetDouble();
+                var folder = Directory.CreateTempSubdirectory("MobaGraph-");
+                try
+                {
+                    foreach (var path in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
+                    {
+                        var destination = Path.Combine(folder.FullName, Path.GetRelativePath(Root, path));
+                        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                        File.Copy(path, destination);
+                    }
+                    AbilityConfigLoader.Save(skill, folder.FullName);
+                    run = Own(scenario.Start(new BattleAssets(folder.FullName)));
+                }
+                finally { folder.Delete(recursive: true); }
+                return null;
+            case "activeBuffs":
+                return Battle.GetSystem<BattleBuffSystem>().Active.Select(b => new
+                {
+                    id = b.Id, owner = b.Context.Owner.Value, action = b.Context.OwnerAbility?.ActionSequence,
+                    stacks = b.Context.StackCount, ticks = b.Ticks
+                }).ToArray();
+            case "refreshBuff": return Battle.GetSystem<BattleBuffSystem>().Refresh((uint)input.Int("id"));
+            case "stackBuff": return Battle.GetSystem<BattleBuffSystem>().SetStacks((uint)input.Int("id"), input.Int("count"));
+            case "removeBuff": return Battle.GetSystem<BattleBuffSystem>().Remove((uint)input.Int("id"), input.EnumValue<BuffRemoveReason>("reason"));
+            case "damage":
+                return Battle.GetSystem<BattleSettlementSystem>().DamageResults.Select(r => new
+                {
+                    target = r.Request.Target.Value, action = r.Request.Context.ActionSequence,
+                    raw = r.Request.Amount.ToDecimal()
+                }).ToArray();
+            case "apply":
+                var definition = ReadGraph<BuffGraphConfig>(input).Build();
+                var caster = Hero(Battle, seat);
+                var args = input.GetProperty("values").EnumerateArray().Select(v => new GraphValue((FixedPoint)v.GetDecimal())).ToArray();
+                _buff = new BuffGraph(definition, caster, Hero(Battle, input.Int("owner")).Id,
+                    new BattleEffectContext(caster.Id, Battle.Time, abilityId: input.Int("id")), args);
+                Array.Clear(args);
+                return _buff.Apply();
+            case "refresh": return _buff!.Refresh();
+            case "stack": return _buff!.StackChanged(input.Int("count"));
+            case "tick": return _buff!.Tick(input.Int("index"));
+            case "remove": return _buff!.Remove(input.EnumValue<BuffRemoveReason>("reason"));
+            case "locals":
+                var locals = _buff!.Context.Variables;
+                return Enumerable.Range(0, locals.Count).ToDictionary(i => locals.Definition(i).Name,
+                    i => locals[i].Number.ToDecimal());
+            default: throw new InvalidDataException($"Unknown graph operation {input}.");
+        }
+    }
+}

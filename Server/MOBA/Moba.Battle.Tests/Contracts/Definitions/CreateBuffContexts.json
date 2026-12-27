@@ -1,0 +1,55 @@
+{
+  "format": "contract",
+  "milestones": ["GraphContext"],
+  "intent": "技能直接施加的 Buff 和弹道命中生成的两个 Buff 持有同一个 OwnerAbility，输入按创建时的作用域取值。",
+  "flow": "首次施法给自己加 Buff 并发箭，下一次施法开始后旧箭命中。命中时从同一节点创建两个 Buff，弹道随即销毁，随后检查两轮周期和到期。",
+  "expected": "各自保留弹道局部变量快照、命中目标和方向，各自累加 Count。共享的施法计数按创建顺序递增，第二次施法的 Buff 独立存在。",
+  "initial": {"seed": 100, "duration": 1.5, "heroes": [
+    {"seat": 1, "heroId": 1002, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [6, 0]}
+  ]},
+  "inputs": [
+    {"op": "schedule", "commands": [
+      {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+      {"at": 0.4, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [-1, 0]}}
+    ]},
+    {"op": "graph", "action": "start", "id": 100201, "cooldown": 0, "graph": {
+      "variables": [{"name": "Count", "type": "Number"}],
+      "abilityWindupEndSeq": [1, 2],
+      "nodes": [
+        {"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 0.6, "onApply": 3, "onRemove": 3},
+        {"id": 2, "type": "CreateProjectile", "projectileType": "Linear", "speed": 18, "range": 14, "width": 0.36, "limit": 1,
+          "variables": [{"name": "Count", "type": "Number"}], "onHit": 4},
+        {"id": 3, "type": "Set", "output": "OwnerAbility.Count", "expression": "OwnerAbility.Count + 1"},
+        {"id": 4, "type": "Loop", "limit": 2, "expression": "1", "children": [5]},
+        {"id": 5, "type": "Sequence", "children": [6, 7]},
+        {"id": 6, "type": "Set", "output": "Count", "expression": "Count + 1"},
+        {"id": 7, "type": "CreateBuff", "source": "HitTarget", "duration": 0.3, "tickInterval": 0.1,
+          "inputs": [{"name": "Index", "type": "Number", "value": "Count + HitIndex"},
+                     {"name": "Victim", "type": "Target", "value": "HitTarget"},
+                     {"name": "Aim", "type": "Vector", "value": "Direction"}],
+          "variables": [{"name": "Count", "type": "Number"}, {"name": "Length", "type": "Number"}],
+          "onApply": 3, "onTick": 8, "onRemove": 11},
+        {"id": 8, "type": "Sequence", "children": [3, 6, 9, 10]},
+        {"id": 9, "type": "VectorLength", "source": "Input.Aim", "output": "Length"},
+        {"id": 10, "type": "Damage", "source": "Input.Victim", "damageType": "True",
+          "expression": "Count * 100 + Input.Index * 10 * Length + OwnerAbility.Count"},
+        {"id": 11, "type": "Damage", "source": "Owner", "damageType": "True", "expression": "OwnerAbility.Count + Count + RemoveReason"}
+      ]
+    }},
+    {"op": "until", "at": 0.6},
+    {"op": "graph", "action": "damage", "as": "first"},
+    {"op": "until", "at": 0.7},
+    {"op": "graph", "action": "damage", "as": "second"},
+    {"op": "until", "at": 0.8},
+    {"op": "graph", "action": "damage", "as": "expiry"},
+    {"op": "graph", "action": "activeBuffs", "as": "recast"},
+    {"op": "complete"}
+  ],
+  "checks": {
+    "first": [{"target": 6, "action": 1, "raw": 114}, {"target": 6, "action": 1, "raw": 125}],
+    "second": [{"target": 6, "action": 1, "raw": 216}, {"target": 6, "action": 1, "raw": 227}],
+    "expiry": [{"target": 6, "action": 1, "raw": 10}, {"target": 6, "action": 1, "raw": 10}],
+    "recast": [{"id": 4, "owner": 1, "action": 2, "stacks": 1, "ticks": 0}]
+  }
+}

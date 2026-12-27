@@ -29,7 +29,7 @@ internal sealed partial class ContractRun
                     {
                         stable = AbilityConfigLoader.Serialize(edited) == AbilityConfigLoader.Serialize(loaded),
                         abort = loaded.Graph.AbilityAbortSeq, windupEnd = loaded.Graph.AbilityWindupEndSeq,
-                        onHit = loaded.Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.LaunchLinear)).OnHit,
+                        onHit = loaded.Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.CreateProjectile)).OnHit,
                         manaCostTiming = loaded.ManaCostTiming.ToString(), cooldownStartTiming = loaded.CooldownStartTiming.ToString()
                     };
                 }
@@ -40,8 +40,13 @@ internal sealed partial class ContractRun
                 {
                     switch (p.Name)
                     {
+                        case "graph": skill.Graph = ReadGraph<AbilityGraphConfig>(d.GetProperty("set")); break;
                         case "windupEnd": skill.Graph.AbilityWindupEndSeq = p.Value.Deserialize<int[]>(); break;
-                        case "onHit": skill.Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.LaunchLinear)).OnHit = p.Value.GetInt32(); break;
+                        case "onHit": skill.Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.CreateProjectile)).OnHit = p.Value.GetInt32(); break;
+                        case "onDestroy": skill.Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.CreateProjectile)).OnDestroy = p.Value.GetInt32(); break;
+                        case "output":
+                            skill.Graph.Nodes.Single(n => n.Id == p.Value.Int("node")).Output = p.Value.Text("name");
+                            break;
                         case "damageExpression": skill.Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.Damage)).Expression = p.Value.GetString(); break;
                         case "castPointSeconds": skill.CastPointSeconds = p.Value.GetDouble(); break;
                         case "maxCharges": skill.MaxCharges = p.Value.GetInt32(); break;

@@ -1,0 +1,48 @@
+{
+  "format": "contract",
+  "milestones": ["M6-08", "GraphContext"],
+  "intent": "同一节点创建的两枚箭各自保存输入和局部变量，显式读写原施法的 OwnerAbility。",
+  "flow": "每次用 Loop 连发两箭。OnLaunch 递增技能计数。第一对箭命中前向反方向再施法，同步检查原施法两次穿透的伤害。",
+  "expected": "两箭分别快照 0 和 1，各自只累计两次命中，共享计数依次为 3、4、5、6。后一次施法不改变旧箭归属。",
+  "initial": {"seed": 100, "duration": 1.5, "heroes": [
+    {"seat": 1, "heroId": 1002, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [6, 0]},
+    {"seat": 7, "heroId": 1001, "position": [7.8, 0]}
+  ]},
+  "inputs": [
+    {"op": "schedule", "commands": [
+      {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+      {"at": 0.4, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [-1, 0]}}
+    ]},
+    {"op": "graph", "action": "start", "id": 100201, "cooldown": 0, "graph": {
+      "variables": [{"name": "Count", "type": "Number"}],
+      "abilityWindupEndSeq": [1],
+      "nodes": [
+        {"id": 1, "type": "Loop", "limit": 2, "expression": "1", "children": [2]},
+        {"id": 2, "type": "CreateProjectile", "projectileType": "Linear", "speed": 18, "range": 14, "width": 0.36, "limit": 2,
+          "inputs": [{"name": "Index", "type": "Number", "value": "Count"}, {"name": "Aim", "type": "Vector", "value": "CastVector"},
+                     {"name": "Hero", "type": "Target", "value": "Caster"}],
+          "variables": [{"name": "Count", "type": "Number"}, {"name": "Length", "type": "Number"}, {"name": "AD", "type": "Number"}],
+          "onLaunch": 3, "onHit": 4},
+        {"id": 3, "type": "Set", "output": "OwnerAbility.Count", "expression": "OwnerAbility.Count + 1"},
+        {"id": 4, "type": "Sequence", "children": [3, 5, 6, 7, 8]},
+        {"id": 5, "type": "Set", "output": "Count", "expression": "Count + 1"},
+        {"id": 6, "type": "VectorLength", "source": "Input.Aim", "output": "Length"},
+        {"id": 7, "type": "ReadAttribute", "source": "Input.Hero", "attribute": "AttackDamage", "output": "AD"},
+        {"id": 8, "type": "Damage", "source": "HitTarget", "damageType": "Physical",
+          "expression": "Input.Index * (AD + 10) + OwnerAbility.Count * 10 + Count * Length"}
+      ]
+    }},
+    {"op": "until", "at": 0.5},
+    {"op": "state", "actor": 1, "as": "recast"},
+    {"op": "graph", "action": "damage", "as": "first"},
+    {"op": "until", "at": 0.6},
+    {"op": "graph", "action": "damage", "as": "second"},
+    {"op": "complete"}
+  ],
+  "checks": {
+    "recast": {"phase": "Windup", "action": 2},
+    "first": [{"target": 6, "action": 1, "raw": 31}, {"target": 6, "action": 1, "raw": 141}],
+    "second": [{"target": 7, "action": 1, "raw": 52}, {"target": 7, "action": 1, "raw": 162}]
+  }
+}

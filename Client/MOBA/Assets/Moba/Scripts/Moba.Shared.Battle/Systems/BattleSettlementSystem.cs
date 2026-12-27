@@ -34,6 +34,15 @@ namespace Moba.Battle
             _queue.Enqueue(now => Damage(request, now));
         }
 
+        // 创建时已捕获输入，到队首时检查之前的伤害是否已击杀持有者。
+        internal void Enqueue(BattleHero owner, BuffGraph graph)
+        {
+            _queue.Enqueue(now =>
+            {
+                if (owner.Life.IsAlive) Battle.GetSystem<BattleBuffSystem>().Apply(graph, now);
+            });
+        }
+
         public void Enqueue(BattleHealRequest request)
         {
             if (_derived) throw new InvalidOperationException("Derived damage cannot trigger healing.");
@@ -162,11 +171,18 @@ namespace Moba.Battle
             _damage.Clear();
             _healing.Clear();
             int count = 0;
-            while (_queue.Count > 0)
+            int cleaned = 0;
+            do
             {
-                if (++count > 4096) throw new InvalidOperationException("Settlement chain limit exceeded.");
-                _queue.Dequeue()(now);
-            }
+                while (_queue.Count > 0)
+                {
+                    if (++count > 4096) throw new InvalidOperationException("Settlement chain limit exceeded.");
+                    _queue.Dequeue()(now);
+                }
+                // OnRemove 可以提交新的结算，仍计入同一步的链长限制。
+                while (cleaned < _pendingDeaths.Count)
+                    Battle.GetSystem<BattleBuffSystem>().RemoveOnDeath(_pendingDeaths[cleaned++].Id);
+            } while (_queue.Count > 0);
             foreach (var hero in _pendingDeaths)
             {
                 hero.Life.ConfirmDeath(now);

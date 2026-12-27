@@ -1,0 +1,39 @@
+{
+  "format": "contract",
+  "milestones": ["GraphContext"],
+  "intent": "同帧的 Buff 和致死伤害按技能节点提交顺序结算。",
+  "flow": "给最近敌人添加 Buff，提交致死伤害，再尝试给同一人添加另一个 Buff。生效回调累计共享计数，死亡移除时用该计数伤害下一个敌人。",
+  "expected": "只有第一个 Buff 生效并触发一次死亡移除，第二个被跳过，帧末没有残留实例。",
+  "initial": {"seed": 100, "duration": 1, "heroes": [
+    {"seat": 1, "heroId": 1002, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [6, 0]},
+    {"seat": 7, "heroId": 1001, "position": [8, 0]}
+  ]},
+  "inputs": [
+    {"op": "schedule", "commands": [
+      {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}}
+    ]},
+    {"op": "graph", "action": "start", "id": 100201, "graph": {
+      "variables": [{"name": "Enemy", "type": "Target"}, {"name": "Count", "type": "Number"}],
+      "abilityWindupEndSeq": [1, 2, 3, 2],
+      "nodes": [
+        {"id": 1, "type": "GetTarget", "source": "NearestEnemy", "output": "Enemy"},
+        {"id": 2, "type": "CreateBuff", "source": "Enemy", "duration": 0.5, "onApply": 4, "onRemove": 5,
+          "variables": [{"name": "NextEnemy", "type": "Target"}]},
+        {"id": 3, "type": "Damage", "source": "Enemy", "damageType": "True", "expression": "2000"},
+        {"id": 4, "type": "Set", "output": "OwnerAbility.Count", "expression": "OwnerAbility.Count + 1"},
+        {"id": 5, "type": "Sequence", "children": [6, 7]},
+        {"id": 6, "type": "GetTarget", "source": "NearestEnemy", "output": "NextEnemy"},
+        {"id": 7, "type": "Damage", "source": "NextEnemy", "damageType": "True", "expression": "OwnerAbility.Count"}
+      ]
+    }},
+    {"op": "until", "at": 0.2},
+    {"op": "graph", "action": "damage", "as": "damage"},
+    {"op": "graph", "action": "activeBuffs", "as": "afterDeath"},
+    {"op": "complete"}
+  ],
+  "checks": {
+    "damage": [{"target": 6, "action": 1, "raw": 2000}, {"target": 7, "action": 1, "raw": 1}],
+    "afterDeath": []
+  }
+}

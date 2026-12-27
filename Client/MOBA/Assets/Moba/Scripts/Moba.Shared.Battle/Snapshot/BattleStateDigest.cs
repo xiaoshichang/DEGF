@@ -42,23 +42,27 @@ namespace Moba.Battle
                 Number(fields == null ? name : name + ".Y", value.Y.Raw);
             }
 
-            void Context(AbilityContext context)
+            void Values(string scope, GraphVariables variables)
             {
-                Vector("Cast.Direction", context.Target.Vector);
-                Add("Cast.Target1", context.Target.EntityId.Value);
-                Add("Cast.Target2", context.Target.SecondEntityId.Value);
-                var variables = context.Spec.Ability.Graph.Variables;
-                for (int i = 0; i < variables.Length; ++i)
+                for (int i = 0; i < variables.Count; ++i)
                 {
-                    string name = fields == null ? "" : $"Cast.Local[{variables[i].Name}]";
-                    ref var value = ref context.Locals[i];
-                    switch (variables[i].Type)
+                    string name = fields == null ? "" : $"{scope}[{variables.Definition(i).Name}]";
+                    var value = variables[i];
+                    switch (value.Type)
                     {
                         case AbilityVariableType.Number: Number(name, value.Number.Raw); break;
                         case AbilityVariableType.Vector: Vector(name, value.Vector); break;
                         case AbilityVariableType.Target: Add(name, value.Target.Value); break;
                     }
                 }
+            }
+
+            void Context(AbilityContext context)
+            {
+                Vector("Cast.Direction", context.Target.Vector);
+                Add("Cast.Target1", context.Target.EntityId.Value);
+                Add("Cast.Target2", context.Target.SecondEntityId.Value);
+                Values("Cast.Local", context.Variables);
             }
 
             Add("Step", battle.CurrentFrameID);
@@ -90,8 +94,33 @@ namespace Moba.Battle
                     Number("Hits", linear.Hits.Count);
                     for (int i = 0; i < linear.Hits.Count; ++i)
                         Add(fields == null ? "" : $"Hit[{i}]", linear.Hits[i].Value);
-                    Context(linear.Context);
+                    Values("Input", linear.Context.Input);
+                    Values("Local", linear.Context.Variables);
+                    Context(linear.Context.OwnerAbility.Context);
                 }
+            }
+            var buffs = battle.GetSystem<BattleBuffSystem>();
+            if (fields != null) prefix = "";
+            Add("Buffs.LastId", buffs.LastId);
+            Number("Buffs.Count", buffs.Active.Count);
+            foreach (var buff in buffs.Active)
+            {
+                if (fields != null) prefix = $"Buff[{buff.Id}].";
+                var context = buff.Context;
+                Add("Id", buff.Id);
+                Add("Owner", context.Owner.Value);
+                Add("Caster", context.Caster.Id.Value);
+                Add("Action", context.Origin.ActionSequence);
+                Number("Ability", context.Origin.AbilityId);
+                Number("CommitTime", context.Origin.CommitTime.Raw);
+                Number("Node", buff.Data.Id);
+                Number("Start", buff.Start.Raw);
+                Number("End", buff.End.Raw);
+                Number("Ticks", buff.Ticks);
+                Number("Stacks", context.StackCount);
+                Values("Input", context.Input);
+                Values("Local", context.Variables);
+                Context(context.Cast);
             }
             foreach (var entity in battle.GetSystem<BattleEntitySystem>().Entities)
             {

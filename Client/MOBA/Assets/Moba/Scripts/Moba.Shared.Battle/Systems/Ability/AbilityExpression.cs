@@ -5,16 +5,16 @@ using FixedNumerics;
 
 namespace Moba.Battle
 {
-    // 加载时解析为固定的定点数运算。运行时只可按索引读本次施法的局部变量。
-    internal sealed class AbilityExpression
+    // 加载时解析为固定的定点数运算。读取函数绑定到所在入口可见的变量、输入和内置属性。
+    internal sealed class GraphExpression
     {
         private readonly string _text;
-        private readonly AbilityVariableSlots _slots;
+        private readonly GraphSlots _slots;
         private int _pos;
-        private delegate FixedPoint Value(AbilityLocalValue[] values);
+        private delegate FixedPoint Value(GraphContext context);
         private readonly Value _evaluate;
 
-        internal AbilityExpression(string text, AbilityVariableSlots slots)
+        internal GraphExpression(string text, GraphSlots slots)
         {
             if (string.IsNullOrWhiteSpace(text) || text.Length > 192) throw new InvalidDataException("表达式为空或超过 192 字符。");
             _text = text;
@@ -22,13 +22,14 @@ namespace Moba.Battle
             _evaluate = Parse(1);
             Skip();
             if (_pos != text.Length) throw Error();
+            _slots = null; // 运行时只保留已绑定的读函数。
         }
 
-        internal bool TryEvaluate(AbilityLocalValue[] values, out FixedPoint result)
+        internal bool TryEvaluate(GraphContext context, out FixedPoint result)
         {
             try
             {
-                result = _evaluate(values);
+                result = _evaluate(context);
                 return true;
             }
             catch (ArithmeticException)
@@ -106,8 +107,8 @@ namespace Moba.Battle
             string word = _text.Substring(start, _pos - start);
             if (char.IsLetter(word[0]) || word[0] == '_')
             {
-                int index = _slots.Require(word, AbilityVariableType.Number);
-                return x => x[index].Number;
+                var read = _slots.Read(word, AbilityVariableType.Number);
+                return context => read(context).Number;
             }
             if (!decimal.TryParse(word, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number)
                 || number > int.MaxValue || decimal.Round(number, 4) != number) throw Error();

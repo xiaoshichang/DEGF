@@ -1,25 +1,26 @@
 using System;
 using System.IO;
+using FixedNumerics;
 
 namespace Moba.Battle
 {
-    /// <summary>图节点按技能定义共享。定制节点只保存参数和变量索引，执行状态必须写入 graph.Context。</summary>
-    internal abstract class AbilityNode
+    /// <summary>图节点按技能定义共享。定制节点只保存参数和变量索引，实例数据由调用方传入，节点只保留编译后的绑定。</summary>
+    internal abstract class GraphNode
     {
         internal readonly AbilityNodeDefinition Data;
-        internal readonly AbilityNode[] Children;
+        internal readonly GraphNode[] Children;
 
-        protected AbilityNode(AbilityNodeDefinition data, int min = 0, int max = 0)
+        protected GraphNode(AbilityNodeDefinition data, int min = 0, int max = 0)
         {
             Data = data;
             if (data.Children.Length < min || data.Children.Length > max)
                 throw new InvalidDataException($"需要 {min}～{max} 条子节点连线。");
-            Children = new AbilityNode[data.Children.Length];
+            Children = new GraphNode[data.Children.Length];
         }
 
-        internal abstract bool Execute(AbilityGraph graph);
+        internal abstract bool Execute(GraphContext context);
 
-        internal static AbilityNode Create(AbilityNodeDefinition data, AbilityVariableSlots slots, bool directional) => data.Kind switch
+        internal static GraphNode Create(AbilityNodeDefinition data, GraphSlots slots, bool directional) => data.Kind switch
         {
             AbilityNodeKind.Sequence => new SequenceNode(data),
             AbilityNodeKind.Selector => new SelectorNode(data),
@@ -32,73 +33,90 @@ namespace Moba.Battle
             AbilityNodeKind.ReadAttribute => new ReadAttributeNode(data, slots),
             AbilityNodeKind.ReadPosition => new ReadPositionNode(data, slots),
             AbilityNodeKind.VectorLength => new VectorLengthNode(data, slots),
-            AbilityNodeKind.LaunchLinear => new LaunchLinearNode(data, directional),
+            AbilityNodeKind.CreateProjectile => new CreateProjectileNode(data, slots, directional),
+            AbilityNodeKind.CreateBuff => new CreateBuffNode(data, slots),
             AbilityNodeKind.Damage => new DamageNode(data, slots),
             _ => throw new InvalidDataException($"未注册的节点 {data.Kind}。")
         };
     }
 
-    internal sealed class SequenceNode : AbilityNode
+    internal abstract class GraphNode<TContext> : GraphNode where TContext : GraphContext
+    {
+        protected GraphNode(AbilityNodeDefinition data, GraphSlots slots) : base(data)
+        {
+            var contextType = slots.Scope switch
+            {
+                GraphScope.Ability or GraphScope.WindupEnd => typeof(AbilityContext),
+                GraphScope.Projectile or GraphScope.ProjectileHit => typeof(ProjectileContext),
+                _ => typeof(BuffContext)
+            };
+            if (contextType != typeof(TContext)) throw new InvalidDataException($"此节点需要 {typeof(TContext).Name}。");
+        }
+        internal sealed override bool Execute(GraphContext context) => Execute((TContext)context);
+        protected abstract bool Execute(TContext context);
+    }
+
+    internal sealed class SequenceNode : GraphNode
     {
         internal SequenceNode(AbilityNodeDefinition data) : base(data, 1, 128) { }
-        internal override bool Execute(AbilityGraph graph)
+        internal override bool Execute(GraphContext context)
         {
-            foreach (var child in Children) if (!child.Execute(graph)) return false;
+            foreach (var child in Children) if (!child.Execute(context)) return false;
             return true;
         }
     }
 
-    internal sealed class SelectorNode : AbilityNode
+    internal sealed class SelectorNode : GraphNode
     {
         internal SelectorNode(AbilityNodeDefinition data) : base(data, 1, 128) { }
-        internal override bool Execute(AbilityGraph graph)
+        internal override bool Execute(GraphContext context)
         {
-            foreach (var child in Children) if (child.Execute(graph)) return true;
+            foreach (var child in Children) if (child.Execute(context)) return true;
             return false;
         }
     }
 
-    internal sealed class ParallelNode : AbilityNode
+    internal sealed class ParallelNode : GraphNode
     {
         internal ParallelNode(AbilityNodeDefinition data) : base(data, 1, 128) { }
 
         // 本步启动全部分支，任何一支失败也不短路。写入顺序由子节点连线决定，发出的弹道独立运行。
-        internal override bool Execute(AbilityGraph graph)
+        internal override bool Execute(GraphContext context)
         {
             bool success = true;
-            foreach (var child in Children) success &= child.Execute(graph);
+            foreach (var child in Children) success &= child.Execute(context);
             return success;
         }
     }
 
-    internal abstract class ExpressionNode : AbilityNode
+    internal abstract class ExpressionNode : GraphNode
     {
-        protected readonly AbilityExpression Expression;
-        protected ExpressionNode(AbilityNodeDefinition data, AbilityVariableSlots slots, int children = 0)
-            : base(data, children, children) => Expression = new AbilityExpression(data.Expression, slots);
+        protected readonly GraphExpression Expression;
+        protected ExpressionNode(AbilityNodeDefinition data, GraphSlots slots, int children = 0)
+            : base(data, children, children) => Expression = new GraphExpression(data.Expression, slots);
     }
 
     internal sealed class BranchNode : ExpressionNode
     {
-        internal BranchNode(AbilityNodeDefinition data, AbilityVariableSlots slots) : base(data, slots, 2) { }
-        internal override bool Execute(AbilityGraph graph) => Expression.TryEvaluate(graph.Context.Locals, out var condition) &&
-            Children[condition != 0 ? 0 : 1].Execute(graph);
+        internal BranchNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots, 2) { }
+        internal override bool Execute(GraphContext context) => Expression.TryEvaluate(context, out var condition) &&
+            Children[condition != 0 ? 0 : 1].Execute(context);
     }
 
     internal sealed class LoopNode : ExpressionNode
     {
-        internal LoopNode(AbilityNodeDefinition data, AbilityVariableSlots slots) : base(data, slots, 1)
+        internal LoopNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots, 1)
         {
             if (data.Limit is < 1 or > 64) throw new InvalidDataException("循环上限应为 1～64。");
         }
 
-        internal override bool Execute(AbilityGraph graph)
+        internal override bool Execute(GraphContext context)
         {
             for (int i = 0; i < Data.Limit; ++i)
             {
-                if (!Expression.TryEvaluate(graph.Context.Locals, out var condition)) return false;
+                if (!Expression.TryEvaluate(context, out var condition)) return false;
                 if (condition == 0) break;
-                if (!Children[0].Execute(graph)) return false;
+                if (!Children[0].Execute(context)) return false;
             }
             return true;
         }
@@ -106,144 +124,210 @@ namespace Moba.Battle
 
     internal sealed class ConditionNode : ExpressionNode
     {
-        internal ConditionNode(AbilityNodeDefinition data, AbilityVariableSlots slots) : base(data, slots) { }
-        internal override bool Execute(AbilityGraph graph) => Expression.TryEvaluate(graph.Context.Locals, out var result) && result != 0;
+        internal ConditionNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots) { }
+        internal override bool Execute(GraphContext context) => Expression.TryEvaluate(context, out var result) && result != 0;
     }
 
     internal sealed class SetNumberNode : ExpressionNode
     {
-        private readonly int _output;
-        internal SetNumberNode(AbilityNodeDefinition data, AbilityVariableSlots slots) : base(data, slots) =>
-            _output = slots.Require(data.Output, AbilityVariableType.Number);
+        private readonly Action<GraphContext, GraphValue> _output;
+        internal SetNumberNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots) =>
+            _output = slots.Output(data.Output, AbilityVariableType.Number);
 
-        internal override bool Execute(AbilityGraph graph)
+        internal override bool Execute(GraphContext context)
         {
-            if (!Expression.TryEvaluate(graph.Context.Locals, out var value)) return false;
-            graph.Context.Locals[_output].Number = value;
+            if (!Expression.TryEvaluate(context, out var value)) return false;
+            _output(context, new GraphValue(value));
             return true;
         }
     }
 
-    internal sealed class GetTargetNode : AbilityNode
+    internal sealed class GetTargetNode : GraphNode
     {
-        private readonly AbilityTargetSource _source;
-        private readonly int _output;
+        private readonly Func<GraphContext, GraphValue> _source;
+        private readonly Action<GraphContext, GraphValue> _output;
 
-        internal GetTargetNode(AbilityNodeDefinition data, AbilityVariableSlots slots) : base(data)
+        internal GetTargetNode(AbilityNodeDefinition data, GraphSlots slots) : base(data)
         {
-            _source = AbilityNodeDefinition.Parse<AbilityTargetSource>(data.Source);
-            _output = slots.Require(data.Output, AbilityVariableType.Target);
+            _source = data.Source switch
+            {
+                nameof(AbilityTargetSource.NearestEnemy) => c => new GraphValue(c.Nearest(BattleTargetRelation.Enemy)),
+                nameof(AbilityTargetSource.NearestAlly) => c => new GraphValue(c.Nearest(BattleTargetRelation.Ally)),
+                _ => slots.Read(data.Source, AbilityVariableType.Target)
+            };
+            _output = slots.Output(data.Output, AbilityVariableType.Target);
         }
 
-        internal override bool Execute(AbilityGraph graph)
+        internal override bool Execute(GraphContext context)
         {
-            var id = graph.Context.Find(_source);
-            graph.Context.Locals[_output].Target = id;
-            return id.IsValid;
+            var target = _source(context);
+            _output(context, target);
+            return target.Target.IsValid;
         }
     }
 
-    internal sealed class ReadAttributeNode : AbilityNode
+    internal sealed class ReadAttributeNode : GraphNode
     {
-        private readonly int _input, _output;
+        private readonly Func<GraphContext, GraphValue> _input;
+        private readonly Action<GraphContext, GraphValue> _output;
         private readonly BattleAttributeId _attribute;
 
-        internal ReadAttributeNode(AbilityNodeDefinition data, AbilityVariableSlots slots) : base(data)
+        internal ReadAttributeNode(AbilityNodeDefinition data, GraphSlots slots) : base(data)
         {
             _attribute = AbilityNodeDefinition.Parse<BattleAttributeId>(data.Attribute);
-            _input = slots.Require(data.Source, AbilityVariableType.Target);
-            _output = slots.Require(data.Output, AbilityVariableType.Number);
+            _input = slots.Read(data.Source, AbilityVariableType.Target);
+            _output = slots.Output(data.Output, AbilityVariableType.Number);
         }
 
-        internal override bool Execute(AbilityGraph graph)
+        internal override bool Execute(GraphContext context)
         {
-            if (!graph.Context.Resolve(_input, out var subject)) return false;
-            graph.Context.Locals[_output].Number = AbilityContext.Read(subject.Attributes, _attribute);
+            if (!context.Resolve(_input(context).Target, out var subject)) return false;
+            _output(context, new GraphValue(GraphContext.Read(subject.Attributes, _attribute)));
             return true;
         }
     }
 
-    internal sealed class ReadPositionNode : AbilityNode
+    internal sealed class ReadPositionNode : GraphNode
     {
-        private readonly int _input, _output;
+        private readonly Func<GraphContext, GraphValue> _input;
+        private readonly Action<GraphContext, GraphValue> _output;
 
-        internal ReadPositionNode(AbilityNodeDefinition data, AbilityVariableSlots slots) : base(data)
+        internal ReadPositionNode(AbilityNodeDefinition data, GraphSlots slots) : base(data)
         {
-            _input = slots.Require(data.Source, AbilityVariableType.Target);
-            _output = slots.Require(data.Output, AbilityVariableType.Vector);
+            _input = slots.Read(data.Source, AbilityVariableType.Target);
+            _output = slots.Output(data.Output, AbilityVariableType.Vector);
         }
 
-        internal override bool Execute(AbilityGraph graph)
+        internal override bool Execute(GraphContext context)
         {
-            if (!graph.Context.Resolve(_input, out var subject)) return false;
-            graph.Context.Locals[_output].Vector = subject.Transform.Position;
+            if (!context.Resolve(_input(context).Target, out var subject)) return false;
+            _output(context, new GraphValue(subject.Transform.Position));
             return true;
         }
     }
 
-    internal sealed class VectorLengthNode : AbilityNode
+    internal sealed class VectorLengthNode : GraphNode
     {
-        private readonly int _input, _output;
+        private readonly Func<GraphContext, GraphValue> _input;
+        private readonly Action<GraphContext, GraphValue> _output;
 
-        internal VectorLengthNode(AbilityNodeDefinition data, AbilityVariableSlots slots) : base(data)
+        internal VectorLengthNode(AbilityNodeDefinition data, GraphSlots slots) : base(data)
         {
-            _input = slots.Require(data.Source, AbilityVariableType.Vector);
-            _output = slots.Require(data.Output, AbilityVariableType.Number);
+            _input = slots.Read(data.Source, AbilityVariableType.Vector);
+            _output = slots.Output(data.Output, AbilityVariableType.Number);
         }
 
-        internal override bool Execute(AbilityGraph graph)
+        internal override bool Execute(GraphContext context)
         {
-            var locals = graph.Context.Locals;
-            locals[_output].Number = locals[_input].Vector.Length;
+            _output(context, new GraphValue(_input(context).Vector.Length));
             return true;
         }
     }
 
-    internal sealed class LaunchLinearNode : AbilityNode
+    // 在创建节点所在的作用域编译参数，每次执行时只传递值。
+    internal sealed class GraphInputs
     {
-        internal AbilityNode OnLaunch, OnHit, OnDestroy;
+        private readonly Func<GraphContext, GraphValue?>[] _inputs;
 
-        internal LaunchLinearNode(AbilityNodeDefinition data, bool directional) : base(data)
+        internal GraphInputs(AbilityNodeDefinition data, GraphSlots slots)
         {
-            if (!directional || data.Speed <= 0 || data.Limit is < 1 or > BattleSeat.Capacity)
-                throw new InvalidDataException("直线弹需要方向目标、有效宽度、正弹速与 1～10 个命中名额。");
+            _inputs = new Func<GraphContext, GraphValue?>[data.Inputs.Length];
+            for (int i = 0; i < _inputs.Length; i++)
+            {
+                var input = data.Inputs[i];
+                if (input.Type == AbilityVariableType.Number)
+                {
+                    var expression = new GraphExpression(input.Value, slots);
+                    _inputs[i] = c => expression.TryEvaluate(c, out var number) ? new GraphValue(number) : null;
+                }
+                else
+                {
+                    var read = slots.Read(input.Value, input.Type);
+                    _inputs[i] = c => read(c);
+                }
+            }
         }
 
-        internal override bool Execute(AbilityGraph graph)
+        internal bool TryCapture(GraphContext context, out GraphValue[] inputs)
         {
-            if (!graph.Context.Caster.Battle.GetSystem<BattleProjectileSystem>().LaunchLinear(graph, this)) return false;
-            OnLaunch?.Execute(graph);
+            inputs = _inputs.Length == 0 ? Array.Empty<GraphValue>() : new GraphValue[_inputs.Length];
+            for (int i = 0; i < inputs.Length; ++i)
+            {
+                if (_inputs[i](context) is not GraphValue value) return false;
+                inputs[i] = value;
+            }
             return true;
         }
+    }
 
-        internal void Hit(AbilityGraph graph, BattleEntityId target)
+    internal sealed class CreateBuffNode : GraphNode
+    {
+        internal readonly GraphNode[] Callbacks;
+        private readonly GraphInputs _inputs;
+        private readonly Func<GraphContext, GraphValue> _owner;
+
+        internal CreateBuffNode(AbilityNodeDefinition data, GraphSlots slots) : base(data)
         {
-            graph.Context.Hit = target;
-            try { OnHit?.Execute(graph); }
-            finally { graph.Context.Hit = default; }
+            if (slots.Scope is not (GraphScope.WindupEnd or GraphScope.Projectile or GraphScope.ProjectileHit))
+                throw new InvalidDataException("请在技能前摇结束或弹道事件中创建 Buff。");
+            if (data.Duration <= 0) throw new InvalidDataException("Buff 持续时间必须大于 0。");
+            bool periodic = data.BuffPorts[(int)BuffCallback.BuffTickSeq] != 0;
+            if (periodic ? data.TickInterval < FixedPoint.FromRatio(1, BattleInstance.FrameRate) : data.TickInterval != 0)
+                throw new InvalidDataException("连接 OnTick 时请填写至少一帧的 tickInterval，未连接时请设为 0。");
+            _owner = slots.Read(data.Source, AbilityVariableType.Target);
+            _inputs = new GraphInputs(data, slots);
+            Callbacks = new GraphNode[data.BuffPorts.Length];
         }
+
+        internal override bool Execute(GraphContext context)
+        {
+            if (!context.Resolve(_owner(context).Target, out var owner) || !owner.Life.IsAlive ||
+                !_inputs.TryCapture(context, out var inputs)) return false;
+            var graph = new BuffGraph(this, context.Cast, owner.Id, inputs);
+            context.Battle.GetSystem<BattleSettlementSystem>().Enqueue(owner, graph);
+            return true;
+        }
+    }
+
+    internal sealed class CreateProjectileNode : GraphNode<AbilityContext>
+    {
+        internal GraphNode OnLaunch, OnHit, OnDestroy;
+        private readonly GraphInputs _inputs;
+
+        internal CreateProjectileNode(AbilityNodeDefinition data, GraphSlots slots, bool directional) : base(data, slots)
+        {
+            if (slots.Scope != GraphScope.WindupEnd) throw new InvalidDataException("请在技能前摇结束入口创建弹道。");
+            if (!directional || data.Speed <= 0 || data.Range <= 0 || data.Width.Raw < 2 || data.Limit is < 1 or > BattleSeat.Capacity)
+                throw new InvalidDataException("直线弹需要方向目标、正射程、有效宽度、正弹速与 1～10 个命中名额。");
+            _inputs = new GraphInputs(data, slots);
+        }
+
+        protected override bool Execute(AbilityContext context) =>
+            _inputs.TryCapture(context, out var inputs) &&
+            context.Battle.GetSystem<BattleProjectileSystem>().CreateProjectile(context, this, inputs);
     }
 
     internal sealed class DamageNode : ExpressionNode
     {
         private static readonly BattleTagContainer Tags = new(BattleTags.Damage_Source_Ability);
-        private readonly int _input;
+        private readonly Func<GraphContext, GraphValue> _input;
         private readonly BattleDamageType _type;
 
-        internal DamageNode(AbilityNodeDefinition data, AbilityVariableSlots slots) : base(data, slots)
+        internal DamageNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
-            _input = slots.Require(data.Source, AbilityVariableType.Target);
+            if (slots.Scope == GraphScope.Ability)
+                throw new InvalidDataException("施法动作只允许在前摇结束入口提交伤害。");
+            _input = slots.Read(data.Source, AbilityVariableType.Target);
             _type = AbilityNodeDefinition.Parse<BattleDamageType>(data.DamageType);
             if (data.Penetration < 0) throw new InvalidDataException("穿透不能为负数。");
         }
 
-        internal override bool Execute(AbilityGraph graph)
+        internal override bool Execute(GraphContext context)
         {
-            var context = graph.Context;
-            if (!Expression.TryEvaluate(context.Locals, out var amount) || amount <= 0 || amount > int.MaxValue ||
-                !context.Resolve(_input, out var target) || !target.Life.IsAlive || !BattleTargetRules.IsEnemy(context.Caster, target)) return false;
+            if (!Expression.TryEvaluate(context, out var amount) || amount <= 0 || amount > int.MaxValue ||
+                !context.Resolve(_input(context).Target, out var target) || !target.Life.IsAlive || !BattleTargetRules.IsEnemy(context.Caster, target)) return false;
             var request = new BattleDamageRequest(context.Origin, target.Id, _type, amount, Data.Penetration, Tags);
-            context.Caster.Battle.GetSystem<BattleSettlementSystem>().Enqueue(request);
+            context.Battle.GetSystem<BattleSettlementSystem>().Enqueue(request);
             return true;
         }
     }

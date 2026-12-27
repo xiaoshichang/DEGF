@@ -1,6 +1,6 @@
 {
   "format": "contract",
-  "milestones": ["M6-08", "M6-08A", "M6-08L"],
+  "milestones": ["M6-08", "M6-08A", "M6-08L", "GraphContext"],
   "intent": "使用技能编辑器的保存与读取入口核对技能图和固定施法时机。",
   "flow": "修改中断入口和扣蓝时机，保存到独立目录后重载。再分别构造空提交入口、环、缺失节点、未声明变量及类型错误。",
   "expected": "序列化内容稳定，回调顺序与发射节点事件保留，冷却仍从前摇结束起算。非法图在配置校验时被拒绝。",
@@ -11,12 +11,20 @@
     {"op": "config", "action": "ability", "id": 100201, "set": {"onHit": 8}, "as": "cycle"},
     {"op": "config", "action": "ability", "id": 100201, "set": {"onHit": 99}, "as": "missing"},
     {"op": "config", "action": "ability", "id": 100201, "set": {"damageExpression": "Unknown + 10"}, "as": "undefined"},
-    {"op": "config", "action": "ability", "id": 100201, "set": {"damageExpression": "Enemy + 10"}, "as": "wrongType"},
-    {"op": "config", "action": "ability", "id": 100201, "set": {"damageExpression": "ATK1 + 10"}, "as": "valid"}
+    {"op": "config", "action": "ability", "id": 100201, "set": {"damageExpression": "HitTarget + 10"}, "as": "wrongType"},
+    {"op": "config", "action": "ability", "id": 100201, "set": {"damageExpression": "OwnerAbility.ATK1 + 10"}, "as": "valid"},
+    {"op": "config", "action": "ability", "id": 100201, "set": {"damageExpression": "ATK1 + 10"}, "as": "implicitOwner"},
+    {"op": "config", "action": "ability", "id": 100201, "set": {"damageExpression": "Input.BaseDamage + HitIndex"}, "as": "hit"},
+    {"op": "config", "action": "ability", "id": 100201, "set": {"onDestroy": 10}, "as": "hitOutsideCallback"},
+    {"op": "config", "action": "ability", "id": 100201, "set": {"output": {"node": 11, "name": "Input.BaseDamage"}}, "as": "writeInput"},
+    {"op": "config", "action": "ability", "id": 100201, "set": {"output": {"node": 11, "name": "HitIndex"}}, "as": "writeHitIndex"},
+    {"op": "config", "action": "ability", "id": 100201, "set": {"output": {"node": 5, "name": "Caster"}}, "as": "writeCaster"}
   ],
   "checks": {
     "reload": {"stable": true, "abort": [2], "windupEnd": [5, 6, 7, 8], "onHit": 10,
       "manaCostTiming": "WindupStart", "cooldownStartTiming": "WindupEnd"},
-    "empty": false, "cycle": false, "missing": false, "undefined": false, "wrongType": false, "valid": true
+    "empty": false, "cycle": false, "missing": false, "undefined": false, "wrongType": false, "valid": true,
+    "implicitOwner": false, "hit": true, "hitOutsideCallback": false,
+    "writeInput": false, "writeHitIndex": false, "writeCaster": false
   }
 }

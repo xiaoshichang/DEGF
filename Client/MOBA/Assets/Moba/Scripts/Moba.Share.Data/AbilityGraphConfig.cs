@@ -37,31 +37,55 @@ namespace Moba.Share.Data
             if (ability.InputMode is nameof(AbilityInputMode.Hold) or nameof(AbilityInputMode.Charge) or nameof(AbilityInputMode.Toggle)
                 || ability.Conflict?.Group == AbilityActivationGroup.Independent || ability.MaxCharges != 0)
                 throw new InvalidDataException("首版节点图仅支持独占、普通冷却的单次施法。");
-            if (Nodes == null || Nodes.Length is 0 or > 128) throw new InvalidDataException("技能图需要 1～128 个节点。");
-            var variables = new AbilityVariableDefinition[Variables?.Length ?? 0];
-            for (int i = 0; i < variables.Length; ++i)
-            {
-                var variable = Variables[i] ?? throw new InvalidDataException("局部变量声明不能为空。");
-                variables[i] = new AbilityVariableDefinition(variable.Name, variable.Type);
-            }
             var sequences = new int[(int)AbilityCallback.AbilityAbortSeq + 1][];
             for (int i = 0; i < sequences.Length; ++i) sequences[i] = Sequence((AbilityCallback)i);
-            var nodes = new AbilityNodeDefinition[Nodes.Length];
-            for (int i = 0; i < nodes.Length; ++i)
-            {
-                var n = Nodes[i] ?? throw new InvalidDataException("技能节点不能为空。");
-                if (!AbilityConfig.ValidNumber(n.Speed)) throw new InvalidDataException($"节点 {n.Id} 的弹速无效。");
-                nodes[i] = new AbilityNodeDefinition(n.Id, n.Type, n.Children, n.Output, n.Source, n.Attribute, n.Expression,
-                    n.Limit, (FixedPoint)n.Speed, n.DamageType, n.Penetration, n.OnLaunch, n.OnHit, n.OnDestroy);
-            }
-            bool directional = ability.TargetType == nameof(AbilityTargetType.Direction) && ability.Shape.Width >= 0.0002;
-            return new AbilityGraphDefinition(variables, sequences, nodes, directional);
+            return new AbilityGraphDefinition(AbilityVariableConfig.Build(Variables), sequences,
+                AbilityNodeConfig.Build(Nodes), ability.TargetType == nameof(AbilityTargetType.Direction));
         }
     }
 
     [Serializable, DataContract]
-    public sealed class AbilityVariableConfig
+    public sealed class BuffGraphConfig
     {
+        [DataMember(Name = "inputs", Order = 0)] public AbilityVariableConfig[] Inputs;
+        [DataMember(Name = "variables", Order = 1)] public AbilityVariableConfig[] Variables;
+        /// <summary>OnApply 的节点序列。新实例生效时初始化局部变量或执行一次性效果。详见 <see cref="BuffGraph.Apply"/>。</summary>
+        [DataMember(Name = "buffApplySeq", Order = 2, EmitDefaultValue = false)] public int[] BuffApplySeq;
+        /// <summary>OnRefresh 的节点序列。已有实例续期后执行，保留原有层数和周期进度。详见 <see cref="BuffGraph.Refresh"/>。</summary>
+        [DataMember(Name = "buffRefreshSeq", Order = 3, EmitDefaultValue = false)] public int[] BuffRefreshSeq;
+        /// <summary>OnStackChanged 的节点序列。层数变化后按新的 StackCount 更新效果。详见 <see cref="BuffGraph.StackChanged"/>。</summary>
+        [DataMember(Name = "buffStackChangedSeq", Order = 4, EmitDefaultValue = false)] public int[] BuffStackChangedSeq;
+        /// <summary>OnTick 的节点序列。每个周期执行一次，仅此入口可读 TickIndex。详见 <see cref="BuffGraph.Tick"/>。</summary>
+        [DataMember(Name = "buffTickSeq", Order = 5, EmitDefaultValue = false)] public int[] BuffTickSeq;
+        /// <summary>OnRemove 的节点序列。实例移除时收尾，仅此入口可读 RemoveReason。详见 <see cref="BuffGraph.Remove"/>。</summary>
+        [DataMember(Name = "buffRemoveSeq", Order = 6, EmitDefaultValue = false)] public int[] BuffRemoveSeq;
+        [DataMember(Name = "nodes", Order = 7, IsRequired = true)] public AbilityNodeConfig[] Nodes;
+
+        public BuffGraphDefinition Build() => new(AbilityVariableConfig.Build(Variables), AbilityVariableConfig.Build(Inputs),
+            new[] { BuffApplySeq, BuffRefreshSeq, BuffStackChangedSeq, BuffTickSeq, BuffRemoveSeq }, AbilityNodeConfig.Build(Nodes));
+    }
+
+    [Serializable, DataContract]
+    public sealed class GraphInputConfig : AbilityVariableConfig
+    {
+        [DataMember(Name = "value", Order = 2, IsRequired = true)] public string Value;
+    }
+
+    [Serializable, DataContract]
+    public class AbilityVariableConfig
+    {
+        internal static AbilityVariableDefinition[] Build(AbilityVariableConfig[] declarations)
+        {
+            if (declarations == null) return Array.Empty<AbilityVariableDefinition>();
+            var result = new AbilityVariableDefinition[declarations.Length];
+            for (int i = 0; i < result.Length; ++i)
+            {
+                var item = declarations[i] ?? throw new InvalidDataException("变量声明不能为空。");
+                result[i] = new AbilityVariableDefinition(item.Name, item.Type, (item as GraphInputConfig)?.Value);
+            }
+            return result;
+        }
+
         [DataMember(Name = "name", Order = 0, IsRequired = true)] public string Name;
         public AbilityVariableType Type;
 
@@ -106,30 +130,82 @@ namespace Moba.Share.Data
         [NodeField("写入数值", AbilityVariableType.Number, AbilityNodeKind.Set, AbilityNodeKind.ReadAttribute, AbilityNodeKind.VectorLength)]
         [NodeField("写入向量", AbilityVariableType.Vector, AbilityNodeKind.ReadPosition)]
         [DataMember(Name = "output", Order = 5, EmitDefaultValue = false)] public string Output;
-        [NodeField("目标来源", AbilityNodeKind.GetTarget, Choices = typeof(AbilityTargetSource))]
+        [NodeField("目标来源", AbilityVariableType.Target, AbilityNodeKind.GetTarget)]
         [NodeField("读取目标", AbilityVariableType.Target, AbilityNodeKind.ReadAttribute, AbilityNodeKind.ReadPosition, AbilityNodeKind.Damage)]
+        [NodeField("Buff 持有者", AbilityVariableType.Target, AbilityNodeKind.CreateBuff)]
         [NodeField("读取向量", AbilityVariableType.Vector, AbilityNodeKind.VectorLength)]
         [DataMember(Name = "source", Order = 6, EmitDefaultValue = false)] public string Source;
         [NodeField("目标属性", AbilityNodeKind.ReadAttribute, Choices = typeof(BattleAttributeId))]
         [DataMember(Name = "attribute", Order = 7, EmitDefaultValue = false)] public string Attribute;
         [NodeField("定点表达式", AbilityNodeKind.Set, AbilityNodeKind.Condition, AbilityNodeKind.Loop, AbilityNodeKind.Branch, AbilityNodeKind.Damage)]
         [DataMember(Name = "expression", Order = 8, EmitDefaultValue = false)] public string Expression;
+        [NodeField("弹道类型", AbilityNodeKind.CreateProjectile, Choices = typeof(ProjectileType))]
+        [DataMember(Name = "projectileType", Order = 17, EmitDefaultValue = false)] public string ProjectileType;
+        [NodeField("射程（米）", AbilityNodeKind.CreateProjectile)]
+        [DataMember(Name = "range", Order = 18, EmitDefaultValue = false)] public double Range;
+        [NodeField("完整宽度（米）", AbilityNodeKind.CreateProjectile)]
+        [DataMember(Name = "width", Order = 19, EmitDefaultValue = false)] public double Width;
         [NodeField("循环上限", AbilityNodeKind.Loop)]
-        [NodeField("命中上限", AbilityNodeKind.LaunchLinear)]
+        [NodeField("命中上限", AbilityNodeKind.CreateProjectile)]
         [DataMember(Name = "limit", Order = 9, EmitDefaultValue = false)] public int Limit;
-        [NodeField("弹速 m/s", AbilityNodeKind.LaunchLinear)]
+        [NodeField("弹速 m/s", AbilityNodeKind.CreateProjectile)]
         [DataMember(Name = "speed", Order = 10, EmitDefaultValue = false)] public double Speed;
         [NodeField("伤害类型", AbilityNodeKind.Damage, Choices = typeof(BattleDamageType))]
         [DataMember(Name = "damageType", Order = 11, EmitDefaultValue = false)] public string DamageType;
         [NodeField("单次穿透", AbilityNodeKind.Damage)]
         [DataMember(Name = "penetration", Order = 12, EmitDefaultValue = false)] public int Penetration;
-        [NodeField("OnLaunch", AbilityNodeKind.LaunchLinear, Port = true)]
+        [NodeField("OnLaunch", AbilityNodeKind.CreateProjectile, Port = true)]
         [DataMember(Name = "onLaunch", Order = 13, EmitDefaultValue = false)] public int OnLaunch;
-        [NodeField("OnHit", AbilityNodeKind.LaunchLinear, Port = true)]
+        [NodeField("OnHit", AbilityNodeKind.CreateProjectile, Port = true)]
         [DataMember(Name = "onHit", Order = 14, EmitDefaultValue = false)] public int OnHit;
-        [NodeField("OnDestroy", AbilityNodeKind.LaunchLinear, Port = true)]
+        [NodeField("OnDestroy", AbilityNodeKind.CreateProjectile, Port = true)]
         [DataMember(Name = "onDestroy", Order = 15, EmitDefaultValue = false)] public int OnDestroy;
+        [NodeField("持续时间（秒）", AbilityNodeKind.CreateBuff)]
+        [DataMember(Name = "duration", Order = 22, EmitDefaultValue = false)] public double Duration;
+        [NodeField("周期间隔（秒）", AbilityNodeKind.CreateBuff)]
+        [DataMember(Name = "tickInterval", Order = 23, EmitDefaultValue = false)] public double TickInterval;
+        /// <summary>OnApply 的入口节点 ID。新实例生效时初始化局部变量或执行一次性效果。详见 <see cref="BuffGraph.Apply"/>。</summary>
+        [NodeField("持有者在结算时仍存活，新实例才生效并触发一次。\n此时 StackCount 为 1，可用 Input 初始化局部变量。\n再次执行 CreateBuff 会创建独立实例。", AbilityNodeKind.CreateBuff, Port = true)]
+        [DataMember(Name = "onApply", Order = 24, EmitDefaultValue = false)] public int OnApply;
+        /// <summary>OnRefresh 的入口节点 ID。已有实例续期后执行，保留原有层数和周期进度。详见 <see cref="BuffGraph.Refresh"/>。</summary>
+        [NodeField("按实例 ID 调用 Refresh 后触发。到期时间更新为当前时间加 duration。\n保留输入、局部变量、层数和周期进度。不会重新触发 OnApply。", AbilityNodeKind.CreateBuff, Port = true)]
+        [DataMember(Name = "onRefresh", Order = 25, EmitDefaultValue = false)] public int OnRefresh;
+        /// <summary>OnStackChanged 的入口节点 ID。层数变化后按新的 StackCount 更新效果。详见 <see cref="BuffGraph.StackChanged"/>。</summary>
+        [NodeField("SetStacks 改变层数后触发。StackCount 是新的总层数。\n初始赋层和重复设置相同层数均不触发。改层不会自动续期。", AbilityNodeKind.CreateBuff, Port = true)]
+        [DataMember(Name = "onStackChanged", Order = 26, EmitDefaultValue = false)] public int OnStackChanged;
+        /// <summary>OnTick 的入口节点 ID。每个周期执行一次，仅此入口可读 TickIndex。详见 <see cref="BuffGraph.Tick"/>。</summary>
+        [NodeField("生效满一个 tickInterval 后首次触发，TickIndex 从 1 开始，仅在此回调可读。\n刷新保留周期进度。与到期同帧时只触发 OnRemove。", AbilityNodeKind.CreateBuff, Port = true)]
+        [DataMember(Name = "onTick", Order = 27, EmitDefaultValue = false)] public int OnTick;
+        /// <summary>OnRemove 的入口节点 ID。实例移除时收尾，仅此入口可读 RemoveReason。详见 <see cref="BuffGraph.Remove"/>。</summary>
+        [NodeField("到期、持有者死亡或主动移除时触发一次。仅在此回调可读 RemoveReason。\n仍可读取最后的层数和局部变量。整局卸载时跳过此回调。", AbilityNodeKind.CreateBuff, Port = true)]
+        [DataMember(Name = "onRemove", Order = 28, EmitDefaultValue = false)] public int OnRemove;
+        [NodeField("创建时按值传入", AbilityNodeKind.CreateProjectile, AbilityNodeKind.CreateBuff)]
+        [DataMember(Name = "inputs", Order = 20, EmitDefaultValue = false)] public GraphInputConfig[] Inputs;
+        [NodeField("每个 Buff 的局部变量", AbilityNodeKind.CreateBuff)]
+        [NodeField("每枚弹道的局部变量", AbilityNodeKind.CreateProjectile)]
+        [DataMember(Name = "variables", Order = 21, EmitDefaultValue = false)] public AbilityVariableConfig[] Variables;
         [NodeField("卡片摘要")]
         [DataMember(Name = "summary", Order = 16, EmitDefaultValue = false)] public string Summary;
+
+        internal static AbilityNodeDefinition[] Build(AbilityNodeConfig[] nodes)
+        {
+            if (nodes == null || nodes.Length is 0 or > 128) throw new InvalidDataException("节点图需要 1～128 个节点。");
+            var result = new AbilityNodeDefinition[nodes.Length];
+            for (int i = 0; i < result.Length; ++i)
+            {
+                var n = nodes[i] ?? throw new InvalidDataException("节点不能为空。");
+                if (!AbilityConfig.ValidNumber(n.Speed) || !AbilityConfig.ValidNumber(n.Range) || !AbilityConfig.ValidNumber(n.Width))
+                    throw new InvalidDataException($"节点 {n.Id} 的弹速、射程或宽度无效。");
+                if (!AbilityConfig.ValidNumber(n.Duration) || !AbilityConfig.ValidNumber(n.TickInterval))
+                    throw new InvalidDataException($"节点 {n.Id} 的持续时间或周期间隔无效。");
+                result[i] = new AbilityNodeDefinition(n.Id, n.Type, n.Children, n.Output, n.Source, n.Attribute, n.Expression,
+                    n.Limit, (FixedPoint)n.Speed, n.DamageType, n.Penetration, n.OnLaunch, n.OnHit, n.OnDestroy,
+                    AbilityVariableConfig.Build(n.Inputs), AbilityVariableConfig.Build(n.Variables),
+                    n.ProjectileType, (FixedPoint)n.Range, (FixedPoint)n.Width,
+                    duration: (FixedPoint)n.Duration, tickInterval: (FixedPoint)n.TickInterval,
+                    onApply: n.OnApply, onRefresh: n.OnRefresh, onStackChanged: n.OnStackChanged, onTick: n.OnTick, onRemove: n.OnRemove);
+            }
+            return result;
+        }
     }
 }

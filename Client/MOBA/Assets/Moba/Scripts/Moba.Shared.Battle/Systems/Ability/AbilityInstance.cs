@@ -18,6 +18,7 @@ namespace Moba.Battle
             Spec = spec;
             Target = request.Target;
             Graph = spec.Ability.Graph == null ? null : new AbilityGraph(owner, spec, Target);
+            if (Graph != null) Graph.Context.Instance = this;
         }
     }
 }

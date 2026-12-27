@@ -17,57 +17,138 @@ namespace Moba.Battle
         public readonly string Name;
         public readonly AbilityVariableType Type;
 
-        public AbilityVariableDefinition(string name, AbilityVariableType type)
+        public readonly string Value;
+
+        public AbilityVariableDefinition(string name, AbilityVariableType type, string value = null)
         {
             Name = name;
             Type = type;
+            Value = value;
         }
     }
 
-    // 图加载时一次性解析变量名，所有类型共用声明顺序和同一套索引。
-    internal sealed class AbilityVariableSlots
-    {
-        private readonly Dictionary<string, (int Index, AbilityVariableType Type)> _slots = new(StringComparer.Ordinal);
+    public enum GraphScope { Ability, WindupEnd, Projectile, ProjectileHit, Buff, BuffTick, BuffRemove }
 
-        internal AbilityVariableSlots(AbilityVariableDefinition[] variables)
+    // 编辑器和编译器使用同一份属性表。只有对应的入口提供命中、周期和移除信息。
+    public readonly struct GraphProperty
+    {
+        public readonly string Name;
+        public readonly AbilityVariableType Type;
+        internal readonly Func<GraphContext, GraphValue> Read;
+
+        private GraphProperty(string name, AbilityVariableType type, Func<GraphContext, GraphValue> read)
         {
-            if (variables.Length > 64) throw new InvalidDataException("局部变量总数不能超过 64。");
-            for (int i = 0; i < variables.Length; ++i)
+            Name = name;
+            Type = type;
+            Read = read;
+        }
+
+        public static IEnumerable<GraphProperty> For(GraphScope scope)
+        {
+            yield return new GraphProperty("Caster", AbilityVariableType.Target, c => new GraphValue(c.Caster.Id));
+            switch (scope)
             {
-                var variable = variables[i];
-                string name = variable.Name;
-                if (string.IsNullOrEmpty(name) || name.Length > 32 || char.IsDigit(name[0]) || _slots.ContainsKey(name))
-                    throw new InvalidDataException($"变量「{name}」无效或重复。");
-                foreach (char ch in name)
-                    if (!(char.IsLetterOrDigit(ch) || ch == '_')) throw new InvalidDataException($"变量「{name}」包含非法字符。");
-                if (!Enum.IsDefined(typeof(AbilityVariableType), variable.Type)) throw new InvalidDataException($"变量「{name}」类型无效。");
-                _slots.Add(name, (i, variable.Type));
+                case GraphScope.Ability:
+                case GraphScope.WindupEnd:
+                    yield return new GraphProperty("Target1", AbilityVariableType.Target, c => new GraphValue(((AbilityContext)c).Target.EntityId));
+                    yield return new GraphProperty("Target2", AbilityVariableType.Target, c => new GraphValue(((AbilityContext)c).Target.SecondEntityId));
+                    yield return new GraphProperty("CastVector", AbilityVariableType.Vector, c => new GraphValue(((AbilityContext)c).Target.Vector));
+                    break;
+                case GraphScope.Projectile:
+                case GraphScope.ProjectileHit:
+                    yield return new GraphProperty("Direction", AbilityVariableType.Vector, c => new GraphValue(((ProjectileContext)c).Direction));
+                    if (scope != GraphScope.ProjectileHit) break;
+                    yield return new GraphProperty("HitTarget", AbilityVariableType.Target, c => new GraphValue(((ProjectileContext)c).HitTarget));
+                    yield return new GraphProperty("HitPosition", AbilityVariableType.Vector, c => new GraphValue(((ProjectileContext)c).HitPosition));
+                    yield return new GraphProperty("HitIndex", AbilityVariableType.Number, c => new GraphValue((FixedPoint)((ProjectileContext)c).HitIndex));
+                    break;
+                default:
+                    yield return new GraphProperty("Owner", AbilityVariableType.Target, c => new GraphValue(((BuffContext)c).Owner));
+                    yield return new GraphProperty("StackCount", AbilityVariableType.Number, c => new GraphValue((FixedPoint)((BuffContext)c).StackCount));
+                    if (scope == GraphScope.BuffTick)
+                        yield return new GraphProperty("TickIndex", AbilityVariableType.Number, c => new GraphValue((FixedPoint)((BuffContext)c).TickIndex));
+                    if (scope == GraphScope.BuffRemove)
+                        yield return new GraphProperty("RemoveReason", AbilityVariableType.Number, c => new GraphValue((FixedPoint)(int)((BuffContext)c).RemoveReason));
+                    break;
+            }
+        }
+    }
+
+    // 加载时绑定读写函数。可写目标只有当前图和显式指定的 OwnerAbility 局部变量。
+    internal sealed class GraphSlots
+    {
+        private readonly Dictionary<string, (AbilityVariableType Type, Action<GraphContext, GraphValue> Write, Func<GraphContext, GraphValue> Read)> _slots =
+            new(StringComparer.Ordinal);
+        internal readonly GraphScope Scope;
+
+        internal GraphSlots(GraphScope scope, AbilityVariableDefinition[] variables, AbilityVariableDefinition[] inputs,
+            AbilityVariableDefinition[] ownerVariables = null)
+        {
+            Scope = scope;
+            if (variables.Length + inputs.Length > 64) throw new InvalidDataException("输入和局部变量总数不能超过 64。");
+            foreach (var property in GraphProperty.For(scope))
+                _slots.Add(property.Name, (property.Type, null, property.Read));
+            for (int i = 0; i < variables.Length; ++i) Bind(variables[i], i, false);
+            for (int i = 0; i < inputs.Length; ++i) Bind(inputs[i], i, true);
+            if (ownerVariables == null) return;
+            for (int i = 0; i < ownerVariables.Length; ++i)
+            {
+                int index = i;
+                var variable = ownerVariables[i];
+                _slots.Add("OwnerAbility." + variable.Name, (variable.Type,
+                    (c, value) => c.Cast.Write(index, value),
+                    c => c.Cast.Variables[index]));
             }
         }
 
-        internal int Require(string name, AbilityVariableType type)
+        private void Bind(AbilityVariableDefinition variable, int index, bool input)
         {
-            if (name == null || !_slots.TryGetValue(name, out var slot)) throw new InvalidDataException($"未声明 {type} 变量「{name}」。");
-            if (slot.Type != type) throw new InvalidDataException($"变量「{name}」为 {slot.Type}，此处需要 {type}。");
-            return slot.Index;
+            string name = variable.Name;
+            if (string.IsNullOrEmpty(name) || name.Length > 32 || char.IsDigit(name[0]) || _slots.ContainsKey(name) ||
+                name is "Input" or "Variables" or "OwnerAbility" or "NearestEnemy" or "NearestAlly" or "HitTarget" or "HitIndex" or "HitPosition" or "TickIndex" or "RemoveReason")
+                throw new InvalidDataException($"变量「{name}」无效、重名或占用内置名称。");
+            foreach (char ch in name)
+                if (!(char.IsLetterOrDigit(ch) || ch == '_')) throw new InvalidDataException($"变量「{name}」包含非法字符。");
+            if (!Enum.IsDefined(typeof(AbilityVariableType), variable.Type)) throw new InvalidDataException($"变量「{name}」类型无效。");
+            Func<GraphContext, GraphValue> read = input ? c => c.Input[index] : c => c.Variables[index];
+            Action<GraphContext, GraphValue> write = input ? null : (c, value) => c.Write(index, value);
+            _slots.Add(name, (variable.Type, write, read));
+            _slots.Add((input ? "Input." : "Variables.") + name, _slots[name]);
+        }
+
+        internal Func<GraphContext, GraphValue> Read(string name, AbilityVariableType type)
+        {
+            if (name == null || !_slots.TryGetValue(name, out var slot)) throw new InvalidDataException($"{Scope} 中没有可读的 {type}「{name}」。");
+            if (slot.Type != type) throw new InvalidDataException($"「{name}」为 {slot.Type}，此处需要 {type}。");
+            return slot.Read;
+        }
+
+        internal Action<GraphContext, GraphValue> Output(string name, AbilityVariableType type)
+        {
+            Read(name, type);
+            return _slots[name].Write ?? throw new InvalidDataException($"「{name}」只读，请写入 variables。");
         }
     }
 
     public enum AbilityNodeKind
     {
         Sequence, Selector, Parallel, Branch, Loop, Condition,
-        Set, GetTarget, ReadAttribute, ReadPosition, VectorLength, LaunchLinear, Damage
+        Set, GetTarget, ReadAttribute, ReadPosition, VectorLength, CreateProjectile, Damage, CreateBuff
     }
 
-    public enum AbilityTargetSource { Caster, Target1, Target2, Hit, NearestEnemy, NearestAlly }
+    public enum ProjectileType { Linear }
+    public enum AbilityTargetSource { NearestEnemy, NearestAlly }
 
     /// <summary>节点只保存执行参数。坐标和编辑器选择不参与对局摘要。</summary>
     public sealed class AbilityNodeDefinition
     {
         internal readonly int Id, Limit, Penetration, OnLaunch, OnHit, OnDestroy;
         internal readonly AbilityNodeKind Kind;
-        internal readonly FixedPoint Speed;
+        internal readonly FixedPoint Speed, Range, Width, Duration, TickInterval;
+        internal readonly int[] BuffPorts;
+        internal readonly ProjectileType ProjectileType;
         internal readonly int[] Children;
+        internal readonly AbilityVariableDefinition[] Inputs, Variables;
         internal readonly string Output, Source, Attribute, Expression, DamageType;
 
         internal static T Parse<T>(string text) where T : struct, Enum
@@ -78,7 +159,11 @@ namespace Moba.Battle
         }
 
         public AbilityNodeDefinition(int id, string type, int[] children, string output, string source, string attribute,
-            string expression, int limit, FixedPoint speed, string damageType, int penetration, int onLaunch, int onHit, int onDestroy)
+            string expression, int limit, FixedPoint speed, string damageType, int penetration, int onLaunch, int onHit, int onDestroy,
+            AbilityVariableDefinition[] inputs = null, AbilityVariableDefinition[] variables = null,
+            string projectileType = null, FixedPoint range = default, FixedPoint width = default,
+            FixedPoint duration = default, FixedPoint tickInterval = default,
+            int onApply = 0, int onRefresh = 0, int onStackChanged = 0, int onTick = 0, int onRemove = 0)
         {
             Id = id;
             Kind = Parse<AbilityNodeKind>(type);
@@ -89,106 +174,153 @@ namespace Moba.Battle
             Expression = expression;
             Limit = limit;
             Speed = speed;
+            Range = range;
+            Width = width;
+            Duration = duration;
+            TickInterval = tickInterval;
+            if (Kind == AbilityNodeKind.CreateBuff)
+                BuffPorts = new[] { onApply, onRefresh, onStackChanged, onTick, onRemove };
+            else if (onApply != 0 || onRefresh != 0 || onStackChanged != 0 || onTick != 0 || onRemove != 0 || duration != 0 || tickInterval != 0)
+                throw new InvalidDataException($"节点 {id} 不支持 Buff 配置。");
+            if (Kind == AbilityNodeKind.CreateProjectile) ProjectileType = Parse<ProjectileType>(projectileType);
             DamageType = damageType;
             Penetration = penetration;
             OnLaunch = onLaunch;
             OnHit = onHit;
             OnDestroy = onDestroy;
+            Inputs = inputs == null ? Array.Empty<AbilityVariableDefinition>() : (AbilityVariableDefinition[])inputs.Clone();
+            Variables = variables == null ? Array.Empty<AbilityVariableDefinition>() : (AbilityVariableDefinition[])variables.Clone();
         }
     }
 
-    /// <summary>按技能编译一次。回调序列按声明顺序执行，可复用其他分支的子图。</summary>
-    public sealed class AbilityGraphDefinition
+    public sealed class AbilityGraphDefinition : GraphDefinition
     {
-        private readonly AbilityNode[][] _sequences;
-        private readonly AbilityVariableDefinition[] _variables;
+        public AbilityGraphDefinition(AbilityVariableDefinition[] variables, int[][] sequences, AbilityNodeDefinition[] nodes, bool directional)
+            : base(variables, Array.Empty<AbilityVariableDefinition>(), sequences, nodes, directional, false) { }
+    }
+
+    /// <summary>Buff 回调入口。枚举顺序对应 BuffGraphConfig 的序列和 CreateBuff 的事件端口。</summary>
+    public enum BuffCallback
+    {
+        /// <summary>OnApply 在实例首次生效、初始层数已写入后执行。</summary>
+        BuffApplySeq,
+        /// <summary>OnRefresh 在已有实例续期后执行，保留原周期进度。</summary>
+        BuffRefreshSeq,
+        /// <summary>OnStackChanged 在层数变化后执行，StackCount 为新的总层数。</summary>
+        BuffStackChangedSeq,
+        /// <summary>OnTick 在周期到达时执行，只有该入口能读取 TickIndex。</summary>
+        BuffTickSeq,
+        /// <summary>OnRemove 在实例移除时执行，只有该入口能读取 RemoveReason。</summary>
+        BuffRemoveSeq
+    }
+
+    public sealed class BuffGraphDefinition : GraphDefinition
+    {
+        public BuffGraphDefinition(AbilityVariableDefinition[] variables, AbilityVariableDefinition[] inputs,
+            int[][] sequences, AbilityNodeDefinition[] nodes)
+            : base(variables, inputs, sequences, nodes, false, true) { }
+    }
+
+    public abstract class GraphDefinition
+    {
+        private readonly GraphNode[][] _sequences;
+        internal readonly AbilityVariableDefinition[] Variables, Inputs;
         private readonly AbilityNodeDefinition[] _nodes;
         internal FixedPoint MaxLinearSpeed { get; }
-        internal ReadOnlySpan<AbilityVariableDefinition> Variables => _variables;
-        internal ReadOnlySpan<AbilityNode> Sequence(AbilityCallback entry) => _sequences[(int)entry];
 
-        public AbilityGraphDefinition(AbilityVariableDefinition[] variables, int[][] sequences, AbilityNodeDefinition[] nodes, bool directional)
+        internal bool Invoke(int entry, GraphContext context)
         {
-            _variables = (AbilityVariableDefinition[])variables.Clone();
-            var slots = new AbilityVariableSlots(_variables);
+            foreach (var node in _sequences[entry])
+                if (!node.Execute(context)) return false;
+            return true;
+        }
+
+        internal GraphDefinition(AbilityVariableDefinition[] variables, AbilityVariableDefinition[] inputs,
+            int[][] sequences, AbilityNodeDefinition[] nodes, bool directional, bool buff)
+        {
+            Variables = (AbilityVariableDefinition[])variables.Clone();
+            Inputs = (AbilityVariableDefinition[])inputs.Clone();
             _nodes = (AbilityNodeDefinition[])nodes.Clone();
             Array.Sort(_nodes, (a, b) => a.Id.CompareTo(b.Id));
-            var byId = new Dictionary<int, AbilityNode>();
+            var byId = new Dictionary<int, AbilityNodeDefinition>();
             foreach (var data in _nodes)
             {
                 if (data.Id <= 0 || byId.ContainsKey(data.Id)) throw new InvalidDataException($"节点 ID {data.Id} 无效或重复。");
-                AbilityNode node;
-                try { node = AbilityNode.Create(data, slots, directional); }
-                catch (InvalidDataException ex) { throw new InvalidDataException($"节点 {data.Id} ({data.Kind})：{ex.Message}", ex); }
-                if (data.Kind == AbilityNodeKind.LaunchLinear) MaxLinearSpeed = FixedMath.Max(MaxLinearSpeed, data.Speed);
-                byId.Add(data.Id, node);
-                if (node is not LaunchLinearNode && (data.OnLaunch != 0 || data.OnHit != 0 || data.OnDestroy != 0))
+                byId.Add(data.Id, data);
+                if (data.Kind == AbilityNodeKind.CreateProjectile) MaxLinearSpeed = FixedMath.Max(MaxLinearSpeed, data.Speed);
+                else if (data.OnLaunch != 0 || data.OnHit != 0 || data.OnDestroy != 0)
                     throw new InvalidDataException($"节点 {data.Id} 不支持弹道事件。");
+                if (data.Kind is not (AbilityNodeKind.CreateProjectile or AbilityNodeKind.CreateBuff) &&
+                    (data.Inputs.Length > 0 || data.Variables.Length > 0))
+                    throw new InvalidDataException($"节点 {data.Id} 不支持输入和局部变量。");
             }
-            if (sequences[(int)AbilityCallback.AbilityWindupEndSeq] is not { Length: > 0 })
+            if (!buff && sequences[(int)AbilityCallback.AbilityWindupEndSeq] is not { Length: > 0 })
                 throw new InvalidDataException("请在 AbilityGraphConfig 的 AbilityWindupEndSeq 序列中连接技能效果。");
             var seen = new HashSet<int>();
             var stack = new HashSet<int>();
             int budget = 0;
 
-            AbilityNode Resolve(int from, int id)
+            // 同一段配置可由不同创建节点复用。每条入口按自己的可见变量编译，不能串用另一条入口的槽位。
+            GraphNode Link(int id, GraphSlots slots, int multiplier)
             {
-                if (!byId.TryGetValue(id, out var child))
-                    throw new InvalidDataException($"节点 {from} 指向不存在的节点 {id}。");
-                return child;
-            }
-
-            void Link(AbilityNode n, Scope scope, int multiplier)
-            {
-                var data = n.Data;
-                if (!stack.Add(data.Id)) throw new InvalidDataException($"节点 {data.Id} 形成环，请使用 Loop。");
-                seen.Add(data.Id);
+                if (!byId.TryGetValue(id, out var data))
+                    throw new InvalidDataException($"找不到节点 {id}。");
+                if (!stack.Add(id)) throw new InvalidDataException($"节点 {id} 形成环，请使用 Loop。");
+                seen.Add(id);
                 budget += multiplier;
                 if (budget > 512 || stack.Count > 32) throw new InvalidDataException("图超过 512 次访问或 32 层深度。");
-                if (n is GetTargetNode && data.Source == nameof(AbilityTargetSource.Hit) && scope != Scope.Hit)
-                    throw new InvalidDataException("Hit 目标仅在发射节点的 OnHit 子流程中可用。");
-                if (n is DamageNode && scope == Scope.Lifecycle)
-                    throw new InvalidDataException("伤害只能在前摇结束入口或弹道事件中结算。");
-                if (n is LaunchLinearNode launch)
+                GraphNode node;
+                try { node = GraphNode.Create(data, slots, directional); }
+                catch (InvalidDataException ex) { throw new InvalidDataException($"节点 {id} ({data.Kind})：{ex.Message}", ex); }
+                if (node is CreateProjectileNode launch)
                 {
-                    if (scope != Scope.WindupEnd) throw new InvalidDataException("请在前摇结束入口发射弹道。");
-                    AbilityNode Callback(int id, Scope source)
+                    var projectile = new GraphSlots(GraphScope.Projectile, data.Variables, data.Inputs, Variables);
+                    if (data.OnLaunch != 0) launch.OnLaunch = Link(data.OnLaunch, projectile, multiplier);
+                    if (data.OnDestroy != 0) launch.OnDestroy = Link(data.OnDestroy, projectile, multiplier);
+                    if (data.OnHit != 0)
+                        launch.OnHit = Link(data.OnHit, new GraphSlots(GraphScope.ProjectileHit, data.Variables, data.Inputs, Variables), multiplier);
+                }
+                if (node is CreateBuffNode create)
+                {
+                    var local = new GraphSlots(GraphScope.Buff, data.Variables, data.Inputs, Variables);
+                    for (int i = 0; i < data.BuffPorts.Length; ++i)
                     {
-                        if (id == 0) return null;
-                        var child = Resolve(data.Id, id);
-                        Link(child, source, multiplier);
-                        return child;
+                        if (data.BuffPorts[i] == 0) continue;
+                        var scope = BuffScope((BuffCallback)i);
+                        var nested = scope == GraphScope.Buff ? local : new GraphSlots(scope, data.Variables, data.Inputs, Variables);
+                        create.Callbacks[i] = Link(data.BuffPorts[i], nested, multiplier);
                     }
-                    launch.OnLaunch = Callback(data.OnLaunch, Scope.Projectile);
-                    launch.OnHit = Callback(data.OnHit, Scope.Hit);
-                    launch.OnDestroy = Callback(data.OnDestroy, Scope.Projectile);
                 }
-                for (int i = 0; i < n.Children.Length; ++i)
-                {
-                    var child = Resolve(data.Id, data.Children[i]);
-                    n.Children[i] = child;
-                    Link(child, scope, n is LoopNode ? multiplier * data.Limit : multiplier);
-                }
-                stack.Remove(data.Id);
+                for (int i = 0; i < node.Children.Length; ++i)
+                    node.Children[i] = Link(data.Children[i], slots, node is LoopNode ? multiplier * data.Limit : multiplier);
+                stack.Remove(id);
+                return node;
             }
-            _sequences = new AbilityNode[sequences.Length][];
+
+            var defaults = new GraphSlots(buff ? GraphScope.Buff : GraphScope.Ability, Variables, Inputs);
+            _sequences = new GraphNode[sequences.Length][];
             for (int i = 0; i < sequences.Length; ++i)
             {
-                var ids = sequences[i] ?? Array.Empty<int>();
-                var callback = (AbilityCallback)i;
-                var sequence = _sequences[i] = new AbilityNode[ids.Length];
-                for (int j = 0; j < ids.Length; ++j)
+                var scope = buff ? BuffScope((BuffCallback)i) : (AbilityCallback)i == AbilityCallback.AbilityWindupEndSeq ? GraphScope.WindupEnd : GraphScope.Ability;
+                var ids = sequences[i];
+                if (ids == null || ids.Length == 0)
                 {
-                    if (!byId.TryGetValue(ids[j], out var child))
-                        throw new InvalidDataException($"{callback} 指向不存在的节点 {ids[j]}。");
-                    sequence[j] = child;
-                    Link(child, callback == AbilityCallback.AbilityWindupEndSeq ? Scope.WindupEnd : Scope.Lifecycle, 1);
+                    _sequences[i] = Array.Empty<GraphNode>();
+                    continue;
                 }
+                var slots = scope == defaults.Scope ? defaults : new GraphSlots(scope, Variables, Inputs);
+                var sequence = _sequences[i] = new GraphNode[ids.Length];
+                for (int j = 0; j < ids.Length; ++j) sequence[j] = Link(ids[j], slots, 1);
             }
             if (seen.Count != nodes.Length) throw new InvalidDataException("存在未连接到入口的节点。");
         }
 
-        private enum Scope { Lifecycle, WindupEnd, Projectile, Hit }
+        private static GraphScope BuffScope(BuffCallback callback) => callback switch
+        {
+            BuffCallback.BuffTickSeq => GraphScope.BuffTick,
+            BuffCallback.BuffRemoveSeq => GraphScope.BuffRemove,
+            _ => GraphScope.Buff
+        };
 
         internal void Hash(Action<long> add)
         {
@@ -197,12 +329,18 @@ namespace Moba.Battle
                 add(s?.Length ?? 0);
                 if (s != null) foreach (char c in s) add(c);
             }
-            add(_variables.Length);
-            foreach (var variable in _variables)
+            void Declarations(AbilityVariableDefinition[] declarations)
             {
-                Text(variable.Name);
-                add((int)variable.Type);
+                add(declarations.Length);
+                foreach (var variable in declarations)
+                {
+                    Text(variable.Name);
+                    add((int)variable.Type);
+                    Text(variable.Value);
+                }
             }
+            Declarations(Variables);
+            Declarations(Inputs);
             foreach (var sequence in _sequences)
             {
                 add(sequence.Length);
@@ -220,12 +358,23 @@ namespace Moba.Battle
                 Text(n.Attribute);
                 Text(n.Expression);
                 Text(n.DamageType);
+                add((int)n.ProjectileType);
+                add(n.Range.Raw);
+                add(n.Width.Raw);
                 add(n.Speed.Raw);
                 add(n.Limit);
                 add(n.Penetration);
                 add(n.OnLaunch);
                 add(n.OnHit);
                 add(n.OnDestroy);
+                if (n.Kind == AbilityNodeKind.CreateBuff)
+                {
+                    add(n.Duration.Raw);
+                    add(n.TickInterval.Raw);
+                    foreach (int port in n.BuffPorts) add(port);
+                }
+                Declarations(n.Inputs);
+                Declarations(n.Variables);
             }
         }
     }

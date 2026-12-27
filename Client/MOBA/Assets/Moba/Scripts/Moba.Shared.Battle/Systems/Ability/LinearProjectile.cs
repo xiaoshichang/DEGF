@@ -10,32 +10,30 @@ namespace Moba.Battle
         private readonly List<(Geometry2D.ContactTime Time, BattleEntityId Target)> _contacts = new();
         private readonly List<BattleEntityId> _hits = new();
         private readonly FixedPoint _radius;
-        private readonly AbilityGraph _graph;
-        internal AbilityContext Context => _graph.Context;
-        private readonly LaunchLinearNode _launch;
-        internal int NodeId => _launch.Data.Id;
-        internal int Limit => _launch.Data.Limit;
+        internal ProjectileGraph Graph { get; }
+        internal ProjectileContext Context => Graph.Context;
+        internal int NodeId => Graph.Node.Data.Id;
+        internal int Limit => Graph.Node.Data.Limit;
         internal FixedPoint Remaining { get; private set; }
         internal IReadOnlyList<BattleEntityId> Hits => _hits;
-        internal override AbilitySlot Slot => Context.Spec.Slot;
-        internal override FixedVector2 Step => Context.Target.Vector * FixedMath.Min(StepDistance, Remaining);
+        internal override AbilitySlot Slot => Context.OwnerAbility.Spec.Slot;
+        internal override FixedVector2 Step => Context.Direction * FixedMath.Min(StepDistance, Remaining);
 
-        internal LinearProjectile(uint id, AbilityGraph graph, LaunchLinearNode launch)
-            : base(id, graph.Context.Caster.Transform.Position, launch.Data.Speed, graph.Context.Origin)
+        internal LinearProjectile(ProjectileGraph graph)
+            : base(graph.Context.ProjectileId, graph.Context.Caster.Transform.Position, graph.Node.Data.Speed, graph.Context.Origin)
         {
-            _graph = graph;
-            Remaining = Context.Spec.CastRange;
-            _radius = Context.Spec.Ability.Shape.Width / 2;
-            _launch = launch;
+            Graph = graph;
+            Remaining = graph.Node.Data.Range;
+            _radius = graph.Node.Data.Width / 2;
         }
 
-        internal override void OnDestroy() => _launch.OnDestroy?.Execute(_graph);
+        internal override void OnDestroy() => Graph.Destroy();
 
         internal override bool Move(BattleInstance battle, BattleEntitySystem entities, FixedPoint distance)
         {
             _contacts.Clear();
             var circle = new Circle2D(Position, _radius);
-            var motion = Context.Target.Vector * distance;
+            var motion = Context.Direction * distance;
             foreach (var entity in entities.Entities)
             {
                 if (entity is not BattleHero hero || !hero.Life.IsAlive || !BattleTargetRules.IsEnemy(Context.Caster, hero)
@@ -59,7 +57,8 @@ namespace Moba.Battle
             {
                 _hits.Add(contact.Target);
                 battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, contact.Target, 0, Origin.Instigator, Origin.ActionSequence));
-                _launch.Hit(_graph, contact.Target);
+                var position = contact.Time.Evaluate(new Geometry2D.WideVector(Position), new Geometry2D.WideVector(motion), 1);
+                Graph.Hit(contact.Target, position, _hits.Count - 1);
                 if (_hits.Count == Limit) return false;
             }
             if (distance >= Remaining) return false;

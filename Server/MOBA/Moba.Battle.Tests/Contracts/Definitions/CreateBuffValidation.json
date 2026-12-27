@@ -1,0 +1,51 @@
+{
+  "format": "contract",
+  "milestones": ["GraphContext"],
+  "intent": "创建 Buff 时按创建方绑定输入，回调中按 Buff 的作用域检查读写权限和生命周期。",
+  "flow": "校验合法的周期回调，再尝试写入输入、读取已退出的命中上下文、在错误回调读取周期序号或遗漏周期参数。",
+  "expected": "仅合法配置能加载。独立 Buff 图没有隐式 OwnerAbility。",
+  "initial": {"seed": 100, "duration": 1, "heroes": []},
+  "inputs": [
+    {"op": "config", "action": "ability", "id": 100201, "as": "valid", "set": {"graph": {
+      "variables": [{"name": "N", "type": "Number"}], "abilityWindupEndSeq": [1], "nodes": [
+        {"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 1, "tickInterval": 0.2, "onTick": 2,
+          "inputs": [{"name": "Base", "type": "Number", "value": "N + 1"}]},
+        {"id": 2, "type": "Set", "output": "OwnerAbility.N", "expression": "Input.Base + TickIndex"}
+      ]
+    }}},
+    {"op": "config", "action": "ability", "id": 100201, "as": "readOnly", "set": {"graph": {
+      "abilityWindupEndSeq": [1], "nodes": [
+        {"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 1, "onApply": 2,
+          "inputs": [{"name": "Base", "type": "Number", "value": "1"}]},
+        {"id": 2, "type": "Set", "output": "Input.Base", "expression": "2"}
+      ]
+    }}},
+    {"op": "config", "action": "ability", "id": 100201, "as": "expiredHit", "set": {"graph": {
+      "abilityWindupEndSeq": [1], "nodes": [
+        {"id": 1, "type": "CreateProjectile", "projectileType": "Linear", "speed": 18, "range": 14, "width": 0.36, "limit": 1, "onHit": 2},
+        {"id": 2, "type": "CreateBuff", "source": "HitTarget", "duration": 1, "onApply": 3},
+        {"id": 3, "type": "Damage", "source": "HitTarget", "damageType": "True", "expression": "1"}
+      ]
+    }}},
+    {"op": "config", "action": "ability", "id": 100201, "as": "wrongCallback", "set": {"graph": {
+      "abilityWindupEndSeq": [1], "nodes": [
+        {"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 1, "onRefresh": 2},
+        {"id": 2, "type": "Condition", "expression": "TickIndex"}
+      ]
+    }}},
+    {"op": "config", "action": "ability", "id": 100201, "as": "noInterval", "set": {"graph": {
+      "abilityWindupEndSeq": [1], "nodes": [
+        {"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 1, "onTick": 2},
+        {"id": 2, "type": "Condition", "expression": "TickIndex"}
+      ]
+    }}},
+    {"op": "graph", "action": "apply", "as": "noOwnerAbility", "graph": {
+      "variables": [{"name": "N", "type": "Number"}],
+      "buffApplySeq": [1], "nodes": [{"id": 1, "type": "Condition", "expression": "OwnerAbility.N"}]
+    }}
+  ],
+  "checks": {
+    "valid": true, "readOnly": false, "expiredHit": false, "wrongCallback": false, "noInterval": false,
+    "noOwnerAbility": {"throws": "InvalidDataException", "contains": ["OwnerAbility.N"]}
+  }
+}

@@ -141,7 +141,7 @@ Attack（3）的 ActionSequence 对应当前普攻或技能动作，其他动画
 **冷却与弹道**　Cooldown1～3 和 NextAttackTime 为开局后的定点秒数。每名发射者的 Projectiles 按递增 ID 存放，最多 64 枚。
 每项按 ActionSequence、Damage、Id、LaunchTime、Position、Slot、Step、TargetId 编码，共 40 字节。
 追踪弹的 Slot 为普攻，Damage 为正，TargetId 为原敌人，Step 为零。直线弹使用技能槽，Step 为下一步的表现位移，Damage 与 TargetId 为零。
-发射者死亡不会撤箭。客户端只插值显示。技能图局部变量、弹道发射节点 ID、命中去重表、剩余射程和积分余数由权威端维护并纳入模拟摘要。
+发射者死亡不会撤箭。客户端只插值显示。技能图局部变量、每枚弹道的输入快照和局部变量、原施法共享变量、弹道发射节点 ID、命中去重表、剩余射程和积分余数由权威端维护并纳入模拟摘要。Buff 的实例 ID、来源和持有者、创建节点、生效与到期时间、周期次数、层数、输入、局部变量和原施法上下文也计入模拟摘要。当前帧快照不下发 Buff 实例。
 
 ## 当步事件
 

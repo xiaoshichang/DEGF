@@ -101,10 +101,16 @@ namespace Moba.Battle
                 _active.Add(new TrackingProjectile(checked(++LastId), origin, speed, hit));
         }
 
-        internal bool LaunchLinear(AbilityGraph graph, LaunchLinearNode launch)
+        internal bool CreateProjectile(AbilityContext source, CreateProjectileNode node, GraphValue[] inputs)
         {
-            if (!HasSpace(graph.Context.Caster.Id)) return false;
-            _active.Add(new LinearProjectile(checked(++LastId), graph, launch));
+            if (!HasSpace(source.Caster.Id)) return false;
+            var graph = new ProjectileGraph(checked(++LastId), source, node, inputs);
+            _active.Add(node.Data.ProjectileType switch
+            {
+                ProjectileType.Linear => new LinearProjectile(graph),
+                _ => throw new System.ArgumentOutOfRangeException(nameof(node))
+            });
+            graph.Launch();
             return true;
         }
 

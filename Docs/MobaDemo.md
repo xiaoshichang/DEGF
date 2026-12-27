@@ -400,17 +400,26 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | 从右侧出端口拖到目标的左侧进端口 | 建立连线。回调和 `Sequence` 按执行顺序从左向右串联。在中间插入新节点时保留后续节点 |
 | 从出端口拖到空白处松开 | 直接选择节点类型，创建节点并接到该位置。取消菜单保留原连线 |
 | 从已连接的进端口拖到空白处 | 断开该引用。顺序链的前后节点自动接续 |
-| 从已有进端口拖到另一个节点 | 改接目标。真、假分支和弹道事件分别使用独立端口 |
+| 从已有进端口拖到另一个节点 | 改接目标。真、假分支、弹道事件和 Buff 回调分别使用独立端口 |
 
 事件和单个分支各引用一个节点。在这类节点后继续串联时，编辑器会用 `Sequence` 包含原节点和新节点。
-弹道事件从发射节点的黄色端口引出，独立于主流程的出端口。
+弹道事件和 Buff 回调从创建节点的黄色端口引出，独立于主流程的出端口。
 
-**节点卡片**　标题采用 `#08 [LaunchLinear]` 格式。选中后，右侧按字段上的 `NodeField` 标注反射生成参数和变量选择控件。连线只在画布中编辑。
+**节点卡片**　标题采用 `#08 [CreateProjectile]` 格式。选中后，右侧按字段上的 `NodeField` 标注反射生成参数和变量选择控件。连线只在画布中编辑。
 每个节点可单独填写“卡片摘要”，留空时按类型生成。摘要可用面板列出的字段名作为占位符。
 例如 `穿透箭 · {Speed} m/s · 最多 {Limit} 人` 随弹速和命中上限变化。摘要与画布坐标只影响编辑器显示。
 
-**局部变量**　`AbilityGraphConfig.Variables` 按声明顺序保存变量名和类型。同一张图最多声明 64 个变量，跨类型也不能重名。
-节点下拉框只列出类型匹配的变量。重命名或更改类型时需同步修改引用和表达式，校验通过后点“保存 JSON”。
+**求值上下文**　每次施法、每枚技能弹道和每个 Buff 各有一个 `GraphContext`。节点直接在该上下文执行。`CreateProjectile` 和 `CreateBuff` 的事件端口沿用同一张可视化图，端口下的节点分别在对应的弹道或 Buff 上下文执行。进入子序列不会创建新的上下文。
+
+| 数据 | 声明和使用 | 写入权限 |
+| --- | --- | --- |
+| `Input` | 选中 `CreateProjectile` 或 `CreateBuff` 在 `inputs` 声明名称、类型和 `value`。数值表达式在创建时求值一次，向量和目标复制源向量或实体 ID。后续用 `Input.BaseDamage` 读取 | 只读 |
+| `Variables` | 选中入口配置技能局部变量，选中 `CreateProjectile` 或 `CreateBuff` 配置每个实例自己的 `variables`。`HitDamage` 和 `Variables.HitDamage` 等价 | 当前实例可读写 |
+| 内置属性 | 引擎提供 `Caster`、施法目标 `Target1` 和 `Target2`、瞄准向量或落点 `CastVector`、弹道方向 `Direction` 等。命中时额外提供 `HitTarget`、`HitPosition` 和 `HitIndex` | 只读 |
+
+`OwnerAbility.变量名` 直接访问创建弹道或 Buff 的那次施法的局部变量。例如两枚箭都执行 `Set(OwnerAbility.Count, OwnerAbility.Count + 1)` 会共同累加，写 `Count` 只影响本箭。箭先按发射顺序推进，各自按接触顺序触发命中。后摇结束、被打断或同一英雄再次施法都不会改变旧箭的 `OwnerAbility`。同一实例的多个事件可以共用局部变量，事件输入仅在对应回调内可读。
+
+每个上下文的输入和局部变量合计最多 64 项，同一上下文内不能重名。编辑器根据节点入口和类型过滤候选，输出只能选择可写变量。共享子图在每个入口分别编译变量绑定。修改名称或类型后需同步修改引用和表达式，校验通过后点“保存 JSON”。
 
 | 类型 | 初值 | 用途 |
 | --- | --- | --- |
@@ -459,33 +468,50 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `Sequence` / `Selector` | 按连线顺序执行。顺序遇失败停止，选择遇成功停止 |
 | `Parallel` | 同一逻辑步启动所有分支，按连线顺序读写共享局部变量，全部成功才返回成功。独立弹道随后各自推进 |
 | `Condition` / `Branch` / `Loop` | 表达式非零为真。条件返回真假，分支选择两条线之一，循环每轮重算条件，最多 1～64 次，子节点失败即停止 |
-| `GetTarget` | 从 Caster、Target1、Target2、Hit、NearestEnemy 或 NearestAlly 取目标写入变量。最近目标按施法距离搜索，距离相同取较小实体 ID。取不到时清空并返回失败 |
+| `GetTarget` | 读取当前可见的目标或用 `NearestEnemy`、`NearestAlly` 查找最近目标，写入目标变量。最近目标从施法者位置按当前图的搜索距离查找，距离相同取较小实体 ID。取不到时清空并返回失败 |
 | `ReadAttribute` | 读取目标当前的 `BattleAttributeId` 属性并写入数值变量，例如选择 Target1 后将 AttackDamage 写到 ATK1 |
 | `ReadPosition` | 读取 `Target` 变量所指单位的当前位置，写入 `Vector` 变量 |
 | `VectorLength` | 读取 `Vector` 变量的长度，写入 `Number` 变量，可继续参与定点表达式 |
 | `Set` | 将定点表达式写入数值变量，例如 `ATK1 + 10` 或 `Count + 1`。支持括号、加减乘除、比较、逻辑与或非，除零和溢出返回失败 |
-| `LaunchLinear` | 在前摇结束入口沿已锁定方向发射。使用技能射程和完整宽度，节点设置弹速、命中人数上限和事件连线 |
-| `Damage` | 在前摇结束入口或弹道事件中向存活敌人发起物理、魔法或真实伤害请求，表达式给出原始伤害，穿透只对本次请求生效 |
+| `CreateProjectile` | 在前摇结束入口创建弹道。当前支持 `projectileType = Linear`，节点独立设置 `speed`、`range`、`width`（完整宽度）、`limit`（命中人数上限）、输入和局部变量。新节点默认从瞄准配置复制射程和宽度 |
+| `CreateBuff` | 从前摇结束入口或弹道事件给 `source` 指定的存活单位添加 Buff。配置 `duration`、`tickInterval`（秒）、输入、局部变量和五个事件端口 |
+| `Damage` | 在前摇结束入口、弹道事件或 Buff 回调中向存活敌人发起物理、魔法或真实伤害请求，表达式给出原始伤害，穿透只对本次请求生效 |
 
 **弹道事件**　每枚箭保留发射节点和本次施法的上下文。即使动作已结束，箭仍沿原节点的连线执行。
-同一次施法发射的多枚箭共享局部变量，各自记录命中过的单位。三个事件均可选，事件子流程的返回值不决定弹道是否继续飞行。
+每枚箭独立记录命中过的单位。三个事件均可选，事件子流程的返回值不决定弹道是否继续飞行。
 
 | 发射节点端口 | 触发时机 |
 | --- | --- |
 | `OnLaunch` | 弹道加入在途列表后触发一次 |
-| `OnHit` | 每次接触新目标时触发。仅此子流程能通过 `GetTarget(Hit)` 读取本次接触的目标 |
+| `OnHit` | 每次接触新目标时触发。仅此子流程可读取 `HitTarget`、首次接触时的弹心 `HitPosition`、从 0 开始的命中序号 `HitIndex` |
 | `OnDestroy` | 达到命中上限、飞完射程或飞出地图时触发一次。最后一次命中先于销毁，对局卸载时直接清理 |
 
-**贯阵神箭**　在初始化时清零 HitCount。0.15 秒前摇到期并通过复核后，动作系统扣除 40 点法力，开始 6 秒冷却。
+**贯阵神箭**　在初始化时设置 `DamageDecay = 0.25`。0.15 秒前摇到期并通过复核后，动作系统扣除 40 点法力，开始 6 秒冷却。
 `AbilityWindupEndSeq` 将施法者攻击力写入 ATK1，保存 RawDamage = ATK1 + 65 并发射直线弹。动作随后进入 0.15 秒后摇。
 箭以 18 米/秒从英雄中心直线飞行，发射步停在起点，下一步开始推进，射程 14 米，完整宽度 0.36 米，可越过低墙。
 按箭和英雄的相对运动扫掠，读取战斗碰撞半径，接触时间相同按实体 ID 排序。每枚箭最多命中三个不同敌人。
-发射节点的 `OnHit` 子流程读取 Hit，提交 `RawDamage * (1 - HitCount * 0.25)` 物理伤害和 10 点穿透，随后递增 HitCount。护盾全额吸收也算一次命中。
+发射时把 `RawDamage` 复制到 `Input.BaseDamage`。`OnHit` 计算 `HitDamage = Input.BaseDamage * (1 - HitIndex * OwnerAbility.DamageDecay)`，向 `HitTarget` 提交物理伤害和 10 点穿透。护盾全额吸收也算一次命中。见[多箭隔离与共享用例](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/ProjectileContexts.json)。
 
-**扩展**　在共享战斗库继承 [AbilityNode](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/AbilityNode.cs)，
-在 `AbilityNodeKind` 和 `AbilityNode.Create` 登记新节点。用 `AbilityNodeConfig` 的 `NodeField` 标注指定适用节点、变量类型、枚举或事件端口。
+**Buff 回调**　将鼠标悬停在 `CreateBuff` 的回调名称或黄色端口上，可查看触发条件和可读数据。`CreateBuff` 每执行一次都会独立捕获 `inputs`。例如从 `OnHit` 拉出 `CreateBuff`，默认 `source = HitTarget`。把弹道的 `HitDamage` 传入 `Base`，在 `OnTick` 中用 `Input.Base * StackCount` 对 `Owner` 造成伤害。要在多枚箭和多个 Buff 间累计次数，在技能上声明 `Count`，各回调写 `OwnerAbility.Count`。弹道销毁后原施法仍可访问。要在 Buff 中保留命中位置，请在创建时显式传入 `HitPosition`。
+
+`Owner` 是持有效果的单位，`Caster` 是施法者。权威端按提交顺序结算，如果前面的伤害已致死，跳过该次施加。每次生效分配独立的局内 ID。相同目标、相同来源也不会自动合并。回调返回值只影响该次子流程。
+
+| 创建节点端口 | 触发时机 |
+| --- | --- |
+| `OnApply` | 新实例登记后执行一次，初始 `StackCount` 为 1。可用 `Input` 初始化局部变量，或立即结算第一次伤害。初始赋层不会触发 `OnStackChanged` |
+| `OnRefresh` | 按实例 ID 调用 `BattleBuffSystem.Refresh`，到期时间更新为当前时间加 `duration`。保留输入、局部变量和原周期进度 |
+| `OnStackChanged` | `SetStacks` 改变层数后触发，`StackCount` 为新的总层数。重复设置相同层数不会触发。改层不会自动续期 |
+| `OnTick` | 从生效时间起每隔 `tickInterval` 秒执行，`TickIndex` 从 1 开始。连接此端口时至少间隔一帧，未连接时设为 0 |
+| `OnRemove` | 到期、持有者死亡或按 ID 主动移除时触发一次，`RemoveReason` 为 `BuffRemoveReason` 的数值。到期和周期同帧时优先移除。对局卸载直接清理 |
+
+例如一个 Buff 的 `duration` 为 3 秒，`tickInterval` 为 1 秒。生效时执行 `OnApply`，第 1 秒和第 2 秒分别执行 `OnTick`，第 3 秒到期只执行 `OnRemove`。如果第 1.5 秒调用 `Refresh`，此时执行 `OnRefresh`，到期时间推到第 4.5 秒。后续周期仍在第 2、3、4 秒触发，`TickIndex` 依次为 2、3、4。
+
+参见[多实例和施法共享](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/CreateBuffContexts.json)、[刷新和移除](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/CreateBuffLifecycle.json)、[同帧结算](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/CreateBuffSettlement.json)与[作用域校验](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/CreateBuffValidation.json)。独立的 `BuffGraphConfig` 仍由调用方驱动[生命周期回调](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/BuffContext.json)，没有 `OwnerAbility`。
+
+**扩展**　在共享战斗库继承 [GraphNode](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/AbilityNode.cs)，
+在 `AbilityNodeKind` 和 `GraphNode.Create` 登记新节点。通用节点直接实现 `Execute(GraphContext)`，限定上下文的节点继承 `GraphNode<TContext>`。用 `AbilityNodeConfig` 的 `NodeField` 标注指定适用节点、变量类型、枚举或事件端口。
 [编辑器](../Client/MOBA/Assets/Moba/Editor/AbilityEditorWindow.Graph.cs)按节点类型缓存反射结果，可在 `Brief` 中定义该类型的默认卡片摘要。
-节点只持有参数和变量索引，执行状态放入上下文。新增弹道行为继承 `BattleProjectile`，复用编号、固定步长积分和发布流程。
+节点只持有参数和编译后的变量绑定，执行状态放入上下文。新增弹道行为继承 `BattleProjectile`，复用编号、固定步长积分和发布流程。
 新增影响后续模拟的状态要同步更新回放摘要，新增表现字段需核对[快照协议](Protocol/MobaBattleFrameSnapshot.md)。
 
 ### 战斗标签
@@ -806,6 +832,7 @@ dotnet test Server/MOBA/Moba.Battle.Tests --filter "Milestone=M6-04"
 dotnet test Server/MOBA/Moba.Battle.Tests --filter "Milestone=M6-05"
 dotnet test Server/MOBA/Moba.Battle.Tests --filter "Milestone=M6-06"
 dotnet test Server/MOBA/Moba.Battle.Tests --filter "Milestone=M6-08"
+dotnet test Server/MOBA/Moba.Battle.Tests --filter "Milestone=GraphContext"
 dotnet run --project Server/MOBA/Moba.Battle.Tools -- sample example.json
 dotnet run --project Server/MOBA/Moba.Battle.Tools -- verify example.json
 dotnet run --project Server/MOBA/Moba.Battle.Tools -- play example.json

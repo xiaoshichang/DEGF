@@ -21,15 +21,7 @@
   "graph": {
     "variables": [
       {
-        "name": "ATK1",
-        "type": "Number"
-      },
-      {
-        "name": "RawDamage",
-        "type": "Number"
-      },
-      {
-        "name": "HitCount",
+        "name": "DamageDecay",
         "type": "Number"
       },
       {
@@ -37,8 +29,12 @@
         "type": "Target"
       },
       {
-        "name": "Enemy",
-        "type": "Target"
+        "name": "ATK1",
+        "type": "Number"
+      },
+      {
+        "name": "RawDamage",
+        "type": "Number"
       }
     ],
     "abilityInitSeq": [
@@ -56,8 +52,8 @@
         "type": "Set",
         "x": 304,
         "y": 24,
-        "output": "HitCount",
-        "expression": "0"
+        "output": "DamageDecay",
+        "expression": "0.25"
       },
       {
         "id": 5,
@@ -86,13 +82,29 @@
       },
       {
         "id": 8,
-        "type": "LaunchLinear",
+        "type": "CreateProjectile",
         "x": 1108,
         "y": 150,
         "speed": 18,
         "limit": 3,
         "onHit": 10,
-        "summary": "穿透箭 · {Speed} m/s · 最多 {Limit} 人"
+        "summary": "穿透箭 · {Speed} m/s · 最多 {Limit} 人",
+        "projectileType": "Linear",
+        "range": 14,
+        "width": 0.36,
+        "inputs": [
+          {
+            "name": "BaseDamage",
+            "type": "Number",
+            "value": "RawDamage"
+          }
+        ],
+        "variables": [
+          {
+            "name": "HitDamage",
+            "type": "Number"
+          }
+        ]
       },
       {
         "id": 10,
@@ -101,35 +113,26 @@
         "y": 348,
         "children": [
           11,
-          12,
-          13
+          12
         ]
       },
       {
         "id": 11,
-        "type": "GetTarget",
+        "type": "Set",
         "x": 1644,
         "y": 348,
-        "output": "Enemy",
-        "source": "Hit"
+        "output": "HitDamage",
+        "expression": "Input.BaseDamage * (1 - HitIndex * OwnerAbility.DamageDecay)"
       },
       {
         "id": 12,
         "type": "Damage",
         "x": 1912,
         "y": 348,
-        "source": "Enemy",
+        "source": "HitTarget",
         "damageType": "Physical",
         "penetration": 10,
-        "expression": "RawDamage * (1 - HitCount * 0.25)"
-      },
-      {
-        "id": 13,
-        "type": "Set",
-        "x": 2180,
-        "y": 348,
-        "output": "HitCount",
-        "expression": "HitCount + 1"
+        "expression": "HitDamage"
       }
     ]
   }

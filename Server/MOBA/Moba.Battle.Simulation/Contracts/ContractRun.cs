@@ -222,6 +222,7 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
             case "command": return CommandOperation(input);
             case "target": return TargetOperation(input, Hero(Battle, seat));
             case "config": return Config(input);
+            case "graph": return GraphOperation(input, seat);
             case "rule": return Rule(input);
             case "network": return Network(input, seat);
             case "navigation": return Navigation(input);

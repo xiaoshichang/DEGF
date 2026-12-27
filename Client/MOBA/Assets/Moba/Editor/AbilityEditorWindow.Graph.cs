@@ -26,7 +26,7 @@ namespace Moba.Editor
         private sealed class NodeSchema
         {
             internal readonly List<(FieldInfo Field, NodeFieldAttribute Options, GUIContent Label)> Fields = new();
-            internal readonly List<FieldInfo> Ports = new();
+            internal readonly List<(FieldInfo Field, GUIContent Hint)> Ports = new();
             internal bool HasChildren;
 
             internal NodeSchema(AbilityNodeKind kind)
@@ -42,7 +42,11 @@ namespace Moba.Editor
                     string key = field.GetCustomAttribute<DataMemberAttribute>()?.Name ?? field.Name;
                     string type = options.Choices?.Name ?? options.Variable?.ToString() ?? field.FieldType.Name;
                     Fields.Add((field, options, new GUIContent(key, $"{type} · {options.Label}")));
-                    if (options.Port) Ports.Add(field);
+                    if (options.Port)
+                    {
+                        var hint = options.Label == field.Name ? null : new GUIContent("", options.Label);
+                        Ports.Add((field, hint));
+                    }
                     if (field.Name == nameof(AbilityNodeConfig.Children)) HasChildren = true;
                 }
             }
@@ -105,34 +109,47 @@ namespace Moba.Editor
         private void InspectGraph()
         {
             EditorGUILayout.LabelField("graph · " + nameof(AbilityGraphConfig), EditorStyles.boldLabel);
+            InspectDeclarations("variables", ref Graph.Variables);
+        }
+
+        private void InspectDeclarations<T>(string label, ref T[] items, AbilityNodeConfig creator = null) where T : AbilityVariableConfig, new()
+        {
             using (new EditorGUILayout.HorizontalScope())
             {
-                GUILayout.Label("variables", EditorStyles.miniBoldLabel);
+                GUILayout.Label(label, EditorStyles.miniBoldLabel);
                 if (GUILayout.Button("+", GUILayout.Width(28)))
                 {
-                    Graph.Variables ??= Array.Empty<AbilityVariableConfig>();
-                    ArrayUtility.Add(ref Graph.Variables, new AbilityVariableConfig { Name = "" });
+                    items ??= Array.Empty<T>();
+                    ArrayUtility.Add(ref items, new T { Name = "" });
                     GraphChanged();
                     GUIUtility.ExitGUI();
                 }
             }
-            if (Graph.Variables?.Length > 0)
+            for (int i = 0; i < (items?.Length ?? 0); ++i)
             {
-                using var header = new EditorGUILayout.HorizontalScope();
-                GUILayout.Label("name", EditorStyles.miniLabel);
-                GUILayout.Label(new GUIContent("type", nameof(AbilityVariableType)), EditorStyles.miniLabel, GUILayout.Width(86));
-                GUILayout.Space(30);
-            }
-            for (int i = 0; i < (Graph.Variables?.Length ?? 0); ++i)
-            {
-                using var row = new EditorGUILayout.HorizontalScope();
-                var variable = Graph.Variables[i];
-                variable.Name = EditorGUILayout.TextField(variable.Name, GUILayout.MinWidth(48));
-                variable.Type = EnumField(null, variable.Type, GUILayout.Width(86));
-                if (!GUILayout.Button("−", GUILayout.Width(28))) continue;
-                ArrayUtility.RemoveAt(ref Graph.Variables, i);
-                GraphChanged();
-                GUIUtility.ExitGUI();
+                var variable = items[i];
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    variable.Name = EditorGUILayout.TextField(variable.Name, GUILayout.MinWidth(48));
+                    variable.Type = EnumField(null, variable.Type, GUILayout.Width(86));
+                    if (GUILayout.Button("−", GUILayout.Width(28)))
+                    {
+                        ArrayUtility.RemoveAt(ref items, i);
+                        GraphChanged();
+                        GUIUtility.ExitGUI();
+                    }
+                }
+                if (variable is GraphInputConfig input)
+                {
+                    if (input.Type == AbilityVariableType.Number)
+                    {
+                        input.Value = EditorGUILayout.TextField("value", input.Value ?? "");
+                        string names = string.Join(", ", Choices(creator, input.Type, false));
+                        if (names.Length > 0) EditorGUILayout.HelpBox("Number   " + names, MessageType.None);
+                    }
+                    else input.Value = VariableChoice(new GUIContent("value"), input.Value,
+                        Choices(creator, input.Type, false));
+                }
             }
         }
 
@@ -142,6 +159,7 @@ namespace Moba.Editor
             internal AbilityNodeConfig Owner, From, To;
             internal AbilityCallback Callback;
             internal FieldInfo Event;
+            internal GUIContent Hint;
             internal int Index;
             internal string Label;
             internal Vector2 Start, End;
@@ -211,8 +229,8 @@ namespace Moba.Editor
                         _outlets.Add(new Outlet { Owner = n, From = n, Index = i, Label = label, To = i < ids.Length ? FindNode(ids[i]) : null });
                     }
                 }
-                foreach (var field in schema.Ports)
-                    _outlets.Add(new Outlet { Owner = n, From = n, Event = field, Label = field.Name, To = FindNode((int)field.GetValue(n)) });
+                foreach (var (field, hint) in schema.Ports)
+                    _outlets.Add(new Outlet { Owner = n, From = n, Event = field, Label = field.Name, Hint = hint, To = FindNode((int)field.GetValue(n)) });
             }
 
             foreach (var port in _outlets)
@@ -297,11 +315,23 @@ namespace Moba.Editor
                 Type = kind.ToString(), X = Mathf.RoundToInt(point.x), Y = Mathf.RoundToInt(point.y)
             };
             while (Graph.Nodes.Any(n => n.X == node.X && n.Y == node.Y)) { node.X += 26; node.Y += 26; }
-            if (kind == AbilityNodeKind.GetTarget) node.Source = nameof(AbilityTargetSource.Caster);
+            if (kind == AbilityNodeKind.GetTarget) node.Source = nameof(GraphContext.Caster);
             if (kind == AbilityNodeKind.ReadAttribute) node.Attribute = nameof(BattleAttributeId.AttackDamage);
             if (kind == AbilityNodeKind.Damage) node.DamageType = nameof(BattleDamageType.Physical);
             if (kind == AbilityNodeKind.Loop) node.Limit = 8;
-            if (kind == AbilityNodeKind.LaunchLinear) { node.Speed = 18; node.Limit = 1; }
+            if (kind == AbilityNodeKind.CreateBuff)
+            {
+                node.Duration = 1;
+                node.Source = nameof(GraphContext.Caster);
+            }
+            if (kind == AbilityNodeKind.CreateProjectile)
+            {
+                node.ProjectileType = nameof(ProjectileType.Linear);
+                node.Speed = 18;
+                node.Limit = 1;
+                node.Range = _ability.CastRange;
+                node.Width = _ability.Shape.Width;
+            }
             ArrayUtility.Add(ref Graph.Nodes, node);
             return node;
         }
@@ -320,6 +350,9 @@ namespace Moba.Editor
                 {
                     var node = AddNode(kind, point);
                     if (source != null) Connect(source, node);
+                    if (kind == AbilityNodeKind.CreateBuff &&
+                        Choices(node, AbilityVariableType.Target, false).Contains(nameof(ProjectileContext.HitTarget)))
+                        node.Source = nameof(ProjectileContext.HitTarget);
                     SelectNode(node.Id);
                     GraphChanged();
                 });
@@ -534,7 +567,8 @@ namespace Moba.Editor
                     AbilityNodeKind.ReadPosition => "{Output} ← {Source}.Position",
                     AbilityNodeKind.VectorLength => "{Output} ← {Source}.Length",
                     AbilityNodeKind.Damage => "{Source} · {DamageType}\n{Expression}",
-                    AbilityNodeKind.LaunchLinear => "{Speed} m/s · 最多 {Limit} 人",
+                    AbilityNodeKind.CreateBuff => node.OnTick == 0 ? "{Source} · {Duration} s" : "{Source} · {Duration} s\nTick · {TickInterval} s",
+                    AbilityNodeKind.CreateProjectile => "{ProjectileType} · {Speed} m/s\n{Range} m · 最多 {Limit} 人",
                     AbilityNodeKind.Loop => "{Expression} · 最多 {Limit} 次",
                     AbilityNodeKind.Branch or AbilityNodeKind.Condition => "{Expression}",
                     _ => "{Children}"
@@ -568,15 +602,87 @@ namespace Moba.Editor
                 }
                 if (port.From != n) continue;
                 if (port.Label != null)
-                    GUI.Label(new Rect(r.x, port.Start.y - 12 * _graphZoom, r.width - 10, 24 * _graphZoom), port.Label, style);
+                {
+                    var row = new Rect(r.x, port.Start.y - 12 * _graphZoom, r.width - 10, 24 * _graphZoom);
+                    GUI.Label(row, port.Label, style);
+                    if (port.Hint != null)
+                    {
+                        // 回调名称和黄色端口共用提示，保持原来的连线命中区域。
+                        row.xMax = port.Start.x + 5;
+                        GUI.Label(row, port.Hint, GUIStyle.none);
+                    }
+                }
                 DrawPort(port.Start, port.Tint);
             }
             if (!connected) DrawPort(Input(n), Color.cyan);
         }
 
-        private string VariableChoice(GUIContent label, string current, AbilityVariableType type)
+        // 对未保存、尚未连完的图也提供候选。复用子图只列出所有入口都可用的名称。
+        private IEnumerable<(AbilityNodeConfig Creator, GraphScope Scope)> Scopes(int id)
         {
-            var names = (Graph.Variables ?? Array.Empty<AbilityVariableConfig>()).Where(v => v.Type == type).Select(v => v.Name).ToList();
+            bool Reaches(int start, HashSet<int> visited)
+            {
+                if (start == id) return true;
+                if (start == 0 || !visited.Add(start) || FindNode(start) is not AbilityNodeConfig node) return false;
+                return Edges(node).Any(child => Reaches(child, visited));
+            }
+
+            var seen = new HashSet<int>();
+            if (Callbacks.Any(c => Graph.Sequence(c)?.Any(start => Reaches(start, seen)) == true))
+                yield return (null, GraphScope.Ability);
+            foreach (var node in Graph.Nodes)
+            {
+                foreach (var (port, _) in Schema(node).Ports)
+                {
+                    if (!Reaches((int)port.GetValue(node), new())) continue;
+                    yield return (node, port.Name switch
+                    {
+                        nameof(AbilityNodeConfig.OnHit) => GraphScope.ProjectileHit,
+                        nameof(AbilityNodeConfig.OnLaunch) or nameof(AbilityNodeConfig.OnDestroy) => GraphScope.Projectile,
+                        nameof(AbilityNodeConfig.OnTick) => GraphScope.BuffTick,
+                        nameof(AbilityNodeConfig.OnRemove) => GraphScope.BuffRemove,
+                        _ => GraphScope.Buff
+                    });
+                }
+            }
+        }
+
+        private IEnumerable<string> Names(AbilityNodeConfig creator, GraphScope scope, AbilityVariableType type, bool output)
+        {
+            var locals = creator == null ? Graph.Variables : creator.Variables;
+            foreach (var v in locals ?? Array.Empty<AbilityVariableConfig>())
+                if (v.Type == type) yield return v.Name;
+            if (creator != null)
+            {
+                foreach (var v in Graph.Variables ?? Array.Empty<AbilityVariableConfig>())
+                    if (v.Type == type) yield return "OwnerAbility." + v.Name;
+                if (!output)
+                    foreach (var v in creator.Inputs ?? Array.Empty<GraphInputConfig>())
+                        if (v.Type == type) yield return "Input." + v.Name;
+            }
+            if (output) yield break;
+            foreach (var property in GraphProperty.For(scope))
+                if (property.Type == type) yield return property.Name;
+        }
+
+        private IEnumerable<string> Choices(AbilityNodeConfig node, AbilityVariableType type, bool output)
+        {
+            var scopes = Scopes(node.Id).DefaultIfEmpty((null, GraphScope.Ability));
+            var names = scopes.Select(s => Names(s.Item1, s.Item2, type, output)).Aggregate((a, b) => a.Intersect(b));
+            if (!output && Kind(node) == AbilityNodeKind.GetTarget)
+                names = names.Concat(Enum.GetNames(typeof(AbilityTargetSource)));
+            return names;
+        }
+
+        private static string VariableChoice(GUIContent label, string current, IEnumerable<string> choices)
+        {
+            var names = choices.Where(name => !string.IsNullOrWhiteSpace(name)).ToList();
+            if (current != null && !names.Contains(current))
+            {
+                if (current.StartsWith("Variables.", StringComparison.Ordinal) && names.Contains(current.Substring(10)))
+                    names.Add(current);
+                else if (names.Contains("Input." + current)) names.Add(current);
+            }
             int index = names.IndexOf(current) + 1;
             names.Insert(0, index == 0 && !string.IsNullOrEmpty(current) ? $"{current}（无效）" : "请选择");
             int choice = EditorGUILayout.Popup(label, index, names.Select(name => new GUIContent(name)).ToArray());
@@ -585,9 +691,21 @@ namespace Moba.Editor
 
         private void InspectField(AbilityNodeConfig n, FieldInfo field, NodeFieldAttribute options, GUIContent label)
         {
+            if (field.Name == nameof(AbilityNodeConfig.Inputs))
+            {
+                EditorGUILayout.HelpBox("inputs 在创建时从当前上下文取值，实例内只读。variables 每个实例独立。用 OwnerAbility.变量名 共享原施法的数据。", MessageType.None);
+                InspectDeclarations("inputs", ref n.Inputs, n);
+                return;
+            }
+            if (field.Name == nameof(AbilityNodeConfig.Variables))
+            {
+                InspectDeclarations("variables", ref n.Variables);
+                return;
+            }
             object value = field.GetValue(n);
             EditorGUI.BeginChangeCheck();
-            if (options.Variable.HasValue) value = VariableChoice(label, (string)value, options.Variable.Value);
+            if (options.Variable.HasValue) value = VariableChoice(label, (string)value,
+                Choices(n, options.Variable.Value, field.Name == nameof(AbilityNodeConfig.Output)));
             else if (options.Choices != null)
                 value = EnumName(label, options.Choices, (string)value);
             else if (field.FieldType == typeof(int)) value = EditorGUILayout.IntField(label, (int)value);
@@ -599,7 +717,10 @@ namespace Moba.Editor
                 EditorGUILayout.LabelField(label);
                 value = EditorGUILayout.TextArea((string)value ?? "", GUILayout.MinHeight(42));
                 if (field.Name == nameof(AbilityNodeConfig.Expression))
-                    EditorGUILayout.HelpBox("例如 ATK1 + 10 或 Count < 3 && ATK1 > 0", MessageType.None);
+                {
+                    string names = string.Join(", ", Choices(n, AbilityVariableType.Number, false));
+                    if (names.Length > 0) EditorGUILayout.HelpBox("Number   " + names, MessageType.None);
+                }
                 if (field.Name == nameof(AbilityNodeConfig.Summary))
                 {
                     var tokens = Schema(n).Fields.Where(f => f.Field != field).Select(f => "{" + f.Field.Name + "}");
@@ -641,7 +762,7 @@ namespace Moba.Editor
                         if (children[i] == n.Id) children[i] = 0;
                 }
                 else Unlink(ref parent.Children, n.Id);
-                foreach (var port in Schema(parent).Ports)
+                foreach (var (port, _) in Schema(parent).Ports)
                     if ((int)port.GetValue(parent) == n.Id) port.SetValue(parent, 0);
             }
             ArrayUtility.Remove(ref Graph.Nodes, n);

@@ -1,0 +1,54 @@
+{
+  "format": "contract",
+  "milestones": ["GraphContext"],
+  "intent": "按实例刷新、改层和移除 Buff，死亡清理产生的伤害在同一帧内结算。",
+  "flow": "同一技能给自己施加两个 Buff，随后修改施法变量。刷新第一个并改层，驱散第二个，再让持有者死亡。",
+  "expected": "两个实例都用创建时的输入 10。驱散造成 11 点伤害。首个实例越过原到期时间，死亡时造成 35 点伤害，移除回调只执行一次。",
+  "initial": {"seed": 100, "duration": 1, "heroes": [
+    {"seat": 1, "heroId": 1002, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [6, 0]}
+  ]},
+  "inputs": [
+    {"op": "schedule", "commands": [
+      {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+      {"at": 0.6, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 2000}
+    ]},
+    {"op": "graph", "action": "start", "id": 100201, "graph": {
+      "variables": [{"name": "N", "type": "Number"}, {"name": "Enemy", "type": "Target"}],
+      "abilityWindupEndSeq": [1, 2, 3, 3, 4],
+      "nodes": [
+        {"id": 1, "type": "GetTarget", "source": "NearestEnemy", "output": "Enemy"},
+        {"id": 2, "type": "Set", "output": "N", "expression": "10"},
+        {"id": 3, "type": "CreateBuff", "source": "Caster", "duration": 0.3,
+          "inputs": [{"name": "Base", "type": "Number", "value": "N"}],
+          "variables": [{"name": "N", "type": "Number"}],
+          "onApply": 5, "onRefresh": 6, "onStackChanged": 7, "onRemove": 8},
+        {"id": 4, "type": "Set", "output": "N", "expression": "50"},
+        {"id": 5, "type": "Set", "output": "N", "expression": "Input.Base"},
+        {"id": 6, "type": "Set", "output": "N", "expression": "N + 1"},
+        {"id": 7, "type": "Set", "output": "N", "expression": "N * StackCount"},
+        {"id": 8, "type": "Damage", "source": "OwnerAbility.Enemy", "damageType": "True", "expression": "N + RemoveReason"}
+      ]
+    }},
+    {"op": "until", "at": 0.4},
+    {"op": "graph", "action": "refreshBuff", "id": 1, "as": "refreshed"},
+    {"op": "graph", "action": "stackBuff", "id": 1, "count": 3},
+    {"op": "graph", "action": "removeBuff", "id": 2, "reason": "Dispelled", "as": "removed"},
+    {"op": "graph", "action": "removeBuff", "id": 2, "reason": "Dispelled", "as": "duplicate"},
+    {"op": "step"},
+    {"op": "graph", "action": "damage", "as": "dispel"},
+    {"op": "until", "at": 0.5},
+    {"op": "graph", "action": "activeBuffs", "as": "active"},
+    {"op": "until", "at": 0.6},
+    {"op": "graph", "action": "damage", "as": "death"},
+    {"op": "graph", "action": "activeBuffs", "as": "afterDeath"},
+    {"op": "complete"}
+  ],
+  "checks": {
+    "refreshed": true, "removed": true, "duplicate": false,
+    "dispel": [{"target": 6, "action": 1, "raw": 11}],
+    "active": [{"id": 1, "owner": 1, "action": 1, "stacks": 3, "ticks": 0}],
+    "death": [{"target": 1, "action": 0, "raw": 2000}, {"target": 6, "action": 1, "raw": 35}],
+    "afterDeath": []
+  }
+}

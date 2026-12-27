@@ -88,17 +88,12 @@ namespace Moba.Editor
         private void SetAction(string phase, int column, string value)
         {
             var conflict = _ability.Conflict ?? new AbilityConflictConfig();
-            ActionRuleConfig row;
-            if (phase == null) row = conflict.ActionOverrides ??= new ActionRuleConfig();
-            else
+            var rows = conflict.PhaseOverrides ?? Array.Empty<ActionRuleConfig>();
+            var row = rows.FirstOrDefault(r => r.Phase == phase);
+            if (row == null)
             {
-                var rows = conflict.PhaseOverrides ?? Array.Empty<ActionRuleConfig>();
-                row = rows.FirstOrDefault(r => r.Phase == phase);
-                if (row == null)
-                {
-                    row = new ActionRuleConfig { Phase = phase };
-                    conflict.PhaseOverrides = rows.Append(row).ToArray();
-                }
+                row = new ActionRuleConfig { Phase = phase };
+                conflict.PhaseOverrides = rows.Append(row).ToArray();
             }
             switch (column)
             {
@@ -142,44 +137,38 @@ namespace Moba.Editor
             var resolved = _global.CompileSkill(_ability);
             var specific = conflict?.PhaseOverrides ?? Array.Empty<ActionRuleConfig>();
             var phases = AbilityConflictConfig.Phases(_ability).Select(p => p.ToString()).Union(specific.Select(r => r.Phase)).ToArray();
-            var common = conflict?.ActionOverrides;
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("灰色为继承值，蓝色为当前行覆盖。左键修改，右键恢复继承。悬停查看来源。", EditorStyles.wordWrappedMiniLabel);
-            var grid = BattleRuleMatrix.BeginSkill(1 + phases.Length + (common == null ? 0 : 1));
+            EditorGUILayout.LabelField("灰色为继承值，蓝色为当前行覆盖。左键修改，右键恢复继承。悬停查看当前规则的影响。", EditorStyles.wordWrappedMiniLabel);
+            var grid = BattleRuleMatrix.BeginSkill(1 + phases.Length);
             grid.Label(0, "intentOverrides");
             for (int col = 0; col < 4; ++col)
             {
                 var op = (BattleOperation)col;
                 bool own = Explicit(conflict?.IntentOverrides?[op]);
-                grid.SkillCell<BattleIntentConflict>(0, col, resolved.Intent[op].ToString(), own,
-                    own ? "intentOverrides" : "BattleRules.json", v => SetIntent(op, v));
+                grid.SkillCell<BattleIntentConflict>(0, col, resolved.Intent[op].ToString(), own, v => SetIntent(op, v));
             }
 
             int line = 1;
-            if (common != null) DrawActionRow(grid, line++, null, common, null, null);
             bool hasInactive = false;
             foreach (string phase in phases)
             {
                 bool active = resolved.TryGetAction(Enum.Parse<AbilityPhase>(phase), out var action);
                 hasInactive |= !active;
                 var row = specific.FirstOrDefault(r => r.Phase == phase);
-                DrawActionRow(grid, line++, phase, row, common, active ? action : null);
+                DrawActionRow(grid, line++, phase, row, active ? action : null);
             }
             if (hasInactive)
                 EditorGUILayout.HelpBox("* 标记的阶段已不适用。右键清除该行覆盖，或恢复对应的技能配置。", MessageType.Warning);
-            if (phases.Length != 0)
-                EditorGUILayout.LabelField("阶段单元格的 actionOverrides 子菜单可设置所有阶段的共用值。phaseOverrides 优先于 actionOverrides。",
-                    EditorStyles.wordWrappedMiniLabel);
         }
 
         private static string ActionValue(ActionRuleConfig row, int col) =>
             col == 4 ? row?.ExistingMovement : row?[(BattleOperation)col];
 
         private void DrawActionRow(BattleRuleMatrix grid, int line, string phase, ActionRuleConfig row,
-            ActionRuleConfig common, BattleActionRule? resolved)
+            BattleActionRule? resolved)
         {
-            bool inactive = phase != null && !resolved.HasValue;
-            grid.Label(line, phase == null ? "actionOverrides" : inactive ? $"{phase} *" : phase);
+            bool inactive = !resolved.HasValue;
+            grid.Label(line, inactive ? $"{phase} *" : phase);
             for (int i = 0; i < 5; ++i)
             {
                 int col = i;
@@ -188,12 +177,9 @@ namespace Moba.Editor
                 string value = own ? raw : null;
                 if (resolved is BattleActionRule rule)
                     value = col == 4 ? rule.ExistingMovement.ToString() : rule.Incoming[(BattleOperation)col].ToString();
-                string source = phase == null ? "actionOverrides" : own ? $"phaseOverrides.{phase}" :
-                    Explicit(ActionValue(common, col)) ? "actionOverrides" : "BattleRules.json";
                 Action<string> change = v => SetAction(phase, col, v);
-                Action<string> all = resolved.HasValue ? v => SetAction(null, col, v) : null;
-                if (col == 4) grid.SkillCell<BattleExistingMovement>(line, col, value, own, source, change, all, inactive);
-                else grid.SkillCell<BattleActionConflict>(line, col, value, own, source, change, all, inactive);
+                if (col == 4) grid.SkillCell<BattleExistingMovement>(line, col, value, own, change, phase, inactive);
+                else grid.SkillCell<BattleActionConflict>(line, col, value, own, change, phase, inactive);
             }
         }
     }

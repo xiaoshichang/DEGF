@@ -84,7 +84,49 @@ namespace Moba.Editor
 
         internal void Label(int row, string title) => GUI.Label(Cell(row, -1), title, Center);
 
-        private void Empty(int row, int col) => GUI.Label(Cell(row, col), "—", EditorStyles.centeredGreyMiniLabel);
+        private void Empty(int row, int col) => GUI.Label(Cell(row, col),
+            new GUIContent("—", "只有进入动作阶段时才处理已有移动，待处理意图不控制移动。"), EditorStyles.centeredGreyMiniLabel);
+
+        private static string Effect<T>(int col, string value, string phase = null) where T : struct, Enum
+        {
+            if (typeof(T) == typeof(BattleExistingMovement))
+                return value switch
+                {
+                    nameof(BattleExistingMovement.Continue) => "允许沿已按住的方向继续移动。",
+                    nameof(BattleExistingMovement.Suspend) => "暂停移动并保留方向。限制解除时，若摇杆仍按住则恢复移动。",
+                    nameof(BattleExistingMovement.Clear) => "清除已有移动方向并停步。阶段结束后不会自动恢复原方向。",
+                    _ => null
+                };
+
+            string input = (BattleOperation)col switch
+            {
+                BattleOperation.Move => "摇杆起步",
+                BattleOperation.BasicAttack => "新普攻",
+                BattleOperation.Skill => "新独占技能",
+                BattleOperation.Independent => "Independent 能力",
+                _ => throw new ArgumentOutOfRangeException(nameof(col))
+            };
+            if (typeof(T) == typeof(BattleIntentConflict))
+                return value switch
+                {
+                    nameof(BattleIntentConflict.Keep) => $"{input}通过仲裁后，保留原来的待处理意图。",
+                    nameof(BattleIntentConflict.Replace) => $"{input}通过仲裁后，替换原有的待处理意图。",
+                    nameof(BattleIntentConflict.Clear) => $"{input}通过仲裁后，清除待处理意图。是否打断当前动作由动作规则决定。",
+                    nameof(BattleIntentConflict.Reject) => $"拒绝{input}，保留原意图和当前动作。",
+                    _ => null
+                };
+            return value switch
+            {
+                nameof(BattleActionConflict.Allow) => $"允许{input}，该操作不会打断当前动作。",
+                nameof(BattleActionConflict.Interrupt) when phase == nameof(AbilityPhase.Windup) =>
+                    $"{input}通过仲裁后，打断前摇，本次施法不会提交。",
+                nameof(BattleActionConflict.Interrupt) when phase == nameof(AbilityPhase.Recovery) =>
+                    $"{input}通过仲裁后，提前结束后摇。已提交的技能效果保留。",
+                nameof(BattleActionConflict.Interrupt) => $"{input}通过仲裁后，打断当前动作。",
+                nameof(BattleActionConflict.Reject) => $"拒绝{input}，当前动作继续，原意图不变。",
+                _ => null
+            };
+        }
 
         private static Color Tint(string value) => value switch
         {
@@ -106,6 +148,13 @@ namespace Moba.Editor
             var rect = Cell(row, col, Tint(value));
             EditorGUIUtility.AddCursorRect(rect, MouseCursor.Link);
             int next = EditorGUI.Popup(rect, index, choices.Select(Title).ToArray(), Center);
+            if (Event.current.type == EventType.Repaint && rect.Contains(Event.current.mousePosition))
+            {
+                string tip = Effect<T>(col, value);
+                if (col == (int)BattleOperation.BasicAttack && value is "Replace" or "Interrupt")
+                    tip += "\n重复普攻同一目标时，保留原请求，不打断当前动作。";
+                GUI.Label(rect, new GUIContent("", tip), GUIStyle.none);
+            }
             return next == index ? value : choices[next];
         }
 
@@ -138,11 +187,19 @@ namespace Moba.Editor
             return grid;
         }
 
-        internal void SkillCell<T>(int row, int col, string value, bool overridden, string source,
-            Action<string> change, Action<string> changeCommon = null, bool inactive = false) where T : struct, Enum
+        internal void SkillCell<T>(int row, int col, string value, bool overridden, Action<string> change,
+            string phase = null, bool inactive = false) where T : struct, Enum
         {
             var rect = Cell(row, col, overridden ? Highlight : default);
-            GUI.Label(rect, new GUIContent(value ?? "—", $"{typeof(T).Name} · {source}"), overridden ? Overridden : Inherited);
+            string tip;
+            if (inactive)
+                tip = $"本技能当前没有{Title(phase)}阶段，此项不生效。" + (overridden ? "右键可清除覆盖。" : "");
+            else
+            {
+                string scope = phase == null ? "本技能等待执行时" : $"{phase}（{Title(phase)}）";
+                tip = $"{scope}\n{Effect<T>(col, value, phase)}";
+            }
+            GUI.Label(rect, new GUIContent(value ?? "—", tip), overridden ? Overridden : Inherited);
             if (inactive && !overridden) return;
 
             EditorGUIUtility.AddCursorRect(rect, MouseCursor.Link);
@@ -162,12 +219,6 @@ namespace Moba.Editor
                 if (typeof(T) == typeof(BattleIntentConflict) &&
                     !IntentRuleConfig.Supports((BattleOperation)col, Enum.Parse<BattleIntentConflict>(choice))) continue;
                 menu.AddItem(new GUIContent(choice), overridden && value == choice, () => change(choice));
-            }
-            if (changeCommon != null)
-            {
-                menu.AddSeparator("");
-                foreach (string choice in Enum.GetNames(typeof(T)))
-                    menu.AddItem(new GUIContent("actionOverrides/" + choice), false, () => changeCommon(choice));
             }
             menu.ShowAsContext();
             ev.Use();

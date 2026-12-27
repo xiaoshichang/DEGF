@@ -375,6 +375,15 @@ namespace Moba.Editor
             foreach (var n in Graph.Nodes) DrawCard(n);
         }
 
+        private void ZoomCanvas(Vector2 anchor, float factor)
+        {
+            float zoom = Mathf.Clamp(_graphZoom * factor, .35f, 1.5f);
+            if (zoom == _graphZoom) return;
+            // 缩放前后，锚点下的图坐标保持不变。
+            _graphPan = anchor - (anchor - _graphPan) * (zoom / _graphZoom);
+            _graphZoom = zoom;
+        }
+
         private void DrawCanvas(Rect rect)
         {
             var ev = Event.current;
@@ -385,6 +394,14 @@ namespace Moba.Editor
                 if (GUIUtility.hotControl != control) _dragPort = null;
                 if (_dragPort == null) BuildPorts();
                 PaintCanvas(rect, mouse);
+                return;
+            }
+
+            if (ev.type == EventType.ScrollWheel && rect.Contains(mouse) && GUIUtility.hotControl == 0)
+            {
+                ZoomCanvas(mouse, Mathf.Pow(1.05f, -ev.delta.y));
+                ev.Use();
+                Repaint();
                 return;
             }
 
@@ -436,12 +453,7 @@ namespace Moba.Editor
                         n.Y = Mathf.RoundToInt(pos.y);
                         GraphChanged();
                     }
-                    else if (_zooming)
-                    {
-                        var pivot = (_dragStart - _graphPan) / _graphZoom;
-                        _graphZoom = Mathf.Clamp(_graphZoom * Mathf.Pow(1.01f, -ev.delta.y), .35f, 1.5f);
-                        _graphPan = _dragStart - pivot * _graphZoom;
-                    }
+                    else if (_zooming) ZoomCanvas(_dragStart, Mathf.Pow(1.01f, -ev.delta.y));
                     else _graphPan = mouse - _dragOffset;
                 }
                 ev.Use();

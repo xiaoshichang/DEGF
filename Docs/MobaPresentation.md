@@ -15,7 +15,7 @@
 | [BattleHeroView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroView.cs) | 每个英雄实例一个，接收最终姿态 | 根节点、阵营圈、本人圈和模拟阴影 |
 | [BattleAnimationSampler](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleAnimationSampler.cs) | 每局共用一个手动更新的 PlayableGraph，每个英雄独立采样 | Idle、Run、Attack 和 Death 片段的播放位置、混合权重与骨骼姿势 |
 | [BattleProjectilePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleProjectilePresentation.cs) | 局内复用箭矢模型，随战场根节点释放 | 采样当前在途弹道，匹配相邻快照中的弹道编号 |
-| [Events](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleEventPresentation.cs) | 按帧号和帧内顺序交付的权威资源变化 | 按席位保留可见反馈，由 [BattleFloatingText](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleFloatingText.cs) 复用头顶名牌和文字对象 |
+| [Events](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleEventPresentation.cs) | 按帧号和帧内顺序交付的权威资源变化 | 按席位保留可见反馈，由 [BattleFloatingText](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleFloatingText.cs) 按英雄胸口投影定位并复用文字对象 |
 | [Camera](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattleCamera.cs) | 每局一个镜头，接收本人最终显示位置和本地观察操作 | 焦点、拖动、回跟与缩放 |
 | [BattlePoseBindings](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePoseBindings.cs) | 每个独立本地对象绑定一个姿态读取函数 | 对应的本地 Transform，和联机英雄分开更新 |
 | [战斗 UI](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattlePanel.cs) | 由 UI 系统管理面板，读取名单、图标、显示位置、镜头和对局读数 | 名牌、血条、头像按住预览、小地图、计时和本地控件 |
@@ -49,9 +49,9 @@ flowchart TD
 
 ## 资源反馈与回放
 
-资源修改由业务入口指定反馈类型。权威模拟在每步末尾冻结结果，步间 GM 修改进入下一步，场景初始设置不产生反馈。自然回蓝、生命上限收缩和实际增减为零的操作不会飘字。血条和本人属性按显示时刻的权威状态读取，移动预测只改变姿态。
+资源修改由业务入口指定反馈类型。权威模拟在每步末尾冻结结果，步间 GM 修改进入下一步，场景初始设置不产生反馈。自然回蓝、生命上限收缩和实际增减为零的操作不会飘字。血条、蓝条和本人属性按显示时刻的权威状态读取，移动预测只改变姿态。
 
-客户端使用[事件游标](Protocol/MobaBattleHistory.md#事件交付)，一次更新跨过多步时按顺序处理。扣血显示红色负数，治疗显示绿色正数，法力显示蓝色正负数。文字按播放时钟上浮并在 0.85 秒内淡出。暂停时保留当前画面，继续播放或向前单步时消费经过的事件。拖动、后退和重播清理旧反馈，并将游标对齐目标时刻，后续经过同一事件可以再次显示。
+客户端使用[事件游标](Protocol/MobaBattleHistory.md#事件交付)，一次更新跨过多步时按顺序处理。扣血显示红色负数，护盾吸收显示灰白色负数，治疗显示绿色正数，主动回蓝显示蓝色正数。扣蓝只更新蓝条和法力值，技能命中不额外显示 HIT。每个英雄的飘字以胸口投影为局部原点，随角色最终显示位置和镜头逐帧更新。所有飘字从角色右侧弹出，扣血和护盾吸收向右下方移动，治疗和回蓝向右上方移动。飘字从胸口右侧近处起跳，横向只移动一小段。连续命中时沿纵轴从近到远分段随机选择起点，优先与同一英雄已有飘字相隔一个数字的高度。已有飘字保持原轨迹，密集命中时允许部分重叠。文字按播放时钟缩放、移动并在 0.85 秒内淡出。暂停时保留当前画面，继续播放或向前单步时消费经过的事件。拖动、后退和重播清理旧反馈，并将游标对齐目标时刻，后续经过同一事件可以再次显示。
 
 ### 联机与回放动画
 

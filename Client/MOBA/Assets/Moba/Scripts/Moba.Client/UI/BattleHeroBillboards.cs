@@ -13,6 +13,7 @@ namespace Moba.Client
         internal readonly RectTransform[] Plates = new RectTransform[BattleSeat.Capacity];
         private readonly TMP_Text[] _names = new TMP_Text[BattleSeat.Capacity];
         private readonly BattleHealthBar[] _healthBars = new BattleHealthBar[BattleSeat.Capacity];
+        private readonly RectTransform[] _manaBars = new RectTransform[BattleSeat.Capacity];
         private readonly TMP_Text[] _respawnLabels = new TMP_Text[BattleSeat.Capacity];
         private readonly BattleFloatingText _floatingText;
         private readonly RectTransform _body;
@@ -27,26 +28,32 @@ namespace Moba.Client
             billboards.SetAsFirstSibling();
             for (int slot = 0; slot < Plates.Length; ++slot)
             {
-                var plate = Create(billboards, $"Hero {slot + 1}", center, Vector2.zero, new(172, 26));
+                var plate = Create(billboards, $"Hero {slot + 1}", center, Vector2.zero, new(172, 40));
                 plate.pivot = new(.5f, 0);
                 Fill(plate, navy);
                 var label = layout.Label(plate, "", 18, Color.white);
                 ConfigureName(label);
                 _names[slot] = label;
-                label.rectTransform.anchoredPosition = new Vector2(0, 5);
-                var track = Create(plate, "Health", new(.5f, 0), new(0, 7), new(90, 8));
-                Fill(track, new Color32(3, 11, 20, 255));
-                var bar = Create(track, "Current", Vector2.zero, Vector2.zero, Vector2.zero);
-                Fill(bar, Color.white);
-                _healthBars[slot] = new BattleHealthBar(bar);
+                label.rectTransform.anchoredPosition = new Vector2(0, 8);
+                _healthBars[slot] = new BattleHealthBar(ResourceBar(plate, "Health", 12, 8, Color.white));
+                _manaBars[slot] = ResourceBar(plate, "Mana", 5, 4, BattleAttributePreview.ManaColor);
                 var timer = layout.Label(plate, "", 17, gold);
-                timer.rectTransform.anchoredPosition = new Vector2(0, -17);
+                timer.rectTransform.anchoredPosition = new Vector2(0, -11);
                 _respawnLabels[slot] = timer;
                 plate.gameObject.SetActive(false);
                 Plates[slot] = plate;
             }
 
-            _floatingText = new BattleFloatingText(layout, Plates);
+            _floatingText = new BattleFloatingText(layout, billboards);
+        }
+
+        private static RectTransform ResourceBar(RectTransform plate, string name, float y, float height, Color color)
+        {
+            var track = Create(plate, name, new(.5f, 0), new(0, y), new(90, height));
+            Fill(track, new Color32(3, 11, 20, 255));
+            var bar = Create(track, "Current", Vector2.zero, Vector2.zero, Vector2.zero);
+            Fill(bar, color);
+            return bar;
         }
 
         internal void Show(IReadOnlyList<HeroInitData> heroes, int localSlot, bool isReplay, string[] names)
@@ -59,7 +66,7 @@ namespace Moba.Client
                 label.color = slot == localSlot ? _gold : TeamColor(heroes[slot].Seat);
                 float width = Mathf.Min(160, label.preferredWidth);
                 label.rectTransform.sizeDelta = new(width, 26);
-                plate.sizeDelta = new(Mathf.Max(98, width + 12), 36);
+                plate.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(98, width + 12));
                 _healthBars[slot].Health.color = slot == localSlot
                     ? BattleAttributePreview.HealthColor : TeamColor(heroes[slot].Seat);
             }
@@ -83,7 +90,7 @@ namespace Moba.Client
             for (int slot = 0; slot < Plates.Length; ++slot)
             {
                 var plate = Plates[slot];
-                var screen = camera.WorldToScreenPoint(views.HeroPosition(slot) + Vector3.up * (2.6f * views.HeroScale(slot)));
+                var screen = camera.WorldToScreenPoint(views.HeroAnchor(slot, 2.6f));
                 bool visible = screen.z > 0 && viewport.Contains(screen);
                 if (plate.gameObject.activeSelf != visible)
                 {
@@ -98,15 +105,19 @@ namespace Moba.Client
                     var label = _respawnLabels[slot];
                     label.gameObject.SetActive(seconds > 0);
                     bar.Track.SetActive(seconds == 0);
+                    var mana = _manaBars[slot];
+                    mana.parent.gameObject.SetActive(seconds == 0);
                     if (seconds > 0)
                     {
                         label.SetText("Respawn {0}s", seconds);
                         continue;
                     }
                     bar.Refresh(views, slot);
+                    float fraction = views.ManaFraction(slot);
+                    if (mana.anchorMax.x != fraction) mana.anchorMax = new(fraction, 1);
                 }
             }
-            _floatingText.Refresh(presentation.Events);
+            _floatingText.Refresh(camera, presentation);
         }
 
         internal void HideFloatingText() => _floatingText.HideUnused();

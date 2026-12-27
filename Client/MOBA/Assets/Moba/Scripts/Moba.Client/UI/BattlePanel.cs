@@ -309,7 +309,7 @@ namespace Moba.Client
             {
                 var plate = _billboards.Plates[((BattleHero)entity).Seat.SeatId - 1];
                 label.SetText(text, remaining);
-                mark.anchoredPosition = plate.anchoredPosition + Vector2.up * 44;
+                mark.anchoredPosition = plate.anchoredPosition + Vector2.up * (plate.rect.height + mark.rect.height * .5f + 2);
                 mark.gameObject.SetActive(plate.gameObject.activeSelf);
             }
             else mark.gameObject.SetActive(false);

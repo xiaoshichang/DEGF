@@ -10,7 +10,7 @@ namespace Moba.Client
     internal sealed class BattleAttributePreview : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
     {
         internal static readonly Color32 HealthColor = new(102, 228, 157, 255);
-        private static readonly Color32 ManaColor = new(106, 193, 255, 255);
+        internal static readonly Color32 ManaColor = new(106, 193, 255, 255);
         private static readonly Color32 Gold = new(255, 219, 152, 255);
         private static readonly Color32 Muted = new(173, 199, 220, 255);
         private static readonly Vector2 Center = new(.5f, .5f);

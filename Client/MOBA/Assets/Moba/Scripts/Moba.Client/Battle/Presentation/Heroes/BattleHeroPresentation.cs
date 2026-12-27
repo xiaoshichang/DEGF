@@ -11,8 +11,10 @@ namespace Moba.Client
         private BattleHeroView[] _views;
         private BattleAnimationSampler _animations;
         private readonly (float, float, float, float)[] _healthBarEnds = new (float, float, float, float)[BattleSeat.Capacity];
+        private readonly float[] _manaFractions = new float[BattleSeat.Capacity];
         private readonly int[] _respawnSeconds = new int[BattleSeat.Capacity];
         internal (float Health, float Universal, float Physical, float Magical) HealthBarEnds(int slot) => _healthBarEnds[slot];
+        internal float ManaFraction(int slot) => _manaFractions[slot];
         internal int RespawnSeconds(int slot) => _respawnSeconds[slot];
         private BattleNavigationSystem _navigation;
         private readonly BattleRenderCorrection _correction = new BattleRenderCorrection();
@@ -23,6 +25,7 @@ namespace Moba.Client
         internal Vector3 LocalPosition => HeroPosition(LocalSlot);
         internal Vector3 HeroPosition(int slot) => _views[slot].Position;
         internal float HeroScale(int slot) => _views[slot].Scale;
+        internal Vector3 HeroAnchor(int slot, float localHeight) => HeroPosition(slot) + Vector3.up * (localHeight * HeroScale(slot));
         internal Sprite HeroIcon(int slot) => _views[slot].Icon;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal Vector3 LocalForward => _views[LocalSlot].Forward;
@@ -165,6 +168,7 @@ namespace Moba.Client
             long magical = physical + state.MagicalShield;
             float scale = Mathf.Max(state.MaxHealth, magical);
             _healthBarEnds[slot] = (state.Health / scale, universal / scale, physical / scale, magical / scale);
+            _manaFractions[slot] = (float)state.Mana / state.Attributes.MaxMana;
             _respawnSeconds[slot] = state.LifeState == BattleLifeState.Dead
                 ? Mathf.Max(1, Mathf.CeilToInt((float)(state.RespawnTime.ToDouble() - seconds))) : 0;
             if (slot == LocalSlot)

@@ -69,7 +69,7 @@ Android 玩家和 AI 英雄共用 [HeroShadow 材质](../Client/MOBA/Assets/Moba
 [触点处理](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleGestures.cs)按落指区域分配手势，拖过其他区域不换手。
 [战斗输入控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleInputController.cs) 按镜头朝向换算摇杆方向，写入 `CurrentBattle.Input.StickDirection`。起步、转向和停止才提交[移动指令](Protocol/MobaBattleInput.md#移动与停止)。小地图观察不改变移动方向。
 [战斗镜头](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattleCamera.cs)偏航 45°、俯角 55°。沿世界 X 轴的单路在画面中由左下通向右上，切换阵营不翻转。
-[战斗面板](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattlePanel.cs)在镜头更新后刷新[英雄头顶状态牌](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleHeroBillboards.cs)。本人名字为金色、血条为绿色，其他英雄的名字和血条按阵营显示蓝色或红色。状态牌和属性详情不拦截触摸。
+[战斗面板](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattlePanel.cs)在镜头更新后刷新[英雄头顶状态牌](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleHeroBillboards.cs)。本人名字为金色、血条为绿色，其他英雄的名字和血条按阵营显示蓝色或红色。所有英雄的血条下方都有一条蓝色法力条，按当前法力与法力上限的比例显示。死亡时两条资源条一起切换为复活倒计时。状态牌和属性详情不拦截触摸。
 
 头顶血条与头像详情使用相同的分段显示。生命右侧依次是灰白色通用盾、橙色物理盾、紫色魔法盾。同类护盾合并显示，分段位置固定，吸收顺序仍由结算系统决定。整条以最大生命和当前生命加护盾总量中的较大值为刻度上限。联机和回放都按当前播放时刻的快照刷新。
 [小地图](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleMinimap.cs)按局从 [MNAV v2](MobaNavigation.md) 的原始地形和净空面采样绘制，按相同的偏航角旋转。双方英雄头像裁成圆形并保持正向，跟随场景中的显示位置，靠近时允许重叠。头像、镜头四角的地面投影和按住观察共用底图坐标。
@@ -141,7 +141,7 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 
 ### 资源反馈验收
 
-在两端都能看到同一英雄时，用 [GM 命令](#实际属性与资源修改)依次执行 `battle.resource.damage 200`、`battle.resource.heal 100`、`battle.resource.spendMana 100` 和 `battle.resource.restoreMana 30`。两端各按实际变化显示一次红色扣血、绿色治疗和蓝色法力数字。观察整秒回蓝时只有法力值变化。再执行 `battle.debug.properties`，检查主动作开始、阶段切换、再次开始、空差异和结束，探针不会提交技能。
+在两端都能看到同一英雄时，用 [GM 命令](#实际属性与资源修改)依次执行 `battle.resource.damage 200`、`battle.resource.heal 100`、`battle.resource.spendMana 100` 和 `battle.resource.restoreMana 30`。两端各按实际变化显示一次红色扣血、绿色治疗和蓝色回蓝数字。扣蓝和整秒自然回蓝只更新蓝条与法力值。所有飘字跟随英雄移动。扣血和护盾吸收的数字向右下方弹出，治疗和主动回蓝的数字向右上方弹出。再执行 `battle.debug.properties`，检查主动作开始、阶段切换、再次开始、空差异和结束，探针不会提交技能。
 
 [同一步扣血回满](../Server/MOBA/Moba.Battle.Tests/Cases/Events/SameStepLossAndHealing.json)可以从 REPLAYS 打开。第 0.5 秒两个英雄的血条都保持满值，第一席有三条反馈，第二席有两条。拖过该时刻不补播，退回之前再播放应重新出现。暂停时反馈保持原进度，重开后旧局反馈应全部消失。
 

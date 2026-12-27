@@ -39,7 +39,7 @@ namespace Moba.Battle
         {
             _queue.Enqueue(now =>
             {
-                if (owner.Life.IsAlive) Battle.GetSystem<BattleBuffSystem>().Apply(graph, now);
+                if (owner.Life.IsAlive) Battle.GetSystem<BattleBuffSystem>().Apply(owner, graph, now);
             });
         }
 
@@ -208,6 +208,7 @@ namespace Moba.Battle
                 }
             }
             _pendingDeaths.Clear();
+            Battle.GetSystem<BattleBuffSystem>().Publish();
         }
     }
 }

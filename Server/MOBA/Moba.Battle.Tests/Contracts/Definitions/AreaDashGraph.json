@@ -1,0 +1,30 @@
+{
+  "format": "contract",
+  "milestones": ["M6-09", "M6-10"],
+  "intent": "技能编辑器往返保存范围、位移和强化节点。",
+  "flow": "保存正式技能并重载，再尝试错误的作用域、减速比例、强化倍率和滑步入口。",
+  "expected": "新参数和序列完整保留。方向技能不能查询落点圆，滑步只能独占提交入口。",
+  "initial": {"seed": 100, "duration": 1, "heroes": []},
+  "inputs": [
+    {"op": "config", "action": "saveAbility", "id": 100202, "abort": [], "manaCostTiming": "WindupEnd", "as": "rain"},
+    {"op": "config", "action": "saveAbility", "id": 100203, "abort": [], "manaCostTiming": "WindupEnd", "as": "dash"},
+    {"op": "config", "action": "ability", "id": 100203, "set": {"windupEnd": [1, 3]}, "as": "extra"},
+    {"op": "config", "action": "ability", "id": 100203, "as": "direction", "set": {"graph": {
+      "variables": [{"name": "Enemy", "type": "Target"}], "abilityWindupEndSeq": [1], "nodes": [
+        {"id": 1, "type": "ForEachEnemyInCircle", "output": "Enemy", "children": [2]},
+        {"id": 2, "type": "Damage", "source": "Enemy", "damageType": "Physical", "expression": "10"}
+      ]
+    }}},
+    {"op": "config", "action": "ability", "id": 100202, "as": "slow", "set": {"graph": {
+      "abilityWindupEndSeq": [1], "nodes": [{"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 2, "slow": 1}]
+    }}},
+    {"op": "config", "action": "ability", "id": 100203, "as": "multiplier", "set": {"graph": {
+      "abilityWindupEndSeq": [1], "nodes": [{"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 2, "attackMultiplier": 0.5}]
+    }}}
+  ],
+  "checks": {
+    "rain": {"stable": true, "windupEnd": [1, 2], "buffs": [{"slow": 0.35, "attackMultiplier": 0, "refreshSameSource": true}]},
+    "dash": {"stable": true, "windupEnd": [1], "buffs": [{"slow": 0, "attackMultiplier": 1.5, "refreshSameSource": true}]},
+    "extra": false, "direction": false, "slow": false, "multiplier": false
+  }
+}

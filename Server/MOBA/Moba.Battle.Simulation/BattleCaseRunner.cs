@@ -256,6 +256,10 @@ public static class BattleCaseRunner
                         speed = hero.Definition.AttackProjectileSpeed.ToDecimal(), position = new[] { x.Position.X.ToDecimal(), x.Position.Y.ToDecimal() }
                     }).ToArray(),
                 "damageCount" => hero.Battle.GetSystem<BattleSettlementSystem>().DamageResults.Count(x => x.Request.Target == hero.Id),
+                "buffCount" => state.BuffCount,
+                "actionPoint" => state.Action.Point,
+                "skill2CooldownEnd" => state.CooldownEnd(AbilitySlot.Skill2),
+                "skill3CooldownEnd" => state.CooldownEnd(AbilitySlot.Skill3),
                 "skill1CooldownEnd" => state.CooldownEnd(AbilitySlot.Skill1),
                 "nextAttackTime" => state.NextAttackTime,
                 "consumeOnRelease" => ability?.ConsumeOnRelease,

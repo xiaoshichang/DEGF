@@ -13,6 +13,8 @@ namespace Moba.Battle
         [BattleProperty] public FixedVector2 Position;
         [BattleProperty] public FixedPoint LaunchTime;
         [BattleProperty] public int Damage;
+        // 出手时强化已被消费，飞行中的箭独立保留表现标记。
+        [BattleProperty] public bool Empowered;
         [BattleProperty] public AbilitySlot Slot;
         [BattleProperty] public FixedVector2 Step;
     }
@@ -26,7 +28,7 @@ namespace Moba.Battle
         public FixedPoint Speed { get; }
         internal FixedPoint Remainder { get; private set; }
         internal virtual BattleEntityId Target => default;
-        internal virtual int Damage => 0;
+        internal virtual FixedPoint Damage => 0;
         internal virtual AbilitySlot Slot => AbilitySlot.BasicAttack;
         internal virtual FixedVector2 Step => default;
         protected FixedPoint StepDistance => (Speed + Remainder) / BattleInstance.FrameRate;
@@ -58,10 +60,15 @@ namespace Moba.Battle
     {
         private readonly BattleDamageRequest _hit;
         internal override BattleEntityId Target => _hit.Target;
-        internal override int Damage => _hit.Amount.ToInt();
+        internal override FixedPoint Damage => _hit.Amount;
+        internal bool Empowered { get; }
 
-        internal TrackingProjectile(uint id, FixedVector2 origin, FixedPoint speed, in BattleDamageRequest hit)
-            : base(id, origin, speed, hit.Context) => _hit = hit;
+        internal TrackingProjectile(uint id, FixedVector2 origin, FixedPoint speed, in BattleDamageRequest hit, bool empowered)
+            : base(id, origin, speed, hit.Context)
+        {
+            _hit = hit;
+            Empowered = empowered;
+        }
 
         internal override bool Move(BattleInstance battle, BattleEntitySystem entities, FixedPoint distance)
         {
@@ -95,10 +102,10 @@ namespace Moba.Battle
             return true;
         }
 
-        internal void Launch(FixedVector2 origin, FixedPoint speed, in BattleDamageRequest hit)
+        internal void Launch(FixedVector2 origin, FixedPoint speed, in BattleDamageRequest hit, bool empowered)
         {
             if (HasSpace(hit.Context.Instigator))
-                _active.Add(new TrackingProjectile(checked(++LastId), origin, speed, hit));
+                _active.Add(new TrackingProjectile(checked(++LastId), origin, speed, hit, empowered));
         }
 
         internal bool CreateProjectile(AbilityContext source, CreateProjectileNode node, GraphValue[] inputs)
@@ -140,7 +147,8 @@ namespace Moba.Battle
                 source.Abilities.Projectiles.Add(new BattleProjectileState
                 {
                     Id = shot.Id, ActionSequence = shot.Origin.ActionSequence, TargetId = shot.Target.Value,
-                    Position = shot.Position, LaunchTime = shot.Origin.CommitTime, Damage = shot.Damage,
+                    Empowered = shot is TrackingProjectile { Empowered: true },
+                    Position = shot.Position, LaunchTime = shot.Origin.CommitTime, Damage = shot.Damage.ToInt(),
                     Slot = shot.Slot, Step = shot.Step
                 });
             }

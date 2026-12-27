@@ -1,0 +1,26 @@
+{
+  "milestones": ["M6-10"],
+  "intent": "滑步沿直线裁剪，完全受阻不提交，被控制中断不触发落地。",
+  "flow": "三人同时向右滑步。第一人撞墙，第二人已经贴墙，第三人在途中眩晕。",
+  "expected": "只有第一人落地获得强化。第二人不扣费，第三人已扣费但立即停止。",
+  "duration": 0.5,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1002, "position": [17, 0]},
+    {"seat": 2, "heroId": 1002, "position": [19.4978, 0]},
+    {"seat": 6, "heroId": 1002, "position": [0, 0]}
+  ]},
+  "inputs": [
+    {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"direction": [1, 0]}},
+    {"at": 0, "actor": 2, "op": "Cast", "slot": "Skill3", "target": {"direction": [1, 0]}},
+    {"at": 0, "actor": 6, "op": "Cast", "slot": "Skill3", "target": {"direction": [1, 0]}},
+    {"at": 0.1, "actor": 6, "op": "ActivateStatus", "type": "Stun"}
+  ],
+  "checks": [
+    {"at": 0.06, "actor": 1, "phase": "Dashing", "movementBlocked": true, "actionPoint": [19.4978, 0]},
+    {"at": 0.2, "actor": 1, "position": [19.4978, 0], "mana": 370, "buffCount": 1},
+    {"actor": 2, "command": 1, "result": "InvalidTarget"},
+    {"at": 0.2, "actor": 2, "fullMana": true, "skill3CooldownEnd": 0, "phase": null, "buffCount": 0},
+    {"at": 0.1, "until": 0.5, "actor": 6, "phase": null, "mana": 370, "skill3CooldownEnd": 14.0333,
+      "buffCount": 0, "nextAttackTime": 0, "position": [0.666, 0]}
+  ]
+}

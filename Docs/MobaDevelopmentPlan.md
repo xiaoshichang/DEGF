@@ -231,7 +231,7 @@ M3 使用相邻本地逻辑帧插值。一次逻辑步可能没有新快照，�
 
 ## M6 英雄战斗框架与技能
 
-**当前进度**　M6-04-05、M6-04-06A～H 和 M6-05 已实现。M6-04-06I 与 M6-05 的双客户端验收待进行。M6-07A～I 已接入普攻计时、主动作、仲裁、近战结算、远程追踪弹、走 A、快照与表现。[普攻场景](../Server/MOBA/Moba.Battle.Tests/Cases/BasicAttack/)和[弹道场景](../Server/MOBA/Moba.Battle.Tests/Cases/Projectiles/)覆盖十名英雄的出手与命中，包含 C01～C08 的指令仲裁、F01～F08 的输入顺序和 H01～H10 的结算。[走 A 场景](../Server/MOBA/Moba.Battle.Tests/Cases/AttackMovement/)和[回放契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/)覆盖 M01～M12、P01～P02、P05～P06。[本人预演契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Prediction/)覆盖 P03～P04、P07 的输入、校正和清理。触屏手势与双客户端画面待后续验收。M6-08 已实现[技能节点图](MobaDemo.md#技能节点图)和贯阵神箭，施法、直线弹道、配置读写、快照和录像重算已通过自动化验证。Unity 编辑器交互及双客户端弱网画面待实机验收。
+**当前进度**　M6-04-05、M6-04-06A～H 和 M6-05 已实现。M6-04-06I 与 M6-05 的双客户端验收待进行。M6-07A～I 已接入普攻计时、主动作、仲裁、近战结算、远程追踪弹、走 A、快照与表现。[普攻场景](../Server/MOBA/Moba.Battle.Tests/Cases/BasicAttack/)和[弹道场景](../Server/MOBA/Moba.Battle.Tests/Cases/Projectiles/)覆盖十名英雄的出手与命中，包含 C01～C08 的指令仲裁、F01～F08 的输入顺序和 H01～H10 的结算。[走 A 场景](../Server/MOBA/Moba.Battle.Tests/Cases/AttackMovement/)和[回放契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/)覆盖 M01～M12、P01～P02、P05～P06。[本人预演契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Prediction/)覆盖 P03～P04、P07 的输入、校正和清理。触屏手势与双客户端画面待后续验收。M6-08～10 的开发和[自动化验证](MobaDemo.md#m6-英雄战斗回归)已完成。太史慈三个主动技能均由[技能节点图](MobaDemo.md#技能节点图)驱动。Unity 编辑器交互、双客户端及弱网表现待实机验收。
 
 **交付目标**　十名英雄都能在现有单路地图上完成选敌、普攻、施法、受击、死亡和复活。每人一个普攻键和三个主动技能键，被动随所属技能装配。允许重复选角，同一英雄的多个实例互不串状态。真人可以对练，空席英雄保持待机，可受击、受控和复活。
 
@@ -370,13 +370,17 @@ M3 使用相邻本地逻辑帧插值。一次逻辑步可能没有新快照，�
   - [x] **M6-08L 自动化验收**。[图配置契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/AbilityGraph.json)覆盖编辑器所用的保存、重载和校验入口。[施法中断](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/SkillCastLifecycle.json)和[重复施法](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/SkillRecast.json)检查扣费、冷却和上下文隔离。[弹道场景](../Server/MOBA/Moba.Battle.Tests/Cases/Projectiles/)覆盖走位、相对扫掠、穿墙、排序、三次穿透、护盾、死亡和射程边界。[同步与录像契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/LinearSkillRestore.json)核对延迟确认、远端恢复、事件去重、插值和录像重算。
   - [ ] **M6-08L 实机验收**。在 Unity 技能编辑器中拖线、保存并重新打开贯阵神箭，核对连线和参数。双客户端在正常及弱网下核对前摇停步、打断、冷却、飞行和命中反馈。
 - [ ] **M6-09 范围命中、Buff 与减速**。先实现持续效果的基本生命周期，再用太史慈二技能「北海箭雨」接入范围伤害与减速。净化与控制仲裁留到 M6-12，叠层与周期触发留到 M6-14。
-  - [ ] **M6-09A Buff 实例与来源**。为每个效果实例分配局内唯一 ID，记录施法者、目标、技能、生效时间、到期时间和减速强度。不同施法者对同一目标施加的减速独立计时。
-  - [ ] **M6-09B 添加、刷新与移除**。按技能规则新增或刷新实例。按[帧内顺序](#一帧内的处理顺序)在处理输入前移除到期效果。主动移除只影响指定实例，目标死亡时清理其临时效果，复活后不恢复旧减速。
-  - [ ] **M6-09C 属性修正与移速**。实例持有[属性修正句柄](MobaHeroAttributes.md#运行时读写)，生效时添加修正，刷新时更新，移除时撤销。复用属性组件的最强减速规则，停步期间也更新有效移速。
-  - [ ] **M6-09D 状态同步、回放与调试**。全量和差异快照同步表现所需的效果状态与有效移速，修正句柄仅由权威端持有。支持用 GM 查询实例来源、强度和到期时间，核对录像重算与回放跳转后的效果和移速。
-  - [ ] **M6-09E 北海箭雨范围命中**。显示落点和范围预警，前摇结束时按本步移动后的位置做一次圆形查询。逐个处理命中的敌人，先结算伤害，再对仍可受影响的目标施加减速。前摇结束前离圈可躲避，命中后离圈仍减速。
-  - [ ] **M6-09F 多来源减速与联机验收**。对照[移速重算示例](MobaHeroAttributes.md#一次完整的移速重算)核对强减速先到期时弱减速接续，弱减速先到期时移速不变，全部结束后恢复。双客户端核对离圈、刷新、死亡复活和移动校正。
-- [ ] **M6-10 短位移与强化普攻**。用三技能接入沿途地形裁剪、落地回调、攻击重置和强化消费。完全受阻不提交，中断不发落地奖励。本人从权威位置、移动限制和剩余动作恢复预测，重放未确认输入不重复重置普攻或创建箭。完成后太史慈可独立走 A、瞄准、连招、取消和击杀复活。
+  - [x] **M6-09A Buff 实例与来源**。为每个效果实例分配局内唯一 ID，记录施法者、目标、技能、生效时间、到期时间和减速强度。不同施法者对同一目标施加的减速独立计时。
+  - [x] **M6-09B 添加、刷新与移除**。按技能规则新增或刷新实例。按[帧内顺序](#一帧内的处理顺序)在处理输入前移除到期效果。主动移除只影响指定实例，目标死亡时清理其临时效果，复活后不恢复旧减速。
+  - [x] **M6-09C 属性修正与移速**。实例持有[属性修正句柄](MobaHeroAttributes.md#运行时读写)，生效时添加修正，刷新时更新，移除时撤销。复用属性组件的最强减速规则，停步期间也更新有效移速。
+  - [x] **M6-09D 状态同步、回放与调试**。全量和差异快照同步表现所需的效果状态与有效移速，修正句柄仅由权威端持有。支持用 GM 查询实例来源、强度和到期时间，核对录像重算与回放跳转后的效果和移速。
+  - [x] **M6-09E 北海箭雨范围命中**。显示落点和范围预警，前摇结束时按本步移动后的位置做一次圆形查询。逐个处理命中的敌人，先结算伤害，再对仍可受影响的目标施加减速。前摇结束前离圈可躲避，命中后离圈仍减速。
+  - [x] **M6-09F 自动化验收**。[多来源减速](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/SlowLifecycle.json)对照[移速重算示例](MobaHeroAttributes.md#一次完整的移速重算)核对强减速先到期时弱减速接续，弱减速先到期时移速不变，全部结束后恢复。[箭雨场景](../Server/MOBA/Moba.Battle.Tests/Cases/Settlement/ArrowRain.json)覆盖提交帧进出圈、友军过滤和致死伤害。[同步与录像](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/RainDashRestore.json)逐帧对比有效移速与效果列表。
+  - [ ] **M6-09F 实机验收**。双客户端核对落点预警、离圈、刷新、死亡复活和移动校正。
+- [ ] **M6-10 短位移与强化普攻**。用三技能接入沿途地形裁剪、落地回调、攻击重置和强化消费。完全受阻不提交，中断不发落地奖励。本人从权威位置、移动限制和剩余动作恢复预测，重放未确认输入不重复重置普攻或创建箭。太史慈可独立走 A、瞄准、连招、取消和击杀复活。
+  - [x] **M6-10 位移与落地**。[地形场景](../Server/MOBA/Moba.Battle.Tests/Cases/Navigation/DashTerrain.json)覆盖撞墙、完全受阻和中途打断。[前摇取消与再次出手](../Server/MOBA/Moba.Battle.Tests/Cases/AttackMovement/DashAttack.json)和[效果清理](../Server/MOBA/Moba.Battle.Tests/Cases/Settlement/SkillEffectCleanup.json)覆盖攻击间隔、一次性强化、失明、到期和复活。
+  - [x] **M6-10 自动化验收**。[同步与录像](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/RainDashRestore.json)覆盖减速中滑步、本人还原重放、全量与差异快照。[三技能连招](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/TaishiCiCombo.json)覆盖箭雨、穿透箭、滑步、走 A 击杀和复活。
+  - [ ] **M6-10 实机验收**。双客户端在正常及弱网下核对滑步贴墙、持杆续走、中断、强化消费、走 A 连招和录像跳转。
 
 **第三步 · 处理组合效果和技能冲突（M6-11～15）**
 

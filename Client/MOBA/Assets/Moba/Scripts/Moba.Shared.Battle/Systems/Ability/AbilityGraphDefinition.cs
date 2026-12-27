@@ -133,7 +133,7 @@ namespace Moba.Battle
     public enum AbilityNodeKind
     {
         Sequence, Selector, Parallel, Branch, Loop, Condition,
-        Set, GetTarget, ReadAttribute, ReadPosition, VectorLength, CreateProjectile, Damage, CreateBuff
+        Set, GetTarget, ReadAttribute, ReadPosition, VectorLength, CreateProjectile, Damage, CreateBuff, ForEachEnemyInCircle, Dash, ResetAttack
     }
 
     public enum ProjectileType { Linear }
@@ -146,6 +146,8 @@ namespace Moba.Battle
         internal readonly AbilityNodeKind Kind;
         internal readonly FixedPoint Speed, Range, Width, Duration, TickInterval;
         internal readonly int[] BuffPorts;
+        internal readonly FixedPoint Slow, AttackMultiplier;
+        internal readonly bool RefreshSameSource;
         internal readonly ProjectileType ProjectileType;
         internal readonly int[] Children;
         internal readonly AbilityVariableDefinition[] Inputs, Variables;
@@ -163,7 +165,8 @@ namespace Moba.Battle
             AbilityVariableDefinition[] inputs = null, AbilityVariableDefinition[] variables = null,
             string projectileType = null, FixedPoint range = default, FixedPoint width = default,
             FixedPoint duration = default, FixedPoint tickInterval = default,
-            int onApply = 0, int onRefresh = 0, int onStackChanged = 0, int onTick = 0, int onRemove = 0)
+            int onApply = 0, int onRefresh = 0, int onStackChanged = 0, int onTick = 0, int onRemove = 0,
+            FixedPoint slow = default, FixedPoint attackMultiplier = default, bool refreshSameSource = false)
         {
             Id = id;
             Kind = Parse<AbilityNodeKind>(type);
@@ -176,11 +179,15 @@ namespace Moba.Battle
             Speed = speed;
             Range = range;
             Width = width;
+            Slow = slow;
+            AttackMultiplier = attackMultiplier;
+            RefreshSameSource = refreshSameSource;
             Duration = duration;
             TickInterval = tickInterval;
             if (Kind == AbilityNodeKind.CreateBuff)
                 BuffPorts = new[] { onApply, onRefresh, onStackChanged, onTick, onRemove };
-            else if (onApply != 0 || onRefresh != 0 || onStackChanged != 0 || onTick != 0 || onRemove != 0 || duration != 0 || tickInterval != 0)
+            else if (onApply != 0 || onRefresh != 0 || onStackChanged != 0 || onTick != 0 || onRemove != 0 || duration != 0 || tickInterval != 0
+                || slow != 0 || attackMultiplier != 0 || refreshSameSource)
                 throw new InvalidDataException($"节点 {id} 不支持 Buff 配置。");
             if (Kind == AbilityNodeKind.CreateProjectile) ProjectileType = Parse<ProjectileType>(projectileType);
             DamageType = damageType;
@@ -227,6 +234,16 @@ namespace Moba.Battle
         internal readonly AbilityVariableDefinition[] Variables, Inputs;
         private readonly AbilityNodeDefinition[] _nodes;
         internal FixedPoint MaxLinearSpeed { get; }
+        internal DashNode Dash { get; }
+        public bool HasCircle { get; private set; }
+        public bool HasDash => Dash != null;
+
+        internal AbilityNodeDefinition FindBuff(int id)
+        {
+            foreach (var node in _nodes)
+                if (node.Id == id && node.Kind == AbilityNodeKind.CreateBuff) return node;
+            return null;
+        }
 
         internal bool Invoke(int entry, GraphContext context)
         {
@@ -272,6 +289,7 @@ namespace Moba.Battle
                 GraphNode node;
                 try { node = GraphNode.Create(data, slots, directional); }
                 catch (InvalidDataException ex) { throw new InvalidDataException($"节点 {id} ({data.Kind})：{ex.Message}", ex); }
+                if (node is CircleNode) HasCircle = true;
                 if (node is CreateProjectileNode launch)
                 {
                     var projectile = new GraphSlots(GraphScope.Projectile, data.Variables, data.Inputs, Variables);
@@ -291,8 +309,9 @@ namespace Moba.Battle
                         create.Callbacks[i] = Link(data.BuffPorts[i], nested, multiplier);
                     }
                 }
+                int repeats = node is LoopNode ? data.Limit : node is CircleNode ? BattleSeat.Capacity : 1;
                 for (int i = 0; i < node.Children.Length; ++i)
-                    node.Children[i] = Link(data.Children[i], slots, node is LoopNode ? multiplier * data.Limit : multiplier);
+                    node.Children[i] = Link(data.Children[i], slots, multiplier * repeats);
                 stack.Remove(id);
                 return node;
             }
@@ -311,6 +330,14 @@ namespace Moba.Battle
                 var slots = scope == defaults.Scope ? defaults : new GraphSlots(scope, Variables, Inputs);
                 var sequence = _sequences[i] = new GraphNode[ids.Length];
                 for (int j = 0; j < ids.Length; ++j) sequence[j] = Link(ids[j], slots, 1);
+            }
+            foreach (var data in _nodes)
+            {
+                if (data.Kind != AbilityNodeKind.Dash) continue;
+                var commit = _sequences[(int)AbilityCallback.AbilityWindupEndSeq];
+                if (commit.Length != 1 || commit[0] is not DashNode dash || dash.Data != data)
+                    throw new InvalidDataException("Dash 必须是前摇结束入口的唯一节点，后续效果请连接 OnLand。");
+                Dash = dash;
             }
             if (seen.Count != nodes.Length) throw new InvalidDataException("存在未连接到入口的节点。");
         }
@@ -369,6 +396,9 @@ namespace Moba.Battle
                 add(n.OnDestroy);
                 if (n.Kind == AbilityNodeKind.CreateBuff)
                 {
+                    add(n.Slow.Raw);
+                    add(n.AttackMultiplier.Raw);
+                    add(n.RefreshSameSource ? 1 : 0);
                     add(n.Duration.Raw);
                     add(n.TickInterval.Raw);
                     foreach (int port in n.BuffPorts) add(port);

@@ -86,7 +86,7 @@ namespace Moba.Battle
         /// <remarks>
         /// CreateBuff 排到结算队首时，持有者仍存活才会登记实例并调用一次 OnApply。
         /// 此时可以读取 Input 和初始 StackCount。初始赋层不会额外触发 OnStackChanged。
-        /// 再次执行 CreateBuff 会产生另一个实例，各自执行 OnApply。
+        /// 默认重复创建独立实例。启用 RefreshSameSource 后，同一持有者、施法者、技能和节点只续期原实例。
         /// </remarks>
         /// <param name="stacks">初始层数。CreateBuff 创建的实例从 1 层开始。</param>
         public bool Apply(int stacks = 1)
@@ -97,7 +97,7 @@ namespace Moba.Battle
 
         /// <summary>OnRefresh 在已有实例续期时执行，用于处理每次续期的额外效果。</summary>
         /// <remarks>
-        /// <see cref="BattleBuffSystem.Refresh"/> 先把到期时间设为当前时间加 duration，再调用此入口。
+        /// <see cref="BattleBuffSystem.Refresh"/> 或同源重复施加先把到期时间设为当前时间加 duration，再调用此入口。
         /// 输入快照、局部变量、层数和周期进度均保留。刷新不会再次执行 OnApply，也不会立即补一次 OnTick。
         /// 单独调用此方法只执行回调，计时由调用方维护。
         /// </remarks>
@@ -133,13 +133,27 @@ namespace Moba.Battle
         /// BattleBuffSystem 先将实例移出活动列表，再调用一次此入口。此时仍可读取输入、局部变量和最后的层数。
         /// 持有者死亡时，回调在死亡确认前执行，可以提交新的结算。整局卸载时直接清空实例，跳过此回调。
         /// </remarks>
-        /// <param name="reason">到期为 Expired，持有者死亡为 Death，主动移除由调用方指定。RemoveReason 仅在此回调内可读。</param>
+        /// <param name="reason">到期为 Expired，持有者死亡为 Death，强化出手为 Consumed，主动移除由调用方指定。RemoveReason 仅在此回调内可读。</param>
         public bool Remove(BuffRemoveReason reason)
         {
             Context.RemoveReason = reason;
             try { return Invoke(BuffCallback.BuffRemoveSeq); }
             finally { Context.RemoveReason = default; }
         }
+    }
+
+    /// <summary>随持有者同步的效果信息。修正句柄与节点上下文仅在权威端保存。</summary>
+    public struct BattleBuffState
+    {
+        [BattleProperty] public uint Id;
+        [BattleProperty] public uint SourceId;
+        [BattleProperty] public AbilitySlot Slot;
+        [BattleProperty] public int NodeId;
+        [BattleProperty] public FixedPoint Start;
+        [BattleProperty] public FixedPoint End;
+        [BattleProperty] public int Stacks;
+        [BattleProperty] public FixedPoint Slow;
+        [BattleProperty] public FixedPoint AttackMultiplier;
     }
 
     public sealed class BuffInstance
@@ -149,28 +163,71 @@ namespace Moba.Battle
         public FixedPoint Start { get; }
         public FixedPoint End { get; internal set; }
         public int Ticks { get; internal set; }
+        public FixedPoint Slow => Data.Slow;
+        public FixedPoint AttackMultiplier => Data.AttackMultiplier;
         internal readonly BuffGraph Graph;
         internal AbilityNodeDefinition Data => Graph.Node.Data;
 
-        internal BuffInstance(uint id, BuffGraph graph, FixedPoint now)
+        internal readonly BattleHero Owner;
+        private BattleModifierHandle _speed;
+
+        internal BuffInstance(uint id, BattleHero owner, BuffGraph graph, FixedPoint now)
         {
+            Owner = owner;
             Id = id;
             Graph = graph;
             Start = now;
             End = now + Data.Duration;
+            if (Data.Slow > 0) _speed = Owner.Attributes.AddModifiers(SlowModifier);
         }
+
+        private BattleAttributeModifier SlowModifier =>
+            new(BattleAttributeId.MoveSpeed, BattleModifierOp.MultiplyCompound, 1 - Data.Slow);
+
+        internal void Refresh(FixedPoint now)
+        {
+            End = now + Data.Duration;
+            if (_speed.IsValid) Owner.Attributes.UpdateModifiers(_speed, SlowModifier);
+            Graph.Refresh();
+        }
+
+        internal void Remove(BuffRemoveReason reason)
+        {
+            if (_speed.IsValid) Owner.Attributes.RemoveModifiers(_speed);
+            Graph.Remove(reason);
+        }
+
+        internal BattleBuffState Capture() => new()
+        {
+            Id = Id, SourceId = Context.Caster.Id.Value, Slot = Context.Cast.Spec.Slot, NodeId = Data.Id,
+            Start = Start, End = End, Stacks = Context.StackCount, Slow = Data.Slow, AttackMultiplier = Data.AttackMultiplier
+        };
     }
 
-    /// <summary>每次 CreateBuff 都创建独立实例。按创建顺序推进，目标死亡或到期后移除。</summary>
+    /// <summary>按创建顺序推进。仅显式指定刷新时合并同一来源、节点、持有者的效果。</summary>
     public sealed class BattleBuffSystem : BattleSystem
     {
+        internal const int MaxPerHero = 32;
         private readonly List<BuffInstance> _active = new();
         public IReadOnlyList<BuffInstance> Active => _active;
         internal uint LastId { get; private set; }
 
-        internal void Apply(BuffGraph graph, FixedPoint now)
+        internal void Apply(BattleHero owner, BuffGraph graph, FixedPoint now)
         {
-            var instance = new BuffInstance(checked(++LastId), graph, now);
+            int count = 0;
+            foreach (var active in _active)
+            {
+                if (active.Owner != owner) continue;
+                ++count;
+                if (graph.Node.Data.RefreshSameSource && active.Context.Caster == graph.Context.Caster &&
+                    active.Context.Origin.AbilityId == graph.Context.Origin.AbilityId && active.Data.Id == graph.Node.Data.Id)
+                {
+                    active.Refresh(now);
+                    return;
+                }
+            }
+            if (count >= MaxPerHero) return;
+            var instance = new BuffInstance(checked(++LastId), owner, graph, now);
             _active.Add(instance);
             graph.Apply();
         }
@@ -179,8 +236,7 @@ namespace Moba.Battle
         {
             var buff = _active.Find(b => b.Id == id);
             if (buff == null) return false;
-            buff.End = Battle.Time + buff.Data.Duration;
-            buff.Graph.Refresh();
+            buff.Refresh(Battle.Time);
             return true;
         }
 
@@ -205,7 +261,26 @@ namespace Moba.Battle
         {
             var buff = _active[index];
             _active.RemoveAt(index);
-            buff.Graph.Remove(reason);
+            buff.Remove(reason);
+        }
+
+        internal FixedPoint ConsumeAttack(BattleHero owner)
+        {
+            for (int i = 0; i < _active.Count; ++i)
+            {
+                var buff = _active[i];
+                if (buff.Owner != owner || buff.Data.AttackMultiplier == 0) continue;
+                RemoveAt(i, BuffRemoveReason.Consumed);
+                return buff.Data.AttackMultiplier;
+            }
+            return FixedPoint.One;
+        }
+
+        internal void Publish()
+        {
+            foreach (var entity in Battle.GetSystem<BattleEntitySystem>().Entities)
+                if (entity is BattleHero hero) hero.Abilities.Buffs.Clear();
+            foreach (var buff in _active) buff.Owner.Abilities.Buffs.Add(buff.Capture());
         }
 
         internal void RemoveOnDeath(BattleEntityId owner)

@@ -61,6 +61,9 @@ namespace Moba.Client
         [Preserve, GMCommand("Remove a shield by target ID and local handle.", "battle.shield.remove")]
         private static string RemoveShield(int target, string handle) => Settlement(target, "RemoveShield", value: handle);
 
+        [Preserve, GMCommand("Show active buffs, sources, strength and expiry.", "battle.buff.list")]
+        private static string Buffs(int target) => Settlement(target, "Buffs");
+
         [Preserve, GMCommand("Show active shields on the target.", "battle.shield.list")]
         private static string Shields(int target) => Settlement(target, "Shields");
 

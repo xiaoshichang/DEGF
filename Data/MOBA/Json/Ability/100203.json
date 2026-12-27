@@ -16,5 +16,52 @@
   "tags": [
     "Ability.Skill.Displacement.Dash",
     "Ability.Skill.EnhanceAttack"
-  ]
+  ],
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "graph": {
+    "variables": [],
+    "abilityWindupEndSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "Dash",
+        "x": 304,
+        "y": 24,
+        "speed": 20,
+        "children": [
+          2
+        ]
+      },
+      {
+        "id": 2,
+        "type": "Sequence",
+        "x": 572,
+        "y": 90,
+        "children": [
+          3,
+          4
+        ]
+      },
+      {
+        "id": 3,
+        "type": "ResetAttack",
+        "x": 840,
+        "y": 90
+      },
+      {
+        "id": 4,
+        "type": "CreateBuff",
+        "x": 1108,
+        "y": 90,
+        "source": "Caster",
+        "duration": 5,
+        "attackMultiplier": 1.5,
+        "refreshSameSource": true,
+        "summary": "Attack × {AttackMultiplier} · {Duration} s"
+      }
+    ]
+  }
 }

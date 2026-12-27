@@ -1,0 +1,52 @@
+{
+  "format": "contract",
+  "milestones": ["M6-09", "M6-09A", "M6-09B", "M6-09C", "M6-09F"],
+  "intent": "同源刷新保留实例，异源独立计时，停步时也取最强减速。",
+  "flow": "两个施法者同时施加 35% 和 45% 减速，各自重复创建弱减速。移除一个弱实例，刷新另一个。第二轮让弱减速先到期。",
+  "expected": "第一轮强减速先结束，弱减速接续。第二轮强减速不受弱减速到期影响。两轮最终均恢复。",
+  "initial": {"seed": 100, "duration": 2.4, "heroes": [
+    {"seat": 1, "heroId": 1002, "position": [0, 0]},
+    {"seat": 2, "heroId": 1002, "position": [1, 0]},
+    {"seat": 3, "heroId": 1002, "position": [2, 0]},
+    {"seat": 6, "heroId": 1001, "position": [5, 0]}
+  ]},
+  "inputs": [
+    {"op": "schedule", "commands": [
+      {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"point": [5, 0]}},
+      {"at": 0, "actor": 2, "op": "Cast", "slot": "Skill2", "target": {"point": [5, 0]}},
+      {"at": 1.2, "actor": 3, "op": "Cast", "slot": "Skill2", "target": {"point": [5, 0]}}
+    ]},
+    {"op": "graph", "action": "start", "id": 100202, "graph": {
+      "variables": [{"name": "Enemy", "type": "Target"}],
+      "abilityWindupEndSeq": [1, 2, 2, 3],
+      "nodes": [
+        {"id": 1, "type": "GetTarget", "source": "NearestEnemy", "output": "Enemy"},
+        {"id": 2, "type": "CreateBuff", "source": "Enemy", "duration": 0.4, "slow": 0.35, "refreshSameSource": true},
+        {"id": 3, "type": "CreateBuff", "source": "Enemy", "duration": 0.6, "slow": 0.45}
+      ]
+    }},
+    {"op": "until", "at": 0.7},
+    {"op": "state", "actor": 6, "as": "both"},
+    {"op": "graph", "action": "removeBuff", "id": 1, "reason": "Dispelled", "as": "removed"},
+    {"op": "graph", "action": "refreshBuff", "id": 3, "as": "refreshed"},
+    {"op": "until", "at": 1},
+    {"op": "state", "actor": 6, "as": "weak"},
+    {"op": "until", "at": 1.1},
+    {"op": "state", "actor": 6, "as": "clear"},
+    {"op": "until", "at": 2},
+    {"op": "state", "actor": 6, "as": "strong"},
+    {"op": "until", "at": 2.2},
+    {"op": "state", "actor": 6, "as": "normal"},
+    {"op": "complete"}
+  ],
+  "checks": {
+    "both": {"speed": 3.575, "buffCount": 4},
+    "removed": true, "refreshed": true,
+    "weak": {"speed": 4.225, "buffs": [
+      {"id": 3, "source": 2, "node": 2, "start": 0.4, "end": 1.1, "slow": 0.35, "attackMultiplier": 0}
+    ]},
+    "clear": {"speed": 6.5, "buffCount": 0},
+    "strong": {"speed": 3.575, "buffCount": 1},
+    "normal": {"speed": 6.5, "buffCount": 0}
+  }
+}

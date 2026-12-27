@@ -121,9 +121,16 @@ internal sealed partial class ContractRun
             attackRange = (decimal)attack.CastRange, attackInterval = (decimal?)attack.AttackIntervalSeconds,
             consumeOnRelease = intent?.ConsumeOnRelease, nextAttackTime = (decimal)attack.NextAttackTime,
             movementBlocked = state.Movement.IsBlocked, action = state.Action.ActionSequence, command = state.Action.CommandSeq,
+            actionPoint = Position(state.Action.Point), buffCount = state.BuffCount,
+            buffs = Enumerable.Range(0, state.BuffCount).Select(state.Buff).Select(p => new
+                { id = p.Id, source = p.SourceId, node = p.NodeId, start = (decimal)p.Start, end = (decimal)p.End,
+                    slow = (decimal)p.Slow, attackMultiplier = (decimal)p.AttackMultiplier }),
+            skill2CooldownEnd = (decimal)state.CooldownEnd(AbilitySlot.Skill2),
+            skill3CooldownEnd = (decimal)state.CooldownEnd(AbilitySlot.Skill3),
             skill1CooldownEnd = (decimal)h.Abilities[AbilitySlot.Skill1].CooldownEnd, actionSlot = state.Action.Slot.ToString(),
             actionTarget = state.Action.TargetId, phase = state.Action.ActionSequence == 0 ? null : state.Action.Phase.ToString(),
             animationAction = state.CurrentAnimation.ActionSequence,
+            empoweredArrows = Enumerable.Range(0, state.ProjectileCount).Count(i => state.Projectile(i).Empowered),
             projectiles = Enumerable.Range(0, state.ProjectileCount).Select(state.Projectile).Select(p => new
                 { id = p.Id, action = p.ActionSequence, target = p.TargetId, position = Position(p.Position), damage = p.Damage }),
             castPoint = (decimal)attack.CastPointSeconds, speed = (decimal)h.Movement.State.Speed,

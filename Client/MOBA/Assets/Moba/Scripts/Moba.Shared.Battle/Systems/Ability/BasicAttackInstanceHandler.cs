@@ -64,7 +64,8 @@ namespace Moba.Battle
                 hero.Intent.AbilityIntent = null;
 
             // 失明或攻击力为零也消耗本击和攻击间隔。结算队列只接收正伤害。
-            int damage = hero.Attributes.AttackDamage.CurrentValue;
+            var multiplier = hero.Battle.GetSystem<BattleBuffSystem>().ConsumeAttack(hero);
+            var damage = FixedMath.Min(int.MaxValue, hero.Attributes.AttackDamage.CurrentValue * multiplier);
             if (damage > 0 && !hero.Abilities.IsStatusActive(BattleStatusKind.Blind))
             {
                 var source = new BattleEffectContext(hero.Id, now, abilityId: instance.Spec.AbilityId,
@@ -74,7 +75,7 @@ namespace Moba.Battle
                 if (instance.Spec.Ability.AttackType == BasicAttackType.Melee)
                     hero.Battle.GetSystem<BattleSettlementSystem>().Enqueue(hit);
                 else
-                    hero.Battle.GetSystem<BattleProjectileSystem>().Launch(hero.Transform.Position, instance.Spec.ProjectileSpeed, hit);
+                    hero.Battle.GetSystem<BattleProjectileSystem>().Launch(hero.Transform.Position, instance.Spec.ProjectileSpeed, hit, multiplier > 1);
             }
 
             var duration = instance.Spec.RecoverySeconds;

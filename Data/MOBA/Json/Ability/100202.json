@@ -15,5 +15,74 @@
   "rechargeSeconds": 0,
   "shape": {
     "radius": 3
+  },
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "graph": {
+    "variables": [
+      {
+        "name": "AD",
+        "type": "Number"
+      },
+      {
+        "name": "Enemy",
+        "type": "Target"
+      }
+    ],
+    "abilityWindupEndSeq": [
+      1,
+      2
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "ReadAttribute",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "attribute": "AttackDamage",
+        "output": "AD"
+      },
+      {
+        "id": 2,
+        "type": "ForEachEnemyInCircle",
+        "x": 572,
+        "y": 24,
+        "output": "Enemy",
+        "children": [
+          3
+        ]
+      },
+      {
+        "id": 3,
+        "type": "Sequence",
+        "x": 840,
+        "y": 90,
+        "children": [
+          4,
+          5
+        ]
+      },
+      {
+        "id": 4,
+        "type": "Damage",
+        "x": 1108,
+        "y": 90,
+        "source": "Enemy",
+        "damageType": "Physical",
+        "expression": "100 + 0.8 * AD"
+      },
+      {
+        "id": 5,
+        "type": "CreateBuff",
+        "x": 1376,
+        "y": 90,
+        "source": "Enemy",
+        "duration": 2,
+        "slow": 0.35,
+        "refreshSameSource": true,
+        "summary": "Slow {Slow} · {Duration} s"
+      }
+    ]
   }
 }

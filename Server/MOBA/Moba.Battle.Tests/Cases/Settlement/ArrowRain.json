@@ -1,0 +1,30 @@
+{
+  "milestones": ["M6-09", "M6-09A", "M6-09B", "M6-09C", "M6-09E"],
+  "intent": "北海箭雨在提交帧移动后只查询一次，伤害先于减速。",
+  "flow": "敌人分别在提交帧进圈、离圈、留在圈内承受致死伤害。友军站在圆心。",
+  "expected": "进圈者受伤并带着减速出圈，两秒后恢复。离圈者和友军无损，死者没有残留效果。",
+  "duration": 2.5,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1002, "position": [0, 0]},
+    {"seat": 2, "heroId": 1001, "position": [5, 0]},
+    {"seat": 6, "heroId": 1001, "position": [8.1, 0]},
+    {"seat": 7, "heroId": 1001, "position": [2.1, 0]},
+    {"seat": 8, "heroId": 1001, "position": [5, 1]}
+  ]},
+  "inputs": [
+    {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"point": [5, 0]}},
+    {"at": 0.2, "actor": 1, "op": "ApplyDamage", "target": {"unit": 8}, "type": "True", "amount": 1600},
+    {"at": 0.4, "actor": 6, "op": "Move", "stick": [-127, 0]},
+    {"at": 0.4, "actor": 7, "op": "Move", "stick": [-127, 0]},
+    {"at": 0.43, "actor": 6, "op": "Move", "stick": [127, 0]}
+  ],
+  "checks": [
+    {"at": 0.36, "actor": 1, "phase": "Windup", "actionPoint": [5, 0], "fullMana": true},
+    {"at": 0.4, "actor": 1, "phase": "Recovery", "mana": 360, "skill2CooldownEnd": 10.4},
+    {"at": 0.4, "until": 2.36, "actor": 6, "health": 1543, "moveSpeed": 4.225, "buffCount": 1},
+    {"at": 0.4, "actor": 7, "health": 1650, "buffCount": 0},
+    {"at": 0.4, "actor": 8, "health": 0, "buffCount": 0},
+    {"at": 0.4, "actor": 2, "health": 1650, "buffCount": 0},
+    {"at": 2.4, "actor": 6, "moveSpeed": 6.5, "buffCount": 0}
+  ]
+}

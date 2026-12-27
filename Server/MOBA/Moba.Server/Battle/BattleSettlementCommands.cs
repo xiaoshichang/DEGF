@@ -13,6 +13,14 @@ internal static class BattleSettlementCommands
         if (target <= 0 || !actor.Battle.GetSystem<BattleEntitySystem>().TryGetEntity(new((uint)target), out var entity)
             || entity is not BattleHero hero) throw new ArgumentException("Unknown hero ID.");
         if (op == "Life") return Describe(hero);
+        if (op == "Buffs")
+        {
+            var list = actor.Battle.GetSystem<BattleBuffSystem>().Active.Where(b => b.Context.Owner == hero.Id);
+            return !list.Any() ? "No buffs." : string.Join("\n", list.Select(b =>
+                $"Id={b.Id} Owner={hero.Id.Value} Source={b.Context.Caster.Id.Value} Ability={b.Context.Origin.AbilityId} " +
+                $"Action={b.Context.Origin.ActionSequence} Start={b.Start}s Expires={b.End}s Stacks={b.Context.StackCount} " +
+                $"Slow={b.Slow} AttackMultiplier={b.AttackMultiplier}"));
+        }
         if (op == "Shields")
             return hero.Shield.Shields.Count == 0 ? "No shields." : string.Join("\n", hero.Shield.Shields.Select(s =>
                 $"Handle={s.Handle} {s.Type} Source={s.Context.Instigator.Value} Remaining={s.Remaining} Expires={s.ExpireTime}s"));

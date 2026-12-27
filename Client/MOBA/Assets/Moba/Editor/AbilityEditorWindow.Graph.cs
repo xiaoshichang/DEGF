@@ -215,7 +215,7 @@ namespace Moba.Editor
                     int count = kind switch
                     {
                         AbilityNodeKind.Branch => 2,
-                        AbilityNodeKind.Loop => 1,
+                        AbilityNodeKind.Loop or AbilityNodeKind.ForEachEnemyInCircle or AbilityNodeKind.Dash => 1,
                         _ => Math.Min(ids.Length + 1, 128)
                     };
                     for (int i = 0; i < count; ++i)
@@ -224,6 +224,8 @@ namespace Moba.Editor
                         {
                             AbilityNodeKind.Branch => i == 0 ? "true" : "false",
                             AbilityNodeKind.Loop => nameof(AbilityNodeKind.Loop),
+                            AbilityNodeKind.ForEachEnemyInCircle => "OnTarget",
+                            AbilityNodeKind.Dash => "OnLand",
                             _ => i == ids.Length ? "+" : (i + 1).ToString()
                         };
                         _outlets.Add(new Outlet { Owner = n, From = n, Index = i, Label = label, To = i < ids.Length ? FindNode(ids[i]) : null });
@@ -319,6 +321,7 @@ namespace Moba.Editor
             if (kind == AbilityNodeKind.ReadAttribute) node.Attribute = nameof(BattleAttributeId.AttackDamage);
             if (kind == AbilityNodeKind.Damage) node.DamageType = nameof(BattleDamageType.Physical);
             if (kind == AbilityNodeKind.Loop) node.Limit = 8;
+            if (kind == AbilityNodeKind.Dash) node.Speed = 20;
             if (kind == AbilityNodeKind.CreateBuff)
             {
                 node.Duration = 1;
@@ -567,6 +570,9 @@ namespace Moba.Editor
                     AbilityNodeKind.ReadPosition => "{Output} ← {Source}.Position",
                     AbilityNodeKind.VectorLength => "{Output} ← {Source}.Length",
                     AbilityNodeKind.Damage => "{Source} · {DamageType}\n{Expression}",
+                    AbilityNodeKind.Dash => "{Speed} m/s",
+                    AbilityNodeKind.ResetAttack => "Reset NextAttackTime",
+                    AbilityNodeKind.ForEachEnemyInCircle => "CastVector → {Output}",
                     AbilityNodeKind.CreateBuff => node.OnTick == 0 ? "{Source} · {Duration} s" : "{Source} · {Duration} s\nTick · {TickInterval} s",
                     AbilityNodeKind.CreateProjectile => "{ProjectileType} · {Speed} m/s\n{Range} m · 最多 {Limit} 人",
                     AbilityNodeKind.Loop => "{Expression} · 最多 {Limit} 次",

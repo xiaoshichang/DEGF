@@ -41,14 +41,19 @@ namespace Moba.Battle
                 // 即使玩家仍在移动，也要复核已有锁定。失效时只清除能力意图，不重新选敌。
                 bool authority = hero.SimulationMode == BattleEntitySimulationMode.Authority;
                 var chase = authority ? ValidateIntent(hero) : null;
-                if (authority)
+                // 预测只推进从权威帧恢复的滑步后摇，没有技能实例，也不运行回调。
+                var action = hero.Action.Current;
+                bool predictingDashRecovery = !authority && action.Phase == AbilityPhase.Recovery &&
+                    hero.Abilities[action.Slot].Ability.Graph?.HasDash == true;
+                if (predictingDashRecovery && Battle.Time >= action.PhaseStartTime + action.PhaseDuration)
+                    hero.Action.End(interrupted: false);
+                else if (authority || predictingDashRecovery)
                 {
                     // 暂停期间保留摇杆，只有本步确实接管移动时才提前结束后摇。
                     var rule = BattleCommandArbiter.CurrentRule(hero);
                     if (rule?.ExistingMovement == BattleExistingMovement.Suspend) chase = null;
-                    if ((!move.IsZero || chase.HasValue) && !movement.IsBlocked && hero.Action.Instance.HasValue &&
-                        hero.Action.Current.Phase == AbilityPhase.Recovery &&
-                        rule?.Incoming[BattleOperation.Move] == BattleActionConflict.Interrupt)
+                    if ((!move.IsZero || chase.HasValue) && !movement.IsBlocked && (hero.Action.Instance.HasValue || predictingDashRecovery) &&
+                        action.Phase == AbilityPhase.Recovery && rule?.Incoming[BattleOperation.Move] == BattleActionConflict.Interrupt)
                         hero.Action.End();
                 }
                 if (!move.IsZero)

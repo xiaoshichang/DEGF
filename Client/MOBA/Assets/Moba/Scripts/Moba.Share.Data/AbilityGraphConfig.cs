@@ -39,8 +39,15 @@ namespace Moba.Share.Data
                 throw new InvalidDataException("首版节点图仅支持独占、普通冷却的单次施法。");
             var sequences = new int[(int)AbilityCallback.AbilityAbortSeq + 1][];
             for (int i = 0; i < sequences.Length; ++i) sequences[i] = Sequence((AbilityCallback)i);
-            return new AbilityGraphDefinition(AbilityVariableConfig.Build(Variables), sequences,
+            var graph = new AbilityGraphDefinition(AbilityVariableConfig.Build(Variables), sequences,
                 AbilityNodeConfig.Build(Nodes), ability.TargetType == nameof(AbilityTargetType.Direction));
+            if (graph.HasCircle && (ability.TargetType != nameof(AbilityTargetType.Point) || ability.Shape.Radius <= 0))
+                throw new InvalidDataException("ForEachEnemyInCircle 需要 Point 目标和正数半径。");
+            if (graph.HasDash && (ability.ManaCostTiming != AbilityCastTiming.WindupEnd ||
+                ability.CooldownStartTiming != AbilityCastTiming.WindupEnd ||
+                !ability.ResolveTags().HasTag(BattleTags.Ability_Skill_Displacement)))
+                throw new InvalidDataException("Dash 需要位移标签，扣蓝和冷却必须在前摇结束时提交。");
+            return graph;
         }
     }
 
@@ -124,9 +131,9 @@ namespace Moba.Share.Data
         [DataMember(Name = "type", Order = 1, IsRequired = true)] public string Type;
         [DataMember(Name = "x", Order = 2)] public int X;
         [DataMember(Name = "y", Order = 3)] public int Y;
-        [NodeField("子节点", AbilityNodeKind.Sequence, AbilityNodeKind.Selector, AbilityNodeKind.Parallel, AbilityNodeKind.Branch, AbilityNodeKind.Loop)]
+        [NodeField("子节点", AbilityNodeKind.Sequence, AbilityNodeKind.Selector, AbilityNodeKind.Parallel, AbilityNodeKind.Branch, AbilityNodeKind.Loop, AbilityNodeKind.ForEachEnemyInCircle, AbilityNodeKind.Dash)]
         [DataMember(Name = "children", Order = 4, EmitDefaultValue = false)] public int[] Children;
-        [NodeField("写入目标", AbilityVariableType.Target, AbilityNodeKind.GetTarget)]
+        [NodeField("写入目标", AbilityVariableType.Target, AbilityNodeKind.GetTarget, AbilityNodeKind.ForEachEnemyInCircle)]
         [NodeField("写入数值", AbilityVariableType.Number, AbilityNodeKind.Set, AbilityNodeKind.ReadAttribute, AbilityNodeKind.VectorLength)]
         [NodeField("写入向量", AbilityVariableType.Vector, AbilityNodeKind.ReadPosition)]
         [DataMember(Name = "output", Order = 5, EmitDefaultValue = false)] public string Output;
@@ -148,6 +155,7 @@ namespace Moba.Share.Data
         [NodeField("循环上限", AbilityNodeKind.Loop)]
         [NodeField("命中上限", AbilityNodeKind.CreateProjectile)]
         [DataMember(Name = "limit", Order = 9, EmitDefaultValue = false)] public int Limit;
+        [NodeField("位移速度 m/s", AbilityNodeKind.Dash)]
         [NodeField("弹速 m/s", AbilityNodeKind.CreateProjectile)]
         [DataMember(Name = "speed", Order = 10, EmitDefaultValue = false)] public double Speed;
         [NodeField("伤害类型", AbilityNodeKind.Damage, Choices = typeof(BattleDamageType))]
@@ -160,15 +168,21 @@ namespace Moba.Share.Data
         [DataMember(Name = "onHit", Order = 14, EmitDefaultValue = false)] public int OnHit;
         [NodeField("OnDestroy", AbilityNodeKind.CreateProjectile, Port = true)]
         [DataMember(Name = "onDestroy", Order = 15, EmitDefaultValue = false)] public int OnDestroy;
+        [NodeField("同一施法者、技能和节点再次施加时刷新已有实例", AbilityNodeKind.CreateBuff)]
+        [DataMember(Name = "refreshSameSource", Order = 29, EmitDefaultValue = false)] public bool RefreshSameSource;
+        [NodeField("移速降低比例，0.35 表示减速 35%", AbilityNodeKind.CreateBuff)]
+        [DataMember(Name = "slow", Order = 30, EmitDefaultValue = false)] public double Slow;
+        [NodeField("下一次普攻的伤害倍率，0 表示不强化", AbilityNodeKind.CreateBuff)]
+        [DataMember(Name = "attackMultiplier", Order = 31, EmitDefaultValue = false)] public double AttackMultiplier;
         [NodeField("持续时间（秒）", AbilityNodeKind.CreateBuff)]
         [DataMember(Name = "duration", Order = 22, EmitDefaultValue = false)] public double Duration;
         [NodeField("周期间隔（秒）", AbilityNodeKind.CreateBuff)]
         [DataMember(Name = "tickInterval", Order = 23, EmitDefaultValue = false)] public double TickInterval;
         /// <summary>OnApply 的入口节点 ID。新实例生效时初始化局部变量或执行一次性效果。详见 <see cref="BuffGraph.Apply"/>。</summary>
-        [NodeField("持有者在结算时仍存活，新实例才生效并触发一次。\n此时 StackCount 为 1，可用 Input 初始化局部变量。\n再次执行 CreateBuff 会创建独立实例。", AbilityNodeKind.CreateBuff, Port = true)]
+        [NodeField("持有者在结算时仍存活，新实例才生效并触发一次。\n此时 StackCount 为 1，可用 Input 初始化局部变量。\n启用 RefreshSameSource 且找到同源实例时改触发 OnRefresh。", AbilityNodeKind.CreateBuff, Port = true)]
         [DataMember(Name = "onApply", Order = 24, EmitDefaultValue = false)] public int OnApply;
         /// <summary>OnRefresh 的入口节点 ID。已有实例续期后执行，保留原有层数和周期进度。详见 <see cref="BuffGraph.Refresh"/>。</summary>
-        [NodeField("按实例 ID 调用 Refresh 后触发。到期时间更新为当前时间加 duration。\n保留输入、局部变量、层数和周期进度。不会重新触发 OnApply。", AbilityNodeKind.CreateBuff, Port = true)]
+        [NodeField("按 ID 调用 Refresh 或同源续期后触发。到期时间更新为当前时间加 duration。\n保留输入、局部变量、层数和周期进度。不会重新触发 OnApply。", AbilityNodeKind.CreateBuff, Port = true)]
         [DataMember(Name = "onRefresh", Order = 25, EmitDefaultValue = false)] public int OnRefresh;
         /// <summary>OnStackChanged 的入口节点 ID。层数变化后按新的 StackCount 更新效果。详见 <see cref="BuffGraph.StackChanged"/>。</summary>
         [NodeField("SetStacks 改变层数后触发。StackCount 是新的总层数。\n初始赋层和重复设置相同层数均不触发。改层不会自动续期。", AbilityNodeKind.CreateBuff, Port = true)]
@@ -177,7 +191,7 @@ namespace Moba.Share.Data
         [NodeField("生效满一个 tickInterval 后首次触发，TickIndex 从 1 开始，仅在此回调可读。\n刷新保留周期进度。与到期同帧时只触发 OnRemove。", AbilityNodeKind.CreateBuff, Port = true)]
         [DataMember(Name = "onTick", Order = 27, EmitDefaultValue = false)] public int OnTick;
         /// <summary>OnRemove 的入口节点 ID。实例移除时收尾，仅此入口可读 RemoveReason。详见 <see cref="BuffGraph.Remove"/>。</summary>
-        [NodeField("到期、持有者死亡或主动移除时触发一次。仅在此回调可读 RemoveReason。\n仍可读取最后的层数和局部变量。整局卸载时跳过此回调。", AbilityNodeKind.CreateBuff, Port = true)]
+        [NodeField("到期、持有者死亡、强化出手消费或主动移除时触发一次。仅在此回调可读 RemoveReason。\n仍可读取最后的层数和局部变量。整局卸载时跳过此回调。", AbilityNodeKind.CreateBuff, Port = true)]
         [DataMember(Name = "onRemove", Order = 28, EmitDefaultValue = false)] public int OnRemove;
         [NodeField("创建时按值传入", AbilityNodeKind.CreateProjectile, AbilityNodeKind.CreateBuff)]
         [DataMember(Name = "inputs", Order = 20, EmitDefaultValue = false)] public GraphInputConfig[] Inputs;
@@ -195,15 +209,18 @@ namespace Moba.Share.Data
             {
                 var n = nodes[i] ?? throw new InvalidDataException("节点不能为空。");
                 if (!AbilityConfig.ValidNumber(n.Speed) || !AbilityConfig.ValidNumber(n.Range) || !AbilityConfig.ValidNumber(n.Width))
-                    throw new InvalidDataException($"节点 {n.Id} 的弹速、射程或宽度无效。");
+                    throw new InvalidDataException($"节点 {n.Id} 的速度、射程或宽度无效。");
                 if (!AbilityConfig.ValidNumber(n.Duration) || !AbilityConfig.ValidNumber(n.TickInterval))
                     throw new InvalidDataException($"节点 {n.Id} 的持续时间或周期间隔无效。");
+                if (!AbilityConfig.ValidNumber(n.Slow) || !AbilityConfig.ValidNumber(n.AttackMultiplier))
+                    throw new InvalidDataException($"节点 {n.Id} 的减速或普攻倍率无效。");
                 result[i] = new AbilityNodeDefinition(n.Id, n.Type, n.Children, n.Output, n.Source, n.Attribute, n.Expression,
                     n.Limit, (FixedPoint)n.Speed, n.DamageType, n.Penetration, n.OnLaunch, n.OnHit, n.OnDestroy,
                     AbilityVariableConfig.Build(n.Inputs), AbilityVariableConfig.Build(n.Variables),
                     n.ProjectileType, (FixedPoint)n.Range, (FixedPoint)n.Width,
                     duration: (FixedPoint)n.Duration, tickInterval: (FixedPoint)n.TickInterval,
-                    onApply: n.OnApply, onRefresh: n.OnRefresh, onStackChanged: n.OnStackChanged, onTick: n.OnTick, onRemove: n.OnRemove);
+                    onApply: n.OnApply, onRefresh: n.OnRefresh, onStackChanged: n.OnStackChanged, onTick: n.OnTick, onRemove: n.OnRemove,
+                    slow: (FixedPoint)n.Slow, attackMultiplier: (FixedPoint)n.AttackMultiplier, refreshSameSource: n.RefreshSameSource);
             }
             return result;
         }

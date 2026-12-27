@@ -73,6 +73,9 @@ namespace Moba.Battle
             if (spec.Ability.Graph != null && !spec.CanStart(Battle.Time)) return BattleCommandResult.InvalidAbility;
             var operation = hero.Definition.ConflictRules.Operation(spec.Ability);
             var resolved = target?.Target ?? BattleTarget.None;
+            if (spec.Ability.Graph?.HasDash == true &&
+                !DashNode.TryEndpoint(hero, resolved.Vector, spec.CastRange, out _))
+                return BattleCommandResult.InvalidTarget;
             var result = BattleCommandArbiter.Evaluate(hero, operation, resolved, spec.Ability.Tags, out var conflict, out var action);
             if (result != BattleCommandResult.Accepted) return result;
 

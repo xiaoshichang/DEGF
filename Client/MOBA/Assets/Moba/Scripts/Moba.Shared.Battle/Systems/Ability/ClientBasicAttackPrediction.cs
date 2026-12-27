@@ -178,6 +178,8 @@ namespace Moba.Battle
             if (!_hero.Life.IsAlive || !spec.CanStart(_hero.Battle.Time)) return false;
             if (spec.Slot == AbilitySlot.BasicAttack && (_hero.Movement.Control == BattleMovementControl.Chase ||
                 _hero.Action.Current.ActionSequence != 0)) return false;
+            if (spec.Ability.Graph?.HasDash == true &&
+                !DashNode.TryEndpoint(_hero, target.Vector, spec.CastRange, out _)) return false;
             var op = _hero.Definition.ConflictRules.Operation(spec.Ability);
             if (Current.CommandSeq != 0 && ConfirmedActionSequence == 0 && Current.Slot != AbilitySlot.BasicAttack &&
                 _hero.Definition.ConflictRules[_hero.Abilities[Current.Slot].Ability].TryGetAction(AbilityPhase.Windup, out var row) &&

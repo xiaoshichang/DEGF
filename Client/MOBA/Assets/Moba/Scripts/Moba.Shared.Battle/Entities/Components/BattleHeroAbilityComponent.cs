@@ -84,6 +84,9 @@ namespace Moba.Battle
         [BattleProperty(BattlePropertyFlag.Sync, MaxCount = BattleProjectileSystem.MaxPerHero)]
         internal List<BattleProjectileState> Projectiles { get; } = new();
 
+        [BattleProperty(BattlePropertyFlag.Sync, MaxCount = BattleBuffSystem.MaxPerHero)]
+        internal List<BattleBuffState> Buffs { get; } = new();
+
         internal BattleHeroAbilityComponent(BattleHero owner)
         {
             var definition = owner.Definition;

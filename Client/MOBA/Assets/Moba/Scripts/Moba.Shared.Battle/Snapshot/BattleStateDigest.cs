@@ -82,7 +82,7 @@ namespace Moba.Battle
                 Number("Ability", projectile.Origin.AbilityId);
                 Number("CommitTime", projectile.Origin.CommitTime.Raw);
                 Add("Target", projectile.Target.Value);
-                Number("Amount", ((FixedPoint)projectile.Damage).Raw);
+                Number("Amount", projectile.Damage.Raw);
                 Vector("Position", projectile.Position);
                 Number("Speed", projectile.Speed.Raw);
                 Number("Remainder", projectile.Remainder.Raw);

@@ -135,6 +135,7 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 | `battle.damage 7 physical 90 0 Damage.Source.BasicAttack` | 传入普攻标签，多个标签用英文逗号分隔 |
 | `battle.defense.add 7 State.Block 3 Damage.Source.BasicAttack` | 3 秒内格挡下一次普攻。使用 State.DamageImmune 可持续免疫，省略过滤条件则匹配所有来源 |
 | `battle.heal 7 119.5` | 按命中时受治疗倍率计算 |
+| `battle.buff.list 7` | 按持有者的局内实体 ID 查询生效中的 Buff，包含实例 ID、来源、技能、动作、起止时间、层数、减速和攻击倍率 |
 | `battle.shield.add 7 magical 60 5` | 增加 5 秒的 60 点魔法盾。类型可用 physical、magical 或 universal |
 | `battle.shield.list 7`、`battle.shield.remove 7 1` | 查看明细、移除目标上指定局部句柄的盾 |
 | `battle.life.show 7`、`battle.life.kill 7`、`battle.life.respawn 7` | 查询生命阶段及结果、直接致死、提前复活 |
@@ -147,7 +148,7 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 
 ### 战斗技能操作
 
-[按钮](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleAbilityButton.cs)按槽位读取本局技能配置。[本地控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAbilityInputController.cs) 保存手势和预览，确认后提交[标准战斗指令](Protocol/MobaBattleInput.md#客户端发送)。本机预览施法范围，提交后显示服务器锁定和追击状态。太史慈一技能「贯阵神箭」已接入[技能节点图](#技能节点图)，其他主动技能目前只提交请求。
+[按钮](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleAbilityButton.cs)按槽位读取本局技能配置。[本地控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAbilityInputController.cs) 保存手势和预览，确认后提交[标准战斗指令](Protocol/MobaBattleInput.md#客户端发送)。本机预览施法范围，提交后显示服务器锁定和追击状态。太史慈的贯阵神箭、北海箭雨和驰步连珠已接入[技能节点图](#技能节点图)，其他英雄的主动技能目前只提交请求。
 
 | 按钮提示 | 操作 |
 | --- | --- |
@@ -439,7 +440,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `AbilityInitSeq` | 实例创建后初始化局部数据 |
 | `AbilityWindupStartSeq` | 起手进入前摇，前摇计时开始 |
 | `AbilityWindupEndSeq` | 必填。前摇到期且动作系统提交成功后，执行出手效果 |
-| `AbilityRecoveryStartSeq` | 提交成功且前摇结束流程执行完毕，进入后摇 |
+| `AbilityRecoveryStartSeq` | 提交后进入后摇。带有 `Dash` 的技能先完成滑步和 `OnLand` |
 | `AbilityRecoveryEndSeq` | 后摇自然结束，随后清除主动作 |
 | `AbilityAbortSeq` | 初始化或提交前失败、动作被打断或失去控制权时触发一次。已经发射的箭继续飞行 |
 
@@ -474,6 +475,9 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `VectorLength` | 读取 `Vector` 变量的长度，写入 `Number` 变量，可继续参与定点表达式 |
 | `Set` | 将定点表达式写入数值变量，例如 `ATK1 + 10` 或 `Count + 1`。支持括号、加减乘除、比较、逻辑与或非，除零和溢出返回失败 |
 | `CreateProjectile` | 在前摇结束入口创建弹道。当前支持 `projectileType = Linear`，节点独立设置 `speed`、`range`、`width`（完整宽度）、`limit`（命中人数上限）、输入和局部变量。新节点默认从瞄准配置复制射程和宽度 |
+| `ForEachEnemyInCircle` | 从前摇结束入口登记一次范围查询。所有英雄移动后以 `CastVector` 为圆心、`shape.radius` 为半径，用英雄中心判定。逐个将敌人写入 `output` 并执行 `OnTarget`，同一次施法共用局部变量 |
+| `Dash` | 方向技能前摇结束入口的唯一节点。沿导航直线按 `speed` 移动，最远 `castRange`。落地执行 `OnLand`。要求位移标签，扣蓝和冷却均设为 `WindupEnd` |
+| `ResetAttack` | 将本人的 `NextAttackTime` 设为当前时间，允许下一击立即起手。普攻仍按原规则选择目标和完成前摇 |
 | `CreateBuff` | 从前摇结束入口或弹道事件给 `source` 指定的存活单位添加 Buff。配置 `duration`、`tickInterval`（秒）、输入、局部变量和五个事件端口 |
 | `Damage` | 在前摇结束入口、弹道事件或 Buff 回调中向存活敌人发起物理、魔法或真实伤害请求，表达式给出原始伤害，穿透只对本次请求生效 |
 
@@ -492,17 +496,23 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 按箭和英雄的相对运动扫掠，读取战斗碰撞半径，接触时间相同按实体 ID 排序。每枚箭最多命中三个不同敌人。
 发射时把 `RawDamage` 复制到 `Input.BaseDamage`。`OnHit` 计算 `HitDamage = Input.BaseDamage * (1 - HitIndex * OwnerAbility.DamageDecay)`，向 `HitTarget` 提交物理伤害和 10 点穿透。护盾全额吸收也算一次命中。见[多箭隔离与共享用例](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/ProjectileContexts.json)。
 
+**[北海箭雨](../Data/MOBA/Json/Ability/100202.json)**　前摇 0.35 秒，地面预警半径 3 米。提交时扣 60 法力，冷却 10 秒。`OnTarget` 的 `Sequence` 先提交 `100 + 0.8 * AD` 的物理伤害，再施加持续 2 秒的 35% 减速。离开预警圈可躲避，命中后走出范围仍受减速。多份减速独立计时，只取最强值。
+
+**[驰步连珠](../Data/MOBA/Json/Ability/100203.json)**　按移动方向以 20 米/秒滑步最多 4 米，静止时取朝向。碰到地形按英雄寻路半径裁剪，完全受阻不扣费、不登记冷却。成功提交消耗 50 法力，冷却 14 秒。途中被打断保留消耗，跳过落地奖励。落地的 `Sequence` 先重置普攻，再赋予 5 秒内下一次出手 1.5 倍伤害。前摇取消保留强化，出手时即使失明也消费。可在 REPLAYS 打开[三技能连招](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/TaishiCiCombo.json)观察完整流程。
+
 **Buff 回调**　将鼠标悬停在 `CreateBuff` 的回调名称或黄色端口上，可查看触发条件和可读数据。`CreateBuff` 每执行一次都会独立捕获 `inputs`。例如从 `OnHit` 拉出 `CreateBuff`，默认 `source = HitTarget`。把弹道的 `HitDamage` 传入 `Base`，在 `OnTick` 中用 `Input.Base * StackCount` 对 `Owner` 造成伤害。要在多枚箭和多个 Buff 间累计次数，在技能上声明 `Count`，各回调写 `OwnerAbility.Count`。弹道销毁后原施法仍可访问。要在 Buff 中保留命中位置，请在创建时显式传入 `HitPosition`。
 
-`Owner` 是持有效果的单位，`Caster` 是施法者。权威端按提交顺序结算，如果前面的伤害已致死，跳过该次施加。每次生效分配独立的局内 ID。相同目标、相同来源也不会自动合并。回调返回值只影响该次子流程。
+`Owner` 是持有效果的单位，`Caster` 是施法者。权威端按提交顺序结算，如果前面的伤害已致死，跳过该次施加。默认每次生效分配独立的局内 ID。开启 `refreshSameSource` 后，同一持有者、施法者、技能和创建节点再次匹配时，刷新原实例并保留原 `OwnerAbility`。每名持有者上限为 32 份，到达上限仍可刷新。回调返回值只影响该次子流程。
+
+`slow` 为减速比例，范围为 0 到 1，不含 1。非零时由实例持有移动速度修正句柄，移除时撤销。`attackMultiplier` 为强化普攻倍率，0 表示关闭，启用时须大于 1。多份强化按创建顺序每次出手消费一份。
 
 | 创建节点端口 | 触发时机 |
 | --- | --- |
 | `OnApply` | 新实例登记后执行一次，初始 `StackCount` 为 1。可用 `Input` 初始化局部变量，或立即结算第一次伤害。初始赋层不会触发 `OnStackChanged` |
-| `OnRefresh` | 按实例 ID 调用 `BattleBuffSystem.Refresh`，到期时间更新为当前时间加 `duration`。保留输入、局部变量和原周期进度 |
+| `OnRefresh` | 按实例 ID 调用 `BattleBuffSystem.Refresh` 或同源续期，到期时间更新为当前时间加 `duration`。保留输入、局部变量和原周期进度 |
 | `OnStackChanged` | `SetStacks` 改变层数后触发，`StackCount` 为新的总层数。重复设置相同层数不会触发。改层不会自动续期 |
 | `OnTick` | 从生效时间起每隔 `tickInterval` 秒执行，`TickIndex` 从 1 开始。连接此端口时至少间隔一帧，未连接时设为 0 |
-| `OnRemove` | 到期、持有者死亡或按 ID 主动移除时触发一次，`RemoveReason` 为 `BuffRemoveReason` 的数值。到期和周期同帧时优先移除。对局卸载直接清理 |
+| `OnRemove` | 到期、持有者死亡、出手消费（`Consumed`）或按 ID 主动移除时触发一次，`RemoveReason` 为 `BuffRemoveReason` 的数值。到期和周期同帧时优先移除。对局卸载直接清理 |
 
 例如一个 Buff 的 `duration` 为 3 秒，`tickInterval` 为 1 秒。生效时执行 `OnApply`，第 1 秒和第 2 秒分别执行 `OnTick`，第 3 秒到期只执行 `OnRemove`。如果第 1.5 秒调用 `Refresh`，此时执行 `OnRefresh`，到期时间推到第 4.5 秒。后续周期仍在第 2、3、4 秒触发，`TickIndex` 依次为 2、3、4。
 
@@ -919,12 +929,14 @@ dotnet test Server/MOBA/Moba.Battle.Tests --filter "AbilityId=100703"
 | M6-Map | [绕墙追击](../Server/MOBA/Moba.Battle.Tests/Cases/Navigation/)、[导航契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Navigation/) | 原始实体、净空与滑动、共点、绕行、延迟校正、地图版本与[跨端重演](MobaNavigation.md#移动追击与回放) |
 | M6-07D、M6-07E | [十英雄普攻](../Server/MOBA/Moba.Battle.Tests/Cases/BasicAttack/AllHeroBasicAttackHits.json)、[追踪弹](../Server/MOBA/Moba.Battle.Tests/Cases/Projectiles/)、[主控撤销录像](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/ProjectileAfterControlRemoved.json) | 出手复核、同刻互杀、出手与命中取值、弹道轨迹、死亡清理和 H01～H10 |
 | M6-07F～H | [走 A 场景](../Server/MOBA/Moba.Battle.Tests/Cases/AttackMovement/)、[全量与差异恢复](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/AttackFrameRestore.json)、[回放跳转](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/AttackPlaybackSeek.json) | M01～M12、P01～P02、P05～P06。用 REPLAYS 打开 `Cases/AttackMovement/TurnAndRelease.json` 查看转向和移动单发，打开 `ConsecutiveAttackAnimation.json` 查看连续起手 |
-| M6-08 | [技能图配置](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/AbilityGraph.json)、[施法阶段](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/SkillCastLifecycle.json)、[重复施法](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/SkillRecast.json)、[穿透与衰减](../Server/MOBA/Moba.Battle.Tests/Cases/Projectiles/PiercingArrow.json)、[同步与回放](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/LinearSkillRestore.json) | 检查扣费、冷却、打断、扫掠、护盾和死亡归属。代理模拟覆盖批量确认和跳帧恢复，Unity 编辑器交互和双客户端画面需另行核对。 |
 | M6-07I | [本人普攻预演](../Server/MOBA/Moba.Battle.Tests/Contracts/Prediction/) | P03、P04、P07。覆盖近远程起手、移动打断、重放、批量确认、拒绝、追击、超时与主控清理 |
+| M6-08 | [技能图配置](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/AbilityGraph.json)、[施法阶段](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/SkillCastLifecycle.json)、[重复施法](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/SkillRecast.json)、[穿透与衰减](../Server/MOBA/Moba.Battle.Tests/Cases/Projectiles/PiercingArrow.json)、[同步与回放](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/LinearSkillRestore.json) | 检查扣费、冷却、打断、扫掠、护盾和死亡归属。代理模拟覆盖批量确认和跳帧恢复，Unity 编辑器交互和双客户端画面需另行核对。 |
+| M6-09 | [箭雨边界](../Server/MOBA/Moba.Battle.Tests/Cases/Settlement/ArrowRain.json)、[多来源减速](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/SlowLifecycle.json)、[GM 查询](../Server/MOBA/Moba.Battle.Tests/Contracts/Diagnostics/BuffQuery.json) | 检查移动后命中、同源刷新、异源交接、死亡清理和到期。GM 用例只在 Debug 执行 |
+| M6-10 | [地形与中断](../Server/MOBA/Moba.Battle.Tests/Cases/Navigation/DashTerrain.json)、[普攻重置](../Server/MOBA/Moba.Battle.Tests/Cases/AttackMovement/DashAttack.json)、[预测与录像](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/RainDashRestore.json) | 检查滑步裁剪、落地奖励、取消、消费、快照恢复和未确认输入重放 |
 
 从 REPLAYS 打开 [DeathAndRespawnAnimation.json](../Server/MOBA/Moba.Battle.Tests/Cases/Animation/DeathAndRespawnAnimation.json) 可观察跑步、倒地与复活。路径追加 `#1` 可观察复活当步再次致死。用 [SettlementRoundTrip.json](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/SettlementRoundTrip.json) 检查录制后重算的状态与事件是否逐步匹配实际编码的快照。该文件属于契约测试，由测试驱动执行。
 
-30 个技能逐个核对输入方式、指示器、目标与槽位，再把对应指令送入正式战斗逻辑，检查解析结果和意图。手势采集、头像与血条、指示器绘制及双端弱网体验仍需 Unity 联机验收。普攻主动作和状态打断通过实际输入、快照与录像重算验证，技能执行和 Buff 结算随对应里程碑接入。
+30 个技能逐个核对输入方式、指示器、目标与槽位，再把对应指令送入正式战斗逻辑，检查解析结果和意图。手势采集、头像与血条、指示器绘制及双端弱网体验仍需 Unity 联机验收。太史慈的三个技能另有完整施法、效果结算、快照与录像重算用例。
 
 ## 本地配置
 

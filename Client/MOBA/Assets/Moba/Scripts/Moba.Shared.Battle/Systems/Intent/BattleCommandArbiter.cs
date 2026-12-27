@@ -37,7 +37,8 @@ namespace Moba.Battle
         // 动作和状态都可能暂停移动。来源变化时重新合并，包括移动阶段之后发生的死亡打断。
         internal static void RefreshMovementBlock(BattleHero hero)
         {
-            hero.Movement.IsBlocked = CurrentRule(hero)?.ExistingMovement == BattleExistingMovement.Suspend ||
+            hero.Movement.IsBlocked = hero.Action.Current.Phase == AbilityPhase.Dashing ||
+                CurrentRule(hero)?.ExistingMovement == BattleExistingMovement.Suspend ||
                 hero.Abilities.Restriction(BattleOperation.Move).HasValue;
         }
 

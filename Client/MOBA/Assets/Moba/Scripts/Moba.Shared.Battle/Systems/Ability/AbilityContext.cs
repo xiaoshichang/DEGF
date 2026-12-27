@@ -97,6 +97,7 @@ namespace Moba.Battle
     public sealed class AbilityContext : GraphContext
     {
         internal AbilityInstance Instance { get; set; }
+        internal FixedVector2 DashEnd { get; set; }
         public AbilitySpec Spec { get; }
         public BattleTarget Target { get; }
         internal override AbilityContext Cast => this;

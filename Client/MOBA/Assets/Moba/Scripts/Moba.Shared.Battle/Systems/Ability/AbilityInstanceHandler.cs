@@ -20,6 +20,7 @@ namespace Moba.Battle
             if (action.Instance is AbilityInstance active)
             {
                 var phase = action.Current;
+                if (phase.Phase == AbilityPhase.Dashing) return null;
                 if (phase.Phase == AbilityPhase.Windup)
                     return active.Graph == null ? _basicAttack.AdvanceWindup(hero, active, now) : AdvanceSkill(hero, active, now);
 
@@ -60,8 +61,10 @@ namespace Moba.Battle
             if (now < phase.PhaseStartTime + phase.PhaseDuration) return null;
 
             var spec = instance.Spec;
+            FixedVector2 endpoint = default;
             if (hero.Abilities.Restriction(BattleOperation.Skill, spec.Ability.Tags).HasValue ||
                 _targeting.ValidateTarget(hero, spec, instance.Target).Status != BattleTargetStatus.Ready ||
+                spec.Ability.Graph.HasDash && !DashNode.TryEndpoint(hero, instance.Target.Vector, spec.CastRange, out endpoint) ||
                 !spec.ApplyCastTiming(AbilityCastTiming.WindupEnd, now))
             {
                 action.End();
@@ -71,12 +74,21 @@ namespace Moba.Battle
             // 出手由动作流程提交。图只执行后续效果，分支失败不会撤销出手。
             instance.Context.Origin = new BattleEffectContext(hero.Id, now, abilityId: spec.AbilityId, actionSequence: instance.ActionSequence);
             hero.Battle.Events.Add(new BattleEvent(BattleEventType.SkillCommitted, hero.Id, 0, hero.Id, instance.ActionSequence));
+            instance.Context.DashEnd = endpoint;
             instance.Graph.AbilityWindupEndSeq();
-            var recovery = spec.RecoverySeconds;
-            action.ChangePhase(AbilityPhase.Recovery, now, recovery);
+            if (action.Current.Phase != AbilityPhase.Dashing) Recover(hero, instance, now);
+            return instance;
+        }
+
+        internal static void Recover(BattleHero hero, AbilityInstance instance, FixedPoint now)
+        {
+            var action = hero.Action;
+            var recovery = instance.Spec.RecoverySeconds;
+            // 箭雨的落地余波以施法落点为中心，允许回放直接从后摇恢复。
+            var point = instance.Spec.Ability.Graph.HasCircle ? action.Current.Point : default;
+            action.ChangePhase(AbilityPhase.Recovery, now, recovery, point);
             instance.Graph.AbilityRecoveryStartSeq();
             if (recovery == 0) action.End(interrupted: false);
-            return instance;
         }
     }
 }

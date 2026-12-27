@@ -22,6 +22,11 @@ internal sealed class NetworkFrames
             for (var slot = AbilitySlot.Skill1; slot <= AbilitySlot.Skill3; ++slot)
                 if (a.CooldownEnd(slot) != b.CooldownEnd(slot))
                     throw new ScenarioFailure($"Cooldown {slot} differs at step {step}, seat {i + 1}.");
+            if (a.BuffCount != b.BuffCount || a.Movement.Speed != b.Movement.Speed)
+                throw new ScenarioFailure($"Buff count or speed differs at step {step}, seat {i + 1}.");
+            for (int j = 0; j < a.BuffCount; ++j)
+                if (!a.Buff(j).Equals(b.Buff(j)))
+                    throw new ScenarioFailure($"Buff {j} differs at step {step}, seat {i + 1}.");
             for (int j = 0; j < a.ProjectileCount; ++j)
                 if (!a.Projectile(j).Equals(b.Projectile(j)))
                     throw new ScenarioFailure($"Projectile {j} differs at step {step}, seat {i + 1}.");

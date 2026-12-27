@@ -43,7 +43,8 @@ namespace Moba.Battle
             TargetId = SyncAction.Current_TargetId,
             Phase = SyncAction.Current_Phase,
             PhaseStartTime = SyncAction.Current_PhaseStartTime,
-            PhaseDuration = SyncAction.Current_PhaseDuration
+            PhaseDuration = SyncAction.Current_PhaseDuration,
+            Point = SyncAction.Current_Point
         };
         public uint AttackCommandSeq => SyncIntent.AttackCommandSeq;
         public bool ConsumeOnRelease => SyncIntent.ConsumeOnRelease;
@@ -56,6 +57,8 @@ namespace Moba.Battle
             AbilitySlot.Skill3 => SyncAbilities.Cooldown3,
             _ => throw new System.ArgumentOutOfRangeException(nameof(slot))
         };
+        public int BuffCount => SyncAbilities.Buffs.Count;
+        public BattleBuffState Buff(int index) => SyncAbilities.Buffs[index];
         public int ProjectileCount => SyncAbilities.Projectiles.Count;
         public BattleProjectileState Projectile(int index) => SyncAbilities.Projectiles[index];
         public BattleEntityMovementValues Movement => SyncMovement;
@@ -106,11 +109,24 @@ namespace Moba.Battle
                 return false;
             }
 
-            bool ValidActionTarget(BattleActionState action)
+            bool ValidActionTarget(BattleActionState action, FixedVector2 position, bool blocked)
             {
-                if (action.CommandSeq == 0) return action.TargetId == 0;
+                if (action.CommandSeq == 0) return action.TargetId == 0 && action.Point == FixedVector2.Zero;
                 var ability = source.Definition[action.Slot];
                 if (action.Slot != AbilitySlot.BasicAttack && ability.Graph == null) return false;
+                if (action.Phase == AbilityPhase.Dashing)
+                {
+                    // 贴墙裁剪时，导航在接触点的相邻刻度内选取可达点。
+                    if (ability.Graph?.HasDash != true || action.PhaseDuration <= 0 || !blocked ||
+                        !BattleMovementCodec.InMap(action.Point) ||
+                        !FixedVector2.WithinDistance(position, action.Point, ability.CastRange, FixedPoint.FromRaw(4))) return false;
+                }
+                else if (ability.TargetType == AbilityTargetType.Point && (action.Phase == AbilityPhase.Windup ||
+                    action.Phase == AbilityPhase.Recovery && ability.Graph.HasCircle))
+                {
+                    if (!BattleMovementCodec.InMap(action.Point)) return false;
+                }
+                else if (action.Point != FixedVector2.Zero) return false;
                 switch (ability.TargetType)
                 {
                     case AbilityTargetType.Enemy:
@@ -131,7 +147,7 @@ namespace Moba.Battle
             bool locked = SyncIntent.LockedSlot == AbilitySlot.BasicAttack && LockedTargetId != 0;
             if (NextAttackTime < 0 || locked != (AttackCommandSeq != 0) || (!locked && ConsumeOnRelease) ||
                 (locked && (SyncIntent.SecondTargetId != 0 || !Enemy(LockedTargetId))) ||
-                !ValidActionTarget(Action))
+                !ValidActionTarget(Action, Position, Movement.IsBlocked))
                 return false;
             for (var ability = AbilitySlot.Skill1; ability <= AbilitySlot.Skill3; ++ability)
             {
@@ -141,6 +157,21 @@ namespace Moba.Battle
             }
 
             uint last = 0;
+            var now = FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate);
+            for (int i = 0; i < BuffCount; ++i)
+            {
+                var buff = Buff(i);
+                if (buff.Id <= last || buff.Stacks < 1 || buff.Start < 0 || buff.Start > now || buff.End <= now ||
+                    LifeState != BattleLifeState.Alive || buff.Slot == AbilitySlot.BasicAttack) return false;
+                AbilityNodeDefinition node = null;
+                foreach (var caster in init.Heroes)
+                    if (caster.EntityId.Value == buff.SourceId)
+                        node = caster.Definition[buff.Slot].Graph?.FindBuff(buff.NodeId);
+                if (node == null || buff.End < buff.Start + node.Duration || buff.End > now + node.Duration ||
+                    node.Slow != buff.Slow || node.AttackMultiplier != buff.AttackMultiplier) return false;
+                last = buff.Id;
+            }
+            last = 0;
             for (int i = 0; i < ProjectileCount; ++i)
             {
                 var shot = Projectile(i);
@@ -155,7 +186,7 @@ namespace Moba.Battle
                 else
                 {
                     var graph = source.Definition[shot.Slot].Graph;
-                    if (shot.TargetId != 0 || shot.Damage != 0 || graph == null || graph.MaxLinearSpeed <= 0) return false;
+                    if (shot.Empowered || shot.TargetId != 0 || shot.Damage != 0 || graph == null || graph.MaxLinearSpeed <= 0) return false;
                     var bound = graph.MaxLinearSpeed / BattleInstance.FrameRate + FixedPoint.FromRaw(2);
                     if (FixedMath.Abs(shot.Step.X) > bound || FixedMath.Abs(shot.Step.Y) > bound) return false;
                 }

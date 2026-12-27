@@ -35,6 +35,9 @@ namespace Moba.Battle
             AbilityNodeKind.VectorLength => new VectorLengthNode(data, slots),
             AbilityNodeKind.CreateProjectile => new CreateProjectileNode(data, slots, directional),
             AbilityNodeKind.CreateBuff => new CreateBuffNode(data, slots),
+            AbilityNodeKind.ForEachEnemyInCircle => new CircleNode(data, slots),
+            AbilityNodeKind.Dash => new DashNode(data, slots, directional),
+            AbilityNodeKind.ResetAttack => new ResetAttackNode(data, slots),
             AbilityNodeKind.Damage => new DamageNode(data, slots),
             _ => throw new InvalidDataException($"未注册的节点 {data.Kind}。")
         };
@@ -42,7 +45,7 @@ namespace Moba.Battle
 
     internal abstract class GraphNode<TContext> : GraphNode where TContext : GraphContext
     {
-        protected GraphNode(AbilityNodeDefinition data, GraphSlots slots) : base(data)
+        protected GraphNode(AbilityNodeDefinition data, GraphSlots slots, int children = 0) : base(data, children, children)
         {
             var contextType = slots.Scope switch
             {
@@ -270,6 +273,9 @@ namespace Moba.Battle
         {
             if (slots.Scope is not (GraphScope.WindupEnd or GraphScope.Projectile or GraphScope.ProjectileHit))
                 throw new InvalidDataException("请在技能前摇结束或弹道事件中创建 Buff。");
+            if (data.Slow < 0 || data.Slow >= 1 || data.AttackMultiplier < 0 ||
+                data.AttackMultiplier != 0 && data.AttackMultiplier <= 1)
+                throw new InvalidDataException("slow 需在 [0, 1) 内，attackMultiplier 应为 0 或大于 1。");
             if (data.Duration <= 0) throw new InvalidDataException("Buff 持续时间必须大于 0。");
             bool periodic = data.BuffPorts[(int)BuffCallback.BuffTickSeq] != 0;
             if (periodic ? data.TickInterval < FixedPoint.FromRatio(1, BattleInstance.FrameRate) : data.TickInterval != 0)
@@ -305,6 +311,82 @@ namespace Moba.Battle
         protected override bool Execute(AbilityContext context) =>
             _inputs.TryCapture(context, out var inputs) &&
             context.Battle.GetSystem<BattleProjectileSystem>().CreateProjectile(context, this, inputs);
+    }
+
+    // 施法时保留落点和本次上下文，所有单位完成移动后才按中心距离选敌。
+    internal sealed class CircleNode : GraphNode<AbilityContext>
+    {
+        private readonly Action<GraphContext, GraphValue> _output;
+
+        internal CircleNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots, 1)
+        {
+            if (slots.Scope != GraphScope.WindupEnd) throw new InvalidDataException("范围查询需要前摇结束入口。");
+            _output = slots.Output(data.Output, AbilityVariableType.Target);
+        }
+
+        protected override bool Execute(AbilityContext context)
+        {
+            context.Battle.GetSystem<BattleAreaSystem>().Enqueue(this, context);
+            return true;
+        }
+
+        internal void Resolve(AbilityContext context)
+        {
+            var query = new BattleTargetQuery(context.Caster.Id, context.Target.Vector,
+                context.Spec.Ability.Shape.Radius, BattleTargetRelation.Enemy);
+            foreach (var entity in context.Battle.GetSystem<BattleEntitySystem>().Entities)
+            {
+                if (entity is not BattleHero hero ||
+                    !BattleTargetRules.TryGetCandidateDistance(context.Caster, hero, query, out _)) continue;
+                _output(context, new GraphValue(hero.Id));
+                context.Battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, hero.Id, 0,
+                    context.Caster.Id, context.Instance.ActionSequence));
+                Children[0].Execute(context);
+            }
+        }
+    }
+
+    internal sealed class DashNode : GraphNode<AbilityContext>
+    {
+        internal DashNode(AbilityNodeDefinition data, GraphSlots slots, bool directional) : base(data, slots, 1)
+        {
+            if (!directional || slots.Scope != GraphScope.WindupEnd || data.Speed <= 0)
+                throw new InvalidDataException("Dash 需要方向目标、正位移速度和前摇结束入口。");
+        }
+
+        internal static bool TryEndpoint(BattleHero hero, FixedVector2 direction, FixedPoint range, out FixedVector2 end)
+        {
+            var start = hero.Transform.Position;
+            var query = hero.Battle.GetSystem<BattleNavigationSystem>().Query(hero.Definition.PathingRadius);
+            end = start + direction * range;
+            if (!query.TraceSegment(new NavPoint(start), new NavPoint(end), out var hit)) end = hit.Position.Position;
+            return end != start;
+        }
+
+        protected override bool Execute(AbilityContext context)
+        {
+            var hero = context.Caster;
+            var duration = FixedVector2.Distance(hero.Transform.Position, context.DashEnd) / Data.Speed;
+            hero.Action.ChangePhase(AbilityPhase.Dashing, context.Battle.Time,
+                FixedMath.Max(duration, FixedPoint.FromRatio(1, BattleInstance.FrameRate)), context.DashEnd);
+            return true;
+        }
+
+        internal void Land(AbilityContext context) => Children[0].Execute(context);
+    }
+
+    internal sealed class ResetAttackNode : GraphNode<AbilityContext>
+    {
+        internal ResetAttackNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
+        {
+            if (slots.Scope != GraphScope.WindupEnd) throw new InvalidDataException("重置普攻需要已提交的技能。");
+        }
+
+        protected override bool Execute(AbilityContext context)
+        {
+            context.Caster.Abilities[AbilitySlot.BasicAttack].NextAttackTime = context.Battle.Time;
+            return true;
+        }
     }
 
     internal sealed class DamageNode : ExpressionNode

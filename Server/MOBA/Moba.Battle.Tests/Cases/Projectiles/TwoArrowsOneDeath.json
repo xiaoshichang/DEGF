@@ -54,7 +54,7 @@
       "damageCount": 1,
       "damageResult": {
         "source": 1,
-        "abilityId": 2,
+        "abilityId": 100200,
         "action": 1,
         "commitTime": 0.3,
         "hitTime": 0.9666,

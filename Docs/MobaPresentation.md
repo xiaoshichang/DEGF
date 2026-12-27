@@ -74,11 +74,22 @@ Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，�
 
 普攻的前摇和后摇共用动作序号。连续起手时按新序号从头采样。前摇对齐实际可出手的首个逻辑步，后摇采样至片段末尾。现有模型没有出手事件标记，按动作曲线暂取 Archer 的 50% 和其他三套模型的 75% 作为出手姿势。Attack 与移动的混合时间为 0.06 秒。出手后直接恢复跑步时，上一段 Attack 仍可参与混合。
 
-[攻击采样](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/BattleAttackSampling.cs)按弹道编号插值。新箭从发射步出现，消失前的最后一段最多前进一个步长。普通箭使用[远程普攻](../Data/MOBA/Json/Ability/2.json) #03 的 `presentation.active`。强化箭使用[驰步连珠](../Data/MOBA/Json/Ability/100203.json) #05 的飞行表现。伤害、格挡、吸收等反馈跟随各自的结算事件。
+[攻击采样](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/BattleAttackSampling.cs)按弹道编号插值。新箭从发射步出现，消失前的最后一段最多前进一个步长。太史慈的普通箭使用[远程普攻](../Data/MOBA/Json/Ability/100200.json) #03 的 `presentation.active`。强化箭使用[驰步连珠](../Data/MOBA/Json/Ability/100203.json) #05 的飞行表现。伤害、格挡、吸收等反馈跟随各自的结算事件。
 
 ## 技能特效
 
 [技能编辑器](MobaDemo.md#技能表现)将 Cue ID 保存到技能或节点的 `presentation`。客户端从[表现目录](../Client/MOBA/Assets/Moba/Asb/SkillArt/Cues/PresentationCues.asset)查找对应的 [GameplayCueConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/PresentationCueCatalog.cs)。每个 Cue 按生命周期组织四组有序的 `CueAction`。特效模型、材质、拖尾形状和粒子曲线在 Prefab 资源中编辑。服务器只同步玩法状态和事件，修改特效不改变施法和伤害。
+
+每名英雄在普攻技能的 `presentation.commit` 绑定独立的 `Cue.Attack.<英雄名>.Release`。这些 Cue 初始使用相同的出手光环 Prefab，可在表现 Cue 编辑器内分别调整。远程普攻的 `CreateProjectile` 按 `Cue.Projectile.<英雄ID>` 绑定飞行 Cue。
+
+| 英雄 | 普攻配置 | 飞行 Cue | 外观 |
+| --- | --- | --- | --- |
+| 太史慈 | [100200](../Data/MOBA/Json/Ability/100200.json) | `Cue.Projectile.1002` | 箭矢 |
+| 张角 | [100300](../Data/MOBA/Json/Ability/100300.json) | `Cue.Projectile.1003` | 蓝白雷球 |
+| 贾诩 | [100400](../Data/MOBA/Json/Ability/100400.json) | `Cue.Projectile.1004` | 黄绿毒珠 |
+| 诸葛亮 | [100700](../Data/MOBA/Json/Ability/100700.json) | `Cue.Projectile.1007` | 金色机关镖 |
+| 华佗 | [100800](../Data/MOBA/Json/Ability/100800.json) | `Cue.Projectile.1008` | 青玉叶片 |
+| 貂蝉 | [100900](../Data/MOBA/Json/Ability/100900.json) | `Cue.Projectile.1009` | 粉紫星芒 |
 
 ### 生命周期和绑定
 

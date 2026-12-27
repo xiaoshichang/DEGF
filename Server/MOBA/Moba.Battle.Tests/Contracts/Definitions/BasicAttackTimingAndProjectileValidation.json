@@ -8,73 +8,73 @@
   "rows": [
     {
       "inputs": [
-        {"op": "config", "action": "ability", "id": 1, "set": {"recoverySeconds": 0}, "as": "valid"}
+        {"op": "config", "action": "ability", "id": 100100, "set": {"recoverySeconds": 0}, "as": "valid"}
       ],
       "checks": {"valid": true}
     },
     {
       "inputs": [
-        {"op": "config", "action": "ability", "id": 2, "set": {"recoverySeconds": 0.0001}, "as": "valid"}
+        {"op": "config", "action": "ability", "id": 100200, "set": {"recoverySeconds": 0.0001}, "as": "valid"}
       ],
       "checks": {"valid": true}
     },
     {
       "inputs": [
-        {"op": "config", "action": "ability", "id": 1, "set": {"recoverySeconds": -0.1}, "as": "valid"}
+        {"op": "config", "action": "ability", "id": 100100, "set": {"recoverySeconds": -0.1}, "as": "valid"}
       ],
       "checks": {"valid": false}
     },
     {
       "inputs": [
-        {"op": "config", "action": "ability", "id": 2, "set": {"recoverySeconds": 0.30001}, "as": "valid"}
+        {"op": "config", "action": "ability", "id": 100200, "set": {"recoverySeconds": 0.30001}, "as": "valid"}
       ],
       "checks": {"valid": false}
     },
     {
       "inputs": [
-        {"op": "config", "action": "ability", "id": 1, "set": {"recoverySeconds": 214748.3648}, "as": "valid"}
+        {"op": "config", "action": "ability", "id": 100100, "set": {"recoverySeconds": 214748.3648}, "as": "valid"}
       ],
       "checks": {"valid": false}
     },
     {
       "inputs": [
-        {"op": "config", "action": "ability", "id": 1, "set": {"attackType": "Melee"}, "as": "valid"}
+        {"op": "config", "action": "ability", "id": 100100, "set": {"attackType": "Melee"}, "as": "valid"}
       ],
       "checks": {"valid": true}
     },
     {
       "inputs": [
-        {"op": "config", "action": "ability", "id": 2, "set": {"attackType": "Melee"}, "as": "valid"}
+        {"op": "config", "action": "ability", "id": 100200, "set": {"attackType": "Melee"}, "as": "valid"}
       ],
       "checks": {"valid": false}
     },
     {
       "inputs": [
-        {"op": "config", "action": "ability", "id": 2, "set": {"projectileSpeed": 0}, "as": "valid"}
+        {"op": "config", "action": "ability", "id": 100200, "set": {"projectileSpeed": 0}, "as": "valid"}
       ],
       "checks": {"valid": false}
     },
     {
       "inputs": [
-        {"op": "config", "action": "ability", "id": 2, "set": {"projectileSpeed": -24}, "as": "valid"}
+        {"op": "config", "action": "ability", "id": 100200, "set": {"projectileSpeed": -24}, "as": "valid"}
       ],
       "checks": {"valid": false}
     },
     {
       "inputs": [
-        {"op": "config", "action": "ability", "id": 2, "set": {"projectileSpeed": 0.0001}, "as": "valid"}
+        {"op": "config", "action": "ability", "id": 100200, "set": {"projectileSpeed": 0.0001}, "as": "valid"}
       ],
       "checks": {"valid": true}
     },
     {
       "inputs": [
-        {"op": "config", "action": "ability", "id": 2, "set": {"projectileSpeed": 0.00001}, "as": "valid"}
+        {"op": "config", "action": "ability", "id": 100200, "set": {"projectileSpeed": 0.00001}, "as": "valid"}
       ],
       "checks": {"valid": false}
     },
     {
       "inputs": [
-        {"op": "config", "action": "ability", "id": 2, "set": {"projectileSpeed": 214748.3648}, "as": "valid"}
+        {"op": "config", "action": "ability", "id": 100200, "set": {"projectileSpeed": 214748.3648}, "as": "valid"}
       ],
       "checks": {"valid": false}
     }

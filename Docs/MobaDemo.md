@@ -330,8 +330,8 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 
 `attributes` 保存 [11 项基础属性](MobaHeroAttributes.md) 和静态寻路半径 `pathingRadius`，普攻间隔和前摇分别为 `attackIntervalSeconds` 和 `attackWindupSeconds`。英雄移动使用本单位的有效移速。
 
-[技能配置目录](../Data/MOBA/Json/Ability) 中的 32 份 [AbilityConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/AbilityConfig.cs) 由 SG 生成的 `AbilityConfigLoader` 加载。
-英雄的 `abilities` 按 `slot` 绑定 `abilityId`。`BasicAttack`、`Skill1`、`Skill2`、`Skill3` 各一个，数组顺序无关。同一英雄的四个 ID 须互异且存在。只有普攻定义填写 `attackType`，取值为 `Melee` 或 `Ranged`，只能绑定到 `BasicAttack`。
+[技能配置目录](../Data/MOBA/Json/Ability) 中的 40 份 [AbilityConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/AbilityConfig.cs) 由 SG 生成的 `AbilityConfigLoader` 加载。十名英雄各有一份默认普攻和三份主动技能。
+默认四个槽位的技能 ID 按英雄 ID 后接 `00`～`03` 编号，`00` 表示默认普攻。英雄的 `abilities` 按 `slot` 绑定 `abilityId`。`BasicAttack`、`Skill1`、`Skill2`、`Skill3` 各一个，数组顺序无关。同一英雄的四个 ID 须互异且存在。只有普攻定义填写 `attackType`，取值为 `Melee` 或 `Ranged`，只能绑定到 `BasicAttack`。
 技能操作方式由四个必填字段独立配置。普攻和自身技能的 `castRange` 填 0，其他技能使用正数米。
 
 | 字段 | 用途 | 示例 |
@@ -363,7 +363,7 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 已明确的消耗与充能沿用[英雄属性设计](MobaHeroAttributes.md)，其余距离、时序和消耗为首轮配置值，待技能接入时调整。
 
 客户端启动和服务端首次建房时分别通过 [BattleConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/BattleConfig.cs) 校验引用并创建 `HeroDefinition` 和只读 `Ability`。名称、描述和美术信息留在数据层。
-以太史慈为例，`hero.Abilities[AbilitySlot.BasicAttack]` 取得远程普攻（ID 2），`hero.Abilities[AbilitySlot.Skill1]` 取得贯阵神箭（ID 100201）。重复选角时各实体拥有独立的 `AbilitySpec`，共享只读的 [Ability](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/InitData/Ability.cs)。
+以太史慈为例，`hero.Abilities[AbilitySlot.BasicAttack]` 取得远程普攻（ID 100200），`hero.Abilities[AbilitySlot.Skill1]` 取得贯阵神箭（ID 100201）。重复选角时各实体拥有独立的 `AbilitySpec`，共享只读的 [Ability](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/InitData/Ability.cs)。
 
 普攻以敌方单体为目标，超距策略为 `Chase`，激活策略为 `Repeat`，法力消耗为零。三个主动技能按 `Once` 激活。运行时通过 `AbilitySpec.CastRange` 和 `CastPointSeconds` 取得有效射程与前摇。普攻实时读取该单位的属性，主动技能取自身定义。`AbilitySpec.AttackIntervalSeconds` 仅普攻有值，按[出手到出手](MobaHeroAttributes.md)计算，与技能冷却分开。
 
@@ -373,10 +373,10 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 
 [普攻出手](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/BasicAttackInstanceHandler.cs)时先采样有效攻击力，再调用持有者身上 Buff 的 `OnBeforeBasicAttack`。普攻图在 `AbilityWindupEndSeq` 通过只读的 `AttackDamage` 取得本击最终的原始伤害。失明或伤害为零仍登记间隔并消费强化，跳过本击的前摇结束序列。
 
-- [近战普攻 1](../Data/MOBA/Json/Ability/1.json) 用 `Damage` 对 `Target1` 结算 `AttackDamage`，当步入队。同一步出手可以互杀。
-- [远程普攻 2](../Data/MOBA/Json/Ability/2.json) 仅用 #03 `CreateProjectile` 发射追踪弹，将 `AttackDamage` 复制到 `Input.BaseDamage`，命中时 #04 `Damage` 对 `HitTarget` 造成伤害。
+- [张飞的近战普攻 100100](../Data/MOBA/Json/Ability/100100.json) 用 `Damage` 对 `Target1` 结算 `AttackDamage`，当步入队。同一步出手可以互杀。
+- [太史慈的远程普攻 100200](../Data/MOBA/Json/Ability/100200.json) 仅用 #03 `CreateProjectile` 发射追踪弹，将 `AttackDamage` 复制到 `Input.BaseDamage`，命中时 #04 `Damage` 对 `HitTarget` 造成伤害。
 
-[驰步连珠 100203](../Data/MOBA/Json/Ability/100203.json) 落地后由 #04 `CreateBuff` 施加强化。`OnBeforeBasicAttack` 连接 #05 `ModifyBasicAttack`，表达式为 `AttackDamage * 1.5`，`presentation.active` 指向 `Cue.Projectile.Empowered`。强化箭沿用普攻原有的速度、命中与伤害结算，下一箭恢复普通表现。其他英雄共享远程普攻时无需引用这个技能。
+[驰步连珠 100203](../Data/MOBA/Json/Ability/100203.json) 落地后由 #04 `CreateBuff` 施加强化。`OnBeforeBasicAttack` 连接 #05 `ModifyBasicAttack`，表达式为 `AttackDamage * 1.5`，`presentation.active` 指向 `Cue.Projectile.Empowered`。强化箭沿用普攻原有的速度、命中与伤害结算，下一箭恢复普通表现。其他英雄的普攻配置无需引用这个技能。
 
 两种普攻都以 `SkillHit` 通知接触，并给伤害请求附加 `Damage.Source.BasicAttack`。接触后可能被免疫、格挡或护盾吸收，实际扣血看 `HealthLost`。
 

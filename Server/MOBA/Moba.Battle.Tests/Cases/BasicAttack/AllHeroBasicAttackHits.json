@@ -18,7 +18,7 @@
       "damageCount": 1,
       "damageResult": {
         "source": 1,
-        "abilityId": 1,
+        "abilityId": 100100,
         "action": 1,
         "commitTime": 0.4,
         "hitTime": 0.4,
@@ -57,7 +57,7 @@
           "damageCount": 1,
           "damageResult": {
             "source": 1,
-            "abilityId": 2,
+            "abilityId": 100200,
             "action": 1,
             "commitTime": 0.3,
             "hitTime": 0.4333,
@@ -104,7 +104,7 @@
           "damageCount": 1,
           "damageResult": {
             "source": 1,
-            "abilityId": 2,
+            "abilityId": 100300,
             "action": 1,
             "commitTime": 0.4,
             "hitTime": 0.5333,
@@ -151,7 +151,7 @@
           "damageCount": 1,
           "damageResult": {
             "source": 1,
-            "abilityId": 2,
+            "abilityId": 100400,
             "action": 1,
             "commitTime": 0.4,
             "hitTime": 0.5333,
@@ -189,7 +189,7 @@
           "damageCount": 1,
           "damageResult": {
             "source": 1,
-            "abilityId": 1,
+            "abilityId": 100500,
             "action": 1,
             "commitTime": 0.4333,
             "hitTime": 0.4333,
@@ -227,7 +227,7 @@
           "damageCount": 1,
           "damageResult": {
             "source": 1,
-            "abilityId": 1,
+            "abilityId": 100600,
             "action": 1,
             "commitTime": 0.3,
             "hitTime": 0.3,
@@ -274,7 +274,7 @@
           "damageCount": 1,
           "damageResult": {
             "source": 1,
-            "abilityId": 2,
+            "abilityId": 100700,
             "action": 1,
             "commitTime": 0.4,
             "hitTime": 0.5333,
@@ -321,7 +321,7 @@
           "damageCount": 1,
           "damageResult": {
             "source": 1,
-            "abilityId": 2,
+            "abilityId": 100800,
             "action": 1,
             "commitTime": 0.4,
             "hitTime": 0.5333,
@@ -368,7 +368,7 @@
           "damageCount": 1,
           "damageResult": {
             "source": 1,
-            "abilityId": 2,
+            "abilityId": 100900,
             "action": 1,
             "commitTime": 0.4,
             "hitTime": 0.5333,
@@ -406,7 +406,7 @@
           "damageCount": 1,
           "damageResult": {
             "source": 1,
-            "abilityId": 1,
+            "abilityId": 101000,
             "action": 1,
             "commitTime": 0.3,
             "hitTime": 0.3,

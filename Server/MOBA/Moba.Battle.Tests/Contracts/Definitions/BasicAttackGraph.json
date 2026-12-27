@@ -6,12 +6,12 @@
   "expected": "槽位和攻击类型必须匹配。远程普攻只发射普通箭，不引用强化技能的表现。",
   "initial": {"seed": 100, "duration": 1, "heroes": []},
   "inputs": [
-    {"op": "config", "action": "hero", "id": 1001, "index": 3, "set": {"abilityId": 1}, "references": true, "as": "valid"},
+    {"op": "config", "action": "hero", "id": 1001, "index": 3, "set": {"abilityId": 100100}, "references": true, "as": "valid"},
     {"op": "config", "action": "hero", "id": 1001, "index": 3, "set": {"abilityId": 100201}, "references": true, "as": "skillAsAttack"},
-    {"op": "config", "action": "hero", "id": 1001, "index": 0, "set": {"abilityId": 2}, "references": true, "as": "attackAsSkill"},
-    {"op": "config", "action": "ability", "id": 1, "set": {"attackType": "Ranged"}, "as": "missingTracking"},
-    {"op": "config", "action": "ability", "id": 2, "set": {"attackType": "Melee"}, "as": "unexpectedTracking"},
-    {"op": "config", "action": "saveAbility", "id": 2, "abort": [], "manaCostTiming": "WindupEnd", "as": "reload"}
+    {"op": "config", "action": "hero", "id": 1001, "index": 0, "set": {"abilityId": 100200}, "references": true, "as": "attackAsSkill"},
+    {"op": "config", "action": "ability", "id": 100100, "set": {"attackType": "Ranged"}, "as": "missingTracking"},
+    {"op": "config", "action": "ability", "id": 100200, "set": {"attackType": "Melee"}, "as": "unexpectedTracking"},
+    {"op": "config", "action": "saveAbility", "id": 100200, "abort": [], "manaCostTiming": "WindupEnd", "as": "reload"}
   ],
   "checks": {
     "valid": {"valid": true, "slot": "BasicAttack"},
@@ -19,7 +19,7 @@
     "attackAsSkill": {"valid": false},
     "missingTracking": false,
     "unexpectedTracking": false,
-    "reload": {"stable": true, "windupEnd": [3], "commitCue": "Cue.Attack.Release",
-      "nodeCues": [{"type": "CreateProjectile", "active": "Cue.Projectile.Basic", "hit": null, "land": null}]}
+    "reload": {"stable": true, "windupEnd": [3], "commitCue": "Cue.Attack.TaishiCi.Release",
+      "nodeCues": [{"type": "CreateProjectile", "active": "Cue.Projectile.1002", "hit": null, "land": null}]}
   }
 }

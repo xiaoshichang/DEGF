@@ -36,7 +36,7 @@
     },
     {
       "slot": "BasicAttack",
-      "abilityId": 1
+      "abilityId": 101000
     }
   ]
 }

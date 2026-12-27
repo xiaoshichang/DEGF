@@ -44,7 +44,7 @@
       "damageCount": 1,
       "damageResult": {
         "source": 1,
-        "abilityId": 1,
+        "abilityId": 100100,
         "action": 1,
         "commitTime": 0.4,
         "hitTime": 0.4,
@@ -65,7 +65,7 @@
       "damageCount": 1,
       "damageResult": {
         "source": 1,
-        "abilityId": 1,
+        "abilityId": 100100,
         "action": 2,
         "commitTime": 1.5,
         "hitTime": 1.5,
@@ -93,7 +93,7 @@
           "health": 924,
           "damageResult": {
             "source": 1,
-            "abilityId": 1,
+            "abilityId": 100100,
             "action": 1,
             "commitTime": 0.4,
             "hitTime": 0.4,

@@ -54,7 +54,7 @@ T09、T10 是验证指令层的场景。可使用 [选敌 GM](MobaDemo.md#选敌
 | [张飞](../Data/MOBA/Json/Hero/1001.json) | 近战 | 1.9 | 0.3 | 1.1 | 70 |
 | [太史慈](../Data/MOBA/Json/Hero/1002.json) | 远程 | 8 | 0.2 | 0.8 | 90 |
 
-十名英雄在 `BasicAttack` 槽绑定[近战](../Data/MOBA/Json/Ability/1.json)或[远程](../Data/MOBA/Json/Ability/2.json)技能。两份技能的 `recoverySeconds` 均为 0.3 秒，远程普攻的普通和强化追踪弹均为 12 米/秒。
+十名英雄在 `BasicAttack` 槽分别绑定自己的普攻，例如[张飞 100100](../Data/MOBA/Json/Ability/100100.json)和[太史慈 100200](../Data/MOBA/Json/Ability/100200.json)。各自的 `recoverySeconds` 目前均为 0.3 秒，六名远程英雄的追踪弹速度均为 12 米/秒。
 
 ### 时间计算
 

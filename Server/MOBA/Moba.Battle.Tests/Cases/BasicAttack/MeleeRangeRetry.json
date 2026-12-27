@@ -39,7 +39,7 @@
       "health": 924,
       "damageResult": {
         "source": 1,
-        "abilityId": 1,
+        "abilityId": 100100,
         "action": 2,
         "commitTime": 0.8,
         "hitTime": 0.8,

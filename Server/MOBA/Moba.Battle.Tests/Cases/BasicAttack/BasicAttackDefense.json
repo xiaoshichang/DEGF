@@ -25,7 +25,7 @@
       "damageCount": 1,
       "damageResult": {
         "source": 1,
-        "abilityId": 1,
+        "abilityId": 100100,
         "action": 1,
         "commitTime": 0.4,
         "hitTime": 0.4,
@@ -74,7 +74,7 @@
           "damageCount": 1,
           "damageResult": {
             "source": 1,
-            "abilityId": 1,
+            "abilityId": 100100,
             "action": 1,
             "commitTime": 0.4,
             "hitTime": 0.4,
@@ -115,7 +115,7 @@
           "damageCount": 1,
           "damageResult": {
             "source": 1,
-            "abilityId": 1,
+            "abilityId": 100100,
             "action": 1,
             "commitTime": 0.4,
             "hitTime": 0.4,
@@ -164,7 +164,7 @@
           "damageCount": 1,
           "damageResult": {
             "source": 1,
-            "abilityId": 2,
+            "abilityId": 100200,
             "action": 1,
             "commitTime": 0.3,
             "hitTime": 0.8,
@@ -213,7 +213,7 @@
           "damageCount": 1,
           "damageResult": {
             "source": 1,
-            "abilityId": 2,
+            "abilityId": 100200,
             "action": 1,
             "commitTime": 0.3,
             "hitTime": 0.8,
@@ -254,7 +254,7 @@
           "damageCount": 1,
           "damageResult": {
             "source": 1,
-            "abilityId": 2,
+            "abilityId": 100200,
             "action": 1,
             "commitTime": 0.3,
             "hitTime": 0.8,

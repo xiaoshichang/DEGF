@@ -1,0 +1,37 @@
+{
+  "id": 100100,
+  "name": "张飞·普攻",
+  "description": "出手时对选中的敌人造成物理伤害。",
+  "attackType": "Melee",
+  "targetType": "Enemy",
+  "inputMode": "SelectTarget",
+  "indicatorType": "None",
+  "outOfRangePolicy": "Chase",
+  "castRange": 0,
+  "manaCost": 0,
+  "cooldownSeconds": 0,
+  "castPointSeconds": 0,
+  "recoverySeconds": 0.3,
+  "maxCharges": 0,
+  "rechargeSeconds": 0,
+  "presentation": {
+    "commit": "Cue.Attack.ZhangFei.Release"
+  },
+  "graph": {
+    "variables": [],
+    "abilityWindupEndSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "Damage",
+        "x": 286,
+        "y": 176,
+        "source": "Target1",
+        "damageType": "Physical",
+        "expression": "AttackDamage"
+      }
+    ]
+  }
+}

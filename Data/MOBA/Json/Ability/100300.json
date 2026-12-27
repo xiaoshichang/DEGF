@@ -1,0 +1,56 @@
+{
+  "id": 100300,
+  "name": "张角·普攻",
+  "description": "出手时锁定伤害，追踪弹命中时结算。",
+  "attackType": "Ranged",
+  "targetType": "Enemy",
+  "inputMode": "SelectTarget",
+  "indicatorType": "None",
+  "outOfRangePolicy": "Chase",
+  "castRange": 0,
+  "manaCost": 0,
+  "cooldownSeconds": 0,
+  "castPointSeconds": 0,
+  "recoverySeconds": 0.3,
+  "maxCharges": 0,
+  "rechargeSeconds": 0,
+  "presentation": {
+    "commit": "Cue.Attack.ZhangJiao.Release"
+  },
+  "graph": {
+    "variables": [],
+    "abilityWindupEndSeq": [
+      3
+    ],
+    "nodes": [
+      {
+        "id": 3,
+        "type": "CreateProjectile",
+        "x": 286,
+        "y": 160,
+        "projectileType": "Tracking",
+        "speed": 12,
+        "inputs": [
+          {
+            "name": "BaseDamage",
+            "type": "Number",
+            "value": "AttackDamage"
+          }
+        ],
+        "onHit": 4,
+        "presentation": {
+          "active": "Cue.Projectile.1003"
+        }
+      },
+      {
+        "id": 4,
+        "type": "Damage",
+        "x": 574,
+        "y": 160,
+        "source": "HitTarget",
+        "damageType": "Physical",
+        "expression": "Input.BaseDamage"
+      }
+    ]
+  }
+}

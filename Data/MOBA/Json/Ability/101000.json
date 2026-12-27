@@ -1,6 +1,6 @@
 {
-  "id": 1,
-  "name": "近战普攻",
+  "id": 101000,
+  "name": "许褚·普攻",
   "description": "出手时对选中的敌人造成物理伤害。",
   "attackType": "Melee",
   "targetType": "Enemy",
@@ -15,7 +15,7 @@
   "maxCharges": 0,
   "rechargeSeconds": 0,
   "presentation": {
-    "commit": "Cue.Attack.Release"
+    "commit": "Cue.Attack.XuChu.Release"
   },
   "graph": {
     "variables": [],

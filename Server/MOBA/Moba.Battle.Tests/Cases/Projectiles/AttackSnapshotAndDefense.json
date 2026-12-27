@@ -27,7 +27,7 @@
       "shield": 44,
       "damageResult": {
         "source": 1,
-        "abilityId": 2,
+        "abilityId": 100200,
         "action": 1,
         "commitTime": 0.3,
         "hitTime": 0.8,
@@ -53,7 +53,7 @@
       "shield": 0,
       "damageResult": {
         "source": 1,
-        "abilityId": 2,
+        "abilityId": 100200,
         "action": 2,
         "commitTime": 1.1,
         "hitTime": 1.6,
@@ -89,7 +89,7 @@
           "health": 1605,
           "damageResult": {
             "source": 1,
-            "abilityId": 2,
+            "abilityId": 100200,
             "action": 1,
             "commitTime": 0.3,
             "hitTime": 0.8,

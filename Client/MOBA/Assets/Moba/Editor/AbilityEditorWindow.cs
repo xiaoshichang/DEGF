@@ -207,7 +207,7 @@ namespace Moba.Editor
                     if (_ability.Graph != null)
                         foreach (var node in _ability.Graph.Nodes)
                         {
-                            if (Kind(node) is not (AbilityNodeKind.CreateProjectile or AbilityNodeKind.CreateBuff or AbilityNodeKind.Dash)) continue;
+                            if (Kind(node) is not (AbilityNodeKind.CreateProjectile or AbilityNodeKind.CreateBuff or AbilityNodeKind.Dash or AbilityNodeKind.ModifyBasicAttack)) continue;
                             EditorGUILayout.Space();
                             EditorGUILayout.LabelField(NodeTitle(node), EditorStyles.boldLabel);
                             PresentationCueEditorWindow.DrawBindings(ref node.Presentation, node.Type);
@@ -247,7 +247,7 @@ namespace Moba.Editor
                 EditorGUILayout.LabelField(nameof(AbilityType), nameof(AbilityType.BasicAttack));
                 _ability.AttackType = EnumName(new GUIContent("attackType"), typeof(BasicAttackType), _ability.AttackType);
                 _ability.RecoverySeconds = EditorGUILayout.DoubleField("recoverySeconds", _ability.RecoverySeconds);
-                EditorGUILayout.HelpBox("射程、攻击间隔和前摇读取英雄属性。出手时 AttackDamage 已计入强化倍率，Empowered 为 1 表示强化普攻。", MessageType.Info);
+                EditorGUILayout.HelpBox("射程、攻击间隔和前摇读取英雄属性。出手时 AttackDamage 已计入 Buff 的 OnBeforeBasicAttack 回调修改。", MessageType.Info);
                 return;
             }
             EditorGUILayout.LabelField("施法", EditorStyles.boldLabel);

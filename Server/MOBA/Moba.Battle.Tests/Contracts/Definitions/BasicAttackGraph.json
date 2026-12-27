@@ -3,7 +3,7 @@
   "milestones": ["M6-01", "M6-07", "M6-08"],
   "intent": "普攻使用技能槽绑定和技能图编辑器的序列化路径。",
   "flow": "交叉引用普通技能和普攻，修改近战类型，再往返保存远程普攻图。",
-  "expected": "槽位和攻击类型必须匹配。普通与强化分支各自保留弹道表现。",
+  "expected": "槽位和攻击类型必须匹配。远程普攻只发射普通箭，不引用强化技能的表现。",
   "initial": {"seed": 100, "duration": 1, "heroes": []},
   "inputs": [
     {"op": "config", "action": "hero", "id": 1001, "index": 3, "set": {"abilityId": 1}, "references": true, "as": "valid"},
@@ -19,8 +19,7 @@
     "attackAsSkill": {"valid": false},
     "missingTracking": false,
     "unexpectedTracking": false,
-    "reload": {"stable": true, "windupEnd": [1], "commitCue": "Cue.Attack.Release",
-      "nodeCues": [{"type": "CreateProjectile", "active": "Cue.Projectile.Empowered", "hit": null, "land": null},
-                   {"type": "CreateProjectile", "active": "Cue.Projectile.Basic", "hit": null, "land": null}]}
+    "reload": {"stable": true, "windupEnd": [3], "commitCue": "Cue.Attack.Release",
+      "nodeCues": [{"type": "CreateProjectile", "active": "Cue.Projectile.Basic", "hit": null, "land": null}]}
   }
 }

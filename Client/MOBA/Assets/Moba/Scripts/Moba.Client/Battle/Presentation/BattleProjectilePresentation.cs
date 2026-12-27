@@ -10,7 +10,8 @@ namespace Moba.Client
         private GameplayCueConfig ProjectileCue(int caster, BattleProjectileState shot)
         {
             var ability = _initial[caster].Definition[shot.Slot];
-            return Find(Binding(ability.Id, shot.NodeId)?.Active);
+            string effect = shot.ModifierNodeId == 0 ? null : Binding(shot.ModifierAbilityId, shot.ModifierNodeId)?.Active;
+            return Find(string.IsNullOrEmpty(effect) ? Binding(ability.Id, shot.NodeId)?.Active : effect);
         }
 
         private GameplayCueParameters ProjectileSource(int caster, BattleProjectileState shot, Pose pose)

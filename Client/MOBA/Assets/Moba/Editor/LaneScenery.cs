@@ -279,9 +279,10 @@ namespace Moba.Editor
         {
             var catalog = Asset<PresentationCueCatalog>("Assets/" + PresentationCueCatalog.AssetPath);
             var flights = AbilityConfigLoader.LoadAll(HeroEditorWindow.DataRoot).Values
-                .Where(skill => skill.AttackType == nameof(BasicAttackType.Ranged))
+                .Where(skill => skill.Graph != null)
                 .SelectMany(skill => skill.Graph.Nodes)
-                .Where(node => node.Type == nameof(AbilityNodeKind.CreateProjectile))
+                .Where(node => node.Type == nameof(AbilityNodeKind.ModifyBasicAttack) ||
+                    node.Type == nameof(AbilityNodeKind.CreateProjectile) && node.ProjectileType == nameof(ProjectileType.Tracking))
                 .Select(node => node.Presentation?.Active).Where(id => !string.IsNullOrEmpty(id)).Distinct();
             float bottom = float.PositiveInfinity;
             foreach (var id in flights)

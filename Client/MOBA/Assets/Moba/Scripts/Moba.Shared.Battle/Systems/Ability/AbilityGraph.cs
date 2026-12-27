@@ -47,7 +47,7 @@ namespace Moba.Battle
         internal void Destroy() => Node.OnDestroy?.Execute(Context);
     }
 
-    /// <summary>同一 Buff 的五个回调共用一个 <see cref="BuffContext"/>。输入在创建时按值捕获，局部变量跨回调保留。</summary>
+    /// <summary>同一 Buff 的六个回调共用一个 <see cref="BuffContext"/>。输入在创建时按值捕获，局部变量跨回调保留。</summary>
     /// <remarks>
     /// CreateBuff 生成的实例由 BattleBuffSystem 驱动。Owner 是持有者，Caster 是施加者，
     /// OwnerAbility 指向原施法。独立 BuffGraph 由调用方安排回调时机，没有 OwnerAbility。
@@ -128,6 +128,20 @@ namespace Moba.Battle
             finally { Context.TickIndex = 0; }
         }
 
+        /// <summary>OnBeforeBasicAttack 在持有者确认普攻出手后、执行普攻的前摇结束序列前触发。</summary>
+        /// <remarks>
+        /// 前摇被取消、目标失效或出手时超距都不会触发。失明仍算出手。
+        /// 仅在本次回调中可读取 AttackTarget 和 AttackDamage。OwnerAbility 仍指向施加 Buff 的原技能。
+        /// ModifyBasicAttack 成功后系统以 Consumed 移除此实例。同一击只接受第一份修改，
+        /// 条件未通过或表达式求值失败时保留实例，并继续检查后续 Buff。
+        /// </remarks>
+        public bool OnBeforeBasicAttack(AbilityContext attack)
+        {
+            Context.Attack = attack;
+            try { return Invoke(BuffCallback.BuffBeforeBasicAttackSeq); }
+            finally { Context.Attack = null; }
+        }
+
         /// <summary>OnRemove 在实例移除时执行，用于收尾，或按移除原因决定是否触发最终效果。</summary>
         /// <remarks>
         /// BattleBuffSystem 先将实例移出活动列表，再调用一次此入口。此时仍可读取输入、局部变量和最后的层数。
@@ -153,7 +167,6 @@ namespace Moba.Battle
         [BattleProperty] public FixedPoint End;
         [BattleProperty] public int Stacks;
         [BattleProperty] public FixedPoint Slow;
-        [BattleProperty] public FixedPoint AttackMultiplier;
     }
 
     public sealed class BuffInstance
@@ -164,7 +177,6 @@ namespace Moba.Battle
         public FixedPoint End { get; internal set; }
         public int Ticks { get; internal set; }
         public FixedPoint Slow => Data.Slow;
-        public FixedPoint AttackMultiplier => Data.AttackMultiplier;
         internal readonly BuffGraph Graph;
         internal AbilityNodeDefinition Data => Graph.Node.Data;
 
@@ -200,7 +212,7 @@ namespace Moba.Battle
         internal BattleBuffState Capture() => new()
         {
             Id = Id, SourceId = Context.Caster.Id.Value, Slot = Context.Cast.Spec.Slot, NodeId = Data.Id,
-            Start = Start, End = End, Stacks = Context.StackCount, Slow = Data.Slow, AttackMultiplier = Data.AttackMultiplier
+            Start = Start, End = End, Stacks = Context.StackCount, Slow = Data.Slow
         };
     }
 
@@ -264,16 +276,17 @@ namespace Moba.Battle
             buff.Remove(reason);
         }
 
-        internal FixedPoint ConsumeAttack(BattleHero owner)
+        internal void OnBeforeBasicAttack(AbilityContext attack)
         {
             for (int i = 0; i < _active.Count; ++i)
             {
                 var buff = _active[i];
-                if (buff.Owner != owner || buff.Data.AttackMultiplier == 0) continue;
+                if (buff.Owner != attack.Caster || buff.Data.BuffPorts[(int)BuffCallback.BuffBeforeBasicAttackSeq] == 0) continue;
+                buff.Graph.OnBeforeBasicAttack(attack);
+                if (attack.ModifierNodeId == 0) continue;
                 RemoveAt(i, BuffRemoveReason.Consumed);
-                return buff.Data.AttackMultiplier;
+                break;
             }
-            return FixedPoint.One;
         }
 
         internal void Publish()

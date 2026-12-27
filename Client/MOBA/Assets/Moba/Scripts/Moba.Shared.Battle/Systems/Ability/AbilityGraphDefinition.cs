@@ -27,7 +27,7 @@ namespace Moba.Battle
         }
     }
 
-    public enum GraphScope { Ability, WindupEnd, Projectile, ProjectileHit, Buff, BuffTick, BuffRemove }
+    public enum GraphScope { Ability, WindupEnd, Projectile, ProjectileHit, Buff, BuffTick, BuffRemove, BuffBeforeBasicAttack }
 
     // 编辑器和编译器使用同一份属性表。只有对应的入口提供命中、周期和移除信息。
     public readonly struct GraphProperty
@@ -51,10 +51,7 @@ namespace Moba.Battle
                 case GraphScope.Ability:
                 case GraphScope.WindupEnd:
                     if (basicAttack && scope == GraphScope.WindupEnd)
-                    {
                         yield return new GraphProperty("AttackDamage", AbilityVariableType.Number, c => new GraphValue(c.Cast.AttackDamage));
-                        yield return new GraphProperty("Empowered", AbilityVariableType.Number, c => new GraphValue((FixedPoint)(c.Cast.Empowered ? 1 : 0)));
-                    }
                     yield return new GraphProperty("Target1", AbilityVariableType.Target, c => new GraphValue(((AbilityContext)c).Target.EntityId));
                     yield return new GraphProperty("Target2", AbilityVariableType.Target, c => new GraphValue(((AbilityContext)c).Target.SecondEntityId));
                     yield return new GraphProperty("CastVector", AbilityVariableType.Vector, c => new GraphValue(((AbilityContext)c).Target.Vector));
@@ -70,6 +67,11 @@ namespace Moba.Battle
                 default:
                     yield return new GraphProperty("Owner", AbilityVariableType.Target, c => new GraphValue(((BuffContext)c).Owner));
                     yield return new GraphProperty("StackCount", AbilityVariableType.Number, c => new GraphValue((FixedPoint)((BuffContext)c).StackCount));
+                    if (scope == GraphScope.BuffBeforeBasicAttack)
+                    {
+                        yield return new GraphProperty("AttackTarget", AbilityVariableType.Target, c => new GraphValue(((BuffContext)c).Attack.Target.EntityId));
+                        yield return new GraphProperty("AttackDamage", AbilityVariableType.Number, c => new GraphValue(((BuffContext)c).Attack.AttackDamage));
+                    }
                     if (scope == GraphScope.BuffTick)
                         yield return new GraphProperty("TickIndex", AbilityVariableType.Number, c => new GraphValue((FixedPoint)((BuffContext)c).TickIndex));
                     if (scope == GraphScope.BuffRemove)
@@ -138,7 +140,7 @@ namespace Moba.Battle
     public enum AbilityNodeKind
     {
         Sequence, Selector, Parallel, Branch, Loop, Condition,
-        Set, GetTarget, ReadAttribute, ReadPosition, VectorLength, CreateProjectile, Damage, CreateBuff, ForEachEnemyInCircle, Dash, ResetAttack
+        Set, GetTarget, ReadAttribute, ReadPosition, VectorLength, CreateProjectile, Damage, CreateBuff, ForEachEnemyInCircle, Dash, ResetAttack, ModifyBasicAttack
     }
 
     public enum ProjectileType { Linear, Tracking }
@@ -151,7 +153,7 @@ namespace Moba.Battle
         internal readonly AbilityNodeKind Kind;
         internal readonly FixedPoint Speed, Range, Width, Duration, TickInterval;
         internal readonly int[] BuffPorts;
-        internal readonly FixedPoint Slow, AttackMultiplier;
+        internal readonly FixedPoint Slow;
         internal readonly bool RefreshSameSource;
         internal readonly ProjectileType ProjectileType;
         internal readonly int[] Children;
@@ -171,7 +173,7 @@ namespace Moba.Battle
             string projectileType = null, FixedPoint range = default, FixedPoint width = default,
             FixedPoint duration = default, FixedPoint tickInterval = default,
             int onApply = 0, int onRefresh = 0, int onStackChanged = 0, int onTick = 0, int onRemove = 0,
-            FixedPoint slow = default, FixedPoint attackMultiplier = default, bool refreshSameSource = false)
+            FixedPoint slow = default, int onBeforeBasicAttack = 0, bool refreshSameSource = false)
         {
             Id = id;
             Kind = Parse<AbilityNodeKind>(type);
@@ -185,14 +187,13 @@ namespace Moba.Battle
             Range = range;
             Width = width;
             Slow = slow;
-            AttackMultiplier = attackMultiplier;
             RefreshSameSource = refreshSameSource;
             Duration = duration;
             TickInterval = tickInterval;
             if (Kind == AbilityNodeKind.CreateBuff)
-                BuffPorts = new[] { onApply, onRefresh, onStackChanged, onTick, onRemove };
+                BuffPorts = new[] { onApply, onRefresh, onStackChanged, onTick, onRemove, onBeforeBasicAttack };
             else if (onApply != 0 || onRefresh != 0 || onStackChanged != 0 || onTick != 0 || onRemove != 0 || duration != 0 || tickInterval != 0
-                || slow != 0 || attackMultiplier != 0 || refreshSameSource)
+                || slow != 0 || onBeforeBasicAttack != 0 || refreshSameSource)
                 throw new InvalidDataException($"节点 {id} 不支持 Buff 配置。");
             if (Kind == AbilityNodeKind.CreateProjectile) ProjectileType = Parse<ProjectileType>(projectileType);
             DamageType = damageType;
@@ -226,7 +227,9 @@ namespace Moba.Battle
         /// <summary>OnTick 在周期到达时执行，只有该入口能读取 TickIndex。</summary>
         BuffTickSeq,
         /// <summary>OnRemove 在实例移除时执行，只有该入口能读取 RemoveReason。</summary>
-        BuffRemoveSeq
+        BuffRemoveSeq,
+        /// <summary>OnBeforeBasicAttack 在持有者普攻确认出手后、执行普攻图前触发，可读取 AttackTarget 和 AttackDamage。</summary>
+        BuffBeforeBasicAttackSeq
     }
 
     public sealed class BuffGraphDefinition : GraphDefinition
@@ -362,6 +365,7 @@ namespace Moba.Battle
         {
             BuffCallback.BuffTickSeq => GraphScope.BuffTick,
             BuffCallback.BuffRemoveSeq => GraphScope.BuffRemove,
+            BuffCallback.BuffBeforeBasicAttackSeq => GraphScope.BuffBeforeBasicAttack,
             _ => GraphScope.Buff
         };
 
@@ -413,7 +417,6 @@ namespace Moba.Battle
                 if (n.Kind == AbilityNodeKind.CreateBuff)
                 {
                     add(n.Slow.Raw);
-                    add(n.AttackMultiplier.Raw);
                     add(n.RefreshSameSource ? 1 : 0);
                     add(n.Duration.Raw);
                     add(n.TickInterval.Raw);

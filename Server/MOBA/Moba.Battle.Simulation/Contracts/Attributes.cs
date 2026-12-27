@@ -124,13 +124,14 @@ internal sealed partial class ContractRun
             actionPoint = Position(state.Action.Point), buffCount = state.BuffCount,
             buffs = Enumerable.Range(0, state.BuffCount).Select(state.Buff).Select(p => new
                 { id = p.Id, source = p.SourceId, node = p.NodeId, start = (decimal)p.Start, end = (decimal)p.End,
-                    slow = (decimal)p.Slow, attackMultiplier = (decimal)p.AttackMultiplier }),
+                    slow = (decimal)p.Slow }),
             skill2CooldownEnd = (decimal)state.CooldownEnd(AbilitySlot.Skill2),
             skill3CooldownEnd = (decimal)state.CooldownEnd(AbilitySlot.Skill3),
             skill1CooldownEnd = (decimal)h.Abilities[AbilitySlot.Skill1].CooldownEnd, actionSlot = state.Action.Slot.ToString(),
             actionTarget = state.Action.TargetId, phase = state.Action.ActionSequence == 0 ? null : state.Action.Phase.ToString(),
             animationAction = state.CurrentAnimation.ActionSequence,
-            empoweredArrows = Enumerable.Range(0, state.ProjectileCount).Count(i => state.Projectile(i).Empowered),
+            attackModifiers = Enumerable.Range(0, state.ProjectileCount).Select(state.Projectile).Where(p => p.ModifierNodeId != 0)
+                .Select(p => new { projectile = p.Id, ability = p.ModifierAbilityId, node = p.ModifierNodeId }),
             projectileNodes = Enumerable.Range(0, state.ProjectileCount).Select(i => state.Projectile(i).NodeId),
             projectiles = Enumerable.Range(0, state.ProjectileCount).Select(state.Projectile).Select(p => new
                 { id = p.Id, action = p.ActionSequence, target = p.TargetId, position = Position(p.Position), damage = p.Damage }),

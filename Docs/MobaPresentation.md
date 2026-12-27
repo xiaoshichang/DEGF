@@ -74,7 +74,7 @@ Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，�
 
 普攻的前摇和后摇共用动作序号。连续起手时按新序号从头采样。前摇对齐实际可出手的首个逻辑步，后摇采样至片段末尾。现有模型没有出手事件标记，按动作曲线暂取 Archer 的 50% 和其他三套模型的 75% 作为出手姿势。Attack 与移动的混合时间为 0.06 秒。出手后直接恢复跑步时，上一段 Attack 仍可参与混合。
 
-[攻击采样](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/BattleAttackSampling.cs)按弹道编号插值。新箭从发射步出现，消失前的最后一段最多前进一个步长。普通和强化箭分别使用[远程普攻](../Data/MOBA/Json/Ability/2.json) #03 和 #02 的 `presentation.active`。伤害、格挡、吸收等反馈跟随各自的结算事件。
+[攻击采样](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/BattleAttackSampling.cs)按弹道编号插值。新箭从发射步出现，消失前的最后一段最多前进一个步长。普通箭使用[远程普攻](../Data/MOBA/Json/Ability/2.json) #03 的 `presentation.active`。强化箭使用[驰步连珠](../Data/MOBA/Json/Ability/100203.json) #05 的飞行表现。伤害、格挡、吸收等反馈跟随各自的结算事件。
 
 ## 技能特效
 
@@ -95,6 +95,7 @@ Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，�
 | --- | --- | --- |
 | Ability | `windup` 前摇、`recovery` 后摇 | `commit` 普攻出手或技能提交、`hit` 近战普攻或范围逐目标命中、`abort` 阶段提前中止 |
 | CreateProjectile | `active` 随弹道飞行，留空时不显示飞行特效 | `hit` 每次接触、`destroy` 弹道消失 |
+| ModifyBasicAttack | `active` 覆盖本击弹道飞行表现，留空时沿用发射节点 | 命中和销毁仍取发射节点的绑定 |
 | CreateBuff | `active` 跟随持有者 | `refresh` 同一实例延长到期时间或层数变化、`remove` 实例消失 |
 | Dash | `active` 滑步期间 | `land` 到达终点 |
 
@@ -122,7 +123,7 @@ Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，�
 
 | 动作 | 画面特征 |
 | --- | --- |
-| 普攻 | 保留原箭模型。出手消费强化后，技能图按 `Empowered` 选择强化弹道节点，由该节点绑定的 Cue 显示金色双尾和亮金箭头，飞行期间不再依赖施法者身上的 Buff |
+| 普攻 | 保留原箭模型。出手消费强化后，快照中的 `ModifierAbilityId`、`ModifierNodeId` 定位到 Buff 回调中的修改节点。该节点绑定的 Cue 显示金色双尾和亮金箭头，飞行期间不再依赖施法者身上的 Buff |
 | 贯阵神箭 | 青色长尾、白色亮芯和向后展开的双翼随箭移动，每次命中在接触点出现青色波纹 |
 | 北海箭雨 | 保留阵营预警色，前摇最后 0.24 秒分批落下紫白箭束，箭尖在提交帧触地，后摇期间短暂显示落点波纹 |
 | 驰步连珠 | 滑步时腰侧和脚边出现两对金色速度线，前方带短弧，落地时出现短促金色波纹。本人使用预测时钟和校正后的角色位置，远端与回放使用权威播放时钟 |

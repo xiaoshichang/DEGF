@@ -37,6 +37,7 @@ namespace Moba.Battle
             AbilityNodeKind.CreateBuff => new CreateBuffNode(data, slots),
             AbilityNodeKind.ForEachEnemyInCircle => new CircleNode(data, slots),
             AbilityNodeKind.Dash => new DashNode(data, slots, directional),
+            AbilityNodeKind.ModifyBasicAttack => new ModifyBasicAttackNode(data, slots),
             AbilityNodeKind.ResetAttack => new ResetAttackNode(data, slots),
             AbilityNodeKind.Damage => new DamageNode(data, slots),
             _ => throw new InvalidDataException($"未注册的节点 {data.Kind}。")
@@ -273,9 +274,7 @@ namespace Moba.Battle
         {
             if (slots.Scope is not (GraphScope.WindupEnd or GraphScope.Projectile or GraphScope.ProjectileHit))
                 throw new InvalidDataException("请在技能前摇结束或弹道事件中创建 Buff。");
-            if (data.Slow < 0 || data.Slow >= 1 || data.AttackMultiplier < 0 ||
-                data.AttackMultiplier != 0 && data.AttackMultiplier <= 1)
-                throw new InvalidDataException("slow 需在 [0, 1) 内，attackMultiplier 应为 0 或大于 1。");
+            if (data.Slow < 0 || data.Slow >= 1) throw new InvalidDataException("slow 需在 [0, 1) 内。");
             if (data.Duration <= 0) throw new InvalidDataException("Buff 持续时间必须大于 0。");
             bool periodic = data.BuffPorts[(int)BuffCallback.BuffTickSeq] != 0;
             if (periodic ? data.TickInterval < FixedPoint.FromRatio(1, BattleInstance.FrameRate) : data.TickInterval != 0)
@@ -390,6 +389,27 @@ namespace Moba.Battle
         protected override bool Execute(AbilityContext context)
         {
             context.Caster.Abilities[AbilitySlot.BasicAttack].NextAttackTime = context.Battle.Time;
+            return true;
+        }
+    }
+
+    // 只修改持有者本次出手。原普攻仍负责发射、命中、伤害类型和来源标签。
+    internal sealed class ModifyBasicAttackNode : ExpressionNode
+    {
+        internal ModifyBasicAttackNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
+        {
+            if (slots.Scope != GraphScope.BuffBeforeBasicAttack)
+                throw new InvalidDataException("ModifyBasicAttack 只能连接到 Buff 的 OnBeforeBasicAttack。");
+        }
+
+        internal override bool Execute(GraphContext context)
+        {
+            var attack = ((BuffContext)context).Attack;
+            if (attack.ModifierNodeId != 0 || !Expression.TryEvaluate(context, out var damage) || damage < 0)
+                return false;
+            attack.AttackDamage = FixedMath.Min(int.MaxValue, damage);
+            attack.ModifierAbilityId = context.Origin.AbilityId;
+            attack.ModifierNodeId = Data.Id;
             return true;
         }
     }

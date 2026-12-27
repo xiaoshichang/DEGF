@@ -279,6 +279,7 @@ namespace Moba.Editor
 
         private static readonly string[] AbilityKeys = { "Windup", "Commit", "Recovery", "Abort", "Hit" };
         private static readonly string[] ProjectileKeys = { "Active", "Hit", "Destroy" };
+        private static readonly string[] AttackModifierKeys = { "Active" };
         private static readonly string[] BuffKeys = { "Active", "Refresh", "Remove" };
         private static readonly string[] DashKeys = { "Active", "Land" };
 
@@ -287,6 +288,7 @@ namespace Moba.Editor
             null => AbilityKeys,
             nameof(AbilityNodeKind.CreateProjectile) => ProjectileKeys,
             nameof(AbilityNodeKind.CreateBuff) => BuffKeys,
+            nameof(AbilityNodeKind.ModifyBasicAttack) => AttackModifierKeys,
             nameof(AbilityNodeKind.Dash) => DashKeys,
             _ => Array.Empty<string>()
         };
@@ -327,7 +329,7 @@ namespace Moba.Editor
                         throw new InvalidDataException($"{context} 需要配置 Executed。");
                     if (!instant && !cue.HasLifecycle)
                         throw new InvalidDataException($"{context} 需要配置 OnActive、WhileActive 或 Removed。");
-                    if (!instant && type == nameof(AbilityNodeKind.CreateProjectile) && cue.WhileActive.Any(p => p.Start < 0))
+                    if (!instant && type is (nameof(AbilityNodeKind.CreateProjectile) or nameof(AbilityNodeKind.ModifyBasicAttack)) && cue.WhileActive.Any(p => p.Start < 0))
                         throw new InvalidDataException($"{context} 的弹道结束时刻未知，不能使用负 Start。");
                 }
             }

@@ -109,6 +109,20 @@ namespace Moba.Battle
                 return false;
             }
 
+            bool ValidModifier(int abilityId, int nodeId)
+            {
+                if (abilityId == 0) return nodeId == 0;
+                // Buff 可以来自队友，按施加技能校验，而非限定在射手的技能槽中。
+                foreach (var caster in init.Heroes)
+                    for (var entry = AbilitySlot.BasicAttack; entry <= AbilitySlot.Skill3; ++entry)
+                    {
+                        var ability = caster.Definition[entry];
+                        if (ability.Id == abilityId)
+                            return ability.Graph?.FindNode(nodeId, AbilityNodeKind.ModifyBasicAttack) != null;
+                    }
+                return false;
+            }
+
             bool ValidActionTarget(BattleActionState action, FixedVector2 position, bool blocked)
             {
                 if (action.CommandSeq == 0) return action.TargetId == 0 && action.Point == FixedVector2.Zero;
@@ -168,7 +182,7 @@ namespace Moba.Battle
                     if (caster.EntityId.Value == buff.SourceId)
                         node = caster.Definition[buff.Slot].Graph?.FindNode(buff.NodeId, AbilityNodeKind.CreateBuff);
                 if (node == null || buff.End < buff.Start + node.Duration || buff.End > now + node.Duration ||
-                    node.Slow != buff.Slow || node.AttackMultiplier != buff.AttackMultiplier) return false;
+                    node.Slow != buff.Slow) return false;
                 last = buff.Id;
             }
             last = 0;
@@ -180,15 +194,18 @@ namespace Moba.Battle
                     !BattleMovementCodec.InMap(shot.Position)) return false;
                 if (shot.Slot == AbilitySlot.BasicAttack)
                 {
-                    if (source.Definition.BasicAttack.Graph.FindNode(shot.NodeId, AbilityNodeKind.CreateProjectile)?.ProjectileType != ProjectileType.Tracking ||
-                        shot.Damage <= 0 || !Enemy(shot.TargetId) || shot.Step != FixedVector2.Zero ||
+                    if (!ValidModifier(shot.ModifierAbilityId, shot.ModifierNodeId) ||
+                        source.Definition.BasicAttack.Graph.FindNode(shot.NodeId, AbilityNodeKind.CreateProjectile)?.ProjectileType != ProjectileType.Tracking ||
+                        // 修正后的正定点伤害可能小于 1，表现快照只保留整数部分。
+                        shot.Damage < 0 || shot.Damage == 0 && shot.ModifierNodeId == 0 ||
+                        !Enemy(shot.TargetId) || shot.Step != FixedVector2.Zero ||
                         source.Definition.BasicAttack.AttackType != BasicAttackType.Ranged) return false;
                 }
                 else
                 {
                     var graph = source.Definition[shot.Slot].Graph;
                     var node = graph?.FindNode(shot.NodeId, AbilityNodeKind.CreateProjectile);
-                    if (shot.Empowered || shot.TargetId != 0 || shot.Damage != 0 || node == null) return false;
+                    if (shot.ModifierAbilityId != 0 || shot.ModifierNodeId != 0 || shot.TargetId != 0 || shot.Damage != 0 || node == null) return false;
                     var bound = node.Speed / BattleInstance.FrameRate + FixedPoint.FromRaw(2);
                     if (FixedMath.Abs(shot.Step.X) > bound || FixedMath.Abs(shot.Step.Y) > bound) return false;
                 }

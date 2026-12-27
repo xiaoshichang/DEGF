@@ -20,44 +20,14 @@
   "graph": {
     "variables": [],
     "abilityWindupEndSeq": [
-      1
+      3
     ],
     "nodes": [
       {
-        "id": 1,
-        "type": "Branch",
-        "x": 286,
-        "y": 160,
-        "expression": "Empowered",
-        "children": [
-          2,
-          3
-        ]
-      },
-      {
-        "id": 2,
-        "type": "CreateProjectile",
-        "x": 560,
-        "y": 20,
-        "projectileType": "Tracking",
-        "speed": 12,
-        "inputs": [
-          {
-            "name": "BaseDamage",
-            "type": "Number",
-            "value": "AttackDamage"
-          }
-        ],
-        "onHit": 4,
-        "presentation": {
-          "active": "Cue.Projectile.Empowered"
-        }
-      },
-      {
         "id": 3,
         "type": "CreateProjectile",
-        "x": 560,
-        "y": 342,
+        "x": 286,
+        "y": 160,
         "projectileType": "Tracking",
         "speed": 12,
         "inputs": [
@@ -75,8 +45,8 @@
       {
         "id": 4,
         "type": "Damage",
-        "x": 886,
-        "y": 176,
+        "x": 574,
+        "y": 160,
         "source": "HitTarget",
         "damageType": "Physical",
         "expression": "Input.BaseDamage"

@@ -320,6 +320,7 @@ namespace Moba.Editor
             if (kind == AbilityNodeKind.GetTarget) node.Source = nameof(GraphContext.Caster);
             if (kind == AbilityNodeKind.ReadAttribute) node.Attribute = nameof(BattleAttributeId.AttackDamage);
             if (kind == AbilityNodeKind.Damage) node.DamageType = nameof(BattleDamageType.Physical);
+            if (kind == AbilityNodeKind.ModifyBasicAttack) node.Expression = "AttackDamage";
             if (kind == AbilityNodeKind.Loop) node.Limit = 8;
             if (kind == AbilityNodeKind.Dash) node.Speed = 20;
             if (kind == AbilityNodeKind.CreateBuff)
@@ -576,6 +577,7 @@ namespace Moba.Editor
                     AbilityNodeKind.Dash => "{Speed} m/s",
                     AbilityNodeKind.ResetAttack => "Reset NextAttackTime",
                     AbilityNodeKind.ForEachEnemyInCircle => "CastVector → {Output}",
+                    AbilityNodeKind.ModifyBasicAttack => "{Expression}",
                     AbilityNodeKind.CreateBuff => node.OnTick == 0 ? "{Source} · {Duration} s" : "{Source} · {Duration} s\nTick · {TickInterval} s",
                     AbilityNodeKind.CreateProjectile when node.ProjectileType == nameof(ProjectileType.Tracking) => "{ProjectileType} · {Speed} m/s",
                     AbilityNodeKind.CreateProjectile => "{ProjectileType} · {Speed} m/s\n{Range} m · 最多 {Limit} 人",
@@ -650,6 +652,7 @@ namespace Moba.Editor
                         nameof(AbilityNodeConfig.OnHit) => GraphScope.ProjectileHit,
                         nameof(AbilityNodeConfig.OnLaunch) or nameof(AbilityNodeConfig.OnDestroy) => GraphScope.Projectile,
                         nameof(AbilityNodeConfig.OnTick) => GraphScope.BuffTick,
+                        nameof(AbilityNodeConfig.OnBeforeBasicAttack) => GraphScope.BuffBeforeBasicAttack,
                         nameof(AbilityNodeConfig.OnRemove) => GraphScope.BuffRemove,
                         _ => GraphScope.Buff
                     });

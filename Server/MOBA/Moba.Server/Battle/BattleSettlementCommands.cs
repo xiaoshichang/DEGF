@@ -19,7 +19,7 @@ internal static class BattleSettlementCommands
             return !list.Any() ? "No buffs." : string.Join("\n", list.Select(b =>
                 $"Id={b.Id} Owner={hero.Id.Value} Source={b.Context.Caster.Id.Value} Ability={b.Context.Origin.AbilityId} " +
                 $"Action={b.Context.Origin.ActionSequence} Start={b.Start}s Expires={b.End}s Stacks={b.Context.StackCount} " +
-                $"Slow={b.Slow} AttackMultiplier={b.AttackMultiplier}"));
+                $"Slow={b.Slow}"));
         }
         if (op == "Shields")
             return hero.Shield.Shields.Count == 0 ? "No shields." : string.Join("\n", hero.Shield.Shields.Select(s =>

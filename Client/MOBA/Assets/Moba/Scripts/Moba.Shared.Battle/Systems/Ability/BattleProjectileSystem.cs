@@ -13,8 +13,9 @@ namespace Moba.Battle
         [BattleProperty] public FixedVector2 Position;
         [BattleProperty] public FixedPoint LaunchTime;
         [BattleProperty] public int Damage;
-        // 出手时强化已被消费，飞行中的箭独立保留表现标记。
-        [BattleProperty] public bool Empowered;
+        // 出手时 Buff 已消费。保留修改节点的来源，恢复时无需查找已消失的 Buff。
+        [BattleProperty] public int ModifierAbilityId;
+        [BattleProperty] public int ModifierNodeId;
         [BattleProperty] public int NodeId;
         [BattleProperty] public AbilitySlot Slot;
         [BattleProperty] public FixedVector2 Step;
@@ -65,7 +66,6 @@ namespace Moba.Battle
     {
         internal override BattleEntityId Target => Context.OwnerAbility.Target.EntityId;
         internal override FixedPoint Damage => Context.Cast.AttackDamage;
-        internal bool Empowered => Context.Cast.Empowered;
 
         internal TrackingProjectile(ProjectileGraph graph) : base(graph) { }
 
@@ -153,7 +153,8 @@ namespace Moba.Battle
                 source.Abilities.Projectiles.Add(new BattleProjectileState
                 {
                     Id = shot.Id, ActionSequence = shot.Origin.ActionSequence, TargetId = shot.Target.Value,
-                    Empowered = shot is TrackingProjectile { Empowered: true },
+                    ModifierAbilityId = shot.Context.Cast.ModifierAbilityId,
+                    ModifierNodeId = shot.Context.Cast.ModifierNodeId,
                     NodeId = shot.NodeId,
                     Position = shot.Position, LaunchTime = shot.Origin.CommitTime, Damage = shot.Damage.ToInt(),
                     Slot = shot.Slot, Step = shot.Step

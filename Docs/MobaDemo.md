@@ -371,10 +371,12 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 
 普攻槽在当前时间加前摇达到 `NextAttackTime` 时允许起手。出手复核通过后，按当时的有效间隔登记下一次最早出手时间。取消、换目标或随后变速都不会回算该时间。`BattleAbilitySystem.Released` 在权威端通知一次出手，`BasicAttackReleased` 通过当步事件交付给客户端。前摇朝向目标并保留摇杆，出手后可在同一步恢复最新方向。快照分别还原普攻请求、动作目标、攻击时钟和在途弹道。
 
-[普攻出手](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/BasicAttackInstanceHandler.cs)消耗本击强化，向 `AbilityWindupEndSeq` 提供两个只读数值。`AttackDamage` 是出手时的有效攻击力乘以强化倍率，`Empowered` 在本击强化时为 1，否则为 0。失明或伤害为零仍登记间隔并消费强化，跳过本击的前摇结束序列。
+[普攻出手](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/BasicAttackInstanceHandler.cs)时先采样有效攻击力，再调用持有者身上 Buff 的 `OnBeforeBasicAttack`。普攻图在 `AbilityWindupEndSeq` 通过只读的 `AttackDamage` 取得本击最终的原始伤害。失明或伤害为零仍登记间隔并消费强化，跳过本击的前摇结束序列。
 
 - [近战普攻 1](../Data/MOBA/Json/Ability/1.json) 用 `Damage` 对 `Target1` 结算 `AttackDamage`，当步入队。同一步出手可以互杀。
-- [远程普攻 2](../Data/MOBA/Json/Ability/2.json) 用 `Branch` 判断 `Empowered`，强化走 #02，普通走 #03。两个 `CreateProjectile` 各自配置速度、输入与表现，发射时将 `AttackDamage` 复制到 `Input.BaseDamage`，命中时共用 #04 对 `HitTarget` 造成伤害。
+- [远程普攻 2](../Data/MOBA/Json/Ability/2.json) 仅用 #03 `CreateProjectile` 发射追踪弹，将 `AttackDamage` 复制到 `Input.BaseDamage`，命中时 #04 `Damage` 对 `HitTarget` 造成伤害。
+
+[驰步连珠 100203](../Data/MOBA/Json/Ability/100203.json) 落地后由 #04 `CreateBuff` 施加强化。`OnBeforeBasicAttack` 连接 #05 `ModifyBasicAttack`，表达式为 `AttackDamage * 1.5`，`presentation.active` 指向 `Cue.Projectile.Empowered`。强化箭沿用普攻原有的速度、命中与伤害结算，下一箭恢复普通表现。其他英雄共享远程普攻时无需引用这个技能。
 
 两种普攻都以 `SkillHit` 通知接触，并给伤害请求附加 `Damage.Source.BasicAttack`。接触后可能被免疫、格挡或护盾吸收，实际扣血看 `HealthLost`。
 
@@ -489,7 +491,8 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `ForEachEnemyInCircle` | 从前摇结束入口登记一次范围查询。所有英雄移动后以 `CastVector` 为圆心、`shape.radius` 为半径，用英雄中心判定。逐个将敌人写入 `output` 并执行 `OnTarget`，同一次施法共用局部变量 |
 | `Dash` | 方向技能前摇结束入口的唯一节点。沿导航直线按 `speed` 移动，最远 `castRange`。落地执行 `OnLand`。要求位移标签，扣蓝和冷却均设为 `WindupEnd` |
 | `ResetAttack` | 将本人的 `NextAttackTime` 设为当前时间，允许下一击立即起手。普攻仍按原规则选择目标和完成前摇 |
-| `CreateBuff` | 从前摇结束入口或弹道事件给 `source` 指定的存活单位添加 Buff。配置 `duration`、`tickInterval`（秒）、输入、局部变量和五个事件端口 |
+| `CreateBuff` | 从前摇结束入口或弹道事件给 `source` 指定的存活单位添加 Buff。配置 `duration`、`tickInterval`（秒）、输入、局部变量和六个事件端口 |
+| `ModifyBasicAttack` | 仅在 Buff 的 `OnBeforeBasicAttack` 下使用。表达式给出本击原始伤害，可用 `presentation.active` 覆盖本击弹道的飞行表现，留空则沿用普通箭 |
 | `Damage` | 在前摇结束入口、弹道事件或 Buff 回调中向存活敌人发起物理、魔法或真实伤害请求，表达式给出原始伤害，穿透只对本次请求生效 |
 
 **弹道事件**　每枚箭保留发射节点和本次施法的上下文。即使动作已结束，箭仍沿原节点的连线执行。
@@ -515,7 +518,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 `Owner` 是持有效果的单位，`Caster` 是施法者。权威端按提交顺序结算，如果前面的伤害已致死，跳过该次施加。默认每次生效分配独立的局内 ID。开启 `refreshSameSource` 后，同一持有者、施法者、技能和创建节点再次匹配时，刷新原实例并保留原 `OwnerAbility`。每名持有者上限为 32 份，到达上限仍可刷新。回调返回值只影响该次子流程。
 
-`slow` 为减速比例，范围为 0 到 1，不含 1。非零时由实例持有移动速度修正句柄，移除时撤销。`attackMultiplier` 为强化普攻倍率，0 表示关闭，启用时须大于 1。多份强化按创建顺序每次出手消费一份。
+`slow` 为减速比例，范围为 0 到 1，不含 1。非零时由实例持有移动速度修正句柄，移除时撤销。普攻确认出手后按 Buff 创建顺序触发 `OnBeforeBasicAttack`。第一个成功执行 `ModifyBasicAttack` 的 Buff 以 `Consumed` 移除，结束本击的强化查找。未执行修改、表达式失败或结果为负时保留 Buff 并继续查找。结果为零时消费 Buff 并跳过本击的前摇结束序列。
 
 | 创建节点端口 | 触发时机 |
 | --- | --- |
@@ -523,6 +526,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `OnRefresh` | 按实例 ID 调用 `BattleBuffSystem.Refresh` 或同源续期，到期时间更新为当前时间加 `duration`。保留输入、局部变量和原周期进度 |
 | `OnStackChanged` | `SetStacks` 改变层数后触发，`StackCount` 为新的总层数。重复设置相同层数不会触发。改层不会自动续期 |
 | `OnTick` | 从生效时间起每隔 `tickInterval` 秒执行，`TickIndex` 从 1 开始。连接此端口时至少间隔一帧，未连接时设为 0 |
+| `OnBeforeBasicAttack` | 在持有者的普攻图执行前触发。仅此入口可读 `AttackTarget` 和 `AttackDamage`。`OwnerAbility` 仍指向原施加技能。前摇被取消、出手时目标失效或超距都不触发，失明仍触发 |
 | `OnRemove` | 到期、持有者死亡、出手消费（`Consumed`）或按 ID 主动移除时触发一次，`RemoveReason` 为 `BuffRemoveReason` 的数值。到期和周期同帧时优先移除。对局卸载直接清理 |
 
 例如一个 Buff 的 `duration` 为 3 秒，`tickInterval` 为 1 秒。生效时执行 `OnApply`，第 1 秒和第 2 秒分别执行 `OnTick`，第 3 秒到期只执行 `OnRemove`。如果第 1.5 秒调用 `Refresh`，此时执行 `OnRefresh`，到期时间推到第 4.5 秒。后续周期仍在第 2、3、4 秒触发，`TickIndex` 依次为 2、3、4。

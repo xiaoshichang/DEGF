@@ -97,9 +97,9 @@ namespace Moba.Battle
     public sealed class AbilityContext : GraphContext
     {
         internal AbilityInstance Instance { get; set; }
-        // 仅在普攻出手时采样一次，伤害已包含本击消费的强化倍率。
+        // 仅在普攻出手时采样一次，出手回调可以在普攻图执行前修改伤害。
         public FixedPoint AttackDamage { get; internal set; }
-        public bool Empowered { get; internal set; }
+        internal int ModifierAbilityId, ModifierNodeId;
         internal FixedVector2 DashEnd { get; set; }
         public AbilitySpec Spec { get; }
         public BattleTarget Target { get; }
@@ -160,6 +160,7 @@ namespace Moba.Battle
         public BattleEntityId Owner { get; }
         public int StackCount { get; internal set; }
         public int TickIndex { get; internal set; }
+        internal AbilityContext Attack { get; set; }
         public BuffRemoveReason RemoveReason { get; internal set; }
         internal override FixedPoint SearchRange { get; }
 

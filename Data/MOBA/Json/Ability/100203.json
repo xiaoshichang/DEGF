@@ -64,9 +64,16 @@
         "y": 90,
         "source": "Caster",
         "duration": 5,
-        "attackMultiplier": 1.5,
         "refreshSameSource": true,
-        "summary": "Attack × {AttackMultiplier} · {Duration} s"
+        "onBeforeBasicAttack": 5
+      },
+      {
+        "id": 5,
+        "type": "ModifyBasicAttack",
+        "x": 1380,
+        "y": 90,
+        "expression": "AttackDamage * 1.5",
+        "presentation": { "active": "Cue.Projectile.Empowered" }
       }
     ]
   }

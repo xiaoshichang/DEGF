@@ -2,8 +2,8 @@
   "format": "contract",
   "milestones": ["M6-09", "M6-10"],
   "intent": "技能编辑器往返保存范围、位移和强化节点。",
-  "flow": "保存正式技能并重载，再尝试错误的作用域、减速比例、强化倍率和滑步入口。",
-  "expected": "新参数和序列完整保留。方向技能不能查询落点圆，滑步只能独占提交入口。",
+  "flow": "保存正式技能并重载，再尝试错误的作用域、减速比例、强化回调和滑步入口。",
+  "expected": "新参数和序列完整保留。方向技能不能查询落点圆，滑步只能独占提交入口，修改普攻只能从 OnBeforeBasicAttack 触发。",
   "initial": {"seed": 100, "duration": 1, "heroes": []},
   "inputs": [
     {"op": "config", "action": "saveAbility", "id": 100202, "abort": [], "manaCostTiming": "WindupEnd", "as": "rain"},
@@ -18,18 +18,20 @@
     {"op": "config", "action": "ability", "id": 100202, "as": "slow", "set": {"graph": {
       "abilityWindupEndSeq": [1], "nodes": [{"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 2, "slow": 1}]
     }}},
-    {"op": "config", "action": "ability", "id": 100203, "as": "multiplier", "set": {"graph": {
-      "abilityWindupEndSeq": [1], "nodes": [{"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 2, "attackMultiplier": 0.5}]
+    {"op": "config", "action": "ability", "id": 100203, "as": "wrongCallback", "set": {"graph": {
+      "abilityWindupEndSeq": [1], "nodes": [{"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 2, "onApply": 2},
+        {"id": 2, "type": "ModifyBasicAttack", "expression": "100"}]
     }}}
   ],
   "checks": {
     "rain": {"stable": true, "windupCue": "Cue.Ability.ArrowRain.Windup", "commitCue": "Cue.Ability.ArrowRain.Impact",
       "nodeCues": [{"type": "CreateBuff", "active": "Cue.Buff.Slow", "hit": null, "land": null}],
-      "windupEnd": [1, 2], "buffs": [{"slow": 0.35, "attackMultiplier": 0, "refreshSameSource": true}]},
+      "windupEnd": [1, 2], "buffs": [{"slow": 0.35, "onBeforeBasicAttack": 0, "refreshSameSource": true}]},
     "dash": {"stable": true,
       "nodeCues": [{"type": "Dash", "active": "Cue.Ability.Dash", "hit": null, "land": "Cue.Ability.Dash.Land"},
-                   {"type": "CreateBuff", "active": "Cue.Buff.EmpoweredAttack", "hit": null, "land": null}],
-      "windupEnd": [1], "buffs": [{"slow": 0, "attackMultiplier": 1.5, "refreshSameSource": true}]},
-    "extra": false, "direction": false, "slow": false, "multiplier": false
+                   {"type": "CreateBuff", "active": "Cue.Buff.EmpoweredAttack", "hit": null, "land": null},
+                   {"type": "ModifyBasicAttack", "active": "Cue.Projectile.Empowered", "hit": null, "land": null}],
+      "windupEnd": [1], "buffs": [{"slow": 0, "onBeforeBasicAttack": 5, "refreshSameSource": true}]},
+    "extra": false, "direction": false, "slow": false, "wrongCallback": false
   }
 }

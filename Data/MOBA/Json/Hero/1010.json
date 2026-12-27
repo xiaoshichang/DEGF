@@ -17,10 +17,6 @@
     "collisionRadius": 0.5,
     "pathingRadius": 0.5
   },
-  "basicAttack": {
-    "type": "Melee",
-    "recoverySeconds": 0.3
-  },
   "presentation": {
     "prefabPath": "Moba/Asb/Character/Monk/Monk.prefab",
     "iconPath": "Moba/Asb/Character/Monk/Icon.png"
@@ -37,6 +33,10 @@
     {
       "slot": "Skill3",
       "abilityId": 101003
+    },
+    {
+      "slot": "BasicAttack",
+      "abilityId": 1
     }
   ]
 }

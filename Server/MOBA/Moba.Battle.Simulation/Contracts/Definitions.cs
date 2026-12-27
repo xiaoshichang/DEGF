@@ -28,8 +28,13 @@ internal sealed partial class ContractRun
                     return new
                     {
                         stable = AbilityConfigLoader.Serialize(edited) == AbilityConfigLoader.Serialize(loaded),
+                        windupCue = loaded.Presentation?.Windup, commitCue = loaded.Presentation?.Commit,
+                        nodeCues = loaded.Graph.Nodes.Where(n => n.Presentation != null).Select(n => new
+                        {
+                            type = n.Type, active = n.Presentation.Active, hit = n.Presentation.Hit, land = n.Presentation.Land
+                        }),
                         abort = loaded.Graph.AbilityAbortSeq, windupEnd = loaded.Graph.AbilityWindupEndSeq,
-                        onHit = loaded.Graph.Nodes.SingleOrDefault(n => n.Type == nameof(AbilityNodeKind.CreateProjectile))?.OnHit,
+                        onHit = loaded.Graph.Nodes.FirstOrDefault(n => n.Type == nameof(AbilityNodeKind.CreateProjectile))?.OnHit,
                         buffs = loaded.Graph.Nodes.Where(n => n.Type == nameof(AbilityNodeKind.CreateBuff)).Select(n =>
                             new { slow = n.Slow, attackMultiplier = n.AttackMultiplier, refreshSameSource = n.RefreshSameSource }),
                         manaCostTiming = loaded.ManaCostTiming.ToString(), cooldownStartTiming = loaded.CooldownStartTiming.ToString()
@@ -50,6 +55,9 @@ internal sealed partial class ContractRun
                             skill.Graph.Nodes.Single(n => n.Id == p.Value.Int("node")).Output = p.Value.Text("name");
                             break;
                         case "damageExpression": skill.Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.Damage)).Expression = p.Value.GetString(); break;
+                        case "attackType": skill.AttackType = p.Value.GetString(); break;
+                        case "recoverySeconds": skill.RecoverySeconds = p.Value.GetDouble(); break;
+                        case "projectileSpeed": skill.Graph.Nodes.First(n => n.Type == nameof(AbilityNodeKind.CreateProjectile)).Speed = p.Value.GetDouble(); break;
                         case "castPointSeconds": skill.CastPointSeconds = p.Value.GetDouble(); break;
                         case "maxCharges": skill.MaxCharges = p.Value.GetInt32(); break;
                         case "rechargeSeconds": skill.RechargeSeconds = p.Value.GetDouble(); break;
@@ -71,8 +79,6 @@ internal sealed partial class ContractRun
                         case "slot": binding.Slot = p.Value.GetString(); break;
                         case "abilityId": binding.AbilityId = p.Value.GetInt32(); break;
                         case "maxMana": hero.Attributes.MaxMana = p.Value.GetInt32(); break;
-                        case "recoverySeconds": hero.BasicAttack.RecoverySeconds = p.Value.GetDouble(); break;
-                        case "projectileSpeed": hero.BasicAttack.ProjectileSpeed = p.Value.GetDouble(); break;
                         case "attackWindupSeconds": hero.Attributes.AttackWindupSeconds = p.Value.GetDouble(); break;
                         default: throw new InvalidDataException($"Unknown hero field {p.Name}.");
                     }
@@ -111,9 +117,11 @@ internal sealed partial class ContractRun
             config.ChaseRepathInterval = interval.GetDouble();
             rules = config.Compile(assets.Config.Abilities.Values);
         }
-        local[id] = new HeroDefinition(id, h.Attributes, h.PathingRadius, h.BasicAttack.AttackType!.Value,
-            d.TryGetProperty("recoverySeconds", out var recovery) ? (FixedPoint)recovery.GetDecimal() : h.AttackRecoverySeconds,
-            d.TryGetProperty("projectileSpeed", out var speed) ? (FixedPoint)speed.GetDecimal() : h.AttackProjectileSpeed,
+        var attack = SkillConfig(h.BasicAttack.Id);
+        if (d.TryGetProperty("recoverySeconds", out var recovery)) attack.RecoverySeconds = recovery.GetDouble();
+        if (d.TryGetProperty("projectileSpeed", out var speed))
+            attack.Graph.Nodes.First(n => n.Type == nameof(AbilityNodeKind.CreateProjectile)).Speed = speed.GetDouble();
+        local[id] = new HeroDefinition(id, h.Attributes, h.PathingRadius, attack.CreateAbility(),
             first, h.Skill2, h.Skill3, rules);
         if (d.Flag("remove")) local.Remove(id);
         return BattleInitDataCodec.TryDecode(run.Init.BattleId, BattleInitDataCodec.Encode(run.Init, assets.Map), local, assets.Map, out _);
@@ -149,16 +157,17 @@ internal sealed partial class ContractRun
                     basis.AttackDamage == state.AttackDamage && basis.AbilityPower == state.AbilityPower &&
                     basis.Armor == state.Armor && basis.MagicResist == state.MagicResist &&
                     (FixedPoint)basis.PathingRadius == seat.PathingRadius && (FixedPoint)basis.CollisionRadius == state.CollisionRadius && (FixedPoint)basis.MoveSpeed == state.MoveSpeed,
-                attack = ReferenceEquals(attack.Ability, Ability.MeleeBasicAttack) ? "Melee" :
-                    ReferenceEquals(attack.Ability, Ability.RangedBasicAttack) ? "Ranged" : null,
+                attack = attack.Ability.AttackType.ToString(),
                 activation = attack.Ability.ActivationPolicy.ToString(), policy = attack.Ability.OutOfRangePolicy.ToString(),
-                recoverySeconds = attack.RecoverySeconds.ToDecimal(), projectileSpeed = attack.ProjectileSpeed.ToDecimal(),
+                recoverySeconds = attack.RecoverySeconds.ToDecimal(), projectileSpeed = client.Abilities[attack.AbilityId].Graph.Nodes
+                    .Where(n => n.Type == nameof(AbilityNodeKind.CreateProjectile))
+                    .Select(n => attack.Ability.Graph.ProjectileSpeed(n.Id).ToDecimal()).FirstOrDefault(),
                 timing = (FixedPoint)basis.AttackRange == attack.CastRange && Seconds(basis.AttackWindupSeconds) == attack.CastPointSeconds
                     && Seconds(basis.AttackIntervalSeconds) == attack.AttackIntervalSeconds
             });
         }
         return new { decoded = true, size = payload.Length == BattleInitDataCodec.MessageBytes, seed = init.RandomSeed == decoded.RandomSeed,
-            heroes = client.Heroes.Count, abilities = client.Abilities.Count, bindings = skills.Order().SequenceEqual(client.Abilities.Keys.Order()), seats };
+            heroes = client.Heroes.Count, abilities = client.Abilities.Count, bindings = skills.Distinct().Order().SequenceEqual(client.Abilities.Keys.Order()), seats };
     }
 
     private static object Rule(JsonElement d)

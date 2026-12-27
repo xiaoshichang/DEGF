@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using FixedNumerics;
 using Moba.Battle.Serialization;
 
 namespace Moba.Battle
@@ -35,18 +36,32 @@ namespace Moba.Battle
         public readonly int Amount;
         public readonly uint ActionSequence;
 
-        internal BattleEvent(BattleEventType type, BattleEntityId target, int amount, BattleEntityId source = default, uint actionSequence = 0)
+        // 提交和命中可能晚于主动作切换，不能再查询施法者的当前技能来推断表现。
+        public readonly AbilitySlot Slot;
+        public readonly FixedVector2 Point;
+        public readonly int NodeId;
+        // 穿透途中命中不会销毁弹道。仅在命中导致弹道销毁时记录这一枚，供销毁表现使用接触点。
+        public readonly uint DestroyedProjectileId;
+
+        internal BattleEvent(BattleEventType type, BattleEntityId target, int amount, BattleEntityId source = default,
+            uint actionSequence = 0, AbilitySlot slot = default, FixedVector2 point = default, int nodeId = 0,
+            uint destroyedProjectileId = 0)
         {
             Type = type;
             Target = target;
             Amount = amount;
             Source = source;
             ActionSequence = actionSequence;
+            Slot = slot;
+            Point = point;
+            NodeId = nodeId;
+            DestroyedProjectileId = destroyedProjectileId;
         }
 
         public bool Equals(BattleEvent other) =>
             Type == other.Type && Source == other.Source && Target == other.Target && Amount == other.Amount
-            && ActionSequence == other.ActionSequence;
+            && ActionSequence == other.ActionSequence && Slot == other.Slot && Point == other.Point && NodeId == other.NodeId
+            && DestroyedProjectileId == other.DestroyedProjectileId;
     }
 
     /// <summary>两步之间的外部变更属于下一步。帧末冻结一次，后续编码和回放只读。</summary>
@@ -108,6 +123,16 @@ namespace Moba.Battle
                 // 普攻出手、技能提交和命中按来源英雄的动作序号关联。
                 if (item.Type >= BattleEventType.BasicAttackReleased) writer.WriteUInt32(item.ActionSequence);
                 else writer.WriteInt32(item.Amount);
+                if (item.Type is BattleEventType.SkillCommitted or BattleEventType.SkillHit)
+                {
+                    writer.WriteByte((byte)item.Slot);
+                    writer.WriteVector2Int32(item.Point, BattleMovementCodec.Precision);
+                    if (item.Type == BattleEventType.SkillHit)
+                    {
+                        writer.WriteInt32(item.NodeId);
+                        if (item.NodeId != 0) writer.WriteUInt32(item.DestroyedProjectileId);
+                    }
+                }
             }
         }
 
@@ -130,7 +155,40 @@ namespace Moba.Battle
                     || (type <= BattleEventType.ShieldAbsorbed ? amount <= 0 : amount != 0)
                     || !IsHero(init, target) || (source.IsValid && !IsHero(init, source)))
                     throw new InvalidDataException($"Invalid battle event at index {i}.");
-                events[i] = new BattleEvent(type, target, amount, source, action);
+                AbilitySlot slot = default;
+                FixedVector2 point = default;
+                int nodeId = 0;
+                uint destroyedProjectileId = 0;
+                if (type is BattleEventType.SkillCommitted or BattleEventType.SkillHit)
+                {
+                    slot = (AbilitySlot)reader.ReadByte();
+                    point = reader.ReadVector2Int32(BattleMovementCodec.Precision);
+                    if (slot > AbilitySlot.Skill3 || type == BattleEventType.SkillCommitted && slot == AbilitySlot.BasicAttack ||
+                        !BattleMovementCodec.InMap(point))
+                        throw new InvalidDataException("Invalid skill event slot or position.");
+                    if (type == BattleEventType.SkillHit)
+                    {
+                        nodeId = reader.ReadInt32();
+                        if (nodeId != 0) destroyedProjectileId = reader.ReadUInt32();
+                    }
+                    foreach (var hero in init.Heroes)
+                    {
+                        if (hero.EntityId != source) continue;
+                        var ability = hero.Definition[slot];
+                        var graph = ability.Graph;
+                        if (graph == null) throw new InvalidDataException("Invalid skill event origin.");
+                        if (type == BattleEventType.SkillHit)
+                        {
+                            if (nodeId == 0 && !graph.HasCircle && ability.AttackType != BasicAttackType.Melee)
+                                throw new InvalidDataException("Invalid direct hit origin.");
+                            if (nodeId != 0 && (graph.FindNode(nodeId, AbilityNodeKind.CreateProjectile) == null ||
+                                ability.AttackType == BasicAttackType.Ranged && destroyedProjectileId == 0))
+                                throw new InvalidDataException("Invalid projectile hit origin.");
+                        }
+                        break;
+                    }
+                }
+                events[i] = new BattleEvent(type, target, amount, source, action, slot, point, nodeId, destroyedProjectileId);
             }
             return events;
         }

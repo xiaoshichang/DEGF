@@ -71,13 +71,14 @@ namespace Moba.Client
                 LocalAlpha = Alpha,
                 PredictedSlot = -1
             });
-            client.Presentation.Render(sample, null, null, isReplay: true);
             if (_eventBaseline.HasValue)
             {
                 client.ResetEvents((ulong)_eventBaseline.Value);
+                client.Presentation.Cues.Restore(this, _eventBaseline.Value);
                 _eventBaseline = null;
             }
             client.AdvanceEvents((ulong)Step, Alpha);
+            client.Presentation.Render(sample, null, null, isReplay: true, playbackRate: Playing ? Speed : 0);
         }
 
         public void Dispose() => _file.Dispose();

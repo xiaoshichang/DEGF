@@ -1,0 +1,33 @@
+{
+  "format": "contract",
+  "milestones": ["M6-07", "M6-08"],
+  "intent": "从飞行中恢复普攻并按来源节点定位命中表现。",
+  "flow": "在六米处射出普通箭，代理跳过出手直接恢复在途弹道，检查命中后再重算录像。",
+  "expected": "飞行和命中都引用远程普攻图的普通分支。命中事件携带销毁编号，伤害只结算一次。",
+  "initial": {"duration": 1, "seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1002, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [6, 0]}
+  ]},
+  "inputs": [
+    {"op": "schedule", "commands": [
+      {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
+    ]},
+    {"op": "start", "record": true},
+    {"op": "network", "action": "capture", "full": [9, 16, 24]},
+    {"op": "network", "action": "proxy"},
+    {"op": "network", "action": "apply", "frame": 16},
+    {"op": "network", "action": "client", "actor": 1, "as": "flight"},
+    {"op": "network", "action": "apply", "frame": 24},
+    {"op": "network", "action": "skillEvents", "frame": 24, "as": "impact"},
+    {"op": "network", "action": "client", "actor": 6, "as": "victim"},
+    {"op": "close"},
+    {"op": "recording", "action": "open"},
+    {"op": "recording", "action": "verify"},
+    {"op": "recording", "action": "compareSnapshots"}
+  ],
+  "checks": {
+    "flight": {"projectileNodes": [3]},
+    "impact": [{"type": "SkillHit", "slot": "BasicAttack", "node": 3, "point": [6, 0], "destroyed": 1}],
+    "victim": {"health": 1594}
+  }
+}

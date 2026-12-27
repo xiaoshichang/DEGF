@@ -19,6 +19,7 @@
   ],
   "manaCostTiming": "WindupEnd",
   "cooldownStartTiming": "WindupEnd",
+  "presentation": { "commit": "Cue.Attack.Release" },
   "graph": {
     "variables": [],
     "abilityWindupEndSeq": [
@@ -28,6 +29,10 @@
       {
         "id": 1,
         "type": "Dash",
+        "presentation": {
+          "active": "Cue.Ability.Dash",
+          "land": "Cue.Ability.Dash.Land"
+        },
         "x": 304,
         "y": 24,
         "speed": 20,
@@ -54,6 +59,7 @@
       {
         "id": 4,
         "type": "CreateBuff",
+        "presentation": { "active": "Cue.Buff.EmpoweredAttack" },
         "x": 1108,
         "y": 90,
         "source": "Caster",

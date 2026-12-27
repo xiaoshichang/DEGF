@@ -9,7 +9,7 @@ namespace Moba.Battle
         public BattleTarget Target { get; }
 
         public AbilityGraph Graph { get; }
-        public AbilityContext Context => Graph?.Context;
+        public AbilityContext Context => Graph.Context;
 
         internal AbilityInstance(uint sequence, AbilitySpec spec, in BattleAbilityIntent request, BattleHero owner)
         {
@@ -17,8 +17,8 @@ namespace Moba.Battle
             CommandSeq = request.CommandSeq;
             Spec = spec;
             Target = request.Target;
-            Graph = spec.Ability.Graph == null ? null : new AbilityGraph(owner, spec, Target);
-            if (Graph != null) Graph.Context.Instance = this;
+            Graph = new AbilityGraph(owner, spec, Target);
+            Graph.Context.Instance = this;
         }
     }
 }

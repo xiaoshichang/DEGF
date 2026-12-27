@@ -35,7 +35,7 @@
     "fields": ["initial", "inputs"],
     "unbound": {"kinds": ["Unbind"]},
     "before": {"health": 1650},
-    "after": {"health": 1594, "events": [{"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
+    "after": {"health": 1594, "events": [{"type": "SkillHit", "target": 6, "source": 1, "amount": 0}, {"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
     "end": {"health": 1594}
   }
 }

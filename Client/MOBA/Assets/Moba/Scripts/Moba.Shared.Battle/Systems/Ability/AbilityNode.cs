@@ -303,7 +303,12 @@ namespace Moba.Battle
         internal CreateProjectileNode(AbilityNodeDefinition data, GraphSlots slots, bool directional) : base(data, slots)
         {
             if (slots.Scope != GraphScope.WindupEnd) throw new InvalidDataException("请在技能前摇结束入口创建弹道。");
-            if (!directional || data.Speed <= 0 || data.Range <= 0 || data.Width.Raw < 2 || data.Limit is < 1 or > BattleSeat.Capacity)
+            if (data.ProjectileType == ProjectileType.Tracking)
+            {
+                if (data.Speed <= 0 || data.Range != 0 || data.Width != 0 || data.Limit != 0 || data.OnHit == 0)
+                    throw new InvalidDataException("Tracking 需要正弹速和 OnHit，射程、宽度和命中上限应为零。");
+            }
+            else if (!directional || data.Speed <= 0 || data.Range <= 0 || data.Width.Raw < 2 || data.Limit is < 1 or > BattleSeat.Capacity)
                 throw new InvalidDataException("直线弹需要方向目标、正射程、有效宽度、正弹速与 1～10 个命中名额。");
             _inputs = new GraphInputs(data, slots);
         }
@@ -340,7 +345,7 @@ namespace Moba.Battle
                     !BattleTargetRules.TryGetCandidateDistance(context.Caster, hero, query, out _)) continue;
                 _output(context, new GraphValue(hero.Id));
                 context.Battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, hero.Id, 0,
-                    context.Caster.Id, context.Instance.ActionSequence));
+                    context.Caster.Id, context.Instance.ActionSequence, context.Spec.Slot, hero.Transform.Position));
                 Children[0].Execute(context);
             }
         }
@@ -391,7 +396,8 @@ namespace Moba.Battle
 
     internal sealed class DamageNode : ExpressionNode
     {
-        private static readonly BattleTagContainer Tags = new(BattleTags.Damage_Source_Ability);
+        private static readonly BattleTagContainer SkillTags = new(BattleTags.Damage_Source_Ability);
+        private static readonly BattleTagContainer AttackTags = new(BattleTags.Damage_Source_BasicAttack);
         private readonly Func<GraphContext, GraphValue> _input;
         private readonly BattleDamageType _type;
 
@@ -408,7 +414,11 @@ namespace Moba.Battle
         {
             if (!Expression.TryEvaluate(context, out var amount) || amount <= 0 || amount > int.MaxValue ||
                 !context.Resolve(_input(context).Target, out var target) || !target.Life.IsAlive || !BattleTargetRules.IsEnemy(context.Caster, target)) return false;
-            var request = new BattleDamageRequest(context.Origin, target.Id, _type, amount, Data.Penetration, Tags);
+            if (context is AbilityContext attack && attack.Spec.Ability.AttackType == BasicAttackType.Melee)
+                context.Battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, target.Id, 0, attack.Caster.Id,
+                    attack.Instance.ActionSequence, attack.Spec.Slot, target.Transform.Position));
+            var tags = context is not BuffContext && context.Cast.Spec.Slot == AbilitySlot.BasicAttack ? AttackTags : SkillTags;
+            var request = new BattleDamageRequest(context.Origin, target.Id, _type, amount, Data.Penetration, tags);
             context.Battle.GetSystem<BattleSettlementSystem>().Enqueue(request);
             return true;
         }

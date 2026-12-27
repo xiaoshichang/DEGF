@@ -37,9 +37,6 @@ namespace Moba.Battle
     /// <summary>双端共享只读定义。普攻的有效射程、前摇和攻击间隔由 AbilitySpec 读取所属单位属性。</summary>
     public sealed class Ability
     {
-        public static Ability MeleeBasicAttack { get; } = new(1, BasicAttackType.Melee);
-        public static Ability RangedBasicAttack { get; } = new(2, BasicAttackType.Ranged);
-
         public int Id { get; }
         public BattleTagContainer Tags { get; }
         public AbilityType Type { get; }
@@ -60,26 +57,17 @@ namespace Moba.Battle
         public int MaxCharges { get; }
         public FixedPoint RechargeSeconds { get; }
 
-        private Ability(int id, BasicAttackType attackType)
-        {
-            Id = id;
-            Type = AbilityType.BasicAttack;
-            AttackType = attackType;
-            ActivationPolicy = AbilityActivationPolicy.Repeat;
-            InputTrigger = AbilityInputTrigger.Instant;
-            TargetType = AbilityTargetType.Enemy;
-            OutOfRangePolicy = AbilityOutOfRangePolicy.Chase;
-        }
-
         public Ability(int id, AbilityTargetType targetType, AbilityOutOfRangePolicy outOfRangePolicy, AbilityInputTrigger inputTrigger,
             FixedPoint castRange, int manaCost, FixedPoint cooldownSeconds,
             FixedPoint castPointSeconds, FixedPoint recoverySeconds, int maxCharges, FixedPoint rechargeSeconds, AbilityShape shape,
             BattleTagContainer tags, AbilityGraphDefinition graph = null,
-            AbilityCastTiming manaCostTiming = AbilityCastTiming.WindupEnd, AbilityCastTiming cooldownStartTiming = AbilityCastTiming.WindupEnd)
+            AbilityCastTiming manaCostTiming = AbilityCastTiming.WindupEnd, AbilityCastTiming cooldownStartTiming = AbilityCastTiming.WindupEnd,
+            BasicAttackType? attackType = null)
         {
             Id = id;
-            Type = AbilityType.Skill;
-            ActivationPolicy = AbilityActivationPolicy.Once;
+            AttackType = attackType;
+            Type = attackType.HasValue ? AbilityType.BasicAttack : AbilityType.Skill;
+            ActivationPolicy = attackType.HasValue ? AbilityActivationPolicy.Repeat : AbilityActivationPolicy.Once;
             InputTrigger = inputTrigger;
             TargetType = targetType;
             OutOfRangePolicy = outOfRangePolicy;

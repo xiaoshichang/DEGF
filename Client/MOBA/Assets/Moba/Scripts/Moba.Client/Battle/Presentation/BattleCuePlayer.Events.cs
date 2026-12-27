@@ -1,0 +1,187 @@
+using System.Collections.Generic;
+using FixedNumerics;
+using Moba.Battle;
+using UnityEngine;
+using static Moba.Battle.BattleAttackSampling;
+
+namespace Moba.Client
+{
+    internal sealed partial class BattleCuePlayer
+    {
+        private readonly List<(CueAction[] actions, GameplayCueEvent phase, GameplayCueParameters source,
+            double start, ulong serial, bool restored)> _instant = new();
+        private ulong _serial;
+
+        private void Pulse(GameplayCueConfig cue, GameplayCueEvent phase, in GameplayCueParameters source,
+            double now, bool restoring)
+        {
+            if (cue == null || restoring && phase == GameplayCueEvent.OnActive) return;
+            var actions = cue.Actions(phase);
+            if (actions.Length > 0) _instant.Add((actions, phase, source, now, ++_serial, restoring));
+        }
+
+        // 显式命中或刷新绑定优先。未单独指定时复用宿主 Cue 的 Executed。
+        private void Execute(string id, in GameplayCueParameters source, double now, bool restoring) =>
+            Pulse(Find(id), GameplayCueEvent.Executed, source, now, restoring);
+
+        // 只用连续权威帧判断生命周期，预测、初次同步和断流恢复均不制造获得或移除事件。
+        internal void Observe(BattleFrameState frame, BattleFrameState previous, bool restoring = false)
+        {
+            double now = frame.FrameID / (double)BattleInstance.FrameRate;
+            foreach (ref readonly var item in frame.Events)
+            {
+                if (item.Type is not (BattleEventType.BasicAttackReleased or BattleEventType.SkillCommitted or BattleEventType.SkillHit))
+                    continue;
+                int caster = _slots[item.Source.Value];
+                ref readonly var state = ref frame.Heroes[caster];
+                var ability = _initial[caster].Definition[item.Slot];
+                bool hit = item.Type == BattleEventType.SkillHit;
+                int target = -1;
+                if (hit || item.Type == BattleEventType.BasicAttackReleased) target = _slots[item.Target.Value];
+                else if (state.Action.ActionSequence == item.ActionSequence && state.Action.TargetId != 0)
+                    target = _slots[state.Action.TargetId];
+                var binding = _skills[ability.Id].Presentation;
+                string id = hit ? binding?.Hit : binding?.Commit;
+                if (item.NodeId != 0)
+                {
+                    var projectile = Binding(ability.Id, item.NodeId);
+                    id = projectile?.Hit ?? projectile?.Active;
+                }
+                bool basic = item.Type == BattleEventType.BasicAttackReleased;
+                var pose = BattleHeroPose.ToPose(basic ? state.Position : item.Point, state.Direction);
+                var host = item.NodeId != 0 ? CueHost.Projectile : item.Slot == AbilitySlot.BasicAttack ? CueHost.Attack : CueHost.Ability;
+                Execute(id, new GameplayCueParameters(host,
+                    caster, caster, pose, pose.position, ability.Shape.Radius.ToFloat(), ability.Id, item.ActionSequence,
+                    target, item.NodeId, item.DestroyedProjectileId), now, restoring);
+            }
+            // 联机首个逻辑步没有第 0 帧快照。只有从开局观看时才能从空状态推导首次激活。
+            if (previous == null ? frame.FrameID != 1 : previous.FrameID + 1 != frame.FrameID) return;
+            BattleHeroState initial = default;
+            for (int i = 0; i < frame.Heroes.Length; ++i)
+            {
+                ref readonly var before = ref (previous == null ? ref initial : ref previous.Heroes[i]);
+                ref readonly var after = ref frame.Heroes[i];
+                var action = before.Action;
+                if (action.ActionSequence != after.Action.ActionSequence || action.Phase != after.Action.Phase)
+                {
+                    if (action.CommandSeq != 0)
+                    {
+                        var pose = BattleHeroPose.ToPose(after.Position, before.Direction);
+                        var source = PhaseSource(i, action, pose);
+                        Pulse(PhaseCue(i, action), GameplayCueEvent.Removed, source, now, restoring);
+                        bool completed = now >= StepTime(action.PhaseStartTime + action.PhaseDuration);
+                        if (action.Phase == AbilityPhase.Windup)
+                        {
+                            completed = false;
+                            foreach (ref readonly var ev in frame.Events)
+                                if (ev.Type is BattleEventType.SkillCommitted or BattleEventType.BasicAttackReleased &&
+                                    ev.Source == _initial[i].EntityId &&
+                                    ev.ActionSequence == action.ActionSequence) { completed = true; break; }
+                        }
+                        if (action.Phase == AbilityPhase.Dashing)
+                        {
+                            completed &= after.Position == action.Point;
+                            if (completed) Execute(_dashes[source.AbilityId].Presentation?.Land, source, now, restoring);
+                        }
+                        if (!completed) Execute(_skills[source.AbilityId].Presentation?.Abort, source, now, restoring);
+                    }
+                    var entered = PhaseCue(i, after.Action);
+                    if (entered != null)
+                        Pulse(entered, GameplayCueEvent.OnActive, PhaseSource(i, after.Action,
+                            BattleHeroPose.ToPose(after.Position, after.Direction)), now, restoring);
+                }
+                ObserveBuffs(i, before, after, now, restoring);
+                ObserveProjectiles(i, before, after, frame, now, restoring);
+            }
+        }
+
+        // 快照按实例 ID 递增。同名、同来源的多个实例各自进入和退出。
+        private void ObserveBuffs(int slot, in BattleHeroState before, in BattleHeroState after, double now, bool restoring)
+        {
+            int a = 0, b = 0;
+            while (a < before.BuffCount || b < after.BuffCount)
+            {
+                var old = a < before.BuffCount ? before.Buff(a) : default;
+                var next = b < after.BuffCount ? after.Buff(b) : default;
+                bool entered = old.Id == 0 || next.Id != 0 && next.Id < old.Id;
+                bool removed = next.Id == 0 || old.Id != 0 && old.Id < next.Id;
+                if (!entered) ++a;
+                if (!removed) ++b;
+                if (!entered && !removed && next.End <= old.End && next.Stacks == old.Stacks) continue;
+                var buff = removed ? old : next;
+                var source = BuffSource(slot, buff, BattleHeroPose.ToPose(after.Position, after.Direction));
+                var binding = Binding(source.AbilityId, buff.NodeId);
+                if (binding == null) continue;
+                if (!entered && !removed)
+                    Execute(binding.Refresh ?? binding.Active, source, now, restoring);
+                else
+                {
+                    Pulse(Find(binding.Active), entered ? GameplayCueEvent.OnActive : GameplayCueEvent.Removed,
+                        source, now, restoring);
+                    if (removed) Execute(binding.Remove, source, now, restoring);
+                }
+            }
+        }
+
+        private void ObserveProjectiles(int slot, in BattleHeroState before, in BattleHeroState after,
+            BattleFrameState frame, double now, bool restoring)
+        {
+            int a = 0, b = 0;
+            while (a < before.ProjectileCount || b < after.ProjectileCount)
+            {
+                var old = a < before.ProjectileCount ? before.Projectile(a) : default;
+                var next = b < after.ProjectileCount ? after.Projectile(b) : default;
+                if (old.Id == next.Id) { ++a; ++b; continue; }
+                bool entered = old.Id == 0 || next.Id != 0 && next.Id < old.Id;
+                if (entered) ++b;
+                else ++a;
+                var shot = entered ? next : old;
+                var cue = ProjectileCue(slot, shot);
+                var phase = entered ? GameplayCueEvent.OnActive : GameplayCueEvent.Removed;
+                string destroy = !entered && shot.NodeId != 0 ?
+                    Binding(_initial[slot].Definition[shot.Slot].Id, shot.NodeId)?.Destroy : null;
+                if ((cue == null || cue.Actions(phase).Length == 0) && string.IsNullOrEmpty(destroy)) continue;
+                var point = shot.Position;
+                var direction = shot.Step;
+                if (shot.TargetId != 0)
+                {
+                    ref readonly var target = ref frame.Heroes[_slots[shot.TargetId]];
+                    direction = target.Position - point;
+                    if (!entered) point = ProjectilePosition(shot, after, target,
+                        _initial[slot].Definition[shot.Slot].Graph.ProjectileSpeed(shot.NodeId), 1);
+                }
+                else if (!entered)
+                {
+                    point += shot.Step;
+                    foreach (ref readonly var ev in frame.Events)
+                        if (ev.DestroyedProjectileId == shot.Id && ev.Source == _initial[slot].EntityId &&
+                            ev.ActionSequence == shot.ActionSequence && ev.NodeId == shot.NodeId) { point = ev.Point; break; }
+                }
+                var pose = BattleHeroPose.ToPose(point, direction == FixedVector2.Zero ? after.Direction : direction);
+                var source = ProjectileSource(slot, shot, pose);
+                Pulse(cue, phase, source, now, restoring);
+                if (!entered) Execute(destroy, source, now, restoring);
+            }
+        }
+
+        internal void Clear()
+        {
+            _instant.Clear();
+            StopActions();
+        }
+
+        // 跳转只补采样仍可见的视觉动作。过往声音、自定义回调和震屏不重发。
+        internal void Restore(ClientBattleReplay replay, int step)
+        {
+            float history = 0;
+            foreach (var cue in _catalog.Cues)
+            {
+                foreach (var action in cue.Executed) history = Mathf.Max(history, action.Start + action.Duration);
+                foreach (var action in cue.Removed) history = Mathf.Max(history, action.Start + action.Duration);
+            }
+            int first = Mathf.Max(1, step - Mathf.CeilToInt(history * BattleInstance.FrameRate));
+            for (int i = first; i <= step; ++i)
+                Observe(replay.ReadState((ulong)i), replay.ReadState((ulong)(i - 1)), true);
+        }
+    }
+}

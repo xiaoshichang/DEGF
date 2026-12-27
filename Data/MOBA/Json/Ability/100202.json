@@ -18,6 +18,10 @@
   },
   "manaCostTiming": "WindupEnd",
   "cooldownStartTiming": "WindupEnd",
+  "presentation": {
+    "windup": "Cue.Ability.ArrowRain.Windup",
+    "commit": "Cue.Ability.ArrowRain.Impact"
+  },
   "graph": {
     "variables": [
       {
@@ -75,6 +79,7 @@
       {
         "id": 5,
         "type": "CreateBuff",
+        "presentation": { "active": "Cue.Buff.Slow" },
         "x": 1376,
         "y": 90,
         "source": "Enemy",

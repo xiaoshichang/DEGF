@@ -77,24 +77,16 @@ namespace Moba.Share.Data
         public BattleActionRule Action(AbilityType type, AbilityPhase phase) =>
             ActionRules.Single(row => row.AbilityType == type.ToString() && row.Phase == phase.ToString()).Resolve(null);
 
-        public AbilityConflictRules CompileBasicAttack() =>
-            new(AbilityActivationGroup.Exclusive, Intent(BattleIntentKind.BasicAttack),
-                new Dictionary<AbilityPhase, BattleActionRule>
-                {
-                    [AbilityPhase.Windup] = Action(AbilityType.BasicAttack, AbilityPhase.Windup),
-                    [AbilityPhase.Recovery] = Action(AbilityType.BasicAttack, AbilityPhase.Recovery)
-                });
-
         public AbilityConflictRules CompileSkill(AbilityConfig skill)
         {
             var conflict = skill.Conflict;
-            var intent = Intent(BattleIntentKind.Skill);
+            var intent = Intent(skill.IsBasicAttack ? BattleIntentKind.BasicAttack : BattleIntentKind.Skill);
             if (conflict?.IntentOverrides != null) intent = conflict.IntentOverrides.Resolve(intent);
 
             var actions = new Dictionary<AbilityPhase, BattleActionRule>();
             foreach (var phase in AbilityConflictConfig.Phases(skill))
             {
-                var action = Action(AbilityType.Skill, phase);
+                var action = Action(skill.IsBasicAttack ? AbilityType.BasicAttack : AbilityType.Skill, phase);
                 if (conflict?.ActionOverrides != null) action = conflict.ActionOverrides.Resolve(action);
                 var specific = conflict?.PhaseOverrides?.SingleOrDefault(row => row.Phase == phase.ToString());
                 actions.Add(phase, specific?.Resolve(action) ?? action);
@@ -104,7 +96,7 @@ namespace Moba.Share.Data
         }
 
         public BattleConflictRules Compile(IEnumerable<AbilityConfig> skills) =>
-            new(Intent(BattleIntentKind.None), CompileBasicAttack(), skills.ToDictionary(skill => skill.Id, CompileSkill),
+            new(Intent(BattleIntentKind.None), skills.ToDictionary(skill => skill.Id, CompileSkill),
                 StatusRules.ToDictionary(row => Enum.Parse<BattleStatusKind>(row.Status), row => row.Compile()),
                 (FixedPoint)BasicAttackAcquireRange, (FixedPoint)ChaseRepathInterval, (FixedPoint)ChaseRepathDistance);
     }

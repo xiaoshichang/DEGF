@@ -23,7 +23,7 @@ namespace Moba.Share.Data
         {
             if (skill.Conflict?.Group == AbilityActivationGroup.Independent) yield break;
             var tags = skill.ResolveTags();
-            if (skill.CastPointSeconds > 0) yield return AbilityPhase.Windup;
+            if (skill.IsBasicAttack || skill.CastPointSeconds > 0) yield return AbilityPhase.Windup;
             if (skill.InputMode == nameof(AbilityInputMode.Hold)) yield return AbilityPhase.Holding;
             if (skill.InputMode == nameof(AbilityInputMode.Charge)) yield return AbilityPhase.Charging;
             if (tags.HasTag(BattleTags.Ability_Skill_Channel)) yield return AbilityPhase.Channeling;

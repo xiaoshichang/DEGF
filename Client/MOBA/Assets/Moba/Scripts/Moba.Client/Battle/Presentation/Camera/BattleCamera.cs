@@ -17,7 +17,7 @@ namespace Moba.Client
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal Vector3 CameraFocus => _focus.position;
 #endif
-        private Transform _focus;
+        private Transform _focus, _viewTarget;
         private bool _follow = true;
         private Vector3 _returnFrom;
         private double _returnEnd;
@@ -63,13 +63,17 @@ namespace Moba.Client
             settings.PositionDamping = Vector3.zero;
             settings.RotationDamping = Vector2.zero;
             _camera = CameraModule.Instance.CreateCamera("Battle", settings);
-            _camera.SetTargets(_focus, _focus);
+            // 震屏仅偏移镜头目标，拖动和回跟始终使用未偏移的观察点。
+            _viewTarget = new GameObject("Cue offset").transform;
+            _viewTarget.SetParent(_focus, false);
+            _camera.SetTargets(_viewTarget, _viewTarget);
             CameraModule.Instance.ActivateCamera(_camera, BlendParam.Cut);
         }
 
         /// <summary>每轮跟随最终显示位置。拖动、缩放和回跟由本局输入控制器驱动。</summary>
-        internal void Render(Vector3 localPosition)
+        internal void Render(Vector3 localPosition, Vector3 cueOffset)
         {
+            _viewTarget.localPosition = cueOffset;
             _localPosition = localPosition;
             if (_follow)
             {

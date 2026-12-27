@@ -43,13 +43,18 @@ namespace Moba.Battle
             Read = read;
         }
 
-        public static IEnumerable<GraphProperty> For(GraphScope scope)
+        public static IEnumerable<GraphProperty> For(GraphScope scope, bool basicAttack = false)
         {
             yield return new GraphProperty("Caster", AbilityVariableType.Target, c => new GraphValue(c.Caster.Id));
             switch (scope)
             {
                 case GraphScope.Ability:
                 case GraphScope.WindupEnd:
+                    if (basicAttack && scope == GraphScope.WindupEnd)
+                    {
+                        yield return new GraphProperty("AttackDamage", AbilityVariableType.Number, c => new GraphValue(c.Cast.AttackDamage));
+                        yield return new GraphProperty("Empowered", AbilityVariableType.Number, c => new GraphValue((FixedPoint)(c.Cast.Empowered ? 1 : 0)));
+                    }
                     yield return new GraphProperty("Target1", AbilityVariableType.Target, c => new GraphValue(((AbilityContext)c).Target.EntityId));
                     yield return new GraphProperty("Target2", AbilityVariableType.Target, c => new GraphValue(((AbilityContext)c).Target.SecondEntityId));
                     yield return new GraphProperty("CastVector", AbilityVariableType.Vector, c => new GraphValue(((AbilityContext)c).Target.Vector));
@@ -82,11 +87,11 @@ namespace Moba.Battle
         internal readonly GraphScope Scope;
 
         internal GraphSlots(GraphScope scope, AbilityVariableDefinition[] variables, AbilityVariableDefinition[] inputs,
-            AbilityVariableDefinition[] ownerVariables = null)
+            AbilityVariableDefinition[] ownerVariables = null, bool basicAttack = false)
         {
             Scope = scope;
             if (variables.Length + inputs.Length > 64) throw new InvalidDataException("输入和局部变量总数不能超过 64。");
-            foreach (var property in GraphProperty.For(scope))
+            foreach (var property in GraphProperty.For(scope, basicAttack))
                 _slots.Add(property.Name, (property.Type, null, property.Read));
             for (int i = 0; i < variables.Length; ++i) Bind(variables[i], i, false);
             for (int i = 0; i < inputs.Length; ++i) Bind(inputs[i], i, true);
@@ -136,7 +141,7 @@ namespace Moba.Battle
         Set, GetTarget, ReadAttribute, ReadPosition, VectorLength, CreateProjectile, Damage, CreateBuff, ForEachEnemyInCircle, Dash, ResetAttack
     }
 
-    public enum ProjectileType { Linear }
+    public enum ProjectileType { Linear, Tracking }
     public enum AbilityTargetSource { NearestEnemy, NearestAlly }
 
     /// <summary>节点只保存执行参数。坐标和编辑器选择不参与对局摘要。</summary>
@@ -202,8 +207,11 @@ namespace Moba.Battle
 
     public sealed class AbilityGraphDefinition : GraphDefinition
     {
-        public AbilityGraphDefinition(AbilityVariableDefinition[] variables, int[][] sequences, AbilityNodeDefinition[] nodes, bool directional)
-            : base(variables, Array.Empty<AbilityVariableDefinition>(), sequences, nodes, directional, false) { }
+        public AbilityGraphDefinition(AbilityVariableDefinition[] variables, int[][] sequences, AbilityNodeDefinition[] nodes,
+            bool directional, BasicAttackType? attackType = null)
+            : base(variables, Array.Empty<AbilityVariableDefinition>(), sequences, nodes, directional, false, attackType) { }
+
+        public FixedPoint ProjectileSpeed(int nodeId) => FindNode(nodeId, AbilityNodeKind.CreateProjectile).Speed;
     }
 
     /// <summary>Buff 回调入口。枚举顺序对应 BuffGraphConfig 的序列和 CreateBuff 的事件端口。</summary>
@@ -233,15 +241,14 @@ namespace Moba.Battle
         private readonly GraphNode[][] _sequences;
         internal readonly AbilityVariableDefinition[] Variables, Inputs;
         private readonly AbilityNodeDefinition[] _nodes;
-        internal FixedPoint MaxLinearSpeed { get; }
         internal DashNode Dash { get; }
         public bool HasCircle { get; private set; }
         public bool HasDash => Dash != null;
 
-        internal AbilityNodeDefinition FindBuff(int id)
+        internal AbilityNodeDefinition FindNode(int id, AbilityNodeKind kind)
         {
             foreach (var node in _nodes)
-                if (node.Id == id && node.Kind == AbilityNodeKind.CreateBuff) return node;
+                if (node.Id == id && node.Kind == kind) return node;
             return null;
         }
 
@@ -253,24 +260,33 @@ namespace Moba.Battle
         }
 
         internal GraphDefinition(AbilityVariableDefinition[] variables, AbilityVariableDefinition[] inputs,
-            int[][] sequences, AbilityNodeDefinition[] nodes, bool directional, bool buff)
+            int[][] sequences, AbilityNodeDefinition[] nodes, bool directional, bool buff, BasicAttackType? attackType = null)
         {
             Variables = (AbilityVariableDefinition[])variables.Clone();
             Inputs = (AbilityVariableDefinition[])inputs.Clone();
             _nodes = (AbilityNodeDefinition[])nodes.Clone();
             Array.Sort(_nodes, (a, b) => a.Id.CompareTo(b.Id));
             var byId = new Dictionary<int, AbilityNodeDefinition>();
+            bool tracking = false;
             foreach (var data in _nodes)
             {
                 if (data.Id <= 0 || byId.ContainsKey(data.Id)) throw new InvalidDataException($"节点 ID {data.Id} 无效或重复。");
                 byId.Add(data.Id, data);
-                if (data.Kind == AbilityNodeKind.CreateProjectile) MaxLinearSpeed = FixedMath.Max(MaxLinearSpeed, data.Speed);
-                else if (data.OnLaunch != 0 || data.OnHit != 0 || data.OnDestroy != 0)
+                if (data.Kind == AbilityNodeKind.CreateProjectile && data.ProjectileType == ProjectileType.Tracking)
+                {
+                    if (attackType != BasicAttackType.Ranged) throw new InvalidDataException("Tracking 需要远程普攻的敌方目标。");
+                    tracking = true;
+                }
+                if (attackType.HasValue && data.Kind == AbilityNodeKind.ResetAttack)
+                    throw new InvalidDataException("普攻不能自行重置攻击间隔。");
+                if (data.Kind != AbilityNodeKind.CreateProjectile && (data.OnLaunch != 0 || data.OnHit != 0 || data.OnDestroy != 0))
                     throw new InvalidDataException($"节点 {data.Id} 不支持弹道事件。");
                 if (data.Kind is not (AbilityNodeKind.CreateProjectile or AbilityNodeKind.CreateBuff) &&
                     (data.Inputs.Length > 0 || data.Variables.Length > 0))
                     throw new InvalidDataException($"节点 {data.Id} 不支持输入和局部变量。");
             }
+            if (attackType == BasicAttackType.Ranged && !tracking)
+                throw new InvalidDataException("远程普攻需要 Tracking 弹道节点。");
             if (!buff && sequences[(int)AbilityCallback.AbilityWindupEndSeq] is not { Length: > 0 })
                 throw new InvalidDataException("请在 AbilityGraphConfig 的 AbilityWindupEndSeq 序列中连接技能效果。");
             var seen = new HashSet<int>();
@@ -327,7 +343,7 @@ namespace Moba.Battle
                     _sequences[i] = Array.Empty<GraphNode>();
                     continue;
                 }
-                var slots = scope == defaults.Scope ? defaults : new GraphSlots(scope, Variables, Inputs);
+                var slots = scope == defaults.Scope ? defaults : new GraphSlots(scope, Variables, Inputs, basicAttack: attackType.HasValue);
                 var sequence = _sequences[i] = new GraphNode[ids.Length];
                 for (int j = 0; j < ids.Length; ++j) sequence[j] = Link(ids[j], slots, 1);
             }

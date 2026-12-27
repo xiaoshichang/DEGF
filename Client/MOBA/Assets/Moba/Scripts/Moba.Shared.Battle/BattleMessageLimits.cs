@@ -9,7 +9,8 @@ namespace Moba.Battle
         // 最短快照头含帧号、时间锚点、确认号、到达余量和类型。
         public const int MinStateBytes = 1 + 8 + 1 + 1 + 1;
         public const int MaxEventsPerFrame = 128;
-        public const int MaxEventBytes = 1 + MaxEventsPerFrame * (1 + 4 + 4 + 4);
+        // SkillHit 还携带技能槽、实际接触位置和发射节点。
+        public const int MaxEventBytes = 1 + MaxEventsPerFrame * (1 + 4 + 4 + 4 + 1 + 8 + 4 + 4);
         public const int MaxStateBytes = 60 * 1024;
         public const int MaxStateHeaderBytes = 10 + 8 + 5 + 1 + 1;
         public const int MaxStatePayloadBytes = MaxStateBytes - MaxStateHeaderBytes;

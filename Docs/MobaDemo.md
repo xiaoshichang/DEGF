@@ -310,7 +310,7 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 ### 英雄配置与资源
 
 [英雄配置目录](../Data/MOBA/Json/Hero) 中每个英雄使用一份 `<id>.json`。双端和英雄编辑器共用 [HeroConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/HeroConfig.cs) 与 [SG 生成的 HeroConfigLoader](Data/DataProjects.md#json-配置与生成的-loader)。
-[英雄专属校验](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/HeroConfig.Validation.cs) 检查属性范围、普攻方式和资源路径。错误配置会阻止整批加载。编辑器在列表中标出错误文件，选中后显示原因，源文件修正后可重新扫描。表单输入无效时禁止保存。
+[英雄专属校验](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/HeroConfig.Validation.cs) 检查属性范围、槽位和资源路径。错误配置会阻止整批加载。编辑器在列表中标出错误文件，选中后显示原因，源文件修正后可重新扫描。表单输入无效时禁止保存。
 文件名与正整数 `id` 一致，0 保留给未选角状态。`name` 是房间与回放显示的三国人物拼音名，`title` 和 `role` 记录中文人名与职业。`presentation.prefabPath` 和 `presentation.iconPath` 使用相对 Assets 的逻辑路径。
 十个角色的 `attributes.collisionRadius` 均为 0.5 米。双端各自将本地属性转换成定点数。
 选角按钮按英雄 ID 升序排列，每行五个。服务器检查 ID 是否存在，允许重复选角。更换英雄取消就绪。战斗中禁止换座、选角和修改就绪。
@@ -328,11 +328,11 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 | 1009 | 貂蝉（Diao Chan） · 梦境术士 | [Oracle](../Client/MOBA/Assets/Moba/Asb/Character/Oracle) |
 | 1010 | 许褚（Xu Chu） · 破阵武僧 | [Monk](../Client/MOBA/Assets/Moba/Asb/Character/Monk) |
 
-`attributes` 保存 [11 项基础属性](MobaHeroAttributes.md) 和静态寻路半径 `pathingRadius`，普攻间隔和前摇分别为 `attackIntervalSeconds` 和 `attackWindupSeconds`。`basicAttack.type` 区分近战 `Melee` 和远程 `Ranged`。`basicAttack.recoverySeconds` 是非负后摇秒数。`basicAttack.projectileSpeed` 以米/秒计，远程必须为正，近战省略或填零。英雄移动使用本单位的有效移速。
+`attributes` 保存 [11 项基础属性](MobaHeroAttributes.md) 和静态寻路半径 `pathingRadius`，普攻间隔和前摇分别为 `attackIntervalSeconds` 和 `attackWindupSeconds`。英雄移动使用本单位的有效移速。
 
-[技能配置目录](../Data/MOBA/Json/Ability) 中的 30 份 [AbilityConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/AbilityConfig.cs) 由 SG 生成的 `AbilityConfigLoader` 加载。
-各英雄的 `abilities` 按 `slot` 绑定 `abilityId`。必须各有一个 `Skill1`、`Skill2`、`Skill3`，数组顺序无关。同一英雄的三个 ID 须互异且存在。第 0 槽 `BasicAttack` 由 `basicAttack.type` 自动装配。ID 1、2 分别留给内置近战和远程普攻，技能 JSON 不能占用。
-技能操作方式由四个必填字段独立配置。自身技能的 `castRange` 为 0，其他技能使用正数米。
+[技能配置目录](../Data/MOBA/Json/Ability) 中的 32 份 [AbilityConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Share.Data/AbilityConfig.cs) 由 SG 生成的 `AbilityConfigLoader` 加载。
+英雄的 `abilities` 按 `slot` 绑定 `abilityId`。`BasicAttack`、`Skill1`、`Skill2`、`Skill3` 各一个，数组顺序无关。同一英雄的四个 ID 须互异且存在。只有普攻定义填写 `attackType`，取值为 `Melee` 或 `Ranged`，只能绑定到 `BasicAttack`。
+技能操作方式由四个必填字段独立配置。普攻和自身技能的 `castRange` 填 0，其他技能使用正数米。
 
 | 字段 | 用途 | 示例 |
 | --- | --- | --- |
@@ -371,13 +371,18 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 
 普攻槽在当前时间加前摇达到 `NextAttackTime` 时允许起手。出手复核通过后，按当时的有效间隔登记下一次最早出手时间。取消、换目标或随后变速都不会回算该时间。`BattleAbilitySystem.Released` 在权威端通知一次出手，`BasicAttackReleased` 通过当步事件交付给客户端。前摇朝向目标并保留摇杆，出手后可在同一步恢复最新方向。快照分别还原普攻请求、动作目标、攻击时钟和在途弹道。
 
-[BasicAttackInstanceHandler](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/BasicAttackInstanceHandler.cs) 在常规移动前复核出手资格和射程。两类普攻均不消耗法力，按出手时的攻击力创建带 `Damage.Source.BasicAttack` 的物理伤害请求，保留攻击者、能力 ID、动作序号和出手时间。近战当步入队。远程将请求交给[追踪弹系统](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/BattleProjectileSystem.cs)，命中时才入队。双方同一步出手可以互杀。
+[普攻出手](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/BasicAttackInstanceHandler.cs)消耗本击强化，向 `AbilityWindupEndSeq` 提供两个只读数值。`AttackDamage` 是出手时的有效攻击力乘以强化倍率，`Empowered` 在本击强化时为 1，否则为 0。失明或伤害为零仍登记间隔并消费强化，跳过本击的前摇结束序列。
+
+- [近战普攻 1](../Data/MOBA/Json/Ability/1.json) 用 `Damage` 对 `Target1` 结算 `AttackDamage`，当步入队。同一步出手可以互杀。
+- [远程普攻 2](../Data/MOBA/Json/Ability/2.json) 用 `Branch` 判断 `Empowered`，强化走 #02，普通走 #03。两个 `CreateProjectile` 各自配置速度、输入与表现，发射时将 `AttackDamage` 复制到 `Input.BaseDamage`，命中时共用 #04 对 `HitTarget` 造成伤害。
+
+两种普攻都以 `SkillHit` 通知接触，并给伤害请求附加 `Damage.Source.BasicAttack`。接触后可能被免疫、格挡或护盾吸收，实际扣血看 `HealthLost`。
 
 追踪弹在本局按发射顺序编号，发射当步停在出手位置。下一步起，在英雄移动完成后按弹速追踪原目标的中心。它不再检查射程，不受墙体、其他英雄、来源死亡、解除主控或换目标影响。目标死亡当步清除指向该目标的所有在途弹。命中时由[结算系统](#生命结算与普通复活)读取当前护甲、护盾、免疫和格挡。
 
 [AbilityInstanceHandler](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/AbilityInstanceHandler.cs) 推进普攻和配置了节点图的主动技能。动作流程负责扣蓝、登记槽位冷却和出手提交。普通复活保留冷却。
 
-在 Unity 的 **MOBA → 英雄编辑器** 打开[英雄窗口](../Client/MOBA/Assets/Moba/Editor/HeroEditorWindow.cs)，按 ID、名字或职业搜索。右侧依次显示头像与模型、英雄信息、基础信息、移动、普通攻击和技能槽。
+在 Unity 的 **MOBA → 英雄编辑器** 打开[英雄窗口](../Client/MOBA/Assets/Moba/Editor/HeroEditorWindow.cs)，按 ID、名字或职业搜索。右侧依次显示头像与模型、英雄信息、基础信息、移动、普通攻击和技能槽。普通攻击栏编辑射程、间隔和前摇。在技能槽中选择或编辑 `BasicAttack`，技能编辑器中的 `recoverySeconds` 控制后摇，追踪弹节点的 `speed` 控制弹速。
 
 - 点击槽位中的“选择技能”打开[技能选择器](../Client/MOBA/Assets/Moba/Editor/AbilityPicker.cs)。仅按 ID、名称和描述模糊搜索，可用空格组合关键词。例如“贯箭”可匹配“贯阵神箭”。点击结果或用方向键和回车确认，Esc 取消。更换槽位后在英雄窗口保存。
 - 点击槽位的“编辑技能”直达[技能编辑器](../Client/MOBA/Assets/Moba/Editor/AbilityEditorWindow.cs)，也可从 **MOBA → 技能编辑器** 打开。在左侧切换页签，右侧编辑当前页。配置字段沿用 JSON 键名，枚举选项保留代码原名，例如 `manaCostTiming` 的 `WindupStart` 和 `WindupEnd`。“基础配置”可编辑名称、描述、法力、前后摇、冷却和充能，可分别选择扣蓝时机和冷却起算时机。在“操作方式”中编辑以上四项、施法距离与对应的几何尺寸。切换目标后，不兼容的值会保留并报错，手动修正后才能保存。“技能行为”页签编辑[技能节点图](#技能节点图)。
@@ -387,6 +392,12 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 
 MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自预制体的待机姿势，选角、席位和小地图共用同一张图。新增角色沿用 Polygon Fantasy Kingdom 骨架，祭司和术士共用 Mage 控制器，其他四名新增角色共用 Warrior 控制器。
 [技能美术资源](../Client/MOBA/Assets/Moba/Asb/SkillArt) 中的 Props 放置手持物、投射物、战旗和器械，Effects 存放基础粒子。道具使用本工程的角色材质，部分网格与英雄共用。粒子中的循环、范围与节奏需由后续技能表现接入时调整，命中判定由战斗逻辑负责。
+
+### 技能表现
+
+**MOBA → 技能编辑器 → 技能表现** 集中设置技能以及各个创建节点的表现。也可以在技能图里选中节点，直接编辑右侧的 `presentation`。下拉框选择已保存的 Cue，点击“编辑”打开对应资源。比如[贯阵神箭](../Data/MOBA/Json/Ability/100201.json)的 #08 CreateProjectile 用 `active` 指定飞行模型和拖尾，用 `hit` 指定每次穿透时的接触特效。
+
+**MOBA → 表现 Cue 编辑器** 维护共用的[特效目录](../Client/MOBA/Assets/Moba/Asb/SkillArt/Cues/PresentationCues.asset)。新增 Cue 后按需在 `OnActive`、`WhileActive`、`Executed`、`Removed` 中添加和排列动作。飞行拖尾用 `WhileActive → PlayEffect`，命中火花用 `Executed → PlayEffect`。选择 Prefab 并保存目录，再回技能编辑器绑定并保存技能。删除或改名时，先在引用它的技能中解除绑定。各触发时机、挂点和播放时钟见[技能特效](MobaPresentation.md#技能特效)。
 
 ### 技能节点图
 
@@ -416,7 +427,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | --- | --- | --- |
 | `Input` | 选中 `CreateProjectile` 或 `CreateBuff` 在 `inputs` 声明名称、类型和 `value`。数值表达式在创建时求值一次，向量和目标复制源向量或实体 ID。后续用 `Input.BaseDamage` 读取 | 只读 |
 | `Variables` | 选中入口配置技能局部变量，选中 `CreateProjectile` 或 `CreateBuff` 配置每个实例自己的 `variables`。`HitDamage` 和 `Variables.HitDamage` 等价 | 当前实例可读写 |
-| 内置属性 | 引擎提供 `Caster`、施法目标 `Target1` 和 `Target2`、瞄准向量或落点 `CastVector`、弹道方向 `Direction` 等。命中时额外提供 `HitTarget`、`HitPosition` 和 `HitIndex` | 只读 |
+| 内置属性 | 引擎提供 `Caster`、施法目标 `Target1` 和 `Target2`、瞄准向量或落点 `CastVector`、弹道发射方向 `Direction` 等。命中时额外提供 `HitTarget`、`HitPosition` 和 `HitIndex` | 只读 |
 
 `OwnerAbility.变量名` 直接访问创建弹道或 Buff 的那次施法的局部变量。例如两枚箭都执行 `Set(OwnerAbility.Count, OwnerAbility.Count + 1)` 会共同累加，写 `Count` 只影响本箭。箭先按发射顺序推进，各自按接触顺序触发命中。后摇结束、被打断或同一英雄再次施法都不会改变旧箭的 `OwnerAbility`。同一实例的多个事件可以共用局部变量，事件输入仅在对应回调内可读。
 
@@ -474,7 +485,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `ReadPosition` | 读取 `Target` 变量所指单位的当前位置，写入 `Vector` 变量 |
 | `VectorLength` | 读取 `Vector` 变量的长度，写入 `Number` 变量，可继续参与定点表达式 |
 | `Set` | 将定点表达式写入数值变量，例如 `ATK1 + 10` 或 `Count + 1`。支持括号、加减乘除、比较、逻辑与或非，除零和溢出返回失败 |
-| `CreateProjectile` | 在前摇结束入口创建弹道。当前支持 `projectileType = Linear`，节点独立设置 `speed`、`range`、`width`（完整宽度）、`limit`（命中人数上限）、输入和局部变量。新节点默认从瞄准配置复制射程和宽度 |
+| `CreateProjectile` | 在前摇结束入口创建弹道。节点独立设置 `speed`（米/秒）、输入和局部变量。`Linear` 另设 `range`、`width`（完整宽度）、`limit`（命中人数上限）。`Tracking` 仅用于远程普攻，追踪出手时的目标 |
 | `ForEachEnemyInCircle` | 从前摇结束入口登记一次范围查询。所有英雄移动后以 `CastVector` 为圆心、`shape.radius` 为半径，用英雄中心判定。逐个将敌人写入 `output` 并执行 `OnTarget`，同一次施法共用局部变量 |
 | `Dash` | 方向技能前摇结束入口的唯一节点。沿导航直线按 `speed` 移动，最远 `castRange`。落地执行 `OnLand`。要求位移标签，扣蓝和冷却均设为 `WindupEnd` |
 | `ResetAttack` | 将本人的 `NextAttackTime` 设为当前时间，允许下一击立即起手。普攻仍按原规则选择目标和完成前摇 |
@@ -482,13 +493,13 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `Damage` | 在前摇结束入口、弹道事件或 Buff 回调中向存活敌人发起物理、魔法或真实伤害请求，表达式给出原始伤害，穿透只对本次请求生效 |
 
 **弹道事件**　每枚箭保留发射节点和本次施法的上下文。即使动作已结束，箭仍沿原节点的连线执行。
-每枚箭独立记录命中过的单位。三个事件均可选，事件子流程的返回值不决定弹道是否继续飞行。
+直线弹独立记录命中过的单位，三个事件均可选。追踪弹只命中原目标一次，必须连接 `OnHit`。事件子流程的返回值不决定弹道是否继续飞行。
 
 | 发射节点端口 | 触发时机 |
 | --- | --- |
 | `OnLaunch` | 弹道加入在途列表后触发一次 |
 | `OnHit` | 每次接触新目标时触发。仅此子流程可读取 `HitTarget`、首次接触时的弹心 `HitPosition`、从 0 开始的命中序号 `HitIndex` |
-| `OnDestroy` | 达到命中上限、飞完射程或飞出地图时触发一次。最后一次命中先于销毁，对局卸载时直接清理 |
+| `OnDestroy` | 直线弹达到命中上限、飞完射程或飞出地图时触发一次。追踪弹命中或原目标失效时触发一次。最后一次命中先于销毁，对局卸载时直接清理 |
 
 **贯阵神箭**　在初始化时设置 `DamageDecay = 0.25`。0.15 秒前摇到期并通过复核后，动作系统扣除 40 点法力，开始 6 秒冷却。
 `AbilityWindupEndSeq` 将施法者攻击力写入 ATK1，保存 RawDamage = ATK1 + 65 并发射直线弹。动作随后进入 0.15 秒后摇。
@@ -919,7 +930,7 @@ dotnet test Server/MOBA/Moba.Battle.Tests --filter "AbilityId=100703"
 
 | 筛选值 | 用例入口 | 主要验证内容 |
 | --- | --- | --- |
-| M6-01 | [英雄装配](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/)、[30 个技能](../Server/MOBA/Moba.Battle.Tests/Cases/Abilities/) | 十席开局、本地定义、普攻与技能槽、配置校验和开局摘要 |
+| M6-01 | [英雄装配](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/)、[30 个主动技能](../Server/MOBA/Moba.Battle.Tests/Cases/Abilities/) | 十席开局、本地定义、普攻与技能槽、配置校验和开局摘要 |
 | M6-02 | [属性场景](../Server/MOBA/Moba.Battle.Tests/Cases/Attributes/)、[资源](../Server/MOBA/Moba.Battle.Tests/Contracts/Resources/) | 修正叠加、攻速与射程、最强减速与重伤、资源变化通知、死亡和停步变速 |
 | M6-03 | [修正归属](../Server/MOBA/Moba.Battle.Tests/Cases/Modifiers/)、[输入队列](../Server/MOBA/Moba.Battle.Tests/Contracts/Sync/)、[GM](../Server/MOBA/Moba.Battle.Tests/Contracts/Diagnostics/) | 跨英雄和跨局句柄、整组替换、失败原子性、整秒恢复与输入顺序、业务拒绝后的累计确认 |
 | M6-04 | [指令与意图](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/)、[冲突规则](../Server/MOBA/Moba.Battle.Tests/Contracts/Rules/)、[选敌](../Server/MOBA/Moba.Battle.Tests/Contracts/Targeting/)、[追击与快照](../Server/MOBA/Moba.Battle.Tests/Contracts/Chase/) | 编解码、按住与蓄力、阶段覆盖、阵营与距离、换路、控制权、双目标锁定和主控预测还原 |

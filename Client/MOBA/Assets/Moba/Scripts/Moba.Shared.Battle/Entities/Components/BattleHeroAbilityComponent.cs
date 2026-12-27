@@ -19,11 +19,7 @@ namespace Moba.Battle
         public FixedPoint CastPointSeconds => Ability.Type == AbilityType.BasicAttack
             ? _owner.Attributes.AttackWindupSeconds.CurrentValue : Ability.CastPointSeconds;
 
-        public FixedPoint RecoverySeconds => Ability.Type == AbilityType.BasicAttack
-            ? _owner.Definition.AttackRecoverySeconds : Ability.RecoverySeconds;
-
-        public FixedPoint ProjectileSpeed => Ability.AttackType == BasicAttackType.Ranged
-            ? _owner.Definition.AttackProjectileSpeed : 0;
+        public FixedPoint RecoverySeconds => Ability.RecoverySeconds;
 
         /// <summary>仅普攻有出手到出手的间隔。普通技能使用自己的冷却。</summary>
         public FixedPoint? AttackIntervalSeconds => Ability.Type == AbilityType.BasicAttack

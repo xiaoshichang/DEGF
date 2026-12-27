@@ -36,13 +36,21 @@ namespace Moba.Client
             }
         }
 
-        internal void Sample(in BattlePresentationFrame frame, int predictedSlot)
+        internal void Sample(in BattlePresentationFrame frame, int predictedSlot,
+            Dictionary<int, (AnimationClip clip, float time)> cues)
         {
             // 暂停和权威播放耗尽时保留姿势。预测即使在相同时刻也可能因校正而变化。
-            bool authoritative = predictedSlot < 0 && !frame.AttackWindup.HasValue;
+            bool authoritative = cues.Count == 0 && predictedSlot < 0 && !frame.AttackWindup.HasValue;
             if (authoritative && frame.RenderSeconds == _lastAuthoritativeSeconds) return;
             for (int i = 0; i < _tracks.Length; ++i)
             {
+                if (cues.TryGetValue(i, out var cue) &&
+                    (frame.RenderAlpha >= 1 ? frame.NextHeroes[i].LifeState : frame.Heroes[i].LifeState) == BattleLifeState.Alive)
+                {
+                    _tracks[i].SampleCue(_graph, cue.clip, cue.time);
+                    continue;
+                }
+                _tracks[i].ResetCue();
                 if (i == frame.PredictedSlot && frame.AttackWindup is double windup)
                     _tracks[i].SampleWindup(windup);
                 else if (i == predictedSlot)
@@ -59,9 +67,11 @@ namespace Moba.Client
             if (_graph.IsValid()) _graph.Destroy();
         }
 
-        private readonly struct Track
+        private sealed class Track
         {
             private readonly AnimationMixerPlayable _mixer;
+            private AnimationClip _cueClip;
+            private AnimationClipPlayable _cuePlayable;
             private readonly AnimationClipPlayable _idle;
             private readonly AnimationClipPlayable _run;
             private readonly AnimationClipPlayable _death;
@@ -86,7 +96,7 @@ namespace Moba.Client
                 _attackLength = attack.length;
                 _definition = hero.Definition;
                 _windup = hero.Attributes.AttackWindupSeconds;
-                _recovery = hero.Definition.AttackRecoverySeconds;
+                _recovery = hero.Definition.BasicAttack.RecoverySeconds;
                 _deathLength = death.length;
                 _idleLength = idle.length;
                 _runLength = run.length;
@@ -96,7 +106,7 @@ namespace Moba.Client
                 _run = AnimationClipPlayable.Create(graph, run);
                 _death = AnimationClipPlayable.Create(graph, death);
                 _attack = AnimationClipPlayable.Create(graph, attack);
-                _mixer = AnimationMixerPlayable.Create(graph, 4);
+                _mixer = AnimationMixerPlayable.Create(graph, 5);
                 graph.Connect(_attack, 0, _mixer, (int)BattleAnimationType.Attack);
                 graph.Connect(_death, 0, _mixer, 2);
                 graph.Connect(_idle, 0, _mixer, 0);
@@ -104,6 +114,30 @@ namespace Moba.Client
                 _mixer.SetInputWeight(0, 1f);
                 var output = AnimationPlayableOutput.Create(graph, model.name, model);
                 output.SetSourcePlayable(_mixer);
+            }
+
+            // 第五路由 Cue 临时接管，结束时按当前战斗时间直接恢复基础姿势。
+            internal void SampleCue(PlayableGraph graph, AnimationClip clip, float seconds)
+            {
+                if (_cueClip != clip)
+                {
+                    if (_cueClip != null)
+                    {
+                        graph.Disconnect(_mixer, 4);
+                        graph.DestroyPlayable(_cuePlayable);
+                    }
+                    _cueClip = clip;
+                    _cuePlayable = AnimationClipPlayable.Create(graph, clip);
+                    graph.Connect(_cuePlayable, 0, _mixer, 4);
+                }
+                for (int i = 0; i < 4; ++i) _mixer.SetInputWeight(i, 0);
+                _mixer.SetInputWeight(4, 1);
+                _cuePlayable.SetTime(seconds);
+            }
+
+            internal void ResetCue()
+            {
+                if (_cueClip != null) _mixer.SetInputWeight(4, 0);
             }
 
             private static AnimationClip FindClip(AnimationClip[] clips, string suffix)

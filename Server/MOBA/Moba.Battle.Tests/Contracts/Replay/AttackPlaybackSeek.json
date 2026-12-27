@@ -44,7 +44,8 @@
     "arrived": {"shots": []},
     "first": [
       {"frame": 9, "sequence": 0, "type": "BasicAttackReleased", "target": 6, "amount": 0},
-      {"frame": 24, "sequence": 0, "type": "HealthLost", "target": 6, "amount": 56}
+      {"frame": 24, "sequence": 0, "type": "SkillHit", "target": 6, "amount": 0},
+      {"frame": 24, "sequence": 1, "type": "HealthLost", "target": 6, "amount": 56}
     ],
     "paused": [],
     "rewound": {"progress": 0.69444, "shots": [{"id": 1, "position": [1.4, 0]}]},

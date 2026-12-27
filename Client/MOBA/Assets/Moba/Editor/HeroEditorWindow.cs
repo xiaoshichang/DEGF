@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Moba.Share.Data;
+using Moba.Battle;
 using UnityEditor;
 using UnityEngine;
 
@@ -11,7 +12,6 @@ namespace Moba.Editor
     /// <summary>直接编辑双端共用的英雄 JSON。只有明确保存时才写入选中的文件。</summary>
     public sealed class HeroEditorWindow : EditorWindow
     {
-        private static readonly string[] AttackTypes = { "近战", "远程" };
         internal static string DataRoot => Path.GetFullPath(Path.Combine(Application.dataPath, "../../../Data/MOBA"));
 
         private sealed class Entry
@@ -305,16 +305,9 @@ namespace Moba.Editor
             a.PathingRadius = EditorGUILayout.DoubleField(new GUIContent("寻路半径（米）", "决定地形通行范围，战斗中固定。新增半径需重新烘焙地图。"), a.PathingRadius);
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("普通攻击", EditorStyles.boldLabel);
-            var attack = _hero.BasicAttack;
-            int current = attack.Type == "Melee" ? 0 : attack.Type == "Ranged" ? 1 : -1;
-            int next = EditorGUILayout.Popup("普攻方式", current, AttackTypes);
-            if (next != current) attack.Type = next == 0 ? "Melee" : "Ranged";
             a.AttackRange = EditorGUILayout.DoubleField("普攻射程（米）", a.AttackRange);
             a.AttackIntervalSeconds = EditorGUILayout.DoubleField("普攻间隔（秒）", a.AttackIntervalSeconds);
             a.AttackWindupSeconds = EditorGUILayout.DoubleField("普攻前摇（秒）", a.AttackWindupSeconds);
-            attack.RecoverySeconds = EditorGUILayout.DoubleField("普攻后摇（秒）", attack.RecoverySeconds);
-            if (attack.Type == "Ranged" || attack.ProjectileSpeed != 0)
-                attack.ProjectileSpeed = EditorGUILayout.DoubleField("弹速（米/秒）", attack.ProjectileSpeed);
             if (EditorGUI.EndChangeCheck()) SetDirty(true);
             EditorGUILayout.Space();
             DrawAbilities();
@@ -348,18 +341,19 @@ namespace Moba.Editor
         private void DrawAbilities()
         {
             EditorGUILayout.LabelField("技能槽", EditorStyles.boldLabel);
-            foreach (var binding in _hero.Abilities)
+            foreach (var binding in _hero.Abilities.OrderBy(b => b.Slot != nameof(AbilitySlot.BasicAttack)))
             {
                 _abilities.TryGetValue(binding.AbilityId, out var ability);
                 using var card = new EditorGUILayout.VerticalScope(EditorStyles.helpBox);
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    GUILayout.Label(binding.Slot, EditorStyles.boldLabel, GUILayout.Width(48));
+                    GUILayout.Label(binding.Slot, EditorStyles.boldLabel, GUILayout.Width(88));
                     var rect = EditorGUILayout.GetControlRect(false);
                     string label = ability == null ? $"选择技能（缺少 {binding.AbilityId}）" : $"{ability.Id}  {ability.Name}    ·    选择技能";
                     if (GUI.Button(rect, label))
                     {
-                        AbilityPicker.Show(rect, _abilities.Values, binding.AbilityId, id =>
+                        bool basic = binding.Slot == nameof(AbilitySlot.BasicAttack);
+                        AbilityPicker.Show(rect, _abilities.Values.Where(a => a.IsBasicAttack == basic), binding.AbilityId, id =>
                         {
                             if (id == binding.AbilityId) return;
                             binding.AbilityId = id;
@@ -384,6 +378,11 @@ namespace Moba.Editor
                     continue;
                 }
                 EditorGUILayout.LabelField(ability.Description, EditorStyles.wordWrappedMiniLabel);
+                if (ability.IsBasicAttack)
+                {
+                    EditorGUILayout.LabelField($"{ability.AttackType}  ·  Repeat  ·  后摇 {ability.RecoverySeconds} 秒", EditorStyles.wordWrappedMiniLabel);
+                    continue;
+                }
                 string charges = ability.MaxCharges == 0 ? "" : $"  ·  {ability.MaxCharges} 层，每层 {ability.RechargeSeconds} 秒";
                 EditorGUILayout.LabelField($"{ability.TargetType}  ·  {ability.CastRange} 米  ·  法力 {ability.ManaCost}  ·  "
                     + $"冷却 {ability.CooldownSeconds} 秒  ·  前后摇 {ability.CastPointSeconds}/{ability.RecoverySeconds} 秒{charges}",

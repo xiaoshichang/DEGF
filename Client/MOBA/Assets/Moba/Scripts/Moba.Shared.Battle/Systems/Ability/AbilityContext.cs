@@ -97,6 +97,9 @@ namespace Moba.Battle
     public sealed class AbilityContext : GraphContext
     {
         internal AbilityInstance Instance { get; set; }
+        // 仅在普攻出手时采样一次，伤害已包含本击消费的强化倍率。
+        public FixedPoint AttackDamage { get; internal set; }
+        public bool Empowered { get; internal set; }
         internal FixedVector2 DashEnd { get; set; }
         public AbilitySpec Spec { get; }
         public BattleTarget Target { get; }
@@ -128,8 +131,9 @@ namespace Moba.Battle
         {
             OwnerAbility = source.Instance;
             ProjectileId = id;
-            Direction = source.Target.Vector;
-            SearchRange = launch.Data.Range;
+            bool tracking = launch.Data.ProjectileType == ProjectileType.Tracking;
+            Direction = tracking ? source.Caster.Transform.Direction : source.Target.Vector;
+            SearchRange = tracking ? source.SearchRange : launch.Data.Range;
         }
 
         internal void Hit(GraphNode node, BattleEntityId target, FixedVector2 position, int index)

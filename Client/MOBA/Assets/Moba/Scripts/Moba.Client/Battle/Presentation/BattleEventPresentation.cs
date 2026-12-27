@@ -37,7 +37,6 @@ namespace Moba.Client
             }
         }
 
-        private readonly ulong[] _releaseFrames = new ulong[BattleSeat.Capacity];
         private readonly List<Feedback> _active = new();
         private IReadOnlyList<HeroInitData> _heroes;
         internal IReadOnlyList<Feedback> Active => _active;
@@ -54,17 +53,10 @@ namespace Moba.Client
                 var item = events[i];
                 // 扣蓝由蓝条体现，技能命中由实际结算结果反馈，均不占用飘字位置。
                 if (item.Type is BattleEventType.ManaSpent or BattleEventType.SkillHit
-                    or BattleEventType.Death or BattleEventType.Respawn) continue;
-                bool release = item.Type is BattleEventType.BasicAttackReleased or BattleEventType.SkillCommitted;
-                var subject = release ? item.Source : item.Target;
+                    or BattleEventType.Death or BattleEventType.Respawn
+                    or BattleEventType.BasicAttackReleased or BattleEventType.SkillCommitted) continue;
                 int slot = 0;
-                while (_heroes[slot].EntityId != subject) ++slot;
-                if (release)
-                {
-                    // 出手只点亮攻击者的阵营圈，命中反馈仍跟随受击者。
-                    _releaseFrames[slot] = frame.FrameID;
-                    continue;
-                }
+                while (_heroes[slot].EntityId != item.Target) ++slot;
                 bool downward = item.Type is BattleEventType.HealthLost or BattleEventType.ShieldAbsorbed;
                 var start = ChooseStart(slot, downward, frame.FrameID / (double)BattleInstance.FrameRate);
                 _active.Add(new Feedback(new BattleEventId(frame.BattleId, frame.FrameID, i), slot, item, start));
@@ -107,18 +99,7 @@ namespace Moba.Client
             if (expired > 0) _active.RemoveRange(0, expired);
         }
 
-        internal float ReleasePulse(int slot)
-        {
-            if (_releaseFrames[slot] == 0) return 0;
-            double age = Seconds - _releaseFrames[slot] / (double)BattleInstance.FrameRate;
-            return (float)System.Math.Max(0, 1 - age / 0.12);
-        }
-
-        internal void Clear()
-        {
-            _active.Clear();
-            System.Array.Clear(_releaseFrames, 0, _releaseFrames.Length);
-        }
+        internal void Clear() => _active.Clear();
 
         /// <summary>清理本局可见反馈及席位引用。</summary>
         internal void UnInit()

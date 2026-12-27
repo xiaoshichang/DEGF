@@ -14,7 +14,7 @@
 | [Heroes](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroPresentation.cs) | 每局一份英雄列表，按席位读取开局名单和帧状态 | 视图映射、姿态采样、本人显示偏移、生命比例与本人属性值副本 |
 | [BattleHeroView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroView.cs) | 每个英雄实例一个，接收最终姿态 | 根节点、阵营圈、本人圈和模拟阴影 |
 | [BattleAnimationSampler](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleAnimationSampler.cs) | 每局共用一个手动更新的 PlayableGraph，每个英雄独立采样 | Idle、Run、Attack 和 Death 片段的播放位置、混合权重与骨骼姿势 |
-| [BattleProjectilePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleProjectilePresentation.cs) | 局内复用箭矢模型，随战场根节点释放 | 采样当前在途弹道，匹配相邻快照中的弹道编号 |
+| [BattleCuePlayer](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleCuePlayer.cs) | 按 Prefab 在局内复用特效实例，随战场根节点释放 | 采样施法、弹道、位移和 Buff 状态，按权威事件和相邻帧变化播放瞬时特效 |
 | [Events](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleEventPresentation.cs) | 按帧号和帧内顺序交付的权威资源变化 | 按席位保留可见反馈，由 [BattleFloatingText](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleFloatingText.cs) 按英雄胸口投影定位并复用文字对象 |
 | [Camera](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattleCamera.cs) | 每局一个镜头，接收本人最终显示位置和本地观察操作 | 焦点、拖动、回跟与缩放 |
 | [BattlePoseBindings](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePoseBindings.cs) | 每个独立本地对象绑定一个姿态读取函数 | 对应的本地 Transform，和联机英雄分开更新 |
@@ -74,16 +74,58 @@ Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，�
 
 普攻的前摇和后摇共用动作序号。连续起手时按新序号从头采样。前摇对齐实际可出手的首个逻辑步，后摇采样至片段末尾。现有模型没有出手事件标记，按动作曲线暂取 Archer 的 50% 和其他三套模型的 75% 作为出手姿势。Attack 与移动的混合时间为 0.06 秒。出手后直接恢复跑步时，上一段 Attack 仍可参与混合。
 
-[攻击采样](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/BattleAttackSampling.cs)按弹道编号插值。新箭从发射步出现，消失前的最后一段最多前进一个步长。视图使用 `Moba/Asb/SkillArt/Props/SM_Prop_Arrow_01.prefab`，实例沿箭身长度方向（局部 Z 轴）缩放至原模型的 1.6 倍，横截面两个方向均缩放至 2.6 倍。出手事件使攻击者阵营圈在 0.12 秒内短暂加粗。伤害、格挡、吸收等反馈跟随各自的结算事件。跳转清空瞬时反馈，箭和动作直接从目标时刻恢复。
+[攻击采样](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/BattleAttackSampling.cs)按弹道编号插值。新箭从发射步出现，消失前的最后一段最多前进一个步长。普通和强化箭分别使用[远程普攻](../Data/MOBA/Json/Ability/2.json) #03 和 #02 的 `presentation.active`。伤害、格挡、吸收等反馈跟随各自的结算事件。
 
-太史慈的技能光带复用地面指示器网格，按播放时间和当前姿态逐帧绘制。可在 REPLAYS 打开[三技能连招](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/TaishiCiCombo.json)观察。
+## 技能特效
+
+[技能编辑器](MobaDemo.md#技能表现)将 Cue ID 保存到技能或节点的 `presentation`。客户端从[表现目录](../Client/MOBA/Assets/Moba/Asb/SkillArt/Cues/PresentationCues.asset)查找对应的 [GameplayCueConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/PresentationCueCatalog.cs)。每个 Cue 按生命周期组织四组有序的 `CueAction`。特效模型、材质、拖尾形状和粒子曲线在 Prefab 资源中编辑。服务器只同步玩法状态和事件，修改特效不改变施法和伤害。
+
+### 生命周期和绑定
+
+| 回调 | 何时触发 | 以减速 Buff 为例 |
+| --- | --- | --- |
+| `OnActive` | 连续权威帧首次出现该实例或进入该阶段时触发一次 | 刚被减速时闪光 |
+| `WhileActive` | 从当前状态恢复并按宿主年龄采样。声音和自定义行为按实例维持到动作结束 | 脚下持续显示减速圈 |
+| `Executed` | 每次独立事件触发一次，同帧的多次命中分别播放 | 同一个 Buff 延长到期时间或改变层数 |
+| `Removed` | 观察到实例消失或阶段退出时触发一次，包括中断 | 减速圈消散 |
+
+连续播放时，如果从第 1 帧开始就已存在技能状态，可以从开局空状态判断首次激活。遇到缺口、重连或录像拖动时，只根据目标帧恢复持续状态，不补发 `OnActive`。播放时跨过多帧仍按权威帧顺序消费事件。持续阶段的回调与具体结果分开处理，滑步被打断会退出 `active`，只有到达终点才会触发 `land`。
+
+| 配置位置 | 持续绑定，使用 OnActive、WhileActive、Removed | 瞬时绑定，使用 Executed |
+| --- | --- | --- |
+| Ability | `windup` 前摇、`recovery` 后摇 | `commit` 普攻出手或技能提交、`hit` 近战普攻或范围逐目标命中、`abort` 阶段提前中止 |
+| CreateProjectile | `active` 随弹道飞行，留空时不显示飞行特效 | `hit` 每次接触、`destroy` 弹道消失 |
+| CreateBuff | `active` 跟随持有者 | `refresh` 同一实例延长到期时间或层数变化、`remove` 实例消失 |
+| Dash | `active` 滑步期间 | `land` 到达终点 |
+
+`CreateProjectile.hit` 和 `CreateBuff.refresh` 可单独绑定。留空时各自使用 `active` 所引用 Cue 的 `Executed`。弹道销毁、Buff 移除及滑步完成有独立的结果绑定。同时配置宿主的 `Removed` 和结果绑定时两者都会执行，避免在两处重复放置同一动作。
+
+### 动作和参数
+
+| 动作 | 资源及行为 |
+| --- | --- |
+| `PlayEffect` | 按 Prefab 在场景内复用，按播放时刻采样粒子 |
+| `PlaySound` | 选择 AudioClip，配置音量、空间混合和循环。每次触发独立播放，录像暂停时暂停音源 |
+| `CameraShake` | 指定英雄为当前观察席位时生效。按世界坐标振幅、频率和时长衰减，保留原始镜头跟随点 |
+| `PlayAnimation` | 在英雄的手动播放图临时覆盖基础动作，使用与英雄骨骼匹配的非 Legacy 片段。死亡姿势优先，结束后恢复当前战斗姿势 |
+| `SetMaterialProperty` | 通过 MaterialPropertyBlock 临时覆盖英雄或挂点下的 Shader 浮点属性，结束后恢复原值 |
+| `CustomAction` | 选择根节点挂有 [CustomCueAction](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/CustomCueAction.cs) 子类的 Prefab。每次播放独占实例，可实现 `Begin`、`Sample` 和 `End` |
+
+`GameplayCueParameters` 记录宿主类型、施法者、持有者、目标、技能 ID、节点 ID、动作序号、可用的实例 ID、姿态、施法或触发位置、半径和层数。角色用从零开始的席位下标表示，无目标时为 -1。未携带的 ID 为 0，例如继续穿透的命中事件只提供创建节点和施法序号。参数按值传递，自定义动作只处理本地表现。首次采样可能已在动作中途，暂停时会多次采样相同时刻。跳转和离开对局时先结束旧实例。
+
+- `Prefab` 是默认外观，`EnemyPrefab` 可替换敌方施法的外观。挂点 `Origin` 在持续播放时跟随宿主，瞬时播放时固定在触发位置。`CastPoint` 使用施法点，`Caster`、`Owner`、`Target` 可填 `Socket` 指向相对路径或骨骼名。Buff 的 Owner 为持有者。没有目标时跳过 Target 项。
+- `Offset`、`Rotation`、`Scale` 调整位置、角度和尺寸。`AlignRotation` 跟随宿主朝向，`ScaleByRadius` 将水平尺寸乘以技能半径。`Speed` 调节动作内部的播放速度，不改变宿主时间。动画、震屏和材质动作需要选中英雄挂点。同一英雄的多个动画或同一材质属性重叠时，后采样的动作优先。
+- `Start` 和 `Duration` 使用秒。已知结束时间的持续效果允许从结束倒推，如箭雨的 `-0.24`。持续效果随宿主结束，正时长可使它提前停止。瞬时效果必须配置非负起点和正时长。
+- 联机和回放按播放时刻采样。技能提交和命中直接读[当步事件](Protocol/MobaBattleFrameSnapshot.md#当步事件)，中断、落地、移除等由相邻状态识别，快照缺口不会补造事件。录像跳转时补采样仍在播放窗口内的 `Executed` 和 `Removed` 视觉动作，跳过其声音、震屏和自定义行为，不重复派发飘字。滑步中本人使用预测时钟，落地以权威状态为准。
+
+可在 REPLAYS 打开[三技能连招](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/TaishiCiCombo.json)观察。
 
 | 动作 | 画面特征 |
 | --- | --- |
-| 普攻 | 保留原箭模型。出手消费强化后，箭上的 `Empowered` 标记驱动金色双尾和亮金箭头，飞行期间不再依赖施法者身上的 Buff |
-| 贯阵神箭 | 青色长尾、白色亮芯和向后展开的双翼随箭移动 |
+| 普攻 | 保留原箭模型。出手消费强化后，技能图按 `Empowered` 选择强化弹道节点，由该节点绑定的 Cue 显示金色双尾和亮金箭头，飞行期间不再依赖施法者身上的 Buff |
+| 贯阵神箭 | 青色长尾、白色亮芯和向后展开的双翼随箭移动，每次命中在接触点出现青色波纹 |
 | 北海箭雨 | 保留阵营预警色，前摇最后 0.24 秒分批落下紫白箭束，箭尖在提交帧触地，后摇期间短暂显示落点波纹 |
-| 驰步连珠 | 滑步时腰侧和脚边出现两对金色速度线，前方带短弧。本人使用预测时钟和校正后的角色位置，远端与回放使用权威播放时钟 |
+| 驰步连珠 | 滑步时腰侧和脚边出现两对金色速度线，前方带短弧，落地时出现短促金色波纹。本人使用预测时钟和校正后的角色位置，远端与回放使用权威播放时钟 |
 
 ## 后续战斗功能的接入规则
 

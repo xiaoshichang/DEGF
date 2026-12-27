@@ -24,6 +24,7 @@ namespace Moba.Client
         internal BattleEntityAttributeValues LocalAttributes { get; private set; }
         internal int LocalSlot { get; private set; }
         internal Vector3 LocalPosition => HeroPosition(LocalSlot);
+        internal Transform HeroRoot(int slot) => _views[slot].Root;
         internal Vector3 HeroPosition(int slot) => _views[slot].Position;
         internal float HeroScale(int slot) => _views[slot].Scale;
         internal Vector3 HeroAnchor(int slot, float localHeight) => HeroPosition(slot) + Vector3.up * (localHeight * HeroScale(slot));
@@ -102,12 +103,6 @@ namespace Moba.Client
             return Vector3.Distance(before, after);
         }
 
-        internal void ShowReleases(BattleEventPresentation events)
-        {
-            if (_views == null) return;
-            for (int i = 0; i < _views.Length; ++i) _views[i].ShowRelease(events.ReleasePulse(i));
-        }
-
         internal void Observe(int slot)
         {
             _views[LocalSlot].MoveHighlightTo(_views[slot]);
@@ -118,9 +113,9 @@ namespace Moba.Client
         private bool IsDash(int slot, BattleActionState action) => action.CommandSeq != 0 &&
             _heroes[slot].Definition[action.Slot].Graph?.HasDash == true;
 
-        internal void Render(in BattlePresentationFrame frame, float? maxTurnDegrees)
+        internal int RenderPoses(in BattlePresentationFrame frame, float? maxTurnDegrees)
         {
-            if (frame.Heroes.IsEmpty) return;
+            if (frame.Heroes.IsEmpty) return -1;
             var next = frame.NextHeroes;
             int predictedSlot = -1;
             for (int i = 0; i < frame.Heroes.Length; ++i)
@@ -164,7 +159,13 @@ namespace Moba.Client
                 }
                 _views[i].ApplyPose(pose, maxTurnDegrees, displayed.CollisionRadius.ToFloat());
             }
-            _animations.Sample(frame, predictedSlot);
+            return predictedSlot;
+        }
+
+        internal void SampleAnimations(in BattlePresentationFrame frame, int predictedSlot,
+            Dictionary<int, (AnimationClip clip, float time)> cues)
+        {
+            if (!frame.Heroes.IsEmpty) _animations.Sample(frame, predictedSlot, cues);
         }
 
         private void SampleAttributes(int slot, in BattleHeroState state, double seconds)

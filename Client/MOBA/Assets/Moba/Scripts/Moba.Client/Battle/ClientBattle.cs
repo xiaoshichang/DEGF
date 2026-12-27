@@ -197,8 +197,12 @@ namespace Moba.Client
             });
             // 最新快照还原与摇杆重放结束后，使用本轮最终姿态刷新预览。
             Controls?.Abilities?.Update();
+            if (!from.IsEmpty && Presentation.Cues != null) UpdateEvents(id);
             Presentation.Render(sample, Controls?.Abilities, FrameStateSync);
-            if (from.IsEmpty) return;
+        }
+
+        private void UpdateEvents(ulong id)
+        {
             ulong oldest = FrameStateSync.OldestServerFrameID;
             ulong previous = _events.LastConsumedFrameID;
             if (_events.Align(oldest))
@@ -207,6 +211,7 @@ namespace Moba.Client
                 if (previous != 0)
                     UnityEngine.Debug.LogWarning($"Battle {BattleId}: skipped events {previous + 1}..{oldest}.");
                 Presentation.Events.Clear();
+                Presentation.Cues.Clear();
             }
             AdvanceEvents(id, Timeline.RenderAlpha);
         }
@@ -214,6 +219,7 @@ namespace Moba.Client
         internal void ResetEvents(ulong baseline)
         {
             Presentation.Events.Clear();
+            Presentation.Cues.Clear();
             _events.Reset(baseline);
         }
 
@@ -221,14 +227,25 @@ namespace Moba.Client
         {
             _events.Advance(frame, _consumeEvents);
             Presentation.Events.Update(frame, alpha);
-            Presentation.Heroes.ShowReleases(Presentation.Events);
         }
 
         private void ConsumeEvents(ulong frame)
         {
-            if (IsReplay) Presentation.Events.Play(Replay.ReadState(frame));
-            else if (FrameStateSync.TryGetFrame(frame, out var sample)) Presentation.Events.Play(sample.State);
-            else throw new InvalidOperationException($"Missing event frame {frame}.");
+            BattleFrameState current, previous;
+            if (IsReplay)
+            {
+                current = Replay.ReadState(frame);
+                previous = Replay.ReadState(frame - 1);
+            }
+            else
+            {
+                if (!FrameStateSync.TryGetFrame(frame, out var sample))
+                    throw new InvalidOperationException($"Missing event frame {frame}.");
+                current = sample.State;
+                previous = FrameStateSync.TryGetFrame(frame - 1, out var prior) ? prior.State : null;
+            }
+            Presentation.Events.Play(current);
+            Presentation.Cues.Observe(current, previous);
         }
 
         internal void OnPredictionReset() => Presentation.Heroes.ResetCorrection();

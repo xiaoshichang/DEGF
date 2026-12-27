@@ -18,6 +18,7 @@
   },
   "manaCostTiming": "WindupEnd",
   "cooldownStartTiming": "WindupEnd",
+  "presentation": { "commit": "Cue.Attack.Release" },
   "graph": {
     "variables": [
       {
@@ -83,6 +84,10 @@
       {
         "id": 8,
         "type": "CreateProjectile",
+        "presentation": {
+          "active": "Cue.Projectile.PiercingArrow",
+          "hit": "Cue.Projectile.PiercingArrow.Hit"
+        },
         "x": 1108,
         "y": 150,
         "speed": 18,

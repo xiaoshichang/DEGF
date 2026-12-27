@@ -51,6 +51,8 @@
     {
       "at": 0.8,
       "events": [
+        {"type": "SkillHit", "target": 6, "source": 1, "action": 1},
+        {"type": "SkillHit", "target": 6, "source": 2, "action": 1},
         {"type": "DamageBlocked", "target": 6, "source": 1},
         {"type": "HealthLost", "target": 6, "source": 2, "amount": 56}
       ]

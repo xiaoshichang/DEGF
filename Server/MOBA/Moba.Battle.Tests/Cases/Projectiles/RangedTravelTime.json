@@ -30,6 +30,7 @@
       "actionCommand": 1,
       "actionTarget": {"unit": 6},
       "nextAttackTime": 1.1,
+      "projectileNodes": [3],
       "fullMana": true,
       "releases": [
         {"at": 0.3, "action": 1, "command": 1, "target": 6}
@@ -81,7 +82,7 @@
         "mitigatedDamage": 56
       }
     },
-    {"at": 0.8, "events": [{"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
+    {"at": 0.8, "events": [{"type": "SkillHit", "target": 6, "source": 1, "action": 1}, {"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
     {"at": 0.8333, "until": 0.89, "actor": 6, "health": 1594, "damageCount": 0}
   ],
   "variants": [
@@ -157,7 +158,7 @@
             "mitigatedDamage": 56
           }
         },
-        {"at": 0.7666, "events": [{"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
+        {"at": 0.7666, "events": [{"type": "SkillHit", "target": 6, "source": 1, "action": 1}, {"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
         {"at": 0.8333, "until": 0.89, "actor": 6, "health": 1594, "damageCount": 0}
       ]
     },
@@ -219,7 +220,7 @@
             "mitigatedDamage": 56
           }
         },
-        {"at": 0.3333, "events": [{"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
+        {"at": 0.3333, "events": [{"type": "SkillHit", "target": 6, "source": 1, "action": 1}, {"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
         {"at": 0.8333, "until": 0.89, "actor": 6, "health": 1594, "damageCount": 0}
       ]
     }

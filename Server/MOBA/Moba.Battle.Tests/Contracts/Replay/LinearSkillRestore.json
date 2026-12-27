@@ -6,7 +6,9 @@
   "expected": "预演不扣蓝、不发弹。两端只交付权威提交和命中，冷却一致。录像按技能时长和直线步长插值。",
   "initial": {"duration": 1.2, "seed": 100, "heroes": [
     {"seat": 1, "heroId": 1002, "position": [0, 0]},
-    {"seat": 6, "heroId": 1001, "position": [6, 0]}
+    {"seat": 6, "heroId": 1001, "position": [6, 0]},
+    {"seat": 7, "heroId": 1001, "position": [7.8, 0]},
+    {"seat": 8, "heroId": 1001, "position": [9.6, 0]}
   ]},
   "inputs": [
     {"op": "schedule", "commands": [
@@ -24,6 +26,9 @@
     {"op": "network", "action": "preview", "frame": 6, "as": "confirmed"},
     {"op": "network", "action": "preview", "frame": 8, "as": "released"},
     {"op": "network", "action": "consume", "frame": 17, "as": "events"},
+    {"op": "network", "action": "skillEvents", "frame": 8, "as": "commitCue"},
+    {"op": "network", "action": "skillEvents", "frame": 17, "as": "pierceCue"},
+    {"op": "network", "action": "skillEvents", "frame": 23, "as": "lastCue"},
     {"op": "network", "action": "consume", "frame": 17, "as": "again"},
     {"op": "network", "action": "proxy"},
     {"op": "network", "action": "apply", "frame": 12},
@@ -50,8 +55,11 @@
       {"frame": 17, "sequence": 0, "type": "SkillHit", "target": 6, "amount": 0},
       {"frame": 17, "sequence": 1, "type": "HealthLost", "target": 6, "amount": 103}
     ],
+    "commitCue": [{"type": "SkillCommitted", "slot": "Skill1", "node": 0, "point": [0, 0], "destroyed": 0}],
+    "pierceCue": [{"type": "SkillHit", "slot": "Skill1", "node": 8, "point": [5.32, 0], "destroyed": 0}],
+    "lastCue": [{"type": "SkillHit", "slot": "Skill1", "node": 8, "point": [8.92, 0], "destroyed": 1}],
     "again": [],
-    "flight": {"mana": 380, "skill1CooldownEnd": 6.2666,
+    "flight": {"projectileNodes": [8], "mana": 380, "skill1CooldownEnd": 6.2666,
       "projectiles": [{"id": 1, "action": 1, "target": 0, "position": [2.4, 0], "damage": 0}]},
     "hit": {"health": 1547},
     "arrow": {"shots": [{"id": 1, "position": [2.7, 0]}]},

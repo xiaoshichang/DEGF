@@ -131,6 +131,7 @@ internal sealed partial class ContractRun
             actionTarget = state.Action.TargetId, phase = state.Action.ActionSequence == 0 ? null : state.Action.Phase.ToString(),
             animationAction = state.CurrentAnimation.ActionSequence,
             empoweredArrows = Enumerable.Range(0, state.ProjectileCount).Count(i => state.Projectile(i).Empowered),
+            projectileNodes = Enumerable.Range(0, state.ProjectileCount).Select(i => state.Projectile(i).NodeId),
             projectiles = Enumerable.Range(0, state.ProjectileCount).Select(state.Projectile).Select(p => new
                 { id = p.Id, action = p.ActionSequence, target = p.TargetId, position = Position(p.Position), damage = p.Damage }),
             castPoint = (decimal)attack.CastPointSeconds, speed = (decimal)h.Movement.State.Speed,

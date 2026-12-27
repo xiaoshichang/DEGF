@@ -10,24 +10,17 @@ namespace Moba.Battle
         private readonly List<(Geometry2D.ContactTime Time, BattleEntityId Target)> _contacts = new();
         private readonly List<BattleEntityId> _hits = new();
         private readonly FixedPoint _radius;
-        internal ProjectileGraph Graph { get; }
-        internal ProjectileContext Context => Graph.Context;
-        internal int NodeId => Graph.Node.Data.Id;
         internal int Limit => Graph.Node.Data.Limit;
         internal FixedPoint Remaining { get; private set; }
         internal IReadOnlyList<BattleEntityId> Hits => _hits;
-        internal override AbilitySlot Slot => Context.OwnerAbility.Spec.Slot;
         internal override FixedVector2 Step => Context.Direction * FixedMath.Min(StepDistance, Remaining);
 
         internal LinearProjectile(ProjectileGraph graph)
-            : base(graph.Context.ProjectileId, graph.Context.Caster.Transform.Position, graph.Node.Data.Speed, graph.Context.Origin)
+            : base(graph)
         {
-            Graph = graph;
             Remaining = graph.Node.Data.Range;
             _radius = graph.Node.Data.Width / 2;
         }
-
-        internal override void OnDestroy() => Graph.Destroy();
 
         internal override bool Move(BattleInstance battle, BattleEntitySystem entities, FixedPoint distance)
         {
@@ -56,8 +49,9 @@ namespace Moba.Battle
             foreach (var contact in _contacts)
             {
                 _hits.Add(contact.Target);
-                battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, contact.Target, 0, Origin.Instigator, Origin.ActionSequence));
                 var position = contact.Time.Evaluate(new Geometry2D.WideVector(Position), new Geometry2D.WideVector(motion), 1);
+                battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, contact.Target, 0,
+                    Origin.Instigator, Origin.ActionSequence, Slot, position, NodeId, _hits.Count == Limit ? Id : 0));
                 Graph.Hit(contact.Target, position, _hits.Count - 1);
                 if (_hits.Count == Limit) return false;
             }

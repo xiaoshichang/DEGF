@@ -112,7 +112,9 @@ namespace Moba.Editor
             EditorGUILayout.LabelField("conflict · " + nameof(AbilityConflictConfig), EditorStyles.boldLabel);
             var conflict = _ability.Conflict;
             var group = conflict?.Group ?? AbilityActivationGroup.Exclusive;
-            var choice = EnumField("activationGroup", group);
+            AbilityActivationGroup choice;
+            using (new EditorGUI.DisabledScope(_ability.IsBasicAttack))
+                choice = EnumField("activationGroup", group);
             if (choice != group)
             {
                 conflict ??= new AbilityConflictConfig();

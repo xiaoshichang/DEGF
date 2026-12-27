@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Moba.Battle;
 using Moba.Client;
+using Moba.Share.Data;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -276,33 +277,50 @@ namespace Moba.Editor
 
         private static void CheckHeights(Renderer[] scenery, LaneBakeReport report)
         {
-            var arrow = Asset<GameObject>("Assets/Moba/Asb/SkillArt/Props/SM_Prop_Arrow_01.prefab");
-            var model = Object.Instantiate(arrow);
-            try
-            {
-                model.transform.position = Vector3.up * LaneArrowPose.Height;
-                model.transform.localScale = Vector3.Scale(model.transform.localScale, LaneArrowPose.Scale);
-                float bottom = model.GetComponentsInChildren<Renderer>().Min(r => r.bounds.min.y);
-                const float margin = .04f;
-                report.parameters += FormattableString.Invariant($", arrowBottom={bottom}, clearanceMargin={margin}");
-                var rows = new List<string>();
-                for (int i = 0; i < scenery.Length; ++i)
+            var catalog = Asset<PresentationCueCatalog>("Assets/" + PresentationCueCatalog.AssetPath);
+            var flights = AbilityConfigLoader.LoadAll(HeroEditorWindow.DataRoot).Values
+                .Where(skill => skill.AttackType == nameof(BasicAttackType.Ranged))
+                .SelectMany(skill => skill.Graph.Nodes)
+                .Where(node => node.Type == nameof(AbilityNodeKind.CreateProjectile))
+                .Select(node => node.Presentation?.Active).Where(id => !string.IsNullOrEmpty(id)).Distinct();
+            float bottom = float.PositiveInfinity;
+            foreach (var id in flights)
+                foreach (var part in catalog.Cues.Single(cue => cue.Id == id).WhileActive)
                 {
-                    var r = scenery[i];
-                    var bounds = r.bounds;
-                    bool rear = Mathf.Abs(bounds.center.z) >= 18 || Mathf.Abs(bounds.center.x) >= 70;
-                    float over = bounds.max.y - bottom + margin;
-                    string line = FormattableString.Invariant(
-                        $"{i} {r.name} center={bounds.center} top={bounds.max.y:F4} allowed={bottom - margin:F4} excess={Math.Max(0, over):F4} rear={rear}");
-                    rows.Add(line);
-                    if (!rear && over > 0) report.Warn(line);
+                    if (part.Type != CueActionType.PlayEffect || part.Anchor != CueAnchor.Origin) continue;
+                    Measure(part.Prefab, part);
+                    if (part.EnemyPrefab != null) Measure(part.EnemyPrefab, part);
                 }
-                report.Detail("heights.txt", rows);
-            }
-            finally
+            if (float.IsPositiveInfinity(bottom)) return;
+
+            void Measure(GameObject prefab, CueAction part)
             {
-                Object.DestroyImmediate(model);
+                var model = Object.Instantiate(prefab);
+                try
+                {
+                    model.transform.SetPositionAndRotation(part.Offset, Quaternion.Euler(part.Rotation));
+                    model.transform.localScale = Vector3.Scale(model.transform.localScale, part.Scale);
+                    foreach (var renderer in model.GetComponentsInChildren<MeshRenderer>())
+                        bottom = Mathf.Min(bottom, renderer.bounds.min.y);
+                }
+                finally { Object.DestroyImmediate(model); }
             }
+
+            const float margin = .04f;
+            report.parameters += FormattableString.Invariant($", arrowBottom={bottom}, clearanceMargin={margin}");
+            var rows = new List<string>();
+            for (int i = 0; i < scenery.Length; ++i)
+            {
+                var r = scenery[i];
+                var bounds = r.bounds;
+                bool rear = Mathf.Abs(bounds.center.z) >= 18 || Mathf.Abs(bounds.center.x) >= 70;
+                float over = bounds.max.y - bottom + margin;
+                string line = FormattableString.Invariant(
+                    $"{i} {r.name} center={bounds.center} top={bounds.max.y:F4} allowed={bottom - margin:F4} excess={Math.Max(0, over):F4} rear={rear}");
+                rows.Add(line);
+                if (!rear && over > 0) report.Warn(line);
+            }
+            report.Detail("heights.txt", rows);
         }
     }
 }

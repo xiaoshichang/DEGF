@@ -27,7 +27,7 @@
     {"at": 1.6, "actor": 6, "health": 80, "buffCount": 1},
     {"at": 1.7, "actor": 1, "position": [4, 0], "buffCount": 1},
     {"at": 1.73, "actor": 1, "phase": "Windup", "consumeOnRelease": true},
-    {"at": 1.95, "actor": 1, "buffCount": 0, "movementBlocked": false, "control": "Manual"},
+    {"at": 1.95, "actor": 1, "buffCount": 0, "projectileNodes": [8, 2], "movementBlocked": false, "control": "Manual"},
     {"at": 2.2, "actor": 6, "health": 0, "killer": 1, "buffCount": 0},
     {"at": 3, "until": 4, "actor": 6, "lifeState": "Alive", "health": 1650, "moveSpeed": 6.5},
     {"at": 4, "actor": 1, "projectiles": [], "hasIntent": false}

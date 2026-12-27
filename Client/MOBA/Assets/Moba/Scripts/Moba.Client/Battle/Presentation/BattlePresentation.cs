@@ -10,7 +10,7 @@ namespace Moba.Client
     {
         private BattlePoseBindings _bindings;
         private BattleSceneView _scene;
-        private BattleProjectilePresentation _projectiles;
+        internal BattleCuePlayer Cues { get; private set; }
         private BattleIndicatorRenderer _draw;
         private BattleIndicatorPresentation _indicators;
         internal BattleTargetPresentation Targets { get; private set; }
@@ -36,9 +36,9 @@ namespace Moba.Client
             _scene = new BattleSceneView();
             _scene.Init();
             Heroes.Init(_scene, heroes, localId, navigation);
-            _projectiles = new BattleProjectilePresentation(_scene, heroes);
+            Cues = new BattleCuePlayer(_scene, heroes, Heroes);
             _draw = new BattleIndicatorRenderer(_scene);
-            _indicators = new BattleIndicatorPresentation(_draw, Heroes, heroes);
+            _indicators = new BattleIndicatorPresentation(_draw, Heroes);
             Targets = new BattleTargetPresentation(_draw, Heroes);
             Camera = new BattleCamera();
             Camera.Init(_scene.Root, Heroes.LocalPosition);
@@ -61,7 +61,7 @@ namespace Moba.Client
 
         /// <summary>每轮只显示一次。镜头跟随英雄校正后的最终显示位置。</summary>
         internal void Render(in BattlePresentationFrame frame, BattleAbilityInputController input, ClientBattleFrameStateSync sync,
-            bool isReplay = false)
+            bool isReplay = false, float playbackRate = 1)
         {
             _bindings.Render(frame.LocalAlpha);
             if (_scene == null)
@@ -69,7 +69,7 @@ namespace Moba.Client
                 return;
             }
 
-            Heroes.Render(frame, isReplay ? null : Mathf.Max(0f, TurnSpeedDegreesPerSecond) * Time.unscaledDeltaTime);
+            int predictedSlot = Heroes.RenderPoses(frame, isReplay ? null : Mathf.Max(0f, TurnSpeedDegreesPerSecond) * Time.unscaledDeltaTime);
             if (input != null && input.CanInput)
             {
                 var preview = input.Preview;
@@ -77,10 +77,9 @@ namespace Moba.Client
                 Targets.Render(input, preview, sync);
             }
             else Targets.Clear();
-            _indicators.RenderEffects(frame);
-            _projectiles.Render(frame, _draw);
+            Cues.Render(frame, predictedSlot, playbackRate);
             _draw.Submit();
-            Camera.Render(Heroes.LocalPosition);
+            Camera.Render(Heroes.LocalPosition, Cues.CameraOffset);
         }
 
         internal void UnInit()
@@ -92,7 +91,8 @@ namespace Moba.Client
             _draw?.UnInit();
             _draw = null;
             Events.UnInit();
-            _projectiles = null;
+            Cues?.Clear();
+            Cues = null;
             Heroes.UnInit();
             _scene?.UnInit();
             _scene = null;

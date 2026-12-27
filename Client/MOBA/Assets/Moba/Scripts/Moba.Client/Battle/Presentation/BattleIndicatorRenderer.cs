@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace Moba.Client
 {
-    /// <summary>地面图形与技能光带共用动态网格和顶点缓冲。地面图形沿 XZ 平面，空中光带保留高度。</summary>
+    /// <summary>地面操作指示器共用动态网格和顶点缓冲。</summary>
     internal sealed class BattleIndicatorRenderer
     {
         private readonly Mesh _mesh;
@@ -46,7 +46,7 @@ namespace Moba.Client
 
         private void Vertex(Vector3 p, Color color)
         {
-            _vertices.Add(p);
+            _vertices.Add(new Vector3(p.x, 0, p.z));
             _colors.Add(color);
         }
 
@@ -74,24 +74,6 @@ namespace Moba.Client
             Vertex(a + side, color);
             Vertex(b - side, color);
             Vertex(b + side, color);
-            Strip();
-        }
-
-        // 尾部收尖并淡出，内层亮芯与外层色带在同一次提交中绘制。
-        internal void Streak(Vector3 tail, Vector3 head, float width, Color color)
-        {
-            var side = Right(head - tail).normalized * (width * .5f);
-            Ribbon(tail, head, side * 1.65f, Fade(color, .32f));
-            Ribbon(tail, head, side, color);
-            Ribbon(tail, head, side * .36f, Color.Lerp(color, new Color(1, 1, 1, color.a), .85f));
-        }
-
-        private void Ribbon(Vector3 tail, Vector3 head, Vector3 side, Color color)
-        {
-            Vertex(tail - side * .16f, Fade(color, 0));
-            Vertex(tail + side * .16f, Fade(color, 0));
-            Vertex(head - side, color);
-            Vertex(head + side, color);
             Strip();
         }
 

@@ -72,12 +72,11 @@ namespace Moba.Battle
         private readonly Dictionary<int, AbilityConflictRules> _skills;
         private readonly Dictionary<BattleStatusKind, BattleStatusRule> _statuses;
         public BattleRuleRow<BattleIntentConflict> EmptyIntent { get; }
-        public AbilityConflictRules BasicAttack { get; }
         public FixedPoint BasicAttackAcquireRange { get; }
         public FixedPoint ChaseRepathInterval { get; }
         public FixedPoint ChaseRepathDistance { get; }
 
-        public BattleConflictRules(BattleRuleRow<BattleIntentConflict> emptyIntent, AbilityConflictRules basicAttack,
+        public BattleConflictRules(BattleRuleRow<BattleIntentConflict> emptyIntent,
             Dictionary<int, AbilityConflictRules> skills, Dictionary<BattleStatusKind, BattleStatusRule> statuses,
             FixedPoint basicAttackAcquireRange, FixedPoint chaseRepathInterval, FixedPoint chaseRepathDistance)
         {
@@ -85,15 +84,13 @@ namespace Moba.Battle
             ChaseRepathInterval = chaseRepathInterval;
             ChaseRepathDistance = chaseRepathDistance;
             EmptyIntent = emptyIntent;
-            BasicAttack = basicAttack;
             _skills = new Dictionary<int, AbilityConflictRules>(skills);
             _statuses = new Dictionary<BattleStatusKind, BattleStatusRule>(statuses);
         }
 
         public BattleStatusRule this[BattleStatusKind status] => _statuses[status];
 
-        public AbilityConflictRules this[Ability ability] =>
-            ability.Type == AbilityType.BasicAttack ? BasicAttack : _skills[ability.Id];
+        public AbilityConflictRules this[Ability ability] => _skills[ability.Id];
 
         public BattleOperation Operation(Ability ability) => ability.Type == AbilityType.BasicAttack
             ? BattleOperation.BasicAttack

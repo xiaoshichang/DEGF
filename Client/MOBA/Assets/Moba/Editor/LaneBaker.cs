@@ -87,7 +87,7 @@ namespace Moba.Editor
                         Object.DestroyImmediate(texture);
                     }
                 }, "scene.jsonl", "walls.txt", "topology.txt", "Assets/Moba/Asb/Map/Battlefield",
-                    "Assets/Moba/Asb/SkillArt/Props/SM_Prop_Arrow_01.prefab");
+                    "Assets/" + Moba.Client.PresentationCueCatalog.AssetPath);
 
                 string candidate = report.directory + "/Lane.bytes";
                 report.Run(11, () =>

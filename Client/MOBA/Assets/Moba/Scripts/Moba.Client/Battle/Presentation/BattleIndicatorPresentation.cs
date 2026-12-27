@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Moba.Battle;
 using Moba.Share.Data;
 using UnityEngine;
@@ -6,7 +5,7 @@ using static Moba.Client.BattleIndicatorRenderer;
 
 namespace Moba.Client
 {
-    /// <summary>组合本机瞄准预览与技能阶段效果。预览只表示理论方向和距离。</summary>
+    /// <summary>组合本机瞄准预览。预览只表示理论方向和距离。</summary>
     internal sealed class BattleIndicatorPresentation
     {
         internal static readonly Color Invalid = new(1, .12f, .12f);
@@ -15,114 +14,10 @@ namespace Moba.Client
         private readonly BattleIndicatorRenderer _draw;
         private readonly BattleHeroPresentation _heroes;
 
-        private readonly IReadOnlyList<HeroInitData> _initial;
-
-        internal BattleIndicatorPresentation(BattleIndicatorRenderer draw, BattleHeroPresentation heroes,
-            IReadOnlyList<HeroInitData> initial)
+        internal BattleIndicatorPresentation(BattleIndicatorRenderer draw, BattleHeroPresentation heroes)
         {
             _draw = draw;
             _heroes = heroes;
-            _initial = initial;
-        }
-
-        // 用当前播放端点还原前摇预警和持续效果，回放跳转无需补播事件。
-        internal void RenderEffects(in BattlePresentationFrame frame)
-        {
-            var states = frame.RenderAlpha >= 1 ? frame.NextHeroes : frame.Heroes;
-            for (int i = 0; i < states.Length; ++i)
-            {
-                ref readonly var state = ref states[i];
-                var action = state.Action;
-                if (action.CommandSeq != 0 && action.Phase is AbilityPhase.Windup or AbilityPhase.Recovery)
-                {
-                    var ability = _initial[i].Definition[action.Slot];
-                    if (ability.Graph?.HasCircle == true)
-                    {
-                        var point = BattleHeroPose.ToWorld(action.Point);
-                        if (action.Phase == AbilityPhase.Windup)
-                        {
-                            var color = _initial[i].Seat.TeamId == _initial[_heroes.LocalSlot].Seat.TeamId ? Aim : Invalid;
-                            Area(point, ability.Shape, color);
-                            _draw.Cross(point, color);
-                        }
-                        if (ability.Id == 100202)
-                            ArrowRain(point, ability.Shape.Radius.ToFloat(), action, frame.RenderSeconds);
-                    }
-                }
-                bool slowed = false, empowered = false;
-                for (int j = 0; j < state.BuffCount; ++j)
-                {
-                    var buff = state.Buff(j);
-                    slowed |= buff.Slow > 0;
-                    empowered |= buff.AttackMultiplier > 0;
-                }
-                var position = _heroes.HeroPosition(i);
-                // 滑步贴着最终显示位置，避免本人位移已结束时又在远端播放轴上拉出第二道残影。
-                if (i == frame.PredictedSlot)
-                {
-                    ref readonly var local = ref (frame.LocalAlpha < 1 ? ref frame.PredictedPrevious : ref frame.PredictedCurrent);
-                    Dash(position, local, frame.PredictedSeconds);
-                }
-                else Dash(position, state, frame.RenderSeconds);
-                if (slowed) _draw.Ring(position, .86f * _heroes.HeroScale(i), new Color(.46f, .76f, 1), .08f, true);
-                if (empowered) _draw.Ring(position, .97f * _heroes.HeroScale(i), new Color(1, .72f, .18f), .085f);
-            }
-        }
-
-        private void ArrowRain(Vector3 center, float radius, BattleActionState action, double seconds)
-        {
-            bool falling = action.Phase == AbilityPhase.Windup;
-            var impact = falling ? action.PhaseStartTime + action.PhaseDuration : action.PhaseStartTime;
-            float age = (float)(seconds - BattleAttackSampling.StepTime(impact));
-            if (age < -.24f || age >= .18f) return;
-
-            var violet = new Color(.56f, .30f, 1);
-            var light = new Color(.89f, .82f, 1);
-            var slope = new Vector3(.13f, 1, .40f);
-            // 固定的螺旋分布，错开起落高度，所有箭尖在同一个结算帧触地。
-            const int count = 15;
-            for (int j = 0; j < count; ++j)
-            {
-                float angle = j * 2.399963f;
-                var radial = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
-                var ground = center + radial * (radius * .91f * Mathf.Sqrt(j / (float)(count - 1)));
-                if (falling)
-                {
-                    float t = 1 + age / (.24f - .017f * (j % 5));
-                    if (t <= 0) continue;
-                    var tip = ground + slope * (4.2f * (1 - t * t));
-                    float opacity = Mathf.Min(1, t * 4);
-                    _draw.Streak(tip + slope * 1.5f, tip, .16f, Fade(violet, opacity));
-                    _draw.Streak(tip + slope * .48f, tip, .095f, Fade(light, opacity));
-                }
-                else
-                {
-                    float t = Mathf.Clamp01(age / .18f);
-                    _draw.Streak(ground + slope * (1.3f * (1 - t)), ground, .15f, Fade(violet, 1 - t));
-                    _draw.Ring(ground, .10f + .29f * t, Fade(light, 1 - t), .065f);
-                }
-            }
-        }
-
-        private void Dash(Vector3 position, in BattleHeroState state, double seconds)
-        {
-            var action = state.Action;
-            if (action.Phase != AbilityPhase.Dashing || action.CommandSeq == 0) return;
-            var forward = BattleHeroPose.ToWorld(state.Direction);
-            var side = Right(forward);
-            float elapsed = (float)(seconds - BattleAttackSampling.StepTime(action.PhaseStartTime));
-            float progress = Mathf.Clamp01(elapsed / action.PhaseDuration.ToFloat());
-            float length = Mathf.Lerp(.35f, 2.25f, progress * 1.8f);
-            var gold = new Color(1, .55f, .06f);
-            for (int sign = -1; sign <= 1; sign += 2)
-            {
-                var offset = side * sign;
-                var hip = position + offset * .34f + Vector3.up * .62f;
-                _draw.Streak(hip - forward * length + offset * .26f, hip, .18f, gold);
-                var foot = position + offset * .47f + Vector3.up * .14f;
-                _draw.Streak(foot - forward * (length * .72f), foot, .10f, new Color(1, .88f, .46f));
-            }
-            _draw.Arc(position, forward, 112, .56f, .67f, Fade(gold, .9f - .5f * progress));
         }
 
         internal void Render(in BattleAbilityPreview preview, BattleHero source)

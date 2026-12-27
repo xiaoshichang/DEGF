@@ -40,7 +40,8 @@ namespace Moba.Share.Data
             var sequences = new int[(int)AbilityCallback.AbilityAbortSeq + 1][];
             for (int i = 0; i < sequences.Length; ++i) sequences[i] = Sequence((AbilityCallback)i);
             var graph = new AbilityGraphDefinition(AbilityVariableConfig.Build(Variables), sequences,
-                AbilityNodeConfig.Build(Nodes), ability.TargetType == nameof(AbilityTargetType.Direction));
+                AbilityNodeConfig.Build(Nodes), ability.TargetType == nameof(AbilityTargetType.Direction),
+                ability.IsBasicAttack ? Enum.Parse<BasicAttackType>(ability.AttackType) : null);
             if (graph.HasCircle && (ability.TargetType != nameof(AbilityTargetType.Point) || ability.Shape.Radius <= 0))
                 throw new InvalidDataException("ForEachEnemyInCircle 需要 Point 目标和正数半径。");
             if (graph.HasDash && (ability.ManaCostTiming != AbilityCastTiming.WindupEnd ||
@@ -198,6 +199,8 @@ namespace Moba.Share.Data
         [NodeField("每个 Buff 的局部变量", AbilityNodeKind.CreateBuff)]
         [NodeField("每枚弹道的局部变量", AbilityNodeKind.CreateProjectile)]
         [DataMember(Name = "variables", Order = 21, EmitDefaultValue = false)] public AbilityVariableConfig[] Variables;
+        [NodeField("表现绑定", AbilityNodeKind.CreateProjectile, AbilityNodeKind.CreateBuff, AbilityNodeKind.Dash)]
+        [DataMember(Name = "presentation", Order = 32, EmitDefaultValue = false)] public PresentationBindings Presentation;
         [NodeField("卡片摘要")]
         [DataMember(Name = "summary", Order = 16, EmitDefaultValue = false)] public string Summary;
 

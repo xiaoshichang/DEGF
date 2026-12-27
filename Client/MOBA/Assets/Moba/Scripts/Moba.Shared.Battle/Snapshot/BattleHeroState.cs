@@ -113,11 +113,11 @@ namespace Moba.Battle
             {
                 if (action.CommandSeq == 0) return action.TargetId == 0 && action.Point == FixedVector2.Zero;
                 var ability = source.Definition[action.Slot];
-                if (action.Slot != AbilitySlot.BasicAttack && ability.Graph == null) return false;
+                if (ability.Graph == null) return false;
                 if (action.Phase == AbilityPhase.Dashing)
                 {
                     // 贴墙裁剪时，导航在接触点的相邻刻度内选取可达点。
-                    if (ability.Graph?.HasDash != true || action.PhaseDuration <= 0 || !blocked ||
+                    if (!ability.Graph.HasDash || action.PhaseDuration <= 0 || !blocked ||
                         !BattleMovementCodec.InMap(action.Point) ||
                         !FixedVector2.WithinDistance(position, action.Point, ability.CastRange, FixedPoint.FromRaw(4))) return false;
                 }
@@ -162,11 +162,11 @@ namespace Moba.Battle
             {
                 var buff = Buff(i);
                 if (buff.Id <= last || buff.Stacks < 1 || buff.Start < 0 || buff.Start > now || buff.End <= now ||
-                    LifeState != BattleLifeState.Alive || buff.Slot == AbilitySlot.BasicAttack) return false;
+                    LifeState != BattleLifeState.Alive || buff.Slot > AbilitySlot.Skill3) return false;
                 AbilityNodeDefinition node = null;
                 foreach (var caster in init.Heroes)
                     if (caster.EntityId.Value == buff.SourceId)
-                        node = caster.Definition[buff.Slot].Graph?.FindBuff(buff.NodeId);
+                        node = caster.Definition[buff.Slot].Graph?.FindNode(buff.NodeId, AbilityNodeKind.CreateBuff);
                 if (node == null || buff.End < buff.Start + node.Duration || buff.End > now + node.Duration ||
                     node.Slow != buff.Slow || node.AttackMultiplier != buff.AttackMultiplier) return false;
                 last = buff.Id;
@@ -180,14 +180,16 @@ namespace Moba.Battle
                     !BattleMovementCodec.InMap(shot.Position)) return false;
                 if (shot.Slot == AbilitySlot.BasicAttack)
                 {
-                    if (shot.Damage <= 0 || !Enemy(shot.TargetId) || shot.Step != FixedVector2.Zero ||
+                    if (source.Definition.BasicAttack.Graph.FindNode(shot.NodeId, AbilityNodeKind.CreateProjectile)?.ProjectileType != ProjectileType.Tracking ||
+                        shot.Damage <= 0 || !Enemy(shot.TargetId) || shot.Step != FixedVector2.Zero ||
                         source.Definition.BasicAttack.AttackType != BasicAttackType.Ranged) return false;
                 }
                 else
                 {
                     var graph = source.Definition[shot.Slot].Graph;
-                    if (shot.Empowered || shot.TargetId != 0 || shot.Damage != 0 || graph == null || graph.MaxLinearSpeed <= 0) return false;
-                    var bound = graph.MaxLinearSpeed / BattleInstance.FrameRate + FixedPoint.FromRaw(2);
+                    var node = graph?.FindNode(shot.NodeId, AbilityNodeKind.CreateProjectile);
+                    if (shot.Empowered || shot.TargetId != 0 || shot.Damage != 0 || node == null) return false;
+                    var bound = node.Speed / BattleInstance.FrameRate + FixedPoint.FromRaw(2);
                     if (FixedMath.Abs(shot.Step.X) > bound || FixedMath.Abs(shot.Step.Y) > bound) return false;
                 }
                 last = shot.Id;

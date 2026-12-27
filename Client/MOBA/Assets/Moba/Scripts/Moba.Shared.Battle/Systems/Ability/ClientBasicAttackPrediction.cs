@@ -144,7 +144,7 @@ namespace Moba.Battle
             }
             if (command.Type != BattleCommandType.CastAbility) return;
             var spec = _hero.Abilities[command.Slot];
-            if (command.Slot != AbilitySlot.BasicAttack && spec.Ability.Graph == null)
+            if (spec.Ability.Graph == null)
             {
                 if (Interrupts(_hero.Definition.ConflictRules.Operation(spec.Ability))) Clear();
                 return;
@@ -178,7 +178,7 @@ namespace Moba.Battle
             if (!_hero.Life.IsAlive || !spec.CanStart(_hero.Battle.Time)) return false;
             if (spec.Slot == AbilitySlot.BasicAttack && (_hero.Movement.Control == BattleMovementControl.Chase ||
                 _hero.Action.Current.ActionSequence != 0)) return false;
-            if (spec.Ability.Graph?.HasDash == true &&
+            if (spec.Ability.Graph.HasDash &&
                 !DashNode.TryEndpoint(_hero, target.Vector, spec.CastRange, out _)) return false;
             var op = _hero.Definition.ConflictRules.Operation(spec.Ability);
             if (Current.CommandSeq != 0 && ConfirmedActionSequence == 0 && Current.Slot != AbilitySlot.BasicAttack &&

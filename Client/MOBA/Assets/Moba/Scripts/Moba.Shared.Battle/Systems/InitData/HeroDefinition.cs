@@ -9,8 +9,6 @@ namespace Moba.Battle
         public BattleEntityAttributeValues Attributes { get; }
         public FixedPoint PathingRadius { get; }
         public Ability BasicAttack { get; }
-        public FixedPoint AttackRecoverySeconds { get; }
-        public FixedPoint AttackProjectileSpeed { get; }
         public Ability Skill1 { get; }
         public Ability Skill2 { get; }
         public Ability Skill3 { get; }
@@ -25,21 +23,13 @@ namespace Moba.Battle
             _ => throw new System.ArgumentOutOfRangeException(nameof(slot))
         };
 
-        public HeroDefinition(int id, in BattleEntityAttributeValues attributes, FixedPoint pathingRadius, BasicAttackType basicAttack,
-            FixedPoint attackRecoverySeconds, FixedPoint attackProjectileSpeed,
+        public HeroDefinition(int id, in BattleEntityAttributeValues attributes, FixedPoint pathingRadius, Ability basicAttack,
             Ability skill1, Ability skill2, Ability skill3, BattleConflictRules conflictRules)
         {
             Id = id;
             Attributes = attributes;
             PathingRadius = pathingRadius;
-            BasicAttack = basicAttack switch
-            {
-                BasicAttackType.Melee => Ability.MeleeBasicAttack,
-                BasicAttackType.Ranged => Ability.RangedBasicAttack,
-                _ => throw new System.ArgumentOutOfRangeException(nameof(basicAttack))
-            };
-            AttackRecoverySeconds = attackRecoverySeconds;
-            AttackProjectileSpeed = attackProjectileSpeed;
+            BasicAttack = basicAttack;
             Skill1 = skill1;
             Skill2 = skill2;
             Skill3 = skill3;

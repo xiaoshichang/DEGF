@@ -86,17 +86,18 @@ namespace Moba.Battle
                 Vector("Position", projectile.Position);
                 Number("Speed", projectile.Speed.Raw);
                 Number("Remainder", projectile.Remainder.Raw);
+                Number("LaunchNode", projectile.NodeId);
+                Vector("LaunchDirection", projectile.Context.Direction);
+                Values("Input", projectile.Context.Input);
+                Values("Local", projectile.Context.Variables);
+                Context(projectile.Context.OwnerAbility.Context);
                 if (projectile is LinearProjectile linear)
                 {
-                    Number("LaunchNode", linear.NodeId);
                     Number("Remaining", linear.Remaining.Raw);
                     Number("Limit", linear.Limit);
                     Number("Hits", linear.Hits.Count);
                     for (int i = 0; i < linear.Hits.Count; ++i)
                         Add(fields == null ? "" : $"Hit[{i}]", linear.Hits[i].Value);
-                    Values("Input", linear.Context.Input);
-                    Values("Local", linear.Context.Variables);
-                    Context(linear.Context.OwnerAbility.Context);
                 }
             }
             var buffs = battle.GetSystem<BattleBuffSystem>();

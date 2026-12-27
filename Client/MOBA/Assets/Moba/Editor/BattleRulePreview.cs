@@ -22,22 +22,21 @@ namespace Moba.Editor
         internal void Draw(BattleRulesConfig rules, AbilityConfig[] skills)
         {
             EditorGUILayout.HelpBox("使用当前全局草稿和磁盘上的技能。模拟一条新操作，状态和动作不会写入对局。", MessageType.Info);
-            var basic = rules.CompileBasicAttack();
             var exclusive = skills.Where(s => s.Conflict?.Group != AbilityActivationGroup.Independent).ToArray();
             var staged = exclusive.Where(s => AbilityConflictConfig.Phases(s).Any()).ToArray();
 
             AbilityConflictRules Pick(string label, ref int index, string first, AbilityConfig[] options)
             {
-                var names = new[] { first, "普攻" }.Concat(options.Select(s => $"{s.Id}  {s.Name}")).ToArray();
+                var names = new[] { first }.Concat(options.Select(s => $"{s.Id}  {s.Name}")).ToArray();
                 index = EditorGUILayout.Popup(label, index < names.Length ? index : 0, names);
-                return index == 0 ? null : index == 1 ? basic : rules.CompileSkill(options[index - 2]);
+                return index == 0 ? null : rules.CompileSkill(options[index - 1]);
             }
 
             var pending = Pick("待处理意图", ref _pending, "无", exclusive);
             var active = Pick("当前动作", ref _active, "无", staged);
             string key = null;
             BattleActionRule? action = null;
-            var activeConflict = _active > 1 ? staged[_active - 2].Conflict : null;
+            var activeConflict = _active > 0 ? staged[_active - 1].Conflict : null;
             ActionRuleConfig phaseOverride = null;
             if (active != null)
             {
@@ -47,14 +46,15 @@ namespace Moba.Editor
                     phases.Select(p => Title(p.ToString())).ToArray());
                 var phase = phases[_phase];
                 phaseOverride = activeConflict?.PhaseOverrides?.SingleOrDefault(row => row.Phase == phase.ToString());
-                key = (_active == 1 ? AbilityType.BasicAttack : AbilityType.Skill) + "." + phase;
+                key = (staged[_active - 1].IsBasicAttack ? AbilityType.BasicAttack : AbilityType.Skill) + "." + phase;
                 active.TryGetAction(phase, out var resolved);
                 action = resolved;
             }
             var incoming = Pick("新操作", ref _incoming, "移动", skills);
-            var operation = _incoming == 0 ? BattleOperation.Move : _incoming == 1 ? BattleOperation.BasicAttack
+            var operation = _incoming == 0 ? BattleOperation.Move : skills[_incoming - 1].IsBasicAttack ? BattleOperation.BasicAttack
                 : incoming.ActivationGroup == AbilityActivationGroup.Independent ? BattleOperation.Independent : BattleOperation.Skill;
-            bool repeat = _pending == 1 && _incoming == 1 && _active <= 1;
+            bool repeat = _pending > 0 && exclusive[_pending - 1].IsBasicAttack && operation == BattleOperation.BasicAttack
+                && (_active == 0 || staged[_active - 1].IsBasicAttack);
             if (repeat) _sameTarget = EditorGUILayout.ToggleLeft("与原普攻为同一目标，保留原序号和起手", _sameTarget);
 
             EditorGUILayout.Space();
@@ -68,14 +68,14 @@ namespace Moba.Editor
             _cleanse = EditorGUILayout.ToggleLeft("模拟净化，排除所有可净化状态", _cleanse);
             var states = rules.StatusRules.Where(s => _selected.Contains(s.Status) && !(_cleanse && s.Dispellable)).ToArray();
             var forced = states.Where(s => s.Priority > 0).OrderByDescending(s => s.Priority).FirstOrDefault();
-            var incomingTags = _incoming > 1 ? skills[_incoming - 2].ResolveTags() : default;
+            var incomingTags = _incoming > 0 ? skills[_incoming - 1].ResolveTags() : default;
             var blockedBy = states.Where(s => s.Blocks(operation, incomingTags)).ToArray();
             var interruptedBy = states.Where(s => key != null && s.Interrupt.Contains(key)).ToArray();
             var policy = BlockedIntentPolicy.Keep;
             if (pending != null)
             {
-                var kind = _pending == 1 ? BattleOperation.BasicAttack : BattleOperation.Skill;
-                var pendingTags = _pending > 1 ? exclusive[_pending - 2].ResolveTags() : default;
+                var kind = exclusive[_pending - 1].IsBasicAttack ? BattleOperation.BasicAttack : BattleOperation.Skill;
+                var pendingTags = exclusive[_pending - 1].ResolveTags();
                 foreach (var state in states.Where(s => s.Blocks(kind, pendingTags)))
                 {
                     var value = Enum.Parse<BlockedIntentPolicy>(state.BlockedIntent);
@@ -108,7 +108,7 @@ namespace Moba.Editor
                 out var intent, out var effect, repeat && _sameTarget && pending != null);
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("新操作仲裁 · " + Title(operation.ToString()), EditorStyles.boldLabel);
-            var intentOverride = pending != null && _pending > 1 ? exclusive[_pending - 2].Conflict?.IntentOverrides : null;
+            var intentOverride = pending != null ? exclusive[_pending - 1].Conflict?.IntentOverrides : null;
             EditorGUILayout.LabelField("意图规则", $"{Title(row[operation].ToString())}  ·  {Source(intentOverride?[operation])}");
             if (action.HasValue)
             {

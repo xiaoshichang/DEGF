@@ -329,11 +329,14 @@ namespace Moba.Editor
             }
             if (kind == AbilityNodeKind.CreateProjectile)
             {
-                node.ProjectileType = nameof(ProjectileType.Linear);
-                node.Speed = 18;
-                node.Limit = 1;
-                node.Range = _ability.CastRange;
-                node.Width = _ability.Shape.Width;
+                node.ProjectileType = _ability.IsBasicAttack ? nameof(ProjectileType.Tracking) : nameof(ProjectileType.Linear);
+                node.Speed = _ability.IsBasicAttack ? 12 : 18;
+                if (!_ability.IsBasicAttack)
+                {
+                    node.Limit = 1;
+                    node.Range = _ability.CastRange;
+                    node.Width = _ability.Shape.Width;
+                }
             }
             ArrayUtility.Add(ref Graph.Nodes, node);
             return node;
@@ -574,6 +577,7 @@ namespace Moba.Editor
                     AbilityNodeKind.ResetAttack => "Reset NextAttackTime",
                     AbilityNodeKind.ForEachEnemyInCircle => "CastVector → {Output}",
                     AbilityNodeKind.CreateBuff => node.OnTick == 0 ? "{Source} · {Duration} s" : "{Source} · {Duration} s\nTick · {TickInterval} s",
+                    AbilityNodeKind.CreateProjectile when node.ProjectileType == nameof(ProjectileType.Tracking) => "{ProjectileType} · {Speed} m/s",
                     AbilityNodeKind.CreateProjectile => "{ProjectileType} · {Speed} m/s\n{Range} m · 最多 {Limit} 人",
                     AbilityNodeKind.Loop => "{Expression} · 最多 {Limit} 次",
                     AbilityNodeKind.Branch or AbilityNodeKind.Condition => "{Expression}",
@@ -633,9 +637,9 @@ namespace Moba.Editor
                 return Edges(node).Any(child => Reaches(child, visited));
             }
 
-            var seen = new HashSet<int>();
-            if (Callbacks.Any(c => Graph.Sequence(c)?.Any(start => Reaches(start, seen)) == true))
-                yield return (null, GraphScope.Ability);
+            foreach (var callback in Callbacks)
+                if (Graph.Sequence(callback)?.Any(start => Reaches(start, new())) == true)
+                    yield return (null, callback == AbilityCallback.AbilityWindupEndSeq ? GraphScope.WindupEnd : GraphScope.Ability);
             foreach (var node in Graph.Nodes)
             {
                 foreach (var (port, _) in Schema(node).Ports)
@@ -667,7 +671,7 @@ namespace Moba.Editor
                         if (v.Type == type) yield return "Input." + v.Name;
             }
             if (output) yield break;
-            foreach (var property in GraphProperty.For(scope))
+            foreach (var property in GraphProperty.For(scope, _ability.IsBasicAttack))
                 if (property.Type == type) yield return property.Name;
         }
 
@@ -697,6 +701,12 @@ namespace Moba.Editor
 
         private void InspectField(AbilityNodeConfig n, FieldInfo field, NodeFieldAttribute options, GUIContent label)
         {
+            if (field.Name == nameof(AbilityNodeConfig.Presentation))
+            {
+                EditorGUILayout.LabelField(label, EditorStyles.boldLabel);
+                PresentationCueEditorWindow.DrawBindings(ref n.Presentation, n.Type);
+                return;
+            }
             if (field.Name == nameof(AbilityNodeConfig.Inputs))
             {
                 EditorGUILayout.HelpBox("inputs 在创建时从当前上下文取值，实例内只读。variables 每个实例独立。用 OwnerAbility.变量名 共享原施法的数据。", MessageType.None);
@@ -712,6 +722,15 @@ namespace Moba.Editor
             EditorGUI.BeginChangeCheck();
             if (options.Variable.HasValue) value = VariableChoice(label, (string)value,
                 Choices(n, options.Variable.Value, field.Name == nameof(AbilityNodeConfig.Output)));
+            else if (field.Name == nameof(AbilityNodeConfig.ProjectileType))
+            {
+                value = EnumName(label, typeof(ProjectileType), (string)value);
+                if ((string)value == nameof(ProjectileType.Tracking) && n.ProjectileType != (string)value)
+                {
+                    n.Width = n.Range = 0;
+                    n.Limit = 0;
+                }
+            }
             else if (options.Choices != null)
                 value = EnumName(label, options.Choices, (string)value);
             else if (field.FieldType == typeof(int)) value = EditorGUILayout.IntField(label, (int)value);
@@ -751,7 +770,12 @@ namespace Moba.Editor
             try
             {
                 foreach (var (field, options, label) in Schema(n).Fields)
-                    if (!options.Port && field.FieldType != typeof(int[])) InspectField(n, field, options, label);
+                {
+                    if (options.Port || field.FieldType == typeof(int[])) continue;
+                    if (Kind(n) == AbilityNodeKind.CreateProjectile && n.ProjectileType == nameof(ProjectileType.Tracking) &&
+                        field.Name is nameof(n.Limit) or nameof(n.Width) or nameof(n.Range)) continue;
+                    InspectField(n, field, options, label);
+                }
             }
             finally { EditorGUIUtility.labelWidth = old; }
         }

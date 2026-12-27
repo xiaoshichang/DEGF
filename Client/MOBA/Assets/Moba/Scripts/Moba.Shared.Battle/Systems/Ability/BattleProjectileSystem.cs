@@ -15,6 +15,7 @@ namespace Moba.Battle
         [BattleProperty] public int Damage;
         // 出手时强化已被消费，飞行中的箭独立保留表现标记。
         [BattleProperty] public bool Empowered;
+        [BattleProperty] public int NodeId;
         [BattleProperty] public AbilitySlot Slot;
         [BattleProperty] public FixedVector2 Step;
     }
@@ -22,6 +23,9 @@ namespace Moba.Battle
     /// <summary>共用身份、时间与速度积分。各类弹道自行判定目标、推进轨迹及终止条件。</summary>
     public abstract class BattleProjectile
     {
+        internal ProjectileGraph Graph { get; }
+        internal ProjectileContext Context => Graph.Context;
+        internal int NodeId => Graph.Node.Data.Id;
         public uint Id { get; }
         public BattleEffectContext Origin { get; }
         public FixedVector2 Position { get; protected set; }
@@ -29,16 +33,17 @@ namespace Moba.Battle
         internal FixedPoint Remainder { get; private set; }
         internal virtual BattleEntityId Target => default;
         internal virtual FixedPoint Damage => 0;
-        internal virtual AbilitySlot Slot => AbilitySlot.BasicAttack;
+        internal AbilitySlot Slot => Context.OwnerAbility.Spec.Slot;
         internal virtual FixedVector2 Step => default;
         protected FixedPoint StepDistance => (Speed + Remainder) / BattleInstance.FrameRate;
 
-        internal BattleProjectile(uint id, FixedVector2 origin, FixedPoint speed, BattleEffectContext source)
+        internal BattleProjectile(ProjectileGraph graph)
         {
-            Id = id;
-            Position = origin;
-            Speed = speed;
-            Origin = source;
+            Graph = graph;
+            Id = Context.ProjectileId;
+            Position = Context.Caster.Transform.Position;
+            Speed = graph.Node.Data.Speed;
+            Origin = Context.Origin;
         }
 
         internal bool Advance(BattleInstance battle, BattleEntitySystem entities)
@@ -52,23 +57,17 @@ namespace Moba.Battle
             return active;
         }
 
-        internal virtual void OnDestroy() { }
+        internal void OnDestroy() => Graph.Destroy();
         internal abstract bool Move(BattleInstance battle, BattleEntitySystem entities, FixedPoint distance);
     }
 
     internal sealed class TrackingProjectile : BattleProjectile
     {
-        private readonly BattleDamageRequest _hit;
-        internal override BattleEntityId Target => _hit.Target;
-        internal override FixedPoint Damage => _hit.Amount;
-        internal bool Empowered { get; }
+        internal override BattleEntityId Target => Context.OwnerAbility.Target.EntityId;
+        internal override FixedPoint Damage => Context.Cast.AttackDamage;
+        internal bool Empowered => Context.Cast.Empowered;
 
-        internal TrackingProjectile(uint id, FixedVector2 origin, FixedPoint speed, in BattleDamageRequest hit, bool empowered)
-            : base(id, origin, speed, hit.Context)
-        {
-            _hit = hit;
-            Empowered = empowered;
-        }
+        internal TrackingProjectile(ProjectileGraph graph) : base(graph) { }
 
         internal override bool Move(BattleInstance battle, BattleEntitySystem entities, FixedPoint distance)
         {
@@ -76,7 +75,9 @@ namespace Moba.Battle
                 !BattleTargetRules.IsSelectable(target)) return false;
             Position = FixedVector2.MoveTowards(Position, target.Transform.Position, distance);
             if (Position != target.Transform.Position) return true;
-            battle.GetSystem<BattleSettlementSystem>().Enqueue(_hit);
+            battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, Target, 0, Origin.Instigator,
+                Origin.ActionSequence, Slot, Position, NodeId, Id));
+            Graph.Hit(Target, Position, 0);
             return false;
         }
     }
@@ -102,12 +103,6 @@ namespace Moba.Battle
             return true;
         }
 
-        internal void Launch(FixedVector2 origin, FixedPoint speed, in BattleDamageRequest hit, bool empowered)
-        {
-            if (HasSpace(hit.Context.Instigator))
-                _active.Add(new TrackingProjectile(checked(++LastId), origin, speed, hit, empowered));
-        }
-
         internal bool CreateProjectile(AbilityContext source, CreateProjectileNode node, GraphValue[] inputs)
         {
             if (!HasSpace(source.Caster.Id)) return false;
@@ -115,6 +110,7 @@ namespace Moba.Battle
             _active.Add(node.Data.ProjectileType switch
             {
                 ProjectileType.Linear => new LinearProjectile(graph),
+                ProjectileType.Tracking => new TrackingProjectile(graph),
                 _ => throw new System.ArgumentOutOfRangeException(nameof(node))
             });
             graph.Launch();
@@ -122,7 +118,17 @@ namespace Moba.Battle
         }
 
         // 仅锁定该目标的弹道随其死亡清理。
-        internal void InvalidateTarget(BattleEntityId id) => _active.RemoveAll(p => p.Target == id);
+        internal void InvalidateTarget(BattleEntityId id)
+        {
+            int keep = 0;
+            for (int i = 0; i < _active.Count; ++i)
+            {
+                var shot = _active[i];
+                if (shot.Target == id) shot.OnDestroy();
+                else _active[keep++] = shot;
+            }
+            _active.RemoveRange(keep, _active.Count - keep);
+        }
 
         public override void FixedTick(in FixedFrameContext context)
         {
@@ -148,6 +154,7 @@ namespace Moba.Battle
                 {
                     Id = shot.Id, ActionSequence = shot.Origin.ActionSequence, TargetId = shot.Target.Value,
                     Empowered = shot is TrackingProjectile { Empowered: true },
+                    NodeId = shot.NodeId,
                     Position = shot.Position, LaunchTime = shot.Origin.CommitTime, Damage = shot.Damage.ToInt(),
                     Slot = shot.Slot, Step = shot.Step
                 });

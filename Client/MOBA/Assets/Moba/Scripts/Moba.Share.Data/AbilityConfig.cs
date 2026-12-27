@@ -43,6 +43,22 @@ namespace Moba.Share.Data
             (FixedPoint)AngleDegrees, (FixedPoint)Distance);
     }
 
+    /// <summary>只保存客户端 Cue 标识。表现引用不进入战斗定义和逻辑摘要。</summary>
+    [Serializable, DataContract]
+    public sealed class PresentationBindings
+    {
+        [DataMember(Name = "windup", EmitDefaultValue = false)] public string Windup;
+        [DataMember(Name = "commit", EmitDefaultValue = false)] public string Commit;
+        [DataMember(Name = "recovery", EmitDefaultValue = false)] public string Recovery;
+        [DataMember(Name = "abort", EmitDefaultValue = false)] public string Abort;
+        [DataMember(Name = "active", EmitDefaultValue = false)] public string Active;
+        [DataMember(Name = "hit", EmitDefaultValue = false)] public string Hit;
+        [DataMember(Name = "destroy", EmitDefaultValue = false)] public string Destroy;
+        [DataMember(Name = "refresh", EmitDefaultValue = false)] public string Refresh;
+        [DataMember(Name = "remove", EmitDefaultValue = false)] public string Remove;
+        [DataMember(Name = "land", EmitDefaultValue = false)] public string Land;
+    }
+
     /// <summary>技能静态配置。施法距离用米，时长用秒，充能上限为 0 表示不使用充能。</summary>
     [Serializable, DataContract]
     [JsonConfig("Ability", Key = nameof(Id))]
@@ -85,16 +101,28 @@ namespace Moba.Share.Data
 
         [DataMember(Name = "graph", Order = 19, EmitDefaultValue = false)] public AbilityGraphConfig Graph;
 
+        [DataMember(Name = "presentation", Order = 20, EmitDefaultValue = false)] public PresentationBindings Presentation;
+
+        [DataMember(Name = "attackType", Order = 21, EmitDefaultValue = false)] public string AttackType;
+        public bool IsBasicAttack => AttackType != null;
+
         public BattleTagContainer ResolveTags() => BattleTagContainer.Parse(Tags, BattleTags.Ability);
 
         partial void ValidateConfig()
         {
-            if (Id == Ability.MeleeBasicAttack.Id || Id == Ability.RangedBasicAttack.Id)
-                throw new InvalidDataException($"技能 ID {Id} 已由内置普攻占用。");
             if (string.IsNullOrWhiteSpace(Name) || string.IsNullOrWhiteSpace(Description))
                 throw new InvalidDataException("技能名称和描述不能为空。");
             var target = AbilityOperationOptions.Validate(this);
-            if (!ValidNumber(CastRange) || (target == AbilityTargetType.Self ? CastRange != 0 : CastRange == 0))
+            if (IsBasicAttack)
+            {
+                BattleRulesConfig.Parse<BasicAttackType>(AttackType, "attackType");
+                if (Graph == null || target != AbilityTargetType.Enemy || InputMode != nameof(AbilityInputMode.SelectTarget) ||
+                    IndicatorType != nameof(AbilityIndicatorType.None) || OutOfRangePolicy != nameof(AbilityOutOfRangePolicy.Chase))
+                    throw new InvalidDataException("普攻需要节点图、Enemy 目标、SelectTarget、None 指示器及 Chase 策略。");
+                if (CastRange != 0 || CastPointSeconds != 0 || CooldownSeconds != 0 || ManaCost != 0 || MaxCharges != 0)
+                    throw new InvalidDataException("普攻射程、前摇和攻击间隔读取英雄属性，技能数值及消耗、充能须为零。");
+            }
+            else if (!ValidNumber(CastRange) || (target == AbilityTargetType.Self ? CastRange != 0 : CastRange == 0))
                 throw new InvalidDataException("自身技能距离必须为 0，其他技能距离必须为正数（米），最多四位小数。");
             Shape.Validate(Enum.Parse<AbilityIndicatorType>(IndicatorType), CastRange);
             if (ManaCost < 0)
@@ -114,7 +142,7 @@ namespace Moba.Share.Data
         internal static bool ValidNumber(double value) =>
             value >= 0 && value <= int.MaxValue / 10000.0 && Math.Round(value, 4) == value;
 
-        internal Ability CreateAbility()
+        public Ability CreateAbility()
         {
             var trigger = InputMode switch
             {
@@ -125,7 +153,7 @@ namespace Moba.Share.Data
             return new Ability(Id, Enum.Parse<AbilityTargetType>(TargetType), Enum.Parse<AbilityOutOfRangePolicy>(OutOfRangePolicy),
                 trigger, (FixedPoint)CastRange, ManaCost, (FixedPoint)CooldownSeconds, (FixedPoint)CastPointSeconds,
                 (FixedPoint)RecoverySeconds, MaxCharges, (FixedPoint)RechargeSeconds, Shape.Build(), ResolveTags(), Graph?.Build(this),
-                ManaCostTiming, CooldownStartTiming);
+                ManaCostTiming, CooldownStartTiming, IsBasicAttack ? Enum.Parse<BasicAttackType>(AttackType) : null);
         }
     }
 }

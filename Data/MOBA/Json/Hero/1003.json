@@ -17,11 +17,6 @@
     "collisionRadius": 0.5,
     "pathingRadius": 0.5
   },
-  "basicAttack": {
-    "type": "Ranged",
-    "recoverySeconds": 0.3,
-    "projectileSpeed": 12
-  },
   "presentation": {
     "prefabPath": "Moba/Asb/Character/Mage/Mage.prefab",
     "iconPath": "Moba/Asb/Character/Mage/Icon.png"
@@ -38,6 +33,10 @@
     {
       "slot": "Skill3",
       "abilityId": 100303
+    },
+    {
+      "slot": "BasicAttack",
+      "abilityId": 2
     }
   ]
 }

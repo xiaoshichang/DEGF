@@ -38,7 +38,7 @@
         "shieldAbsorbed": 56
       }
     },
-    {"at": 0.8, "events": [{"type": "ShieldAbsorbed", "target": 6, "source": 1, "amount": 56}]},
+    {"at": 0.8, "events": [{"type": "SkillHit", "target": 6, "source": 1, "action": 1}, {"type": "ShieldAbsorbed", "target": 6, "source": 1, "amount": 56}]},
     {
       "at": 1.1,
       "actor": 1,

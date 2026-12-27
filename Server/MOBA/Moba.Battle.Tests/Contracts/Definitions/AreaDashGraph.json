@@ -23,8 +23,13 @@
     }}}
   ],
   "checks": {
-    "rain": {"stable": true, "windupEnd": [1, 2], "buffs": [{"slow": 0.35, "attackMultiplier": 0, "refreshSameSource": true}]},
-    "dash": {"stable": true, "windupEnd": [1], "buffs": [{"slow": 0, "attackMultiplier": 1.5, "refreshSameSource": true}]},
+    "rain": {"stable": true, "windupCue": "Cue.Ability.ArrowRain.Windup", "commitCue": "Cue.Ability.ArrowRain.Impact",
+      "nodeCues": [{"type": "CreateBuff", "active": "Cue.Buff.Slow", "hit": null, "land": null}],
+      "windupEnd": [1, 2], "buffs": [{"slow": 0.35, "attackMultiplier": 0, "refreshSameSource": true}]},
+    "dash": {"stable": true,
+      "nodeCues": [{"type": "Dash", "active": "Cue.Ability.Dash", "hit": null, "land": "Cue.Ability.Dash.Land"},
+                   {"type": "CreateBuff", "active": "Cue.Buff.EmpoweredAttack", "hit": null, "land": null}],
+      "windupEnd": [1], "buffs": [{"slow": 0, "attackMultiplier": 1.5, "refreshSameSource": true}]},
     "extra": false, "direction": false, "slow": false, "multiplier": false
   }
 }

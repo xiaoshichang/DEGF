@@ -14,7 +14,6 @@ namespace Moba.Share.Data
         [DataMember(Name = "title", Order = 2, IsRequired = true)] public string Title;
         [DataMember(Name = "role", Order = 3, IsRequired = true)] public string Role;
         [DataMember(Name = "attributes", Order = 4, IsRequired = true)] public HeroAttributeConfig Attributes;
-        [DataMember(Name = "basicAttack", Order = 5, IsRequired = true)] public BasicAttackConfig BasicAttack;
         [DataMember(Name = "presentation", Order = 6, IsRequired = true)] public HeroPresentationConfig Presentation;
         [DataMember(Name = "abilities", Order = 7, IsRequired = true)] public HeroAbilityConfig[] Abilities;
     }
@@ -41,14 +40,6 @@ namespace Moba.Share.Data
         [DataMember(Name = "attackWindupSeconds", Order = 9, IsRequired = true)] public double AttackWindupSeconds;
         [DataMember(Name = "collisionRadius", Order = 10, IsRequired = true)] public double CollisionRadius;
         [DataMember(Name = "pathingRadius", Order = 11, IsRequired = true)] public double PathingRadius;
-    }
-
-    [Serializable, DataContract]
-    public sealed class BasicAttackConfig
-    {
-        [DataMember(Name = "type", Order = 0, IsRequired = true)] public string Type;
-        [DataMember(Name = "recoverySeconds", Order = 1, IsRequired = true)] public double RecoverySeconds;
-        [DataMember(Name = "projectileSpeed", Order = 2, EmitDefaultValue = false)] public double ProjectileSpeed;
     }
 
     [Serializable, DataContract]

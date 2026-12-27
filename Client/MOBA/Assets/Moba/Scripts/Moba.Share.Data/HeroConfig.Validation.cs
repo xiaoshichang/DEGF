@@ -36,28 +36,19 @@ namespace Moba.Share.Data
             {
                 throw new InvalidDataException("普攻间隔必须为正数，前摇须在 0 和间隔之间（秒）。");
             }
-            if (BasicAttack.Type != "Melee" && BasicAttack.Type != "Ranged")
-            {
-                throw new InvalidDataException("普攻类型必须是 Melee 或 Ranged。");
-            }
-            if (!AbilityConfig.ValidNumber(BasicAttack.RecoverySeconds))
-                throw new InvalidDataException("普攻后摇秒数必须非负，最多四位小数且不能超出定点范围。");
-            if (!AbilityConfig.ValidNumber(BasicAttack.ProjectileSpeed) ||
-                (BasicAttack.Type == "Ranged") != (BasicAttack.ProjectileSpeed > 0))
-                throw new InvalidDataException("远程普攻弹速必须为正，近战必须为 0，最多四位小数且不能超出定点范围。");
             if (!AssetPath(Presentation.PrefabPath) || !AssetPath(Presentation.IconPath))
             {
                 throw new InvalidDataException("模型和头像必须使用 Moba/Asb/ 下的资源路径。");
             }
-            if (Abilities.Length != 3)
+            if (Abilities.Length != 4)
             {
-                throw new InvalidDataException("必须配置 Skill1、Skill2、Skill3 三个技能槽。");
+                throw new InvalidDataException("必须配置 BasicAttack、Skill1、Skill2、Skill3 四个技能槽。");
             }
             var slots = new HashSet<string>();
             var ids = new HashSet<int>();
             foreach (var binding in Abilities)
             {
-                if (binding == null || binding.Slot is not (nameof(AbilitySlot.Skill1) or nameof(AbilitySlot.Skill2) or nameof(AbilitySlot.Skill3))
+                if (binding == null || binding.Slot is not (nameof(AbilitySlot.BasicAttack) or nameof(AbilitySlot.Skill1) or nameof(AbilitySlot.Skill2) or nameof(AbilitySlot.Skill3))
                     || !slots.Add(binding.Slot))
                 {
                     throw new InvalidDataException($"无效或重复的技能槽「{binding?.Slot}」。");
@@ -75,6 +66,8 @@ namespace Moba.Share.Data
             {
                 if (!abilities.TryGetValue(binding.AbilityId, out var ability))
                     return $"英雄 {Id} 的 {binding.Slot} 引用了不存在的技能 {binding.AbilityId}。";
+                if ((binding.Slot == nameof(AbilitySlot.BasicAttack)) != ability.IsBasicAttack)
+                    return $"英雄 {Id} 的 {binding.Slot} 与技能 {binding.AbilityId} 的类型不匹配。";
                 if (ability.ManaCost > Attributes.MaxMana)
                     return $"英雄 {Id} 的 {binding.Slot} 技能 {binding.AbilityId} 消耗超过最大法力。";
             }

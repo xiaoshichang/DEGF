@@ -14,7 +14,7 @@ namespace Moba.Editor
     {
         internal static event Action Saved;
         private static string DataRoot => HeroEditorWindow.DataRoot;
-        private static readonly string[] Tabs = { "基础配置", "操作方式", "冲突规则", "技能行为" };
+        private static readonly string[] Tabs = { "基础配置", "操作方式", "冲突规则", "技能行为", "技能表现" };
 
         [SerializeField] private AbilityConfig _ability;
         [SerializeField] private long _writeTime;
@@ -112,6 +112,7 @@ namespace Moba.Editor
                 }
 
                 BattleRulesConfigLoader.Load(DataRoot).CompileSkill(_ability);
+                PresentationCueEditorWindow.ValidateBindings(_ability, PresentationCueEditorWindow.Catalog);
                 AbilityConfigLoader.Save(_ability, DataRoot);
                 _writeTime = File.GetLastWriteTimeUtc(FilePath).Ticks;
                 SetDirty(false);
@@ -199,6 +200,19 @@ namespace Moba.Editor
                 case 0: DrawConfig(); break;
                 case 1: DrawOperation(); break;
                 case 2: DrawConflict(); break;
+                case 4:
+                    if (GUILayout.Button("打开表现 Cue 编辑器")) PresentationCueEditorWindow.Open(null);
+                    EditorGUILayout.LabelField("Ability", EditorStyles.boldLabel);
+                    PresentationCueEditorWindow.DrawBindings(ref _ability.Presentation);
+                    if (_ability.Graph != null)
+                        foreach (var node in _ability.Graph.Nodes)
+                        {
+                            if (Kind(node) is not (AbilityNodeKind.CreateProjectile or AbilityNodeKind.CreateBuff or AbilityNodeKind.Dash)) continue;
+                            EditorGUILayout.Space();
+                            EditorGUILayout.LabelField(NodeTitle(node), EditorStyles.boldLabel);
+                            PresentationCueEditorWindow.DrawBindings(ref node.Presentation, node.Type);
+                        }
+                    break;
             }
             if (EditorGUI.EndChangeCheck()) SetDirty(true);
             string error = AbilityConfigLoader.Validate(_ability);
@@ -228,6 +242,14 @@ namespace Moba.Editor
             EditorGUILayout.LabelField("description");
             _ability.Description = EditorGUILayout.TextArea(_ability.Description, EditorStyles.textArea, GUILayout.MinHeight(58));
             EditorGUILayout.Space();
+            if (_ability.IsBasicAttack)
+            {
+                EditorGUILayout.LabelField(nameof(AbilityType), nameof(AbilityType.BasicAttack));
+                _ability.AttackType = EnumName(new GUIContent("attackType"), typeof(BasicAttackType), _ability.AttackType);
+                _ability.RecoverySeconds = EditorGUILayout.DoubleField("recoverySeconds", _ability.RecoverySeconds);
+                EditorGUILayout.HelpBox("射程、攻击间隔和前摇读取英雄属性。出手时 AttackDamage 已计入强化倍率，Empowered 为 1 表示强化普攻。", MessageType.Info);
+                return;
+            }
             EditorGUILayout.LabelField("施法", EditorStyles.boldLabel);
             _ability.ManaCost = EditorGUILayout.IntField("manaCost", _ability.ManaCost);
             _ability.ManaCostTiming = EnumField("manaCostTiming", _ability.ManaCostTiming);
@@ -246,6 +268,15 @@ namespace Moba.Editor
         private void DrawOperation()
         {
             EditorGUILayout.Space();
+            if (_ability.IsBasicAttack)
+            {
+                EditorGUILayout.LabelField("activationPolicy", nameof(AbilityActivationPolicy.Repeat));
+                EditorGUILayout.LabelField("targetType", _ability.TargetType);
+                EditorGUILayout.LabelField("inputMode", _ability.InputMode);
+                EditorGUILayout.LabelField("outOfRangePolicy", _ability.OutOfRangePolicy);
+                EditorGUILayout.HelpBox("普攻由攻击指令和自动选敌触发。出手前持续确认目标，超距时交给追击。", MessageType.Info);
+                return;
+            }
             EditorGUILayout.LabelField(nameof(AbilityOperationOptions), EditorStyles.boldLabel);
             _ability.TargetType = DrawOption<AbilityTargetType>("targetType", _ability.TargetType, AbilityOperationOptions.Targets);
             EditorGUILayout.Space();

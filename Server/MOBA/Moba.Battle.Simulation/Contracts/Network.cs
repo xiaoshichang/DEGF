@@ -122,6 +122,11 @@ internal sealed partial class ContractRun
                 var changed = new BattleFrameSnapshot(packet.ServerFrameID, packet.ServerTimeUs, 0, BattleFrameSnapshot.NoInputMargin,
                     packet.Type, Convert.FromHexString(d.Text("hex")));
                 return codec.TryDecode(changed, frames.States[frame - 1], new BattleFrameState());
+            case "skillEvents":
+                return frames.States[frame].Events.ToArray()
+                    .Where(e => e.Type is BattleEventType.SkillCommitted or BattleEventType.SkillHit)
+                    .Select(e => new { type = e.Type.ToString(), slot = e.Slot.ToString(), node = e.NodeId,
+                        point = Position(e.Point), destroyed = e.DestroyedProjectileId });
             case "consume":
                 var result = new List<object>();
                 cursor.Align((ulong)d.Int("oldest", 1));

@@ -54,7 +54,7 @@
     },
     {"at": 0.3, "events": [{"type": "BasicAttackReleased", "target": 6, "source": 1, "action": 1}]},
     {"at": 0.3333, "events": []},
-    {"at": 0.8, "events": [{"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
+    {"at": 0.8, "events": [{"type": "SkillHit", "target": 6, "source": 1, "action": 1}, {"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
     {
       "at": 0.6,
       "until": 1.2,
@@ -123,7 +123,7 @@
         },
         {"at": 0.3, "events": [{"type": "BasicAttackReleased", "target": 6, "source": 1, "action": 1}]},
         {"at": 0.3333, "events": []},
-        {"at": 0.8, "events": [{"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
+        {"at": 0.8, "events": [{"type": "SkillHit", "target": 6, "source": 1, "action": 1}, {"type": "HealthLost", "target": 6, "source": 1, "amount": 56}]},
         {
           "at": 0.6,
           "until": 1.2,

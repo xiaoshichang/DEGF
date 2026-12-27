@@ -154,8 +154,6 @@ namespace Moba.Battle
                 Add(a.CollisionRadius.Raw);
                 Add(definition.PathingRadius.Raw);
                 AddAbility(definition.BasicAttack);
-                Add(definition.AttackRecoverySeconds.Raw);
-                Add(definition.AttackProjectileSpeed.Raw);
                 AddAbility(definition.Skill1);
                 AddAbility(definition.Skill2);
                 AddAbility(definition.Skill3);
@@ -185,7 +183,7 @@ namespace Moba.Battle
                 var definition = hero.Definition;
                 var rules = definition.ConflictRules;
                 AddIntent(rules.EmptyIntent);
-                AddRules(rules.BasicAttack);
+                AddRules(rules[definition.BasicAttack]);
                 AddRules(rules[definition.Skill1]);
                 AddRules(rules[definition.Skill2]);
                 AddRules(rules[definition.Skill3]);

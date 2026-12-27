@@ -9,8 +9,8 @@ namespace Moba.Client
         private readonly Transform _root;
         private readonly float _baseRadius;
         private Transform _highlight;
-        private readonly LineRenderer _teamRing;
 
+        internal Transform Root => _root;
         internal Animator Model { get; }
         internal Sprite Icon { get; }
         internal Vector3 Position => _root.position;
@@ -36,7 +36,7 @@ namespace Moba.Client
             {
                 AddShadow(_root, quad, shadow);
             }
-            _teamRing = Ring(_root, teamRing, .59f, .055f);
+            Ring(_root, teamRing, .59f, .055f);
             if (localRing != null)
             {
                 _highlight = Ring(_root, localRing, .73f, .08f).transform;
@@ -62,12 +62,6 @@ namespace Moba.Client
             _highlight.SetParent(target._root, false);
             target._highlight = _highlight;
             _highlight = null;
-        }
-
-        internal void ShowRelease(float pulse)
-        {
-            float width = .055f + .065f * pulse;
-            if (_teamRing.widthMultiplier != width) _teamRing.widthMultiplier = width;
         }
 
         private static LineRenderer Ring(Transform parent, Material material, float radius, float width)

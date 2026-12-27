@@ -28,7 +28,37 @@ namespace Moba.Client
             foreach (var hero in heroes) _slots.Add(hero.EntityId.Value, hero.Seat.SeatId - 1);
         }
 
-        internal void Render(in BattlePresentationFrame frame)
+        // 直接由箭的当前姿态和飞行时间画出尾迹。复用模型、暂停和跳帧都不会把两枚箭连在一起。
+        private static void DrawTrail(BattleIndicatorRenderer draw, Vector3 center, Vector3 forward,
+            float distance, bool empowered)
+        {
+            var side = BattleIndicatorRenderer.Right(forward);
+            if (empowered)
+            {
+                var gold = new Color(1, .53f, .035f);
+                float length = Mathf.Min(1.65f, .28f + distance);
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    var offset = side * sign;
+                    draw.Streak(center - forward * length + offset * .31f,
+                        center + forward * .27f + offset * .075f, .14f, gold);
+                }
+                draw.Tip(center + forward * .63f, forward, .32f, new Color(1, .91f, .39f));
+                return;
+            }
+
+            var cyan = new Color(.015f, .73f, 1);
+            var head = center + forward * .64f;
+            var tail = center - forward * Mathf.Min(2.65f, .32f + distance);
+            draw.Streak(tail, head, .30f, cyan);
+            // 两道向后掠的侧翼使贯阵神箭在与普攻交叠时仍有独立轮廓。
+            var wing = center - forward * .54f;
+            draw.Streak(wing + side * .48f, head, .16f, cyan);
+            draw.Streak(wing - side * .48f, head, .16f, cyan);
+            draw.Tip(head + forward * .14f, forward, .39f, new Color(.74f, .98f, 1));
+        }
+
+        internal void Render(in BattlePresentationFrame frame, BattleIndicatorRenderer draw)
         {
             int used = 0;
             var states = frame.RenderAlpha >= 1 ? frame.NextHeroes : frame.Heroes;
@@ -57,8 +87,16 @@ namespace Moba.Client
                         _views.Add(arrow);
                     }
                     var view = _views[used++];
-                    view.SetPositionAndRotation(BattleHeroPose.ToWorld(position) + Vector3.up * LaneArrowPose.Height,
-                        Quaternion.LookRotation(BattleHeroPose.ToWorld(direction)));
+                    var center = BattleHeroPose.ToWorld(position) + Vector3.up * LaneArrowPose.Height;
+                    var forward = BattleHeroPose.ToWorld(direction).normalized;
+                    view.SetPositionAndRotation(center, Quaternion.LookRotation(forward));
+                    if (shot.Empowered || _heroes[i].Definition[shot.Slot].Id == 100201)
+                    {
+                        float age = (float)(frame.RenderSeconds - BattleAttackSampling.StepTime(shot.LaunchTime));
+                        float speed = shot.Empowered ? _heroes[i].Definition.AttackProjectileSpeed.ToFloat()
+                            : BattleHeroPose.ToWorld(shot.Step).magnitude * BattleInstance.FrameRate;
+                        DrawTrail(draw, center, forward, age * speed, shot.Empowered);
+                    }
                     view.gameObject.SetActive(true);
                 }
             }

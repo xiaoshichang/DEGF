@@ -7,7 +7,7 @@ namespace Moba.Battle
     public static class BattleAttackSampling
     {
         // 前摇到期后的首个逻辑步才出手，不能用未量化的配置时长提前越过出手姿势。
-        private static double StepTime(FixedPoint time) =>
+        public static double StepTime(FixedPoint time) =>
             ((time.Raw * BattleInstance.FrameRate + FixedPoint.Scale - 1) / FixedPoint.Scale) / (double)BattleInstance.FrameRate;
 
         public static double ClipProgress(FixedPoint start, FixedPoint windup, FixedPoint recovery,

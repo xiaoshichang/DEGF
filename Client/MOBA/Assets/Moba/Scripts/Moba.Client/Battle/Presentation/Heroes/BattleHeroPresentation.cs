@@ -9,6 +9,7 @@ namespace Moba.Client
     internal sealed class BattleHeroPresentation
     {
         private BattleHeroView[] _views;
+        private IReadOnlyList<HeroInitData> _heroes;
         private BattleAnimationSampler _animations;
         private readonly (float, float, float, float)[] _healthBarEnds = new (float, float, float, float)[BattleSeat.Capacity];
         private readonly float[] _manaFractions = new float[BattleSeat.Capacity];
@@ -40,6 +41,7 @@ namespace Moba.Client
             BattleNavigationSystem navigation)
         {
             _navigation = navigation;
+            _heroes = heroes;
             _views = new BattleHeroView[heroes.Count];
             var blue = scene.Load<Material>(BattleSceneView.MapFolder + "Dawn.mat");
             var red = scene.Load<Material>(BattleSceneView.MapFolder + "Dusk.mat");
@@ -112,6 +114,10 @@ namespace Moba.Client
             LocalSlot = slot;
         }
 
+        // 滑步和落地后摇共用 Attack 动画，播放轴追上前仍需使用本人已还原的位移。
+        private bool IsDash(int slot, BattleActionState action) => action.CommandSeq != 0 &&
+            _heroes[slot].Definition[action.Slot].Graph?.HasDash == true;
+
         internal void Render(in BattlePresentationFrame frame, float? maxTurnDegrees)
         {
             if (frame.Heroes.IsEmpty) return;
@@ -124,7 +130,8 @@ namespace Moba.Client
                 SampleAttributes(i, displayed, frame.RenderSeconds);
                 if (i == frame.PredictedSlot && displayed.LifeState == BattleLifeState.Alive &&
                     frame.PredictedCurrent.LifeState == BattleLifeState.Alive &&
-                    ((frame.CancelledAttack != 0 && displayed.Action.ActionSequence == frame.CancelledAttack) ||
+                    (IsDash(i, displayed.Action) || IsDash(i, frame.PredictedCurrent.Action) ||
+                     (frame.CancelledAttack != 0 && displayed.Action.ActionSequence == frame.CancelledAttack) ||
                      (displayed.CurrentAnimation.Type != BattleAnimationType.Attack &&
                         (frame.AttackWindup.HasValue || frame.PredictedCurrent.CurrentAnimation.Type != BattleAnimationType.Attack))))
                 {
@@ -182,6 +189,7 @@ namespace Moba.Client
             LocalAttributes = default;
             ResetCorrection();
             _views = null;
+            _heroes = null;
             _navigation = null;
         }
     }

@@ -494,7 +494,7 @@ MonoBehaviour:
       Value: 0
     Executed: []
     Removed: []
-  - Id: Cue.Projectile.Empowered
+  - Id: Cue.Projectile.100204
     OnActive: []
     WhileActive:
     - Type: 0
@@ -835,6 +835,55 @@ MonoBehaviour:
       Offset: {x: 0, y: 0, z: 0}
       Rotation: {x: 0, y: 0, z: 0}
       Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property: 
+      Value: 0
+    Removed: []
+  - Id: Cue.Attack.100204.Release
+    OnActive: []
+    WhileActive: []
+    Executed:
+    - Type: 0
+      Anchor: 1
+      Socket: 
+      Start: 0
+      Duration: 0.12
+      Speed: 1
+      Prefab: {fileID: 96980921324804800, guid: 6ce71266562391c42b516d9cd36ec619, type: 3}
+      EnemyPrefab: {fileID: 5907172312617458178, guid: 3ea96e06e45e1f047b6c528f1e2415d7, type: 3}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1.25, y: 1.25, z: 1.25}
+      AlignRotation: 0
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property: 
+      Value: 0
+    - Type: 0
+      Anchor: 1
+      Socket: 
+      Start: 0
+      Duration: 0.14
+      Speed: 1
+      Prefab: {fileID: 4854027272545237569, guid: 91fad869f4c038a48b2d719eff427ac3, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 0.86, y: 0.86, z: 0.86}
       AlignRotation: 0
       ScaleByRadius: 0
       Sound: {fileID: 0}

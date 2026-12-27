@@ -105,7 +105,7 @@ namespace Moba.Client
         private GameplayCueConfig PhaseCue(int slot, BattleActionState action)
         {
             if (action.CommandSeq == 0) return null;
-            int id = _initial[slot].Definition[action.Slot].Id;
+            int id = action.AbilityId;
             var binding = _skills[id].Presentation;
             return Find(action.Phase switch
             {
@@ -118,7 +118,7 @@ namespace Moba.Client
 
         private GameplayCueParameters PhaseSource(int slot, BattleActionState action, Pose pose)
         {
-            var ability = _initial[slot].Definition[action.Slot];
+            var ability = _initial[slot].Definition.Resolve(action.Slot, action.AbilityId);
             bool dash = action.Phase == AbilityPhase.Dashing;
             var host = action.Slot == AbilitySlot.BasicAttack ? CueHost.Attack : dash ? CueHost.Dash : CueHost.Ability;
             return new GameplayCueParameters(host, slot, slot, pose,
@@ -129,7 +129,7 @@ namespace Moba.Client
         private GameplayCueParameters BuffSource(int slot, BattleBuffState buff, Pose pose)
         {
             int caster = _slots[buff.SourceId];
-            var ability = _initial[caster].Definition[buff.Slot];
+            var ability = _initial[caster].Definition.Resolve(buff.Slot, buff.AbilityId);
             return new GameplayCueParameters(CueHost.Buff, caster, slot, pose, pose.position, ability.Shape.Radius.ToFloat(),
                 ability.Id, 0, slot, buff.NodeId, buff.Id, buff.Stacks);
         }

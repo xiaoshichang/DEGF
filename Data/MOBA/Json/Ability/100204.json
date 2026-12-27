@@ -1,0 +1,56 @@
+{
+  "id": 100204,
+  "name": "太史慈·驰步强化普攻",
+  "description": "驰步连珠落地后，下一击发射强化箭，造成攻击力 150% 的物理伤害。",
+  "attackType": "Ranged",
+  "targetType": "Enemy",
+  "inputMode": "SelectTarget",
+  "indicatorType": "None",
+  "outOfRangePolicy": "Chase",
+  "castRange": 0,
+  "manaCost": 0,
+  "cooldownSeconds": 0,
+  "castPointSeconds": 0,
+  "recoverySeconds": 0.3,
+  "maxCharges": 0,
+  "rechargeSeconds": 0,
+  "presentation": {
+    "commit": "Cue.Attack.100204.Release"
+  },
+  "graph": {
+    "variables": [],
+    "abilityWindupEndSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "CreateProjectile",
+        "x": 286,
+        "y": 160,
+        "projectileType": "Tracking",
+        "speed": 12,
+        "inputs": [
+          {
+            "name": "BaseDamage",
+            "type": "Number",
+            "value": "AttackDamage"
+          }
+        ],
+        "onHit": 2,
+        "presentation": {
+          "active": "Cue.Projectile.100204"
+        }
+      },
+      {
+        "id": 2,
+        "type": "Damage",
+        "x": 574,
+        "y": 160,
+        "source": "HitTarget",
+        "damageType": "Physical",
+        "expression": "Input.BaseDamage * 1.5"
+      }
+    ]
+  }
+}

@@ -63,7 +63,7 @@ internal sealed partial class ContractRun
                 var animation = from.CurrentAnimation;
                 var slot = from.Action.Slot;
                 var windup = slot == AbilitySlot.BasicAttack ? definition.Attributes.AttackWindupSeconds : definition.Definition[slot].CastPointSeconds;
-                var recovery = definition.Definition[slot].RecoverySeconds;
+                var recovery = (from.Action.AbilityId == 0 ? definition.Definition.BasicAttack : definition.Definition.Resolve(slot, from.Action.AbilityId)).RecoverySeconds;
                 var shots = new List<object>();
                 for (int i = 0; i < from.ProjectileCount; ++i)
                 {
@@ -73,7 +73,7 @@ internal sealed partial class ContractRun
                     {
                         var target = file.Init.Heroes.First(x => x.EntityId.Value == shot.TargetId);
                         position = BattleAttackSampling.ProjectilePosition(shot, next.Heroes[seat - 1],
-                            next.Heroes[target.Seat.SeatId - 1], definition.Definition[shot.Slot].Graph.ProjectileSpeed(shot.NodeId), alpha);
+                            next.Heroes[target.Seat.SeatId - 1], definition.Definition.Resolve(shot.Slot, shot.AbilityId).Graph.ProjectileSpeed(shot.NodeId), alpha);
                     }
                     else if (alpha < 1)
                         position = BattleAttackSampling.LinearProjectilePosition(shot, alpha);

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using FixedNumerics;
 
 namespace Moba.Battle
@@ -14,6 +15,17 @@ namespace Moba.Battle
         public Ability Skill3 { get; }
         public BattleConflictRules ConflictRules { get; }
 
+        // 节点引用的普攻不会占用新的操作槽。Buff 可来自其他英雄，全体共享只读表。
+        public IReadOnlyDictionary<int, Ability> OverrideAttacks { get; }
+
+        public Ability Resolve(AbilitySlot slot, int abilityId)
+        {
+            if (slot < AbilitySlot.BasicAttack || slot > AbilitySlot.Skill3) return null;
+            var bound = this[slot];
+            if (bound.Id == abilityId) return bound;
+            return slot == AbilitySlot.BasicAttack && OverrideAttacks.TryGetValue(abilityId, out var attack) ? attack : null;
+        }
+
         public Ability this[AbilitySlot slot] => slot switch
         {
             AbilitySlot.BasicAttack => BasicAttack,
@@ -24,7 +36,8 @@ namespace Moba.Battle
         };
 
         public HeroDefinition(int id, in BattleEntityAttributeValues attributes, FixedPoint pathingRadius, Ability basicAttack,
-            Ability skill1, Ability skill2, Ability skill3, BattleConflictRules conflictRules)
+            Ability skill1, Ability skill2, Ability skill3, BattleConflictRules conflictRules,
+            IReadOnlyDictionary<int, Ability> overrideAttacks)
         {
             Id = id;
             Attributes = attributes;
@@ -34,6 +47,7 @@ namespace Moba.Battle
             Skill2 = skill2;
             Skill3 = skill3;
             ConflictRules = conflictRules;
+            OverrideAttacks = overrideAttacks;
         }
     }
 }

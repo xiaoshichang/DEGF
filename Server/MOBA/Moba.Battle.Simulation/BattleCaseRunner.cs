@@ -243,6 +243,10 @@ public static class BattleCaseRunner
                 "magicResist" => state.Attributes.MagicResist,
                 "moveSpeed" => state.Attributes.MoveSpeed,
                 "attackInterval" => state.Attributes.AttackIntervalSeconds,
+                "basicAttackId" => hero.Abilities[AbilitySlot.BasicAttack].AbilityId,
+                "overrideBasicAttackId" => hero.Abilities.OverrideBasicAttackState?.AbilityId,
+                "actionAbilityId" => state.Action.AbilityId,
+                "projectileAbilities" => Enumerable.Range(0, state.ProjectileCount).Select(i => state.Projectile(i).AbilityId).ToArray(),
                 "projectileNodes" => Enumerable.Range(0, state.ProjectileCount).Select(i => state.Projectile(i).NodeId).ToArray(),
                 "projectiles" => Enumerable.Range(0, state.ProjectileCount).Select(state.Projectile).Select(x => x.Slot != AbilitySlot.BasicAttack
                     ? (object)new
@@ -254,7 +258,7 @@ public static class BattleCaseRunner
                     {
                         id = x.Id, action = x.ActionSequence, target = x.TargetId,
                         at = x.LaunchTime.ToDecimal(), raw = x.Damage,
-                        speed = hero.Definition[x.Slot].Graph.ProjectileSpeed(x.NodeId).ToDecimal(), position = new[] { x.Position.X.ToDecimal(), x.Position.Y.ToDecimal() }
+                        speed = hero.Definition.Resolve(x.Slot, x.AbilityId).Graph.ProjectileSpeed(x.NodeId).ToDecimal(), position = new[] { x.Position.X.ToDecimal(), x.Position.Y.ToDecimal() }
                     }).ToArray(),
                 "damageCount" => hero.Battle.GetSystem<BattleSettlementSystem>().DamageResults.Count(x => x.Request.Target == hero.Id),
                 "buffCount" => state.BuffCount,

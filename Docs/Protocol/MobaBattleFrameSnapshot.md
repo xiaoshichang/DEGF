@@ -96,7 +96,7 @@ ServerTimeUs = BattleStartTimeUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 | 组件位 | 内容 | Delta 属性掩码 |
 | --- | --- | --- |
 | 0 Abilities | 持续效果、三个技能冷却结束时间、下次普攻时间和在途弹道 | Byte，位 0～5 依次为 Buffs、Cooldown1、Cooldown2、Cooldown3、NextAttackTime、Projectiles |
-| 1 Action | 当前动作的序号、来源、阶段、时间、坐标、能力槽和目标，Point 为 8 字节，其余每项 4 字节 | Byte，位 0～7 依次为 ActionSequence、CommandSeq、Phase、PhaseDuration、PhaseStartTime、Point、Slot、TargetId |
+| 1 Action | 当前动作的技能 ID、序号、来源、阶段、时间、坐标、能力槽和目标，Point 为 8 字节，其余每项 4 字节 | UInt16，位 0～8 依次为 AbilityId、ActionSequence、CommandSeq、Phase、PhaseDuration、PhaseStartTime、Point、Slot、TargetId |
 | 2 Animation | 当前和上一段动画，各含两个 UInt32 序号、定点 Int32 进入秒数及 Byte 类型 | Byte，位 0～3 为 Current 的 ActionSequence、Sequence、StartTime、Type，位 4～7 为 Previous 的相同字段 |
 | 3 Attributes | 11 个 Int32，定点属性使用 10,000 刻度 | UInt16，位 0～10 对应下文顺序 |
 | 4 Intent | 普攻请求、手动方向、按住操作和单位锁定 | Byte，位 0～7 依次为 AttackCommandSeq、ConsumeOnRelease、DirectionX、DirectionY、HeldCommandSeq、LockedSlot、SecondTargetId、TargetId |
@@ -139,15 +139,15 @@ Attack（3）的 ActionSequence 对应当前普攻或技能动作，其他动画
 **主动作**　每名英雄独立分配 UInt32 序号。同一动作的阶段变化保留序号，重新开始时递增。序号为零表示空闲，其余字段必须为零。阶段和槽位沿用 Int32 枚举，两个时间均为非负定点秒。权威端在普攻或技能实际起手时创建动作。技能也保留来源 CommandSeq，方向技能的 TargetId 为零。Point 是二维定点坐标，地面技能前摇时为预警中心，圆形范围技能在后摇期间保留落点，Dashing 时为经过地形裁剪的终点，其他阶段为零。滑步中 IsBlocked 为真，本人从权威位置和剩余阶段时间继续移动，只有权威模拟执行落地回调。等待间隔和追击本身不会创建动作。普攻的 CommandSeq 和 TargetId 记录本击来源与目标。单次请求出手后可以先于动作结束而清空。出手后当步取消后摇时可能直接看到空闲，出手信号仍由事件区交付。
 
 **冷却与弹道**　Cooldown1～3 和 NextAttackTime 为开局后的定点秒数。每名发射者的 Projectiles 按递增 ID 存放，最多 64 枚。
-每项按 ActionSequence、Damage、Id、LaunchTime、ModifierAbilityId、ModifierNodeId、NodeId、Position、Slot、Step、TargetId 编码，共 52 字节。NodeId 为 Int32，追踪弹和直线弹都指向该槽位技能图的 CreateProjectile 节点。ModifierAbilityId 和 ModifierNodeId 为两个 Int32，定位施加 Buff 的技能和实际修改本击的 ModifyBasicAttack 节点。没有修改时两者都为零。客户端可从任意飞行帧恢复表现。
-追踪弹的 Slot 为普攻，Damage 保留原始伤害的整数部分，TargetId 为原敌人，Step 为零。权威结算与模拟摘要保留强化倍率产生的定点小数。直线弹使用技能槽，Step 为下一步的表现位移，Damage 与 TargetId 为零。
+每项按 AbilityId、ActionSequence、Damage、Id、LaunchTime、NodeId、Position、Slot、Step、TargetId 编码，共 48 字节。AbilityId 和 NodeId 均为 Int32，分别指向实际出手技能和该图中的 CreateProjectile。客户端可从任意飞行帧恢复表现。
+追踪弹的 Slot 为普攻，Damage 保留出手时攻击力的整数部分，TargetId 为原敌人，Step 为零。命中时由技能图按定点输入计算伤害，包括强化箭的 1.5 倍系数。直线弹使用技能槽，Step 为下一步的表现位移，Damage 与 TargetId 为零。
 发射者死亡不会撤箭。客户端只插值显示。技能图局部变量、每枚弹道的输入快照和局部变量、原施法共享变量、命中去重表、剩余射程和积分余数由权威端维护并纳入模拟摘要。Buff 的实例 ID、来源和持有者、创建节点、生效与到期时间、周期次数、层数、输入、局部变量和原施法上下文也计入模拟摘要。
 
-**持续效果**　持有者的 Buffs 列表按局内 ID 递增，最多 32 项。每项按 End、Id、NodeId、Slot、Slow、SourceId、Stacks、Start 编码，共 32 字节。来源实体和技能槽定位施法定义，NodeId 指向 CreateBuff。Start、End 为生效和到期的逻辑秒数，区间左闭右开。刷新更新 End，保留 Id 和 Start。代理按列表还原表现，直接使用 Movement.Speed 中的有效移速。属性修正句柄和回调上下文只在权威模拟中维护。
+**持续效果**　持有者的 Buffs 列表按局内 ID 递增，最多 32 项。每项按 AbilityId、End、Id、NodeId、OverrideBasicAttackId、Slot、Slow、SourceId、Stacks、Start 编码，共 40 字节。AbilityId 定位施加技能，NodeId 指向 CreateBuff。OverrideBasicAttackId 为零表示该实例未提供覆盖。代理取最后一个非零值恢复普攻，无覆盖时使用英雄默认普攻。Start、End 为生效和到期的逻辑秒数，区间左闭右开。刷新更新 End，保留 Id 和 Start。代理按列表还原表现，直接使用 Movement.Speed 中的有效移速。属性修正句柄和回调上下文只在权威模拟中维护。
 
 ## 当步事件
 
-每个非空载荷在所有席位之后写一个 Byte 的事件数，范围 0～128。每条 [BattleEvent](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleEvent.cs) 有 13 字节的公共部分。技能提交共 22 字节，近战或范围命中共 26 字节，弹道命中共 30 字节。
+每个非空载荷在所有席位之后写一个 Byte 的事件数，范围 0～128。每条 [BattleEvent](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleEvent.cs) 有 13 字节的公共部分。普攻出手共 17 字节，技能提交共 26 字节，近战或范围命中共 30 字节，弹道命中共 34 字节。
 
 | 字段 | 编码 | 约束 |
 | --- | --- | --- |
@@ -155,6 +155,7 @@ Attack（3）的 ActionSequence 对应当前普攻或技能动作，其他动画
 | Source | UInt32 | 原始施加者 ID。直接修改资源或普通复活时为零 |
 | Target | UInt32 | 本局英雄实体 ID |
 | Amount 或 ActionSequence | 4 字节 | 类型 1～5 为正的实际变化量，类型 6～9 必须为零。类型 10～12 发送非零 UInt32 动作序号。技能提交时来源和目标都是施法者，普攻出手和技能命中时两者不同 |
+| AbilityId | Int32 | 仅类型 10～12，实际出手、提交或命中的技能 ID |
 | Slot | Byte | 类型 11 为主动技能槽，类型 12 也允许 BasicAttack |
 | Point | 2 × Int32 | 仅类型 11、12。采用移动坐标精度。提交使用目标点或施法者位置，近战、范围和追踪弹命中使用目标位置，直线弹命中使用扫掠接触点 |
 | NodeId | Int32 | 仅类型 12。近战和范围命中为零，弹道命中指向来源技能图中的 CreateProjectile |
@@ -170,8 +171,8 @@ Attack（3）的 ActionSequence 对应当前普攻或技能动作，其他动画
 02 00 00 00 00 00 00 00 01 00 00 00 C8
 ```
 
-**字节预算**　发行布局 10 名英雄无持续效果、无弹道、无事件全量为 `2 + 10 × (18 + 36 + 26 + 44 + 23 + 5 + 10 + 12 + 16) + 1 = 1,903` 字节。每个 Buff 增加 32 字节，每枚在途弹道增加 52 字节。
-事件区上限 `1 + 128 × 30 = 3,841` 字节，每席弹道列表差异上限为 `2 + 64 × (1 + 2 + 52) = 3,522` 字节。每席 Buff 列表差异上限为 `2 + 32 × (1 + 1 + 32) = 1,090` 字节。生成器按最大差异校验 `2 + 10 × (188 + 3,522 + 1,090 + 12) + 3,841 = 51,963` 字节。加上最长快照头共 51,988 字节。
+**字节预算**　发行布局 10 名英雄无持续效果、无弹道、无事件全量为 `2 + 10 × (18 + 40 + 26 + 44 + 23 + 5 + 10 + 12 + 16) + 1 = 1,943` 字节。每个 Buff 增加 40 字节，每枚在途弹道增加 48 字节。
+事件区上限 `1 + 128 × 34 = 4,353` 字节，每席弹道列表差异上限为 `2 + 64 × (1 + 2 + 48) = 3,266` 字节。每席 Buff 列表差异上限为 `2 + 32 × (1 + 2 + 40) = 1,378` 字节。生成器按最大差异校验 `2 + 10 × (192 + 3,266 + 1,378 + 13) + 4,353 = 52,845` 字节。加上最长快照头共 52,870 字节。
 
 例如第 300 帧，时间 11,000,000 微秒，确认到序号 105，仅 2 号英雄生命变为 800，法力变为 450，无附加反馈，含头共 28 字节。
 
@@ -187,7 +188,7 @@ AC 02 00 00 00 00 00 A7 D8 C0 69 FF 01  快照头
 ## 玩法接入约定
 
 编辑器、Development Build 和 Debug 服务端额外编入 [调试属性](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleEntityAttributeComponent.Probe.cs)。
-属性组件共 71 个动态位，前 64 位占 8 字节，后 7 位占 1 字节。含持续效果、弹道、动作、动画和事件的最大业务载荷为 54,913 字节。
+属性组件共 71 个动态位，前 64 位占 8 字节，后 7 位占 1 字节。含持续效果、弹道、动作、动画和事件的最大业务载荷为 55,795 字节。
 使用 [battle.debug.properties](../MobaDemo.md#战斗-gm-指令) 检查整数边界、枚举、定点数、向量、泛型值、嵌套结构、未标记成员及集合变化。
 检查依次执行非空全量、更新与扩容、缩容与删除、同帧撤销、清空、插入零值、恢复默认值。其他玩家仍按通常的差异链收包。
 

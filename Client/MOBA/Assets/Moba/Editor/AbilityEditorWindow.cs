@@ -105,6 +105,7 @@ namespace Moba.Editor
                 // 技能可能被多个英雄共用。写入前对磁盘上的英雄检查修改后的消耗。
                 var abilities = AbilityConfigLoader.LoadAll(DataRoot);
                 abilities[_ability.Id] = _ability;
+                BattleConfig.ResolveOverrides(abilities);
                 foreach (var hero in HeroConfigLoader.LoadAll(DataRoot).Values)
                 {
                     error = hero.ValidateAbilityReferences(abilities);
@@ -207,7 +208,7 @@ namespace Moba.Editor
                     if (_ability.Graph != null)
                         foreach (var node in _ability.Graph.Nodes)
                         {
-                            if (Kind(node) is not (AbilityNodeKind.CreateProjectile or AbilityNodeKind.CreateBuff or AbilityNodeKind.Dash or AbilityNodeKind.ModifyBasicAttack)) continue;
+                            if (Kind(node) is not (AbilityNodeKind.CreateProjectile or AbilityNodeKind.CreateBuff or AbilityNodeKind.Dash)) continue;
                             EditorGUILayout.Space();
                             EditorGUILayout.LabelField(NodeTitle(node), EditorStyles.boldLabel);
                             PresentationCueEditorWindow.DrawBindings(ref node.Presentation, node.Type);
@@ -247,7 +248,7 @@ namespace Moba.Editor
                 EditorGUILayout.LabelField(nameof(AbilityType), nameof(AbilityType.BasicAttack));
                 _ability.AttackType = EnumName(new GUIContent("attackType"), typeof(BasicAttackType), _ability.AttackType);
                 _ability.RecoverySeconds = EditorGUILayout.DoubleField("recoverySeconds", _ability.RecoverySeconds);
-                EditorGUILayout.HelpBox("射程、攻击间隔和前摇读取英雄属性。出手时 AttackDamage 已计入 Buff 的 OnBeforeBasicAttack 回调修改。", MessageType.Info);
+                EditorGUILayout.HelpBox("射程、攻击间隔和前摇读取英雄属性。确认出手时采样 AttackDamage。Buff 可以通过 ModifyBasicAttack 覆盖普攻技能。", MessageType.Info);
                 return;
             }
             EditorGUILayout.LabelField("施法", EditorStyles.boldLabel);

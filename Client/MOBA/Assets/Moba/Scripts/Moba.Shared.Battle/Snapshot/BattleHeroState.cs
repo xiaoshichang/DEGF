@@ -37,6 +37,7 @@ namespace Moba.Battle
         };
         public BattleActionState Action => new()
         {
+            AbilityId = SyncAction.Current_AbilityId,
             ActionSequence = SyncAction.Current_ActionSequence,
             Slot = SyncAction.Current_Slot,
             CommandSeq = SyncAction.Current_CommandSeq,
@@ -109,24 +110,12 @@ namespace Moba.Battle
                 return false;
             }
 
-            bool ValidModifier(int abilityId, int nodeId)
-            {
-                if (abilityId == 0) return nodeId == 0;
-                // Buff 可以来自队友，按施加技能校验，而非限定在射手的技能槽中。
-                foreach (var caster in init.Heroes)
-                    for (var entry = AbilitySlot.BasicAttack; entry <= AbilitySlot.Skill3; ++entry)
-                    {
-                        var ability = caster.Definition[entry];
-                        if (ability.Id == abilityId)
-                            return ability.Graph?.FindNode(nodeId, AbilityNodeKind.ModifyBasicAttack) != null;
-                    }
-                return false;
-            }
-
             bool ValidActionTarget(BattleActionState action, FixedVector2 position, bool blocked)
             {
+                if (action.ActionSequence == 0) return action.AbilityId == 0 && action.Point == FixedVector2.Zero;
+                var ability = source.Definition.Resolve(action.Slot, action.AbilityId);
+                if (ability == null) return false;
                 if (action.CommandSeq == 0) return action.TargetId == 0 && action.Point == FixedVector2.Zero;
-                var ability = source.Definition[action.Slot];
                 if (ability.Graph == null) return false;
                 if (action.Phase == AbilityPhase.Dashing)
                 {
@@ -180,9 +169,10 @@ namespace Moba.Battle
                 AbilityNodeDefinition node = null;
                 foreach (var caster in init.Heroes)
                     if (caster.EntityId.Value == buff.SourceId)
-                        node = caster.Definition[buff.Slot].Graph?.FindNode(buff.NodeId, AbilityNodeKind.CreateBuff);
+                        node = caster.Definition.Resolve(buff.Slot, buff.AbilityId)?.Graph?.FindNode(buff.NodeId, AbilityNodeKind.CreateBuff);
                 if (node == null || buff.End < buff.Start + node.Duration || buff.End > now + node.Duration ||
-                    node.Slow != buff.Slow) return false;
+                    node.Slow != buff.Slow || buff.OverrideBasicAttackId != 0 &&
+                    !source.Definition.OverrideAttacks.ContainsKey(buff.OverrideBasicAttackId)) return false;
                 last = buff.Id;
             }
             last = 0;
@@ -192,20 +182,17 @@ namespace Moba.Battle
                 if (shot.Id <= last || shot.ActionSequence == 0 ||
                     shot.LaunchTime < 0 || shot.LaunchTime > FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate) ||
                     !BattleMovementCodec.InMap(shot.Position)) return false;
+                var ability = source.Definition.Resolve(shot.Slot, shot.AbilityId);
+                var node = ability?.Graph?.FindNode(shot.NodeId, AbilityNodeKind.CreateProjectile);
+                if (node == null) return false;
                 if (shot.Slot == AbilitySlot.BasicAttack)
                 {
-                    if (!ValidModifier(shot.ModifierAbilityId, shot.ModifierNodeId) ||
-                        source.Definition.BasicAttack.Graph.FindNode(shot.NodeId, AbilityNodeKind.CreateProjectile)?.ProjectileType != ProjectileType.Tracking ||
-                        // 修正后的正定点伤害可能小于 1，表现快照只保留整数部分。
-                        shot.Damage < 0 || shot.Damage == 0 && shot.ModifierNodeId == 0 ||
-                        !Enemy(shot.TargetId) || shot.Step != FixedVector2.Zero ||
-                        source.Definition.BasicAttack.AttackType != BasicAttackType.Ranged) return false;
+                    if (node.ProjectileType != ProjectileType.Tracking || ability.AttackType != BasicAttackType.Ranged ||
+                        shot.Damage <= 0 || !Enemy(shot.TargetId) || shot.Step != FixedVector2.Zero) return false;
                 }
                 else
                 {
-                    var graph = source.Definition[shot.Slot].Graph;
-                    var node = graph?.FindNode(shot.NodeId, AbilityNodeKind.CreateProjectile);
-                    if (shot.ModifierAbilityId != 0 || shot.ModifierNodeId != 0 || shot.TargetId != 0 || shot.Damage != 0 || node == null) return false;
+                    if (shot.TargetId != 0 || shot.Damage != 0) return false;
                     var bound = node.Speed / BattleInstance.FrameRate + FixedPoint.FromRaw(2);
                     if (FixedMath.Abs(shot.Step.X) > bound || FixedMath.Abs(shot.Step.Y) > bound) return false;
                 }

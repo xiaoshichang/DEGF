@@ -130,8 +130,9 @@ internal sealed partial class ContractRun
             skill1CooldownEnd = (decimal)h.Abilities[AbilitySlot.Skill1].CooldownEnd, actionSlot = state.Action.Slot.ToString(),
             actionTarget = state.Action.TargetId, phase = state.Action.ActionSequence == 0 ? null : state.Action.Phase.ToString(),
             animationAction = state.CurrentAnimation.ActionSequence,
-            attackModifiers = Enumerable.Range(0, state.ProjectileCount).Select(state.Projectile).Where(p => p.ModifierNodeId != 0)
-                .Select(p => new { projectile = p.Id, ability = p.ModifierAbilityId, node = p.ModifierNodeId }),
+            basicAttackId = attack.AbilityId, overrideBasicAttackId = h.Abilities.OverrideBasicAttackState?.AbilityId,
+            actionAbilityId = state.Action.AbilityId,
+            projectileAbilities = Enumerable.Range(0, state.ProjectileCount).Select(i => state.Projectile(i).AbilityId),
             projectileNodes = Enumerable.Range(0, state.ProjectileCount).Select(i => state.Projectile(i).NodeId),
             projectiles = Enumerable.Range(0, state.ProjectileCount).Select(state.Projectile).Select(p => new
                 { id = p.Id, action = p.ActionSequence, target = p.TargetId, position = Position(p.Position), damage = p.Damage }),

@@ -3,7 +3,7 @@
   "milestones": ["M6-09", "M6-09D", "M6-10"],
   "intent": "在减速中滑步，回放、全量、增量与预测采用同一落点和时长。",
   "flow": "箭雨命中后滑步，从滑步中途两次恢复本人并重放未确认输入，再核对箭雨落点、滑步落地、强化普攻和普通箭。核对录像所有帧。",
-  "expected": "预测走到落点且解除移动限制，不提前发放强化或重置攻击。落地帧保留两份效果，两箭共享普攻发射节点，仅第一枚箭带有施加强化的技能与节点编号。",
+  "expected": "预测走到落点且解除移动限制，不提前发放强化或重置攻击。落地帧保留两份效果，第一枚箭来自独立的强化技能，第二枚来自默认普攻。",
   "initial": {"duration": 2.6, "seed": 100, "heroes": [
     {"seat": 1, "heroId": 1002, "position": [0, 0]},
     {"seat": 6, "heroId": 1002, "position": [6, 0]}
@@ -39,23 +39,31 @@
     {"op": "network", "action": "client", "as": "normal"},
     {"op": "network", "action": "apply", "frame": 72},
     {"op": "network", "action": "client", "as": "expired"},
+    {"op": "network", "action": "abilityEvents", "frame": 31, "as": "events31"},
+    {"op": "network", "action": "abilityEvents", "frame": 36, "as": "events36"},
+    {"op": "network", "action": "abilityEvents", "frame": 55, "as": "events55"},
+    {"op": "network", "action": "abilityEvents", "frame": 60, "as": "events60"},
     {"op": "close"},
     {"op": "recording", "action": "open"},
     {"op": "recording", "action": "verify"},
     {"op": "recording", "action": "compareSnapshots"}
   ],
   "checks": {
+    "events31": [{"type": "BasicAttackReleased", "ability": 100204, "node": 0}],
+    "events36": [{"type": "SkillHit", "ability": 100204, "node": 1}],
+    "events55": [{"type": "BasicAttackReleased", "ability": 100200, "node": 0}],
+    "events60": [{"type": "SkillHit", "ability": 100200, "node": 3}],
     "warning": {"phase": "Windup", "actionPoint": [1, 0]},
     "mid": {"phase": "Dashing", "actionPoint": [4, 0], "movementBlocked": true, "speed": 4.68, "buffCount": 1, "skill3CooldownEnd": 14.5},
     "predicted": {"phase": null, "position": [4, 0], "movementBlocked": false, "buffCount": 1, "nextAttackTime": 0, "projectiles": []},
     "repeated": {"position": [4, 0], "buffCount": 1, "nextAttackTime": 0, "projectiles": []},
-    "landed": {"phase": "Recovery", "position": [4, 0], "nextAttackTime": 0.7, "buffs": [
+    "landed": {"basicAttackId": 100204, "overrideBasicAttackId": 100204, "phase": "Recovery", "position": [4, 0], "nextAttackTime": 0.7, "buffs": [
       {"id": 1, "source": 6, "node": 5, "start": 0.4, "end": 2.4, "slow": 0.35},
       {"id": 2, "source": 1, "node": 4, "start": 0.7, "end": 5.7, "slow": 0}
     ]},
     "impact": {"phase": "Recovery", "actionPoint": [1, 0]},
-    "enhanced": {"buffCount": 1, "projectileNodes": [3], "attackModifiers": [{"projectile": 1, "ability": 100203, "node": 5}]},
-    "normal": {"projectileNodes": [3], "attackModifiers": [], "projectiles": [{"id": 2, "action": 3, "target": 6, "position": [4, 0], "damage": 90}]},
+    "enhanced": {"buffCount": 1, "projectileNodes": [1], "projectileAbilities": [100204], "actionAbilityId": 100204, "basicAttackId": 100200},
+    "normal": {"projectileNodes": [3], "projectileAbilities": [100200], "projectiles": [{"id": 2, "action": 3, "target": 6, "position": [4, 0], "damage": 90}]},
     "expired": {"speed": 7.2, "buffCount": 0}
   }
 }

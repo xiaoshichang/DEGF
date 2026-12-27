@@ -188,6 +188,23 @@ namespace Moba.Battle
                 AddRules(rules[definition.Skill2]);
                 AddRules(rules[definition.Skill3]);
             }
+            // 跟随已上场技能的引用，按首次遇到的顺序校验覆盖技能和它自己的冲突规则。
+            var referenced = new HashSet<int>();
+            void AddOverrides(HeroDefinition definition, Ability skill)
+            {
+                if (skill.Graph == null) return;
+                foreach (int id in skill.Graph.OverrideIds())
+                {
+                    if (!referenced.Add(id)) continue;
+                    var attack = definition.OverrideAttacks[id];
+                    AddAbility(attack);
+                    AddRules(definition.ConflictRules[attack]);
+                    AddOverrides(definition, attack);
+                }
+            }
+            foreach (var hero in heroes)
+                for (var slot = AbilitySlot.BasicAttack; slot <= AbilitySlot.Skill3; ++slot)
+                    AddOverrides(hero.Definition, hero.Definition[slot]);
             var global = heroes[0].Definition.ConflictRules;
             foreach (BattleStatusKind kind in Enum.GetValues(typeof(BattleStatusKind)))
             {

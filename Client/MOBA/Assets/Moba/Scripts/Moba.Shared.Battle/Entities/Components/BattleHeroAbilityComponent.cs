@@ -26,7 +26,7 @@ namespace Moba.Battle
             ? _owner.Attributes.AttackIntervalSeconds.CurrentValue : null;
 
         /// <summary>本槽两次出手之间的下限。开始前摇和取消动作都不修改它。</summary>
-        public FixedPoint NextAttackTime { get; internal set; }
+        public FixedPoint NextAttackTime => Slot == AbilitySlot.BasicAttack ? _owner.Abilities.NextAttackTime : default;
 
         public FixedPoint CooldownEnd { get; internal set; }
 
@@ -44,7 +44,7 @@ namespace Moba.Battle
 
         internal void CommitRelease(FixedPoint now)
         {
-            if (AttackIntervalSeconds is FixedPoint interval) NextAttackTime = now + interval;
+            if (AttackIntervalSeconds is FixedPoint interval) _owner.Abilities.NextAttackTime = now + interval;
         }
 
         internal AbilitySpec(BattleHero owner, AbilitySlot slot, Ability ability)
@@ -64,10 +64,25 @@ namespace Moba.Battle
         private readonly AbilitySpec _skill3;
 
         [BattleProperty(BattlePropertyFlag.Sync)]
-        internal FixedPoint NextAttackTime
+        internal FixedPoint NextAttackTime { get; set; }
+
+        /// <summary>由生效中的 Buff 授予。新普攻使用覆盖技能，已开始的动作仍持有自己的 Spec。</summary>
+        public AbilitySpec OverrideBasicAttackState { get; internal set; }
+
+        internal AbilitySpec CreateOverride(int id) =>
+            new((BattleHero)Owner, AbilitySlot.BasicAttack, ((BattleHero)Owner).Definition.OverrideAttacks[id]);
+
+        // 代理从已同步的 Buff 恢复覆盖，不重放 OnApply 或重置攻击时钟。
+        internal void RestoreBasicAttack()
         {
-            get => _basicAttack.NextAttackTime;
-            private set => _basicAttack.NextAttackTime = value;
+            for (int i = Buffs.Count - 1; i >= 0; --i)
+            {
+                int id = Buffs[i].OverrideBasicAttackId;
+                if (id == 0) continue;
+                if (OverrideBasicAttackState?.AbilityId != id) OverrideBasicAttackState = CreateOverride(id);
+                return;
+            }
+            OverrideBasicAttackState = null;
         }
 
         [BattleProperty(BattlePropertyFlag.Sync)]
@@ -145,7 +160,7 @@ namespace Moba.Battle
 
         public AbilitySpec this[AbilitySlot slot] => slot switch
         {
-            AbilitySlot.BasicAttack => _basicAttack,
+            AbilitySlot.BasicAttack => OverrideBasicAttackState ?? _basicAttack,
             AbilitySlot.Skill1 => _skill1,
             AbilitySlot.Skill2 => _skill2,
             AbilitySlot.Skill3 => _skill3,

@@ -38,6 +38,7 @@ namespace Moba.Battle
             AbilityNodeKind.ForEachEnemyInCircle => new CircleNode(data, slots),
             AbilityNodeKind.Dash => new DashNode(data, slots, directional),
             AbilityNodeKind.ModifyBasicAttack => new ModifyBasicAttackNode(data, slots),
+            AbilityNodeKind.RemoveSelf => new RemoveSelfNode(data, slots),
             AbilityNodeKind.ResetAttack => new ResetAttackNode(data, slots),
             AbilityNodeKind.Damage => new DamageNode(data, slots),
             _ => throw new InvalidDataException($"未注册的节点 {data.Kind}。")
@@ -344,7 +345,7 @@ namespace Moba.Battle
                     !BattleTargetRules.TryGetCandidateDistance(context.Caster, hero, query, out _)) continue;
                 _output(context, new GraphValue(hero.Id));
                 context.Battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, hero.Id, 0,
-                    context.Caster.Id, context.Instance.ActionSequence, context.Spec.Slot, hero.Transform.Position));
+                    context.Caster.Id, context.Instance.ActionSequence, context.Spec.Slot, hero.Transform.Position, abilityId: context.Spec.AbilityId));
                 Children[0].Execute(context);
             }
         }
@@ -388,28 +389,35 @@ namespace Moba.Battle
 
         protected override bool Execute(AbilityContext context)
         {
-            context.Caster.Abilities[AbilitySlot.BasicAttack].NextAttackTime = context.Battle.Time;
+            context.Caster.Abilities.NextAttackTime = context.Battle.Time;
             return true;
         }
     }
 
-    // 只修改持有者本次出手。原普攻仍负责发射、命中、伤害类型和来源标签。
-    internal sealed class ModifyBasicAttackNode : ExpressionNode
+    internal sealed class ModifyBasicAttackNode : GraphNode<BuffContext>
     {
         internal ModifyBasicAttackNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
-            if (slots.Scope != GraphScope.BuffBeforeBasicAttack)
-                throw new InvalidDataException("ModifyBasicAttack 只能连接到 Buff 的 OnBeforeBasicAttack。");
+            if (slots.Scope != GraphScope.BuffApply)
+                throw new InvalidDataException("ModifyBasicAttack 只能连接到 CreateBuff 的 OnApply。");
         }
 
-        internal override bool Execute(GraphContext context)
+        protected override bool Execute(BuffContext context) =>
+            context.Instance.OverrideAttack(Data.AbilityId);
+    }
+
+    internal sealed class RemoveSelfNode : GraphNode<BuffContext>
+    {
+        internal RemoveSelfNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
-            var attack = ((BuffContext)context).Attack;
-            if (attack.ModifierNodeId != 0 || !Expression.TryEvaluate(context, out var damage) || damage < 0)
-                return false;
-            attack.AttackDamage = FixedMath.Min(int.MaxValue, damage);
-            attack.ModifierAbilityId = context.Origin.AbilityId;
-            attack.ModifierNodeId = Data.Id;
+            if (slots.Scope == GraphScope.BuffRemove)
+                throw new InvalidDataException("OnRemove 中的 Buff 已经移除，不能再执行 RemoveSelf。");
+        }
+
+        protected override bool Execute(BuffContext context)
+        {
+            // 等当前回调执行完再移除，避免 OnRemove 重入正在执行的节点序列。
+            context.RemoveRequested = true;
             return true;
         }
     }
@@ -436,7 +444,7 @@ namespace Moba.Battle
                 !context.Resolve(_input(context).Target, out var target) || !target.Life.IsAlive || !BattleTargetRules.IsEnemy(context.Caster, target)) return false;
             if (context is AbilityContext attack && attack.Spec.Ability.AttackType == BasicAttackType.Melee)
                 context.Battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, target.Id, 0, attack.Caster.Id,
-                    attack.Instance.ActionSequence, attack.Spec.Slot, target.Transform.Position));
+                    attack.Instance.ActionSequence, attack.Spec.Slot, target.Transform.Position, abilityId: attack.Spec.AbilityId));
             var tags = context is not BuffContext && context.Cast.Spec.Slot == AbilitySlot.BasicAttack ? AttackTags : SkillTags;
             var request = new BattleDamageRequest(context.Origin, target.Id, _type, amount, Data.Penetration, tags);
             context.Battle.GetSystem<BattleSettlementSystem>().Enqueue(request);

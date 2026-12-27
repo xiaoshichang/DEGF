@@ -13,9 +13,8 @@ namespace Moba.Battle
         [BattleProperty] public FixedVector2 Position;
         [BattleProperty] public FixedPoint LaunchTime;
         [BattleProperty] public int Damage;
-        // 出手时 Buff 已消费。保留修改节点的来源，恢复时无需查找已消失的 Buff。
-        [BattleProperty] public int ModifierAbilityId;
-        [BattleProperty] public int ModifierNodeId;
+        // 发射后即使覆盖 Buff 消失，仍由实际发射技能决定弹道、命中和表现。
+        [BattleProperty] public int AbilityId;
         [BattleProperty] public int NodeId;
         [BattleProperty] public AbilitySlot Slot;
         [BattleProperty] public FixedVector2 Step;
@@ -76,7 +75,7 @@ namespace Moba.Battle
             Position = FixedVector2.MoveTowards(Position, target.Transform.Position, distance);
             if (Position != target.Transform.Position) return true;
             battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, Target, 0, Origin.Instigator,
-                Origin.ActionSequence, Slot, Position, NodeId, Id));
+                Origin.ActionSequence, Slot, Position, NodeId, Id, Origin.AbilityId));
             Graph.Hit(Target, Position, 0);
             return false;
         }
@@ -153,8 +152,7 @@ namespace Moba.Battle
                 source.Abilities.Projectiles.Add(new BattleProjectileState
                 {
                     Id = shot.Id, ActionSequence = shot.Origin.ActionSequence, TargetId = shot.Target.Value,
-                    ModifierAbilityId = shot.Context.Cast.ModifierAbilityId,
-                    ModifierNodeId = shot.Context.Cast.ModifierNodeId,
+                    AbilityId = shot.Origin.AbilityId,
                     NodeId = shot.NodeId,
                     Position = shot.Position, LaunchTime = shot.Origin.CommitTime, Damage = shot.Damage.ToInt(),
                     Slot = shot.Slot, Step = shot.Step

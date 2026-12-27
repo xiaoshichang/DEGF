@@ -51,7 +51,7 @@ namespace Moba.Battle
                 _hits.Add(contact.Target);
                 var position = contact.Time.Evaluate(new Geometry2D.WideVector(Position), new Geometry2D.WideVector(motion), 1);
                 battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, contact.Target, 0,
-                    Origin.Instigator, Origin.ActionSequence, Slot, position, NodeId, _hits.Count == Limit ? Id : 0));
+                    Origin.Instigator, Origin.ActionSequence, Slot, position, NodeId, _hits.Count == Limit ? Id : 0, Origin.AbilityId));
                 Graph.Hit(contact.Target, position, _hits.Count - 1);
                 if (_hits.Count == Limit) return false;
             }

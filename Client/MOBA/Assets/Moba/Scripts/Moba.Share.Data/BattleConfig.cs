@@ -25,6 +25,7 @@ namespace Moba.Share.Data
             Heroes = HeroConfigLoader.LoadAll(dataRoot);
             var definitions = new SortedList<int, HeroDefinition>();
             var abilities = Abilities.Values.ToDictionary(config => config.Id, config => config.CreateAbility());
+            var overrides = ResolveOverrides(Abilities).ToDictionary(id => id, id => abilities[id]);
             foreach (var hero in Heroes.Values)
             {
                 string error = hero.ValidateAbilityReferences(Abilities);
@@ -36,9 +37,26 @@ namespace Moba.Share.Data
                     a.MoveSpeed, a.AttackRange, a.AttackIntervalSeconds, a.AttackWindupSeconds, a.CollisionRadius);
                 Ability Resolve(AbilitySlot slot) => abilities[hero.Abilities.Single(binding => binding.Slot == slot.ToString()).AbilityId];
                 definitions.Add(hero.Id, new HeroDefinition(hero.Id, attributes, (FixedPoint)a.PathingRadius, Resolve(AbilitySlot.BasicAttack),
-                    Resolve(AbilitySlot.Skill1), Resolve(AbilitySlot.Skill2), Resolve(AbilitySlot.Skill3), rules));
+                    Resolve(AbilitySlot.Skill1), Resolve(AbilitySlot.Skill2), Resolve(AbilitySlot.Skill3), rules, overrides));
             }
             Definitions = definitions;
+        }
+
+        public static HashSet<int> ResolveOverrides(IReadOnlyDictionary<int, AbilityConfig> abilities)
+        {
+            var result = new HashSet<int>();
+            foreach (var skill in abilities.Values)
+            {
+                if (skill.Graph == null) continue;
+                foreach (var node in skill.Graph.Nodes)
+                {
+                    if (node.Type != nameof(AbilityNodeKind.ModifyBasicAttack)) continue;
+                    if (!abilities.TryGetValue(node.AbilityId, out var attack) || !attack.IsBasicAttack)
+                        throw new InvalidDataException($"技能 {skill.Id} 节点 {node.Id} 需要有效的普攻技能，当前为 {node.AbilityId}。");
+                    result.Add(attack.Id);
+                }
+            }
+            return result;
         }
     }
 }

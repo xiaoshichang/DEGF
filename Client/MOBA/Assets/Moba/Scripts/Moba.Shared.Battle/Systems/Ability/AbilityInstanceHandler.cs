@@ -17,9 +17,13 @@ namespace Moba.Battle
                 var phase = action.Current;
                 if (phase.Phase == AbilityPhase.Dashing) return null;
                 if (phase.Phase == AbilityPhase.Windup)
-                    return AdvanceWindup(hero, active, now);
-
-                if (now >= phase.PhaseStartTime + phase.PhaseDuration)
+                {
+                    if (active.Spec.Slot != AbilitySlot.BasicAttack || active.Spec == hero.Abilities[AbilitySlot.BasicAttack])
+                        return AdvanceWindup(hero, active, now);
+                    // 前摇中覆盖失效或切换，终止旧图，保留意图并按当前技能重新起手。
+                    action.End();
+                }
+                else if (now >= phase.PhaseStartTime + phase.PhaseDuration)
                     action.End(interrupted: false);
                 else if (hero.Intent.AbilityIntent is BattleAbilityIntent pending)
                 {
@@ -84,7 +88,7 @@ namespace Moba.Battle
             instance.Context.DashEnd = endpoint;
             if (!attack)
                 hero.Battle.Events.Add(new BattleEvent(BattleEventType.SkillCommitted, hero.Id, 0, hero.Id, instance.ActionSequence,
-                    spec.Slot, instance.Target.Kind == BattleTargetKind.Point ? instance.Target.Vector : hero.Transform.Position));
+                    spec.Slot, instance.Target.Kind == BattleTargetKind.Point ? instance.Target.Vector : hero.Transform.Position, abilityId: spec.AbilityId));
             if (!attack || BasicAttackInstanceHandler.Commit(hero, instance, now))
                 instance.Graph.AbilityWindupEndSeq();
             if (action.Current.Phase != AbilityPhase.Dashing) Recover(hero, instance, now);
@@ -94,6 +98,8 @@ namespace Moba.Battle
         internal static void Recover(BattleHero hero, AbilityInstance instance, FixedPoint now)
         {
             var action = hero.Action;
+            if (instance.Spec.Slot == AbilitySlot.BasicAttack)
+                hero.Battle.GetSystem<BattleBuffSystem>().OnBasicAttackRecoveryStart(instance.Context);
             var recovery = instance.Spec.RecoverySeconds;
             // 箭雨的落地余波以施法落点为中心，允许回放直接从后摇恢复。
             var point = instance.Spec.Ability.Graph.HasCircle ? action.Current.Point : default;

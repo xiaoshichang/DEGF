@@ -34,7 +34,7 @@ namespace Moba.Client
                     continue;
                 int caster = _slots[item.Source.Value];
                 ref readonly var state = ref frame.Heroes[caster];
-                var ability = _initial[caster].Definition[item.Slot];
+                var ability = _initial[caster].Definition.Resolve(item.Slot, item.AbilityId);
                 bool hit = item.Type == BattleEventType.SkillHit;
                 int target = -1;
                 if (hit || item.Type == BattleEventType.BasicAttackReleased) target = _slots[item.Target.Value];
@@ -136,10 +136,10 @@ namespace Moba.Client
                 if (entered) ++b;
                 else ++a;
                 var shot = entered ? next : old;
-                var cue = ProjectileCue(slot, shot);
+                var cue = ProjectileCue(shot);
                 var phase = entered ? GameplayCueEvent.OnActive : GameplayCueEvent.Removed;
                 string destroy = !entered && shot.NodeId != 0 ?
-                    Binding(_initial[slot].Definition[shot.Slot].Id, shot.NodeId)?.Destroy : null;
+                    Binding(shot.AbilityId, shot.NodeId)?.Destroy : null;
                 if ((cue == null || cue.Actions(phase).Length == 0) && string.IsNullOrEmpty(destroy)) continue;
                 var point = shot.Position;
                 var direction = shot.Step;
@@ -148,7 +148,7 @@ namespace Moba.Client
                     ref readonly var target = ref frame.Heroes[_slots[shot.TargetId]];
                     direction = target.Position - point;
                     if (!entered) point = ProjectilePosition(shot, after, target,
-                        _initial[slot].Definition[shot.Slot].Graph.ProjectileSpeed(shot.NodeId), 1);
+                        _initial[slot].Definition.Resolve(shot.Slot, shot.AbilityId).Graph.ProjectileSpeed(shot.NodeId), 1);
                 }
                 else if (!entered)
                 {

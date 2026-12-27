@@ -65,15 +65,35 @@
         "source": "Caster",
         "duration": 5,
         "refreshSameSource": true,
-        "onBeforeBasicAttack": 5
+        "onApply": 5,
+        "onBasicAttackRecoveryStart": 6
       },
       {
         "id": 5,
         "type": "ModifyBasicAttack",
         "x": 1380,
         "y": 90,
-        "expression": "AttackDamage * 1.5",
-        "presentation": { "active": "Cue.Projectile.Empowered" }
+        "abilityId": 100204
+      },
+      {
+        "id": 6,
+        "type": "Sequence",
+        "x": 1380,
+        "y": 285,
+        "children": [7, 8]
+      },
+      {
+        "id": 7,
+        "type": "Condition",
+        "x": 1648,
+        "y": 285,
+        "expression": "IsAttackOverride"
+      },
+      {
+        "id": 8,
+        "type": "RemoveSelf",
+        "x": 1916,
+        "y": 285
       }
     ]
   }

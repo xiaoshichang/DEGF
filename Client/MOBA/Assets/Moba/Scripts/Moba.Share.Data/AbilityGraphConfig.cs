@@ -67,12 +67,12 @@ namespace Moba.Share.Data
         [DataMember(Name = "buffTickSeq", Order = 5, EmitDefaultValue = false)] public int[] BuffTickSeq;
         /// <summary>OnRemove 的节点序列。实例移除时收尾，仅此入口可读 RemoveReason。详见 <see cref="BuffGraph.Remove"/>。</summary>
         [DataMember(Name = "buffRemoveSeq", Order = 6, EmitDefaultValue = false)] public int[] BuffRemoveSeq;
-        /// <summary>OnBeforeBasicAttack 的节点序列。持有者确认出手时执行，详见 <see cref="BuffGraph.OnBeforeBasicAttack"/>。</summary>
-        [DataMember(Name = "buffBeforeBasicAttackSeq", Order = 8, EmitDefaultValue = false)] public int[] BuffBeforeBasicAttackSeq;
+        /// <summary>普攻出手逻辑执行完、进入后摇前的节点序列。详见 <see cref="BuffGraph.OnBasicAttackRecoveryStart"/>。</summary>
+        [DataMember(Name = "buffBasicAttackRecoveryStartSeq", Order = 8, EmitDefaultValue = false)] public int[] BuffBasicAttackRecoveryStartSeq;
         [DataMember(Name = "nodes", Order = 7, IsRequired = true)] public AbilityNodeConfig[] Nodes;
 
         public BuffGraphDefinition Build() => new(AbilityVariableConfig.Build(Variables), AbilityVariableConfig.Build(Inputs),
-            new[] { BuffApplySeq, BuffRefreshSeq, BuffStackChangedSeq, BuffTickSeq, BuffRemoveSeq, BuffBeforeBasicAttackSeq }, AbilityNodeConfig.Build(Nodes));
+            new[] { BuffApplySeq, BuffRefreshSeq, BuffStackChangedSeq, BuffTickSeq, BuffRemoveSeq, BuffBasicAttackRecoveryStartSeq }, AbilityNodeConfig.Build(Nodes));
     }
 
     [Serializable, DataContract]
@@ -147,7 +147,8 @@ namespace Moba.Share.Data
         [DataMember(Name = "source", Order = 6, EmitDefaultValue = false)] public string Source;
         [NodeField("目标属性", AbilityNodeKind.ReadAttribute, Choices = typeof(BattleAttributeId))]
         [DataMember(Name = "attribute", Order = 7, EmitDefaultValue = false)] public string Attribute;
-        [NodeField("本次普攻的原始伤害，例如 AttackDamage * 1.5。仅在 OnBeforeBasicAttack 中有效。", AbilityNodeKind.ModifyBasicAttack)]
+        [NodeField("覆盖持有者默认普攻的技能 ID，仅在 CreateBuff.OnApply 中使用。", AbilityNodeKind.ModifyBasicAttack)]
+        [DataMember(Name = "abilityId", Order = 32, EmitDefaultValue = false)] public int AbilityId;
         [NodeField("定点表达式", AbilityNodeKind.Set, AbilityNodeKind.Condition, AbilityNodeKind.Loop, AbilityNodeKind.Branch, AbilityNodeKind.Damage)]
         [DataMember(Name = "expression", Order = 8, EmitDefaultValue = false)] public string Expression;
         [NodeField("弹道类型", AbilityNodeKind.CreateProjectile, Choices = typeof(ProjectileType))]
@@ -181,7 +182,7 @@ namespace Moba.Share.Data
         [NodeField("周期间隔（秒）", AbilityNodeKind.CreateBuff)]
         [DataMember(Name = "tickInterval", Order = 23, EmitDefaultValue = false)] public double TickInterval;
         /// <summary>OnApply 的入口节点 ID。新实例生效时初始化局部变量或执行一次性效果。详见 <see cref="BuffGraph.Apply"/>。</summary>
-        [NodeField("持有者在结算时仍存活，新实例才生效并触发一次。\n此时 StackCount 为 1，可用 Input 初始化局部变量。\n启用 RefreshSameSource 且找到同源实例时改触发 OnRefresh。", AbilityNodeKind.CreateBuff, Port = true)]
+        [NodeField("持有者在结算时仍存活，新实例才生效并触发一次。\n此时 StackCount 为 1，可用 Input 初始化局部变量，或用 ModifyBasicAttack 覆盖普攻。\n启用 RefreshSameSource 且找到同源实例时改触发 OnRefresh。", AbilityNodeKind.CreateBuff, Port = true)]
         [DataMember(Name = "onApply", Order = 24, EmitDefaultValue = false)] public int OnApply;
         /// <summary>OnRefresh 的入口节点 ID。已有实例续期后执行，保留原有层数和周期进度。详见 <see cref="BuffGraph.Refresh"/>。</summary>
         [NodeField("按 ID 调用 Refresh 或同源续期后触发。到期时间更新为当前时间加 duration。\n保留输入、局部变量、层数和周期进度。不会重新触发 OnApply。", AbilityNodeKind.CreateBuff, Port = true)]
@@ -193,17 +194,17 @@ namespace Moba.Share.Data
         [NodeField("生效满一个 tickInterval 后首次触发，TickIndex 从 1 开始，仅在此回调可读。\n刷新保留周期进度。与到期同帧时只触发 OnRemove。", AbilityNodeKind.CreateBuff, Port = true)]
         [DataMember(Name = "onTick", Order = 27, EmitDefaultValue = false)] public int OnTick;
         /// <summary>OnRemove 的入口节点 ID。实例移除时收尾，仅此入口可读 RemoveReason。详见 <see cref="BuffGraph.Remove"/>。</summary>
-        [NodeField("到期、持有者死亡、强化出手消费或主动移除时触发一次。仅在此回调可读 RemoveReason。\n仍可读取最后的层数和局部变量。整局卸载时跳过此回调。", AbilityNodeKind.CreateBuff, Port = true)]
+        [NodeField("到期、持有者死亡、RemoveSelf 消耗或主动移除时触发一次。仅在此回调可读 RemoveReason。\n仍可读取最后的层数和局部变量。整局卸载时跳过此回调。", AbilityNodeKind.CreateBuff, Port = true)]
         [DataMember(Name = "onRemove", Order = 28, EmitDefaultValue = false)] public int OnRemove;
-        /// <summary>持有者确认普攻出手后、普攻图执行前触发。参见 <see cref="BuffGraph.OnBeforeBasicAttack"/>。</summary>
-        [NodeField("持有者普攻出手时读取 AttackTarget 和 AttackDamage。前摇中断时不触发。\n执行 ModifyBasicAttack 后消费此 Buff，条件未满足则保留。", AbilityNodeKind.CreateBuff, Port = true)]
-        [DataMember(Name = "onBeforeBasicAttack", Order = 31, EmitDefaultValue = false)] public int OnBeforeBasicAttack;
+        /// <summary>持有者普攻出手逻辑执行完、进入后摇前触发。参见 <see cref="BuffGraph.OnBasicAttackRecoveryStart"/>。</summary>
+        [NodeField("普攻出手逻辑执行完、进入后摇前触发。取消前摇不触发，失明出手仍触发，不等待弹道命中。\n可读取 AttackTarget、AttackDamage。IsAttackOverride 为 1 表示本击使用了当前 Buff 的普攻覆盖。", AbilityNodeKind.CreateBuff, Port = true)]
+        [DataMember(Name = "onBasicAttackRecoveryStart", Order = 31, EmitDefaultValue = false)] public int OnBasicAttackRecoveryStart;
         [NodeField("创建时按值传入", AbilityNodeKind.CreateProjectile, AbilityNodeKind.CreateBuff)]
         [DataMember(Name = "inputs", Order = 20, EmitDefaultValue = false)] public GraphInputConfig[] Inputs;
         [NodeField("每个 Buff 的局部变量", AbilityNodeKind.CreateBuff)]
         [NodeField("每枚弹道的局部变量", AbilityNodeKind.CreateProjectile)]
         [DataMember(Name = "variables", Order = 21, EmitDefaultValue = false)] public AbilityVariableConfig[] Variables;
-        [NodeField("表现绑定", AbilityNodeKind.CreateProjectile, AbilityNodeKind.CreateBuff, AbilityNodeKind.Dash, AbilityNodeKind.ModifyBasicAttack)]
+        [NodeField("表现绑定", AbilityNodeKind.CreateProjectile, AbilityNodeKind.CreateBuff, AbilityNodeKind.Dash)]
         [DataMember(Name = "presentation", Order = 32, EmitDefaultValue = false)] public PresentationBindings Presentation;
         [NodeField("卡片摘要")]
         [DataMember(Name = "summary", Order = 16, EmitDefaultValue = false)] public string Summary;
@@ -227,7 +228,8 @@ namespace Moba.Share.Data
                     n.ProjectileType, (FixedPoint)n.Range, (FixedPoint)n.Width,
                     duration: (FixedPoint)n.Duration, tickInterval: (FixedPoint)n.TickInterval,
                     onApply: n.OnApply, onRefresh: n.OnRefresh, onStackChanged: n.OnStackChanged, onTick: n.OnTick, onRemove: n.OnRemove,
-                    slow: (FixedPoint)n.Slow, onBeforeBasicAttack: n.OnBeforeBasicAttack, refreshSameSource: n.RefreshSameSource);
+                    slow: (FixedPoint)n.Slow, onBasicAttackRecoveryStart: n.OnBasicAttackRecoveryStart, refreshSameSource: n.RefreshSameSource,
+                    abilityId: n.AbilityId);
             }
             return result;
         }

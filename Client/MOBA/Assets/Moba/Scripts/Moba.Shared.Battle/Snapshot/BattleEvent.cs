@@ -37,6 +37,7 @@ namespace Moba.Battle
         public readonly uint ActionSequence;
 
         // 提交和命中可能晚于主动作切换，不能再查询施法者的当前技能来推断表现。
+        public readonly int AbilityId;
         public readonly AbilitySlot Slot;
         public readonly FixedVector2 Point;
         public readonly int NodeId;
@@ -45,13 +46,14 @@ namespace Moba.Battle
 
         internal BattleEvent(BattleEventType type, BattleEntityId target, int amount, BattleEntityId source = default,
             uint actionSequence = 0, AbilitySlot slot = default, FixedVector2 point = default, int nodeId = 0,
-            uint destroyedProjectileId = 0)
+            uint destroyedProjectileId = 0, int abilityId = 0)
         {
             Type = type;
             Target = target;
             Amount = amount;
             Source = source;
             ActionSequence = actionSequence;
+            AbilityId = abilityId;
             Slot = slot;
             Point = point;
             NodeId = nodeId;
@@ -60,7 +62,7 @@ namespace Moba.Battle
 
         public bool Equals(BattleEvent other) =>
             Type == other.Type && Source == other.Source && Target == other.Target && Amount == other.Amount
-            && ActionSequence == other.ActionSequence && Slot == other.Slot && Point == other.Point && NodeId == other.NodeId
+            && ActionSequence == other.ActionSequence && AbilityId == other.AbilityId && Slot == other.Slot && Point == other.Point && NodeId == other.NodeId
             && DestroyedProjectileId == other.DestroyedProjectileId;
     }
 
@@ -121,7 +123,11 @@ namespace Moba.Battle
                 writer.WriteUInt32(item.Source.Value);
                 writer.WriteUInt32(item.Target.Value);
                 // 普攻出手、技能提交和命中按来源英雄的动作序号关联。
-                if (item.Type >= BattleEventType.BasicAttackReleased) writer.WriteUInt32(item.ActionSequence);
+                if (item.Type >= BattleEventType.BasicAttackReleased)
+                {
+                    writer.WriteUInt32(item.ActionSequence);
+                    writer.WriteInt32(item.AbilityId);
+                }
                 else writer.WriteInt32(item.Amount);
                 if (item.Type is BattleEventType.SkillCommitted or BattleEventType.SkillHit)
                 {
@@ -150,6 +156,7 @@ namespace Moba.Battle
                 bool release = type >= BattleEventType.BasicAttackReleased;
                 uint action = release ? reader.ReadUInt32() : 0;
                 int amount = release ? 0 : reader.ReadInt32();
+                int abilityId = release ? reader.ReadInt32() : 0;
                 if (type < BattleEventType.HealthLost || type > BattleEventType.SkillHit
                     || (release && (action == 0 || !source.IsValid || (source == target) != (type == BattleEventType.SkillCommitted)))
                     || (type <= BattleEventType.ShieldAbsorbed ? amount <= 0 : amount != 0)
@@ -171,11 +178,14 @@ namespace Moba.Battle
                         nodeId = reader.ReadInt32();
                         if (nodeId != 0) destroyedProjectileId = reader.ReadUInt32();
                     }
+                }
+                if (release)
+                {
                     foreach (var hero in init.Heroes)
                     {
                         if (hero.EntityId != source) continue;
-                        var ability = hero.Definition[slot];
-                        var graph = ability.Graph;
+                        var ability = hero.Definition.Resolve(slot, abilityId);
+                        var graph = ability?.Graph;
                         if (graph == null) throw new InvalidDataException("Invalid skill event origin.");
                         if (type == BattleEventType.SkillHit)
                         {
@@ -188,7 +198,7 @@ namespace Moba.Battle
                         break;
                     }
                 }
-                events[i] = new BattleEvent(type, target, amount, source, action, slot, point, nodeId, destroyedProjectileId);
+                events[i] = new BattleEvent(type, target, amount, source, action, slot, point, nodeId, destroyedProjectileId, abilityId);
             }
             return events;
         }

@@ -2,7 +2,7 @@ using FixedNumerics;
 
 namespace Moba.Battle
 {
-    /// <summary>普攻的转向、攻击间隔和出手回调。伤害、弹道和表现由绑定的技能图决定。</summary>
+    /// <summary>普攻的转向、攻击间隔和出手采样。伤害、弹道和表现由绑定的技能图决定。</summary>
     internal static class BasicAttackInstanceHandler
     {
         internal static void FaceTarget(BattleHero hero, BattleTarget target)
@@ -15,7 +15,7 @@ namespace Moba.Battle
         internal static bool Commit(BattleHero hero, in AbilityInstance instance, FixedPoint now)
         {
             hero.Battle.Events.Add(new BattleEvent(BattleEventType.BasicAttackReleased, instance.Target.EntityId,
-                0, hero.Id, instance.ActionSequence));
+                0, hero.Id, instance.ActionSequence, abilityId: instance.Spec.AbilityId));
             instance.Spec.CommitRelease(now);
             if (hero.Intent.AbilityIntent is BattleAbilityIntent pending && pending.CommandSeq == instance.CommandSeq
                 && pending.ConsumeOnRelease)
@@ -23,7 +23,6 @@ namespace Moba.Battle
 
             // 失明或攻击力为零也消耗本击和攻击间隔。结算队列只接收正伤害。
             instance.Context.AttackDamage = hero.Attributes.AttackDamage.CurrentValue;
-            hero.Battle.GetSystem<BattleBuffSystem>().OnBeforeBasicAttack(instance.Context);
             return instance.Context.AttackDamage > 0 && !hero.Abilities.IsStatusActive(BattleStatusKind.Blind);
         }
     }

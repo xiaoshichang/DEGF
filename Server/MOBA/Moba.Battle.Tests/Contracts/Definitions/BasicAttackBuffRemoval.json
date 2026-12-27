@@ -1,0 +1,45 @@
+{
+  "format": "contract",
+  "milestones": ["M6-10"],
+  "intent": "普攻进入后摇时，Buff 图决定是否移除自身，两个相同技能 ID 的覆盖按实例区分。",
+  "flow": "先施加一份无覆盖的监听 Buff 和两份相同的普攻覆盖。连续攻击三次，记录每次出手后的覆盖和弹道。",
+  "expected": "第一次出手移除监听 Buff 和最新覆盖，第二次移除剩余覆盖，第三次恢复默认普攻。已发出的箭保留出手时的技能。",
+  "initial": {"seed": 100, "duration": 2.6, "heroes": [
+    {"seat": 1, "heroId": 1002, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [6, 0]}
+  ]},
+  "inputs": [
+    {"op": "schedule", "commands": [
+      {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+      {"at": 0.5, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
+    ]},
+    {"op": "graph", "action": "start", "id": 100201, "graph": {
+      "abilityWindupEndSeq": [1, 2, 2],
+      "nodes": [
+        {"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 4, "onBasicAttackRecoveryStart": 6},
+        {"id": 2, "type": "CreateBuff", "source": "Caster", "duration": 4, "onApply": 3, "onBasicAttackRecoveryStart": 4},
+        {"id": 3, "type": "ModifyBasicAttack", "abilityId": 100204},
+        {"id": 4, "type": "Sequence", "children": [5, 6]},
+        {"id": 5, "type": "Condition", "expression": "IsAttackOverride"},
+        {"id": 6, "type": "RemoveSelf"}
+      ]
+    }},
+    {"op": "until", "at": 0.6},
+    {"op": "state", "as": "windup"},
+    {"op": "until", "at": 0.7},
+    {"op": "state", "as": "first"},
+    {"op": "graph", "action": "activeBuffs", "as": "remaining"},
+    {"op": "until", "at": 1.5},
+    {"op": "state", "as": "second"},
+    {"op": "until", "at": 2.3},
+    {"op": "state", "as": "third"},
+    {"op": "complete"}
+  ],
+  "checks": {
+    "windup": {"phase": "Windup", "buffCount": 3},
+    "first": {"phase": "Recovery", "basicAttackId": 100204, "buffCount": 1, "projectileAbilities": [100204]},
+    "remaining": [{"id": 2, "owner": 1, "action": 1, "stacks": 1, "ticks": 0}],
+    "second": {"phase": "Recovery", "basicAttackId": 100200, "buffCount": 0, "projectileAbilities": [100204]},
+    "third": {"projectileAbilities": [100200]}
+  }
+}

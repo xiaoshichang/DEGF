@@ -11,6 +11,7 @@ namespace Moba.Battle
     public struct BattleActionState
     {
         [BattleProperty] public uint ActionSequence;
+        [BattleProperty] public int AbilityId;
         [BattleProperty] public uint CommandSeq;
         [BattleProperty] public uint TargetId;
         [BattleProperty] public AbilitySlot Slot;
@@ -21,7 +22,7 @@ namespace Moba.Battle
         [BattleProperty] public FixedVector2 Point;
 
         internal bool IsValid => ActionSequence == 0
-            ? CommandSeq == 0 && TargetId == 0 && Slot == default && Phase == default && PhaseStartTime == 0 && PhaseDuration == 0
+            ? AbilityId == 0 && CommandSeq == 0 && TargetId == 0 && Slot == default && Phase == default && PhaseStartTime == 0 && PhaseDuration == 0
             : PhaseStartTime >= 0 && PhaseDuration >= 0 && (Slot == AbilitySlot.BasicAttack
                 ? CommandSeq != 0 && TargetId != 0 : CommandSeq != 0 || TargetId == 0);
     }
@@ -62,13 +63,14 @@ namespace Moba.Battle
         {
             if (Owner.SimulationMode != BattleEntitySimulationMode.Authority || start < 0 || duration < 0)
                 throw new InvalidOperationException("Invalid action state.");
+            var hero = (BattleHero)Owner;
             Current = new BattleActionState
             {
+                AbilityId = Instance?.Spec.AbilityId ?? hero.Abilities[slot].AbilityId,
                 ActionSequence = sequence, CommandSeq = commandSeq, TargetId = targetId, Point = point,
                 Slot = slot, Phase = phase, PhaseStartTime = start, PhaseDuration = duration
             };
             // Clear 只清除进入阶段前已有的手动方向，之后的新起步交给动作矩阵仲裁。
-            if (Owner is not BattleHero hero) return;
             BattleCommandArbiter.RefreshMovementBlock(hero);
             if (BattleCommandArbiter.CurrentRule(hero)?.ExistingMovement == BattleExistingMovement.Clear)
             {

@@ -111,7 +111,7 @@ namespace Moba.Client
 
         // 滑步和落地后摇共用 Attack 动画，播放轴追上前仍需使用本人已还原的位移。
         private bool IsDash(int slot, BattleActionState action) => action.CommandSeq != 0 &&
-            _heroes[slot].Definition[action.Slot].Graph?.HasDash == true;
+            _heroes[slot].Definition.Resolve(action.Slot, action.AbilityId)?.Graph?.HasDash == true;
 
         internal int RenderPoses(in BattlePresentationFrame frame, float? maxTurnDegrees)
         {

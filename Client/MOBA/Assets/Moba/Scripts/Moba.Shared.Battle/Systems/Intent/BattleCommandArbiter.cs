@@ -30,7 +30,7 @@ namespace Moba.Battle
         {
             var action = hero.Action.Current;
             if (action.ActionSequence == 0) return null;
-            var rules = hero.Definition.ConflictRules[hero.Abilities[action.Slot].Ability];
+            var rules = hero.Definition.ConflictRules[hero.Definition.Resolve(action.Slot, action.AbilityId)];
             return rules.TryGetAction(action.Phase, out var row) ? row : null;
         }
 

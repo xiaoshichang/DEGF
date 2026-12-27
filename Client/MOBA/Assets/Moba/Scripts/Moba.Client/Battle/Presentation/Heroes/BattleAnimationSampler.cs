@@ -78,7 +78,7 @@ namespace Moba.Client
             private readonly AnimationClipPlayable _attack;
             private readonly float _attackLength;
             private readonly double _releasePoint;
-            private readonly FixedPoint _windup, _recovery;
+            private readonly FixedPoint _windup;
             private readonly HeroDefinition _definition;
             private readonly float _deathLength;
             private readonly float _idleLength;
@@ -96,7 +96,6 @@ namespace Moba.Client
                 _attackLength = attack.length;
                 _definition = hero.Definition;
                 _windup = hero.Attributes.AttackWindupSeconds;
-                _recovery = hero.Definition.BasicAttack.RecoverySeconds;
                 _deathLength = death.length;
                 _idleLength = idle.length;
                 _runLength = run.length;
@@ -170,18 +169,19 @@ namespace Moba.Client
                 float weight = snap ? 1f : Mathf.Clamp01((float)(elapsed / blend));
                 for (int i = 0; i < 4; i++)
                     _mixer.SetInputWeight(i, i == (int)current.Type ? weight : i == (int)previous.Type ? 1f - weight : 0f);
-                SampleClip(current, seconds, hero.Action.Slot);
+                SampleClip(current, seconds, hero.Action);
                 if (weight < 1f) SampleClip(previous, seconds);
             }
 
-            private void SampleClip(BattleAnimationState state, double seconds, AbilitySlot slot = AbilitySlot.BasicAttack)
+            private void SampleClip(BattleAnimationState state, double seconds, BattleActionState action = default)
             {
                 var type = state.Type;
                 double time = Math.Max(0, seconds - state.StartTime.ToDouble());
                 if (type == BattleAnimationType.Attack)
                 {
-                    var windup = slot == AbilitySlot.BasicAttack ? _windup : _definition[slot].CastPointSeconds;
-                    var recovery = slot == AbilitySlot.BasicAttack ? _recovery : _definition[slot].RecoverySeconds;
+                    var ability = action.AbilityId == 0 ? _definition.BasicAttack : _definition.Resolve(action.Slot, action.AbilityId);
+                    var windup = action.Slot == AbilitySlot.BasicAttack ? _windup : ability.CastPointSeconds;
+                    var recovery = ability.RecoverySeconds;
                     _attack.SetTime(_attackLength * BattleAttackSampling.ClipProgress(state.StartTime, windup, recovery, seconds, _releasePoint));
                 }
                 else if (type == BattleAnimationType.Death) _death.SetTime(Math.Min(time, _deathLength));

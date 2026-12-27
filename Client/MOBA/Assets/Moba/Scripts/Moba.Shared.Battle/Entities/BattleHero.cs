@@ -32,6 +32,7 @@ namespace Moba.Battle
         {
             ref readonly var state = ref frame.Heroes[Seat.SeatId - 1];
             state.Restore(this);
+            Abilities.RestoreBasicAttack();
             Intent.RestoreAttack();
             Collision.SetRadius(state.CollisionRadius);
             Collision.SetEnabled(Life.IsAlive);

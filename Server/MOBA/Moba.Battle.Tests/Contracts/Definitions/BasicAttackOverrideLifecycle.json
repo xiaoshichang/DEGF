@@ -1,0 +1,46 @@
+{
+  "format": "contract",
+  "milestones": ["M6-10"],
+  "intent": "多个 Buff 同时覆盖普攻时，最后施加的生效。",
+  "flow": "同时授予两种普攻，驱散后一个，连续出手两次并等待剩余 Buff 到期。",
+  "expected": "驱散后恢复之前的覆盖，未连接移除节点时可以重复使用，到期后恢复英雄的默认普攻。",
+  "initial": {"seed": 100, "duration": 2.4, "heroes": [
+    {"seat": 1, "heroId": 1002, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [6, 0]}
+  ]},
+  "inputs": [
+    {"op": "schedule", "commands": [
+      {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+      {"at": 0.5, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
+    ]},
+    {"op": "graph", "action": "start", "id": 100201, "graph": {
+      "abilityWindupEndSeq": [1, 2],
+      "nodes": [
+        {"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 2, "onApply": 3},
+        {"id": 2, "type": "CreateBuff", "source": "Caster", "duration": 2, "onApply": 4},
+        {"id": 3, "type": "ModifyBasicAttack", "abilityId": 100204},
+        {"id": 4, "type": "ModifyBasicAttack", "abilityId": 100300}
+      ]
+    }},
+    {"op": "until", "at": 0.4},
+    {"op": "state", "as": "latest"},
+    {"op": "graph", "action": "removeBuff", "id": 2, "reason": "Dispelled", "as": "removed"},
+    {"op": "step"},
+    {"op": "state", "as": "previous"},
+    {"op": "until", "at": 0.8},
+    {"op": "state", "as": "first"},
+    {"op": "until", "at": 1.6},
+    {"op": "state", "as": "second"},
+    {"op": "until", "at": 2.3},
+    {"op": "state", "as": "expired"},
+    {"op": "complete"}
+  ],
+  "checks": {
+    "latest": {"basicAttackId": 100300, "buffCount": 2},
+    "removed": true,
+    "previous": {"basicAttackId": 100204},
+    "first": {"projectileAbilities": [100204], "basicAttackId": 100204, "buffCount": 1},
+    "second": {"projectileAbilities": [100204], "basicAttackId": 100204},
+    "expired": {"basicAttackId": 100200, "buffCount": 0}
+  }
+}

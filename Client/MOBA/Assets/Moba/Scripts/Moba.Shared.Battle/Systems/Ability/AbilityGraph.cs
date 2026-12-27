@@ -78,13 +78,22 @@ namespace Moba.Battle
                 inputs, cast.SearchRange, cast.Instance);
         }
 
-        private bool Invoke(BuffCallback entry) => Node == null
-            ? _definition.Invoke((int)entry, Context)
-            : Node.Callbacks[(int)entry]?.Execute(Context) ?? true;
+        private bool Invoke(BuffCallback entry)
+        {
+            if (Node == null) return _definition.Invoke((int)entry, Context);
+            bool success = Node.Callbacks[(int)entry]?.Execute(Context) ?? true;
+            if (Context.RemoveRequested)
+            {
+                Context.RemoveRequested = false;
+                Context.Battle.GetSystem<BattleBuffSystem>().Remove(Context.Instance.Id, BuffRemoveReason.Consumed);
+            }
+            return success;
+        }
 
         /// <summary>OnApply 在新实例生效时执行，用于初始化计数器或执行一次性效果。</summary>
         /// <remarks>
         /// CreateBuff 排到结算队首时，持有者仍存活才会登记实例并调用一次 OnApply。
+        /// 由 CreateBuff 创建的实例可在此通过 ModifyBasicAttack 覆盖持有者的普攻，移除时自动撤销。
         /// 此时可以读取 Input 和初始 StackCount。初始赋层不会额外触发 OnStackChanged。
         /// 默认重复创建独立实例。启用 RefreshSameSource 后，同一持有者、施法者、技能和节点只续期原实例。
         /// </remarks>
@@ -128,17 +137,16 @@ namespace Moba.Battle
             finally { Context.TickIndex = 0; }
         }
 
-        /// <summary>OnBeforeBasicAttack 在持有者确认普攻出手后、执行普攻的前摇结束序列前触发。</summary>
+        /// <summary>OnBasicAttackRecoveryStart 在持有者的普攻出手逻辑完成后、后摇开始前触发一次。</summary>
         /// <remarks>
-        /// 前摇被取消、目标失效或出手时超距都不会触发。失明仍算出手。
-        /// 仅在本次回调中可读取 AttackTarget 和 AttackDamage。OwnerAbility 仍指向施加 Buff 的原技能。
-        /// ModifyBasicAttack 成功后系统以 Consumed 移除此实例。同一击只接受第一份修改，
-        /// 条件未通过或表达式求值失败时保留实例，并继续检查后续 Buff。
+        /// 取消前摇或复核失败不触发。失明或攻击力为零时仍触发。远程普攻不等待弹道命中。
+        /// AttackTarget 和 AttackDamage 来自出手上下文。若本击使用当前 Buff 安装的覆盖，IsAttackOverride 为 1。
+        /// 回调可通过 RemoveSelf 消耗当前实例。已发射的弹道仍持有原普攻的上下文。
         /// </remarks>
-        public bool OnBeforeBasicAttack(AbilityContext attack)
+        public bool OnBasicAttackRecoveryStart(AbilityContext attack)
         {
             Context.Attack = attack;
-            try { return Invoke(BuffCallback.BuffBeforeBasicAttackSeq); }
+            try { return Invoke(BuffCallback.BuffBasicAttackRecoveryStartSeq); }
             finally { Context.Attack = null; }
         }
 
@@ -147,7 +155,7 @@ namespace Moba.Battle
         /// BattleBuffSystem 先将实例移出活动列表，再调用一次此入口。此时仍可读取输入、局部变量和最后的层数。
         /// 持有者死亡时，回调在死亡确认前执行，可以提交新的结算。整局卸载时直接清空实例，跳过此回调。
         /// </remarks>
-        /// <param name="reason">到期为 Expired，持有者死亡为 Death，强化出手为 Consumed，主动移除由调用方指定。RemoveReason 仅在此回调内可读。</param>
+        /// <param name="reason">到期为 Expired，持有者死亡为 Death，执行 RemoveSelf 为 Consumed，主动移除由调用方指定。RemoveReason 仅在此回调内可读。</param>
         public bool Remove(BuffRemoveReason reason)
         {
             Context.RemoveReason = reason;
@@ -161,6 +169,8 @@ namespace Moba.Battle
     {
         [BattleProperty] public uint Id;
         [BattleProperty] public uint SourceId;
+        [BattleProperty] public int AbilityId;
+        [BattleProperty] public int OverrideBasicAttackId;
         [BattleProperty] public AbilitySlot Slot;
         [BattleProperty] public int NodeId;
         [BattleProperty] public FixedPoint Start;
@@ -181,6 +191,16 @@ namespace Moba.Battle
         internal AbilityNodeDefinition Data => Graph.Node.Data;
 
         internal readonly BattleHero Owner;
+        internal AbilitySpec AttackOverride { get; private set; }
+
+        internal bool OverrideAttack(int id)
+        {
+            if (AttackOverride != null) return false;
+            AttackOverride = Owner.Abilities.CreateOverride(id);
+            Owner.Abilities.OverrideBasicAttackState = AttackOverride;
+            return true;
+        }
+
         private BattleModifierHandle _speed;
 
         internal BuffInstance(uint id, BattleHero owner, BuffGraph graph, FixedPoint now)
@@ -188,6 +208,7 @@ namespace Moba.Battle
             Owner = owner;
             Id = id;
             Graph = graph;
+            Context.Instance = this;
             Start = now;
             End = now + Data.Duration;
             if (Data.Slow > 0) _speed = Owner.Attributes.AddModifiers(SlowModifier);
@@ -212,6 +233,7 @@ namespace Moba.Battle
         internal BattleBuffState Capture() => new()
         {
             Id = Id, SourceId = Context.Caster.Id.Value, Slot = Context.Cast.Spec.Slot, NodeId = Data.Id,
+            AbilityId = Context.Origin.AbilityId, OverrideBasicAttackId = AttackOverride?.AbilityId ?? 0,
             Start = Start, End = End, Stacks = Context.StackCount, Slow = Data.Slow
         };
     }
@@ -273,19 +295,31 @@ namespace Moba.Battle
         {
             var buff = _active[index];
             _active.RemoveAt(index);
+            var abilities = buff.Owner.Abilities;
+            if (buff.AttackOverride != null && abilities.OverrideBasicAttackState == buff.AttackOverride)
+            {
+                // 后生效的覆盖优先。移除旧 Buff 不得清掉新 Buff 的覆盖。
+                abilities.OverrideBasicAttackState = null;
+                for (int i = _active.Count - 1; i >= 0; --i)
+                {
+                    var previous = _active[i];
+                    if (previous.Owner != buff.Owner || previous.AttackOverride == null) continue;
+                    abilities.OverrideBasicAttackState = previous.AttackOverride;
+                    break;
+                }
+            }
             buff.Remove(reason);
         }
 
-        internal void OnBeforeBasicAttack(AbilityContext attack)
+        internal void OnBasicAttackRecoveryStart(AbilityContext attack)
         {
-            for (int i = 0; i < _active.Count; ++i)
+            for (int i = 0; i < _active.Count;)
             {
                 var buff = _active[i];
-                if (buff.Owner != attack.Caster || buff.Data.BuffPorts[(int)BuffCallback.BuffBeforeBasicAttackSeq] == 0) continue;
-                buff.Graph.OnBeforeBasicAttack(attack);
-                if (attack.ModifierNodeId == 0) continue;
-                RemoveAt(i, BuffRemoveReason.Consumed);
-                break;
+                if (buff.Owner == attack.Caster && buff.Data.BuffPorts[(int)BuffCallback.BuffBasicAttackRecoveryStartSeq] != 0)
+                    buff.Graph.OnBasicAttackRecoveryStart(attack);
+                // RemoveSelf 会让下一份 Buff 前移到当前下标。
+                if (i < _active.Count && _active[i] == buff) ++i;
             }
         }
 
@@ -319,7 +353,7 @@ namespace Moba.Battle
                 var interval = buff.Data.TickInterval;
                 if (interval > 0 && now >= buff.Start + interval * (buff.Ticks + 1))
                     buff.Graph.Tick(++buff.Ticks);
-                ++i;
+                if (i < _active.Count && _active[i] == buff) ++i;
             }
         }
 

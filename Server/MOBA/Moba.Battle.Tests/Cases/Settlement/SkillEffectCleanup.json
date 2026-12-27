@@ -26,11 +26,11 @@
     {"at": 0.4, "actor": 7, "phase": null, "fullMana": true, "skill2CooldownEnd": 0, "buffCount": 1},
     {"at": 0.4, "actor": 1, "buffCount": 0},
     {"at": 0.5, "actor": 2, "buffCount": 1, "phase": "Windup"},
-    {"at": 0.6, "actor": 2, "buffCount": 0, "projectiles": [], "nextAttackTime": 1.4},
+    {"at": 0.6, "actor": 2, "basicAttackId": 100200, "buffCount": 0, "projectiles": [], "nextAttackTime": 1.4},
     {"at": 0.6, "actor": 6, "buffCount": 1, "moveSpeed": 4.225},
     {"at": 0.7, "actor": 6, "buffCount": 0, "health": 0},
     {"at": 0.8, "actor": 6, "buffCount": 0, "health": 1650, "moveSpeed": 6.5},
-    {"at": 5.2, "actor": 3, "buffCount": 1},
-    {"at": 5.2333, "actor": 3, "buffCount": 0}
+    {"at": 5.2, "actor": 3, "basicAttackId": 100204, "buffCount": 1},
+    {"at": 5.2333, "actor": 3, "basicAttackId": 100200, "buffCount": 0}
   ]
 }

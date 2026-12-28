@@ -47,7 +47,8 @@ int current = hero.Attributes.Mana.CurrentValue; // 380，与 hero.Resources.Cur
 int maximum = hero.Attributes.MaxMana.CurrentValue; // 400
 ```
 
-**可撤销修正**。每条修正只传入目标属性、运算和数值。一次 `AddModifiers` 返回一个 [BattleModifierHandle](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeModifier.cs)，调用方保存它来管理这一组修正。下例把两项加成分开添加，以便独立撤销。
+**可撤销修正**。每条修正指定目标属性、运算和数值。可选的 `Key` 由[技能图中的 Buff](MobaDemo.md#技能节点图)按实例索引，属性组件仍按句柄管理。
+一次 `AddModifiers` 返回一个 [BattleModifierHandle](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleAttributeModifier.cs)，调用方保存它来管理这一组修正。下例把两项加成分开添加，以便独立撤销。
 
 ```csharp
 var maxHealth = hero.Attributes.MaxHealth;

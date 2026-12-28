@@ -38,6 +38,8 @@ namespace Moba.Battle
             AbilityNodeKind.ForEachEnemyInCircle => new CircleNode(data, slots),
             AbilityNodeKind.Dash => new DashNode(data, slots, directional),
             AbilityNodeKind.ModifyBasicAttack => new ModifyBasicAttackNode(data, slots),
+            AbilityNodeKind.AddModifier => new AddModifierNode(data, slots),
+            AbilityNodeKind.RemoveModifier => new RemoveModifierNode(data, slots),
             AbilityNodeKind.RemoveSelf => new RemoveSelfNode(data, slots),
             AbilityNodeKind.ResetAttack => new ResetAttackNode(data, slots),
             AbilityNodeKind.Damage => new DamageNode(data, slots),
@@ -275,7 +277,6 @@ namespace Moba.Battle
         {
             if (slots.Scope is not (GraphScope.WindupEnd or GraphScope.Projectile or GraphScope.ProjectileHit))
                 throw new InvalidDataException("请在技能前摇结束或弹道事件中创建 Buff。");
-            if (data.Slow < 0 || data.Slow >= 1) throw new InvalidDataException("slow 需在 [0, 1) 内。");
             if (data.Duration <= 0) throw new InvalidDataException("Buff 持续时间必须大于 0。");
             bool periodic = data.BuffPorts[(int)BuffCallback.BuffTickSeq] != 0;
             if (periodic ? data.TickInterval < FixedPoint.FromRatio(1, BattleInstance.FrameRate) : data.TickInterval != 0)
@@ -404,6 +405,61 @@ namespace Moba.Battle
 
         protected override bool Execute(BuffContext context) =>
             context.Instance.OverrideAttack(Data.AbilityId);
+    }
+
+    internal sealed class AddModifierNode : GraphNode<BuffContext>
+    {
+        private readonly BattleAttributeId _attribute;
+        private readonly BattleModifierOp _operation;
+        private readonly GraphExpression _magnitude;
+
+        internal AddModifierNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
+        {
+            if (slots.Scope == GraphScope.BuffRemove)
+                throw new InvalidDataException("OnRemove 中的 Buff 已经移除，不能再添加属性修正。");
+            _attribute = AbilityNodeDefinition.Parse<BattleAttributeId>(data.Attribute);
+            _operation = AbilityNodeDefinition.Parse<BattleModifierOp>(data.Operation);
+            if (!BattleEntityAttributeComponent.IsValidModifier(_attribute, _operation))
+                throw new InvalidDataException($"{_attribute} 不支持 {_operation}。");
+            _magnitude = new GraphExpression(data.Expression, slots);
+        }
+
+        protected override bool Execute(BuffContext context)
+        {
+            if (!_magnitude.TryEvaluate(context, out var value)) return false;
+            try
+            {
+                context.Instance.AddModifier(new BattleAttributeModifier(_attribute, _operation, value, Data.Key));
+                return true;
+            }
+            catch (Exception ex) when (ex is ArgumentException or OverflowException)
+            {
+                // 动态数值或聚合结果越界时，属性组件未提交，保留原修正。
+                return false;
+            }
+        }
+    }
+
+    internal sealed class RemoveModifierNode : GraphNode<BuffContext>
+    {
+        internal RemoveModifierNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
+        {
+            if (slots.Scope == GraphScope.BuffRemove)
+                throw new InvalidDataException("进入 OnRemove 前已撤销全部修正，不能再执行 RemoveModifier。");
+        }
+
+        protected override bool Execute(BuffContext context)
+        {
+            try
+            {
+                return context.Instance.RemoveModifier(Data.Key);
+            }
+            catch (Exception ex) when (ex is ArgumentException or OverflowException)
+            {
+                // 撤销一项后，其余修正的合计值也可能越界。
+                return false;
+            }
+        }
     }
 
     internal sealed class RemoveSelfNode : GraphNode<BuffContext>

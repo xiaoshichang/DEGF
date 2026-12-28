@@ -21,8 +21,10 @@
       "abilityWindupEndSeq": [1, 2, 2, 3],
       "nodes": [
         {"id": 1, "type": "GetTarget", "source": "NearestEnemy", "output": "Enemy"},
-        {"id": 2, "type": "CreateBuff", "source": "Enemy", "duration": 0.4, "slow": 0.35, "refreshSameSource": true},
-        {"id": 3, "type": "CreateBuff", "source": "Enemy", "duration": 0.6, "slow": 0.45}
+        {"id": 2, "type": "CreateBuff", "source": "Enemy", "duration": 0.4, "onApply": 4, "refreshSameSource": true},
+        {"id": 3, "type": "CreateBuff", "source": "Enemy", "duration": 0.6, "onApply": 5},
+        {"id": 4, "type": "AddModifier", "attribute": "MoveSpeed", "operation": "MultiplyCompound", "expression": "0.65"},
+        {"id": 5, "type": "AddModifier", "attribute": "MoveSpeed", "operation": "MultiplyCompound", "expression": "0.55"}
       ]
     }},
     {"op": "until", "at": 0.7},
@@ -43,7 +45,7 @@
     "both": {"speed": 3.575, "buffCount": 4},
     "removed": true, "refreshed": true,
     "weak": {"speed": 4.225, "buffs": [
-      {"id": 3, "source": 2, "node": 2, "start": 0.4, "end": 1.1, "slow": 0.35}
+      {"id": 3, "source": 2, "node": 2, "start": 0.4, "end": 1.1, "stacks": 1}
     ]},
     "clear": {"speed": 6.5, "buffCount": 0},
     "strong": {"speed": 3.575, "buffCount": 1},

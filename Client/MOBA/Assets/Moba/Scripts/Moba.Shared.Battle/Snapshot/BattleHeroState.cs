@@ -171,7 +171,7 @@ namespace Moba.Battle
                     if (caster.EntityId.Value == buff.SourceId)
                         node = caster.Definition.Resolve(buff.Slot, buff.AbilityId)?.Graph?.FindNode(buff.NodeId, AbilityNodeKind.CreateBuff);
                 if (node == null || buff.End < buff.Start + node.Duration || buff.End > now + node.Duration ||
-                    node.Slow != buff.Slow || buff.OverrideBasicAttackId != 0 &&
+                    buff.OverrideBasicAttackId != 0 &&
                     !source.Definition.OverrideAttacks.ContainsKey(buff.OverrideBasicAttackId)) return false;
                 last = buff.Id;
             }

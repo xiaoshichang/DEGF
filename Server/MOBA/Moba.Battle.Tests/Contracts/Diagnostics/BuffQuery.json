@@ -4,7 +4,7 @@
   "milestones": ["M6-09", "M6-09D"],
   "intent": "用 GM 按持有者查询有效减速。",
   "flow": "箭雨命中后和效果到期后各查询一次。",
-  "expected": "生效期间能查到施法者、技能、动作、强度和到期时间，结束后列表为空。",
+  "expected": "生效期间能查到施法者、技能、动作、层数和到期时间，结束后列表为空。",
   "initial": {"seed": 100, "duration": 2.5, "heroes": [
     {"seat": 1, "heroId": 1002, "position": [0, 0]},
     {"seat": 6, "heroId": 1001, "position": [5, 0]}
@@ -21,7 +21,7 @@
     {"op": "complete"}
   ],
   "checks": {
-    "active": {"contains": ["Id=1 Owner=6 Source=1 Ability=100202 Action=1", "Start=0.4", "Expires=2.4", "Slow=0.35"]},
+    "active": {"contains": ["Id=1 Owner=6 Source=1 Ability=100202 Action=1", "Start=0.4", "Expires=2.4", "Stacks=1"]},
     "expired": "No buffs."
   }
 }

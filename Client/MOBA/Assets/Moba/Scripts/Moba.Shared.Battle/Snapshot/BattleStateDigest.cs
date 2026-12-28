@@ -119,6 +119,19 @@ namespace Moba.Battle
                 Number("End", buff.End.Raw);
                 Number("Ticks", buff.Ticks);
                 Number("Stacks", context.StackCount);
+                if (buff.Modifiers is { Count: > 0 } modifiers)
+                {
+                    Number("Modifiers.Count", modifiers.Count);
+                    for (int i = 0; i < modifiers.Count; ++i)
+                    {
+                        var (key, handle) = modifiers[i];
+                        string name = fields == null ? "" : $"Modifiers[{i}]";
+                        Add(fields == null ? "" : name + ".Handle", handle.Value);
+                        Number(fields == null ? "" : name + ".Key.Length", key?.Length ?? 0);
+                        for (int j = 0; j < (key?.Length ?? 0); ++j)
+                            Add(fields == null ? "" : $"{name}.Key[{j}]", key[j]);
+                    }
+                }
                 Values("Input", context.Input);
                 Values("Local", context.Variables);
                 Context(context.Cast);

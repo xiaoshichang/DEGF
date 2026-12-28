@@ -2,7 +2,7 @@
   "format": "contract",
   "milestones": ["M6-09", "M6-10"],
   "intent": "技能编辑器往返保存范围、位移和强化节点。",
-  "flow": "保存正式技能并重载，再尝试错误的作用域、减速比例、强化回调和滑步入口。",
+  "flow": "保存正式技能并重载，再检查作用域、移速修正运算、强化回调和滑步入口。",
   "expected": "新参数和序列完整保留。方向技能不能查询落点圆，滑步只能独占提交入口，修改普攻只能从 OnApply 触发，OnRemove 不能重复移除自身。",
   "initial": {"seed": 100, "duration": 1, "heroes": []},
   "inputs": [
@@ -19,8 +19,9 @@
         {"id": 2, "type": "Damage", "source": "Enemy", "damageType": "Physical", "expression": "10"}
       ]
     }}},
-    {"op": "config", "action": "ability", "id": 100202, "as": "slow", "set": {"graph": {
-      "abilityWindupEndSeq": [1], "nodes": [{"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 2, "slow": 1}]
+    {"op": "config", "action": "ability", "id": 100202, "as": "invalidModifier", "set": {"graph": {
+      "abilityWindupEndSeq": [1], "nodes": [{"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 2, "onApply": 2},
+        {"id": 2, "type": "AddModifier", "attribute": "MoveSpeed", "operation": "AddBase", "expression": "1"}]
     }}},
     {"op": "config", "action": "ability", "id": 100203, "as": "recursiveRemoval", "set": {"graph": {
       "abilityWindupEndSeq": [1], "nodes": [{"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 2, "onRemove": 2},
@@ -37,11 +38,11 @@
       "nodeCues": [{"type": "CreateProjectile", "active": "Cue.Projectile.100204", "hit": null, "land": null}]},
     "rain": {"stable": true, "windupCue": "Cue.Ability.ArrowRain.Windup", "commitCue": "Cue.Ability.ArrowRain.Impact",
       "nodeCues": [{"type": "CreateBuff", "active": "Cue.Buff.Slow", "hit": null, "land": null}],
-      "windupEnd": [1, 2], "buffs": [{"slow": 0.35, "onApply": 0, "onBasicAttackRecoveryStart": 0, "refreshSameSource": true}]},
+      "windupEnd": [1, 2], "buffs": [{"onApply": 6, "onBasicAttackRecoveryStart": 0, "refreshSameSource": true}]},
     "dash": {"stable": true,
       "nodeCues": [{"type": "Dash", "active": "Cue.Ability.Dash", "hit": null, "land": "Cue.Ability.Dash.Land"},
                    {"type": "CreateBuff", "active": "Cue.Buff.EmpoweredAttack", "hit": null, "land": null}],
-      "windupEnd": [1], "buffs": [{"slow": 0, "onApply": 5, "onBasicAttackRecoveryStart": 6, "refreshSameSource": true}]},
-    "extra": false, "direction": false, "slow": false, "wrongCallback": false, "recursiveRemoval": false
+      "windupEnd": [1], "buffs": [{"onApply": 5, "onBasicAttackRecoveryStart": 6, "refreshSameSource": true}]},
+    "extra": false, "direction": false, "invalidModifier": false, "wrongCallback": false, "recursiveRemoval": false
   }
 }

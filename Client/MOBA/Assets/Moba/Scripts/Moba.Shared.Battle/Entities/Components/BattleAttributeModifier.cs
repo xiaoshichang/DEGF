@@ -16,12 +16,15 @@ namespace Moba.Battle
         public BattleAttributeId Attribute { get; }
         public BattleModifierOp Operation { get; }
         public FixedPoint Magnitude { get; }
+        /// <summary>仅在所属 Buff 实例内用于更新。匿名修正没有键。</summary>
+        public string Key { get; }
 
-        public BattleAttributeModifier(BattleAttributeId attribute, BattleModifierOp operation, FixedPoint magnitude)
+        public BattleAttributeModifier(BattleAttributeId attribute, BattleModifierOp operation, FixedPoint magnitude, string key = null)
         {
             Attribute = attribute;
             Operation = operation;
             Magnitude = magnitude;
+            Key = key;
         }
     }
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using FixedNumerics;
 using FixedTick;
+using ModifierChange = Moba.Battle.BattleEntityAttributeComponent.ModifierChange;
 
 namespace Moba.Battle
 {
@@ -176,7 +177,6 @@ namespace Moba.Battle
         [BattleProperty] public FixedPoint Start;
         [BattleProperty] public FixedPoint End;
         [BattleProperty] public int Stacks;
-        [BattleProperty] public FixedPoint Slow;
     }
 
     public sealed class BuffInstance
@@ -186,7 +186,6 @@ namespace Moba.Battle
         public FixedPoint Start { get; }
         public FixedPoint End { get; internal set; }
         public int Ticks { get; internal set; }
-        public FixedPoint Slow => Data.Slow;
         internal readonly BuffGraph Graph;
         internal AbilityNodeDefinition Data => Graph.Node.Data;
 
@@ -201,7 +200,42 @@ namespace Moba.Battle
             return true;
         }
 
-        private BattleModifierHandle _speed;
+        // 匿名修正独立叠加，具名修正只在当前 Buff 实例内查找。
+        private List<(string Key, BattleModifierHandle Handle)> _modifiers;
+        internal IReadOnlyList<(string Key, BattleModifierHandle Handle)> Modifiers => _modifiers;
+
+        private int FindModifierIndex(string key)
+        {
+            if (key == null || _modifiers == null) return -1;
+            for (int i = 0; i < _modifiers.Count; ++i)
+                if (_modifiers[i].Key == key) return i;
+            return -1;
+        }
+
+        internal void AddModifier(BattleAttributeModifier modifier)
+        {
+            int index = FindModifierIndex(modifier.Key);
+            if (index >= 0)
+            {
+                // 先移除再新增，整批提交，避免中间状态触发属性通知或裁减生命。
+                var handles = Owner.Attributes.ApplyBatch(
+                    (ModifierChange.Remove, _modifiers[index].Handle, null),
+                    (ModifierChange.Add, default, new[] { modifier }));
+                _modifiers[index] = (modifier.Key, handles[1]);
+                return;
+            }
+            _modifiers ??= new();
+            _modifiers.Add((modifier.Key, Owner.Attributes.AddModifiers(modifier)));
+        }
+
+        internal bool RemoveModifier(string key)
+        {
+            int index = FindModifierIndex(key);
+            if (index < 0) return false;
+            Owner.Attributes.RemoveModifiers(_modifiers[index].Handle);
+            _modifiers.RemoveAt(index);
+            return true;
+        }
 
         internal BuffInstance(uint id, BattleHero owner, BuffGraph graph, FixedPoint now)
         {
@@ -211,22 +245,25 @@ namespace Moba.Battle
             Context.Instance = this;
             Start = now;
             End = now + Data.Duration;
-            if (Data.Slow > 0) _speed = Owner.Attributes.AddModifiers(SlowModifier);
         }
-
-        private BattleAttributeModifier SlowModifier =>
-            new(BattleAttributeId.MoveSpeed, BattleModifierOp.MultiplyCompound, 1 - Data.Slow);
 
         internal void Refresh(FixedPoint now)
         {
             End = now + Data.Duration;
-            if (_speed.IsValid) Owner.Attributes.UpdateModifiers(_speed, SlowModifier);
             Graph.Refresh();
         }
 
         internal void Remove(BuffRemoveReason reason)
         {
-            if (_speed.IsValid) Owner.Attributes.RemoveModifiers(_speed);
+            if (_modifiers is { Count: > 0 })
+            {
+                // 一次撤销，避免逐项移除时中间的生命上限裁掉当前生命。
+                var changes = new (ModifierChange, BattleModifierHandle, BattleAttributeModifier[])[_modifiers.Count];
+                for (int i = 0; i < changes.Length; ++i)
+                    changes[i] = (ModifierChange.Remove, _modifiers[i].Handle, null);
+                Owner.Attributes.ApplyBatch(changes);
+                _modifiers.Clear();
+            }
             Graph.Remove(reason);
         }
 
@@ -234,7 +271,7 @@ namespace Moba.Battle
         {
             Id = Id, SourceId = Context.Caster.Id.Value, Slot = Context.Cast.Spec.Slot, NodeId = Data.Id,
             AbilityId = Context.Origin.AbilityId, OverrideBasicAttackId = AttackOverride?.AbilityId ?? 0,
-            Start = Start, End = End, Stacks = Context.StackCount, Slow = Data.Slow
+            Start = Start, End = End, Stacks = Context.StackCount
         };
     }
 

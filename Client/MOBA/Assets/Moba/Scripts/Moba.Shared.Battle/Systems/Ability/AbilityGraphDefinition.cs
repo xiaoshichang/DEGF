@@ -145,7 +145,8 @@ namespace Moba.Battle
     public enum AbilityNodeKind
     {
         Sequence, Selector, Parallel, Branch, Loop, Condition,
-        Set, GetTarget, ReadAttribute, ReadPosition, VectorLength, CreateProjectile, Damage, CreateBuff, ForEachEnemyInCircle, Dash, ResetAttack, ModifyBasicAttack, RemoveSelf
+        Set, GetTarget, ReadAttribute, ReadPosition, VectorLength, CreateProjectile, Damage, CreateBuff, ForEachEnemyInCircle,
+        Dash, ResetAttack, ModifyBasicAttack, RemoveSelf, AddModifier, RemoveModifier
     }
 
     public enum ProjectileType { Linear, Tracking }
@@ -158,13 +159,13 @@ namespace Moba.Battle
         internal readonly AbilityNodeKind Kind;
         internal readonly FixedPoint Speed, Range, Width, Duration, TickInterval;
         internal readonly int[] BuffPorts;
-        internal readonly FixedPoint Slow;
         internal readonly bool RefreshSameSource;
         internal readonly int AbilityId;
         internal readonly ProjectileType ProjectileType;
         internal readonly int[] Children;
         internal readonly AbilityVariableDefinition[] Inputs, Variables;
         internal readonly string Output, Source, Attribute, Expression, DamageType;
+        internal readonly string Operation, Key;
 
         internal static T Parse<T>(string text) where T : struct, Enum
         {
@@ -179,8 +180,8 @@ namespace Moba.Battle
             string projectileType = null, FixedPoint range = default, FixedPoint width = default,
             FixedPoint duration = default, FixedPoint tickInterval = default,
             int onApply = 0, int onRefresh = 0, int onStackChanged = 0, int onTick = 0, int onRemove = 0,
-            FixedPoint slow = default, bool refreshSameSource = false,
-            int abilityId = 0, int onBasicAttackRecoveryStart = 0)
+            bool refreshSameSource = false,
+            int abilityId = 0, int onBasicAttackRecoveryStart = 0, string operation = null, string key = null)
         {
             Id = id;
             Kind = Parse<AbilityNodeKind>(type);
@@ -188,12 +189,20 @@ namespace Moba.Battle
             Output = output;
             Source = source;
             Attribute = attribute;
+            Operation = operation;
+            Key = string.IsNullOrWhiteSpace(key) ? null : key.Trim();
+            if (Kind == AbilityNodeKind.RemoveModifier)
+            {
+                if (Key == null || Operation != null || Attribute != null || expression != null)
+                    throw new InvalidDataException($"节点 {id} 的 RemoveModifier 需要非空 key，无需 attribute、operation 或 expression。");
+            }
+            else if (Kind != AbilityNodeKind.AddModifier && (Operation != null || Key != null))
+                throw new InvalidDataException($"节点 {id} 不支持属性修正配置。");
             Expression = expression;
             Limit = limit;
             Speed = speed;
             Range = range;
             Width = width;
-            Slow = slow;
             RefreshSameSource = refreshSameSource;
             AbilityId = abilityId;
             if (Kind == AbilityNodeKind.ModifyBasicAttack ? abilityId <= 0 : abilityId != 0)
@@ -203,7 +212,7 @@ namespace Moba.Battle
             if (Kind == AbilityNodeKind.CreateBuff)
                 BuffPorts = new[] { onApply, onRefresh, onStackChanged, onTick, onRemove, onBasicAttackRecoveryStart };
             else if (onApply != 0 || onRefresh != 0 || onStackChanged != 0 || onTick != 0 || onRemove != 0 || duration != 0 || tickInterval != 0
-                || slow != 0 || onBasicAttackRecoveryStart != 0 || refreshSameSource)
+                || onBasicAttackRecoveryStart != 0 || refreshSameSource)
                 throw new InvalidDataException($"节点 {id} 不支持 Buff 配置。");
             if (Kind == AbilityNodeKind.CreateProjectile) ProjectileType = Parse<ProjectileType>(projectileType);
             DamageType = damageType;
@@ -296,7 +305,8 @@ namespace Moba.Battle
                     if (attackType != BasicAttackType.Ranged) throw new InvalidDataException("Tracking 需要远程普攻的敌方目标。");
                     tracking = true;
                 }
-                if (buff && data.Kind is AbilityNodeKind.ModifyBasicAttack or AbilityNodeKind.RemoveSelf)
+                if (buff && data.Kind is AbilityNodeKind.ModifyBasicAttack
+                    or AbilityNodeKind.AddModifier or AbilityNodeKind.RemoveModifier or AbilityNodeKind.RemoveSelf)
                     throw new InvalidDataException($"{data.Kind} 需要由 CreateBuff 管理的实例。");
                 if (attackType.HasValue && data.Kind == AbilityNodeKind.ResetAttack)
                     throw new InvalidDataException("普攻不能自行重置攻击间隔。");
@@ -435,13 +445,14 @@ namespace Moba.Battle
                 add(n.OnDestroy);
                 if (n.Kind == AbilityNodeKind.CreateBuff)
                 {
-                    add(n.Slow.Raw);
                     add(n.RefreshSameSource ? 1 : 0);
                     add(n.Duration.Raw);
                     add(n.TickInterval.Raw);
                     foreach (int port in n.BuffPorts) add(port);
                 }
                 if (n.Kind == AbilityNodeKind.ModifyBasicAttack) add(n.AbilityId);
+                if (n.Kind == AbilityNodeKind.AddModifier) Text(n.Operation);
+                if (n.Kind is AbilityNodeKind.AddModifier or AbilityNodeKind.RemoveModifier) Text(n.Key);
                 Declarations(n.Inputs);
                 Declarations(n.Variables);
             }

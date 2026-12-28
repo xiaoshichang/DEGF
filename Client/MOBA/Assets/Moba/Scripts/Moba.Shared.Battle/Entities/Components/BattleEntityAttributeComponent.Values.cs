@@ -186,11 +186,10 @@ namespace Moba.Battle
         internal static bool UseStrongest(BattleAttributeId attribute) =>
             attribute is BattleAttributeId.MoveSpeed or BattleAttributeId.HealingReceivedMultiplier;
 
-        private static void ValidateModifier(BattleModifierHandle handle, in BattleAttributeModifier modifier)
+        // 所有支持的组合都允许数值 0，技能图加载时可先校验属性和运算，执行时再检查表达式结果。
+        internal static bool IsValidModifier(BattleAttributeId attribute, BattleModifierOp op, FixedPoint value = default)
         {
-            var value = modifier.Magnitude;
-            var op = modifier.Operation;
-            bool valid = modifier.Attribute switch
+            return attribute switch
             {
                 BattleAttributeId.MaxHealth or BattleAttributeId.CollisionRadius when op == BattleModifierOp.MultiplyAdditive => value > -1 && value.Raw <= int.MaxValue,
                 BattleAttributeId.MaxHealth or BattleAttributeId.AttackDamage or BattleAttributeId.Armor or BattleAttributeId.MagicResist =>
@@ -203,10 +202,6 @@ namespace Moba.Battle
                 BattleAttributeId.Tenacity => op == BattleModifierOp.AddBase && value >= 0 && value <= 1,
                 _ => false
             };
-            if (!valid)
-            {
-                throw new ArgumentException($"Invalid modifier on handle {handle.Value}: {modifier.Attribute} {op} {value}.");
-            }
         }
 
         /// <summary>提交前只处理数值，不执行外部回调。攻速与普攻间隔在同一份候选值上更新。</summary>

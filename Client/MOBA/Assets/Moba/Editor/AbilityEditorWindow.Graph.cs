@@ -319,7 +319,8 @@ namespace Moba.Editor
             };
             while (Graph.Nodes.Any(n => n.X == node.X && n.Y == node.Y)) { node.X += 26; node.Y += 26; }
             if (kind == AbilityNodeKind.GetTarget) node.Source = nameof(GraphContext.Caster);
-            if (kind == AbilityNodeKind.ReadAttribute) node.Attribute = nameof(BattleAttributeId.AttackDamage);
+            if (kind is AbilityNodeKind.ReadAttribute or AbilityNodeKind.AddModifier) node.Attribute = nameof(BattleAttributeId.AttackDamage);
+            if (kind == AbilityNodeKind.AddModifier) node.Operation = nameof(BattleModifierOp.AddBase);
             if (kind == AbilityNodeKind.Damage) node.DamageType = nameof(BattleDamageType.Physical);
             if (kind == AbilityNodeKind.Loop) node.Limit = 8;
             if (kind == AbilityNodeKind.Dash) node.Speed = 20;
@@ -578,6 +579,8 @@ namespace Moba.Editor
                     AbilityNodeKind.ResetAttack => "Reset NextAttackTime",
                     AbilityNodeKind.ForEachEnemyInCircle => "CastVector → {Output}",
                     AbilityNodeKind.ModifyBasicAttack => "BasicAttack → {AbilityId}",
+                    AbilityNodeKind.AddModifier => (string.IsNullOrWhiteSpace(node.Key) ? "" : "{Key}\n") + "{Attribute} · {Operation}\n{Expression}",
+                    AbilityNodeKind.RemoveModifier => "移除修正 · {Key}",
                     AbilityNodeKind.RemoveSelf => "移除当前 Buff",
                     AbilityNodeKind.CreateBuff => node.OnTick == 0 ? "{Source} · {Duration} s" : "{Source} · {Duration} s\nTick · {TickInterval} s",
                     AbilityNodeKind.CreateProjectile when node.ProjectileType == nameof(ProjectileType.Tracking) => "{ProjectileType} · {Speed} m/s",
@@ -742,6 +745,14 @@ namespace Moba.Editor
             EditorGUI.BeginChangeCheck();
             if (options.Variable.HasValue) value = VariableChoice(label, (string)value,
                 Choices(n, options.Variable.Value, field.Name == nameof(AbilityNodeConfig.Output)));
+            else if (field.Name == nameof(AbilityNodeConfig.Key))
+            {
+                string key = EditorGUILayout.TextField(label, n.Key ?? "");
+                value = string.IsNullOrWhiteSpace(key) ? null : key;
+                EditorGUILayout.HelpBox(Kind(n) == AbilityNodeKind.RemoveModifier
+                    ? "填写当前 Buff 内要移除的 key，区分大小写。找不到对应修正时节点返回失败。"
+                    : "留空时每次独立添加。同一 Buff 内遇到相同的 key 时，先移除旧修正再添加新修正。Buff 移除时一并撤销。", MessageType.None);
+            }
             else if (field.Name == nameof(AbilityNodeConfig.ProjectileType))
             {
                 value = EnumName(label, typeof(ProjectileType), (string)value);

@@ -145,11 +145,17 @@ namespace Moba.Share.Data
         [NodeField("Buff 持有者", AbilityVariableType.Target, AbilityNodeKind.CreateBuff)]
         [NodeField("读取向量", AbilityVariableType.Vector, AbilityNodeKind.VectorLength)]
         [DataMember(Name = "source", Order = 6, EmitDefaultValue = false)] public string Source;
-        [NodeField("目标属性", AbilityNodeKind.ReadAttribute, Choices = typeof(BattleAttributeId))]
+        [NodeField("目标属性", AbilityNodeKind.ReadAttribute, AbilityNodeKind.AddModifier, Choices = typeof(BattleAttributeId))]
         [DataMember(Name = "attribute", Order = 7, EmitDefaultValue = false)] public string Attribute;
+        [NodeField("修正运算", AbilityNodeKind.AddModifier, Choices = typeof(BattleModifierOp))]
+        [DataMember(Name = "operation", Order = 33, EmitDefaultValue = false)] public string Operation;
+        [NodeField("可选，同一 Buff 实例内区分大小写", AbilityNodeKind.AddModifier)]
+        [NodeField("必填，与当前 Buff 内 AddModifier 的 key 一致，区分大小写", AbilityNodeKind.RemoveModifier)]
+        [DataMember(Name = "key", Order = 34, EmitDefaultValue = false)] public string Key;
         [NodeField("覆盖持有者默认普攻的技能 ID，仅在 CreateBuff.OnApply 中使用。", AbilityNodeKind.ModifyBasicAttack)]
         [DataMember(Name = "abilityId", Order = 32, EmitDefaultValue = false)] public int AbilityId;
         [NodeField("定点表达式", AbilityNodeKind.Set, AbilityNodeKind.Condition, AbilityNodeKind.Loop, AbilityNodeKind.Branch, AbilityNodeKind.Damage)]
+        [NodeField("修正数值，每次执行时按当前 Buff 上下文计算", AbilityNodeKind.AddModifier)]
         [DataMember(Name = "expression", Order = 8, EmitDefaultValue = false)] public string Expression;
         [NodeField("弹道类型", AbilityNodeKind.CreateProjectile, Choices = typeof(ProjectileType))]
         [DataMember(Name = "projectileType", Order = 17, EmitDefaultValue = false)] public string ProjectileType;
@@ -175,8 +181,6 @@ namespace Moba.Share.Data
         [DataMember(Name = "onDestroy", Order = 15, EmitDefaultValue = false)] public int OnDestroy;
         [NodeField("同一施法者、技能和节点再次施加时刷新已有实例", AbilityNodeKind.CreateBuff)]
         [DataMember(Name = "refreshSameSource", Order = 29, EmitDefaultValue = false)] public bool RefreshSameSource;
-        [NodeField("移速降低比例，0.35 表示减速 35%", AbilityNodeKind.CreateBuff)]
-        [DataMember(Name = "slow", Order = 30, EmitDefaultValue = false)] public double Slow;
         [NodeField("持续时间（秒）", AbilityNodeKind.CreateBuff)]
         [DataMember(Name = "duration", Order = 22, EmitDefaultValue = false)] public double Duration;
         [NodeField("周期间隔（秒）", AbilityNodeKind.CreateBuff)]
@@ -220,16 +224,14 @@ namespace Moba.Share.Data
                     throw new InvalidDataException($"节点 {n.Id} 的速度、射程或宽度无效。");
                 if (!AbilityConfig.ValidNumber(n.Duration) || !AbilityConfig.ValidNumber(n.TickInterval))
                     throw new InvalidDataException($"节点 {n.Id} 的持续时间或周期间隔无效。");
-                if (!AbilityConfig.ValidNumber(n.Slow))
-                    throw new InvalidDataException($"节点 {n.Id} 的减速比例无效。");
                 result[i] = new AbilityNodeDefinition(n.Id, n.Type, n.Children, n.Output, n.Source, n.Attribute, n.Expression,
                     n.Limit, (FixedPoint)n.Speed, n.DamageType, n.Penetration, n.OnLaunch, n.OnHit, n.OnDestroy,
                     AbilityVariableConfig.Build(n.Inputs), AbilityVariableConfig.Build(n.Variables),
                     n.ProjectileType, (FixedPoint)n.Range, (FixedPoint)n.Width,
                     duration: (FixedPoint)n.Duration, tickInterval: (FixedPoint)n.TickInterval,
                     onApply: n.OnApply, onRefresh: n.OnRefresh, onStackChanged: n.OnStackChanged, onTick: n.OnTick, onRemove: n.OnRemove,
-                    slow: (FixedPoint)n.Slow, onBasicAttackRecoveryStart: n.OnBasicAttackRecoveryStart, refreshSameSource: n.RefreshSameSource,
-                    abilityId: n.AbilityId);
+                    onBasicAttackRecoveryStart: n.OnBasicAttackRecoveryStart, refreshSameSource: n.RefreshSameSource,
+                    abilityId: n.AbilityId, operation: n.Operation, key: n.Key);
             }
             return result;
         }

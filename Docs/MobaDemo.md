@@ -135,7 +135,7 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 | `battle.damage 7 physical 90 0 Damage.Source.BasicAttack` | 传入普攻标签，多个标签用英文逗号分隔 |
 | `battle.defense.add 7 State.Block 3 Damage.Source.BasicAttack` | 3 秒内格挡下一次普攻。使用 State.DamageImmune 可持续免疫，省略过滤条件则匹配所有来源 |
 | `battle.heal 7 119.5` | 按命中时受治疗倍率计算 |
-| `battle.buff.list 7` | 按持有者的局内实体 ID 查询生效中的 Buff，包含实例 ID、来源、技能、动作、起止时间、层数、减速和攻击倍率 |
+| `battle.buff.list 7` | 按持有者的局内实体 ID 查询生效中的 Buff，包含实例 ID、来源、技能、动作、起止时间和层数 |
 | `battle.shield.add 7 magical 60 5` | 增加 5 秒的 60 点魔法盾。类型可用 physical、magical 或 universal |
 | `battle.shield.list 7`、`battle.shield.remove 7 1` | 查看明细、移除目标上指定局部句柄的盾 |
 | `battle.life.show 7`、`battle.life.kill 7`、`battle.life.respawn 7` | 查询生命阶段及结果、直接致死、提前复活 |
@@ -492,6 +492,8 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `Dash` | 方向技能前摇结束入口的唯一节点。沿导航直线按 `speed` 移动，最远 `castRange`。落地执行 `OnLand`。要求位移标签，扣蓝和冷却均设为 `WindupEnd` |
 | `ResetAttack` | 将本人的 `NextAttackTime` 设为当前时间，允许下一击立即起手。普攻仍按原规则选择目标和完成前摇 |
 | `CreateBuff` | 从前摇结束入口或弹道事件给 `source` 指定的存活单位添加 Buff。配置 `duration`、`tickInterval`（秒）、输入、局部变量和六个事件端口 |
+| `AddModifier` | 在 `CreateBuff` 除 `OnRemove` 外的回调中修正持有者属性。选择 `attribute`、`operation`，用 `expression` 计算数值，`key` 可留空 |
+| `RemoveModifier` | 在 `CreateBuff` 除 `OnRemove` 外的回调中，按非空 `key` 撤销当前实例的一项修正。找不到时返回失败，匿名修正不受影响 |
 | `ModifyBasicAttack` | 仅在 `CreateBuff.OnApply` 下使用。`abilityId` 选择一份普攻技能。覆盖持续到 Buff 移除 |
 | `RemoveSelf` | 在 `CreateBuff` 的回调中请求移除当前 Buff 实例。本次回调结束后以 `Consumed` 移除一次，随后触发 `OnRemove`。禁止在 `OnRemove` 中再次使用 |
 | `Damage` | 在前摇结束入口、弹道事件或 Buff 回调中向存活敌人发起物理、魔法或真实伤害请求，表达式给出原始伤害，穿透只对本次请求生效 |
@@ -519,7 +521,14 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 `Owner` 是持有效果的单位，`Caster` 是施法者。权威端按提交顺序结算，如果前面的伤害已致死，跳过该次施加。默认每次生效分配独立的局内 ID。开启 `refreshSameSource` 后，同一持有者、施法者、技能和创建节点再次匹配时，刷新原实例并保留原 `OwnerAbility`。每名持有者上限为 32 份，到达上限仍可刷新。回调返回值只影响该次子流程。
 
-`slow` 为减速比例，范围为 0 到 1，不含 1。非零时由实例持有移动速度修正句柄，移除时撤销。
+**Buff 属性修正**　固定加成通常只需在 `OnApply` 接一个 `AddModifier`，留空 `key`。匿名修正每次执行都会独立添加。
+例如北海箭雨在 `OnApply` 给 `MoveSpeed` 添加 `MultiplyCompound` 修正，`expression = 0.65` 表示保留 65% 移速。刷新保留已有修正，移除时在 `OnRemove` 之前一起撤销。
+
+需要动态调整时，填写同一实例内区分大小写的 `key`。首次执行添加修正，后续同名写入在一次提交中先移除旧修正，再分配新句柄添加修正。不同 Buff 实例互不影响。
+例如将 `OnApply` 和 `OnStackChanged` 都接到同一个 `AddModifier`，设置 `key = power`、`attribute = AttackDamage`、
+`operation = AddBase`、`expression = 10 * StackCount`。从 1 层变到 3 层时，攻击力加成从 10 变为 30。
+若要在 Buff 结束前撤销这项加成，可执行 `RemoveModifier` 并填写 `key = power`。Buff 继续生效，之后可以用同一个键重新添加。
+属性和运算须符合[属性修正规则](MobaHeroAttributes.md#运行时读写)。表达式失败或数值越界时节点返回失败，原修正保持不变。
 
 每个 Buff 实例最多提供一份普攻覆盖。新覆盖写入持有者技能组件的 `OverrideBasicAttackState`，普攻槽优先使用它。移除当前覆盖后恢复其余实例中最新的一份，没有覆盖时恢复默认普攻。刷新保留原覆盖和优先级。普攻出手逻辑执行完后，`Recover` 按创建顺序通知持有者的 Buff，再进入后摇并执行技能图的 `AbilityRecoveryStartSeq`。需要持续覆盖时，保留 `OnApply` 的覆盖节点即可。
 

@@ -87,7 +87,8 @@ namespace Moba.Battle
                 for (int i = 0; i < entries.Length; ++i)
                 {
                     var entry = entries[i];
-                    ValidateModifier(handle, entry);
+                    if (!IsValidModifier(entry.Attribute, entry.Operation, entry.Magnitude))
+                        throw new ArgumentException($"Invalid modifier on handle {handle.Value}: {entry.Attribute} {entry.Operation} {entry.Magnitude}.");
                     for (int j = 0; j < i; ++j)
                     {
                         var other = entries[j];

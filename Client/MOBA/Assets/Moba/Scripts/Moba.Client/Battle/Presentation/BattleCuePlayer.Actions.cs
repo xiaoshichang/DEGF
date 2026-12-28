@@ -117,6 +117,7 @@ namespace Moba.Client
             private readonly CustomCueAction _custom;
             private readonly Stack<LiveAction> _pool;
             private readonly ParticleSystem[] _particles;
+            private float _lastParticleTime;
             private bool _started, _paused;
 
             internal LiveAction(CueAction action, GameObject prefab, Transform parent, Stack<LiveAction> pool = null)
@@ -162,7 +163,14 @@ namespace Moba.Client
                 {
                     _root.localScale = Vector3.Scale(_baseScale, scale);
                     if (!_root.gameObject.activeSelf) _root.gameObject.SetActive(true);
-                    foreach (var particle in _particles) particle.Simulate(time, false, true, false);
+                    // time 已包含动作速度。相同时刻只更新挂点，首次采样和回退从零模拟。
+                    if (_started && time == _lastParticleTime) return;
+                    bool restart = !_started || time < _lastParticleTime;
+                    float delta = restart ? time : time - _lastParticleTime;
+                    foreach (var particle in _particles)
+                        particle.Simulate(delta, withChildren: false, restart: restart, fixedTimeStep: false);
+                    _lastParticleTime = time;
+                    _started = true;
                     return;
                 }
                 if (_custom != null)
@@ -208,7 +216,12 @@ namespace Moba.Client
             {
                 if (_custom != null) _custom.End();
                 _root.gameObject.SetActive(false);
-                if (_pool != null) _pool.Push(this);
+                if (_pool != null)
+                {
+                    // 录像跳转也会归还旧实例。下次取用时不能沿用上一次播放的进度。
+                    _started = false;
+                    _pool.Push(this);
+                }
                 else Object.Destroy(_root.gameObject);
             }
         }

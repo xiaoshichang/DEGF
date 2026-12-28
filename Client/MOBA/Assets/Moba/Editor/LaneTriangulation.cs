@@ -36,8 +36,13 @@ namespace Moba.Editor
                 .Select(i => $"{i}: {indices[i * 3]} {indices[i * 3 + 1]} {indices[i * 3 + 2]}"));
             long area = 0;
             for (int i = 0; i < indices.Length; i += 3)
+            {
                 area += NavPoint.Orient(vertices[indices[i]], vertices[indices[i + 1]], vertices[indices[i + 2]]);
-            if (area != polygonArea) throw new InvalidDataException($"Doubled area mismatch {area} vs {polygonArea}.");
+            }
+            if (area != polygonArea)
+            {
+                throw new InvalidDataException($"Doubled area mismatch {area} vs {polygonArea}.");
+            }
             return indices;
         }
 
@@ -61,7 +66,10 @@ namespace Moba.Editor
 
         private static IEnumerable<string> Pairs(List<int> edges)
         {
-            for (int i = 0; i < edges.Count; i += 2) yield return $"{edges[i]} {edges[i + 1]}";
+            for (int i = 0; i < edges.Count; i += 2)
+            {
+                yield return $"{edges[i]} {edges[i + 1]}";
+            }
         }
     }
 }

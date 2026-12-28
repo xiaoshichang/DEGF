@@ -39,9 +39,13 @@ namespace Moba.Battle
             {
                 // 状态开关在输入仲裁前生效，伤害等请求仍在步末结算。
                 if (Combat.Status.HasValue)
+                {
                     hero.Abilities.SetStatusActive(Combat.Status.Value, Kind == BattleChangeKind.ActivateStatus);
+                }
                 else
+                {
                     hero.Battle.GetSystem<BattleSettlementSystem>().Enqueue(hero, Combat);
+                }
                 hero.Battle.Recorder?.Change(hero.Id, this);
                 return default;
             }
@@ -52,7 +56,10 @@ namespace Moba.Battle
                 case BattleChangeKind.Damage: resources.LoseHealth(Amount); break;
                 case BattleChangeKind.Heal: resources.Heal(Amount); break;
                 case BattleChangeKind.SpendMana:
-                    if (!resources.TrySpendMana(Amount)) throw new InvalidOperationException("Insufficient mana.");
+                    if (!resources.TrySpendMana(Amount))
+                    {
+                        throw new InvalidOperationException("Insufficient mana.");
+                    }
                     break;
                 case BattleChangeKind.RestoreMana: resources.RestoreMana(Amount); break;
                 case BattleChangeKind.Add: added = hero.Attributes.AddModifiers(Modifier); break;

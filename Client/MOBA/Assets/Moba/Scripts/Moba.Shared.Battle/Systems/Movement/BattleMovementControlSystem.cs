@@ -28,7 +28,10 @@ namespace Moba.Battle
             var entities = _entities.Entities;
             for (int i = 0; i < entities.Count; ++i)
             {
-                if (entities[i] is not BattleHero hero || !hero.IsSimulated) continue;
+                if (entities[i] is not BattleHero hero || !hero.IsSimulated)
+                {
+                    continue;
+                }
 
                 var movement = hero.Movement;
                 if (!hero.Life.IsAlive)
@@ -46,15 +49,22 @@ namespace Moba.Battle
                 bool predictingDashRecovery = !authority && action.Phase == AbilityPhase.Recovery &&
                     hero.Abilities[action.Slot].Ability.Graph?.HasDash == true;
                 if (predictingDashRecovery && Battle.Time >= action.PhaseStartTime + action.PhaseDuration)
+                {
                     hero.Action.End(interrupted: false);
+                }
                 else if (authority || predictingDashRecovery)
                 {
                     // 暂停期间保留摇杆，只有本步确实接管移动时才提前结束后摇。
                     var rule = BattleCommandArbiter.CurrentRule(hero);
-                    if (rule?.ExistingMovement == BattleExistingMovement.Suspend) chase = null;
+                    if (rule?.ExistingMovement == BattleExistingMovement.Suspend)
+                    {
+                        chase = null;
+                    }
                     if ((!move.IsZero || chase.HasValue) && !movement.IsBlocked && (hero.Action.Instance.HasValue || predictingDashRecovery) &&
                         action.Phase == AbilityPhase.Recovery && rule?.Incoming[BattleOperation.Move] == BattleActionConflict.Interrupt)
+                    {
                         hero.Action.End();
+                    }
                 }
                 if (!move.IsZero)
                 {
@@ -81,10 +91,16 @@ namespace Moba.Battle
 
         private BattleAbilityIntent? ValidateIntent(BattleHero hero)
         {
-            if (hero.Intent.AbilityIntent is not BattleAbilityIntent intent) return null;
+            if (hero.Intent.AbilityIntent is not BattleAbilityIntent intent)
+            {
+                return null;
+            }
             if (BattleTargetRules.IsAlive(hero))
             {
-                if (intent.Target.Kind is not (BattleTargetKind.Entity or BattleTargetKind.EntityPair)) return null;
+                if (intent.Target.Kind is not (BattleTargetKind.Entity or BattleTargetKind.EntityPair))
+                {
+                    return null;
+                }
                 var result = _targeting.ValidateTarget(hero, hero.Abilities[intent.Slot], intent.Target);
                 if (result.Status == BattleTargetStatus.RequiresChase)
                 {
@@ -92,7 +108,10 @@ namespace Moba.Battle
                     var operation = hero.Definition.ConflictRules.Operation(ability);
                     return hero.Abilities.Restriction(operation, ability.Tags) == BlockedIntentPolicy.Suspend ? null : intent;
                 }
-                if (result.Status == BattleTargetStatus.Ready) return null;
+                if (result.Status == BattleTargetStatus.Ready)
+                {
+                    return null;
+                }
             }
 
             hero.Intent.AbilityIntent = null;

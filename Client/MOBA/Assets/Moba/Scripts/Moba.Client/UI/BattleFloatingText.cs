@@ -19,7 +19,9 @@ namespace Moba.Client
         {
             _layout = layout;
             for (int slot = 0; slot < _origins.Length; ++slot)
+            {
                 _origins[slot] = PanelLayout.Create(billboards, $"Feedback {slot + 1}", new(.5f, .5f), Vector2.zero, Vector2.zero);
+            }
         }
 
         internal void Refresh(Camera camera, BattlePresentation presentation)
@@ -35,15 +37,24 @@ namespace Moba.Client
                 {
                     // 使用本帧最终显示位置，包含本人预测、位置校正、远端插值和模型缩放。
                     var screen = camera.WorldToScreenPoint(presentation.Heroes.HeroAnchor(slot, 1.1f));
-                    if (screen.z <= 0 || !camera.pixelRect.Contains(screen)) continue;
+                    if (screen.z <= 0 || !camera.pixelRect.Contains(screen))
+                    {
+                        continue;
+                    }
                     RectTransformUtility.ScreenPointToLocalPointInRectangle(_layout.Body, screen, null, out var point);
                     origin.anchoredPosition = point;
                 }
                 int index = _used[slot]++;
                 var labels = _labels[slot] ??= new List<(TMP_Text, BattleEvent)>();
-                if (index == labels.Count) labels.Add((CreateLabel(origin), default));
+                if (index == labels.Count)
+                {
+                    labels.Add((CreateLabel(origin), default));
+                }
                 var (text, previous) = labels[index];
-                if (!text.gameObject.activeSelf) text.gameObject.SetActive(true);
+                if (!text.gameObject.activeSelf)
+                {
+                    text.gameObject.SetActive(true);
+                }
                 var item = feedback.Event;
                 if (previous.Type != item.Type || previous.Amount != item.Amount)
                 {
@@ -72,7 +83,10 @@ namespace Moba.Client
                 _outlinedFont = label.fontSharedMaterial;
                 _layout.destroyCancellationToken.Register(() => Object.Destroy(_outlinedFont));
             }
-            else label.fontSharedMaterial = _outlinedFont;
+            else
+            {
+                label.fontSharedMaterial = _outlinedFont;
+            }
             return label;
         }
 
@@ -117,7 +131,9 @@ namespace Moba.Client
             for (int slot = 0; slot < _visible.Length; ++slot)
             {
                 for (int i = _used[slot]; i < _visible[slot]; ++i)
+                {
                     _labels[slot][i].Text.gameObject.SetActive(false);
+                }
                 _visible[slot] = _used[slot];
                 _used[slot] = 0;
             }

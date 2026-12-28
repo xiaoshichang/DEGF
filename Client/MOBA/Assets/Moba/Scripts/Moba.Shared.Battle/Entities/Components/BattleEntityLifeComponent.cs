@@ -42,16 +42,28 @@ namespace Moba.Battle
         {
             if (!IsAlive || Owner.SimulationMode != BattleEntitySimulationMode.Authority || end <= Owner.Battle.Time ||
                 (state != BattleTags.State_DamageImmune && state != BattleTags.State_Block))
+            {
                 throw new InvalidOperationException("Invalid damage defense.");
+            }
             for (int i = 0; i < filter.Count; i++)
-                if (!filter[i].Matches(BattleTags.Damage)) throw new ArgumentException("Expected damage filter.");
+            {
+                if (!filter[i].Matches(BattleTags.Damage))
+                {
+                    throw new ArgumentException("Expected damage filter.");
+                }
+            }
             Defenses.Add((source, state, filter, end));
         }
 
         internal void Expire(FixedPoint now)
         {
             for (int i = Defenses.Count - 1; i >= 0; i--)
-                if (Defenses[i].End <= now) Defenses.RemoveAt(i);
+            {
+                if (Defenses[i].End <= now)
+                {
+                    Defenses.RemoveAt(i);
+                }
+            }
         }
 
         internal BattleDamageOutcome Defend(BattleTagContainer tags)
@@ -60,11 +72,23 @@ namespace Moba.Battle
             for (int i = 0; i < Defenses.Count; i++)
             {
                 var defense = Defenses[i];
-                if (!defense.Filter.IsEmpty && !tags.HasAny(defense.Filter)) continue;
-                if (defense.State == BattleTags.State_DamageImmune) return BattleDamageOutcome.Immune;
-                if (block < 0) block = i;
+                if (!defense.Filter.IsEmpty && !tags.HasAny(defense.Filter))
+                {
+                    continue;
+                }
+                if (defense.State == BattleTags.State_DamageImmune)
+                {
+                    return BattleDamageOutcome.Immune;
+                }
+                if (block < 0)
+                {
+                    block = i;
+                }
             }
-            if (block < 0) return BattleDamageOutcome.Applied;
+            if (block < 0)
+            {
+                return BattleDamageOutcome.Applied;
+            }
             Owner.Battle.Events.EnsureCapacity(1);
             Defenses.RemoveAt(block);
             return BattleDamageOutcome.Blocked;

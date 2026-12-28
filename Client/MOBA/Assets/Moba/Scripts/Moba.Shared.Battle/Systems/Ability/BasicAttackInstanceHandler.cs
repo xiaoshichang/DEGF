@@ -9,7 +9,9 @@ namespace Moba.Battle
         {
             var enemy = (BattleHero)hero.Battle.GetSystem<BattleEntitySystem>().GetEntity(target.EntityId);
             if (FixedVector2.TryNormalize(enemy.Transform.Position - hero.Transform.Position, out var direction))
+            {
                 hero.Transform.Direction = direction;
+            }
         }
 
         internal static bool Commit(BattleHero hero, in AbilityInstance instance, FixedPoint now)
@@ -19,7 +21,9 @@ namespace Moba.Battle
             instance.Spec.CommitRelease(now);
             if (hero.Intent.AbilityIntent is BattleAbilityIntent pending && pending.CommandSeq == instance.CommandSeq
                 && pending.ConsumeOnRelease)
+            {
                 hero.Intent.AbilityIntent = null;
+            }
 
             // 失明或攻击力为零也消耗本击和攻击间隔。结算队列只接收正伤害。
             instance.Context.AttackDamage = hero.Attributes.AttackDamage.CurrentValue;

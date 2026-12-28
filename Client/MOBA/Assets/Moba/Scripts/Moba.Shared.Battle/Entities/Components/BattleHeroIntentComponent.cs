@@ -79,7 +79,10 @@ namespace Moba.Battle
             {
                 _abilityIntent = value;
                 // 预测只处理移动。重放摇杆时不能清除最近一次快照还原的锁定。
-                if (Owner.SimulationMode != BattleEntitySimulationMode.Authority) return;
+                if (Owner.SimulationMode != BattleEntitySimulationMode.Authority)
+                {
+                    return;
+                }
                 var intent = value.GetValueOrDefault();
                 var target = intent.Target;
                 bool unit = target.EntityId.IsValid && ((BattleHero)Owner).Abilities[intent.Slot].Ability.TargetType != AbilityTargetType.Self;

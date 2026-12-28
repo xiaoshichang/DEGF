@@ -65,7 +65,9 @@ namespace Moba.Editor
             report.directory = Root + "/" + report.runId;
             Directory.CreateDirectory(report.directory);
             for (int i = 0; i < Names.Length; ++i)
+            {
                 report.steps.Add(new Step { id = $"B{i + 1:D2}", name = Names[i], status = "Skipped", reason = "Not scheduled" });
+            }
             report.Save();
             return report;
         }
@@ -74,13 +76,20 @@ namespace Moba.Editor
 
         internal void SetRadii(int[] radii)
         {
-            if (radii.Length == 0) throw new InvalidDataException("Missing hero radii.");
+            if (radii.Length == 0)
+            {
+                throw new InvalidDataException("Missing hero radii.");
+            }
             steps.RemoveRange(3, 6);
             int index = 3;
             foreach (int radius in radii)
+            {
                 for (int i = 4; i <= 9; ++i)
+                {
                     steps.Insert(index++, new Step { id = $"B{i:D2}", name = Names[i - 1], radiusTicks = radius,
                         status = "Skipped", reason = "Not scheduled" });
+                }
+            }
         }
 
         private int _next;
@@ -88,7 +97,10 @@ namespace Moba.Editor
         internal void Run(int number, Action action, params string[] inputs)
         {
             _current = steps[_next++];
-            if (_current.id != $"B{number:D2}") throw new InvalidOperationException($"Unexpected bake step {number}.");
+            if (_current.id != $"B{number:D2}")
+            {
+                throw new InvalidOperationException($"Unexpected bake step {number}.");
+            }
             foreach (string name in inputs)
             {
                 var paths = steps.Where(s => s.radiusTicks == 0 || _current.radiusTicks == 0 || s.radiusTicks == _current.radiusTicks)
@@ -110,7 +122,10 @@ namespace Moba.Editor
                 _current.reason = ex.Message;
                 firstFailure = _current.id;
                 errorCount++;
-                foreach (var step in steps.Skip(_next)) step.reason = $"Blocked by {firstFailure}";
+                foreach (var step in steps.Skip(_next))
+                {
+                    step.reason = $"Blocked by {firstFailure}";
+                }
                 throw;
             }
             finally
@@ -149,7 +164,10 @@ namespace Moba.Editor
             }
             finally
             {
-                if (File.Exists(path)) Record(path, count);
+                if (File.Exists(path))
+                {
+                    Record(path, count);
+                }
             }
         }
 
@@ -159,7 +177,9 @@ namespace Moba.Editor
             var output = new Artifact { path = path, count = count, bytes = bytes.LongLength, sha256 = Digest(bytes) };
             _current.outputs.Add(output);
             if (_current.id == "B01")
+            {
                 inputHash = Digest(System.Text.Encoding.UTF8.GetBytes(string.Concat(_current.outputs.Select(o => o.sha256))));
+            }
         }
 
         internal void Finish()
@@ -182,30 +202,54 @@ namespace Moba.Editor
 
         internal LaneBakeReportView()
         {
-            if (!Directory.Exists(LaneBakeReport.Root)) return;
+            if (!Directory.Exists(LaneBakeReport.Root))
+            {
+                return;
+            }
             var path = Directory.EnumerateDirectories(LaneBakeReport.Root)
                 .OrderByDescending(p => p, StringComparer.Ordinal)
                 .Select(dir => Path.Combine(dir, "report.json")).FirstOrDefault(File.Exists);
-            if (path == null) return;
+            if (path == null)
+            {
+                return;
+            }
             _report = JsonUtility.FromJson<LaneBakeReport>(File.ReadAllText(path));
-            foreach (var step in _report.steps.Where(s => s.status == "Failed")) _open.Add(Key(step));
+            foreach (var step in _report.steps.Where(s => s.status == "Failed"))
+            {
+                _open.Add(Key(step));
+            }
         }
 
         private static void Locate(string message)
         {
             int index = message.IndexOf("/Regions[", StringComparison.Ordinal);
-            if (index < 0) return;
+            if (index < 0)
+            {
+                return;
+            }
             string path = message.Substring(index).Split(' ')[0];
-            if (!GUILayout.Button("定位 " + path)) return;
+            if (!GUILayout.Button("定位 " + path))
+            {
+                return;
+            }
             Transform item = GameObject.Find("/Regions")?.transform;
             foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(message.Substring(index), @"\[(\d+)\]"))
             {
-                if (match.Index < 10) continue;
+                if (match.Index < 10)
+                {
+                    continue;
+                }
                 int child = int.Parse(match.Groups[1].Value);
-                if (!item || child >= item.childCount) break;
+                if (!item || child >= item.childCount)
+                {
+                    break;
+                }
                 item = item.GetChild(child);
             }
-            if (item) Selection.activeGameObject = item.gameObject;
+            if (item)
+            {
+                Selection.activeGameObject = item.gameObject;
+            }
         }
 
         private static string Key(LaneBakeReport.Step step) => step.radiusTicks == 0 ? step.id :
@@ -221,14 +265,20 @@ namespace Moba.Editor
             var r = _report;
             string result = r.succeeded ? (r.publication == "Preview" ? "预览完成" : "已发布") : $"失败于 {r.firstFailure} · {r.publication}";
             GUILayout.Label($"{result}    {r.elapsedSeconds:F3} 秒    {r.warningCount} 个警告    {r.errorCount} 个错误", EditorStyles.boldLabel);
-            if (GUILayout.Button("打开报告目录")) EditorUtility.RevealInFinder(r.directory + "/report.json");
+            if (GUILayout.Button("打开报告目录"))
+            {
+                EditorUtility.RevealInFinder(r.directory + "/report.json");
+            }
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
             foreach (var step in r.steps)
             {
                 string key = Key(step);
                 string status = step.status switch { "Succeeded" => "成功", "Failed" => "失败", _ => "跳过" };
                 var title = $"{key}  {step.name}  {status}  {step.elapsedSeconds:F4} 秒";
-                if (step.warnings.Count != 0) title += $"  {step.warnings.Count} 个警告";
+                if (step.warnings.Count != 0)
+                {
+                    title += $"  {step.warnings.Count} 个警告";
+                }
                 if (!EditorGUILayout.Foldout(_open.Contains(key), title, true))
                 {
                     _open.Remove(key);
@@ -240,20 +290,31 @@ namespace Moba.Editor
                     EditorGUILayout.HelpBox(step.reason, step.status == "Failed" ? MessageType.Error : MessageType.Info);
                     Locate(step.reason);
                 }
-                foreach (var warning in step.warnings) EditorGUILayout.HelpBox(warning, MessageType.Warning);
+                foreach (var warning in step.warnings)
+                {
+                    EditorGUILayout.HelpBox(warning, MessageType.Warning);
+                }
                 foreach (var input in step.inputs)
                 {
                     string file = r.directory + "/" + input;
                     if (File.Exists(file))
                     {
-                        if (GUILayout.Button("输入   " + input)) EditorUtility.OpenWithDefaultApp(file);
+                        if (GUILayout.Button("输入   " + input))
+                        {
+                            EditorUtility.OpenWithDefaultApp(file);
+                        }
                     }
-                    else GUILayout.Label("输入   " + input);
+                    else
+                    {
+                        GUILayout.Label("输入   " + input);
+                    }
                 }
                 foreach (var file in step.outputs)
                 {
                     if (GUILayout.Button($"输出   {Path.GetFileName(file.path)}   ×{file.count}   {file.bytes} bytes"))
+                    {
                         EditorUtility.RevealInFinder(file.path);
+                    }
                 }
             }
             EditorGUILayout.EndScrollView();

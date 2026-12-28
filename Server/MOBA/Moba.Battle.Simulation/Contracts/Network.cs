@@ -22,7 +22,9 @@ internal sealed partial class ContractRun
     {
         if (!BattleCommandCodec.TryEncode(d.GetProperty("sequence").GetUInt32(), d.GetProperty("frame").GetUInt64(),
                 Command(d.GetProperty("command")), out _, out var input))
+        {
             throw new InvalidDataException($"Cannot encode {d}.");
+        }
         return input;
     }
 
@@ -38,27 +40,47 @@ internal sealed partial class ContractRun
         {
             var intents = Battle.GetSystem<BattleIntentSystem>();
             queue?.Process(context, intents);
-            if (!data.TryGetProperty("local", out var local)) return;
-            if (Attack != null && Hero(Battle, data.Int("actor", 1)).SimulationMode != BattleEntitySimulationMode.Prediction) return;
+            if (!data.TryGetProperty("local", out var local))
+            {
+                return;
+            }
+            if (Attack != null && Hero(Battle, data.Int("actor", 1)).SimulationMode != BattleEntitySimulationMode.Prediction)
+            {
+                return;
+            }
             foreach (var item in local.EnumerateArray())
             {
                 ulong due = item.GetProperty("frame").GetUInt64();
                 if (Attack != null)
                 {
                     var sequence = item.GetProperty("sequence").GetUInt32();
-                    if (sequence <= Acknowledged || Math.Max(due, Baseline + 1) != context.FrameID) continue;
+                    if (sequence <= Acknowledged || Math.Max(due, Baseline + 1) != context.FrameID)
+                    {
+                        continue;
+                    }
                     _first.TryGetValue(sequence, out var first);
                     Attack.ProcessInput(Encode(item), ref first);
                     _first[sequence] = first;
                     continue;
                 }
-                if (due != context.FrameID) continue;
+                if (due != context.FrameID)
+                {
+                    continue;
+                }
                 var hero = Hero(Battle, item.Int("actor", 1));
                 Before = State(hero);
-                if (item.TryGetProperty("resource", out var change)) Resource(change, hero);
+                if (item.TryGetProperty("resource", out var change))
+                {
+                    Resource(change, hero);
+                }
                 if (item.Flag("direct"))
+                {
                     intents.ProcessCommand(hero.Id, (uint)item.Int("sequence"), Command(item.GetProperty("command")));
-                else intents.ProcessInput(hero.Id, Encode(item));
+                }
+                else
+                {
+                    intents.ProcessInput(hero.Id, Encode(item));
+                }
             }
             Attack?.FinishInput();
         }
@@ -111,7 +133,9 @@ internal sealed partial class ContractRun
                 {
                     var destination = history.Add((ulong)i);
                     if (!codec.TryDecode(frames.Packets[i], previous, destination))
+                    {
                         throw new ScenarioFailure($"Failed to decode frame {i} into history.");
+                    }
                     counts.Add(destination.Events.Length);
                     previous = destination;
                 }
@@ -155,8 +179,14 @@ internal sealed partial class ContractRun
                 hook = new InputHook(d);
                 client.Init(d.Flag("fromReplay") ? file.Init : run.Init, assets.Map, BattleEntitySimulationMode.Proxy, hook);
                 codec = new BattleFrameStateCodec(client);
-                if (d.Flag("predict")) Hero(client, seat).SetPredicted(true);
-                if (d.Flag("preview")) hook.Attack = new ClientBasicAttackPrediction(Hero(client, seat));
+                if (d.Flag("predict"))
+                {
+                    Hero(client, seat).SetPredicted(true);
+                }
+                if (d.Flag("preview"))
+                {
+                    hook.Attack = new ClientBasicAttackPrediction(Hero(client, seat));
+                }
                 break;
             case "apply": client.ApplyProxyState(frames.States[frame]); break;
             case "restore":
@@ -164,12 +194,19 @@ internal sealed partial class ContractRun
                 {
                     // 一次收包可以按序处理多帧，只用最新一帧恢复和重放。
                     if (d.TryGetProperty("batch", out var batch))
+                    {
                         foreach (var snapshot in batch.EnumerateArray())
+                        {
                             hook.Attack.Observe(frames.States[snapshot.Int("frame")], (uint)snapshot.Int("ack"));
+                        }
+                    }
                     var authority = frames.States[frame];
                     client.ApplyProxyState(authority);
                     hook.Baseline = authority.FrameID;
-                    if (d.TryGetProperty("ack", out var cumulative)) hook.Acknowledged = cumulative.GetUInt32();
+                    if (d.TryGetProperty("ack", out var cumulative))
+                    {
+                        hook.Acknowledged = cumulative.GetUInt32();
+                    }
                     hook.Attack.Observe(authority, hook.Acknowledged);
                     hook.Attack.Restore();
                 }
@@ -210,7 +247,9 @@ internal sealed partial class ContractRun
                 {
                     var next = new BattleFrameState();
                     if (!codec.TryDecode(frames.Packets[(int)baseline.FrameID + 1], baseline, next))
+                    {
                         throw new ScenarioFailure($"Broken snapshot chain after {baseline.FrameID}.");
+                    }
                     baseline = next;
                 }
                 client.ApplyProxyState(baseline);

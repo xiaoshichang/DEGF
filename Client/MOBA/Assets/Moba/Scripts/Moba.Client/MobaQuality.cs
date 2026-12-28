@@ -19,9 +19,13 @@ namespace Moba.Client
             };
             // 地面原图宽 8192，非极致档至少降低一级纹理分辨率。
             if (device.MaxTextureSize < 4096)
+            {
                 level = GraphicsLevel.Low;
+            }
             else if (device.MaxTextureSize < 8192 && level == GraphicsLevel.Ultra)
+            {
                 level = GraphicsLevel.High;
+            }
             return (level, fps);
         }
 

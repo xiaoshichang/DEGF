@@ -27,16 +27,28 @@ namespace Moba.Client
         internal void Refresh(TMPro.TMP_Text hint, FixedNumerics.FixedPoint now)
         {
             var spec = Input.Hero.Abilities[_slot];
-            if (spec.Ability.Graph == null) return;
+            if (spec.Ability.Graph == null)
+            {
+                return;
+            }
             float remaining = (spec.CooldownEnd - now).ToFloat();
             _graphic.SetCooldown(remaining > 0 ? remaining / spec.Ability.CooldownSeconds.ToFloat() : 0);
-            if (remaining > 0) hint.SetText("{0:1}s", Mathf.Ceil(remaining * 10) / 10);
-            else hint.text = Input.Hero.Resources.CurrentMana < spec.Ability.ManaCost ? "NO MP" : Input.ButtonHint(_slot);
+            if (remaining > 0)
+            {
+                hint.SetText("{0:1}s", Mathf.Ceil(remaining * 10) / 10);
+            }
+            else
+            {
+                hint.text = Input.Hero.Resources.CurrentMana < spec.Ability.ManaCost ? "NO MP" : Input.ButtonHint(_slot);
+            }
         }
 
         internal void Highlight(in BattleAbilityInputState state)
         {
-            if (Input == null) _graphic.SetCooldown(0);
+            if (Input == null)
+            {
+                _graphic.SetCooldown(0);
+            }
             _graphic.Highlight = state.Phase != BattleAbilityInputPhase.Idle && state.Slot == _slot;
         }
 
@@ -48,7 +60,10 @@ namespace Moba.Client
 
         public void OnPointerDown(PointerEventData e)
         {
-            if (e.button != PointerEventData.InputButton.Left || Input == null) return;
+            if (e.button != PointerEventData.InputButton.Left || Input == null)
+            {
+                return;
+            }
             RectTransformUtility.ScreenPointToLocalPointInRectangle(_body, e.position, null, out var position);
             Input.Press(_slot, e.pointerId, position);
         }
@@ -58,7 +73,10 @@ namespace Moba.Client
 
         private void Forward(PointerEventData e, bool release)
         {
-            if (e.button != PointerEventData.InputButton.Left || Input == null) return;
+            if (e.button != PointerEventData.InputButton.Left || Input == null)
+            {
+                return;
+            }
             RectTransformUtility.ScreenPointToLocalPointInRectangle(_body, e.position, null, out var position);
             bool cancel = RectTransformUtility.RectangleContainsScreenPoint(_cancel, e.position)
                 || !Screen.safeArea.Contains(e.position) || Cancelled(e);
@@ -67,7 +85,10 @@ namespace Moba.Client
 
         private void OnDisable()
         {
-            if (Input?.State.Slot == _slot) Input.Cancel();
+            if (Input?.State.Slot == _slot)
+            {
+                Input.Cancel();
+            }
         }
     }
 }

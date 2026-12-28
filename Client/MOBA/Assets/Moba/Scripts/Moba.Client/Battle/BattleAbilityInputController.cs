@@ -106,8 +106,14 @@ namespace Moba.Client
         {
             get
             {
-                if (_state.IsCancelling) return "Release to cancel";
-                if (Time.unscaledTime < _noticeUntil) return _notice;
+                if (_state.IsCancelling)
+                {
+                    return "Release to cancel";
+                }
+                if (Time.unscaledTime < _noticeUntil)
+                {
+                    return _notice;
+                }
                 return _state.Phase switch
                 {
                     BattleAbilityInputPhase.Idle when AwaitingTarget && _submittedTarget.Kind == BattleTargetKind.None => "Selecting attack target",
@@ -132,7 +138,10 @@ namespace Moba.Client
 
         internal void Press(AbilitySlot slot, int pointer, Vector2 position)
         {
-            if (!CanInput || _state.PointerId.HasValue) return;
+            if (!CanInput || _state.PointerId.HasValue)
+            {
+                return;
+            }
             if (_state.Selecting && _state.Slot == slot)
             {
                 Cancel();
@@ -156,10 +165,18 @@ namespace Moba.Client
                 PointerId = pointer,
                 PressPosition = position
             };
-            if (binding.Mode == AbilityInputMode.MoveTap) _state.PreviewTarget = MoveTarget();
-            if (binding.Mode is not (AbilityInputMode.Hold or AbilityInputMode.Charge)) return;
+            if (binding.Mode == AbilityInputMode.MoveTap)
+            {
+                _state.PreviewTarget = MoveTarget();
+            }
+            if (binding.Mode is not (AbilityInputMode.Hold or AbilityInputMode.Charge))
+            {
+                return;
+            }
             if (binding.Mode == AbilityInputMode.Hold)
+            {
                 _state.PreviewTarget = BattleTarget.FromDirection(_hero.Transform.Direction);
+            }
             if (!_battle.Input.SendCommand(BattleCommand.BeginAbility(slot, _state.PreviewTarget), out _state.BeginCommandSeq))
             {
                 _state = default;
@@ -169,7 +186,10 @@ namespace Moba.Client
 
         internal void Drag(AbilitySlot slot, int pointer, Vector2 position, bool cancelling, bool release)
         {
-            if (_state.Slot != slot || _state.PointerId != pointer || _state.Selecting) return;
+            if (_state.Slot != slot || _state.PointerId != pointer || _state.Selecting)
+            {
+                return;
+            }
             if (!CanInput || (release && cancelling))
             {
                 Cancel();
@@ -177,8 +197,14 @@ namespace Moba.Client
             }
             _state.IsCancelling = cancelling;
             _state.Offset = Vector2.ClampMagnitude(position - _state.PressPosition, Radius);
-            if (_state.Aiming) _state.PreviewTarget = _picker.Aim(Spec, _state.Offset, Radius);
-            if (!release) return;
+            if (_state.Aiming)
+            {
+                _state.PreviewTarget = _picker.Aim(Spec, _state.Offset, Radius);
+            }
+            if (!release)
+            {
+                return;
+            }
 
             _state.PointerId = null;
             switch (_state.InputMode)
@@ -199,8 +225,14 @@ namespace Moba.Client
                         Notice(error);
                         return;
                     }
-                    if (_state.InputMode == AbilityInputMode.Charge) Finish(_state.PreviewTarget);
-                    else Cast(_state.PreviewTarget);
+                    if (_state.InputMode == AbilityInputMode.Charge)
+                    {
+                        Finish(_state.PreviewTarget);
+                    }
+                    else
+                    {
+                        Cast(_state.PreviewTarget);
+                    }
                     return;
                 case AbilityInputMode.Hold:
                     Finish(default);
@@ -224,7 +256,10 @@ namespace Moba.Client
 
         internal bool BeginPick(int pointer, Vector2 screen, bool self = false)
         {
-            if (!_state.Selecting || _state.PointerId.HasValue || !CanInput) return false;
+            if (!_state.Selecting || _state.PointerId.HasValue || !CanInput)
+            {
+                return false;
+            }
             _state.PointerId = pointer;
             _pickSelf = self;
             _battle.Controls.BeginGesture();
@@ -245,33 +280,50 @@ namespace Moba.Client
         private BattleTargetResult Evaluate(in BattleTarget target)
         {
             if (_state.InputMode == AbilityInputMode.SelectPair && target.Kind == BattleTargetKind.Entity)
+            {
                 return _picker.FirstEnemy(Spec, target.EntityId);
+            }
             return _picker.Evaluate(Spec, target);
         }
 
         internal void EndPick(int pointer, Vector2 screen, bool cancel)
         {
-            if (!_state.Selecting || _state.PointerId != pointer) return;
+            if (!_state.Selecting || _state.PointerId != pointer)
+            {
+                return;
+            }
             _state.PointerId = null;
             _state.IsCancelling = false;
             _state.PreviewTarget = default;
-            if (cancel || !CanInput || !CheckFirst()) return;
+            if (cancel || !CanInput || !CheckFirst())
+            {
+                return;
+            }
             DragPick(screen, false);
             var target = _state.PreviewTarget;
             _state.PreviewTarget = default;
             var error = BattleAbilityTargetPicker.Error(Evaluate(target));
-            if (error != null) Notice(error);
+            if (error != null)
+            {
+                Notice(error);
+            }
             else if (_state.InputMode == AbilityInputMode.SelectPair && !_state.FirstTarget.IsValid)
             {
                 _state.FirstTarget = target.EntityId;
                 _noticeUntil = 0;
             }
-            else Cast(target);
+            else
+            {
+                Cast(target);
+            }
         }
 
         private bool CheckFirst()
         {
-            if (!_state.FirstTarget.IsValid || _picker.FirstEnemy(Spec, _state.FirstTarget).Status == BattleTargetStatus.Ready) return true;
+            if (!_state.FirstTarget.IsValid || _picker.FirstEnemy(Spec, _state.FirstTarget).Status == BattleTargetStatus.Ready)
+            {
+                return true;
+            }
             _state.FirstTarget = default;
             _state.PointerId = null;
             _state.IsCancelling = false;
@@ -282,8 +334,14 @@ namespace Moba.Client
 
         internal void Update()
         {
-            if (_state.Phase == BattleAbilityInputPhase.Idle) return;
-            if (!CanInput) Cancel();
+            if (_state.Phase == BattleAbilityInputPhase.Idle)
+            {
+                return;
+            }
+            if (!CanInput)
+            {
+                Cancel();
+            }
             else if (_state.BeginCommandSeq != 0 && _state.BeginCommandSeq <= _battle.FrameStateSync.LastProcessedCommandSeq
                 && _hero.Intent.HeldCommandSeq != _state.BeginCommandSeq)
             {
@@ -292,16 +350,27 @@ namespace Moba.Client
                 _state = default;
                 Notice("Ability interrupted");
             }
-            else if (_state.Aiming) _state.PreviewTarget = _picker.Aim(Spec, _state.Offset, Radius);
-            else if (_state.InputMode == AbilityInputMode.MoveTap) _state.PreviewTarget = MoveTarget();
-            else if (_state.Selecting && CheckFirst() && _state.PointerId.HasValue) DragPick(_pickScreen, _state.IsCancelling);
+            else if (_state.Aiming)
+            {
+                _state.PreviewTarget = _picker.Aim(Spec, _state.Offset, Radius);
+            }
+            else if (_state.InputMode == AbilityInputMode.MoveTap)
+            {
+                _state.PreviewTarget = MoveTarget();
+            }
+            else if (_state.Selecting && CheckFirst() && _state.PointerId.HasValue)
+            {
+                DragPick(_pickScreen, _state.IsCancelling);
+            }
         }
 
         private void Cast(BattleTarget target)
         {
             _noticeUntil = 0;
             if (!_battle.Input.SendCommand(BattleCommand.CastAbility(_state.Slot, target), out uint sequence))
+            {
                 Notice("Input unavailable");
+            }
             else if (_state.Slot == AbilitySlot.BasicAttack || target.Kind is BattleTargetKind.Entity or BattleTargetKind.EntityPair)
             {
                 _submittedTarget = target;
@@ -319,7 +388,9 @@ namespace Moba.Client
         internal void Cancel()
         {
             if (_state.BeginCommandSeq != 0)
+            {
                 _battle.Input.FinishHeldAbility(BattleCommand.CancelAbility(_state.Slot, _state.BeginCommandSeq));
+            }
             _state = default;
             _noticeUntil = 0;
             _submittedSeq = 0;

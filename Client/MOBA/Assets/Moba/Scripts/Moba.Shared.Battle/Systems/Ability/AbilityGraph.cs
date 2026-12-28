@@ -43,7 +43,10 @@ namespace Moba.Battle
         internal void Launch() => Node.OnLaunch?.Execute(Context);
         internal void Hit(BattleEntityId target, FixedVector2 position, int index)
         {
-            if (Node.OnHit != null) Context.Hit(Node.OnHit, target, position, index);
+            if (Node.OnHit != null)
+            {
+                Context.Hit(Node.OnHit, target, position, index);
+            }
         }
         internal void Destroy() => Node.OnDestroy?.Execute(Context);
     }
@@ -63,10 +66,17 @@ namespace Moba.Battle
         public BuffGraph(BuffGraphDefinition definition, BattleHero caster, BattleEntityId owner,
             BattleEffectContext origin, GraphValue[] inputs, FixedPoint searchRange = default)
         {
-            if (inputs.Length != definition.Inputs.Length) throw new ArgumentException("Buff 输入数量与声明不符。");
+            if (inputs.Length != definition.Inputs.Length)
+            {
+                throw new ArgumentException("Buff 输入数量与声明不符。");
+            }
             for (int i = 0; i < inputs.Length; ++i)
+            {
                 if (definition.Inputs[i].Type != inputs[i].Type)
+                {
                     throw new ArgumentException($"Buff 输入 {definition.Inputs[i].Name} 类型不符。");
+                }
+            }
             _definition = definition;
             Context = new BuffContext(definition.Variables, definition.Inputs, caster, owner, origin,
                 (GraphValue[])inputs.Clone(), searchRange);
@@ -81,7 +91,10 @@ namespace Moba.Battle
 
         private bool Invoke(BuffCallback entry)
         {
-            if (Node == null) return _definition.Invoke((int)entry, Context);
+            if (Node == null)
+            {
+                return _definition.Invoke((int)entry, Context);
+            }
             bool success = Node.Callbacks[(int)entry]?.Execute(Context) ?? true;
             if (Context.RemoveRequested)
             {
@@ -196,14 +209,20 @@ namespace Moba.Battle
 
         internal bool AddBasicAttackOverride(int id)
         {
-            if (AttackOverride != null) return false;
+            if (AttackOverride != null)
+            {
+                return false;
+            }
             AttackOverride = Owner.Abilities.AddBasicAttackOverride(id);
             return true;
         }
 
         internal bool TryRemoveBasicAttackOverride()
         {
-            if (AttackOverride == null) return false;
+            if (AttackOverride == null)
+            {
+                return false;
+            }
             Owner.Abilities.RemoveBasicAttackOverride(AttackOverride);
             AttackOverride = null;
             return true;
@@ -215,9 +234,17 @@ namespace Moba.Battle
 
         private int FindModifierIndex(string key)
         {
-            if (key == null || _modifiers == null) return -1;
+            if (key == null || _modifiers == null)
+            {
+                return -1;
+            }
             for (int i = 0; i < _modifiers.Count; ++i)
-                if (_modifiers[i].Key == key) return i;
+            {
+                if (_modifiers[i].Key == key)
+                {
+                    return i;
+                }
+            }
             return -1;
         }
 
@@ -240,7 +267,10 @@ namespace Moba.Battle
         internal bool RemoveModifier(string key)
         {
             int index = FindModifierIndex(key);
-            if (index < 0) return false;
+            if (index < 0)
+            {
+                return false;
+            }
             Owner.Attributes.RemoveModifiers(_modifiers[index].Handle);
             _modifiers.RemoveAt(index);
             return true;
@@ -270,7 +300,9 @@ namespace Moba.Battle
                 // 一次撤销，避免逐项移除时中间的生命上限裁掉当前生命。
                 var changes = new (ModifierChange, BattleModifierHandle, BattleAttributeModifier[])[_modifiers.Count];
                 for (int i = 0; i < changes.Length; ++i)
+                {
                     changes[i] = (ModifierChange.Remove, _modifiers[i].Handle, null);
+                }
                 Owner.Attributes.ApplyBatch(changes);
                 _modifiers.Clear();
             }
@@ -299,7 +331,10 @@ namespace Moba.Battle
             int count = 0;
             foreach (var active in _active)
             {
-                if (active.Owner != owner) continue;
+                if (active.Owner != owner)
+                {
+                    continue;
+                }
                 ++count;
                 if (graph.Node.Data.RefreshSameSource && active.Context.Caster == graph.Context.Caster &&
                     active.Context.Origin.AbilityId == graph.Context.Origin.AbilityId && active.Data.Id == graph.Node.Data.Id)
@@ -308,7 +343,10 @@ namespace Moba.Battle
                     return;
                 }
             }
-            if (count >= MaxPerHero) return;
+            if (count >= MaxPerHero)
+            {
+                return;
+            }
             var instance = new BuffInstance(checked(++LastId), owner, graph, now);
             _active.Add(instance);
             graph.Apply();
@@ -317,24 +355,39 @@ namespace Moba.Battle
         public bool Refresh(uint id)
         {
             var buff = _active.Find(b => b.Id == id);
-            if (buff == null) return false;
+            if (buff == null)
+            {
+                return false;
+            }
             buff.Refresh(Battle.Time);
             return true;
         }
 
         public bool SetStacks(uint id, int stacks)
         {
-            if (stacks < 1) throw new ArgumentOutOfRangeException(nameof(stacks));
+            if (stacks < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(stacks));
+            }
             var buff = _active.Find(b => b.Id == id);
-            if (buff == null) return false;
-            if (buff.Context.StackCount != stacks) buff.Graph.StackChanged(stacks);
+            if (buff == null)
+            {
+                return false;
+            }
+            if (buff.Context.StackCount != stacks)
+            {
+                buff.Graph.StackChanged(stacks);
+            }
             return true;
         }
 
         public bool Remove(uint id, BuffRemoveReason reason)
         {
             int index = _active.FindIndex(b => b.Id == id);
-            if (index < 0) return false;
+            if (index < 0)
+            {
+                return false;
+            }
             RemoveAt(index, reason);
             return true;
         }
@@ -352,25 +405,44 @@ namespace Moba.Battle
             {
                 var buff = _active[i];
                 if (buff.Owner == attack.Caster && buff.Data.BuffPorts[(int)BuffCallback.BuffBasicAttackRecoveryStartSeq] != 0)
+                {
                     buff.Graph.OnBasicAttackRecoveryStart(attack);
+                }
                 // RemoveSelf 会让下一份 Buff 前移到当前下标。
-                if (i < _active.Count && _active[i] == buff) ++i;
+                if (i < _active.Count && _active[i] == buff)
+                {
+                    ++i;
+                }
             }
         }
 
         internal void Publish()
         {
             foreach (var entity in Battle.GetSystem<BattleEntitySystem>().Entities)
-                if (entity is BattleHero hero) hero.Abilities.Buffs.Clear();
-            foreach (var buff in _active) buff.Owner.Abilities.Buffs.Add(buff.Capture());
+            {
+                if (entity is BattleHero hero)
+                {
+                    hero.Abilities.Buffs.Clear();
+                }
+            }
+            foreach (var buff in _active)
+            {
+                buff.Owner.Abilities.Buffs.Add(buff.Capture());
+            }
         }
 
         internal void RemoveOnDeath(BattleEntityId owner)
         {
             for (int i = 0; i < _active.Count;)
             {
-                if (_active[i].Context.Owner == owner) RemoveAt(i, BuffRemoveReason.Death);
-                else ++i;
+                if (_active[i].Context.Owner == owner)
+                {
+                    RemoveAt(i, BuffRemoveReason.Death);
+                }
+                else
+                {
+                    ++i;
+                }
             }
         }
 
@@ -387,8 +459,13 @@ namespace Moba.Battle
                 }
                 var interval = buff.Data.TickInterval;
                 if (interval > 0 && now >= buff.Start + interval * (buff.Ticks + 1))
+                {
                     buff.Graph.Tick(++buff.Ticks);
-                if (i < _active.Count && _active[i] == buff) ++i;
+                }
+                if (i < _active.Count && _active[i] == buff)
+                {
+                    ++i;
+                }
             }
         }
 

@@ -16,8 +16,10 @@ namespace Moba.Client
             {
                 var actions = cue.Actions(phase);
                 if (restoring && actions.Length > 0)
+                {
                     actions = System.Array.FindAll(actions, action =>
                         action.Type is not (CueActionType.PlaySound or CueActionType.CameraShake or CueActionType.CustomAction));
+                }
                 return actions.Length == 0 ? null : new GameplayCueInstance(actions, phase);
             }
 
@@ -67,7 +69,10 @@ namespace Moba.Client
             internal void Apply(BattleCuePlayer player, int index, GameObject prefab, Pose pose, Vector3 scale,
                 float time, float playbackRate)
             {
-                if (_live[index] != null && _live[index].Prefab != prefab) Stop(index);
+                if (_live[index] != null && _live[index].Prefab != prefab)
+                {
+                    Stop(index);
+                }
                 var live = _live[index] ??= player.StartAction(Actions[index], prefab);
                 live.Sample(Source, _phase, pose, scale, time, playbackRate);
             }
@@ -80,7 +85,10 @@ namespace Moba.Client
 
             internal void End()
             {
-                for (int i = 0; i < _live.Length; ++i) Stop(i);
+                for (int i = 0; i < _live.Length; ++i)
+                {
+                    Stop(i);
+                }
             }
         }
     }

@@ -137,7 +137,10 @@ namespace Moba.Battle
                         }
                     }
                     var events = BattleEventCodec.Read(ref reader, _init);
-                    if (mask == 0 && events.Length == 0) return false;
+                    if (mask == 0 && events.Length == 0)
+                    {
+                        return false;
+                    }
                     reader.RequireEnd();
                     destination.FrameEvents = events;
                 }

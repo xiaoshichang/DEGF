@@ -35,13 +35,21 @@ namespace Moba.Battle
             {
                 ulong word = Word(i);
                 if (count <= 8)
+                {
                     writer.WriteByte((byte)word);
+                }
                 else if (count <= 16)
+                {
                     writer.WriteUInt16((ushort)word);
+                }
                 else if (count <= 32)
+                {
                     writer.WriteUInt32((uint)word);
+                }
                 else
+                {
                     writer.WriteUInt64(word);
+                }
             }
         }
 

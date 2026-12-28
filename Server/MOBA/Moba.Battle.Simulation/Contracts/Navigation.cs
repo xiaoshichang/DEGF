@@ -31,7 +31,10 @@ internal sealed partial class ContractRun
         var end = Point(input.GetProperty("to"));
         bool? wall = navigationMesh != null ? null : (map.TerrainAt(end) & BattleTerrain.Wall) != 0;
         bool stand = query.CanStand(end);
-        if (!input.TryGetProperty("from", out _)) return new { wall, stand };
+        if (!input.TryGetProperty("from", out _))
+        {
+            return new { wall, stand };
+        }
 
         var start = Point(input.GetProperty("from"));
         bool direct = query.TraceSegment(start, end, out var hit);
@@ -41,7 +44,10 @@ internal sealed partial class ContractRun
         foreach (var corner in path)
         {
             var p = new NavPoint(corner);
-            if (!query.CanMove(previous, p)) throw new ScenarioFailure($"Blocked segment {previous} -> {p}.");
+            if (!query.CanMove(previous, p))
+            {
+                throw new ScenarioFailure($"Blocked segment {previous} -> {p}.");
+            }
             previous = p;
         }
         return new

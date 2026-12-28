@@ -26,17 +26,27 @@ namespace Moba.Share.Data
             Check("完整宽度", Width, strip);
             Check("扇形夹角", AngleDegrees, sector);
             Check("击退距离", Distance, type == AbilityIndicatorType.Knockback);
-            if (AngleDegrees > 360) throw new InvalidDataException("扇形夹角不能超过 360 度。");
+            if (AngleDegrees > 360)
+            {
+                throw new InvalidDataException("扇形夹角不能超过 360 度。");
+            }
             if (InnerRadius != 0 && (!AbilityConfig.ValidNumber(InnerRadius) || !(circle || sector)
                 || InnerRadius >= (sector ? castRange : Radius)))
+            {
                 throw new InvalidDataException("内圈半径只适用于圆形或扇形，须为小于外圈半径的正数，最多四位小数。");
+            }
         }
 
         private static void Check(string label, double value, bool required)
         {
-            if (!required && value != 0) throw new InvalidDataException($"当前指示器不使用{label}，请显式清零。");
+            if (!required && value != 0)
+            {
+                throw new InvalidDataException($"当前指示器不使用{label}，请显式清零。");
+            }
             if (required && (!AbilityConfig.ValidNumber(value) || value == 0))
+            {
                 throw new InvalidDataException($"{label}须为正数，最多四位小数。");
+            }
         }
 
         internal AbilityShape Build() => new((FixedPoint)Radius, (FixedPoint)InnerRadius, (FixedPoint)Width,
@@ -111,30 +121,46 @@ namespace Moba.Share.Data
         partial void ValidateConfig()
         {
             if (string.IsNullOrWhiteSpace(Name) || string.IsNullOrWhiteSpace(Description))
+            {
                 throw new InvalidDataException("技能名称和描述不能为空。");
+            }
             var target = AbilityOperationOptions.Validate(this);
             if (IsBasicAttack)
             {
                 BattleRulesConfig.Parse<BasicAttackType>(AttackType, "attackType");
                 if (Graph == null || target != AbilityTargetType.Enemy || InputMode != nameof(AbilityInputMode.SelectTarget) ||
                     IndicatorType != nameof(AbilityIndicatorType.None) || OutOfRangePolicy != nameof(AbilityOutOfRangePolicy.Chase))
+                {
                     throw new InvalidDataException("普攻需要节点图、Enemy 目标、SelectTarget、None 指示器及 Chase 策略。");
+                }
                 if (CastRange != 0 || CastPointSeconds != 0 || CooldownSeconds != 0 || ManaCost != 0 || MaxCharges != 0)
+                {
                     throw new InvalidDataException("普攻射程、前摇和攻击间隔读取英雄属性，技能数值及消耗、充能须为零。");
+                }
             }
             else if (!ValidNumber(CastRange) || (target == AbilityTargetType.Self ? CastRange != 0 : CastRange == 0))
+            {
                 throw new InvalidDataException("自身技能距离必须为 0，其他技能距离必须为正数（米），最多四位小数。");
+            }
             Shape.Validate(Enum.Parse<AbilityIndicatorType>(IndicatorType), CastRange);
             if (ManaCost < 0)
+            {
                 throw new InvalidDataException("技能法力消耗不能为负数。");
+            }
             if (!ValidNumber(CooldownSeconds) || !ValidNumber(CastPointSeconds) || !ValidNumber(RecoverySeconds) || !ValidNumber(RechargeSeconds))
+            {
                 throw new InvalidDataException("冷却、前摇、后摇和充能时间必须为非负数（秒），最多四位小数。");
+            }
             if (MaxCharges < 0 || (MaxCharges > 0) != (RechargeSeconds > 0))
+            {
                 throw new InvalidDataException("充能层数和每层恢复时间须同时为 0 或同时为正数。");
+            }
             var tags = ResolveTags();
             if (tags.HasTag(BattleTags.Ability_Skill_Charge) && InputMode != nameof(AbilityInputMode.Charge)
                 || tags.HasTag(BattleTags.Ability_Skill_Toggle) && InputMode != nameof(AbilityInputMode.Toggle))
+            {
                 throw new InvalidDataException("Charge 和 Toggle 标签必须与输入方式匹配。");
+            }
             Conflict?.Validate(this, tags);
             Graph?.Build(this);
         }

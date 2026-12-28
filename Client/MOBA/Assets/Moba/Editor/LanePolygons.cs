@@ -26,7 +26,10 @@ namespace Moba.Editor
             for (int i = 0; i < Math.Min(a.Length, b.Length); ++i)
             {
                 int diff = a[i].CompareTo(b[i]);
-                if (diff != 0) return diff;
+                if (diff != 0)
+                {
+                    return diff;
+                }
             }
             return a.Length.CompareTo(b.Length);
         }
@@ -40,11 +43,16 @@ namespace Moba.Editor
             {
                 var ring = rings[i];
                 if (i > 0 && rings[i - 1].usage == ring.usage && Compare(ring.points, rings[i - 1].points) == 0)
+                {
                     throw new InvalidDataException($"Duplicate contours {ring.source}, {rings[i - 1].source}.");
+                }
                 switch (ring.usage)
                 {
                     case Usage.Boundary:
-                        if (Boundary != null) throw new InvalidDataException($"Multiple map boundaries at {ring.source}.");
+                        if (Boundary != null)
+                        {
+                            throw new InvalidDataException($"Multiple map boundaries at {ring.source}.");
+                        }
                         Boundary = ring.points;
                         break;
                     case Usage.Wall:
@@ -55,7 +63,10 @@ namespace Moba.Editor
                         break;
                 }
             }
-            if (Boundary == null) throw new InvalidDataException("Missing Lane boundary.");
+            if (Boundary == null)
+            {
+                throw new InvalidDataException("Missing Lane boundary.");
+            }
             _boundary.Add(PathOf(Boundary));
             report.Detail("boundary.txt", Boundary.Select(p => p.ToString()));
         }
@@ -66,7 +77,10 @@ namespace Moba.Editor
             var rings = new List<NavPoint[]>();
             foreach (var path in paths)
             {
-                if (path.Count < 3 || Clipper.Area(path) == 0) throw new InvalidDataException($"Degenerate {name} path.");
+                if (path.Count < 3 || Clipper.Area(path) == 0)
+                {
+                    throw new InvalidDataException($"Degenerate {name} path.");
+                }
                 var points = path.Select(p => new NavPoint(checked((int)p.X), checked((int)p.Y))).ToArray();
                 int first = Array.IndexOf(points, points.Min());
                 rings.Add(points.Skip(first).Concat(points.Take(first)).ToArray());
@@ -83,7 +97,10 @@ namespace Moba.Editor
             report.Run(3, () =>
             {
                 _walls = Clipper.Union(_obstacles, FillRule.NonZero);
-                if (_walls.Count == 0 && _obstacles.Count > 0) throw new InvalidDataException("Empty terrain union.");
+                if (_walls.Count == 0 && _obstacles.Count > 0)
+                {
+                    throw new InvalidDataException("Empty terrain union.");
+                }
                 Walls = Record(_walls, "walls.txt", report);
             }, "rings.txt");
         }
@@ -98,18 +115,27 @@ namespace Moba.Editor
             {
                 inner = Clipper.InflatePaths(_boundary, -distance, JoinType.Round, EndType.Polygon, arcTolerance: ArcError);
                 Record(inner, "inner.txt", report);
-                if (inner.Count == 0) throw new InvalidDataException("Boundary collapsed.");
+                if (inner.Count == 0)
+                {
+                    throw new InvalidDataException("Boundary collapsed.");
+                }
             }, "boundary.txt", "heroes.txt");
             report.Run(5, () =>
             {
                 expanded = Clipper.InflatePaths(_walls, distance, JoinType.Round, EndType.Polygon, arcTolerance: ArcError);
                 Record(expanded, "expanded.txt", report);
-                if (expanded.Count == 0 && _walls.Count > 0) throw new InvalidDataException("Empty wall offset.");
+                if (expanded.Count == 0 && _walls.Count > 0)
+                {
+                    throw new InvalidDataException("Empty wall offset.");
+                }
             }, "walls.txt", "heroes.txt");
             report.Run(6, () =>
             {
                 Walkable = Record(Clipper.Difference(inner, expanded, FillRule.NonZero), "walkable.txt", report);
-                if (Walkable.Length == 0) throw new InvalidDataException("No walkable region.");
+                if (Walkable.Length == 0)
+                {
+                    throw new InvalidDataException("No walkable region.");
+                }
             }, "inner.txt", "expanded.txt");
         }
     }

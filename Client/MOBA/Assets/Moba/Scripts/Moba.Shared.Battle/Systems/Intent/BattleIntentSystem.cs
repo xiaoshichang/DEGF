@@ -29,7 +29,10 @@ namespace Moba.Battle
         {
             target = null;
             var result = BattleCommandCodec.Decode(input, out var command);
-            if (result == BattleCommandResult.Accepted) result = Apply(executor, input.CommandSeq, command, out target);
+            if (result == BattleCommandResult.Accepted)
+            {
+                result = Apply(executor, input.CommandSeq, command, out target);
+            }
             Battle.Recorder?.Input(executor, input);
             return result;
         }
@@ -45,43 +48,73 @@ namespace Moba.Battle
         {
             target = null;
             if (!_entities.TryGetEntity(executor, out var entity) || entity is not BattleHero hero || !hero.IsSimulated || !hero.Life.IsAlive)
+            {
                 return BattleCommandResult.InvalidExecutor;
+            }
             if (command.Type == BattleCommandType.MoveDirection)
+            {
                 return ApplyMovement(hero, command.Movement);
+            }
             if (hero.SimulationMode != BattleEntitySimulationMode.Authority)
+            {
                 return BattleCommandResult.InvalidExecutor;
+            }
 
             var spec = hero.Abilities[command.Slot];
             if (command.Type is BattleCommandType.ReleaseAbility or BattleCommandType.CancelAbility)
+            {
                 return FinishAbilityInput(hero, spec, sequence, command, out target);
+            }
 
             var trigger = spec.Ability.InputTrigger;
             var expected = trigger == AbilityInputTrigger.Instant ? BattleCommandType.CastAbility : BattleCommandType.BeginAbility;
-            if (command.Type != expected) return BattleCommandResult.InvalidCommand;
+            if (command.Type != expected)
+            {
+                return BattleCommandResult.InvalidCommand;
+            }
 
             if (trigger == AbilityInputTrigger.Charge)
             {
-                if (command.Target.Kind != BattleTargetKind.None) return BattleCommandResult.InvalidTarget;
+                if (command.Target.Kind != BattleTargetKind.None)
+                {
+                    return BattleCommandResult.InvalidTarget;
+                }
             }
             else
             {
                 target = _targeting.ResolveTarget(hero, spec, command.Target);
-                if (target.Value.Status == BattleTargetStatus.Invalid) return BattleCommandResult.InvalidTarget;
+                if (target.Value.Status == BattleTargetStatus.Invalid)
+                {
+                    return BattleCommandResult.InvalidTarget;
+                }
             }
 
             // 被拒绝的技能不得提前打断普攻或清掉原意图。
-            if (spec.Slot != AbilitySlot.BasicAttack && spec.Ability.Graph != null && !spec.CanStart(Battle.Time)) return BattleCommandResult.InvalidAbility;
+            if (spec.Slot != AbilitySlot.BasicAttack && spec.Ability.Graph != null && !spec.CanStart(Battle.Time))
+            {
+                return BattleCommandResult.InvalidAbility;
+            }
             var operation = hero.Definition.ConflictRules.Operation(spec.Ability);
             var resolved = target?.Target ?? BattleTarget.None;
             if (spec.Ability.Graph?.HasDash == true &&
                 !DashNode.TryEndpoint(hero, resolved.Vector, spec.CastRange, out _))
+            {
                 return BattleCommandResult.InvalidTarget;
+            }
             var result = BattleCommandArbiter.Evaluate(hero, operation, resolved, spec.Ability.Tags, out var conflict, out var action);
-            if (result != BattleCommandResult.Accepted) return result;
+            if (result != BattleCommandResult.Accepted)
+            {
+                return result;
+            }
 
-            if (action == BattleActionConflict.Interrupt) hero.Action.End();
+            if (action == BattleActionConflict.Interrupt)
+            {
+                hero.Action.End();
+            }
             if (conflict == BattleIntentConflict.Clear)
+            {
                 hero.Intent.AbilityIntent = null;
+            }
             else if (conflict == BattleIntentConflict.Replace)
             {
                 hero.Movement.LastChaseFailure = BattleChaseFailure.None;
@@ -89,7 +122,9 @@ namespace Moba.Battle
                 hero.Intent.AbilityIntent = new BattleAbilityIntent(sequence, command, resolved, single);
             }
             if (operation == BattleOperation.Independent)
+            {
                 IndependentRequested?.Invoke(hero, new BattleAbilityIntent(sequence, command, resolved));
+            }
             return BattleCommandResult.Accepted;
         }
 
@@ -99,11 +134,16 @@ namespace Moba.Battle
             target = null;
             if (hero.Intent.AbilityIntent is not BattleAbilityIntent pending || pending.Type != BattleCommandType.BeginAbility
                 || pending.Slot != command.Slot || pending.CommandSeq != command.BeginCommandSeq)
+            {
                 return BattleCommandResult.StaleOperation;
+            }
 
             if (command.Type == BattleCommandType.CancelAbility || spec.Ability.InputTrigger == AbilityInputTrigger.Hold)
             {
-                if (command.Target.Kind != BattleTargetKind.None) return BattleCommandResult.InvalidTarget;
+                if (command.Target.Kind != BattleTargetKind.None)
+                {
+                    return BattleCommandResult.InvalidTarget;
+                }
                 hero.Intent.AbilityIntent = null;
                 return BattleCommandResult.Accepted;
             }
@@ -121,19 +161,30 @@ namespace Moba.Battle
             if (move.IsZero && !hero.Intent.MoveIntent.IsZero)
             {
                 // 同帧回中再起步也要结束上一段方向积分，回中不取消能力意图。
-                if (hero.Movement.Control == BattleMovementControl.Manual) hero.Movement.Stop();
+                if (hero.Movement.Control == BattleMovementControl.Manual)
+                {
+                    hero.Movement.Stop();
+                }
             }
             else if (!move.IsZero && hero.Intent.MoveIntent.IsZero)
             {
                 // 仅起步参与意图冲突，持续转向保留移动中建立的能力意图。
                 var result = BattleCommandArbiter.Evaluate(hero, BattleOperation.Move, BattleTarget.None, default,
                     out var conflict, out var action);
-                if (result != BattleCommandResult.Accepted) return result;
+                if (result != BattleCommandResult.Accepted)
+                {
+                    return result;
+                }
                 // 本人预测也可用起步结束已确认的普攻，下一次权威恢复会重新仲裁未确认的起步。
                 if (action == BattleActionConflict.Interrupt &&
                     (hero.SimulationMode == BattleEntitySimulationMode.Authority || hero.Action.Current.Slot == AbilitySlot.BasicAttack))
+                {
                     hero.Action.End();
-                if (conflict == BattleIntentConflict.Clear) hero.Intent.AbilityIntent = null;
+                }
+                if (conflict == BattleIntentConflict.Clear)
+                {
+                    hero.Intent.AbilityIntent = null;
+                }
             }
             hero.Intent.SetMove(move);
             return BattleCommandResult.Accepted;
@@ -144,7 +195,9 @@ namespace Moba.Battle
         {
             if (hero.Intent.AbilityIntent is BattleAbilityIntent intent && intent.CommandSeq == commandSeq
                 && hero.Abilities[intent.Slot].Ability.ActivationPolicy == AbilityActivationPolicy.Once)
+            {
                 hero.Intent.AbilityIntent = null;
+            }
         }
 
         public void ClearControl(BattleEntityId executor)
@@ -152,7 +205,10 @@ namespace Moba.Battle
             if (_entities.TryGetEntity(executor, out var entity) && entity is BattleHero hero && hero.IsSimulated)
             {
                 hero.Intent.Clear();
-                if (hero.SimulationMode == BattleEntitySimulationMode.Authority) hero.Action.End();
+                if (hero.SimulationMode == BattleEntitySimulationMode.Authority)
+                {
+                    hero.Action.End();
+                }
                 Battle.Recorder?.Clear(executor, Battle.IsTicking);
                 hero.Movement.LastChaseFailure = BattleChaseFailure.None;
                 hero.Movement.Stop();

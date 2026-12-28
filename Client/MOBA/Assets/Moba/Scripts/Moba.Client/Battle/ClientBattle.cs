@@ -197,7 +197,10 @@ namespace Moba.Client
             });
             // 最新快照还原与摇杆重放结束后，使用本轮最终姿态刷新预览。
             Controls?.Abilities?.Update();
-            if (!from.IsEmpty && Presentation.Cues != null) UpdateEvents(id);
+            if (!from.IsEmpty && Presentation.Cues != null)
+            {
+                UpdateEvents(id);
+            }
             Presentation.Render(sample, Controls?.Abilities, FrameStateSync);
         }
 
@@ -209,7 +212,9 @@ namespace Moba.Client
             {
                 // 中途进入、非连续全量和历史覆盖只恢复基准。连续 Full 仍按正常进度播放。
                 if (previous != 0)
+                {
                     UnityEngine.Debug.LogWarning($"Battle {BattleId}: skipped events {previous + 1}..{oldest}.");
+                }
                 Presentation.Events.Clear();
                 Presentation.Cues.Clear();
             }
@@ -240,7 +245,9 @@ namespace Moba.Client
             else
             {
                 if (!FrameStateSync.TryGetFrame(frame, out var sample))
+                {
                     throw new InvalidOperationException($"Missing event frame {frame}.");
+                }
                 current = sample.State;
                 previous = FrameStateSync.TryGetFrame(frame - 1, out var prior) ? prior.State : null;
             }

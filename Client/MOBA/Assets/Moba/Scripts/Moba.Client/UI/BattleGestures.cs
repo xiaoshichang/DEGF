@@ -83,18 +83,29 @@ namespace Moba.Client
             }
             else
             {
-                if (_controller.Abilities.BeginPick(e.pointerId, e.position)) return;
-                if (!TryStartMove(e)) return;
+                if (_controller.Abilities.BeginPick(e.pointerId, e.position))
+                {
+                    return;
+                }
+                if (!TryStartMove(e))
+                {
+                    return;
+                }
             }
             _controller.BeginGesture();
         }
 
         private bool TryStartMove(PointerEventData e)
         {
-            if (_move.HasValue || _controller.MovementStopped) return false;
+            if (_move.HasValue || _controller.MovementStopped)
+            {
+                return false;
+            }
             RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, e.pressPosition, null, out var origin);
             if ((origin.x >= 0 || origin.y >= 0) && !RectTransformUtility.RectangleContainsScreenPoint(_stick, e.pressPosition))
+            {
                 return false;
+            }
             _move = e.pointerId;
             _moveMouse = (e as ExtendedPointerEventData)?.device as Mouse;
             _origin = origin;
@@ -127,7 +138,10 @@ namespace Moba.Client
                     _controller.Abilities.EndPick(e.pointerId, e.position, true);
                     MoveStick(e.position);
                 }
-                else _controller.Abilities.DragPick(e.position, CancelPick(e));
+                else
+                {
+                    _controller.Abilities.DragPick(e.position, CancelPick(e));
+                }
             }
         }
 
@@ -163,8 +177,14 @@ namespace Moba.Client
             else if (_controller?.Abilities?.State.Selecting == true)
             {
                 var abilities = _controller.Abilities;
-                if (abilities.State.PointerId == e.pointerId && (BattleAbilityButton.Cancelled(e) || CancelPick(e))) abilities.Cancel();
-                else abilities.EndPick(e.pointerId, e.position, false);
+                if (abilities.State.PointerId == e.pointerId && (BattleAbilityButton.Cancelled(e) || CancelPick(e)))
+                {
+                    abilities.Cancel();
+                }
+                else
+                {
+                    abilities.EndPick(e.pointerId, e.position, false);
+                }
             }
         }
 
@@ -222,7 +242,10 @@ namespace Moba.Client
 
         private void OnApplicationPause(bool paused)
         {
-            if (paused) Cancel();
+            if (paused)
+            {
+                Cancel();
+            }
         }
 
         protected override void OnDisable()

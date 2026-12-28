@@ -49,13 +49,18 @@ namespace Moba.Editor
 
         private GameObject Prop(string name, Vector3 position, float yaw, Vector3 scale, Material mat = null)
         {
-            if (!_models.TryGetValue(name, out var source)) _models[name] = source = Asset<GameObject>(Art + name + ".fbx");
+            if (!_models.TryGetValue(name, out var source))
+            {
+                _models[name] = source = Asset<GameObject>(Art + name + ".fbx");
+            }
             var item = Object.Instantiate(source, _root);
             item.name = name;
             item.transform.SetPositionAndRotation(position, Quaternion.Euler(0, yaw, 0));
             item.transform.localScale = scale;
             foreach (var renderer in item.GetComponentsInChildren<Renderer>())
+            {
                 renderer.sharedMaterial = mat ? mat : name == Block || name == Pile ? _brick : _atlas;
+            }
             return item;
         }
 
@@ -76,7 +81,10 @@ namespace Moba.Editor
 
             foreach (var contour in contours)
             {
-                if (contour.usage != LaneShape.Usage.Wall) continue;
+                if (contour.usage != LaneShape.Usage.Wall)
+                {
+                    continue;
+                }
                 var points = contour.vertices;
                 var center = points.Aggregate(Vector2.zero, (sum, p) => sum + p) / points.Length;
                 switch (contour.style)
@@ -114,7 +122,9 @@ namespace Moba.Editor
             {
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 if (renderer.sharedMaterials.Any(m => !m || !m.shader) || !renderer.GetComponent<MeshFilter>()?.sharedMesh)
+                {
                     throw new InvalidDataException($"Missing material or geometry for {renderer.name}.");
+                }
             }
             report.Detail("scenery.txt", renderers.Select((r, i) =>
                 $"{i} {r.name} {r.bounds} {AssetDatabase.GetAssetPath(r.sharedMaterial)} {AssetDatabase.GetAssetPath(r.GetComponent<MeshFilter>().sharedMesh)}"));
@@ -125,7 +135,10 @@ namespace Moba.Editor
         private Mesh Foundation(NavPoint[][] walls)
         {
             var mesh = new Mesh { name = "Lane foundations" };
-            if (walls.Length == 0) return mesh;
+            if (walls.Length == 0)
+            {
+                return mesh;
+            }
             var top = LaneTriangulation.Triangulate(walls, out var points, out _);
             var vertices = points.Select(p => Point(p) + Vector3.up * .009f).ToList();
             var colors = Enumerable.Repeat(new Color(.048f, .027f, .014f, .58f), vertices.Count).ToList();
@@ -154,7 +167,9 @@ namespace Moba.Editor
                     var b = Point(wall[(i + 1) % wall.Length]);
                     int n = Mathf.Max(1, Mathf.RoundToInt(Vector3.Distance(a, b) / .55f));
                     for (int j = 0; j < n; ++j)
+                    {
                         Patch(Vector3.Lerp(a, b, j / (float)n), .82f, new Color(.105f, .06f, .035f, .34f), false);
+                    }
                 }
             }
             foreach (var scar in _scars)
@@ -198,7 +213,10 @@ namespace Moba.Editor
                 int count = Mathf.Max(1, Mathf.RoundToInt(length / (timber ? 1.6f : 1.08f)));
                 for (int j = 0; j < count; ++j)
                 {
-                    if (shortEdge && carry > 0) break;
+                    if (shortEdge && carry > 0)
+                    {
+                        break;
+                    }
                     Vector2 p = a + (b - a) * ((j + .5f) / count);
                     if (timber)
                     {
@@ -209,11 +227,16 @@ namespace Moba.Editor
                         float h = Roll(.65f, 1.3f);
                         Prop(Block, Ground(p + inside * .27f, h * .28f), yaw + Roll(-6, 6),
                             new Vector3(shortEdge ? 1 : length / count * 1.25f, h, 1.35f), (j + i) % 3 == 0 ? _ash : _brick);
-                        if (_random.Next(3) == 0) Prop(Block, Ground(p + inside * .31f, h * .51f + .17f),
-                            yaw + Roll(-10, 10), new Vector3(1.04f, .55f, 1.1f));
+                        if (_random.Next(3) == 0)
+                        {
+                            Prop(Block, Ground(p + inside * .31f, h * .51f + .17f),
+                                yaw + Roll(-10, 10), new Vector3(1.04f, .55f, 1.1f));
+                        }
                     }
                     if (j % 3 == 0)
+                    {
                         Prop("SM_Env_Rock_03", Ground(p + inside * .62f, .23f), Roll(0, 360), new Vector3(2, 1.35f, 2.2f));
+                    }
                     if (!shortEdge && j % 4 == 1)
                     {
                         var rotation = Quaternion.Euler(0, yaw, 0);
@@ -262,7 +285,10 @@ namespace Moba.Editor
                 var a = points[i];
                 var b = points[(i + 1) % points.Length];
                 var center = (a + b) / 2;
-                if (Mathf.Abs(center.x) > 82 || Mathf.Abs(center.y) > 18) continue;
+                if (Mathf.Abs(center.x) > 82 || Mathf.Abs(center.y) > 18)
+                {
+                    continue;
+                }
                 float length = Vector2.Distance(a, b);
                 for (float d = 2; d < length; d += 4.2f)
                 {
@@ -285,13 +311,24 @@ namespace Moba.Editor
                 .Select(node => node.Presentation?.Active).Where(id => !string.IsNullOrEmpty(id)).Distinct();
             float bottom = float.PositiveInfinity;
             foreach (var id in flights)
+            {
                 foreach (var part in catalog.Cues.Single(cue => cue.Id == id).WhileActive)
                 {
-                    if (part.Type != CueActionType.PlayEffect || part.Anchor != CueAnchor.Origin) continue;
+                    if (part.Type != CueActionType.PlayEffect || part.Anchor != CueAnchor.Origin)
+                    {
+                        continue;
+                    }
                     Measure(part.Prefab, part);
-                    if (part.EnemyPrefab != null) Measure(part.EnemyPrefab, part);
+                    if (part.EnemyPrefab != null)
+                    {
+                        Measure(part.EnemyPrefab, part);
+                    }
                 }
-            if (float.IsPositiveInfinity(bottom)) return;
+            }
+            if (float.IsPositiveInfinity(bottom))
+            {
+                return;
+            }
 
             void Measure(GameObject prefab, CueAction part)
             {
@@ -301,7 +338,9 @@ namespace Moba.Editor
                     model.transform.SetPositionAndRotation(part.Offset, Quaternion.Euler(part.Rotation));
                     model.transform.localScale = Vector3.Scale(model.transform.localScale, part.Scale);
                     foreach (var renderer in model.GetComponentsInChildren<MeshRenderer>())
+                    {
                         bottom = Mathf.Min(bottom, renderer.bounds.min.y);
+                    }
                 }
                 finally { Object.DestroyImmediate(model); }
             }
@@ -318,7 +357,10 @@ namespace Moba.Editor
                 string line = FormattableString.Invariant(
                     $"{i} {r.name} center={bounds.center} top={bounds.max.y:F4} allowed={bottom - margin:F4} excess={Math.Max(0, over):F4} rear={rear}");
                 rows.Add(line);
-                if (!rear && over > 0) report.Warn(line);
+                if (!rear && over > 0)
+                {
+                    report.Warn(line);
+                }
             }
             report.Detail("heights.txt", rows);
         }

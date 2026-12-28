@@ -18,7 +18,11 @@ namespace Moba.Editor
         // Unity 内联序列化会把空的嵌套覆盖对象实例化。重载脚本时连同未通过校验的草稿原样保留。
         public void OnBeforeSerialize()
         {
-            if (!_dirty) { _draft = null; return; }
+            if (!_dirty)
+            {
+                _draft = null;
+                return;
+            }
             using var stream = new MemoryStream();
             new DataContractJsonSerializer(typeof(AbilityConfig)).WriteObject(stream, _ability);
             _draft = stream.ToArray();
@@ -58,12 +62,20 @@ namespace Moba.Editor
         {
             var intent = conflict.IntentOverrides;
             if (intent != null && !Explicit(intent.Move) && !Explicit(intent.BasicAttack) && !Explicit(intent.Skill) && !Explicit(intent.Independent))
+            {
                 conflict.IntentOverrides = null;
-            if (conflict.ActionOverrides != null && Empty(conflict.ActionOverrides)) conflict.ActionOverrides = null;
+            }
+            if (conflict.ActionOverrides != null && Empty(conflict.ActionOverrides))
+            {
+                conflict.ActionOverrides = null;
+            }
             if (conflict.PhaseOverrides != null)
             {
                 conflict.PhaseOverrides = conflict.PhaseOverrides.Where(row => !Empty(row)).ToArray();
-                if (conflict.PhaseOverrides.Length == 0) conflict.PhaseOverrides = null;
+                if (conflict.PhaseOverrides.Length == 0)
+                {
+                    conflict.PhaseOverrides = null;
+                }
             }
             _ability.Conflict = conflict.Group == AbilityActivationGroup.Exclusive && conflict.IntentOverrides == null &&
                 conflict.ActionOverrides == null && conflict.PhaseOverrides == null ? null : conflict;
@@ -126,7 +138,9 @@ namespace Moba.Editor
             {
                 EditorGUILayout.HelpBox("Independent 不占用主动作，使用当前意图和动作的 Independent 列。", MessageType.Info);
                 if (conflict.IntentOverrides != null || conflict.ActionOverrides != null || conflict.PhaseOverrides?.Length > 0)
+                {
                     EditorGUILayout.HelpBox("已有覆盖仍保留。请切回 Exclusive，右键清除覆盖后再切换。", MessageType.Warning);
+                }
                 return;
             }
             if (_globalError != null)
@@ -160,7 +174,9 @@ namespace Moba.Editor
                 DrawActionRow(grid, line++, phase, row, active ? action : null);
             }
             if (hasInactive)
+            {
                 EditorGUILayout.HelpBox("* 标记的阶段已不适用。右键清除该行覆盖，或恢复对应的技能配置。", MessageType.Warning);
+            }
         }
 
         private static string ActionValue(ActionRuleConfig row, int col) =>
@@ -178,10 +194,18 @@ namespace Moba.Editor
                 bool own = Explicit(raw);
                 string value = own ? raw : null;
                 if (resolved is BattleActionRule rule)
+                {
                     value = col == 4 ? rule.ExistingMovement.ToString() : rule.Incoming[(BattleOperation)col].ToString();
+                }
                 Action<string> change = v => SetAction(phase, col, v);
-                if (col == 4) grid.SkillCell<BattleExistingMovement>(line, col, value, own, change, phase, inactive);
-                else grid.SkillCell<BattleActionConflict>(line, col, value, own, change, phase, inactive);
+                if (col == 4)
+                {
+                    grid.SkillCell<BattleExistingMovement>(line, col, value, own, change, phase, inactive);
+                }
+                else
+                {
+                    grid.SkillCell<BattleActionConflict>(line, col, value, own, change, phase, inactive);
+                }
             }
         }
     }

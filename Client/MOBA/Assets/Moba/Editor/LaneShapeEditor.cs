@@ -12,7 +12,10 @@ namespace Moba.Editor
         internal static void Create()
         {
             var root = GameObject.Find("/Regions");
-            if (!root) throw new InvalidOperationException("Open Lane first.");
+            if (!root)
+            {
+                throw new InvalidOperationException("Open Lane first.");
+            }
             var go = new GameObject("Wall");
             go.transform.SetParent(root.transform, false);
             go.AddComponent<LaneShape>();
@@ -25,21 +28,36 @@ namespace Moba.Editor
             serializedObject.Update();
             void Field(string key) => EditorGUILayout.PropertyField(serializedObject.FindProperty(key), true);
             Field("Kind");
-            if (serializedObject.FindProperty("Kind").enumValueIndex == (int)LaneShape.Usage.Wall) Field("Style");
+            if (serializedObject.FindProperty("Kind").enumValueIndex == (int)LaneShape.Usage.Wall)
+            {
+                Field("Style");
+            }
             Field("Shape");
             var form = (LaneShape.Form)serializedObject.FindProperty("Shape").enumValueIndex;
-            if (form == LaneShape.Form.Rectangle) Field("Size");
-            else if (form == LaneShape.Form.Circle) Field("Radius");
+            if (form == LaneShape.Form.Rectangle)
+            {
+                Field("Size");
+            }
+            else if (form == LaneShape.Form.Circle)
+            {
+                Field("Radius");
+            }
             else
             {
-                if (form == LaneShape.Form.Polyline) Field("Width");
+                if (form == LaneShape.Form.Polyline)
+                {
+                    Field("Width");
+                }
                 Field("Points");
                 EditorGUILayout.HelpBox("拖动顶点移动，点击边中点插入，按住 Shift 点击顶点删除。", MessageType.Info);
             }
             serializedObject.ApplyModifiedProperties();
             try
             {
-                foreach (var ring in LaneContour.Extract((LaneShape)target)) ring.Quantize();
+                foreach (var ring in LaneContour.Extract((LaneShape)target))
+                {
+                    ring.Quantize();
+                }
             }
             catch (InvalidDataException ex)
             {
@@ -57,7 +75,9 @@ namespace Moba.Editor
                 {
                     var p = ring.vertices;
                     for (int i = 0; i < p.Length; ++i)
+                    {
                         Gizmos.DrawLine(World(p[i]), World(p[(i + 1) % p.Length]));
+                    }
                 }
             }
             catch (InvalidDataException)
@@ -72,7 +92,10 @@ namespace Moba.Editor
         private void OnSceneGUI()
         {
             var shape = (LaneShape)target;
-            if (shape.Shape != LaneShape.Form.Polygon && shape.Shape != LaneShape.Form.Polyline) return;
+            if (shape.Shape != LaneShape.Form.Polygon && shape.Shape != LaneShape.Form.Polyline)
+            {
+                return;
+            }
             var p = shape.Points;
             var t = shape.transform;
             for (int i = 0; i < p.Length; ++i)
@@ -81,7 +104,10 @@ namespace Moba.Editor
                 float size = HandleUtility.GetHandleSize(v) * 0.08f;
                 if (Event.current.shift)
                 {
-                    if (!Handles.Button(v, Quaternion.identity, size, size, Handles.DotHandleCap)) continue;
+                    if (!Handles.Button(v, Quaternion.identity, size, size, Handles.DotHandleCap))
+                    {
+                        continue;
+                    }
                     Undo.RecordObject(shape, "Delete terrain point");
                     Array.Copy(p, i + 1, p, i, p.Length - i - 1);
                     Array.Resize(ref shape.Points, p.Length - 1);
@@ -96,9 +122,15 @@ namespace Moba.Editor
                     p[i] = new Vector2(local.x, local.z);
                     break;
                 }
-                if (shape.Shape == LaneShape.Form.Polyline && i == p.Length - 1) continue;
+                if (shape.Shape == LaneShape.Form.Polyline && i == p.Length - 1)
+                {
+                    continue;
+                }
                 var mid = (p[i] + p[(i + 1) % p.Length]) / 2;
-                if (!Handles.Button(t.TransformPoint(World(mid)), Quaternion.identity, size / 2, size, Handles.RectangleHandleCap)) continue;
+                if (!Handles.Button(t.TransformPoint(World(mid)), Quaternion.identity, size / 2, size, Handles.RectangleHandleCap))
+                {
+                    continue;
+                }
                 Undo.RecordObject(shape, "Insert terrain point");
                 Array.Resize(ref shape.Points, p.Length + 1);
                 Array.Copy(p, i + 1, shape.Points, i + 2, p.Length - i - 1);

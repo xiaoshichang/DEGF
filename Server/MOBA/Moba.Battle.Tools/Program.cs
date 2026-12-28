@@ -30,7 +30,10 @@ static void Benchmark(BattleAssets assets, int count, int seconds, bool record)
     Run();
     long before = GC.GetAllocatedBytesForCurrentThread();
     var clock = Stopwatch.StartNew();
-    for (int i = 0; i < count; i++) Run();
+    for (int i = 0; i < count; i++)
+    {
+        Run();
+    }
     clock.Stop();
     long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
     double steps = (double)count * seconds * BattleInstance.FrameRate;
@@ -59,7 +62,9 @@ try
         case ["sample", var path]:
         {
             if (!path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            {
                 throw new InvalidDataException("Expected a .json output path.");
+            }
             using var output = File.Open(path, FileMode.CreateNew, FileAccess.Write);
             using var run = Example(5).Start(assets, output);
             run.Complete();
@@ -71,7 +76,9 @@ try
             if (args[0] == "verify")
             {
                 if (!BattleCase.TryParsePath(path, out var source, out var variant))
+                {
                     throw new InvalidDataException("Expected a .json file.");
+                }
                 int cases = BattleCaseRunner.Run(source, assets, variant);
                 Console.WriteLine($"Verified {cases} case(s).");
                 break;
@@ -82,17 +89,26 @@ try
             {
                 Console.Write($"step={runner.Current}/{file.Count} [step | seek seconds | run | quit] > ");
                 var line = Console.ReadLine()?.Trim();
-                if (line is null or "quit") break;
+                if (line is null or "quit")
+                {
+                    break;
+                }
                 if (line == "run")
                 {
                     runner.End();
                 }
                 else if (line is "" or "step")
                 {
-                    if (runner.Current < file.Count) runner.Step();
+                    if (runner.Current < file.Count)
+                    {
+                        runner.Step();
+                    }
                 }
                 else if (line.StartsWith("seek ") && decimal.TryParse(line.AsSpan(5), out decimal t)
-                    && t >= 0 && t <= file.Count / (decimal)BattleInstance.FrameRate) runner.Seek(t);
+                    && t >= 0 && t <= file.Count / (decimal)BattleInstance.FrameRate)
+                {
+                    runner.Seek(t);
+                }
                 var frame = runner.Frame;
                 for (int i = 0; i < frame.State.Heroes.Length; i++)
                 {

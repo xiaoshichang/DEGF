@@ -20,9 +20,15 @@ namespace Moba.Battle
 
         public Ability Resolve(AbilitySlot slot, int abilityId)
         {
-            if (slot < AbilitySlot.BasicAttack || slot > AbilitySlot.Skill3) return null;
+            if (slot < AbilitySlot.BasicAttack || slot > AbilitySlot.Skill3)
+            {
+                return null;
+            }
             var bound = this[slot];
-            if (bound.Id == abilityId) return bound;
+            if (bound.Id == abilityId)
+            {
+                return bound;
+            }
             return slot == AbilitySlot.BasicAttack && OverrideAttacks.TryGetValue(abilityId, out var attack) ? attack : null;
         }
 

@@ -12,7 +12,10 @@ namespace Moba.Battle
         /// <summary>缺口之后的第一帧只是新的状态基准。连续的全量帧无需重置。</summary>
         public bool Align(ulong oldest)
         {
-            if (oldest <= LastConsumedFrameID || oldest - LastConsumedFrameID == 1) return false;
+            if (oldest <= LastConsumedFrameID || oldest - LastConsumedFrameID == 1)
+            {
+                return false;
+            }
             Reset(oldest);
             return true;
         }

@@ -30,7 +30,9 @@ namespace Moba.Share.Data
             {
                 string error = hero.ValidateAbilityReferences(Abilities);
                 if (error != null)
+                {
                     throw new InvalidDataException(error);
+                }
 
                 var a = hero.Attributes;
                 var attributes = BattleEntityAttributeValues.FromConfig(a.MaxHealth, a.MaxMana, a.AttackDamage, a.AbilityPower, a.Armor, a.MagicResist,
@@ -47,12 +49,20 @@ namespace Moba.Share.Data
             var result = new HashSet<int>();
             foreach (var skill in abilities.Values)
             {
-                if (skill.Graph == null) continue;
+                if (skill.Graph == null)
+                {
+                    continue;
+                }
                 foreach (var node in skill.Graph.Nodes)
                 {
-                    if (node.Type != nameof(AbilityNodeKind.AddBasicAttackOverride)) continue;
+                    if (node.Type != nameof(AbilityNodeKind.AddBasicAttackOverride))
+                    {
+                        continue;
+                    }
                     if (!abilities.TryGetValue(node.AbilityId, out var attack) || !attack.IsBasicAttack)
+                    {
                         throw new InvalidDataException($"技能 {skill.Id} 节点 {node.Id} 需要有效的普攻技能，当前为 {node.AbilityId}。");
+                    }
                     result.Add(attack.Id);
                 }
             }

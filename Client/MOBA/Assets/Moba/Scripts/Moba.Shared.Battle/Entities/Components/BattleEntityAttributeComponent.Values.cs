@@ -243,12 +243,16 @@ namespace Moba.Battle
                     case BattleAttributeId.CollisionRadius:
                         next.CollisionRadius = aggregator.Evaluate(CollisionRadius.BaseValue);
                         if (next.CollisionRadius <= 0 || next.CollisionRadius.Raw > int.MaxValue)
+                        {
                             throw new ArgumentException($"Invalid CollisionRadius {next.CollisionRadius}.");
+                        }
                         break;
                     case BattleAttributeId.AttackRange:
                         next.AttackRange = aggregator.Evaluate(AttackRange.BaseValue);
                         if (next.AttackRange <= 0 || next.AttackRange.Raw > int.MaxValue)
+                        {
                             throw new ArgumentException($"Invalid AttackRange {next.AttackRange}.");
+                        }
                         break;
                     case BattleAttributeId.AttackSpeedBonus:
                         next.AttackSpeedBonus = aggregator.Evaluate(AttackSpeedBonus.BaseValue);

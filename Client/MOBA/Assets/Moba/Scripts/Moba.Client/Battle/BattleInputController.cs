@@ -137,7 +137,10 @@ namespace Moba.Client
 
         private void OnDeviceChange(InputDevice device, InputDeviceChange change)
         {
-            if (device is Pointer && change is InputDeviceChange.Removed or InputDeviceChange.Disconnected) Cancel();
+            if (device is Pointer && change is InputDeviceChange.Removed or InputDeviceChange.Disconnected)
+            {
+                Cancel();
+            }
         }
 
         /// <summary>在释放镜头和指令队列之前停用本局动作。</summary>

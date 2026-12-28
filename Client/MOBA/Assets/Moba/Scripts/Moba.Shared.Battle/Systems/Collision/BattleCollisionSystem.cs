@@ -44,7 +44,10 @@ namespace Moba.Battle
             _map = map;
             foreach (var ring in map.Contours)
             {
-                if (ring.Kind != BattleTerrain.Ground && ring.Kind != BattleTerrain.Wall) continue;
+                if (ring.Kind != BattleTerrain.Ground && ring.Kind != BattleTerrain.Wall)
+                {
+                    continue;
+                }
                 var points = ring.Points;
                 for (int i = 0; i < points.Count; ++i)
                 {

@@ -42,9 +42,13 @@ namespace Moba.Editor
             BattleRulesEditorWindow.Saved += LoadGlobal;
             LoadGlobal();
             if (_dirty)
+            {
                 SetDirty(true);
+            }
             else
+            {
                 Load(_ability?.Id);
+            }
         }
 
         private void SetDirty(bool dirty)
@@ -60,7 +64,9 @@ namespace Moba.Editor
                 string path = id.HasValue ? AbilityConfigLoader.GetFilePath(id.Value, DataRoot)
                     : AbilityConfigLoader.EnumerateFiles(DataRoot).FirstOrDefault();
                 if (path == null)
+                {
                     throw new InvalidDataException("技能目录中没有 JSON 文件。");
+                }
                 long writeTime = File.GetLastWriteTimeUtc(path).Ticks;
                 _ability = AbilityConfigLoader.Read(path);
                 ResetGraphView();
@@ -79,15 +85,23 @@ namespace Moba.Editor
         private void SelectAbility(int id)
         {
             if (_ability?.Id == id)
+            {
                 return;
+            }
             if (_dirty)
             {
                 int choice = EditorUtility.DisplayDialogComplex("技能配置尚未保存", saveChangesMessage, "保存", "取消", "放弃修改");
-                if (choice == 1) return;
+                if (choice == 1)
+                {
+                    return;
+                }
                 if (choice == 0)
                 {
                     SaveChanges();
-                    if (_dirty) return;
+                    if (_dirty)
+                    {
+                        return;
+                    }
                 }
             }
             Load(id);
@@ -98,9 +112,14 @@ namespace Moba.Editor
             try
             {
                 string error = AbilityConfigLoader.Validate(_ability);
-                if (error != null) throw new InvalidDataException(error);
+                if (error != null)
+                {
+                    throw new InvalidDataException(error);
+                }
                 if (File.GetLastWriteTimeUtc(FilePath).Ticks != _writeTime)
+                {
                     throw new IOException("技能配置已在外部修改，请重新加载，避免覆盖外部改动。");
+                }
 
                 // 技能可能被多个英雄共用。写入前对磁盘上的英雄检查修改后的消耗。
                 var abilities = AbilityConfigLoader.LoadAll(DataRoot);
@@ -109,7 +128,10 @@ namespace Moba.Editor
                 foreach (var hero in HeroConfigLoader.LoadAll(DataRoot).Values)
                 {
                     error = hero.ValidateAbilityReferences(abilities);
-                    if (error != null) throw new InvalidDataException(error);
+                    if (error != null)
+                    {
+                        throw new InvalidDataException(error);
+                    }
                 }
 
                 BattleRulesConfigLoader.Load(DataRoot).CompileSkill(_ability);
@@ -129,7 +151,10 @@ namespace Moba.Editor
 
         private void OnGUI()
         {
-            if (_tab == 2 && Event.current.type == EventType.MouseMove) Repaint();
+            if (_tab == 2 && Event.current.type == EventType.MouseMove)
+            {
+                Repaint();
+            }
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
                 var anchor = GUILayoutUtility.GetRect(new GUIContent("选择技能"), EditorStyles.toolbarButton);
@@ -146,7 +171,9 @@ namespace Moba.Editor
                     }
                 }
                 if (GUILayout.Button("定位 JSON", EditorStyles.toolbarButton))
+                {
                     EditorUtility.RevealInFinder(_ability == null ? AbilityConfigLoader.GetDirectory(DataRoot) : FilePath);
+                }
                 GUILayout.FlexibleSpace();
                 if (GUILayout.Button("重新加载", EditorStyles.toolbarButton)
                     && (!_dirty || EditorUtility.DisplayDialog("重新加载", "放弃当前技能的修改并从磁盘读取？", "重新加载", "取消")))
@@ -157,11 +184,20 @@ namespace Moba.Editor
                 }
                 using (new EditorGUI.DisabledScope(!_dirty || AbilityConfigLoader.Validate(_ability) != null))
                 {
-                    if (GUILayout.Button("保存 JSON", EditorStyles.toolbarButton)) SaveChanges();
+                    if (GUILayout.Button("保存 JSON", EditorStyles.toolbarButton))
+                    {
+                        SaveChanges();
+                    }
                 }
             }
-            if (_readError != null) EditorGUILayout.HelpBox(_readError, MessageType.Error);
-            if (_ability == null) return;
+            if (_readError != null)
+            {
+                EditorGUILayout.HelpBox(_readError, MessageType.Error);
+            }
+            if (_ability == null)
+            {
+                return;
+            }
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField($"{_ability.Id}   {_ability.Name}", EditorStyles.boldLabel);
@@ -177,17 +213,26 @@ namespace Moba.Editor
                         EditorGUI.DrawRect(rect, new Color(.19f, .49f, .76f, .32f));
                         EditorGUI.DrawRect(new Rect(rect.x, rect.y, 3, rect.height), new Color(.3f, .7f, 1));
                     }
-                    if (!GUI.Button(rect, Tabs[i], tabStyle) || _tab == i) continue;
+                    if (!GUI.Button(rect, Tabs[i], tabStyle) || _tab == i)
+                    {
+                        continue;
+                    }
                     GUI.FocusControl(null);
                     _tab = i;
                     _scroll = default;
-                    if (_tab == 2) LoadGlobal();
+                    if (_tab == 2)
+                    {
+                        LoadGlobal();
+                    }
                     GUIUtility.ExitGUI();
                 }
                 GUILayout.FlexibleSpace();
             }
             using var content = new EditorGUILayout.VerticalScope(GUILayout.ExpandWidth(true));
-            if (_tab == 2 && GUILayout.Button("打开全局战斗规则编辑器")) BattleRulesEditorWindow.Open();
+            if (_tab == 2 && GUILayout.Button("打开全局战斗规则编辑器"))
+            {
+                BattleRulesEditorWindow.Open();
+            }
             if (_tab == 3)
             {
                 DrawGraph();
@@ -202,22 +247,36 @@ namespace Moba.Editor
                 case 1: DrawOperation(); break;
                 case 2: DrawConflict(); break;
                 case 4:
-                    if (GUILayout.Button("打开表现 Cue 编辑器")) PresentationCueEditorWindow.Open(null);
+                    if (GUILayout.Button("打开表现 Cue 编辑器"))
+                    {
+                        PresentationCueEditorWindow.Open(null);
+                    }
                     EditorGUILayout.LabelField("Ability", EditorStyles.boldLabel);
                     PresentationCueEditorWindow.DrawBindings(ref _ability.Presentation);
                     if (_ability.Graph != null)
+                    {
                         foreach (var node in _ability.Graph.Nodes)
                         {
-                            if (Kind(node) is not (AbilityNodeKind.CreateProjectile or AbilityNodeKind.CreateBuff or AbilityNodeKind.Dash)) continue;
+                            if (Kind(node) is not (AbilityNodeKind.CreateProjectile or AbilityNodeKind.CreateBuff or AbilityNodeKind.Dash))
+                            {
+                                continue;
+                            }
                             EditorGUILayout.Space();
                             EditorGUILayout.LabelField(NodeTitle(node), EditorStyles.boldLabel);
                             PresentationCueEditorWindow.DrawBindings(ref node.Presentation, node.Type);
                         }
+                    }
                     break;
             }
-            if (EditorGUI.EndChangeCheck()) SetDirty(true);
+            if (EditorGUI.EndChangeCheck())
+            {
+                SetDirty(true);
+            }
             string error = AbilityConfigLoader.Validate(_ability);
-            if (error != null) EditorGUILayout.HelpBox(error, MessageType.Error);
+            if (error != null)
+            {
+                EditorGUILayout.HelpBox(error, MessageType.Error);
+            }
         }
 
         // Unity 的 EnumPopup 会拆开复合名称，技能配置直接使用持久化枚举名。
@@ -261,7 +320,9 @@ namespace Moba.Editor
             _ability.CooldownSeconds = EditorGUILayout.DoubleField("cooldownSeconds", _ability.CooldownSeconds);
             _ability.CooldownStartTiming = EnumField("cooldownStartTiming", _ability.CooldownStartTiming);
             if (_ability.ManaCostTiming == AbilityCastTiming.WindupStart || _ability.CooldownStartTiming == AbilityCastTiming.WindupStart)
+            {
                 EditorGUILayout.HelpBox("WindupStart 时已扣除的法力或已登记的冷却，在施法被打断时保留。", MessageType.Info);
+            }
             _ability.MaxCharges = EditorGUILayout.IntField("maxCharges", _ability.MaxCharges);
             _ability.RechargeSeconds = EditorGUILayout.DoubleField("rechargeSeconds", _ability.RechargeSeconds);
         }
@@ -295,16 +356,26 @@ namespace Moba.Editor
             // 切换类型后保留旧值供编辑者手动清除，直到校验通过。
             bool circle = type is AbilityIndicatorType.SelfCircle or AbilityIndicatorType.GroundCircle or AbilityIndicatorType.PlacementCircle;
             if (circle || shape.Radius != 0)
+            {
                 shape.Radius = EditorGUILayout.DoubleField(new GUIContent("radius", "作用半径（米）"), shape.Radius);
+            }
             if (circle || type == AbilityIndicatorType.Sector || shape.InnerRadius != 0)
+            {
                 shape.InnerRadius = EditorGUILayout.DoubleField(new GUIContent("innerRadius", "内圈半径（米，0 关闭）"), shape.InnerRadius);
+            }
             if (type is AbilityIndicatorType.DirectionArrow or AbilityIndicatorType.ReturnArrow or AbilityIndicatorType.Rectangle
                 or AbilityIndicatorType.Knockback || shape.Width != 0)
+            {
                 shape.Width = EditorGUILayout.DoubleField(new GUIContent("width", "完整宽度（米）"), shape.Width);
+            }
             if (type == AbilityIndicatorType.Sector || shape.AngleDegrees != 0)
+            {
                 shape.AngleDegrees = EditorGUILayout.DoubleField(new GUIContent("angleDegrees", "扇形夹角（度）"), shape.AngleDegrees);
+            }
             if (type == AbilityIndicatorType.Knockback || shape.Distance != 0)
+            {
                 shape.Distance = EditorGUILayout.DoubleField(new GUIContent("distance", "击退距离（米）"), shape.Distance);
+            }
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("description", EditorStyles.boldLabel);
             EditorGUILayout.LabelField(_ability.Description, EditorStyles.wordWrappedLabel);
@@ -317,7 +388,10 @@ namespace Moba.Editor
             var titles = new List<GUIContent>();
             foreach (var option in options)
             {
-                if (target.HasValue && !option.Supports(target.Value)) continue;
+                if (target.HasValue && !option.Supports(target.Value))
+                {
+                    continue;
+                }
                 choices.Add(option);
                 titles.Add(new GUIContent(option.Name, option.Title));
             }
@@ -336,7 +410,9 @@ namespace Moba.Editor
             }
             var choice = choices[selected];
             if (choice.Hint != null)
+            {
                 EditorGUILayout.HelpBox(choice.Hint, MessageType.Info);
+            }
             return choice.Name;
         }
     }

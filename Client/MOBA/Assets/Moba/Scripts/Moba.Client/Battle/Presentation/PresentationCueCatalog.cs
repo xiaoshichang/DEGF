@@ -42,31 +42,60 @@ namespace Moba.Client
         internal string Validate(GameplayCueEvent phase)
         {
             if (Type < CueActionType.PlayEffect || Type > CueActionType.CustomAction ||
-                Anchor < CueAnchor.Origin || Anchor > CueAnchor.Target) return "动作类型或挂点无效";
+                Anchor < CueAnchor.Origin || Anchor > CueAnchor.Target)
+            {
+                return "动作类型或挂点无效";
+            }
             if (!float.IsFinite(Start) || !float.IsFinite(Duration) || !float.IsFinite(Speed) ||
-                Duration < 0 || Speed <= 0 || !float.IsFinite(Start + Duration)) return "时间或速度无效";
+                Duration < 0 || Speed <= 0 || !float.IsFinite(Start + Duration))
+            {
+                return "时间或速度无效";
+            }
             if (phase != GameplayCueEvent.WhileActive && (Start < 0 || Duration <= 0))
+            {
                 return "瞬时回调需要 Start >= 0 且 Duration > 0";
+            }
             if (UsesPrefab)
             {
-                if (!Prefab) return "缺少 Prefab";
-                if (!(Scale.x > 0 && Scale.y > 0 && Scale.z > 0)) return "缩放必须为正数";
+                if (!Prefab)
+                {
+                    return "缺少 Prefab";
+                }
+                if (!(Scale.x > 0 && Scale.y > 0 && Scale.z > 0))
+                {
+                    return "缩放必须为正数";
+                }
                 if (Type == CueActionType.CustomAction && (!Prefab.GetComponent<CustomCueAction>() ||
-                    EnemyPrefab && !EnemyPrefab.GetComponent<CustomCueAction>())) return "自定义 Prefab 根节点需要 CustomCueAction";
+                    EnemyPrefab && !EnemyPrefab.GetComponent<CustomCueAction>()))
+                {
+                    return "自定义 Prefab 根节点需要 CustomCueAction";
+                }
             }
             else if (Type == CueActionType.PlaySound)
             {
-                if (!Sound || Sound.length <= 0 || !(Volume >= 0 && Volume <= 1 && SpatialBlend >= 0 && SpatialBlend <= 1)) return "音频或音量无效";
+                if (!Sound || Sound.length <= 0 || !(Volume >= 0 && Volume <= 1 && SpatialBlend >= 0 && SpatialBlend <= 1))
+                {
+                    return "音频或音量无效";
+                }
             }
             else
             {
-                if (Anchor is not (CueAnchor.Caster or CueAnchor.Owner or CueAnchor.Target)) return "需要选择英雄挂点";
+                if (Anchor is not (CueAnchor.Caster or CueAnchor.Owner or CueAnchor.Target))
+                {
+                    return "需要选择英雄挂点";
+                }
                 if (Type == CueActionType.CameraShake && (Duration <= 0 || Amplitude == Vector3.zero || Frequency <= 0))
+                {
                     return "震屏需要设置正时长、非零振幅和正频率";
+                }
                 if (Type == CueActionType.PlayAnimation && (!Clip || Clip.legacy || Clip.length <= 0))
+                {
                     return "请选择非 Legacy 动画片段";
+                }
                 if (Type == CueActionType.SetMaterialProperty && (string.IsNullOrWhiteSpace(Property) || !float.IsFinite(Value)))
+                {
                     return "请填写有效的 Shader 属性名及浮点值";
+                }
             }
             return null;
         }
@@ -105,15 +134,28 @@ namespace Moba.Client
             var ids = new HashSet<string>();
             foreach (var cue in Cues)
             {
-                if (string.IsNullOrWhiteSpace(cue.Id) || !ids.Add(cue.Id)) return $"Cue ID 为空或重复：{cue.Id}";
+                if (string.IsNullOrWhiteSpace(cue.Id) || !ids.Add(cue.Id))
+                {
+                    return $"Cue ID 为空或重复：{cue.Id}";
+                }
                 if (cue.InstancingPolicy is not (CueInstancingPolicy.PerInstance or CueInstancingPolicy.PerOwner))
+                {
                     return $"{cue.Id} 的实例策略无效。";
-                if (!cue.HasLifecycle && cue.Executed.Length == 0) return $"{cue.Id} 缺少动作。";
+                }
+                if (!cue.HasLifecycle && cue.Executed.Length == 0)
+                {
+                    return $"{cue.Id} 缺少动作。";
+                }
                 foreach (GameplayCueEvent phase in Enum.GetValues(typeof(GameplayCueEvent)))
                 {
                     var actions = cue.Actions(phase);
                     for (int i = 0; i < actions.Length; ++i)
-                        if (actions[i].Validate(phase) is string error) return $"{cue.Id} {phase} #{i + 1} {error}。";
+                    {
+                        if (actions[i].Validate(phase) is string error)
+                        {
+                            return $"{cue.Id} {phase} #{i + 1} {error}。";
+                        }
+                    }
                 }
             }
             return null;

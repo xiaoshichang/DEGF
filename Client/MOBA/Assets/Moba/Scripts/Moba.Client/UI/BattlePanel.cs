@@ -132,7 +132,10 @@ namespace Moba.Client
             cancelButton.targetGraphic = _cancelAbility;
             cancelButton.onClick.AddListener(() =>
             {
-                if (_controls?.Abilities?.State.Selecting == true) _controls.Abilities.Cancel();
+                if (_controls?.Abilities?.State.Selecting == true)
+                {
+                    _controls.Abilities.Cancel();
+                }
             });
             cancel.gameObject.SetActive(false);
 
@@ -199,8 +202,14 @@ namespace Moba.Client
                 _sync = Game.GetGameSystem<NetworkTimeSync>();
                 _controls = battle.Controls;
                 _controls.BindAbilities(Game.Config, _billboards.Plates);
-                foreach (var button in _buttons) button.Input = _controls.Abilities;
-                for (int i = 1; i < _buttons.Length; ++i) _buttonHints[i].text = _controls.Abilities.ButtonHint((AbilitySlot)i);
+                foreach (var button in _buttons)
+                {
+                    button.Input = _controls.Abilities;
+                }
+                for (int i = 1; i < _buttons.Length; ++i)
+                {
+                    _buttonHints[i].text = _controls.Abilities.ButtonHint((AbilitySlot)i);
+                }
                 _gestures.Bind(_controls, _mapRect, _map, _stick, _knob);
             }
             ShowHeroes(battle, (string[])arg);
@@ -279,11 +288,20 @@ namespace Moba.Client
         private void RefreshAbilities(ClientBattle battle)
         {
             var input = _controls?.Abilities;
-            if (input == null) return;
+            if (input == null)
+            {
+                return;
+            }
             var state = input.State;
-            foreach (var button in _buttons) button.Highlight(state);
+            foreach (var button in _buttons)
+            {
+                button.Highlight(state);
+            }
             var now = FixedNumerics.FixedPoint.FromRatio((long)battle.FrameStateSync.LastAppliedServerFrameID, BattleInstance.FrameRate);
-            for (int i = 1; i < _buttons.Length; ++i) _buttons[i].Refresh(_buttonHints[i], now);
+            for (int i = 1; i < _buttons.Length; ++i)
+            {
+                _buttons[i].Refresh(_buttonHints[i], now);
+            }
             _cancelAbility.gameObject.SetActive(state.Phase != BattleAbilityInputPhase.Idle);
             _cancelAbility.color = state.IsCancelling ? new Color32(205, 56, 67, 250) : new Color32(110, 44, 62, 230);
             _aim.gameObject.SetActive(state.Aiming);
@@ -312,7 +330,10 @@ namespace Moba.Client
                 mark.anchoredPosition = plate.anchoredPosition + Vector2.up * (plate.rect.height + mark.rect.height * .5f + 2);
                 mark.gameObject.SetActive(plate.gameObject.activeSelf);
             }
-            else mark.gameObject.SetActive(false);
+            else
+            {
+                mark.gameObject.SetActive(false);
+            }
         }
 
         private void PositionPerformance()
@@ -340,7 +361,10 @@ namespace Moba.Client
             _map?.Dispose();
             _map = null;
             _layout.Find<Image>("Player/Icon").sprite = null;
-            if (_replayBar != null) return;
+            if (_replayBar != null)
+            {
+                return;
+            }
             _gestures.Unbind();
             _controls.UnbindAbilities();
             _controls = null;
@@ -352,7 +376,10 @@ namespace Moba.Client
             _cancelAbility.gameObject.SetActive(false);
             _aim.gameObject.SetActive(false);
             _hint.transform.parent.gameObject.SetActive(false);
-            foreach (var mark in _targetMarks) mark.transform.parent.gameObject.SetActive(false);
+            foreach (var mark in _targetMarks)
+            {
+                mark.transform.parent.gameObject.SetActive(false);
+            }
             _menu.SetActive(false);
         }
     }

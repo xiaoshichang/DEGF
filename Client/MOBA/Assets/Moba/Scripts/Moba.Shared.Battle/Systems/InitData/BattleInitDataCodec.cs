@@ -102,7 +102,10 @@ namespace Moba.Battle
                 {
                     string name = tags[i].Name;
                     Add(name.Length);
-                    foreach (char c in name) Add(c);
+                    foreach (char c in name)
+                    {
+                        Add(c);
+                    }
                 }
             }
 
@@ -111,7 +114,10 @@ namespace Moba.Battle
                 Add(ability.Id);
                 AddTags(ability.Tags);
                 Add((int)ability.Type);
-                if (ability.AttackType.HasValue) Add((int)ability.AttackType.Value);
+                if (ability.AttackType.HasValue)
+                {
+                    Add((int)ability.AttackType.Value);
+                }
                 Add((int)ability.ActivationPolicy);
                 Add((int)ability.InputTrigger);
                 Add((int)ability.TargetType);
@@ -161,7 +167,10 @@ namespace Moba.Battle
             // 只加入本局使用的有效规则，JSON 的行顺序、显式继承与省略字段不影响摘要。
             void AddIntent(BattleRuleRow<BattleIntentConflict> row)
             {
-                for (var op = BattleOperation.Move; op <= BattleOperation.Independent; op++) Add((int)row[op]);
+                for (var op = BattleOperation.Move; op <= BattleOperation.Independent; op++)
+                {
+                    Add((int)row[op]);
+                }
             }
 
             void AddRules(AbilityConflictRules rules)
@@ -172,8 +181,14 @@ namespace Moba.Battle
                 {
                     bool present = rules.TryGetAction(phase, out var action);
                     Add(present ? 1 : 0);
-                    if (!present) continue;
-                    for (var op = BattleOperation.Move; op <= BattleOperation.Independent; op++) Add((int)action.Incoming[op]);
+                    if (!present)
+                    {
+                        continue;
+                    }
+                    for (var op = BattleOperation.Move; op <= BattleOperation.Independent; op++)
+                    {
+                        Add((int)action.Incoming[op]);
+                    }
                     Add((int)action.ExistingMovement);
                 }
             }
@@ -192,10 +207,16 @@ namespace Moba.Battle
             var referenced = new HashSet<int>();
             void AddOverrides(HeroDefinition definition, Ability skill)
             {
-                if (skill.Graph == null) return;
+                if (skill.Graph == null)
+                {
+                    return;
+                }
                 foreach (int id in skill.Graph.OverrideIds())
                 {
-                    if (!referenced.Add(id)) continue;
+                    if (!referenced.Add(id))
+                    {
+                        continue;
+                    }
                     var attack = definition.OverrideAttacks[id];
                     AddAbility(attack);
                     AddRules(definition.ConflictRules[attack]);
@@ -203,8 +224,12 @@ namespace Moba.Battle
                 }
             }
             foreach (var hero in heroes)
+            {
                 for (var slot = AbilitySlot.BasicAttack; slot <= AbilitySlot.Skill3; ++slot)
+                {
                     AddOverrides(hero.Definition, hero.Definition[slot]);
+                }
+            }
             var global = heroes[0].Definition.ConflictRules;
             foreach (BattleStatusKind kind in Enum.GetValues(typeof(BattleStatusKind)))
             {
@@ -216,8 +241,12 @@ namespace Moba.Battle
                 AddTags(status.BlockedTags);
                 Add((int)status.Policy);
                 for (var type = AbilityType.BasicAttack; type <= AbilityType.Skill; type++)
+                {
                     for (var phase = AbilityPhase.Windup; phase <= AbilityPhase.Recovery; phase++)
+                    {
                         Add(status.Interrupts(type, phase) ? 1 : 0);
+                    }
+                }
             }
             Add(global.BasicAttackAcquireRange.Raw);
             Add(global.ChaseRepathInterval.Raw);

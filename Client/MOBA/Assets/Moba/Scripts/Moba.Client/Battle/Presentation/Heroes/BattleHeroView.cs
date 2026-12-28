@@ -87,7 +87,10 @@ namespace Moba.Client
         internal void ApplyPose(Pose pose, float? maxTurnDegrees, float collisionRadius)
         {
             float scale = collisionRadius / _baseRadius;
-            if (Scale != scale) _root.localScale = Vector3.one * scale;
+            if (Scale != scale)
+            {
+                _root.localScale = Vector3.one * scale;
+            }
             var rotation = maxTurnDegrees.HasValue
                 ? Quaternion.RotateTowards(_root.localRotation, pose.rotation, maxTurnDegrees.Value)
                 : pose.rotation;

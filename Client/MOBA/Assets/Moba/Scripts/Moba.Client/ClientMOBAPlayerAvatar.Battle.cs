@@ -13,10 +13,18 @@ namespace Moba.Client
         {
             if (GameInstance.Instance is not MobaGameInstance game || !ReferenceEquals(game.RoomPlayer, this)
                 || game.CurrentBattle?.BattleId != battleId)
+            {
                 return;
+            }
 
-            if (errorCode == 0) DELogger.Info("battle.target", message);
-            else DELogger.Error("battle.target", message);
+            if (errorCode == 0)
+            {
+                DELogger.Info("battle.target", message);
+            }
+            else
+            {
+                DELogger.Error("battle.target", message);
+            }
         }
 
         // RPC 回执只用于控制台，英雄属性仍由权威快照还原。
@@ -25,10 +33,18 @@ namespace Moba.Client
         {
             if (GameInstance.Instance is not MobaGameInstance game || !ReferenceEquals(game.RoomPlayer, this)
                 || game.CurrentBattle?.BattleId != battleId)
+            {
                 return;
+            }
 
-            if (errorCode == 0) DELogger.Info("battle.attr", message);
-            else DELogger.Error("battle.attr", message);
+            if (errorCode == 0)
+            {
+                DELogger.Info("battle.attr", message);
+            }
+            else
+            {
+                DELogger.Error("battle.attr", message);
+            }
         }
 
         [ClientRpc]

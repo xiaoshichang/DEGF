@@ -89,7 +89,9 @@ internal sealed class PlayerInputQueue
             _lastMargin = next.Margin;
 #if DEBUG
             if (next.Input.CommandType != (byte)BattleCommandType.MoveDirection)
+            {
                 _report?.Invoke(intents.Battle.GetSystem<BattleInitDataSystem>().BattleId, next.Input.CommandSeq, result, target);
+            }
 #endif
         }
 

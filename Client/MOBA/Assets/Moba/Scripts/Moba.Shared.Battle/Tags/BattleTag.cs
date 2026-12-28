@@ -51,13 +51,19 @@ namespace Moba.Battle
         {
             get
             {
-                for (int i = 1; i < Table.Length; i++) yield return new BattleTag((ushort)i);
+                for (int i = 1; i < Table.Length; i++)
+                {
+                    yield return new BattleTag((ushort)i);
+                }
             }
         }
 
         static BattleTagRegistry()
         {
-            foreach (var tag in All) ByName.Add(tag.Name, tag);
+            foreach (var tag in All)
+            {
+                ByName.Add(tag.Name, tag);
+            }
         }
 
         public static bool TryGet(string name, out BattleTag tag)

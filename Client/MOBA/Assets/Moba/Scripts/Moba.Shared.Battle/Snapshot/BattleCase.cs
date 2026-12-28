@@ -52,9 +52,17 @@ namespace Moba.Battle
             {
                 if ((Direction == null ? 0 : 1) + (Point == null ? 0 : 1) + (Unit.HasValue ? 1 : 0) != 1 ||
                     (Second.HasValue && !Unit.HasValue))
+                {
                     throw new InvalidDataException("Expected exactly one direction, point or unit target.");
-                if (Direction != null) return BattleTarget.FromDirection(Vector(Direction));
-                if (Point != null) return BattleTarget.FromPoint(Vector(Point));
+                }
+                if (Direction != null)
+                {
+                    return BattleTarget.FromDirection(Vector(Direction));
+                }
+                if (Point != null)
+                {
+                    return BattleTarget.FromPoint(Vector(Point));
+                }
                 var first = new BattleEntityId(checked((uint)Unit.Value));
                 return Second.HasValue ? BattleTarget.FromEntityPair(first, new BattleEntityId(checked((uint)Second.Value)))
                     : BattleTarget.FromEntity(first);
@@ -84,13 +92,19 @@ namespace Moba.Battle
             public BattleChange CombatChange()
             {
                 var kind = Parse<BattleChangeKind>(Op);
-                if (kind < BattleChangeKind.ApplyDamage) throw new InvalidDataException("Expected a settlement operation.");
+                if (kind < BattleChangeKind.ApplyDamage)
+                {
+                    throw new InvalidDataException("Expected a settlement operation.");
+                }
                 return new BattleChange(kind, this);
             }
 
             internal int ResourceAmount()
             {
-                if (Amount.HasValue && Amount != (int)Amount.Value) throw new InvalidDataException("Expected integer resource amount.");
+                if (Amount.HasValue && Amount != (int)Amount.Value)
+                {
+                    throw new InvalidDataException("Expected integer resource amount.");
+                }
                 return (int)(Amount ?? 0);
             }
 
@@ -100,9 +114,13 @@ namespace Moba.Battle
                 bool change = Enum.TryParse<BattleChangeKind>(Op, out var kind)
                     && Enum.IsDefined(typeof(BattleChangeKind), kind) && kind.ToString() == Op;
                 if (change && kind >= BattleChangeKind.ApplyDamage)
+                {
                     return new ReplayOperation(ReplayOperationKind.Change, actor, change: CombatChange());
+                }
                 if (Type != null || Tags != null || Duration.HasValue || Penetration.HasValue)
+                {
                     throw new InvalidDataException($"Unexpected settlement arguments for {Op}.");
+                }
                 bool modify = change && kind is BattleChangeKind.Add or BattleChangeKind.Update;
                 bool source = change && kind is BattleChangeKind.Update or BattleChangeKind.Remove;
                 bool resource = change && !modify && !source;
@@ -110,7 +128,9 @@ namespace Moba.Battle
                     source != Handle.HasValue || resource != Amount.HasValue || (Op == "Move") != (Stick != null) ||
                     (!change && Op != "Move") != (Slot != null) || (Op is "Release" or "Cancel") != Begin.HasValue ||
                     (Target != null && Op is not ("Begin" or "Cast" or "Release")))
+                {
                     throw new InvalidDataException($"Invalid arguments for {Op} on seat {Actor}.");
+                }
                 if (change)
                 {
                     var modifier = modify ? new BattleAttributeModifier(Parse<BattleAttributeId>(Attribute),
@@ -119,7 +139,10 @@ namespace Moba.Battle
                     return new ReplayOperation(ReplayOperationKind.Change, actor,
                         change: new BattleChange(kind, ResourceAmount(), modifier, handle));
                 }
-                if (step == 0) throw new InvalidDataException("Player commands must be scheduled in inputs.");
+                if (step == 0)
+                {
+                    throw new InvalidDataException("Player commands must be scheduled in inputs.");
+                }
                 var slot = Slot == null ? default : Parse<AbilitySlot>(Slot);
                 var target = Target?.Resolve() ?? default;
                 var command = Op switch
@@ -132,7 +155,9 @@ namespace Moba.Battle
                     _ => throw new InvalidDataException($"Invalid operation {Op}.")
                 };
                 if (!BattleCommandCodec.TryEncode(++sequence, (ulong)step, command, out _, out var input))
+                {
                     throw new InvalidDataException($"Invalid command {Op} at {At}s for seat {Actor}.");
+                }
                 return new ReplayOperation(ReplayOperationKind.Command, actor, input);
             }
         }
@@ -153,11 +178,19 @@ namespace Moba.Battle
         {
             file = path;
             variant = 0;
-            if (path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) return true;
+            if (path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
             int index = path.LastIndexOf(".json#", StringComparison.OrdinalIgnoreCase);
-            if (index < 0) return false;
+            if (index < 0)
+            {
+                return false;
+            }
             if (!int.TryParse(path.Substring(index + 6), out variant) || variant < 1)
+            {
                 throw new InvalidDataException("Expected a positive case variant number after #.");
+            }
             file = path.Substring(0, index + 5);
             return true;
         }
@@ -166,9 +199,14 @@ namespace Moba.Battle
         {
             using var stream = File.OpenRead(path);
             var main = Read(stream);
-            if (variant == 0) return main;
+            if (variant == 0)
+            {
+                return main;
+            }
             if (variant < 0 || main.Variants == null || variant > main.Variants.Length)
+            {
                 throw new InvalidDataException($"Unknown battle case variant {variant}.");
+            }
             return main.Variants[variant - 1];
         }
 
@@ -188,18 +226,28 @@ namespace Moba.Battle
             Action<BattleInstance, ReplayFrame> inspect = null)
         {
             if (Initial?.Heroes == null || Initial.Heroes.Length == 0 || Inputs == null)
+            {
                 throw new InvalidDataException("Missing initial heroes or inputs.");
-            if (IsRecording) return Replay(definitions, map, inspect);
+            }
+            if (IsRecording)
+            {
+                return Replay(definitions, map, inspect);
+            }
             int steps = StepAt(Duration);
             BattleReplayFile.ValidateDuration(steps);
             var lineup = new HeroInitData[BattleSeat.Capacity];
             var seats = new HashSet<int>();
             foreach (var hero in Initial.Heroes)
             {
-                if (hero == null) throw new InvalidDataException("Missing hero.");
+                if (hero == null)
+                {
+                    throw new InvalidDataException("Missing hero.");
+                }
                 var id = Id(hero.Seat);
                 if (!seats.Add(hero.Seat) || !definitions.TryGetValue(hero.HeroId, out var definition))
+                {
                     throw new InvalidDataException($"Duplicate seat or unknown hero at seat {hero.Seat}.");
+                }
                 var direction = hero.Direction == null
                     ? (hero.Seat <= BattleSeat.TeamSize ? FixedVector2.UnitX : -FixedVector2.UnitX)
                     : Vector(hero.Direction).Normalized;
@@ -208,7 +256,10 @@ namespace Moba.Battle
             }
             for (int i = 1; i <= lineup.Length; ++i)
             {
-                if (seats.Contains(i)) continue;
+                if (seats.Contains(i))
+                {
+                    continue;
+                }
                 var seat = BattleSeat.Fill(i, definitions);
                 lineup[i - 1] = HeroInitData.AtSpawn(seat, Id(i), definitions[seat.HeroId]);
             }
@@ -219,7 +270,9 @@ namespace Moba.Battle
             var batches = new Dictionary<int, ReplayOperation[]>();
             var setup = Initial.Setup ?? Array.Empty<Operation>();
             if (setup.Any(o => o == null || o.At.HasValue) || Inputs.Any(o => o == null || !o.At.HasValue || o.At < 0 || o.At > Duration))
+            {
                 throw new InvalidDataException("Only timeline inputs require 'at' within the case duration.");
+            }
             // 稳定排序保留同一英雄的声明顺序。外部修改在步前，玩家输入按实体编号处理。
             foreach (var group in setup.Concat(Inputs.OrderBy(o => o.At)).GroupBy(o =>
                          o.At.HasValue ? Math.Max(1, StepAt(o.At.Value)) : 0))
@@ -227,15 +280,22 @@ namespace Moba.Battle
                 var operations = new List<ReplayOperation>();
                 foreach (var op in group)
                 {
-                    if (!seats.Contains(op.Actor)) throw new InvalidDataException($"Undeclared actor {op.Actor}.");
+                    if (!seats.Contains(op.Actor))
+                    {
+                        throw new InvalidDataException($"Undeclared actor {op.Actor}.");
+                    }
                     if (op.Target?.Unit is int target && !seats.Contains(target) &&
                         Enum.TryParse<BattleChangeKind>(op.Op, out var kind) && kind >= BattleChangeKind.ApplyDamage)
+                    {
                         throw new InvalidDataException($"Undeclared settlement target {target}.");
+                    }
                     operations.Add(op.Compile(group.Key, ref sequences[op.Actor - 1], ref handles[op.Actor - 1]));
                 }
                 var commands = operations.Where(o => o.Kind == ReplayOperationKind.Command).OrderBy(o => o.Entity.Value);
                 if (commands.GroupBy(o => o.Entity).Any(g => g.Count() > BattleInput.MaxCommandsPerFrame))
+                {
                     throw new InvalidDataException($"Too many commands at step {group.Key}.");
+                }
                 batches.Add(group.Key, operations.Where(o => o.Kind == ReplayOperationKind.Change).Concat(commands).ToArray());
             }
             return new BattleReplayFile(init, map, steps, batches, inspect);

@@ -20,7 +20,9 @@ internal sealed class BattleAttributeCommands
         var attributes = hero.Attributes;
         var resources = hero.Resources;
         if (command == "list")
+        {
             return Describe(hero);
+        }
 
         if (command == "remove")
         {
@@ -52,7 +54,9 @@ internal sealed class BattleAttributeCommands
         }
 
         if (amount <= 0)
+        {
             throw new ArgumentException("Expected a positive resource amount.");
+        }
 
         switch (command)
         {
@@ -66,7 +70,9 @@ internal sealed class BattleAttributeCommands
                 return $"Healed {heal.Applied} HP, overflow {heal.Overflow}. Health {resources.CurrentHealth}/{attributes.MaxHealth.CurrentValue}.";
             case "spendMana":
                 if (!resources.TrySpendMana(amount))
+                {
                     throw new ArgumentException($"Insufficient mana: {resources.CurrentMana} available, {amount} required.");
+                }
                 recorder?.Change(hero.Id, new BattleChange(BattleChangeKind.SpendMana, amount));
                 return $"Spent {amount} MP. Mana {resources.CurrentMana}/{attributes.MaxMana.CurrentValue}.";
             case "restoreMana":
@@ -81,16 +87,22 @@ internal sealed class BattleAttributeCommands
     private BattleModifierHandle FindHandle(BattleEntityId heroId, string text)
     {
         if (!ulong.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out ulong value) || value == 0)
+        {
             throw new ArgumentException("Expected a positive modifier handle.");
+        }
         if (!_handles.TryGetValue((heroId, value), out var handle))
+        {
             throw new ArgumentException($"Unknown GM modifier handle {value} for this hero.");
+        }
         return handle;
     }
 
     private static T ParseName<T>(string name) where T : struct, Enum
     {
         if (!Enum.TryParse<T>(name, true, out var value) || !string.Equals(Enum.GetName(value), name, StringComparison.OrdinalIgnoreCase))
+        {
             throw new ArgumentException($"Expected a valid {typeof(T).Name} name.");
+        }
         return value;
     }
 
@@ -99,7 +111,9 @@ internal sealed class BattleAttributeCommands
         const NumberStyles style = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
         if (!decimal.TryParse(text, style, CultureInfo.InvariantCulture, out decimal value)
             || value < int.MinValue || value > int.MaxValue || decimal.Round(value, 4) != value)
+        {
             throw new ArgumentException("Expected a decimal magnitude with up to four fractional digits.");
+        }
         return (FixedPoint)value;
     }
 

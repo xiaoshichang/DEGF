@@ -19,7 +19,9 @@ namespace Moba.Battle
                     if (!hero.Life.IsAlive)
                     {
                         if (hero.Life.LastDeath is BattleDeathRecord death)
+                        {
                             hero.Animation.Update(BattleAnimationType.Death, death.Time);
+                        }
                         continue;
                     }
                     var action = hero.Action.Current;

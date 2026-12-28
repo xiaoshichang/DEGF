@@ -44,8 +44,14 @@ namespace Moba.Client
 
         public bool UnbindPlayer(Guid avatarId)
         {
-            if (!_players.Unbind(avatarId)) return false;
-            if (avatarId == _localAvatarId) _onControlLost();
+            if (!_players.Unbind(avatarId))
+            {
+                return false;
+            }
+            if (avatarId == _localAvatarId)
+            {
+                _onControlLost();
+            }
             return true;
         }
 

@@ -20,7 +20,10 @@ namespace Moba.Battle
         public static ulong Hash(ReadOnlySpan<byte> bytes)
         {
             ulong hash = 14695981039346656037UL;
-            foreach (byte b in bytes) hash = unchecked((hash ^ b) * 1099511628211UL);
+            foreach (byte b in bytes)
+            {
+                hash = unchecked((hash ^ b) * 1099511628211UL);
+            }
             return hash;
         }
 
@@ -75,7 +78,10 @@ namespace Moba.Battle
             Number("Projectiles.Count", projectiles.Active.Count);
             foreach (var projectile in projectiles.Active)
             {
-                if (fields != null) prefix = $"Projectile[{projectile.Id}].";
+                if (fields != null)
+                {
+                    prefix = $"Projectile[{projectile.Id}].";
+                }
                 Add("Id", projectile.Id);
                 Add("Source", projectile.Origin.Instigator.Value);
                 Add("Action", projectile.Origin.ActionSequence);
@@ -97,16 +103,24 @@ namespace Moba.Battle
                     Number("Limit", linear.Limit);
                     Number("Hits", linear.Hits.Count);
                     for (int i = 0; i < linear.Hits.Count; ++i)
+                    {
                         Add(fields == null ? "" : $"Hit[{i}]", linear.Hits[i].Value);
+                    }
                 }
             }
             var buffs = battle.GetSystem<BattleBuffSystem>();
-            if (fields != null) prefix = "";
+            if (fields != null)
+            {
+                prefix = "";
+            }
             Add("Buffs.LastId", buffs.LastId);
             Number("Buffs.Count", buffs.Active.Count);
             foreach (var buff in buffs.Active)
             {
-                if (fields != null) prefix = $"Buff[{buff.Id}].";
+                if (fields != null)
+                {
+                    prefix = $"Buff[{buff.Id}].";
+                }
                 var context = buff.Context;
                 Add("Id", buff.Id);
                 Add("Owner", context.Owner.Value);
@@ -129,7 +143,9 @@ namespace Moba.Battle
                         Add(fields == null ? "" : name + ".Handle", handle.Value);
                         Number(fields == null ? "" : name + ".Key.Length", key?.Length ?? 0);
                         for (int j = 0; j < (key?.Length ?? 0); ++j)
+                        {
                             Add(fields == null ? "" : $"{name}.Key[{j}]", key[j]);
+                        }
                     }
                 }
                 Values("Input", context.Input);
@@ -139,7 +155,10 @@ namespace Moba.Battle
             foreach (var entity in battle.GetSystem<BattleEntitySystem>().Entities)
             {
                 var hero = (BattleHero)entity;
-                if (fields != null) prefix = $"Hero[{hero.Id.Value}].";
+                if (fields != null)
+                {
+                    prefix = $"Hero[{hero.Id.Value}].";
+                }
                 Add("Id", hero.Id.Value);
                 var attributes = hero.Attributes;
                 var state = hero.Movement.State;
@@ -155,7 +174,10 @@ namespace Moba.Battle
                 for (int i = 0; i < hero.Shield.Shields.Count; ++i)
                 {
                     var shield = hero.Shield.Shields[i];
-                    if (fields != null) prefix = $"{heroPrefix}Shield[{i}].";
+                    if (fields != null)
+                    {
+                        prefix = $"{heroPrefix}Shield[{i}].";
+                    }
                     Add("Handle", shield.Handle);
                     Add("Type", (byte)shield.Type);
                     Add("Source", shield.Context.Instigator.Value);
@@ -167,12 +189,18 @@ namespace Moba.Battle
                 for (int i = 0; i < hero.Life.Defenses.Count; ++i)
                 {
                     var defense = hero.Life.Defenses[i];
-                    if (fields != null) prefix = $"{heroPrefix}Defense[{i}].";
+                    if (fields != null)
+                    {
+                        prefix = $"{heroPrefix}Defense[{i}].";
+                    }
                     Add("State", defense.State.Id);
                     Add("Source", defense.Source.Instigator.Value);
                     Number("End", defense.End.Raw);
                     Number("Filter.Count", defense.Filter.Count);
-                    for (int t = 0; t < defense.Filter.Count; t++) Add(fields == null ? "" : $"Filter[{t}]", defense.Filter[t].Id);
+                    for (int t = 0; t < defense.Filter.Count; t++)
+                    {
+                        Add(fields == null ? "" : $"Filter[{t}]", defense.Filter[t].Id);
+                    }
                 }
                 prefix = heroPrefix;
                 Number("Mana", hero.Resources.CurrentMana);
@@ -208,12 +236,17 @@ namespace Moba.Battle
                 Add("Intent.Seq", intent.CommandSeq);
                 Number("Intent.ConsumeOnRelease", intent.ConsumeOnRelease ? 1 : 0);
                 Number("BasicAttack.NextAttackTime", hero.Abilities[AbilitySlot.BasicAttack].NextAttackTime.Raw);
-                if (hero.Action.Instance?.Context is AbilityContext context) Context(context);
+                if (hero.Action.Instance?.Context is AbilityContext context)
+                {
+                    Context(context);
+                }
                 Add("Action.LastSequence", hero.Action.LastSequence);
                 Add("Action.CommandSeq", hero.Action.Instance?.CommandSeq ?? 0);
                 Add("Action.Target", hero.Action.Instance?.Target.EntityId.Value ?? 0);
                 for (var kind = BattleStatusKind.Root; kind <= BattleStatusKind.Blind; ++kind)
+                {
                     Number(fields == null ? "" : $"Status.{kind}", hero.Abilities.IsStatusActive(kind) ? 1 : 0);
+                }
                 Add("Intent.Begin", intent.BeginCommandSeq);
                 Add("Intent.Type", (byte)intent.Type);
                 Add("Intent.Slot", (byte)intent.Slot);
@@ -227,7 +260,9 @@ namespace Moba.Battle
                 Number("Path.Next", state.NextCorner);
                 Number("Path.Count", state.Path.Length);
                 for (int i = 0; i < state.Path.Length; i++)
+                {
                     Vector(fields == null ? "" : $"Path[{i}]", state.Path[i]);
+                }
                 var chase = hero.Movement.Chase;
                 Add("Chase.Seq", chase.CommandSeq);
                 Add("Chase.Target", chase.TargetId.Value);
@@ -236,12 +271,18 @@ namespace Moba.Battle
                 Number("Chase.Range", chase.LastCastRange.Raw);
                 Number("Chase.Elapsed", chase.RepathElapsed.Raw);
                 Add("LastModifierId", attributes.LastModifierId);
-                if (attributes.LastModifierId == 0) continue;
+                if (attributes.LastModifierId == 0)
+                {
+                    continue;
+                }
                 string owner = prefix;
                 int index = 0;
                 foreach (var (handle, modifier) in attributes.EnumerateModifiers().OrderBy(x => x.Handle.Value))
                 {
-                    if (fields != null) prefix = $"Hero[{hero.Id.Value}].Modifiers[{index}].";
+                    if (fields != null)
+                    {
+                        prefix = $"Hero[{hero.Id.Value}].Modifiers[{index}].";
+                    }
                     Add("Owner", handle.Value);
                     Add("Attribute", (byte)modifier.Attribute);
                     Add("Operation", (byte)modifier.Operation);

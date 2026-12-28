@@ -44,7 +44,10 @@ namespace Moba.Editor
 
         protected override void SelectionChanged(IList<int> ids)
         {
-            if (ids.Count == 1) _select(_nodes[ids[0] - 1]);
+            if (ids.Count == 1)
+            {
+                _select(_nodes[ids[0] - 1]);
+            }
         }
 
         protected override bool CanMultiSelect(TreeViewItem item) => false;
@@ -83,7 +86,9 @@ namespace Moba.Editor
                 GUI.Label(note, new GUIContent(title, tip), EditorStyles.miniLabel);
             }
             if (GUI.Button(add, new GUIContent("+", "在 " + node.Name + " 下新建标签"), EditorStyles.miniButton))
+            {
                 _addChild(node, add);
+            }
         }
 
         protected override float GetCustomRowHeight(int row, TreeViewItem item) => hasSearch ? 40 : 26;

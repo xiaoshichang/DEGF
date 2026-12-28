@@ -17,7 +17,10 @@ namespace Moba.Editor
 
         internal static string Capture()
         {
-            if (EditorSceneManager.GetActiveScene().path != LaneBaker.ScenePath) throw new InvalidOperationException("Open Lane first.");
+            if (EditorSceneManager.GetActiveScene().path != LaneBaker.ScenePath)
+            {
+                throw new InvalidOperationException("Open Lane first.");
+            }
             string dir = "Library/Moba/LaneViews/" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
             Directory.CreateDirectory(dir);
             var camera = new GameObject("Lane capture").AddComponent<Camera>();

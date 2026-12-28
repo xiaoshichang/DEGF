@@ -33,17 +33,35 @@ namespace Moba.Client
             _heroes = heroes;
             _initial = initial;
             _catalog = scene.Load<PresentationCueCatalog>(PresentationCueCatalog.AssetPath);
-            if (_catalog.Validate() is string error) throw new InvalidOperationException(error);
-            foreach (var cue in _catalog.Cues) _cues.Add(cue.Id, cue);
-            foreach (var hero in initial) _slots.Add(hero.EntityId.Value, hero.Seat.SeatId - 1);
+            if (_catalog.Validate() is string error)
+            {
+                throw new InvalidOperationException(error);
+            }
+            foreach (var cue in _catalog.Cues)
+            {
+                _cues.Add(cue.Id, cue);
+            }
+            foreach (var hero in initial)
+            {
+                _slots.Add(hero.EntityId.Value, hero.Seat.SeatId - 1);
+            }
             _skills = ((MobaGameInstance)GameInstance.Instance).Config.Abilities;
             foreach (var skill in _skills.Values)
             {
-                if (skill.Graph == null) continue;
+                if (skill.Graph == null)
+                {
+                    continue;
+                }
                 foreach (var node in skill.Graph.Nodes)
                 {
-                    if (node.Type == nameof(AbilityNodeKind.Dash)) _dashes.Add(skill.Id, node);
-                    if (node.Presentation != null) _bindings.Add((skill.Id, node.Id), node.Presentation);
+                    if (node.Type == nameof(AbilityNodeKind.Dash))
+                    {
+                        _dashes.Add(skill.Id, node);
+                    }
+                    if (node.Presentation != null)
+                    {
+                        _bindings.Add((skill.Id, node.Id), node.Presentation);
+                    }
                 }
             }
         }
@@ -53,8 +71,14 @@ namespace Moba.Client
 
         private GameplayCueConfig Find(string id)
         {
-            if (string.IsNullOrEmpty(id)) return null;
-            if (_cues.TryGetValue(id, out var cue)) return cue;
+            if (string.IsNullOrEmpty(id))
+            {
+                return null;
+            }
+            if (_cues.TryGetValue(id, out var cue))
+            {
+                return cue;
+            }
             Debug.LogError($"Unknown PresentationCue: {id}");
             _cues.Add(id, null);
             return null;
@@ -69,18 +93,28 @@ namespace Moba.Client
             {
                 ref readonly var state = ref states[i];
                 if (state.Action.Phase != AbilityPhase.Dashing || i != frame.PredictedSlot)
+                {
                     SamplePhase(i, state, frame.RenderSeconds);
+                }
                 if (i == frame.PredictedSlot)
                 {
                     ref readonly var local = ref (frame.LocalAlpha < 1 ? ref frame.PredictedPrevious : ref frame.PredictedCurrent);
-                    if (local.Action.Phase == AbilityPhase.Dashing) SamplePhase(i, local, frame.PredictedSeconds);
+                    if (local.Action.Phase == AbilityPhase.Dashing)
+                    {
+                        SamplePhase(i, local, frame.PredictedSeconds);
+                    }
                 }
                 SampleBuffs(i, state, frame.RenderSeconds);
                 for (int j = 0; j < state.ProjectileCount; ++j)
+                {
                     Projectile(frame, i, state, state.Projectile(j));
+                }
             }
             // 本帧仍可见的宿主已移至 _next。结束旧实例后才挂接新动作，特效可当帧复用。
-            foreach (var instance in _active.Values) instance.End();
+            foreach (var instance in _active.Values)
+            {
+                instance.End();
+            }
             _active.Clear();
             (_active, _next) = (_next, _active);
 
@@ -90,10 +124,18 @@ namespace Moba.Client
             {
                 var item = _instant[i];
                 if (item.instance.Sample(this, item.source, frame.RenderSeconds - item.start, 0))
+                {
                     _instant[retained++] = item;
-                else item.instance.End();
+                }
+                else
+                {
+                    item.instance.End();
+                }
             }
-            if (retained < _instant.Count) _instant.RemoveRange(retained, _instant.Count - retained);
+            if (retained < _instant.Count)
+            {
+                _instant.RemoveRange(retained, _instant.Count - retained);
+            }
             _heroes.SampleAnimations(frame, predictedSlot, _animations);
             ApplyActions(playbackRate);
         }
@@ -106,7 +148,10 @@ namespace Moba.Client
 
         private GameplayCueConfig PhaseCue(int slot, BattleActionState action)
         {
-            if (action.CommandSeq == 0) return null;
+            if (action.CommandSeq == 0)
+            {
+                return null;
+            }
             int id = action.AbilityId;
             var binding = _skills[id].Presentation;
             return Find(action.Phase switch
@@ -138,21 +183,30 @@ namespace Moba.Client
 
         private void SampleBuffs(int slot, in BattleHeroState state, double seconds)
         {
-            if (state.BuffCount == 0) return;
+            if (state.BuffCount == 0)
+            {
+                return;
+            }
             var pose = Actor(slot);
             _ownerBuffs.Clear();
             for (int i = 0; i < state.BuffCount; ++i)
             {
                 var buff = state.Buff(i);
                 var cue = Find(Binding(buff.AbilityId, buff.NodeId)?.Active);
-                if (cue == null) continue;
+                if (cue == null)
+                {
+                    continue;
+                }
                 if (cue.InstancingPolicy == CueInstancingPolicy.PerInstance)
                 {
                     Sustain(cue, BuffSource(slot, buff, pose), seconds, StepTime(buff.Start), StepTime(buff.End));
                     continue;
                 }
                 // 快照按 ID 排序，最早仍存活的来源提供参数，负 Start 按最晚到期时间倒推。
-                if (!_ownerBuffs.TryGetValue(cue, out var first)) _ownerBuffs.Add(cue, buff);
+                if (!_ownerBuffs.TryGetValue(cue, out var first))
+                {
+                    _ownerBuffs.Add(cue, buff);
+                }
                 else if (buff.End > first.End)
                 {
                     first.End = buff.End;
@@ -175,10 +229,15 @@ namespace Moba.Client
         {
             var action = state.Action;
             var cue = PhaseCue(slot, action);
-            if (cue == null) return;
+            if (cue == null)
+            {
+                return;
+            }
             var pose = Actor(slot);
             if (action.Phase == AbilityPhase.Dashing)
+            {
                 pose.rotation = Quaternion.LookRotation(BattleHeroPose.ToWorld(state.Direction));
+            }
             Sustain(cue, PhaseSource(slot, action, pose), seconds, StepTime(action.PhaseStartTime),
                 StepTime(action.PhaseStartTime + action.PhaseDuration), action.Phase);
         }
@@ -188,11 +247,17 @@ namespace Moba.Client
             AbilityPhase stage = default, uint ownerInstance = 0)
         {
             uint id = source.InstanceId != 0 ? source.InstanceId : source.ActionSequence;
-            if (ownerInstance != 0) id = ownerInstance;
+            if (ownerInstance != 0)
+            {
+                id = ownerInstance;
+            }
             CueKey key = (cue, source.Host, source.Owner, id, stage);
             if (!_active.Remove(key, out var instance))
             {
-                if (cue.WhileActive.Length == 0) return;
+                if (cue.WhileActive.Length == 0)
+                {
+                    return;
+                }
                 instance = GameplayCueInstance.Begin(cue, GameplayCueEvent.WhileActive);
             }
             _next.Add(key, instance);
@@ -202,13 +267,30 @@ namespace Moba.Client
         private Transform Socket(int slot, string path)
         {
             var root = _heroes.HeroRoot(slot);
-            if (string.IsNullOrEmpty(path)) return root;
-            if (_sockets.TryGetValue((slot, path), out var socket)) return socket;
+            if (string.IsNullOrEmpty(path))
+            {
+                return root;
+            }
+            if (_sockets.TryGetValue((slot, path), out var socket))
+            {
+                return socket;
+            }
             socket = root.Find(path);
             if (socket == null)
+            {
                 foreach (var child in root.GetComponentsInChildren<Transform>(true))
-                    if (child.name == path) { socket = child; break; }
-            if (socket == null) Debug.LogWarning($"Missing effect socket {path} on {root.name}.");
+                {
+                    if (child.name == path)
+                    {
+                        socket = child;
+                        break;
+                    }
+                }
+            }
+            if (socket == null)
+            {
+                Debug.LogWarning($"Missing effect socket {path} on {root.name}.");
+            }
             return _sockets[(slot, path)] = socket != null ? socket : root;
         }
     }

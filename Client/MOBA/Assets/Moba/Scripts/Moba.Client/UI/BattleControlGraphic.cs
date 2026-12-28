@@ -13,7 +13,10 @@ namespace Moba.Client
         internal void SetCooldown(float fraction)
         {
             int steps = Mathf.CeilToInt(Mathf.Clamp01(fraction) * 64);
-            if (_cooldownSteps == steps) return;
+            if (_cooldownSteps == steps)
+            {
+                return;
+            }
             _cooldownSteps = steps;
             SetVerticesDirty();
         }
@@ -23,7 +26,10 @@ namespace Moba.Client
         {
             set
             {
-                if (_highlight == value) return;
+                if (_highlight == value)
+                {
+                    return;
+                }
                 _highlight = value;
                 SetVerticesDirty();
             }
@@ -44,12 +50,17 @@ namespace Moba.Client
             bool knob = Control == Kind.Knob;
             Color32 rim = Control == Kind.Attack ? new Color32(225, 187, 120, 205)
                 : new Color32(154, 222, 244, stick ? (byte)145 : (byte)204);
-            if (_highlight) rim = new Color32(255, 218, 127, 255);
+            if (_highlight)
+            {
+                rim = new Color32(255, 218, 127, 255);
+            }
             Ring(mesh, 0, r, _highlight ? new Color32(25, 116, 154, 241) : new Color32(9, 24, 46, stick ? (byte)95 : (byte)186));
             Ring(mesh, r - (_highlight ? 6 : 3), r, rim);
             Ring(mesh, r - 9, r - 8, new Color32(190, 227, 255, 105));
             if (_cooldownSteps > 0)
+            {
                 Ring(mesh, 0, r - 6, new Color32(2, 8, 24, 205), _cooldownSteps);
+            }
             if (knob)
             {
                 Ring(mesh, 0, r - 8, new Color32(111, 206, 238, 215));

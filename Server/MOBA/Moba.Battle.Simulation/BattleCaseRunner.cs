@@ -12,20 +12,31 @@ public static class BattleCaseRunner
         using var json = JsonDocument.Parse(File.ReadAllBytes(path), new JsonDocumentOptions { AllowDuplicateProperties = false });
         var root = json.RootElement;
         if (root.TryGetProperty("format", out var kind) && kind.GetString() != "contract")
+        {
             throw new InvalidDataException($"{path}: unknown format {kind}.");
+        }
         var main = kind.ValueKind == JsonValueKind.Undefined ? BattleCase.Load(path, selectedVariant) : null;
         if (main?.IsRecording == true)
         {
             if (selectedVariant != 0 || root.EnumerateObject().Any(p => p.Name is not ("initial" or "inputs")))
+            {
                 throw new InvalidDataException("Recordings contain only initial and inputs.");
+            }
             using var replay = main.Simulate(assets.Heroes, assets.Map);
             replay.VerifyRepeatability();
             return 1;
         }
         foreach (var field in new[] { "intent", "flow", "expected" })
+        {
             if (!root.TryGetProperty(field, out var value) || string.IsNullOrWhiteSpace(value.GetString()))
+            {
                 throw new InvalidDataException($"{path}: missing {field}.");
-        if (main == null) return ContractRun.Execute(path, root, assets, selectedVariant);
+            }
+        }
+        if (main == null)
+        {
+            return ContractRun.Execute(path, root, assets, selectedVariant);
+        }
         if (selectedVariant > 0)
         {
             RunOne($"{path}#{selectedVariant}", main, root.GetProperty("variants")[selectedVariant - 1], assets);
@@ -34,11 +45,13 @@ public static class BattleCaseRunner
         RunOne(path, main, root, assets);
         int count = 1;
         if (includeVariants && root.TryGetProperty("variants", out var variants))
+        {
             foreach (var variant in variants.EnumerateArray())
             {
                 RunOne($"{path}#{count}", main.Variants[count - 1], variant, assets);
                 count++;
             }
+        }
         return count;
     }
 
@@ -46,27 +59,36 @@ public static class BattleCaseRunner
     {
         var actual = frame.Events;
         if (actual.Length != expected.GetArrayLength())
+        {
             throw new ScenarioFailure($"{name} step={frame.FrameID}: expected {expected.GetArrayLength()} events, got {actual.Length}.",
                 expected.GetRawText());
+        }
         for (int i = 0; i < actual.Length; ++i)
         {
             var e = expected[i];
             var item = actual[i];
             if (e.EnumerateObject().Any(p => p.Name is not ("type" or "target" or "amount" or "source" or "action")))
+            {
                 throw new InvalidDataException($"Unknown event field in {e}.");
+            }
             if (item.Type.ToString() != e.Text("type") || item.Target.Value != e.GetProperty("target").GetUInt32() ||
                 item.ActionSequence != (e.TryGetProperty("action", out var action) ? action.GetUInt32() : 0) ||
                 item.Amount != (e.TryGetProperty("amount", out var amount) ? amount.GetInt32() : 0) ||
                 item.Source.Value != (e.TryGetProperty("source", out var s) ? s.GetUInt32() : 0))
+            {
                 throw new ScenarioFailure($"{name} step={frame.FrameID} event #{i}: expected {e}, " +
                     $"got {item.Type} {item.Source.Value}->{item.Target.Value} amount={item.Amount} action={item.ActionSequence}.", e.GetRawText());
+            }
         }
     }
 
     private static void RunOne(string name, BattleCase input, JsonElement json, BattleAssets assets)
     {
         var checks = json.GetProperty("checks").EnumerateArray().ToArray();
-        if (checks.Length == 0) throw new InvalidDataException($"{name}: empty checks.");
+        if (checks.Length == 0)
+        {
+            throw new InvalidDataException($"{name}: empty checks.");
+        }
         var receipts = new Dictionary<(uint, uint), JsonElement>();
         var state = new List<Condition>();
         var events = new Dictionary<int, JsonElement>();
@@ -77,17 +99,25 @@ public static class BattleCaseRunner
                 decimal at = check.GetProperty("at").GetDecimal();
                 if (at < 0 || at > input.Duration || expected.ValueKind != JsonValueKind.Array ||
                     check.EnumerateObject().Any(p => p.Name is not ("at" or "events")))
+                {
                     throw new InvalidDataException($"{name}: invalid event check {check}.");
+                }
                 events.Add(BattleCase.StepAt(at), expected);
                 continue;
             }
             int actor = check.GetProperty("actor").GetInt32();
             if (input.Initial?.Heroes?.Any(h => h?.Seat == actor) != true)
+            {
                 throw new InvalidDataException($"{name}: undeclared actor {actor}.");
+            }
             if (check.TryGetProperty("command", out var command))
+            {
                 receipts.Add(((uint)actor, command.GetUInt32()), check);
+            }
             else
+            {
                 state.Add(new Condition(check, actor, input.Duration));
+            }
         }
         var releases = new List<(uint Hero, decimal Time, uint Action, uint Command, uint Target)>();
         var independent = new List<(BattleEntityId Hero, BattleAbilityIntent Intent)>();
@@ -103,24 +133,40 @@ public static class BattleCaseRunner
         {
             int step = (int)frame.State.FrameID;
             if (step == 0)
+            {
                 battle.GetSystem<BattleAbilitySystem>().Released += (hero, instance) =>
                     releases.Add((hero.Id.Value, battle.Time.ToDecimal(), instance.ActionSequence,
                         instance.CommandSeq, instance.Target.EntityId.Value));
-            if (events.Remove(step, out var expected)) CheckEvents(name, frame.State, expected);
-            if (frame.Independent != null) independent.AddRange(frame.Independent);
+            }
+            if (events.Remove(step, out var expected))
+            {
+                CheckEvents(name, frame.State, expected);
+            }
+            if (frame.Independent != null)
+            {
+                independent.AddRange(frame.Independent);
+            }
             string Context(uint actor) => $"{name} seed={input.Initial.Seed} step={step} actor={actor}";
             foreach (var item in frame.Operations)
             {
-                if (item.Kind != ReplayOperationKind.Command) continue;
+                if (item.Kind != ReplayOperationKind.Command)
+                {
+                    continue;
+                }
                 var key = (Actor: item.Entity.Value, item.Input.CommandSeq);
                 var context = $"{Context(key.Actor)} command #{key.CommandSeq}";
                 if (!receipts.Remove(key, out var check))
                 {
                     if (item.Result != BattleCommandResult.Accepted)
+                    {
                         throw new ScenarioFailure($"{context}: expected Accepted, actual {item.Result}.", "result = Accepted");
+                    }
                     continue;
                 }
-                if (!check.TryGetProperty("result", out _)) throw new InvalidDataException($"{context}: result required.");
+                if (!check.TryGetProperty("result", out _))
+                {
+                    throw new InvalidDataException($"{context}: result required.");
+                }
                 foreach (var p in check.EnumerateObject())
                 {
                     string? actual;
@@ -131,24 +177,34 @@ public static class BattleCaseRunner
                         case "status": actual = item.Target?.Status.ToString(); break;
                         case "failure": actual = item.Target?.Failure.ToString(); break;
                         case "resolved":
-                            if (item.Target?.Target.Equals(Target(p.Value)) == true) continue;
+                            if (item.Target?.Target.Equals(Target(p.Value)) == true)
+                            {
+                                continue;
+                            }
                             actual = item.Target?.Target.Kind.ToString();
                             break;
                         default: throw new InvalidDataException($"{context}: unknown command check {p.Name}.");
                     }
                     if (p.Name == "resolved" || p.Value.GetString() != actual)
+                    {
                         throw new ScenarioFailure($"{context} {p.Name}: expected {p.Value}, actual {actual}.", check.GetRawText());
+                    }
                 }
             }
 
             foreach (var condition in state)
             {
-                if (condition.Done || step < condition.First) continue;
+                if (condition.Done || step < condition.First)
+                {
+                    continue;
+                }
                 var hero = (BattleHero)battle.GetSystem<BattleEntitySystem>().Entities[condition.Actor - 1];
                 var mismatch = Compare(condition.Check, hero, frame, assets, independent, releases);
                 if (mismatch != null && (!condition.Any || step == condition.Last))
+                {
                     throw new ScenarioFailure($"{Context(hero.Id.Value)} at={condition.Check.GetProperty("at")}s {mismatch}",
                         condition.Check.GetRawText());
+                }
                 condition.Done = condition.Any ? mismatch == null : step == condition.Last;
             }
         }
@@ -169,7 +225,10 @@ public static class BattleCaseRunner
             Actor = actor;
             var start = check.GetProperty("at").GetDecimal();
             var end = check.TryGetProperty("until", out var until) ? until.GetDecimal() : start;
-            if (start < 0 || end < start || end > duration) throw new InvalidDataException($"Bad check interval {check}.");
+            if (start < 0 || end < start || end > duration)
+            {
+                throw new InvalidDataException($"Bad check interval {check}.");
+            }
             First = BattleCase.StepAt(start);
             Last = BattleCase.StepAt(end);
             Any = check.TryGetProperty("eventually", out var any) && any.GetBoolean();
@@ -178,15 +237,27 @@ public static class BattleCaseRunner
 
     internal static FixedVector2 Vector(JsonElement value)
     {
-        if (value.GetArrayLength() != 2) throw new InvalidDataException("Expected a two-dimensional vector.");
+        if (value.GetArrayLength() != 2)
+        {
+            throw new InvalidDataException("Expected a two-dimensional vector.");
+        }
         return new FixedVector2((FixedPoint)value[0].GetDecimal(), (FixedPoint)value[1].GetDecimal());
     }
 
     internal static BattleTarget Target(JsonElement value)
     {
-        if (value.ValueKind == JsonValueKind.Null) return BattleTarget.None;
-        if (value.TryGetProperty("direction", out var d)) return BattleTarget.FromDirection(Vector(d));
-        if (value.TryGetProperty("point", out var p)) return BattleTarget.FromPoint(Vector(p));
+        if (value.ValueKind == JsonValueKind.Null)
+        {
+            return BattleTarget.None;
+        }
+        if (value.TryGetProperty("direction", out var d))
+        {
+            return BattleTarget.FromDirection(Vector(d));
+        }
+        if (value.TryGetProperty("point", out var p))
+        {
+            return BattleTarget.FromPoint(Vector(p));
+        }
         var id = new BattleEntityId(value.GetProperty("unit").GetUInt32());
         return value.TryGetProperty("second", out var second)
             ? BattleTarget.FromEntityPair(id, new BattleEntityId(second.GetUInt32())) : BattleTarget.FromEntity(id);
@@ -202,12 +273,18 @@ public static class BattleCaseRunner
         foreach (var p in check.EnumerateObject())
         {
             var value = p.Value;
-            if (p.Name is "at" or "actor" or "until" or "eventually") continue;
+            if (p.Name is "at" or "actor" or "until" or "eventually")
+            {
+                continue;
+            }
             hasExpectation = true;
             if (p.Name is "damageResult" or "healResult")
             {
                 var mismatch = CompareSettlement(hero, p.Name, value);
-                if (mismatch != null) return mismatch;
+                if (mismatch != null)
+                {
+                    return mismatch;
+                }
                 continue;
             }
             object? actual = p.Name switch
@@ -303,9 +380,15 @@ public static class BattleCaseRunner
                 bool valid when p.Name == "spec" => valid,
                 _ => JsonElement.DeepEquals(value, JsonSerializer.SerializeToElement(actual))
             };
-            if (!equal) return $"{p.Name}: expected {value.GetRawText()}, actual {(actual is Array ? JsonSerializer.Serialize(actual) : actual ?? "null")}.";
+            if (!equal)
+            {
+                return $"{p.Name}: expected {value.GetRawText()}, actual {(actual is Array ? JsonSerializer.Serialize(actual) : actual ?? "null")}.";
+            }
         }
-        if (!hasExpectation) throw new InvalidDataException($"Empty check {check}.");
+        if (!hasExpectation)
+        {
+            throw new InvalidDataException($"Empty check {check}.");
+        }
         return null;
     }
 
@@ -314,13 +397,22 @@ public static class BattleCaseRunner
     {
         var system = hero.Battle.GetSystem<BattleSettlementSystem>();
         int index = condition.TryGetProperty("index", out var number) ? number.GetInt32() : 0;
-        if (index < 0) throw new InvalidDataException("Negative settlement index.");
+        if (index < 0)
+        {
+            throw new InvalidDataException("Negative settlement index.");
+        }
         var damage = name == "damageResult" ? system.DamageResults.Where(r => r.Request.Target == hero.Id).ElementAtOrDefault(index) : null;
         var heal = name == "healResult" ? system.HealResults.Where(r => r.Request.Target == hero.Id).ElementAtOrDefault(index) : null;
-        if (damage == null && heal == null) return $"Missing {name}[{index}].";
+        if (damage == null && heal == null)
+        {
+            return $"Missing {name}[{index}].";
+        }
         foreach (var field in condition.EnumerateObject())
         {
-            if (field.Name == "index") continue;
+            if (field.Name == "index")
+            {
+                continue;
+            }
             object actual = damage != null ? field.Name switch
             {
                 "source" => damage.Request.Context.Instigator.Value,
@@ -353,7 +445,9 @@ public static class BattleCaseRunner
                 _ => throw new InvalidDataException($"Unknown heal check {field.Name}.")
             };
             if (!JsonElement.DeepEquals(field.Value, JsonSerializer.SerializeToElement(actual)))
+            {
                 return $"{name}[{index}].{field.Name}: expected {field.Value}, actual {JsonSerializer.Serialize(actual)}.";
+            }
         }
         return null;
     }

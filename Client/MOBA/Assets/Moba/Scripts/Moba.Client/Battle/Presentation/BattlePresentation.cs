@@ -76,7 +76,10 @@ namespace Moba.Client
                 _indicators.Render(preview, input.Hero);
                 Targets.Render(input, preview, sync);
             }
-            else Targets.Clear();
+            else
+            {
+                Targets.Clear();
+            }
             Cues.Render(frame, predictedSlot, playbackRate);
             _draw.Submit();
             Camera.Render(Heroes.LocalPosition, Cues.CameraOffset);

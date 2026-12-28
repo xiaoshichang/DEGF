@@ -23,7 +23,10 @@ namespace Moba.Client
             CameraOffset = Vector3.zero;
             foreach (var pair in _original)
             {
-                if (pair.Key != null) pair.Key.SetPropertyBlock(pair.Value.isEmpty ? null : pair.Value);
+                if (pair.Key != null)
+                {
+                    pair.Key.SetPropertyBlock(pair.Value.isEmpty ? null : pair.Value);
+                }
                 _blocks.Push(pair.Value);
             }
             _original.Clear();
@@ -41,8 +44,10 @@ namespace Moba.Client
                     break;
                 case CueActionType.CameraShake:
                     if (slot == _heroes.LocalSlot)
+                    {
                         CameraOffset += action.Amplitude * (Mathf.Sin(time * action.Frequency * 2 * Mathf.PI)
                             * (1 - (float)elapsed / action.Duration));
+                    }
                     break;
                 default:
                     _pending.Add((instance, index, slot, time));
@@ -67,13 +72,23 @@ namespace Moba.Client
                     }
                     pose = new Pose(socket.position, socket.rotation);
                 }
-                else if (action.Anchor == CueAnchor.CastPoint) pose.position = source.Point;
+                else if (action.Anchor == CueAnchor.CastPoint)
+                {
+                    pose.position = source.Point;
+                }
 
-                if (!action.AlignRotation) pose.rotation = Quaternion.identity;
+                if (!action.AlignRotation)
+                {
+                    pose.rotation = Quaternion.identity;
+                }
                 pose.position += pose.rotation * action.Offset;
                 pose.rotation *= Quaternion.Euler(action.Rotation);
                 var scale = action.Scale;
-                if (action.ScaleByRadius) { scale.x *= source.Radius; scale.z *= source.Radius; }
+                if (action.ScaleByRadius)
+                {
+                    scale.x *= source.Radius;
+                    scale.z *= source.Radius;
+                }
                 bool enemy = _initial[source.Caster].Seat.TeamId != _initial[_heroes.LocalSlot].Seat.TeamId;
                 var prefab = action.UsesPrefab ? (enemy && action.EnemyPrefab ? action.EnemyPrefab : action.Prefab) : null;
                 instance.Apply(this, index, prefab, pose, scale, time, playbackRate);
@@ -83,11 +98,16 @@ namespace Moba.Client
         private void OverrideProperty(Transform socket, CueAction action)
         {
             if (!_renderers.TryGetValue(socket, out var renderers))
+            {
                 _renderers.Add(socket, renderers = socket.GetComponentsInChildren<Renderer>(true));
+            }
             int property = Shader.PropertyToID(action.Property);
             foreach (var renderer in renderers)
             {
-                if (!renderer.sharedMaterial || !renderer.sharedMaterial.HasProperty(property)) continue;
+                if (!renderer.sharedMaterial || !renderer.sharedMaterial.HasProperty(property))
+                {
+                    continue;
+                }
                 if (!_original.ContainsKey(renderer))
                 {
                     var block = _blocks.Count > 0 ? _blocks.Pop() : new MaterialPropertyBlock();
@@ -102,8 +122,14 @@ namespace Moba.Client
 
         private LiveAction StartAction(CueAction action, GameObject prefab)
         {
-            if (action.Type != CueActionType.PlayEffect) return new LiveAction(action, prefab, _scene.Root);
-            if (!_pools.TryGetValue(prefab, out var pool)) _pools.Add(prefab, pool = new Stack<LiveAction>());
+            if (action.Type != CueActionType.PlayEffect)
+            {
+                return new LiveAction(action, prefab, _scene.Root);
+            }
+            if (!_pools.TryGetValue(prefab, out var pool))
+            {
+                _pools.Add(prefab, pool = new Stack<LiveAction>());
+            }
             return pool.Count > 0 ? pool.Pop() : new LiveAction(action, prefab, _scene.Root, pool);
         }
 
@@ -151,7 +177,10 @@ namespace Moba.Client
                     var main = particle.main;
                     main.stopAction = ParticleSystemStopAction.None;
                     particle.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
-                    if (particle.useAutoRandomSeed) particle.randomSeed = 1;
+                    if (particle.useAutoRandomSeed)
+                    {
+                        particle.randomSeed = 1;
+                    }
                 }
             }
 
@@ -162,13 +191,21 @@ namespace Moba.Client
                 if (_pool != null)
                 {
                     _root.localScale = Vector3.Scale(_baseScale, scale);
-                    if (!_root.gameObject.activeSelf) _root.gameObject.SetActive(true);
+                    if (!_root.gameObject.activeSelf)
+                    {
+                        _root.gameObject.SetActive(true);
+                    }
                     // time 已包含动作速度。相同时刻只更新挂点，首次采样和回退从零模拟。
-                    if (_started && time == _lastParticleTime) return;
+                    if (_started && time == _lastParticleTime)
+                    {
+                        return;
+                    }
                     bool restart = !_started || time < _lastParticleTime;
                     float delta = restart ? time : time - _lastParticleTime;
                     foreach (var particle in _particles)
+                    {
                         particle.Simulate(delta, withChildren: false, restart: restart, fixedTimeStep: false);
+                    }
                     _lastParticleTime = time;
                     _started = true;
                     return;
@@ -187,7 +224,10 @@ namespace Moba.Client
                 }
                 if (playbackRate <= 0)
                 {
-                    if (_started && !_paused) _audio.Pause();
+                    if (_started && !_paused)
+                    {
+                        _audio.Pause();
+                    }
                     _paused = true;
                     return;
                 }
@@ -214,7 +254,10 @@ namespace Moba.Client
 
             internal void Stop()
             {
-                if (_custom != null) _custom.End();
+                if (_custom != null)
+                {
+                    _custom.End();
+                }
                 _root.gameObject.SetActive(false);
                 if (_pool != null)
                 {
@@ -222,7 +265,10 @@ namespace Moba.Client
                     _started = false;
                     _pool.Push(this);
                 }
-                else Object.Destroy(_root.gameObject);
+                else
+                {
+                    Object.Destroy(_root.gameObject);
+                }
             }
         }
     }

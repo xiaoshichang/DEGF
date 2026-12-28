@@ -13,9 +13,15 @@ namespace Moba.Client
         private void Pulse(GameplayCueConfig cue, GameplayCueEvent phase, in GameplayCueParameters source,
             double now, bool restoring)
         {
-            if (cue == null || restoring && phase == GameplayCueEvent.OnActive) return;
+            if (cue == null || restoring && phase == GameplayCueEvent.OnActive)
+            {
+                return;
+            }
             var instance = GameplayCueInstance.Begin(cue, phase, restoring);
-            if (instance != null) _instant.Add((instance, source, now));
+            if (instance != null)
+            {
+                _instant.Add((instance, source, now));
+            }
         }
 
         // 显式命中或刷新绑定优先。未单独指定时复用宿主 Cue 的 Executed。
@@ -29,15 +35,22 @@ namespace Moba.Client
             foreach (ref readonly var item in frame.Events)
             {
                 if (item.Type is not (BattleEventType.BasicAttackReleased or BattleEventType.SkillCommitted or BattleEventType.SkillHit))
+                {
                     continue;
+                }
                 int caster = _slots[item.Source.Value];
                 ref readonly var state = ref frame.Heroes[caster];
                 var ability = _initial[caster].Definition.Resolve(item.Slot, item.AbilityId);
                 bool hit = item.Type == BattleEventType.SkillHit;
                 int target = -1;
-                if (hit || item.Type == BattleEventType.BasicAttackReleased) target = _slots[item.Target.Value];
+                if (hit || item.Type == BattleEventType.BasicAttackReleased)
+                {
+                    target = _slots[item.Target.Value];
+                }
                 else if (state.Action.ActionSequence == item.ActionSequence && state.Action.TargetId != 0)
+                {
                     target = _slots[state.Action.TargetId];
+                }
                 var binding = _skills[ability.Id].Presentation;
                 string id = hit ? binding?.Hit : binding?.Commit;
                 if (item.NodeId != 0)
@@ -53,7 +66,10 @@ namespace Moba.Client
                     target, item.NodeId, item.DestroyedProjectileId), now, restoring);
             }
             // 联机首个逻辑步没有第 0 帧快照。只有从开局观看时才能从空状态推导首次激活。
-            if (previous == null ? frame.FrameID != 1 : previous.FrameID + 1 != frame.FrameID) return;
+            if (previous == null ? frame.FrameID != 1 : previous.FrameID + 1 != frame.FrameID)
+            {
+                return;
+            }
             BattleHeroState initial = default;
             for (int i = 0; i < frame.Heroes.Length; ++i)
             {
@@ -72,21 +88,35 @@ namespace Moba.Client
                         {
                             completed = false;
                             foreach (ref readonly var ev in frame.Events)
+                            {
                                 if (ev.Type is BattleEventType.SkillCommitted or BattleEventType.BasicAttackReleased &&
                                     ev.Source == _initial[i].EntityId &&
-                                    ev.ActionSequence == action.ActionSequence) { completed = true; break; }
+                                    ev.ActionSequence == action.ActionSequence)
+                                {
+                                    completed = true;
+                                    break;
+                                }
+                            }
                         }
                         if (action.Phase == AbilityPhase.Dashing)
                         {
                             completed &= after.Position == action.Point;
-                            if (completed) Execute(_dashes[source.AbilityId].Presentation?.Land, source, now, restoring);
+                            if (completed)
+                            {
+                                Execute(_dashes[source.AbilityId].Presentation?.Land, source, now, restoring);
+                            }
                         }
-                        if (!completed) Execute(_skills[source.AbilityId].Presentation?.Abort, source, now, restoring);
+                        if (!completed)
+                        {
+                            Execute(_skills[source.AbilityId].Presentation?.Abort, source, now, restoring);
+                        }
                     }
                     var entered = PhaseCue(i, after.Action);
                     if (entered != null)
+                    {
                         Pulse(entered, GameplayCueEvent.OnActive, PhaseSource(i, after.Action,
                             BattleHeroPose.ToPose(after.Position, after.Direction)), now, restoring);
+                    }
                 }
                 ObserveBuffs(i, before, after, now, restoring);
                 ObserveProjectiles(i, before, after, frame, now, restoring);
@@ -103,12 +133,24 @@ namespace Moba.Client
                 var next = b < after.BuffCount ? after.Buff(b) : default;
                 bool entered = old.Id == 0 || next.Id != 0 && next.Id < old.Id;
                 bool removed = next.Id == 0 || old.Id != 0 && old.Id < next.Id;
-                if (!entered) ++a;
-                if (!removed) ++b;
-                if (!entered && !removed && next.End <= old.End && next.Stacks == old.Stacks) continue;
+                if (!entered)
+                {
+                    ++a;
+                }
+                if (!removed)
+                {
+                    ++b;
+                }
+                if (!entered && !removed && next.End <= old.End && next.Stacks == old.Stacks)
+                {
+                    continue;
+                }
                 var buff = removed ? old : next;
                 var binding = Binding(buff.AbilityId, buff.NodeId);
-                if (binding == null) continue;
+                if (binding == null)
+                {
+                    continue;
+                }
                 var source = BuffSource(slot, buff, BattleHeroPose.ToPose(after.Position, after.Direction));
                 if (!entered && !removed)
                 {
@@ -117,8 +159,13 @@ namespace Moba.Client
                 }
                 var cue = Find(binding.Active);
                 if (cue?.InstancingPolicy != CueInstancingPolicy.PerOwner || OwnerCueChanged(slot, cue, buff, before, after))
+                {
                     Pulse(cue, entered ? GameplayCueEvent.OnActive : GameplayCueEvent.Removed, source, now, restoring);
-                if (removed) Execute(binding.Remove, source, now, restoring);
+                }
+                if (removed)
+                {
+                    Execute(binding.Remove, source, now, restoring);
+                }
             }
         }
 
@@ -133,7 +180,10 @@ namespace Moba.Client
                 _ownerOrigins[(slot, cue)] = (buff.Id, StepTime(buff.Start));
                 return true;
             }
-            if (current.Id != 0 || prior.Id != buff.Id) return false;
+            if (current.Id != 0 || prior.Id != buff.Id)
+            {
+                return false;
+            }
             _ownerOrigins.Remove((slot, cue));
             return true;
         }
@@ -143,7 +193,10 @@ namespace Moba.Client
             for (int i = 0; i < state.BuffCount; ++i)
             {
                 var buff = state.Buff(i);
-                if (Binding(buff.AbilityId, buff.NodeId)?.Active == cue.Id) return buff;
+                if (Binding(buff.AbilityId, buff.NodeId)?.Active == cue.Id)
+                {
+                    return buff;
+                }
             }
             return default;
         }
@@ -156,45 +209,77 @@ namespace Moba.Client
             {
                 var old = a < before.ProjectileCount ? before.Projectile(a) : default;
                 var next = b < after.ProjectileCount ? after.Projectile(b) : default;
-                if (old.Id == next.Id) { ++a; ++b; continue; }
+                if (old.Id == next.Id)
+                {
+                    ++a;
+                    ++b;
+                    continue;
+                }
                 bool entered = old.Id == 0 || next.Id != 0 && next.Id < old.Id;
-                if (entered) ++b;
-                else ++a;
+                if (entered)
+                {
+                    ++b;
+                }
+                else
+                {
+                    ++a;
+                }
                 var shot = entered ? next : old;
                 var cue = ProjectileCue(shot);
                 var phase = entered ? GameplayCueEvent.OnActive : GameplayCueEvent.Removed;
                 string destroy = !entered && shot.NodeId != 0 ?
                     Binding(shot.AbilityId, shot.NodeId)?.Destroy : null;
-                if ((cue == null || cue.Actions(phase).Length == 0) && string.IsNullOrEmpty(destroy)) continue;
+                if ((cue == null || cue.Actions(phase).Length == 0) && string.IsNullOrEmpty(destroy))
+                {
+                    continue;
+                }
                 var point = shot.Position;
                 var direction = shot.Step;
                 if (shot.TargetId != 0)
                 {
                     ref readonly var target = ref frame.Heroes[_slots[shot.TargetId]];
                     direction = target.Position - point;
-                    if (!entered) point = ProjectilePosition(shot, after, target,
-                        _initial[slot].Definition.Resolve(shot.Slot, shot.AbilityId).Graph.ProjectileSpeed(shot.NodeId), 1);
+                    if (!entered)
+                    {
+                        point = ProjectilePosition(shot, after, target,
+                            _initial[slot].Definition.Resolve(shot.Slot, shot.AbilityId).Graph.ProjectileSpeed(shot.NodeId), 1);
+                    }
                 }
                 else if (!entered)
                 {
                     point += shot.Step;
                     foreach (ref readonly var ev in frame.Events)
+                    {
                         if (ev.DestroyedProjectileId == shot.Id && ev.Source == _initial[slot].EntityId &&
-                            ev.ActionSequence == shot.ActionSequence && ev.NodeId == shot.NodeId) { point = ev.Point; break; }
+                            ev.ActionSequence == shot.ActionSequence && ev.NodeId == shot.NodeId)
+                        {
+                            point = ev.Point;
+                            break;
+                        }
+                    }
                 }
                 var pose = BattleHeroPose.ToPose(point, direction == FixedVector2.Zero ? after.Direction : direction);
                 var source = ProjectileSource(slot, shot, pose);
                 Pulse(cue, phase, source, now, restoring);
-                if (!entered) Execute(destroy, source, now, restoring);
+                if (!entered)
+                {
+                    Execute(destroy, source, now, restoring);
+                }
             }
         }
 
         internal void Clear()
         {
             BeginFrame();
-            foreach (var instance in _active.Values) instance.End();
+            foreach (var instance in _active.Values)
+            {
+                instance.End();
+            }
             _active.Clear();
-            foreach (var item in _instant) item.instance.End();
+            foreach (var item in _instant)
+            {
+                item.instance.End();
+            }
             _instant.Clear();
             _ownerOrigins.Clear();
         }
@@ -205,12 +290,20 @@ namespace Moba.Client
             float history = 0;
             foreach (var cue in _catalog.Cues)
             {
-                foreach (var action in cue.Executed) history = Mathf.Max(history, action.Start + action.Duration);
-                foreach (var action in cue.Removed) history = Mathf.Max(history, action.Start + action.Duration);
+                foreach (var action in cue.Executed)
+                {
+                    history = Mathf.Max(history, action.Start + action.Duration);
+                }
+                foreach (var action in cue.Removed)
+                {
+                    history = Mathf.Max(history, action.Start + action.Duration);
+                }
             }
             int first = Mathf.Max(1, step - Mathf.CeilToInt(history * BattleInstance.FrameRate));
             for (int i = first; i <= step; ++i)
+            {
                 Observe(replay.ReadState((ulong)i), replay.ReadState((ulong)(i - 1)), true);
+            }
 
             // 共享 Cue 可能比当前所有来源都早。沿各来源生效前一帧回溯，无需重放沿途事件。
             var heroes = replay.ReadState((ulong)step).Heroes;
@@ -221,12 +314,18 @@ namespace Moba.Client
                 {
                     var buff = state.Buff(i);
                     var cue = Find(Binding(buff.AbilityId, buff.NodeId)?.Active);
-                    if (cue?.InstancingPolicy != CueInstancingPolicy.PerOwner || _ownerOrigins.ContainsKey((slot, cue))) continue;
+                    if (cue?.InstancingPolicy != CueInstancingPolicy.PerOwner || _ownerOrigins.ContainsKey((slot, cue)))
+                    {
+                        continue;
+                    }
                     while (buff.Start > 0)
                     {
                         ulong start = (ulong)FixedMath.Ceil(buff.Start * BattleInstance.FrameRate).ToLong();
                         var prior = FirstOwnerBuff(replay.ReadState(start - 1).Heroes[slot], cue);
-                        if (prior.Id == 0) break;
+                        if (prior.Id == 0)
+                        {
+                            break;
+                        }
                         buff = prior;
                     }
                     _ownerOrigins.Add((slot, cue), (buff.Id, StepTime(buff.Start)));

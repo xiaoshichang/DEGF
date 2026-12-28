@@ -17,7 +17,9 @@ namespace Moba.Battle
             if (!_entities.TryGetEntity(query.SourceId, out var entity) || entity is not BattleHero source
                 || !BattleMovementCodec.InMap(query.Center) || query.Radius < 0
                 || query.Relation is not (BattleTargetRelation.Enemy or BattleTargetRelation.Ally))
+            {
                 return false;
+            }
 
             long best = long.MaxValue;
             var entities = _entities.Entities;
@@ -25,7 +27,9 @@ namespace Moba.Battle
             {
                 if (entities[i] is not BattleHero candidate
                     || !BattleTargetRules.TryGetCandidateDistance(source, candidate, query, out long distance))
+                {
                     continue;
+                }
                 if (distance < best || (distance == best && candidate.Id.Value < targetId.Value))
                 {
                     best = distance;
@@ -38,22 +42,31 @@ namespace Moba.Battle
         public BattleTargetResult ResolveTarget(BattleHero source, AbilitySpec ability, in BattleTarget requested)
         {
             if (ability.Ability.TargetType == AbilityTargetType.Self)
+            {
                 return requested.Kind == BattleTargetKind.None ? ValidateTarget(source, ability, BattleTarget.FromEntity(source.Id))
                     : Invalid(BattleTargetFailure.InvalidTargetType);
+            }
 
             // 仅在接受输入时归一化，复核已锁定方向时不能再次量化。
             if (ability.Ability.TargetType == AbilityTargetType.Direction && requested.Kind == BattleTargetKind.Direction)
+            {
                 return requested.IsValid ? Ready(BattleTarget.FromDirection(requested.Vector.Normalized))
                     : Invalid(BattleTargetFailure.InvalidDirection);
+            }
 
             if (ability.Ability.Type != AbilityType.BasicAttack || requested.Kind != BattleTargetKind.None)
+            {
                 return ValidateTarget(source, ability, requested);
+            }
 
             // 搜索半径只限制首次获取。已锁定的合法目标离开搜索圈后仍可追击。
             if (source.Intent.AbilityIntent is BattleAbilityIntent current && current.Slot == AbilitySlot.BasicAttack)
             {
                 var locked = ValidateTarget(source, ability, current.Target);
-                if (locked.Status != BattleTargetStatus.Invalid) return locked;
+                if (locked.Status != BattleTargetStatus.Invalid)
+                {
+                    return locked;
+                }
             }
             return TryFindTarget(BattleTargetQuery.BasicAttack(source), out var id)
                 ? ValidateTarget(source, ability, BattleTarget.FromEntity(id))
@@ -74,9 +87,18 @@ namespace Moba.Battle
                     return target.IsValid ? Ready(target) : Invalid(BattleTargetFailure.InvalidDirection);
 
                 case AbilityTargetType.Point when target.Kind == BattleTargetKind.Point:
-                    if (!target.IsValid) return Invalid(BattleTargetFailure.InvalidPosition);
-                    if (BattleTargetRules.IsWithinRange(position, target.Vector, ability.CastRange)) return Ready(target);
-                    if (policy != AbilityOutOfRangePolicy.ClampToRange) return Invalid(BattleTargetFailure.OutOfRange);
+                    if (!target.IsValid)
+                    {
+                        return Invalid(BattleTargetFailure.InvalidPosition);
+                    }
+                    if (BattleTargetRules.IsWithinRange(position, target.Vector, ability.CastRange))
+                    {
+                        return Ready(target);
+                    }
+                    if (policy != AbilityOutOfRangePolicy.ClampToRange)
+                    {
+                        return Invalid(BattleTargetFailure.OutOfRange);
+                    }
                     return Ready(BattleTarget.FromPoint(FixedVector2.MoveTowards(position, target.Vector, ability.CastRange)));
 
                 case AbilityTargetType.Enemy when target.Kind == BattleTargetKind.Entity:
@@ -84,13 +106,21 @@ namespace Moba.Battle
                     var relation = type == AbilityTargetType.Ally ? BattleTargetRelation.Ally : BattleTargetRelation.Enemy;
                     var failure = CheckUnit(source, target.EntityId, relation, ability.CastRange);
                     if (failure == BattleTargetFailure.OutOfRange && policy == AbilityOutOfRangePolicy.Chase)
+                    {
                         return Chase(target);
+                    }
                     return failure == BattleTargetFailure.None ? Ready(target) : Invalid(failure);
 
                 case AbilityTargetType.EnemyPair when target.Kind == BattleTargetKind.EntityPair:
-                    if (target.EntityId == target.SecondEntityId) return Invalid(BattleTargetFailure.DuplicateTarget);
+                    if (target.EntityId == target.SecondEntityId)
+                    {
+                        return Invalid(BattleTargetFailure.DuplicateTarget);
+                    }
                     var first = CheckUnit(source, target.EntityId, BattleTargetRelation.Enemy, ability.CastRange);
-                    if (first != BattleTargetFailure.None) return Invalid(first);
+                    if (first != BattleTargetFailure.None)
+                    {
+                        return Invalid(first);
+                    }
                     var second = CheckUnit(source, target.SecondEntityId, BattleTargetRelation.Enemy, ability.CastRange);
                     return second == BattleTargetFailure.None ? Ready(target) : Invalid(second);
 
@@ -109,10 +139,15 @@ namespace Moba.Battle
         private BattleTargetFailure CheckUnit(BattleHero source, BattleEntityId id, BattleTargetRelation relation, FixedPoint range)
         {
             if (!_entities.TryGetEntity(id, out var entity) || entity is not BattleHero target)
+            {
                 return BattleTargetFailure.TargetNotFound;
+            }
 
             var failure = BattleTargetRules.CheckUnit(source, target, relation, relation == BattleTargetRelation.Ally);
-            if (failure != BattleTargetFailure.None) return failure;
+            if (failure != BattleTargetFailure.None)
+            {
+                return failure;
+            }
             return BattleTargetRules.IsWithinRange(source.Transform.Position, target.Transform.Position, range)
                 ? BattleTargetFailure.None : BattleTargetFailure.OutOfRange;
         }

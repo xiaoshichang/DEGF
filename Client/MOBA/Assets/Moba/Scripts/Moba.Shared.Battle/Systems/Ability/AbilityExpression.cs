@@ -16,12 +16,18 @@ namespace Moba.Battle
 
         internal GraphExpression(string text, GraphSlots slots)
         {
-            if (string.IsNullOrWhiteSpace(text) || text.Length > 192) throw new InvalidDataException("表达式为空或超过 192 字符。");
+            if (string.IsNullOrWhiteSpace(text) || text.Length > 192)
+            {
+                throw new InvalidDataException("表达式为空或超过 192 字符。");
+            }
             _text = text;
             _slots = slots;
             _evaluate = Parse(1);
             Skip();
-            if (_pos != text.Length) throw Error();
+            if (_pos != text.Length)
+            {
+                throw Error();
+            }
             _slots = null; // 运行时只保留已绑定的读函数。
         }
 
@@ -49,7 +55,10 @@ namespace Moba.Battle
         private bool Take(string token)
         {
             Skip();
-            if (_text.Length - _pos < token.Length || string.CompareOrdinal(_text, _pos, token, 0, token.Length) != 0) return false;
+            if (_text.Length - _pos < token.Length || string.CompareOrdinal(_text, _pos, token, 0, token.Length) != 0)
+            {
+                return false;
+            }
             _pos += token.Length;
             return true;
         }
@@ -62,14 +71,26 @@ namespace Moba.Battle
 
         private Value Parse(int level)
         {
-            if (level == Operators.Length) return Atom();
+            if (level == Operators.Length)
+            {
+                return Atom();
+            }
             var left = Parse(level + 1);
             while (true)
             {
                 string op = null;
                 foreach (string candidate in Operators[level])
-                    if (Take(candidate)) { op = candidate; break; }
-                if (op == null) return left;
+                {
+                    if (Take(candidate))
+                    {
+                        op = candidate;
+                        break;
+                    }
+                }
+                if (op == null)
+                {
+                    return left;
+                }
                 var a = left;
                 var b = Parse(level + 1);
                 left = op switch
@@ -96,14 +117,28 @@ namespace Moba.Battle
             if (Take("("))
             {
                 var value = Parse(1);
-                if (!Take(")")) throw Error();
+                if (!Take(")"))
+                {
+                    throw Error();
+                }
                 return value;
             }
-            if (Take("-")) { var operand = Atom(); return x => -operand(x); }
-            if (Take("!")) { var operand = Atom(); return x => operand(x) == 0 ? 1 : 0; }
+            if (Take("-"))
+            {
+                var operand = Atom();
+                return x => -operand(x);
+            }
+            if (Take("!"))
+            {
+                var operand = Atom();
+                return x => operand(x) == 0 ? 1 : 0;
+            }
             int start = _pos;
             while (_pos < _text.Length && (char.IsLetterOrDigit(_text[_pos]) || _text[_pos] is '_' or '.')) ++_pos;
-            if (start == _pos) throw Error();
+            if (start == _pos)
+            {
+                throw Error();
+            }
             string word = _text.Substring(start, _pos - start);
             if (char.IsLetter(word[0]) || word[0] == '_')
             {
@@ -111,7 +146,10 @@ namespace Moba.Battle
                 return context => read(context).Number;
             }
             if (!decimal.TryParse(word, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number)
-                || number > int.MaxValue || decimal.Round(number, 4) != number) throw Error();
+                || number > int.MaxValue || decimal.Round(number, 4) != number)
+            {
+                throw Error();
+            }
             var constant = (FixedPoint)number;
             return _ => constant;
         }

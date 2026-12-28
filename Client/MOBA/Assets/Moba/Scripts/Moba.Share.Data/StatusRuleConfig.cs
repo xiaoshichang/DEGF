@@ -48,36 +48,55 @@ namespace Moba.Share.Data
             foreach (var row in rows)
             {
                 var status = BattleRulesConfig.Parse<BattleStatusKind>(row?.Status, "statusRules.status");
-                if (!seen.Add(status)) throw new InvalidDataException($"状态 {status} 重复。");
+                if (!seen.Add(status))
+                {
+                    throw new InvalidDataException($"状态 {status} 重复。");
+                }
                 BattleRulesConfig.Parse<BlockedIntentPolicy>(row.BlockedIntent, $"{status}.blockedIntent");
                 var force = BattleRulesConfig.Parse<ForcedBehavior>(row.Behavior, $"{status}.forcedBehavior");
                 if (row.Priority < 0 || (row.Priority == 0) != (force == ForcedBehavior.None)
                     || (priorities.TryGetValue(force, out int priority) ? priority != row.Priority : priorities.ContainsValue(row.Priority)))
+                {
                     throw new InvalidDataException($"{status} 的强制行为优先级无效。同种行为须相同，不同种须不同，None 固定为 0。");
+                }
                 priorities[force] = row.Priority;
 
                 if (row.Block == null || row.Interrupt == null)
+                {
                     throw new InvalidDataException($"{status} 必须提供 block 和 interrupt 列表。");
+                }
                 _ = row.BlockedTags;
                 var values = new HashSet<string>();
                 foreach (string block in row.Block)
                 {
                     BattleRulesConfig.Parse<BattleBlock>(block, $"{status}.block");
-                    if (!values.Add(block)) throw new InvalidDataException($"{status} 重复限制 {block}。");
+                    if (!values.Add(block))
+                    {
+                        throw new InvalidDataException($"{status} 重复限制 {block}。");
+                    }
                 }
                 foreach (string key in row.Interrupt)
                 {
                     var parts = key?.Split('.');
                     if (parts == null || parts.Length != 2 || !values.Add(key))
+                    {
                         throw new InvalidDataException($"{status} 的打断阶段 {key} 无效或重复。");
+                    }
                     var type = BattleRulesConfig.Parse<AbilityType>(parts[0], $"{status}.interrupt");
                     var phase = BattleRulesConfig.Parse<AbilityPhase>(parts[1], $"{status}.interrupt");
                     if (!BattleRulesConfig.Supports(type, phase))
+                    {
                         throw new InvalidDataException($"{status} 不能打断 {key}。");
+                    }
                 }
             }
             foreach (BattleStatusKind kind in Enum.GetValues(typeof(BattleStatusKind)))
-                if (!seen.Contains(kind)) throw new InvalidDataException($"缺少状态 {kind}。");
+            {
+                if (!seen.Contains(kind))
+                {
+                    throw new InvalidDataException($"缺少状态 {kind}。");
+                }
+            }
         }
     }
 }

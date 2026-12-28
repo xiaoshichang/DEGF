@@ -39,9 +39,14 @@ namespace Moba.Editor
             using (new EditorGUILayout.HorizontalScope())
             {
                 int pick = EditorGUILayout.Popup(new GUIContent(label), 0, options.Select(Label).Prepend(new GUIContent("＋ 添加标签")).ToArray());
-                if (pick > 0) names = selected.Append(options[pick - 1].Name).ToArray();
+                if (pick > 0)
+                {
+                    names = selected.Append(options[pick - 1].Name).ToArray();
+                }
                 if (GUILayout.Button("管理标签", EditorStyles.miniButton, GUILayout.Width(70)))
+                {
                     BattleTagEditorWindow.Open();
+                }
             }
             foreach (string name in selected)
             {
@@ -58,10 +63,19 @@ namespace Moba.Editor
         internal static void Toggle(ref string[] values, string value, string title)
         {
             bool has = values != null && Array.IndexOf(values, value) >= 0;
-            if (GUILayout.Toggle(has, title, EditorStyles.miniButton) == has) return;
+            if (GUILayout.Toggle(has, title, EditorStyles.miniButton) == has)
+            {
+                return;
+            }
             var list = new List<string>(values ?? Array.Empty<string>());
-            if (has) list.Remove(value);
-            else list.Add(value);
+            if (has)
+            {
+                list.Remove(value);
+            }
+            else
+            {
+                list.Add(value);
+            }
             values = list.ToArray();
         }
     }

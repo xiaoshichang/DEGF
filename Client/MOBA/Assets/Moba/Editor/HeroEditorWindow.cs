@@ -135,9 +135,15 @@ namespace Moba.Editor
 
         private bool CanLeave()
         {
-            if (!_dirty) return true;
+            if (!_dirty)
+            {
+                return true;
+            }
             int action = EditorUtility.DisplayDialogComplex("英雄配置尚未保存", saveChangesMessage, "保存", "取消", "放弃修改");
-            if (action == 0) SaveChanges();
+            if (action == 0)
+            {
+                SaveChanges();
+            }
             return action == 2 || !_dirty;
         }
 
@@ -179,12 +185,23 @@ namespace Moba.Editor
 
         private string ValidationError()
         {
-            if (_scanError != null) return _scanError;
+            if (_scanError != null)
+            {
+                return _scanError;
+            }
             var error = HeroConfigLoader.Validate(_hero) ?? _hero.ValidateAbilityReferences(_abilities);
-            if (error != null) return error;
+            if (error != null)
+            {
+                return error;
+            }
             if (_prefab == null || !PrefabUtility.IsPartOfPrefabAsset(_prefab))
+            {
                 return "请指定项目中的英雄预制体。";
-            if (_icon == null) return "请指定已导入为 Sprite 的头像。";
+            }
+            if (_icon == null)
+            {
+                return "请指定已导入为 Sprite 的头像。";
+            }
             return null;
         }
 
@@ -199,7 +216,9 @@ namespace Moba.Editor
                     GUIUtility.ExitGUI();
                 }
                 if (GUILayout.Button("打开目录", EditorStyles.toolbarButton))
+                {
                     EditorUtility.RevealInFinder(_path ?? HeroConfigLoader.GetDirectory(DataRoot));
+                }
                 GUILayout.FlexibleSpace();
                 GUILayout.Label($"Data/MOBA/{HeroConfigLoader.RelativeDirectory}    ·    {_entries.Count} 个文件", EditorStyles.miniLabel);
             }
@@ -216,7 +235,10 @@ namespace Moba.Editor
                     if (_readError != null)
                     {
                         EditorGUILayout.HelpBox(_readError, MessageType.Error);
-                        if (GUILayout.Button("使用外部编辑器修复")) EditorUtility.OpenWithDefaultApp(_path);
+                        if (GUILayout.Button("使用外部编辑器修复"))
+                        {
+                            EditorUtility.OpenWithDefaultApp(_path);
+                        }
                     }
                     else if (_hero != null)
                     {
@@ -243,7 +265,10 @@ namespace Moba.Editor
             };
             foreach (var entry in _entries)
             {
-                if (entry.Label.IndexOf(_search, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (entry.Label.IndexOf(_search, StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    continue;
+                }
                 bool selected = entry.Path == _path;
                 string label = (entry.Error != null ? "! " : "") + entry.Label + (selected && _dirty ? " *" : "");
                 var item = new GUIContent(label, entry.Error ?? entry.Path);
@@ -276,7 +301,10 @@ namespace Moba.Editor
                 }
                 using (new EditorGUI.DisabledScope(!_dirty || ValidationError() != null))
                 {
-                    if (GUILayout.Button("保存 JSON", GUILayout.Width(100))) SaveChanges();
+                    if (GUILayout.Button("保存 JSON", GUILayout.Width(100)))
+                    {
+                        SaveChanges();
+                    }
                 }
             }
             using var scroll = new EditorGUILayout.ScrollViewScope(_formScroll);
@@ -308,11 +336,17 @@ namespace Moba.Editor
             a.AttackRange = EditorGUILayout.DoubleField("普攻射程（米）", a.AttackRange);
             a.AttackIntervalSeconds = EditorGUILayout.DoubleField("普攻间隔（秒）", a.AttackIntervalSeconds);
             a.AttackWindupSeconds = EditorGUILayout.DoubleField("普攻前摇（秒）", a.AttackWindupSeconds);
-            if (EditorGUI.EndChangeCheck()) SetDirty(true);
+            if (EditorGUI.EndChangeCheck())
+            {
+                SetDirty(true);
+            }
             EditorGUILayout.Space();
             DrawAbilities();
             string error = ValidationError();
-            if (error != null) EditorGUILayout.HelpBox(error, MessageType.Error);
+            if (error != null)
+            {
+                EditorGUILayout.HelpBox(error, MessageType.Error);
+            }
         }
 
         private void DrawPresentation()
@@ -355,7 +389,10 @@ namespace Moba.Editor
                         bool basic = binding.Slot == nameof(AbilitySlot.BasicAttack);
                         AbilityPicker.Show(rect, _abilities.Values.Where(a => a.IsBasicAttack == basic), binding.AbilityId, id =>
                         {
-                            if (id == binding.AbilityId) return;
+                            if (id == binding.AbilityId)
+                            {
+                                return;
+                            }
                             binding.AbilityId = id;
                             SetDirty(true);
                             Repaint();
@@ -369,7 +406,9 @@ namespace Moba.Editor
                             GUIUtility.ExitGUI();
                         }
                         if (GUILayout.Button("定位 JSON", GUILayout.Width(76)))
+                        {
                             EditorUtility.RevealInFinder(AbilityConfigLoader.GetFilePath(binding.AbilityId, DataRoot));
+                        }
                     }
                 }
                 if (ability == null)

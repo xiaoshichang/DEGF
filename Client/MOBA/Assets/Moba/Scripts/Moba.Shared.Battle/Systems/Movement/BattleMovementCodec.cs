@@ -14,7 +14,10 @@ namespace Moba.Battle
 
         internal static bool IsValid(in BattleEntityMovementValues movement, in BattleMoveIntent move)
         {
-            if (!move.IsValid || movement.Speed < 0) return false;
+            if (!move.IsValid || movement.Speed < 0)
+            {
+                return false;
+            }
             return movement.Control switch
             {
                 BattleMovementControl.Manual => !move.IsZero && movement.Remainder >= 0

@@ -14,7 +14,9 @@ internal sealed partial class ContractRun
     private BattleFrameEncoder Encoder(ScenarioRun source)
     {
         if (!encoders.TryGetValue(source, out var encoder))
+        {
             encoders.Add(source, encoder = new BattleFrameEncoder(source.Runner.Battle));
+        }
         return encoder;
     }
 
@@ -40,13 +42,18 @@ internal sealed partial class ContractRun
                     return document.RootElement.EnumerateObject().Select(p => p.Name).Order().ToArray();
             case "open":
                 var data = bytes.ToArray();
-                if (d.TryGetProperty("truncate", out var count)) Array.Resize(ref data, data.Length - count.GetInt32());
+                if (d.TryGetProperty("truncate", out var count))
+                {
+                    Array.Resize(ref data, data.Length - count.GetInt32());
+                }
                 if (d.TryGetProperty("replace", out var field))
                 {
                     var root = JsonNode.Parse(data)!;
                     var node = root;
                     foreach (var key in field.EnumerateArray())
+                    {
                         node = key.ValueKind == JsonValueKind.Number ? node[key.GetInt32()]! : node[key.GetString()!]!;
+                    }
                     node.ReplaceWith(d.GetProperty("value"));
                     data = JsonSerializer.SerializeToUtf8Bytes(root);
                 }
@@ -59,7 +66,10 @@ internal sealed partial class ContractRun
                 var next = file.Seek(Math.Min(frame + 1, file.Count));
                 float alpha = d.TryGetProperty("alpha", out var fraction) ? fraction.GetSingle() : 0;
                 var definition = file.Init.Heroes[seat - 1];
-                if (alpha >= 1) from = next.Heroes[seat - 1];
+                if (alpha >= 1)
+                {
+                    from = next.Heroes[seat - 1];
+                }
                 var animation = from.CurrentAnimation;
                 var slot = from.Action.Slot;
                 var windup = slot == AbilitySlot.BasicAttack ? definition.Attributes.AttackWindupSeconds : definition.Definition[slot].CastPointSeconds;
@@ -76,7 +86,9 @@ internal sealed partial class ContractRun
                             next.Heroes[target.Seat.SeatId - 1], definition.Definition.Resolve(shot.Slot, shot.AbilityId).Graph.ProjectileSpeed(shot.NodeId), alpha);
                     }
                     else if (alpha < 1)
+                    {
                         position = BattleAttackSampling.LinearProjectilePosition(shot, alpha);
+                    }
                     shots.Add(new { id = shot.Id, position = Position(position) });
                 }
                 return new { animation = animation.Type.ToString(), action = animation.ActionSequence, shots,
@@ -141,13 +153,21 @@ internal sealed partial class ContractRun
                     encoder.PrepareFrame();
                     var type = Battle.CurrentFrameID == 1 ? BattleFrameSnapshotType.Full : BattleFrameSnapshotType.Delta;
                     var payload = encoder.Encode(type);
-                    if (payload.IsEmpty) empty.Add(probe.GetInt32());
+                    if (payload.IsEmpty)
+                    {
+                        empty.Add(probe.GetInt32());
+                    }
                     var snapshot = new BattleFrameSnapshot(Battle.CurrentFrameID, 0, 0, BattleFrameSnapshot.NoInputMargin, type, payload);
                     var state = new BattleFrameState();
-                    if (!decoder.TryDecode(snapshot, previous, state)) throw new ScenarioFailure($"Probe decode failed at {probe}.");
+                    if (!decoder.TryDecode(snapshot, previous, state))
+                    {
+                        throw new ScenarioFailure($"Probe decode failed at {probe}.");
+                    }
                     observer.ApplyProxyState(state);
                     if (!Hero(observer, seat).Action.Current.Equals(actor.Action.Current))
+                    {
                         throw new ScenarioFailure($"Restored action differs at probe {probe}.");
+                    }
                     previous = state;
                     recorder.EndFrame();
                 }

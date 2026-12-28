@@ -14,7 +14,9 @@ internal static class BattleTargetDiagnostics
         foreach (var entity in hero.Battle.GetSystem<BattleEntitySystem>().Entities)
         {
             if (entity is BattleHero target && BattleTargetRules.TryGetCandidateDistance(hero, target, query, out long squared))
+            {
                 candidates.Add((squared, target.Id.Value, FixedVector2.Distance(query.Center, target.Transform.Position)));
+            }
         }
         candidates.Sort();
         string rows = candidates.Count == 0 ? "NoCandidate"
@@ -35,16 +37,32 @@ internal static class BattleTargetDiagnostics
         header += $" MoveIntent=({move.DirectionX},{move.DirectionY}) MovementControl={movement.Control}" +
             $" MovementMode={state.Mode} Animation={hero.Animation.Current.Type} Speed={state.Speed} Blocked={state.IsBlocked}";
         if (movement.Control == BattleMovementControl.Chase)
+        {
             header += $" PathId={state.PathID} RemainingCorners={state.RemainingPath.Length} RepathElapsed={movement.RepathElapsed}s";
+        }
         if (movement.LastChaseFailure != BattleChaseFailure.None)
+        {
             header += $" LastChaseFailure={movement.LastChaseFailure}";
-        if (hero.Intent.AbilityIntent is not BattleAbilityIntent intent) return header + " Intent=None";
+        }
+        if (hero.Intent.AbilityIntent is not BattleAbilityIntent intent)
+        {
+            return header + " Intent=None";
+        }
         var spec = hero.Abilities[intent.Slot];
         header += $" CommandSeq={intent.CommandSeq} Slot={intent.Slot} Ability={spec.AbilityId} CastRange={spec.CastRange}";
-        if (intent.BeginCommandSeq != 0) header += $" BeginSeq={intent.BeginCommandSeq}";
-        if (intent.Target.Kind == BattleTargetKind.None) return header + " AwaitingRelease";
+        if (intent.BeginCommandSeq != 0)
+        {
+            header += $" BeginSeq={intent.BeginCommandSeq}";
+        }
+        if (intent.Target.Kind == BattleTargetKind.None)
+        {
+            return header + " AwaitingRelease";
+        }
         var result = hero.Battle.GetSystem<BattleTargetingSystem>().ValidateTarget(hero, spec, intent.Target);
-        if (intent.Target.Kind == BattleTargetKind.Point) header += $" Requested={intent.Target.Vector}";
+        if (intent.Target.Kind == BattleTargetKind.Point)
+        {
+            header += $" Requested={intent.Target.Vector}";
+        }
         if (intent.Target.Kind == BattleTargetKind.Entity && result.Status != BattleTargetStatus.Invalid)
         {
             var entity = (BattleHero)hero.Battle.GetSystem<BattleEntitySystem>().GetEntity(intent.Target.EntityId);
@@ -55,7 +73,10 @@ internal static class BattleTargetDiagnostics
 
     public static string Describe(BattleTargetResult result)
     {
-        if (result.Status == BattleTargetStatus.Invalid) return $"Status=Invalid Failure={result.Failure}";
+        if (result.Status == BattleTargetStatus.Invalid)
+        {
+            return $"Status=Invalid Failure={result.Failure}";
+        }
         var target = result.Target;
         string value = target.Kind switch
         {

@@ -37,14 +37,23 @@ namespace Moba.Battle
         // 每个时机只由动作流程调用一次。同一时机先扣蓝，失败时不登记冷却。
         internal bool ApplyCastTiming(AbilityCastTiming timing, FixedPoint now)
         {
-            if (Ability.ManaCostTiming == timing && Ability.ManaCost > 0 && !_owner.Resources.TrySpendMana(Ability.ManaCost)) return false;
-            if (Ability.CooldownStartTiming == timing) CooldownEnd = now + Ability.CooldownSeconds;
+            if (Ability.ManaCostTiming == timing && Ability.ManaCost > 0 && !_owner.Resources.TrySpendMana(Ability.ManaCost))
+            {
+                return false;
+            }
+            if (Ability.CooldownStartTiming == timing)
+            {
+                CooldownEnd = now + Ability.CooldownSeconds;
+            }
             return true;
         }
 
         internal void CommitRelease(FixedPoint now)
         {
-            if (AttackIntervalSeconds is FixedPoint interval) _owner.Abilities.NextAttackTime = now + interval;
+            if (AttackIntervalSeconds is FixedPoint interval)
+            {
+                _owner.Abilities.NextAttackTime = now + interval;
+            }
         }
 
         internal AbilitySpec(BattleHero owner, AbilitySlot slot, Ability ability)
@@ -84,7 +93,9 @@ namespace Moba.Battle
         internal void RemoveBasicAttackOverride(AbilitySpec spec)
         {
             if (!_basicAttackOverrides.Remove(spec))
+            {
                 throw new InvalidOperationException("普攻覆盖已移除或不属于当前英雄。");
+            }
         }
 
         // Buff 的创建顺序与授予普攻覆盖的顺序可以不同。0 表示没有覆盖，其余从 1 开始。
@@ -98,17 +109,28 @@ namespace Moba.Battle
             int count = 0;
             foreach (var buff in Buffs)
             {
-                if (buff.OverrideOrder == 0) continue;
+                if (buff.OverrideOrder == 0)
+                {
+                    continue;
+                }
                 ids[buff.OverrideOrder - 1] = buff.OverrideBasicAttackId;
                 ++count;
             }
             for (int i = 0; i < count; ++i)
             {
-                if (i == _basicAttackOverrides.Count) AddBasicAttackOverride(ids[i]);
-                else if (_basicAttackOverrides[i].AbilityId != ids[i]) _basicAttackOverrides[i] = CreateOverride(ids[i]);
+                if (i == _basicAttackOverrides.Count)
+                {
+                    AddBasicAttackOverride(ids[i]);
+                }
+                else if (_basicAttackOverrides[i].AbilityId != ids[i])
+                {
+                    _basicAttackOverrides[i] = CreateOverride(ids[i]);
+                }
             }
             if (count < _basicAttackOverrides.Count)
+            {
                 _basicAttackOverrides.RemoveRange(count, _basicAttackOverrides.Count - count);
+            }
         }
 
         [BattleProperty(BattlePropertyFlag.Sync)]
@@ -145,22 +167,38 @@ namespace Moba.Battle
         {
             var hero = (BattleHero)Owner;
             if (hero.SimulationMode != BattleEntitySimulationMode.Authority)
+            {
                 throw new InvalidOperationException("Only authority can change status restrictions.");
+            }
             var rule = hero.Definition.ConflictRules[kind];
             if (!active)
             {
-                if (_limits.Remove(rule)) BattleCommandArbiter.RefreshMovementBlock(hero);
+                if (_limits.Remove(rule))
+                {
+                    BattleCommandArbiter.RefreshMovementBlock(hero);
+                }
                 return;
             }
-            if (!hero.Life.IsAlive || _limits.Contains(rule)) return;
+            if (!hero.Life.IsAlive || _limits.Contains(rule))
+            {
+                return;
+            }
             _limits.Add(rule);
 
             // 状态自身的打断、清除立即生效，随后被拒绝的指令不回滚这些结果。
             var current = hero.Action.Current;
             if (current.ActionSequence != 0 && rule.Interrupts(this[current.Slot].Ability.Type, current.Phase))
+            {
                 hero.Action.End();
-            else if (rule.BlockMove) BattleCommandArbiter.RefreshMovementBlock(hero);
-            if (rule.Policy != BlockedIntentPolicy.Clear) return;
+            }
+            else if (rule.BlockMove)
+            {
+                BattleCommandArbiter.RefreshMovementBlock(hero);
+            }
+            if (rule.Policy != BlockedIntentPolicy.Clear)
+            {
+                return;
+            }
             if (rule.BlockMove)
             {
                 hero.Intent.SetMove(default);
@@ -172,7 +210,10 @@ namespace Moba.Battle
                 if (rule.Blocks(hero.Definition.ConflictRules.Operation(ability), ability.Tags))
                 {
                     hero.Intent.AbilityIntent = null;
-                    if (hero.Movement.Control == BattleMovementControl.Chase) hero.Movement.Stop();
+                    if (hero.Movement.Control == BattleMovementControl.Chase)
+                    {
+                        hero.Movement.Stop();
+                    }
                 }
             }
         }
@@ -181,8 +222,12 @@ namespace Moba.Battle
         {
             BlockedIntentPolicy? result = null;
             foreach (var rule in _limits)
+            {
                 if (rule.Blocks(operation, tags) && (!result.HasValue || rule.Policy > result.Value))
+                {
                     result = rule.Policy;
+                }
+            }
             return result;
         }
 

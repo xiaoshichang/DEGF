@@ -102,7 +102,10 @@ namespace Moba.Client
             }
             ref readonly var state = ref frame.Heroes[_hero.Seat.SeatId - 1];
             var values = state.Attributes;
-            if (step == 0 && _seen == 0) _firstAction = state.Action.ActionSequence;
+            if (step == 0 && _seen == 0)
+            {
+                _firstAction = state.Action.ActionSequence;
+            }
             _sample = $"history frame {id}";
             VerifyAction(state.Action, step);
             var restored = _reader.Read(values);
@@ -177,7 +180,10 @@ namespace Moba.Client
                 Equal("Action.End", default, action);
                 return;
             }
-            if (step == 3) step = 2;
+            if (step == 3)
+            {
+                step = 2;
+            }
             Equal("Action.Active", true, _firstAction != 0);
             Equal("Action.Sequence", step == 2 ? _firstAction + 1 : _firstAction, action.ActionSequence);
             Equal("Action.Slot", AbilitySlot.Skill1, action.Slot);

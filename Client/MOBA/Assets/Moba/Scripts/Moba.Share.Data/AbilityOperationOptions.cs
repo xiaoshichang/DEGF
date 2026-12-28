@@ -107,9 +107,14 @@ namespace Moba.Share.Data
         {
             foreach (var option in options)
             {
-                if (option.Name != name) continue;
+                if (option.Name != name)
+                {
+                    continue;
+                }
                 if (target.HasValue && !option.Supports(target.Value))
+                {
                     throw new InvalidDataException($"{label}「{name}」不支持目标「{target}」。");
+                }
                 return;
             }
             throw new InvalidDataException($"未知的{label}「{name}」。");

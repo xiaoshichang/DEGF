@@ -12,9 +12,13 @@ namespace Moba.Editor
         public static int[] Triangulate(long[] xs, long[] zs, int[] constraintPairs)
         {
             if (xs == null || zs == null || xs.Length != zs.Length)
+            {
                 throw new ArgumentException("FPConstrainedDelaunay: xs/zs must be non-null and equal length");
+            }
             if (xs.Length < 3)
+            {
                 throw new ArgumentException("FPConstrainedDelaunay: at least 3 vertices required");
+            }
 
             var cdt = new Cdt(xs, zs);
             cdt.InsertAllVertices();
@@ -87,7 +91,10 @@ namespace Moba.Editor
                 public int CompareTo(Triple other)
                 {
                     int cmp = A.CompareTo(other.A);
-                    if (cmp != 0) return cmp;
+                    if (cmp != 0)
+                    {
+                        return cmp;
+                    }
                     cmp = B.CompareTo(other.B);
                     return cmp != 0 ? cmp : C.CompareTo(other.C);
                 }
@@ -119,12 +126,16 @@ namespace Moba.Editor
                 {
                     long x = xs[i], z = zs[i];
                     if (x < -m || x > m || z < -m || z > m)
+                    {
                         throw new ArgumentException(
                             $"FPConstrainedDelaunay: vertex {i} outside snapped domain (|coord| <= {m})");
+                    }
                     _xs[i] = x;
                     _zs[i] = z;
                     if (seen.TryGetValue((x, z), out int first))
+                    {
                         _weld[i] = first;
+                    }
                     else
                     {
                         seen[(x, z)] = i;
@@ -142,7 +153,9 @@ namespace Moba.Editor
 
                 _vertexTri = new int[_realCount + 4];
                 for (int i = 0; i < _realCount + 4; i++)
+                {
                     _vertexTri[i] = -1;
+                }
 
                 int t0 = NewTri(g0, g1, g2);
                 int t1 = NewTri(g0, g2, g3);
@@ -166,7 +179,9 @@ namespace Moba.Editor
             private bool StrictlyBetween(int a, int b, int p)
             {
                 if (p == a || p == b)
+                {
                     return false;
+                }
                 long bx = (_xs[p] - _xs[a]) * (_xs[p] - _xs[b]);
                 long bz = (_zs[p] - _zs[a]) * (_zs[p] - _zs[b]);
                 return bx <= 0 && bz <= 0;
@@ -211,8 +226,37 @@ namespace Moba.Editor
             private static int Vk(in Tri t, int k) { return k == 0 ? t.V0 : k == 1 ? t.V1 : t.V2; }
             private static int Nk(in Tri t, int k) { return k == 0 ? t.N0 : k == 1 ? t.N1 : t.N2; }
 
-            private static void SetV(ref Tri t, int k, int v) { if (k == 0) t.V0 = v; else if (k == 1) t.V1 = v; else t.V2 = v; }
-            private static void SetN(ref Tri t, int k, int n) { if (k == 0) t.N0 = n; else if (k == 1) t.N1 = n; else t.N2 = n; }
+            private static void SetV(ref Tri t, int k, int v)
+            {
+                if (k == 0)
+                {
+                    t.V0 = v;
+                }
+                else if (k == 1)
+                {
+                    t.V1 = v;
+                }
+                else
+                {
+                    t.V2 = v;
+                }
+            }
+
+            private static void SetN(ref Tri t, int k, int n)
+            {
+                if (k == 0)
+                {
+                    t.N0 = n;
+                }
+                else if (k == 1)
+                {
+                    t.N1 = n;
+                }
+                else
+                {
+                    t.N2 = n;
+                }
+            }
 
             #region Edge marks
 
@@ -262,7 +306,9 @@ namespace Moba.Editor
                 for (int k = 0; k < 3; k++)
                 {
                     if (Vk(in t, k) == va && Vk(in t, (k + 1) % 3) == vb)
+                    {
                         return k;
+                    }
                 }
                 return -1;
             }
@@ -277,7 +323,9 @@ namespace Moba.Editor
             {
                 int k = EdgeIndexUndirected(tri, va, vb);
                 if (k < 0)
+                {
                     ThrowEdgeNotFound(tri, va, vb, site);
+                }
                 return k;
             }
 
@@ -315,7 +363,9 @@ namespace Moba.Editor
                 int budget = 4 * _triCount + 16;
                 int cur = _lastLocate;
                 if (cur < 0 || !_tris[cur].Alive)
+                {
                     cur = FirstAliveTri();
+                }
 
                 for (int step = 0; step < budget; step++)
                 {
@@ -344,13 +394,19 @@ namespace Moba.Editor
                     }
 
                     if (moved)
+                    {
                         continue;
+                    }
 
                     _lastLocate = cur;
                     if (zeroCount == 0)
+                    {
                         return (cur, LocateKind.Inside, -1);
+                    }
                     if (zeroCount == 1)
+                    {
                         return (cur, LocateKind.OnEdge, zeroEdge);
+                    }
                     return (cur, LocateKind.OnVertex, -1);
                 }
 
@@ -358,21 +414,39 @@ namespace Moba.Editor
                 for (int i = 0; i < _triCount; i++)
                 {
                     if (!_tris[i].Alive)
+                    {
                         continue;
+                    }
                     ref Tri t = ref _tris[i];
                     int zeroEdge = -1, zeroCount = 0;
                     bool outside = false;
                     for (int k = 0; k < 3; k++)
                     {
                         int o = O(Vk(in t, k), Vk(in t, (k + 1) % 3), p);
-                        if (o < 0) { outside = true; break; }
-                        if (o == 0) { zeroEdge = k; zeroCount++; }
+                        if (o < 0)
+                        {
+                            outside = true;
+                            break;
+                        }
+                        if (o == 0)
+                        {
+                            zeroEdge = k;
+                            zeroCount++;
+                        }
                     }
                     if (outside)
+                    {
                         continue;
+                    }
                     _lastLocate = i;
-                    if (zeroCount == 0) return (i, LocateKind.Inside, -1);
-                    if (zeroCount == 1) return (i, LocateKind.OnEdge, zeroEdge);
+                    if (zeroCount == 0)
+                    {
+                        return (i, LocateKind.Inside, -1);
+                    }
+                    if (zeroCount == 1)
+                    {
+                        return (i, LocateKind.OnEdge, zeroEdge);
+                    }
                     return (i, LocateKind.OnVertex, -1);
                 }
                 throw new InvalidOperationException("FPConstrainedDelaunay: point location failed");
@@ -383,7 +457,9 @@ namespace Moba.Editor
                 for (int i = 0; i < _triCount; i++)
                 {
                     if (_tris[i].Alive)
+                    {
                         return i;
+                    }
                 }
                 throw new InvalidOperationException("FPConstrainedDelaunay: no alive triangles");
             }
@@ -399,7 +475,9 @@ namespace Moba.Editor
                 for (int i = 0; i < _realCount; i++)
                 {
                     if (_weld[i] == i)
+                    {
                         order.Add(i);
+                    }
                 }
                 order.Sort((a, b) =>
                 {
@@ -408,7 +486,9 @@ namespace Moba.Editor
                 });
 
                 foreach (int p in order)
+                {
                     InsertPoint(p);
+                }
 
             }
 
@@ -419,9 +499,13 @@ namespace Moba.Editor
                     "InsertPoint: duplicate vertex should have been welded");
 
                 if (kind == LocateKind.Inside)
+                {
                     SplitInterior(tri, p);
+                }
                 else
+                {
                     SplitOnEdge(tri, edge, p);
+                }
 
                 RunLegalize();
             }
@@ -449,8 +533,14 @@ namespace Moba.Editor
                 w.N0 = nCA; w.N1 = tIdx; w.N2 = t2;
                 SetMk(ref w, 0, mCA);
 
-                if (nBC >= 0) SetNeighborByPair(nBC, b, c, t2);
-                if (nCA >= 0) SetNeighborByPair(nCA, c, a, t3);
+                if (nBC >= 0)
+                {
+                    SetNeighborByPair(nBC, b, c, t2);
+                }
+                if (nCA >= 0)
+                {
+                    SetNeighborByPair(nCA, c, a, t3);
+                }
 
                 _vertexTri[a] = tIdx; _vertexTri[b] = tIdx; _vertexTri[c] = t2; _vertexTri[p] = tIdx;
 
@@ -508,8 +598,14 @@ namespace Moba.Editor
                 uu2.N0 = tIdx; uu2.N1 = nAD; uu2.N2 = uIdx;
                 SetMarks(ref uu2, mSplit, mAD, default);
 
-                if (nBC >= 0) SetNeighborByPair(nBC, b, c, t2);
-                if (nAD >= 0) SetNeighborByPair(nAD, a, d, u2);
+                if (nBC >= 0)
+                {
+                    SetNeighborByPair(nBC, b, c, t2);
+                }
+                if (nAD >= 0)
+                {
+                    SetNeighborByPair(nAD, a, d, u2);
+                }
 
                 _vertexTri[a] = tIdx; _vertexTri[b] = uIdx; _vertexTri[c] = tIdx;
                 _vertexTri[d] = uIdx; _vertexTri[p] = tIdx;
@@ -531,19 +627,29 @@ namespace Moba.Editor
                 {
                     var (tri, va, vb, apex) = _legalizeStack.Pop();
                     if (!_tris[tri].Alive)
+                    {
                         continue;
+                    }
                     int e = EdgeIndexDirected(tri, va, vb);
                     if (e < 0)
+                    {
                         continue; // stale (a later flip rewrote this triangle)
+                    }
                     ref Tri t = ref _tris[tri];
                     if (Vk(in t, (e + 2) % 3) != apex)
+                    {
                         continue; // stale
+                    }
                     if (IsConstrained(in t, e))
+                    {
                         continue; // constrained edges never flip — the OR bit, not the parity:
+                    }
                                   // an edge two rings share is still a wall
                     int n = Nk(in t, e);
                     if (n < 0)
+                    {
                         continue;
+                    }
 
                     int f = EdgeIndexDirected(n, vb, va);
                     System.Diagnostics.Debug.Assert(f >= 0, "Legalize: neighbor lost shared edge");
@@ -551,7 +657,9 @@ namespace Moba.Editor
 
                     // t = (va, vb, apex) CCW; flip iff d strictly inside its circumcircle.
                     if (IC(va, vb, apex, d) > 0)
+                    {
                         Flip(tri, e, n, f);
+                    }
                 }
             }
 
@@ -587,8 +695,14 @@ namespace Moba.Editor
                 n.N0 = nDBn; n.N1 = nBP; n.N2 = tIdx;
                 SetMarks(ref n, mDB, mBP, default);
 
-                if (nADn >= 0) SetNeighborByPair(nADn, a, d, tIdx);
-                if (nBP >= 0) SetNeighborByPair(nBP, b, p, nIdx);
+                if (nADn >= 0)
+                {
+                    SetNeighborByPair(nADn, a, d, tIdx);
+                }
+                if (nBP >= 0)
+                {
+                    SetNeighborByPair(nBP, b, p, nIdx);
+                }
 
                 _vertexTri[a] = tIdx; _vertexTri[b] = nIdx;
                 _vertexTri[d] = tIdx; _vertexTri[p] = tIdx;
@@ -604,24 +718,34 @@ namespace Moba.Editor
             internal void InsertConstraints(int[] constraintPairs, int pairArrayCount)
             {
                 if (constraintPairs == null || pairArrayCount == 0)
+                {
                     return;
+                }
                 // pairArrayCount, not Length: the array may be an oversized pool buffer whose
                 // tail is last rebake's indices.
                 if (pairArrayCount < 0 || pairArrayCount > constraintPairs.Length)
+                {
                     throw new ArgumentException("FPConstrainedDelaunay: pairArrayCount outside constraintPairs");
+                }
                 if ((pairArrayCount & 1) != 0)
+                {
                     throw new ArgumentException("FPConstrainedDelaunay: constraintPairs must have even length");
+                }
 
                 for (int i = 0; i < pairArrayCount; i += 2)
                 {
                     int a = constraintPairs[i];
                     int b = constraintPairs[i + 1];
                     if (a < 0 || a >= _realCount || b < 0 || b >= _realCount)
+                    {
                         throw new ArgumentException($"FPConstrainedDelaunay: constraint index out of range ({a},{b})");
+                    }
                     a = _weld[a];
                     b = _weld[b];
                     if (a == b)
+                    {
                         continue;
+                    }
                     InsertConstraint(a, b);
                 }
             }
@@ -632,7 +756,9 @@ namespace Moba.Editor
                 while (a != b)
                 {
                     if (++guard > _realCount + 8)
+                    {
                         throw new InvalidOperationException("FPConstrainedDelaunay: constraint insertion made no progress (corrupt topology?)");
+                    }
                     a = ConstraintStep(a, b);
                 }
             }
@@ -649,7 +775,9 @@ namespace Moba.Editor
                 while (true)
                 {
                     if (++steps > 4 * _triCount + 8)
+                    {
                         throw new InvalidOperationException("FPConstrainedDelaunay: constraint fan walk did not terminate (corrupt topology?)");
+                    }
                     ref Tri t = ref _tris[cur];
                     int i = t.V0 == a ? 0 : t.V1 == a ? 1 : 2;
                     System.Diagnostics.Debug.Assert(Vk(in t, i) == a, "ConstraintStep: fan lost the pivot vertex");
@@ -682,7 +810,9 @@ namespace Moba.Editor
 
                     // Segment enters strictly between rays a→vB (right side) and a→vC (left side)?
                     if (oB < 0 && oC > 0)
+                    {
                         return CarveChannel(cur, i, a, b);
+                    }
 
                     // Rotate CCW around a: cross edge (vC, a).
                     int nextTri = Nk(in t, (i + 2) % 3);
@@ -690,8 +820,10 @@ namespace Moba.Editor
                     cur = nextTri;
                     System.Diagnostics.Debug.Assert(cur != start || steps < 2 || true, "fan wrap");
                     if (cur == start && steps > 1)
+                    {
                         throw new InvalidOperationException(
                             "FPConstrainedDelaunay: constraint direction not found around vertex (degenerate input?)");
+                    }
                 }
             }
 
@@ -702,7 +834,9 @@ namespace Moba.Editor
                 int n = Nk(in _tris[tri], k);
                 System.Diagnostics.Debug.Assert(n >= 0, "MarkConstrained: constraint on hull edge");
                 if (n >= 0)
+                {
                     MarkConstraintByPair(n, va, vb);
+                }
             }
 
             private int CarveChannel(int startTri, int pivotEdge, int a, int b)
@@ -727,13 +861,17 @@ namespace Moba.Editor
                     // Real throw (not assert-only): a corrupt walk must fail fast in Release too —
                     // the alternative is an unbounded loop on the server tick thread.
                     if (++guard > 2 * _triCount + 8)
+                    {
                         throw new InvalidOperationException("FPConstrainedDelaunay: channel walk did not terminate (corrupt topology?)");
+                    }
 
                     int e = RequireEdgeIndex(cur, l, r, "CarveChannel: crossing edge lost");
                     // The wall bit, not the parity: an edge two rings share is still a wall, and
                     // driving a third constraint through it is still a crossing, which is refused.
                     if (IsConstrained(in _tris[cur], e))
+                    {
                         throw new InvalidOperationException($"Constraints {a}-{b} and {l}-{r} intersect.");
+                    }
 
                     int next = Nk(in _tris[cur], e);
                     System.Diagnostics.Debug.Assert(next >= 0, "CarveChannel: crossed a hull edge");
@@ -754,10 +892,21 @@ namespace Moba.Editor
                         break;
                     }
                     if (ox > 0)
+                    {
                         l = x;   // apex joins the left polyline
+                    }
                     else
+                    {
                         r = x;   // apex joins the right polyline
-                    if (ox > 0) left.Add(x); else right.Add(x);
+                    }
+                    if (ox > 0)
+                    {
+                        left.Add(x);
+                    }
+                    else
+                    {
+                        right.Add(x);
+                    }
                     cur = next;
                 }
 
@@ -772,7 +921,9 @@ namespace Moba.Editor
                 // corpse. That was machine-checked over the whole suite before the change
                 // (stage 0), and the assert below keeps checking it.
                 foreach (int tri in removed)
+                {
                     _tris[tri].Alive = false;
+                }
 
                 // Record channel boundary: outer neighbor + BOTH edge-mark bits per boundary edge.
                 // A channel cannot cross a constrained edge, but its boundary can run along one,
@@ -822,7 +973,9 @@ namespace Moba.Editor
             {
                 int count = to - from;
                 if (count <= 0)
+                {
                     return;
+                }
 
                 int pick = -1;
                 for (int i = from; i < to; i++)
@@ -831,7 +984,9 @@ namespace Moba.Editor
                     for (int j = from; j < to; j++)
                     {
                         if (j == i)
+                        {
                             continue;
+                        }
                         if (IC(pa, pb, pts[i], pts[j]) > 0)
                         {
                             ok = false;
@@ -866,7 +1021,9 @@ namespace Moba.Editor
                 // loop; reading it after would silently shift the range by its own length.
                 int baseTri = _triCount;
                 foreach (var (ta, tb, tc) in triples)
+                {
                     NewTri(ta, tb, tc);
+                }
                 int newTriCount = triples.Count;
 
                 for (int idx = 0; idx < newTriCount; idx++)
@@ -897,17 +1054,23 @@ namespace Moba.Editor
                     var key = kv.Key;
                     var (tri, edge) = kv.Value;
                     if (Nk(in _tris[tri], edge) >= 0)
+                    {
                         continue; // wired internally above
+                    }
 
                     if (key.Equals(baseEdge))
+                    {
                         continue; // base edge is internal (left/right pair) — handled by local pairing
+                    }
 
                     bool found = boundary.TryGetValue(key, out var outer);
                     System.Diagnostics.Debug.Assert(found, "WireChannel: boundary edge missing");
                     SetN(ref _tris[tri], edge, outer.tri);
                     SetMk(ref _tris[tri], edge, outer.mark);
                     if (outer.tri >= 0)
+                    {
                         SetNeighborByPair(outer.tri, key.Item1, key.Item2, tri);
+                    }
                 }
 
                 MarkConstrained(FindTriWithEdge(baseTri, newTriCount, a, stop), a, stop);
@@ -918,7 +1081,9 @@ namespace Moba.Editor
                 for (int tri = baseTri; tri < baseTri + count; tri++)
                 {
                     if (EdgeIndexUndirected(tri, va, vb) >= 0)
+                    {
                         return tri;
+                    }
                 }
                 throw new InvalidOperationException("FPConstrainedDelaunay: base edge not present after channel re-triangulation");
             }
@@ -948,7 +1113,9 @@ namespace Moba.Editor
                 internal void AddLast(int v)
                 {
                     if (_count == _buf.Length)
+                    {
                         Grow();
+                    }
                     _buf[(_head + _count) & (_buf.Length - 1)] = v;
                     _count++;
                 }
@@ -956,7 +1123,9 @@ namespace Moba.Editor
                 internal void AddFirst(int v)
                 {
                     if (_count == _buf.Length)
+                    {
                         Grow();
+                    }
                     _head = (_head - 1) & (_buf.Length - 1);
                     _buf[_head] = v;
                     _count++;
@@ -975,7 +1144,9 @@ namespace Moba.Editor
                     var next = new int[_buf.Length * 2];
                     int mask = _buf.Length - 1;
                     for (int i = 0; i < _count; i++)
+                    {
                         next[i] = _buf[(_head + i) & mask];
+                    }
                     _buf = next;
                     _head = 0;
                 }
@@ -1011,7 +1182,9 @@ namespace Moba.Editor
             private void ExtractInitDepth(int[] depth, int from, int to)
             {
                 for (int i = from; i < to; i++)
+                {
                     depth[i] = int.MaxValue;
+                }
             }
 
             private void ExtractSeedGhosts(int[] depth, ref IntDeque deque, int from, int to)
@@ -1019,7 +1192,9 @@ namespace Moba.Editor
                 for (int i = from; i < to; i++)
                 {
                     if (!_tris[i].Alive)
+                    {
                         continue;
+                    }
                     ref Tri t = ref _tris[i];
                     if (t.V0 >= _realCount || t.V1 >= _realCount || t.V2 >= _realCount)
                     {
@@ -1039,7 +1214,9 @@ namespace Moba.Editor
                     {
                         int n = Nk(in t, k);
                         if (n < 0 || !_tris[n].Alive)
+                        {
                             continue;
+                        }
                         // CrossesParity, not the wall bit: an edge two rings share does not
                         // change walkability, so it must cost 0 here AND go to the front of
                         // the deque. Both uses have to move together or the 0-1 invariant
@@ -1050,9 +1227,13 @@ namespace Moba.Editor
                         {
                             depth[n] = nd;
                             if (crosses)
+                            {
                                 deque.AddLast(n);
+                            }
                             else
+                            {
                                 deque.AddFirst(n);
+                            }
                         }
                     }
                     pops--;
@@ -1063,7 +1244,9 @@ namespace Moba.Editor
             private void ExtractMarkKeepParity(bool[] keep, int[] depth, int from, int to)
             {
                 for (int i = from; i < to; i++)
+                {
                     keep[i] = _tris[i].Alive && depth[i] != int.MaxValue && (depth[i] & 1) == 1;
+                }
             }
 
             private void ExtractMarkKeepReal(bool[] keep, int from, int to)
@@ -1071,7 +1254,9 @@ namespace Moba.Editor
                 for (int i = from; i < to; i++)
                 {
                     if (!_tris[i].Alive)
+                    {
                         continue;
+                    }
                     ref Tri t = ref _tris[i];
                     keep[i] = t.V0 < _realCount && t.V1 < _realCount && t.V2 < _realCount;
                 }
@@ -1090,7 +1275,9 @@ namespace Moba.Editor
                 for (int i = from; i < to; i++)
                 {
                     if (!keep[i])
+                    {
                         continue;
+                    }
                     ref Tri t = ref _tris[i];
                     int a = t.V0, b = t.V1, c = t.V2;
                     while (!(a < b && a < c))
@@ -1129,7 +1316,9 @@ namespace Moba.Editor
                 for (int i = 0; i < _triCount; i++)
                 {
                     if (!_tris[i].Alive)
+                    {
                         continue;
+                    }
                     ref Tri t = ref _tris[i];
                     System.Diagnostics.Debug.Assert(O(t.V0, t.V1, t.V2) > 0,
                         $"SelfCheck: triangle {i} not CCW");
@@ -1137,7 +1326,9 @@ namespace Moba.Editor
                     {
                         int n = Nk(in t, k);
                         if (n < 0)
+                        {
                             continue;
+                        }
                         System.Diagnostics.Debug.Assert(_tris[n].Alive, $"SelfCheck: dead neighbor at {i}.{k}");
                         int va = Vk(in t, k);
                         int vb = Vk(in t, (k + 1) % 3);

@@ -32,7 +32,10 @@ namespace Moba.Client
         internal void Submit()
         {
             _renderer.enabled = _vertices.Count != 0;
-            if (!_renderer.enabled) return;
+            if (!_renderer.enabled)
+            {
+                return;
+            }
             _mesh.Clear();
             _mesh.SetVertices(_vertices);
             _mesh.SetColors(_colors);
@@ -82,7 +85,10 @@ namespace Moba.Client
             var delta = b - a;
             int count = Mathf.Clamp(Mathf.CeilToInt(delta.magnitude / .65f), 1, 64);
             var step = delta / count;
-            for (int i = 0; i < count; i++) Line(a + step * i, a + step * (i + .6f), .075f, color);
+            for (int i = 0; i < count; i++)
+            {
+                Line(a + step * i, a + step * (i + .6f), .075f, color);
+            }
         }
 
         internal void Tip(Vector3 end, Vector3 direction, float size, Color color)
@@ -112,15 +118,27 @@ namespace Moba.Client
             float sin = Mathf.Sin(radians / steps), cos = Mathf.Cos(radians / steps);
             var d = forward * Mathf.Cos(radians * .5f) - Right(forward) * Mathf.Sin(radians * .5f);
             int start = _vertices.Count;
-            if (inner <= 0) Vertex(center, color);
+            if (inner <= 0)
+            {
+                Vertex(center, color);
+            }
             for (int i = 0; i <= steps; i++)
             {
-                if (inner > 0) Vertex(center + d * inner, color);
+                if (inner > 0)
+                {
+                    Vertex(center + d * inner, color);
+                }
                 Vertex(center + d * outer, color);
                 if (i > 0 && (!dashed || (i - 1) % 4 < 2))
                 {
-                    if (inner > 0) Strip();
-                    else Triangle(start, start + i, start + i + 1);
+                    if (inner > 0)
+                    {
+                        Strip();
+                    }
+                    else
+                    {
+                        Triangle(start, start + i, start + i + 1);
+                    }
                 }
                 d = d * cos + Right(d) * sin;
             }

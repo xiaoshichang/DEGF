@@ -48,11 +48,17 @@ namespace Moba.Battle
 
         internal bool Advance(BattleInstance battle, BattleEntitySystem entities)
         {
-            if (Origin.CommitTime >= battle.Time) return true;
+            if (Origin.CommitTime >= battle.Time)
+            {
+                return true;
+            }
             var start = Position;
             var distance = StepDistance;
             bool active = Move(battle, entities, distance);
-            if (!active) OnDestroy();
+            if (!active)
+            {
+                OnDestroy();
+            }
             Remainder += Speed - (start == Position ? 0 : distance * BattleInstance.FrameRate);
             return active;
         }
@@ -71,9 +77,15 @@ namespace Moba.Battle
         internal override bool Move(BattleInstance battle, BattleEntitySystem entities, FixedPoint distance)
         {
             if (!entities.TryGetEntity(Target, out var entity) || entity is not BattleHero target ||
-                !BattleTargetRules.IsSelectable(target)) return false;
+                !BattleTargetRules.IsSelectable(target))
+            {
+                return false;
+            }
             Position = FixedVector2.MoveTowards(Position, target.Transform.Position, distance);
-            if (Position != target.Transform.Position) return true;
+            if (Position != target.Transform.Position)
+            {
+                return true;
+            }
             battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, Target, 0, Origin.Instigator,
                 Origin.ActionSequence, Slot, Position, NodeId, Id, Origin.AbilityId));
             Graph.Hit(Target, Position, 0);
@@ -95,16 +107,27 @@ namespace Moba.Battle
 
         private bool HasSpace(BattleEntityId owner)
         {
-            if (_active.Count < MaxPerHero) return true;
+            if (_active.Count < MaxPerHero)
+            {
+                return true;
+            }
             int count = 0;
             foreach (var shot in _active)
-                if (shot.Origin.Instigator == owner && ++count == MaxPerHero) return false;
+            {
+                if (shot.Origin.Instigator == owner && ++count == MaxPerHero)
+                {
+                    return false;
+                }
+            }
             return true;
         }
 
         internal bool CreateProjectile(AbilityContext source, CreateProjectileNode node, GraphValue[] inputs)
         {
-            if (!HasSpace(source.Caster.Id)) return false;
+            if (!HasSpace(source.Caster.Id))
+            {
+                return false;
+            }
             var graph = new ProjectileGraph(checked(++LastId), source, node, inputs);
             _active.Add(node.Data.ProjectileType switch
             {
@@ -123,8 +146,14 @@ namespace Moba.Battle
             for (int i = 0; i < _active.Count; ++i)
             {
                 var shot = _active[i];
-                if (shot.Target == id) shot.OnDestroy();
-                else _active[keep++] = shot;
+                if (shot.Target == id)
+                {
+                    shot.OnDestroy();
+                }
+                else
+                {
+                    _active[keep++] = shot;
+                }
             }
             _active.RemoveRange(keep, _active.Count - keep);
         }
@@ -135,7 +164,10 @@ namespace Moba.Battle
             for (int i = 0; i < _active.Count; ++i)
             {
                 var shot = _active[i];
-                if (shot.Advance(Battle, _entities)) _active[keep++] = shot;
+                if (shot.Advance(Battle, _entities))
+                {
+                    _active[keep++] = shot;
+                }
             }
             _active.RemoveRange(keep, _active.Count - keep);
         }
@@ -144,7 +176,12 @@ namespace Moba.Battle
         {
             var entities = _entities.Entities;
             for (int i = 0; i < entities.Count; ++i)
-                if (entities[i] is BattleHero hero) hero.Abilities.Projectiles.Clear();
+            {
+                if (entities[i] is BattleHero hero)
+                {
+                    hero.Abilities.Projectiles.Clear();
+                }
+            }
 
             foreach (var shot in _active)
             {

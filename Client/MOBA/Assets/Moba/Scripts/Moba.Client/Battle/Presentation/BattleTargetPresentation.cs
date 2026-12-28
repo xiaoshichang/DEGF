@@ -38,10 +38,15 @@ namespace Moba.Client
             var pending = input.Pending;
             var candidate = preview.Requested;
             var first = state.FirstTarget;
-            if (first.IsValid && candidate.Kind != BattleTargetKind.EntityPair) candidate = BattleTarget.FromEntity(first);
+            if (first.IsValid && candidate.Kind != BattleTargetKind.EntityPair)
+            {
+                candidate = BattleTarget.FromEntity(first);
+            }
 
             if (state.Phase == BattleAbilityInputPhase.SelectingTarget)
+            {
                 Candidates(source, preview.Spec, candidate, pending, locked);
+            }
             bool busy = state.Phase != BattleAbilityInputPhase.Idle || pending.EntityId.IsValid;
             Locked(source, locked, candidate, pending, busy, sync);
             Pending(source, pending, candidate);
@@ -55,11 +60,17 @@ namespace Moba.Client
             for (int i = 0; i < entities.Count; i++)
             {
                 if (entities[i] is not BattleHero hero || Contains(candidate, hero.Id) || Contains(pending, hero.Id)
-                    || Contains(locked, hero.Id)) continue;
+                    || Contains(locked, hero.Id))
+                {
+                    continue;
+                }
                 var result = spec.Ability.TargetType == AbilityTargetType.EnemyPair
                     ? targeting.ValidateFirstEnemy(source, spec, hero.Id)
                     : targeting.ValidateTarget(source, spec, BattleTarget.FromEntity(hero.Id));
-                if (result.Status == BattleTargetStatus.Invalid) continue;
+                if (result.Status == BattleTargetStatus.Invalid)
+                {
+                    continue;
+                }
                 var tint = result.Status == BattleTargetStatus.RequiresChase ? BattleIndicatorPresentation.Chase : Team(source, hero);
                 _draw.Ring(Position(hero), .9f, Fade(tint, .48f), .065f, true);
             }
@@ -69,7 +80,10 @@ namespace Moba.Client
             bool busy, ClientBattleFrameStateSync sync)
         {
             if (!TryResolve(source, locked, out var target, out var other)
-                || !sync.TryGetFrame(sync.LastAppliedServerFrameID, out var frame)) return;
+                || !sync.TryGetFrame(sync.LastAppliedServerFrameID, out var frame))
+            {
+                return;
+            }
 
             // 距离和控制权取同一权威帧，绘制时才取插值后的模型位置。
             var spec = source.Abilities[source.Intent.LockedSlot];
@@ -78,10 +92,22 @@ namespace Moba.Client
             bool outside = spec.Ability.OutOfRangePolicy == AbilityOutOfRangePolicy.Chase
                 && !BattleTargetRules.IsWithinRange(local.Position, destination, spec.CastRange);
             var color = outside ? BattleIndicatorPresentation.Chase : Team(source, target);
-            if (busy) color = Fade(color, .45f);
-            if (!Contains(candidate, target.Id) && !Contains(pending, target.Id)) Lock(Position(target), color);
-            if (other != null && !Contains(candidate, other.Id) && !Contains(pending, other.Id)) Lock(Position(other), color);
-            if (busy) return;
+            if (busy)
+            {
+                color = Fade(color, .45f);
+            }
+            if (!Contains(candidate, target.Id) && !Contains(pending, target.Id))
+            {
+                Lock(Position(target), color);
+            }
+            if (other != null && !Contains(candidate, other.Id) && !Contains(pending, other.Id))
+            {
+                Lock(Position(other), color);
+            }
+            if (busy)
+            {
+                return;
+            }
             Labels = locked;
             Caption = "LOCKED";
             if (outside)
@@ -89,26 +115,50 @@ namespace Moba.Client
                 bool chase = local.Movement.Control == BattleMovementControl.Chase;
                 Caption = chase ? "CHASE {0:1}m" : "FAR {0:1}m";
                 Remaining = Mathf.Max(0, BattleHeroPose.ToWorld(destination - local.Position).magnitude - spec.CastRange.ToFloat());
-                if (chase) _draw.Dashes(_heroes.LocalPosition, Position(target), Fade(color, .75f));
+                if (chase)
+                {
+                    _draw.Dashes(_heroes.LocalPosition, Position(target), Fade(color, .75f));
+                }
             }
-            if (other != null) _draw.Line(Position(target), Position(other), .08f, color);
+            if (other != null)
+            {
+                _draw.Line(Position(target), Position(other), .08f, color);
+            }
         }
 
         private void Pending(BattleHero source, BattleTarget pending, BattleTarget candidate)
         {
-            if (!TryResolve(source, pending, out var target, out var other)) return;
+            if (!TryResolve(source, pending, out var target, out var other))
+            {
+                return;
+            }
             var color = Fade(Team(source, target), .72f);
-            if (!Contains(candidate, target.Id)) _draw.Ring(Position(target), .98f, color, .11f, true);
-            if (other != null && !Contains(candidate, other.Id)) _draw.Ring(Position(other), .98f, color, .11f, true);
-            if (candidate.EntityId.IsValid) return;
+            if (!Contains(candidate, target.Id))
+            {
+                _draw.Ring(Position(target), .98f, color, .11f, true);
+            }
+            if (other != null && !Contains(candidate, other.Id))
+            {
+                _draw.Ring(Position(other), .98f, color, .11f, true);
+            }
+            if (candidate.EntityId.IsValid)
+            {
+                return;
+            }
             Labels = pending;
             Caption = "PENDING";
-            if (other != null) _draw.Dashes(Position(target), Position(other), color);
+            if (other != null)
+            {
+                _draw.Dashes(Position(target), Position(other), color);
+            }
         }
 
         private void Selected(BattleHero source, BattleTarget candidate, in BattleAbilityPreview preview)
         {
-            if (!TryResolve(source, candidate, out var target, out var other)) return;
+            if (!TryResolve(source, candidate, out var target, out var other))
+            {
+                return;
+            }
             var state = preview.State;
             var first = state.FirstTarget;
             bool invalid = preview.Invalid || state.IsCancelling;
@@ -120,15 +170,29 @@ namespace Moba.Client
             {
                 _draw.Ring(Position(target), .95f, Team(source, target), .12f, true);
                 Caption = "1 / 2";
-                if (other == null) return;
-                if (other != target) _draw.Dashes(Position(target), Position(other), tint);
-                else Labels = BattleTarget.FromEntity(first);
+                if (other == null)
+                {
+                    return;
+                }
+                if (other != target)
+                {
+                    _draw.Dashes(Position(target), Position(other), tint);
+                }
+                else
+                {
+                    Labels = BattleTarget.FromEntity(first);
+                }
                 target = other;
             }
             var p = Position(target);
             for (int i = 0; i < 4; ++i)
+            {
                 _draw.Arc(p, Quaternion.Euler(0, 45 + i * 90, 0) * Vector3.forward, 52, .93f, 1.06f, tint);
-            if (invalid) _draw.Cross(p, tint, true);
+            }
+            if (invalid)
+            {
+                _draw.Cross(p, tint, true);
+            }
         }
 
         private static bool Contains(in BattleTarget t, BattleEntityId id) => t.EntityId == id || t.SecondEntityId == id;
@@ -138,7 +202,10 @@ namespace Moba.Client
         private static bool TryResolve(BattleHero source, in BattleTarget t, out BattleHero first, out BattleHero second)
         {
             first = second = null;
-            if (!t.EntityId.IsValid) return false;
+            if (!t.EntityId.IsValid)
+            {
+                return false;
+            }
             var entities = source.Battle.GetSystem<BattleEntitySystem>();
             bool Find(BattleEntityId id, out BattleHero hero)
             {

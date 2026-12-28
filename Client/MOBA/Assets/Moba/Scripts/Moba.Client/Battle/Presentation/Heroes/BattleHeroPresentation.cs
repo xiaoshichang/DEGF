@@ -93,7 +93,10 @@ namespace Moba.Client
                 ResetCorrection();
                 return 0;
             }
-            if (_renderingChase || current.Movement.Control == BattleMovementControl.Chase) return 0;
+            if (_renderingChase || current.Movement.Control == BattleMovementControl.Chase)
+            {
+                return 0;
+            }
             var before = BattleHeroPose.SamplePosition(oldPrevious, oldCurrent, alpha, _navigation);
             var after = BattleHeroPose.SamplePosition(previous, current, alpha, _navigation);
             if (_correction.Enabled)
@@ -115,7 +118,10 @@ namespace Moba.Client
 
         internal int RenderPoses(in BattlePresentationFrame frame, float? maxTurnDegrees)
         {
-            if (frame.Heroes.IsEmpty) return -1;
+            if (frame.Heroes.IsEmpty)
+            {
+                return -1;
+            }
             var next = frame.NextHeroes;
             int predictedSlot = -1;
             for (int i = 0; i < frame.Heroes.Length; ++i)
@@ -135,7 +141,10 @@ namespace Moba.Client
                     // 追击结束后播完最后一段权威轨迹。新摇杆立即接管，不等播放时间轴追上。
                     bool chase = control == BattleMovementControl.Chase
                         || (_renderingChase && control == BattleMovementControl.None && frame.Heroes[i].Movement.Control == BattleMovementControl.Chase);
-                    if (!chase) predictedSlot = i;
+                    if (!chase)
+                    {
+                        predictedSlot = i;
+                    }
                     pose = chase
                         ? BattleHeroPose.Sample(frame.Heroes[i], next[i], frame.RenderAlpha, _navigation, false)
                         : BattleHeroPose.Sample(frame.PredictedPrevious, frame.PredictedCurrent, frame.LocalAlpha, _navigation, true);
@@ -144,7 +153,9 @@ namespace Moba.Client
                         _renderingChase = chase;
                         _correction.Reset();
                         if (_correction.Enabled)
+                        {
                             _correction.AddCorrection(LocalPosition, pose.position, frame.PredictedCurrent.PathingRadius, _navigation);
+                        }
                     }
                     if (_correction.Enabled)
                     {
@@ -154,7 +165,10 @@ namespace Moba.Client
                 else
                 {
                     // 生命按播放时刻离散切换，不提前显示下个插值端点的扣血。
-                    if (i == frame.PredictedSlot) ResetCorrection();
+                    if (i == frame.PredictedSlot)
+                    {
+                        ResetCorrection();
+                    }
                     pose = BattleHeroPose.Sample(frame.Heroes[i], next[i], frame.RenderAlpha, _navigation, false);
                 }
                 _views[i].ApplyPose(pose, maxTurnDegrees, displayed.CollisionRadius.ToFloat());
@@ -165,7 +179,10 @@ namespace Moba.Client
         internal void SampleAnimations(in BattlePresentationFrame frame, int predictedSlot,
             Dictionary<int, (AnimationClip clip, float time)> cues)
         {
-            if (!frame.Heroes.IsEmpty) _animations.Sample(frame, predictedSlot, cues);
+            if (!frame.Heroes.IsEmpty)
+            {
+                _animations.Sample(frame, predictedSlot, cues);
+            }
         }
 
         private void SampleAttributes(int slot, in BattleHeroState state, double seconds)
@@ -180,7 +197,9 @@ namespace Moba.Client
             _respawnSeconds[slot] = state.LifeState == BattleLifeState.Dead
                 ? Mathf.Max(1, Mathf.CeilToInt((float)(state.RespawnTime.ToDouble() - seconds))) : 0;
             if (slot == LocalSlot)
+            {
                 LocalAttributes = state.Attributes;
+            }
         }
 
         internal void UnInit()

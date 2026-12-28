@@ -29,8 +29,14 @@ internal sealed partial class ContractRun
                 var check = At() == 0 ? scenario.CheckInitial() : d.Flag("eventually")
                     ? scenario.Eventually(At(), d.GetProperty("until").GetDecimal())
                     : scenario.Throughout(At(), d.GetProperty("until").GetDecimal());
-                if (d.TryGetProperty("mana", out var mana)) check.Equal(actor, h => h.State.Mana, mana.GetInt32());
-                else check.Equal(actor, h => h.Control, d.EnumValue<BattleMovementControl>("control"));
+                if (d.TryGetProperty("mana", out var mana))
+                {
+                    check.Equal(actor, h => h.State.Mana, mana.GetInt32());
+                }
+                else
+                {
+                    check.Equal(actor, h => h.Control, d.EnumValue<BattleMovementControl>("control"));
+                }
                 break;
             default: throw new InvalidDataException($"Unknown scene action {d}.");
         }
@@ -47,14 +53,25 @@ internal sealed partial class ContractRun
             var before = hero.Intent.AbilityIntent;
             var payload = d.GetProperty("payload").EnumerateArray().Select(x => x.GetByte()).ToArray();
             if (!BattleInputCodec.TryEncode(sequence, frame, (byte)d.EnumValue<BattleCommandType>("type"), payload, out _, out var raw))
+            {
                 throw new InvalidDataException("Payload cannot be encoded.");
+            }
             var result = Battle.GetSystem<BattleIntentSystem>().ProcessInput(hero.Id, raw);
             return new { result = result.ToString(), unchanged = Equals(before, hero.Intent.AbilityIntent) };
         }
-        if (d.Text("action") != "codec") throw new InvalidDataException($"Unknown command action {d}.");
+        if (d.Text("action") != "codec")
+        {
+            throw new InvalidDataException($"Unknown command action {d}.");
+        }
         var command = Command(d.GetProperty("command"));
-        if (!BattleCommandCodec.TryEncode(sequence, frame, command, out var message, out _)) return new { encoded = false };
-        if (!BattleInputCodec.TryDecode(message, out var input)) return new { encoded = true, decoded = false };
+        if (!BattleCommandCodec.TryEncode(sequence, frame, command, out var message, out _))
+        {
+            return new { encoded = false };
+        }
+        if (!BattleInputCodec.TryDecode(message, out var input))
+        {
+            return new { encoded = true, decoded = false };
+        }
         var status = BattleCommandCodec.Decode(input, out var decoded);
         return new { encoded = true, decoded = true, sequence = input.CommandSeq, frame = input.TargetFrameID,
             result = status.ToString(), equal = command.Equals(decoded) };

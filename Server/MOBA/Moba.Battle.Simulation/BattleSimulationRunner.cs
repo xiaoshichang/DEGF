@@ -43,7 +43,10 @@ public sealed class BattleSimulationRunner : IDisposable
     public void RunUntil(decimal seconds)
     {
         ulong target = FrameAt(seconds);
-        if (target < CurrentFrameID) throw new ArgumentOutOfRangeException(nameof(seconds), "Create a new run to rewind.");
+        if (target < CurrentFrameID)
+        {
+            throw new ArgumentOutOfRangeException(nameof(seconds), "Create a new run to rewind.");
+        }
         while (CurrentFrameID < target) Step();
     }
 

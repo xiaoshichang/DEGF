@@ -32,7 +32,9 @@ namespace Moba.Client
             {
                 double frame = _owner.CurrentFrameID;
                 if (_owner.CurrentFrameID > _lastReconciledServerFrameID)
+                {
                     frame = frame - 1 + InterpolationAlpha;
+                }
                 return frame / BattleInstance.FrameRate;
             }
         }
@@ -174,12 +176,17 @@ namespace Moba.Client
         {
             _owner.Controls?.Cancel();
             _owner.Input.ClearPending();
-            if (!IsActive) return;
+            if (!IsActive)
+            {
+                return;
+            }
             Stop();
             _owner.OnPredictionReset();
             var sync = _owner.FrameStateSync;
             if (sync.TryGetFrame(sync.LastAppliedServerFrameID, out var latest))
+            {
                 _owner.Battle.ApplyProxyState(latest.State);
+            }
         }
 
         private void Stop()

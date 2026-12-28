@@ -11,10 +11,16 @@ namespace Moba.Battle
             var now = Battle.Time;
             foreach (var entity in Battle.GetSystem<BattleEntitySystem>().Entities)
             {
-                if (entity is not BattleHero hero) continue;
+                if (entity is not BattleHero hero)
+                {
+                    continue;
+                }
                 hero.Shield.Expire(now);
                 hero.Life.Expire(now);
-                if (hero.Life.State == BattleLifeState.Dead && now >= hero.Life.RespawnTime) Respawn(hero);
+                if (hero.Life.State == BattleLifeState.Dead && now >= hero.Life.RespawnTime)
+                {
+                    Respawn(hero);
+                }
             }
         }
 

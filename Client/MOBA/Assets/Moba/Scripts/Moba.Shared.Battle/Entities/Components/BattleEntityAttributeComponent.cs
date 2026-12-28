@@ -22,8 +22,12 @@ namespace Moba.Battle
         public IEnumerable<(BattleModifierHandle Handle, BattleAttributeModifier Modifier)> EnumerateModifiers()
         {
             foreach (var pair in _modifiers)
+            {
                 foreach (var modifier in pair.Value)
+                {
                     yield return (pair.Key, modifier);
+                }
+            }
         }
 
         /// <summary>一起生效和撤销的修正共用一个句柄。</summary>
@@ -88,7 +92,9 @@ namespace Moba.Battle
                 {
                     var entry = entries[i];
                     if (!IsValidModifier(entry.Attribute, entry.Operation, entry.Magnitude))
+                    {
                         throw new ArgumentException($"Invalid modifier on handle {handle.Value}: {entry.Attribute} {entry.Operation} {entry.Magnitude}.");
+                    }
                     for (int j = 0; j < i; ++j)
                     {
                         var other = entries[j];
@@ -158,9 +164,13 @@ namespace Moba.Battle
             }
             // 业务入口选择反馈类型。先通过写入权限和容量检查，再修改资源并通知监听者。
             if (attribute == Health && delta == -Health.CurrentValue)
+            {
                 Owner.GetComponent<BattleEntityLifeComponent>().MarkLethal(context, damage);
+            }
             if (feedback.HasValue)
+            {
                 Owner.Battle.Events.Add(new BattleEvent(feedback.Value, Owner.Id, Math.Abs(delta), context.Instigator));
+            }
             int previous = attribute.CurrentValue;
             attribute.SetResourceValue(previous + delta);
             _notifying = true;

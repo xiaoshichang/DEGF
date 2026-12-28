@@ -55,7 +55,10 @@ namespace Moba.Editor
                 : incoming.ActivationGroup == AbilityActivationGroup.Independent ? BattleOperation.Independent : BattleOperation.Skill;
             bool repeat = _pending > 0 && exclusive[_pending - 1].IsBasicAttack && operation == BattleOperation.BasicAttack
                 && (_active == 0 || staged[_active - 1].IsBasicAttack);
-            if (repeat) _sameTarget = EditorGUILayout.ToggleLeft("与原普攻为同一目标，保留原序号和起手", _sameTarget);
+            if (repeat)
+            {
+                _sameTarget = EditorGUILayout.ToggleLeft("与原普攻为同一目标，保留原序号和起手", _sameTarget);
+            }
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("叠加状态", EditorStyles.boldLabel);
@@ -63,7 +66,9 @@ namespace Moba.Editor
             {
                 using var line = new EditorGUILayout.HorizontalScope();
                 foreach (var state in rules.StatusRules.Skip(i).Take(6))
+                {
                     Toggle(ref _selected, state.Status, Title(state.Status));
+                }
             }
             _cleanse = EditorGUILayout.ToggleLeft("模拟净化，排除所有可净化状态", _cleanse);
             var states = rules.StatusRules.Where(s => _selected.Contains(s.Status) && !(_cleanse && s.Dispellable)).ToArray();
@@ -79,7 +84,10 @@ namespace Moba.Editor
                 foreach (var state in states.Where(s => s.Blocks(kind, pendingTags)))
                 {
                     var value = Enum.Parse<BlockedIntentPolicy>(state.BlockedIntent);
-                    if (value > policy) policy = value;
+                    if (value > policy)
+                    {
+                        policy = value;
+                    }
                 }
             }
 
@@ -96,13 +104,25 @@ namespace Moba.Editor
             {
                 var blocked = state.BlockedTags;
                 for (int i = 0; i < blocked.Count; i++)
+                {
                     for (int j = 0; j < incomingTags.Count; j++)
+                    {
                         if (incomingTags[j].Matches(blocked[i]))
+                        {
                             EditorGUILayout.LabelField($"{Title(state.Status)} 禁止 {blocked[i]}，命中 {incomingTags[j]}", EditorStyles.wordWrappedLabel);
+                        }
+                    }
+                }
             }
 
-            if (policy == BlockedIntentPolicy.Clear) pending = null;
-            if (interruptedBy.Length > 0) action = null;
+            if (policy == BlockedIntentPolicy.Clear)
+            {
+                pending = null;
+            }
+            if (interruptedBy.Length > 0)
+            {
+                action = null;
+            }
             var row = pending?.Intent ?? rules.Intent(BattleIntentKind.None);
             var result = BattleCommandArbiter.Resolve(operation, row, action, blockedBy.Length > 0,
                 out var intent, out var effect, repeat && _sameTarget && pending != null);

@@ -97,10 +97,17 @@ internal sealed partial class ContractRun
             case "rules":
                 var rules = BattleRulesConfigLoader.Load(Root);
                 if (d.TryGetProperty("removeAction", out var index))
+                {
                     rules.ActionRules = rules.ActionRules.Where((_, i) => i != index.GetInt32()).ToArray();
-                if (d.TryGetProperty("current", out var current)) rules.IntentRules[d.Int("index")].Current = current.GetString();
+                }
+                if (d.TryGetProperty("current", out var current))
+                {
+                    rules.IntentRules[d.Int("index")].Current = current.GetString();
+                }
                 if (d.TryGetProperty("status", out var status))
+                {
                     rules.StatusRules.Single(r => r.Status == status.GetString()).Priority = d.Int("priority");
+                }
                 return BattleRulesConfigLoader.Validate(rules) == null;
             case "decode": return Decode(d, id);
             case "lineup": return Lineup();
@@ -134,12 +141,20 @@ internal sealed partial class ContractRun
             overrides[replacement.Id] = replacement.CreateAbility();
         }
         var attack = SkillConfig(h.BasicAttack.Id);
-        if (d.TryGetProperty("recoverySeconds", out var recovery)) attack.RecoverySeconds = recovery.GetDouble();
+        if (d.TryGetProperty("recoverySeconds", out var recovery))
+        {
+            attack.RecoverySeconds = recovery.GetDouble();
+        }
         if (d.TryGetProperty("projectileSpeed", out var speed))
+        {
             attack.Graph.Nodes.First(n => n.Type == nameof(AbilityNodeKind.CreateProjectile)).Speed = speed.GetDouble();
+        }
         local[id] = new HeroDefinition(id, h.Attributes, h.PathingRadius, attack.CreateAbility(),
             first, h.Skill2, h.Skill3, rules, overrides);
-        if (d.Flag("remove")) local.Remove(id);
+        if (d.Flag("remove"))
+        {
+            local.Remove(id);
+        }
         return BattleInitDataCodec.TryDecode(run.Init.BattleId, BattleInitDataCodec.Encode(run.Init, assets.Map), local, assets.Map, out _);
     }
 
@@ -149,7 +164,9 @@ internal sealed partial class ContractRun
         var init = run.Init;
         var payload = BattleInitDataCodec.Encode(init, assets.Map);
         if (!BattleInitDataCodec.TryDecode(init.BattleId, payload, client.Definitions, assets.Map, out var decoded))
+        {
             return new { decoded = false };
+        }
         var skills = new List<int>();
         var seats = new List<object>();
         static FixedPoint Seconds(double value) => (FixedPoint)Math.Round((decimal)value, 4, MidpointRounding.AwayFromZero);
@@ -163,7 +180,9 @@ internal sealed partial class ContractRun
             var state = h.CaptureState().Attributes;
             var attack = h.Abilities[AbilitySlot.BasicAttack];
             foreach (var binding in client.Heroes[id].Abilities)
+            {
                 skills.Add(h.Abilities[Enum.Parse<AbilitySlot>(binding.Slot)].AbilityId == binding.AbilityId ? binding.AbilityId : -1);
+            }
             seats.Add(new
             {
                 id, team = seat.Seat.TeamId,
@@ -215,11 +234,19 @@ internal sealed partial class ContractRun
             : default;
         bool blocked = d.Flag("blocked") || d.TryGetProperty("statuses", out var statuses) && statuses.EnumerateArray()
             .Any(s => rules.StatusRules.Single(row => row.Status == s.GetString()).Blocks(operation, tags));
-        if (d.Text("action") == "blocks") return blocked;
-        if (d.Text("action") != "resolve") throw new InvalidDataException($"Unknown rule action {d}.");
+        if (d.Text("action") == "blocks")
+        {
+            return blocked;
+        }
+        if (d.Text("action") != "resolve")
+        {
+            throw new InvalidDataException($"Unknown rule action {d}.");
+        }
         var pending = rules.Intent(d.EnumValue<BattleIntentKind>("pending"));
         if (d.TryGetProperty("attackOverride", out _))
+        {
             pending = new(pending[Move], d.EnumValue<BattleIntentConflict>("attackOverride"), pending[Skill], pending[Independent]);
+        }
         var result = BattleCommandArbiter.Resolve(operation, pending, d.TryGetProperty("active", out _)
             ? rules.Action(d.EnumValue<AbilityType>("active"), d.EnumValue<AbilityPhase>("phase")) : null,
             blocked, out var intent, out var action, d.Flag("same"));

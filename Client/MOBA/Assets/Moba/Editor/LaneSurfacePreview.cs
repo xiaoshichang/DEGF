@@ -30,7 +30,9 @@ namespace Moba.Editor
             _wallFill = null;
             _labels = map.Surfaces.Select(m => $"{m.RadiusTicks / (decimal)NavPoint.Scale} 米").ToArray();
             if (preview && !(_walls || _edges || _cells || _numbers || _route))
+            {
                 _cells = _edges = true;
+            }
             SelectRadius(Math.Min(_index, _labels.Length - 1));
         }
 
@@ -63,15 +65,25 @@ namespace Moba.Editor
                 if (_labels.Length > 1)
                 {
                     int index = EditorGUILayout.Popup("寻路半径", _index, _labels);
-                    if (index != _index) SelectRadius(index);
+                    if (index != _index)
+                    {
+                        SelectRadius(index);
+                    }
                 }
                 GUILayout.Label($"半径 {_labels[_index]}    {_mesh.TriangleCount} 个三角形    {_mesh.BoundaryCount} 条边界");
             }
             if (_edges)
+            {
                 EditorGUILayout.LabelField("黄绿线表示英雄中心能到达的边界，已为寻路半径留出空间。", EditorStyles.wordWrappedMiniLabel);
+            }
             if (_route)
+            {
                 EditorGUILayout.HelpBox("在场景中拖动起点 S 和终点 E。红色表示首次阻挡，黄色为公共边，白色为路径。", MessageType.Info);
-            if (EditorGUI.EndChangeCheck()) SceneView.RepaintAll();
+            }
+            if (EditorGUI.EndChangeCheck())
+            {
+                SceneView.RepaintAll();
+            }
         }
 
         private static void Row(string left, Color a, ref bool first, string right, Color b, ref bool second)
@@ -93,7 +105,10 @@ namespace Moba.Editor
         private Vector3[] BuildWallFill()
         {
             var rings = _map.Contours.Where(c => c.Kind == BattleTerrain.Wall).Select(c => c.Points.ToArray()).ToArray();
-            if (rings.Length == 0) return Array.Empty<Vector3>();
+            if (rings.Length == 0)
+            {
+                return Array.Empty<Vector3>();
+            }
             var triangles = LaneTriangulation.Triangulate(rings, out var points, out _);
             return triangles.Select(i => World(points[i])).ToArray();
         }
@@ -110,10 +125,15 @@ namespace Moba.Editor
             Handles.color = Wall;
             foreach (var ring in _map.Contours)
             {
-                if (ring.Kind != BattleTerrain.Wall) continue;
+                if (ring.Kind != BattleTerrain.Wall)
+                {
+                    continue;
+                }
                 var p = ring.Points;
                 for (int i = 0; i < p.Count; i++)
+                {
                     Handles.DrawLine(World(p[i]), World(p[(i + 1) % p.Count]), 2);
+                }
             }
         }
 
@@ -131,7 +151,10 @@ namespace Moba.Editor
             NavPoint Point(Vector3 p) => new(Mathf.RoundToInt(p.x * NavPoint.Scale), Mathf.RoundToInt(p.z * NavPoint.Scale));
             _start = Drag(_start, "S");
             _target = Drag(_target, "E");
-            if (Event.current.type != EventType.Repaint) return;
+            if (Event.current.type != EventType.Repaint)
+            {
+                return;
+            }
             var start = Point(_start);
             var target = Point(_target);
             if (!_pathfinder.Query.CanStand(start))
@@ -148,7 +171,9 @@ namespace Moba.Editor
             var path = _pathfinder.FindPath(start, target);
             Handles.color = Color.yellow;
             foreach (int edge in _pathfinder.EntryEdges)
+            {
                 Handles.DrawLine(World(_mesh.Vertex(edge)), World(_mesh.Vertex(NavMeshData.Next(edge))), 2);
+            }
             Handles.color = Color.white;
             var previous = World(start);
             foreach (var corner in path)
@@ -165,8 +190,14 @@ namespace Moba.Editor
             using var scope = new Handles.DrawingScope(Color.white);
             if (Event.current.type == EventType.Repaint)
             {
-                if (_walls) DrawWalls();
-                if (_cells || _numbers) DrawMesh();
+                if (_walls)
+                {
+                    DrawWalls();
+                }
+                if (_cells || _numbers)
+                {
+                    DrawMesh();
+                }
                 if (_edges)
                 {
                     Handles.color = Clearance;
@@ -177,7 +208,10 @@ namespace Moba.Editor
                     }
                 }
             }
-            if (_route) DrawRoute();
+            if (_route)
+            {
+                DrawRoute();
+            }
         }
 
         private void DrawMesh()
@@ -185,7 +219,10 @@ namespace Moba.Editor
             for (int i = 0; i < _mesh.TriangleCount; ++i)
             {
                 int edge = 3 * i;
-                for (int j = 0; j < 3; ++j) _triangle[j] = World(_mesh.Vertex(edge + j));
+                for (int j = 0; j < 3; ++j)
+                {
+                    _triangle[j] = World(_mesh.Vertex(edge + j));
+                }
                 if (_cells)
                 {
                     int region = _mesh.Region(i);
@@ -194,8 +231,12 @@ namespace Moba.Editor
                     Handles.DrawAAConvexPolygon(_triangle);
                     Handles.color = color;
                     for (int j = 0; j < 3; ++j)
+                    {
                         if (_mesh.Across(edge + j) < edge)
+                        {
                             Handles.DrawLine(_triangle[j], _triangle[(j + 1) % 3]);
+                        }
+                    }
                 }
                 if (_numbers)
                 {

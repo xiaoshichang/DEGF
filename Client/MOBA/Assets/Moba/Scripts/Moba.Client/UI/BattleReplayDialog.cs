@@ -47,7 +47,10 @@ namespace Moba.Client
             Fill(Row("Accent", 0, 237, 920, 6), Gold);
             layout.Label(Row("Title", 0, 172, 820), "BATTLE REPLAYS", 34, Gold);
             _directory = Environment.GetEnvironmentVariable("MOBA_REPLAY_DIR");
-            if (string.IsNullOrWhiteSpace(_directory)) _directory = Path.Combine(Application.persistentDataPath, "Replays");
+            if (string.IsNullOrWhiteSpace(_directory))
+            {
+                _directory = Path.Combine(Application.persistentDataPath, "Replays");
+            }
             var folder = layout.Label(Row("Folder", 0, 100, 820), _directory, 20, Color.white);
             folder.richText = false;
             folder.overflowMode = TextOverflowModes.Ellipsis;
@@ -76,7 +79,10 @@ namespace Moba.Client
                 var cases = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../Server/MOBA/Moba.Battle.Tests/Cases"));
                 var path = UnityEditor.EditorUtility.OpenFilePanelWithFilters("Open battle replay",
                     Directory.Exists(cases) ? cases : _directory, new[] { "Battle replays and cases", "json" });
-                if (path.Length == 0) return;
+                if (path.Length == 0)
+                {
+                    return;
+                }
                 _path.text = path;
                 _status.text = Path.GetFileName(path);
             });
@@ -94,8 +100,14 @@ namespace Moba.Client
                         ? new DirectoryInfo(_directory).GetFiles().Where(f => IsRecording(f.Name)).OrderByDescending(f => f.LastWriteTimeUtc)
                             .Select(f => f.FullName).ToArray()
                         : Array.Empty<string>();
-                    if (_files.Length > 0) Select(0);
-                    else _status.text = "No recordings in this folder. Enter a file path above.";
+                    if (_files.Length > 0)
+                    {
+                        Select(0);
+                    }
+                    else
+                    {
+                        _status.text = "No recordings in this folder. Enter a file path above.";
+                    }
                 }
                 catch (Exception error)
                 {
@@ -127,19 +139,30 @@ namespace Moba.Client
             {
                 string path = _path.text.Trim().Trim('"');
                 if (!BattleCase.TryParsePath(path, out _, out _))
+                {
                     throw new InvalidDataException("Select a .json replay or scenario.");
+                }
                 Game.StartReplay(path);
             }
             catch (Exception error)
             {
-                if (_overlay.gameObject.activeSelf) _status.text = error.Message;
-                else _layout.Status.text = error.Message;
+                if (_overlay.gameObject.activeSelf)
+                {
+                    _status.text = error.Message;
+                }
+                else
+                {
+                    _layout.Status.text = error.Message;
+                }
             }
         }
 
         internal void Close()
         {
-            if (_overlay == null) return;
+            if (_overlay == null)
+            {
+                return;
+            }
             _layout.Changed -= Align;
             _overlay.gameObject.SetActive(false);
             UnityEngine.Object.Destroy(_overlay.gameObject);

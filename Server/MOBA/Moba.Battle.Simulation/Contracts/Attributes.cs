@@ -80,7 +80,10 @@ internal sealed partial class ContractRun
                     a.MaxHealth.Changed += (old, value) =>
                     {
                         events.Add(new object[] { "maxHealth", old, value, r.CurrentHealth });
-                        if (!data.TryGetProperty("onMaxHealth", out var nested)) return;
+                        if (!data.TryGetProperty("onMaxHealth", out var nested))
+                        {
+                            return;
+                        }
                         try { events.Add(Resource(nested, hero)); }
                         catch (InvalidOperationException e) { events.Add(e.GetType().Name); }
                     };
@@ -150,7 +153,10 @@ internal sealed partial class ContractRun
     private object Gm(JsonElement data, BattleHero hero)
     {
         var action = data.Text("action");
-        if (action == "targets") return BattleTargetDiagnostics.List(hero);
+        if (action == "targets")
+        {
+            return BattleTargetDiagnostics.List(hero);
+        }
         if (action == "details")
         {
             var before = hero.Intent.AbilityIntent;

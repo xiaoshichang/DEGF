@@ -54,7 +54,10 @@ namespace Moba.Client
                 // 扣蓝由蓝条体现，技能命中由实际结算结果反馈，均不占用飘字位置。
                 if (item.Type is BattleEventType.ManaSpent or BattleEventType.SkillHit
                     or BattleEventType.Death or BattleEventType.Respawn
-                    or BattleEventType.BasicAttackReleased or BattleEventType.SkillCommitted) continue;
+                    or BattleEventType.BasicAttackReleased or BattleEventType.SkillCommitted)
+                {
+                    continue;
+                }
                 int slot = 0;
                 while (_heroes[slot].EntityId != item.Target) ++slot;
                 bool downward = item.Type is BattleEventType.HealthLost or BattleEventType.ShieldAbsorbed;
@@ -79,14 +82,26 @@ namespace Moba.Client
                 {
                     var other = _active[i];
                     float t = other.Progress(seconds);
-                    if (t >= 1) break;
-                    if (other.Slot != slot) continue;
+                    if (t >= 1)
+                    {
+                        break;
+                    }
+                    if (other.Slot != slot)
+                    {
+                        continue;
+                    }
                     gap = Mathf.Min(gap, Mathf.Abs(y - other.Position(t).y));
                 }
-                if (gap <= bestGap) continue;
+                if (gap <= bestGap)
+                {
+                    continue;
+                }
                 bestY = y;
                 bestGap = gap;
-                if (gap >= spacing) break;
+                if (gap >= spacing)
+                {
+                    break;
+                }
             }
             return new Vector2(x, bestY);
         }
@@ -96,7 +111,10 @@ namespace Moba.Client
             Seconds = (frame + alpha) / BattleInstance.FrameRate;
             int expired = 0;
             while (expired < _active.Count && _active[expired].Progress(Seconds) >= 1) ++expired;
-            if (expired > 0) _active.RemoveRange(0, expired);
+            if (expired > 0)
+            {
+                _active.RemoveRange(0, expired);
+            }
         }
 
         internal void Clear() => _active.Clear();

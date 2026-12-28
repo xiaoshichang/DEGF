@@ -14,7 +14,9 @@ namespace Moba.Battle
         {
             Data = data;
             if (data.Children.Length < min || data.Children.Length > max)
+            {
                 throw new InvalidDataException($"需要 {min}～{max} 条子节点连线。");
+            }
             Children = new GraphNode[data.Children.Length];
         }
 
@@ -58,7 +60,10 @@ namespace Moba.Battle
                 GraphScope.Projectile or GraphScope.ProjectileHit => typeof(ProjectileContext),
                 _ => typeof(BuffContext)
             };
-            if (contextType != typeof(TContext)) throw new InvalidDataException($"此节点需要 {typeof(TContext).Name}。");
+            if (contextType != typeof(TContext))
+            {
+                throw new InvalidDataException($"此节点需要 {typeof(TContext).Name}。");
+            }
         }
         internal sealed override bool Execute(GraphContext context) => Execute((TContext)context);
         protected abstract bool Execute(TContext context);
@@ -69,7 +74,13 @@ namespace Moba.Battle
         internal SequenceNode(AbilityNodeDefinition data) : base(data, 1, 128) { }
         internal override bool Execute(GraphContext context)
         {
-            foreach (var child in Children) if (!child.Execute(context)) return false;
+            foreach (var child in Children)
+            {
+                if (!child.Execute(context))
+                {
+                    return false;
+                }
+            }
             return true;
         }
     }
@@ -79,7 +90,13 @@ namespace Moba.Battle
         internal SelectorNode(AbilityNodeDefinition data) : base(data, 1, 128) { }
         internal override bool Execute(GraphContext context)
         {
-            foreach (var child in Children) if (child.Execute(context)) return true;
+            foreach (var child in Children)
+            {
+                if (child.Execute(context))
+                {
+                    return true;
+                }
+            }
             return false;
         }
     }
@@ -92,7 +109,10 @@ namespace Moba.Battle
         internal override bool Execute(GraphContext context)
         {
             bool success = true;
-            foreach (var child in Children) success &= child.Execute(context);
+            foreach (var child in Children)
+            {
+                success &= child.Execute(context);
+            }
             return success;
         }
     }
@@ -115,16 +135,28 @@ namespace Moba.Battle
     {
         internal LoopNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots, 1)
         {
-            if (data.Limit is < 1 or > 64) throw new InvalidDataException("循环上限应为 1～64。");
+            if (data.Limit is < 1 or > 64)
+            {
+                throw new InvalidDataException("循环上限应为 1～64。");
+            }
         }
 
         internal override bool Execute(GraphContext context)
         {
             for (int i = 0; i < Data.Limit; ++i)
             {
-                if (!Expression.TryEvaluate(context, out var condition)) return false;
-                if (condition == 0) break;
-                if (!Children[0].Execute(context)) return false;
+                if (!Expression.TryEvaluate(context, out var condition))
+                {
+                    return false;
+                }
+                if (condition == 0)
+                {
+                    break;
+                }
+                if (!Children[0].Execute(context))
+                {
+                    return false;
+                }
             }
             return true;
         }
@@ -144,7 +176,10 @@ namespace Moba.Battle
 
         internal override bool Execute(GraphContext context)
         {
-            if (!Expression.TryEvaluate(context, out var value)) return false;
+            if (!Expression.TryEvaluate(context, out var value))
+            {
+                return false;
+            }
             _output(context, new GraphValue(value));
             return true;
         }
@@ -189,7 +224,10 @@ namespace Moba.Battle
 
         internal override bool Execute(GraphContext context)
         {
-            if (!context.Resolve(_input(context).Target, out var subject)) return false;
+            if (!context.Resolve(_input(context).Target, out var subject))
+            {
+                return false;
+            }
             _output(context, new GraphValue(GraphContext.Read(subject.Attributes, _attribute)));
             return true;
         }
@@ -208,7 +246,10 @@ namespace Moba.Battle
 
         internal override bool Execute(GraphContext context)
         {
-            if (!context.Resolve(_input(context).Target, out var subject)) return false;
+            if (!context.Resolve(_input(context).Target, out var subject))
+            {
+                return false;
+            }
             _output(context, new GraphValue(subject.Transform.Position));
             return true;
         }
@@ -261,7 +302,10 @@ namespace Moba.Battle
             inputs = _inputs.Length == 0 ? Array.Empty<GraphValue>() : new GraphValue[_inputs.Length];
             for (int i = 0; i < inputs.Length; ++i)
             {
-                if (_inputs[i](context) is not GraphValue value) return false;
+                if (_inputs[i](context) is not GraphValue value)
+                {
+                    return false;
+                }
                 inputs[i] = value;
             }
             return true;
@@ -277,11 +321,18 @@ namespace Moba.Battle
         internal CreateBuffNode(AbilityNodeDefinition data, GraphSlots slots) : base(data)
         {
             if (slots.Scope is not (GraphScope.WindupEnd or GraphScope.Projectile or GraphScope.ProjectileHit))
+            {
                 throw new InvalidDataException("请在技能前摇结束或弹道事件中创建 Buff。");
-            if (data.Duration <= 0) throw new InvalidDataException("Buff 持续时间必须大于 0。");
+            }
+            if (data.Duration <= 0)
+            {
+                throw new InvalidDataException("Buff 持续时间必须大于 0。");
+            }
             bool periodic = data.BuffPorts[(int)BuffCallback.BuffTickSeq] != 0;
             if (periodic ? data.TickInterval < FixedPoint.FromRatio(1, BattleInstance.FrameRate) : data.TickInterval != 0)
+            {
                 throw new InvalidDataException("连接 OnTick 时请填写至少一帧的 tickInterval，未连接时请设为 0。");
+            }
             _owner = slots.Read(data.Source, AbilityVariableType.Target);
             _inputs = new GraphInputs(data, slots);
             Callbacks = new GraphNode[data.BuffPorts.Length];
@@ -290,7 +341,10 @@ namespace Moba.Battle
         internal override bool Execute(GraphContext context)
         {
             if (!context.Resolve(_owner(context).Target, out var owner) || !owner.Life.IsAlive ||
-                !_inputs.TryCapture(context, out var inputs)) return false;
+                !_inputs.TryCapture(context, out var inputs))
+            {
+                return false;
+            }
             var graph = new BuffGraph(this, context.Cast, owner.Id, inputs);
             context.Battle.GetSystem<BattleSettlementSystem>().Enqueue(owner, graph);
             return true;
@@ -304,14 +358,21 @@ namespace Moba.Battle
 
         internal CreateProjectileNode(AbilityNodeDefinition data, GraphSlots slots, bool directional) : base(data, slots)
         {
-            if (slots.Scope != GraphScope.WindupEnd) throw new InvalidDataException("请在技能前摇结束入口创建弹道。");
+            if (slots.Scope != GraphScope.WindupEnd)
+            {
+                throw new InvalidDataException("请在技能前摇结束入口创建弹道。");
+            }
             if (data.ProjectileType == ProjectileType.Tracking)
             {
                 if (data.Speed <= 0 || data.Range != 0 || data.Width != 0 || data.Limit != 0 || data.OnHit == 0)
+                {
                     throw new InvalidDataException("Tracking 需要正弹速和 OnHit，射程、宽度和命中上限应为零。");
+                }
             }
             else if (!directional || data.Speed <= 0 || data.Range <= 0 || data.Width.Raw < 2 || data.Limit is < 1 or > BattleSeat.Capacity)
+            {
                 throw new InvalidDataException("直线弹需要方向目标、正射程、有效宽度、正弹速与 1～10 个命中名额。");
+            }
             _inputs = new GraphInputs(data, slots);
         }
 
@@ -327,7 +388,10 @@ namespace Moba.Battle
 
         internal CircleNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots, 1)
         {
-            if (slots.Scope != GraphScope.WindupEnd) throw new InvalidDataException("范围查询需要前摇结束入口。");
+            if (slots.Scope != GraphScope.WindupEnd)
+            {
+                throw new InvalidDataException("范围查询需要前摇结束入口。");
+            }
             _output = slots.Output(data.Output, AbilityVariableType.Target);
         }
 
@@ -344,7 +408,10 @@ namespace Moba.Battle
             foreach (var entity in context.Battle.GetSystem<BattleEntitySystem>().Entities)
             {
                 if (entity is not BattleHero hero ||
-                    !BattleTargetRules.TryGetCandidateDistance(context.Caster, hero, query, out _)) continue;
+                    !BattleTargetRules.TryGetCandidateDistance(context.Caster, hero, query, out _))
+                {
+                    continue;
+                }
                 _output(context, new GraphValue(hero.Id));
                 context.Battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, hero.Id, 0,
                     context.Caster.Id, context.Instance.ActionSequence, context.Spec.Slot, hero.Transform.Position, abilityId: context.Spec.AbilityId));
@@ -358,7 +425,9 @@ namespace Moba.Battle
         internal DashNode(AbilityNodeDefinition data, GraphSlots slots, bool directional) : base(data, slots, 1)
         {
             if (!directional || slots.Scope != GraphScope.WindupEnd || data.Speed <= 0)
+            {
                 throw new InvalidDataException("Dash 需要方向目标、正位移速度和前摇结束入口。");
+            }
         }
 
         internal static bool TryEndpoint(BattleHero hero, FixedVector2 direction, FixedPoint range, out FixedVector2 end)
@@ -366,7 +435,10 @@ namespace Moba.Battle
             var start = hero.Transform.Position;
             var query = hero.Battle.GetSystem<BattleNavigationSystem>().Query(hero.Definition.PathingRadius);
             end = start + direction * range;
-            if (!query.TraceSegment(new NavPoint(start), new NavPoint(end), out var hit)) end = hit.Position.Position;
+            if (!query.TraceSegment(new NavPoint(start), new NavPoint(end), out var hit))
+            {
+                end = hit.Position.Position;
+            }
             return end != start;
         }
 
@@ -386,7 +458,10 @@ namespace Moba.Battle
     {
         internal ResetAttackNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
-            if (slots.Scope != GraphScope.WindupEnd) throw new InvalidDataException("重置普攻需要已提交的技能。");
+            if (slots.Scope != GraphScope.WindupEnd)
+            {
+                throw new InvalidDataException("重置普攻需要已提交的技能。");
+            }
         }
 
         protected override bool Execute(AbilityContext context)
@@ -401,7 +476,9 @@ namespace Moba.Battle
         internal AddBasicAttackOverrideNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
             if (slots.Scope == GraphScope.BuffRemove)
+            {
                 throw new InvalidDataException("OnRemove 中的 Buff 已经移除，不能再添加普攻覆盖。");
+            }
         }
 
         protected override bool Execute(BuffContext context) =>
@@ -413,7 +490,9 @@ namespace Moba.Battle
         internal RemoveBasicAttackOverrideNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
             if (slots.Scope == GraphScope.BuffRemove)
+            {
                 throw new InvalidDataException("进入 OnRemove 前已撤销普攻覆盖，不能再执行 RemoveBasicAttackOverride。");
+            }
         }
 
         protected override bool Execute(BuffContext context) => context.Instance.TryRemoveBasicAttackOverride();
@@ -428,17 +507,24 @@ namespace Moba.Battle
         internal AddModifierNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
             if (slots.Scope == GraphScope.BuffRemove)
+            {
                 throw new InvalidDataException("OnRemove 中的 Buff 已经移除，不能再添加属性修正。");
+            }
             _attribute = AbilityNodeDefinition.Parse<BattleAttributeId>(data.Attribute);
             _operation = AbilityNodeDefinition.Parse<BattleModifierOp>(data.Operation);
             if (!BattleEntityAttributeComponent.IsValidModifier(_attribute, _operation))
+            {
                 throw new InvalidDataException($"{_attribute} 不支持 {_operation}。");
+            }
             _magnitude = new GraphExpression(data.Expression, slots);
         }
 
         protected override bool Execute(BuffContext context)
         {
-            if (!_magnitude.TryEvaluate(context, out var value)) return false;
+            if (!_magnitude.TryEvaluate(context, out var value))
+            {
+                return false;
+            }
             try
             {
                 context.Instance.AddModifier(new BattleAttributeModifier(_attribute, _operation, value, Data.Key));
@@ -457,7 +543,9 @@ namespace Moba.Battle
         internal RemoveModifierNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
             if (slots.Scope == GraphScope.BuffRemove)
+            {
                 throw new InvalidDataException("进入 OnRemove 前已撤销全部修正，不能再执行 RemoveModifier。");
+            }
         }
 
         protected override bool Execute(BuffContext context)
@@ -479,7 +567,9 @@ namespace Moba.Battle
         internal RemoveSelfNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
             if (slots.Scope == GraphScope.BuffRemove)
+            {
                 throw new InvalidDataException("OnRemove 中的 Buff 已经移除，不能再执行 RemoveSelf。");
+            }
         }
 
         protected override bool Execute(BuffContext context)
@@ -500,19 +590,29 @@ namespace Moba.Battle
         internal DamageNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
             if (slots.Scope == GraphScope.Ability)
+            {
                 throw new InvalidDataException("施法动作只允许在前摇结束入口提交伤害。");
+            }
             _input = slots.Read(data.Source, AbilityVariableType.Target);
             _type = AbilityNodeDefinition.Parse<BattleDamageType>(data.DamageType);
-            if (data.Penetration < 0) throw new InvalidDataException("穿透不能为负数。");
+            if (data.Penetration < 0)
+            {
+                throw new InvalidDataException("穿透不能为负数。");
+            }
         }
 
         internal override bool Execute(GraphContext context)
         {
             if (!Expression.TryEvaluate(context, out var amount) || amount <= 0 || amount > int.MaxValue ||
-                !context.Resolve(_input(context).Target, out var target) || !target.Life.IsAlive || !BattleTargetRules.IsEnemy(context.Caster, target)) return false;
+                !context.Resolve(_input(context).Target, out var target) || !target.Life.IsAlive || !BattleTargetRules.IsEnemy(context.Caster, target))
+            {
+                return false;
+            }
             if (context is AbilityContext attack && attack.Spec.Ability.AttackType == BasicAttackType.Melee)
+            {
                 context.Battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, target.Id, 0, attack.Caster.Id,
                     attack.Instance.ActionSequence, attack.Spec.Slot, target.Transform.Position, abilityId: attack.Spec.AbilityId));
+            }
             var tags = context is not BuffContext && context.Cast.Spec.Slot == AbilitySlot.BasicAttack ? AttackTags : SkillTags;
             var request = new BattleDamageRequest(context.Origin, target.Id, _type, amount, Data.Penetration, tags);
             context.Battle.GetSystem<BattleSettlementSystem>().Enqueue(request);

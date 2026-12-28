@@ -93,7 +93,10 @@ namespace Moba.Battle
             {
                 throw new ArgumentOutOfRangeException(nameof(amount));
             }
-            if (CurrentHealth == 0) return 0;
+            if (CurrentHealth == 0)
+            {
+                return 0;
+            }
             int restored = Math.Min(amount, MissingMana);
             _attributes.ApplyResourceChange(_attributes.Mana, restored, BattleResourceChangeReason.ManaRestored,
                 report ? BattleEventType.ManaRestored : null);

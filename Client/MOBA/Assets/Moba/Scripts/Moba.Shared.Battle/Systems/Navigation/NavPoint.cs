@@ -37,7 +37,9 @@ namespace Moba.Battle
         {
             if (Math.Max(a.X, b.X) < Math.Min(c.X, d.X) || Math.Min(a.X, b.X) > Math.Max(c.X, d.X)
                 || Math.Max(a.Y, b.Y) < Math.Min(c.Y, d.Y) || Math.Min(a.Y, b.Y) > Math.Max(c.Y, d.Y))
+            {
                 return false;
+            }
             return Math.Sign(Orient(a, b, c)) * Math.Sign(Orient(a, b, d)) <= 0
                 && Math.Sign(Orient(c, d, a)) * Math.Sign(Orient(c, d, b)) <= 0;
         }

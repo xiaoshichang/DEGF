@@ -48,13 +48,19 @@ namespace Moba.Battle
         internal void Begin(AbilitySlot slot, AbilityPhase phase, FixedPoint start, FixedPoint duration,
             uint commandSeq = 0, uint targetId = 0, FixedVector2 point = default)
         {
-            if (Current.ActionSequence != 0) throw new InvalidOperationException("The hero already has an action.");
+            if (Current.ActionSequence != 0)
+            {
+                throw new InvalidOperationException("The hero already has an action.");
+            }
             Set(checked(++LastSequence), slot, phase, start, duration, commandSeq, targetId, point);
         }
 
         internal void ChangePhase(AbilityPhase phase, FixedPoint start, FixedPoint duration, FixedVector2 point = default)
         {
-            if (Current.ActionSequence == 0) throw new InvalidOperationException("No active hero action.");
+            if (Current.ActionSequence == 0)
+            {
+                throw new InvalidOperationException("No active hero action.");
+            }
             Set(Current.ActionSequence, Current.Slot, phase, start, duration, Current.CommandSeq, Current.TargetId, point);
         }
 
@@ -62,7 +68,9 @@ namespace Moba.Battle
             uint commandSeq, uint targetId, FixedVector2 point)
         {
             if (Owner.SimulationMode != BattleEntitySimulationMode.Authority || start < 0 || duration < 0)
+            {
                 throw new InvalidOperationException("Invalid action state.");
+            }
             var hero = (BattleHero)Owner;
             Current = new BattleActionState
             {
@@ -96,10 +104,19 @@ namespace Moba.Battle
         {
             var graph = Instance?.Graph;
             Instance = null;
-            if (interrupted) graph?.AbilityAbortSeq();
-            else graph?.AbilityRecoveryEndSeq();
+            if (interrupted)
+            {
+                graph?.AbilityAbortSeq();
+            }
+            else
+            {
+                graph?.AbilityRecoveryEndSeq();
+            }
             Current = default;
-            if (Owner is BattleHero hero) BattleCommandArbiter.RefreshMovementBlock(hero);
+            if (Owner is BattleHero hero)
+            {
+                BattleCommandArbiter.RefreshMovementBlock(hero);
+            }
         }
 
         protected override void OnUnInit()
@@ -111,7 +128,10 @@ namespace Moba.Battle
 #if DE_DEBUG
         internal void Probe(int step)
         {
-            if (!Owner.GetComponent<BattleEntityLifeComponent>().IsAlive) return;
+            if (!Owner.GetComponent<BattleEntityLifeComponent>().IsAlive)
+            {
+                return;
+            }
             var time = Owner.Battle.Time;
             switch (step)
             {

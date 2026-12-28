@@ -31,9 +31,13 @@ namespace Moba.Battle
             {
                 writer.WriteByte((byte)command.Slot);
                 if (command.Type is BattleCommandType.ReleaseAbility or BattleCommandType.CancelAbility)
+                {
                     writer.WriteVarUInt32(command.BeginCommandSeq);
+                }
                 if (command.Type != BattleCommandType.CancelAbility)
+                {
                     WriteTarget(ref writer, command.Target);
+                }
             }
             return BattleInputCodec.TryEncode(commandSeq, targetFrameID, (byte)command.Type, writer.WrittenSpan,
                 out message, out input);
@@ -75,7 +79,10 @@ namespace Moba.Battle
                 }
                 reader.RequireEnd();
                 var result = decoded.Validate(input.CommandSeq);
-                if (result == BattleCommandResult.Accepted) command = decoded;
+                if (result == BattleCommandResult.Accepted)
+                {
+                    command = decoded;
+                }
                 return result;
             }
             catch (InvalidDataException)

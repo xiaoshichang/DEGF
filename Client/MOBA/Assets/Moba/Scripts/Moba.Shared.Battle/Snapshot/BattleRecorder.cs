@@ -29,7 +29,10 @@ namespace Moba.Battle
             _output = output;
             try
             {
-                if (battle.CurrentFrameID != 0 || battle.Recorder != null) throw new InvalidOperationException("Record from initialization only.");
+                if (battle.CurrentFrameID != 0 || battle.Recorder != null)
+                {
+                    throw new InvalidOperationException("Record from initialization only.");
+                }
                 var init = battle.GetSystem<BattleInitDataSystem>().Data;
                 Write("{\"initial\":");
                 new DataContractJsonSerializer(typeof(BattleCase.InitialState)).WriteObject(output, new BattleCase.InitialState
@@ -93,9 +96,18 @@ namespace Moba.Battle
                 {
                     var change = item.Change;
                     op.Op = change.Kind.ToString();
-                    if (change.Combat != null) change.Combat.Write(op);
-                    else if (change.Handle != 0) op.Handle = change.Handle;
-                    else op.Amount = change.Amount;
+                    if (change.Combat != null)
+                    {
+                        change.Combat.Write(op);
+                    }
+                    else if (change.Handle != 0)
+                    {
+                        op.Handle = change.Handle;
+                    }
+                    else
+                    {
+                        op.Amount = change.Amount;
+                    }
                     if (change.Kind is BattleChangeKind.Add or BattleChangeKind.Update)
                     {
                         op.Attribute = change.Modifier.Attribute.ToString();
@@ -104,7 +116,10 @@ namespace Moba.Battle
                     }
                 }
 #if DE_DEBUG
-                else if (item.Kind == ReplayOperationKind.Probe) op.Probe = item.Probe;
+                else if (item.Kind == ReplayOperationKind.Probe)
+                {
+                    op.Probe = item.Probe;
+                }
 #endif
                 WriteInput(op);
             }
@@ -113,28 +128,40 @@ namespace Moba.Battle
 
         private void WriteInput(BattleCase.Operation op)
         {
-            if (_hasInputs) _output.WriteByte((byte)',');
+            if (_hasInputs)
+            {
+                _output.WriteByte((byte)',');
+            }
             _operation.WriteObject(_output, op);
             _hasInputs = true;
         }
 
         public void EndInitial()
         {
-            if (_battle.CurrentFrameID != 0) throw new InvalidOperationException("Initial setup already ended.");
+            if (_battle.CurrentFrameID != 0)
+            {
+                throw new InvalidOperationException("Initial setup already ended.");
+            }
             FlushInputs(0);
         }
 
         public void EndFrame()
         {
             int step = checked(_count + 1);
-            if ((ulong)step != _battle.CurrentFrameID) throw new InvalidOperationException("Expected consecutive completed steps.");
+            if ((ulong)step != _battle.CurrentFrameID)
+            {
+                throw new InvalidOperationException("Expected consecutive completed steps.");
+            }
             FlushInputs(step);
             _count = step;
         }
 
         public void Dispose()
         {
-            if (_closed) return;
+            if (_closed)
+            {
+                return;
+            }
             _closed = true;
             _battle.Recorder = null;
             try

@@ -49,7 +49,10 @@ namespace Moba.Battle
             Origin = origin;
             Input = new GraphVariables(inputs, values);
             _locals = variables.Length == 0 ? Array.Empty<GraphValue>() : new GraphValue[variables.Length];
-            for (int i = 0; i < variables.Length; ++i) _locals[i] = new GraphValue(variables[i].Type);
+            for (int i = 0; i < variables.Length; ++i)
+            {
+                _locals[i] = new GraphValue(variables[i].Type);
+            }
             Variables = new GraphVariables(variables, _locals);
         }
 

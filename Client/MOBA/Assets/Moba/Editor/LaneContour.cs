@@ -23,7 +23,9 @@ namespace Moba.Editor
         {
             var list = new List<LaneContour>();
             if (root.GetComponentInChildren<BoxCollider>())
+            {
                 throw new InvalidDataException("Use LaneShape for terrain under /Regions.");
+            }
             foreach (var shape in root.GetComponentsInChildren<LaneShape>())
             {
                 foreach (var ring in Extract(shape))
@@ -59,7 +61,10 @@ namespace Moba.Editor
         {
             float bound = radius * (t.TransformVector(Vector3.right).magnitude + t.TransformVector(Vector3.forward).magnitude);
             int count = Mathf.Max(12, Mathf.CeilToInt(Mathf.PI / Mathf.Acos(bound / (bound + CurveError))));
-            if (count > 4096) throw new InvalidDataException($"Curve exceeds map precision at {PathOf(t)}");
+            if (count > 4096)
+            {
+                throw new InvalidDataException($"Curve exceeds map precision at {PathOf(t)}");
+            }
             float r = radius / Mathf.Cos(Mathf.PI / count);
             var points = new Vector2[count];
             for (int i = 0; i < count; ++i)
@@ -90,7 +95,10 @@ namespace Moba.Editor
                     for (int i = 0; i < points.Length; ++i)
                     {
                         yield return Project(t, shape.Kind, Disc(t, points[i], r));
-                        if (i == 0) continue;
+                        if (i == 0)
+                        {
+                            continue;
+                        }
                         Vector2 a = points[i - 1], b = points[i], n = Vector2.Perpendicular(b - a).normalized * r;
                         yield return Project(t, shape.Kind, new[] { a + n, a - n, b - n, b + n });
                     }
@@ -108,7 +116,9 @@ namespace Moba.Editor
             {
                 var v = vertices[i];
                 if (!(Math.Abs(v.x) <= BattleNavigationMap.HalfExtent && Math.Abs(v.y) <= BattleNavigationMap.HalfExtent))
+                {
                     throw new InvalidDataException($"{source} vertex {i} {v} out of bounds.");
+                }
                 points[i] = new NavPoint(Tick(v.x), Tick(v.y));
             }
             long area = 0;
@@ -119,20 +129,35 @@ namespace Moba.Editor
                 var b = points[(i + 1) % count];
                 var c = points[(i + 2) % count];
                 if (a.Equals(b) || (NavPoint.Orient(a, b, c) == 0 && NavPoint.Dot(b, a, c) > 0))
+                {
                     throw new InvalidDataException($"{source} collapsed or folded edge {i} {a} - {b}.");
+                }
                 for (int j = i + 2; j < count; ++j)
                 {
-                    if (i == 0 && j == count - 1) continue;
+                    if (i == 0 && j == count - 1)
+                    {
+                        continue;
+                    }
                     if (NavPoint.SegmentsMeet(a, b, points[j], points[(j + 1) % count]))
+                    {
                         throw new InvalidDataException($"{source} edges {i} and {j} intersect after quantization.");
+                    }
                 }
                 area += NavPoint.Orient(default, a, b);
-                if (a.CompareTo(points[first]) < 0) first = i;
+                if (a.CompareTo(points[first]) < 0)
+                {
+                    first = i;
+                }
             }
-            if (area == 0) throw new InvalidDataException($"{source} has zero area.");
+            if (area == 0)
+            {
+                throw new InvalidDataException($"{source} has zero area.");
+            }
             var ordered = new NavPoint[count];
             for (int i = 0; i < count; ++i)
+            {
                 ordered[i] = points[(first + (area > 0 ? i : -i) + count) % count];
+            }
             return ordered;
         }
 

@@ -50,8 +50,14 @@ namespace Moba.Editor
             _hoverRow = _hoverColumn = -1;
             if (_rect.Contains(mouse) && mouse.x < _rect.x + _label + columns * _width + _lastExtra)
             {
-                if (mouse.y >= _rect.y + _top) _hoverRow = (int)((mouse.y - _rect.y - _top) / _height);
-                if (mouse.x >= _rect.x + _label) _hoverColumn = Math.Min(columns - 1, (int)((mouse.x - _rect.x - _label) / _width));
+                if (mouse.y >= _rect.y + _top)
+                {
+                    _hoverRow = (int)((mouse.y - _rect.y - _top) / _height);
+                }
+                if (mouse.x >= _rect.x + _label)
+                {
+                    _hoverColumn = Math.Min(columns - 1, (int)((mouse.x - _rect.x - _label) / _width));
+                }
             }
         }
 
@@ -63,12 +69,20 @@ namespace Moba.Editor
             if (Event.current.type == EventType.Repaint)
             {
                 EditorGUI.DrawRect(rect, row < 0 || column < 0 ? Header : new Color(0.5f, 0.5f, 0.5f, 0.06f));
-                if (color.a > 0) EditorGUI.DrawRect(rect, color);
+                if (color.a > 0)
+                {
+                    EditorGUI.DrawRect(rect, color);
+                }
                 bool x = column >= 0 && column == _hoverColumn;
                 bool y = row >= 0 && row == _hoverRow;
-                if (x || y) EditorGUI.DrawRect(rect, Highlight);
+                if (x || y)
+                {
+                    EditorGUI.DrawRect(rect, Highlight);
+                }
                 if (x && y)
+                {
                     EditorGUI.DrawRect(new Rect(rect.x, rect.yMax - 2, rect.width, 2), new Color(0.24f, 0.6f, 0.94f));
+                }
             }
             return rect;
         }
@@ -78,7 +92,9 @@ namespace Moba.Editor
             var grid = new BattleRuleMatrix(rows, movement ? 5 : 4, false);
             GUI.Label(grid.Cell(-1, -1), title, Heading);
             for (int i = 0; i < grid._columns; i++)
+            {
                 GUI.Label(grid.Cell(-1, i, i == 4 ? Highlight : default), Operations[i], Heading);
+            }
             return grid;
         }
 
@@ -90,6 +106,7 @@ namespace Moba.Editor
         private static string Effect<T>(int col, string value, string phase = null) where T : struct, Enum
         {
             if (typeof(T) == typeof(BattleExistingMovement))
+            {
                 return value switch
                 {
                     nameof(BattleExistingMovement.Continue) => "允许沿已按住的方向继续移动。",
@@ -97,6 +114,7 @@ namespace Moba.Editor
                     nameof(BattleExistingMovement.Clear) => "清除已有移动方向并停步。阶段结束后不会自动恢复原方向。",
                     _ => null
                 };
+            }
 
             string input = (BattleOperation)col switch
             {
@@ -107,6 +125,7 @@ namespace Moba.Editor
                 _ => throw new ArgumentOutOfRangeException(nameof(col))
             };
             if (typeof(T) == typeof(BattleIntentConflict))
+            {
                 return value switch
                 {
                     nameof(BattleIntentConflict.Keep) => $"{input}通过仲裁后，保留原来的待处理意图。",
@@ -115,6 +134,7 @@ namespace Moba.Editor
                     nameof(BattleIntentConflict.Reject) => $"拒绝{input}，保留原意图和当前动作。",
                     _ => null
                 };
+            }
             return value switch
             {
                 nameof(BattleActionConflict.Allow) => $"允许{input}，该操作不会打断当前动作。",
@@ -142,8 +162,10 @@ namespace Moba.Editor
         {
             var choices = Enum.GetNames(typeof(T));
             if (typeof(T) == typeof(BattleIntentConflict))
+            {
                 choices = choices.Where(name => IntentRuleConfig.Supports((BattleOperation)col,
                     Enum.Parse<BattleIntentConflict>(name))).ToArray();
+            }
             int index = Array.IndexOf(choices, value);
             var rect = Cell(row, col, Tint(value));
             EditorGUIUtility.AddCursorRect(rect, MouseCursor.Link);
@@ -152,7 +174,9 @@ namespace Moba.Editor
             {
                 string tip = Effect<T>(col, value);
                 if (col == (int)BattleOperation.BasicAttack && value is "Replace" or "Interrupt")
+                {
                     tip += "\n重复普攻同一目标时，保留原请求，不打断当前动作。";
+                }
                 GUI.Label(rect, new GUIContent("", tip), GUIStyle.none);
             }
             return next == index ? value : choices[next];
@@ -164,7 +188,10 @@ namespace Moba.Editor
             rule.BasicAttack = Select<BattleIntentConflict>(row, 1, rule.BasicAttack);
             rule.Skill = Select<BattleIntentConflict>(row, 2, rule.Skill);
             rule.Independent = Select<BattleIntentConflict>(row, 3, rule.Independent);
-            if (_columns == 5) Empty(row, 4);
+            if (_columns == 5)
+            {
+                Empty(row, 4);
+            }
         }
 
         internal void Action(int row, ActionRuleConfig rule)
@@ -181,7 +208,9 @@ namespace Moba.Editor
             var grid = new BattleRuleMatrix(rows, 5, false, true);
             GUI.Label(grid.Cell(-1, -1), new GUIContent("phase", nameof(AbilityPhase)), Heading);
             for (int i = 0; i < 4; ++i)
+            {
                 GUI.Label(grid.Cell(-1, i), new GUIContent(((BattleOperation)i).ToString(), Operations[i]), Heading);
+            }
             GUI.Label(grid.Cell(-1, 4), new GUIContent("existingMovement", nameof(BattleExistingMovement)), Heading);
             grid.Empty(0, 4);
             return grid;
@@ -193,31 +222,48 @@ namespace Moba.Editor
             var rect = Cell(row, col, overridden ? Highlight : default);
             string tip;
             if (inactive)
+            {
                 tip = $"本技能当前没有{Title(phase)}阶段，此项不生效。" + (overridden ? "右键可清除覆盖。" : "");
+            }
             else
             {
                 string scope = phase == null ? "本技能等待执行时" : $"{phase}（{Title(phase)}）";
                 tip = $"{scope}\n{Effect<T>(col, value, phase)}";
             }
             GUI.Label(rect, new GUIContent(value ?? "—", tip), overridden ? Overridden : Inherited);
-            if (inactive && !overridden) return;
+            if (inactive && !overridden)
+            {
+                return;
+            }
 
             EditorGUIUtility.AddCursorRect(rect, MouseCursor.Link);
             var ev = Event.current;
-            if (ev.type != EventType.MouseDown || !rect.Contains(ev.mousePosition)) return;
+            if (ev.type != EventType.MouseDown || !rect.Contains(ev.mousePosition))
+            {
+                return;
+            }
             if (ev.button == 1)
             {
                 ev.Use();
-                if (overridden) change(null);
+                if (overridden)
+                {
+                    change(null);
+                }
                 return;
             }
-            if (ev.button != 0 || inactive) return;
+            if (ev.button != 0 || inactive)
+            {
+                return;
+            }
 
             var menu = new GenericMenu();
             foreach (string choice in Enum.GetNames(typeof(T)))
             {
                 if (typeof(T) == typeof(BattleIntentConflict) &&
-                    !IntentRuleConfig.Supports((BattleOperation)col, Enum.Parse<BattleIntentConflict>(choice))) continue;
+                    !IntentRuleConfig.Supports((BattleOperation)col, Enum.Parse<BattleIntentConflict>(choice)))
+                {
+                    continue;
+                }
                 menu.AddItem(new GUIContent(choice), overridden && value == choice, () => change(choice));
             }
             menu.ShowAsContext();
@@ -241,7 +287,10 @@ namespace Moba.Editor
                 var box = new Rect(Mathf.Floor(rect.center.x - 7), Mathf.Floor(rect.center.y - 8), 16, 16);
                 EditorStyles.toggle.Draw(box, GUIContent.none, rect.Contains(Event.current.mousePosition), false, after, false);
             }
-            if (before == after) return false;
+            if (before == after)
+            {
+                return false;
+            }
             keys = after ? (keys ?? Array.Empty<string>()).Append(key).ToArray() : keys.Where(k => k != key).ToArray();
             return true;
         }
@@ -256,7 +305,10 @@ namespace Moba.Editor
             var grid = new BattleRuleMatrix(rules.StatusRules.Length, start + actions.Length, true);
             GUI.Label(grid.Cell(-1, -1), "状态", Heading);
             grid.Group(0, Blocks.Length, "禁止操作");
-            if (tags.Length > 0) grid.Group(Blocks.Length, tags.Length, "标签");
+            if (tags.Length > 0)
+            {
+                grid.Group(Blocks.Length, tags.Length, "标签");
+            }
             grid.Group(start, basic, "打断普攻");
             grid.Group(start + basic, actions.Length - basic, "打断技能");
             for (int col = 0; col < grid._columns; col++)
@@ -270,7 +322,10 @@ namespace Moba.Editor
                     title = tag.DisplayName;
                     tip = name + "\n" + tag.Description;
                 }
-                if (title.Length > 3) title = title.Substring(0, 2) + "…";
+                if (title.Length > 3)
+                {
+                    title = title.Substring(0, 2) + "…";
+                }
                 var rect = new Rect(grid._rect.x + grid._label + col * grid._width, grid._rect.y + 22,
                     grid._width - 1, grid._top - 23);
                 EditorGUI.DrawRect(rect, col == grid._hoverColumn ? Highlight : Header);
@@ -285,18 +340,34 @@ namespace Moba.Editor
                 EditorGUIUtility.AddCursorRect(rect, MouseCursor.Link);
                 // 切换详情不应把配置标记为已修改。
                 bool changed = GUI.changed;
-                if (GUI.Button(rect, name, selected == i ? Heading : Center)) selected = i;
+                if (GUI.Button(rect, name, selected == i ? Heading : Center))
+                {
+                    selected = i;
+                }
                 GUI.changed = changed;
                 for (int j = 0; j < Blocks.Length; j++)
-                    if (grid.Check(i, j, ref row.Block, Blocks[j], $"{name} · 禁止{Title(Blocks[j])}")) selected = i;
+                {
+                    if (grid.Check(i, j, ref row.Block, Blocks[j], $"{name} · 禁止{Title(Blocks[j])}"))
+                    {
+                        selected = i;
+                    }
+                }
                 for (int j = 0; j < tags.Length; j++)
-                    if (grid.Check(i, Blocks.Length + j, ref row.BlockAbilityTags, tags[j], $"{name} · 禁止 {tags[j]}")) selected = i;
+                {
+                    if (grid.Check(i, Blocks.Length + j, ref row.BlockAbilityTags, tags[j], $"{name} · 禁止 {tags[j]}"))
+                    {
+                        selected = i;
+                    }
+                }
                 for (int j = 0; j < actions.Length; j++)
                 {
                     var action = actions[j];
                     string key = action.AbilityType + "." + action.Phase;
                     string tip = $"{name} · 打断{Title(action.AbilityType)}{Title(action.Phase)}";
-                    if (grid.Check(i, start + j, ref row.Interrupt, key, tip)) selected = i;
+                    if (grid.Check(i, start + j, ref row.Interrupt, key, tip))
+                    {
+                        selected = i;
+                    }
                 }
             }
             return selected;

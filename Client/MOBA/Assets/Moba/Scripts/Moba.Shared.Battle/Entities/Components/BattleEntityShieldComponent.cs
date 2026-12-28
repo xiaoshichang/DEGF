@@ -46,16 +46,23 @@ namespace Moba.Battle
         public ulong Add(BattleEffectContext context, BattleShieldType type, int amount, FixedPoint expireTime)
         {
             if (Owner.SimulationMode != BattleEntitySimulationMode.Authority || !Owner.GetComponent<BattleEntityLifeComponent>().IsAlive)
+            {
                 throw new InvalidOperationException("Shields require a living authority.");
+            }
             if (amount <= 0 || expireTime <= Owner.Battle.Time || type > BattleShieldType.Universal)
+            {
                 throw new ArgumentOutOfRangeException(nameof(amount));
+            }
             int index = 0;
             while (index < _shields.Count)
             {
                 var next = _shields[index];
                 bool universal = type == BattleShieldType.Universal;
                 bool nextUniversal = next.Type == BattleShieldType.Universal;
-                if (universal == nextUniversal ? expireTime < next.ExpireTime : nextUniversal) break;
+                if (universal == nextUniversal ? expireTime < next.ExpireTime : nextUniversal)
+                {
+                    break;
+                }
                 index++;
             }
             Adjust(type, amount);
@@ -66,7 +73,10 @@ namespace Moba.Battle
         public bool Remove(ulong handle)
         {
             int index = _shields.FindIndex(s => s.Handle == handle);
-            if (index < 0) return false;
+            if (index < 0)
+            {
+                return false;
+            }
             RemoveAt(index);
             return true;
         }
@@ -74,7 +84,12 @@ namespace Moba.Battle
         internal void Expire(FixedPoint now)
         {
             for (int i = _shields.Count - 1; i >= 0; i--)
-                if (_shields[i].ExpireTime <= now) RemoveAt(i);
+            {
+                if (_shields[i].ExpireTime <= now)
+                {
+                    RemoveAt(i);
+                }
+            }
         }
 
         internal void Clear()
@@ -115,19 +130,28 @@ namespace Moba.Battle
             int absorbed = (int)Math.Min(remaining, available);
             int through = remaining - absorbed;
             Owner.Battle.Events.EnsureCapacity((absorbed > 0 ? 1 : 0) + (through > 0 ? 1 : 0) + (through >= result.HealthBefore ? 1 : 0));
-            if (absorbed == 0) return;
+            if (absorbed == 0)
+            {
+                return;
+            }
 
             var entries = new List<BattleShieldAbsorption>();
             for (int i = 0; i < _shields.Count && remaining > 0; i++)
             {
                 var shield = _shields[i];
                 if (shield.Type == BattleShieldType.Physical && result.Request.Type != BattleDamageType.Physical ||
-                    shield.Type == BattleShieldType.Magical && result.Request.Type != BattleDamageType.Magical) continue;
+                    shield.Type == BattleShieldType.Magical && result.Request.Type != BattleDamageType.Magical)
+                {
+                    continue;
+                }
 
                 int taken = Math.Min(remaining, shield.Remaining);
                 entries.Add(new BattleShieldAbsorption(shield, taken));
                 remaining -= taken;
-                if (shield.Remaining == taken) RemoveAt(i--);
+                if (shield.Remaining == taken)
+                {
+                    RemoveAt(i--);
+                }
                 else
                 {
                     Adjust(shield.Type, -taken);

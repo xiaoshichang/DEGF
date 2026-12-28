@@ -40,8 +40,14 @@ namespace Moba.Battle
         // 所有同步字段写回后再一次性重建方向，避免中间的零向量清除有效余数。
         internal void RestoreControl(in BattleMoveIntent move)
         {
-            if (Control == BattleMovementControl.Manual) _state.RestoreDirection(move.DirectionX, move.DirectionY);
-            else _state.Stop();
+            if (Control == BattleMovementControl.Manual)
+            {
+                _state.RestoreDirection(move.DirectionX, move.DirectionY);
+            }
+            else
+            {
+                _state.Stop();
+            }
         }
 
         /// <summary>出生时直接使用本单位的有效移速。</summary>
@@ -63,7 +69,10 @@ namespace Moba.Battle
         internal void SetManualDirection(in BattleMoveIntent move)
         {
             // 路径积分余数仅权威端持有，切换到摇杆时双端从相同的零余数起步。
-            if (Control == BattleMovementControl.Chase) Stop();
+            if (Control == BattleMovementControl.Chase)
+            {
+                Stop();
+            }
             Control = BattleMovementControl.Manual;
             _state.SetDirection(move.DirectionX, move.DirectionY);
         }
@@ -81,7 +90,10 @@ namespace Moba.Battle
         internal void Advance(BattleEntityTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius)
         {
             StepStart = transform.Position;
-            if (PreviewPaused || !_state.CanAdvance) return;
+            if (PreviewPaused || !_state.CanAdvance)
+            {
+                return;
+            }
 
             var total = _state.Speed + _state.Remainder;
             var distance = total / BattleInstance.FrameRate;
@@ -125,7 +137,9 @@ namespace Moba.Battle
                 var end = traveled < length ? FixedVector2.MoveTowards(origin, target, traveled) : target;
                 // 路径段已校验。沿斜边插值可能偏到墙内一个刻度，按角色本步位置选择合法邻点。
                 if (traveled < length)
+                {
                     end = navigation.Query(radius).Snap(new NavPoint(transform.Position), new NavPoint(end)).Position;
+                }
                 // 目标尚未达到重规划阈值也可能已靠近，本步逐段截停，不能穿过整个射程圆。
                 if (Chase.TargetPosition != Chase.LastTargetPosition
                     && BattleChase.TryEnterRange(transform.Position, end, Chase.TargetPosition, Chase.LastCastRange, out var stop)
@@ -148,7 +162,10 @@ namespace Moba.Battle
                 if (_state.NextCorner == _state.Path.Length)
                 {
                     // 目标已远离旧终点时保持追击控制权，下一步立即换路。
-                    if (BattleTargetRules.IsWithinRange(end, Chase.TargetPosition, Chase.LastCastRange)) Stop();
+                    if (BattleTargetRules.IsWithinRange(end, Chase.TargetPosition, Chase.LastCastRange))
+                    {
+                        Stop();
+                    }
                     return;
                 }
             }

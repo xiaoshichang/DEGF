@@ -35,7 +35,10 @@ public readonly struct ScenarioAssertions(BattleScenario scenario, decimal start
 
     public void Near(ScenarioHero hero, FixedVector2 position, FixedPoint tolerance)
     {
-        if (tolerance < 0) throw new ArgumentOutOfRangeException(nameof(tolerance));
+        if (tolerance < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(tolerance));
+        }
         scenario.Checks.Add(new ScenarioCheck(hero, start, end, any, "Position", $"{position} ± {tolerance}",
             s => FixedVector2.WithinDistance(s.Position, position, tolerance) ? null : s.Position.ToString()));
     }
@@ -72,20 +75,34 @@ public sealed class ScenarioRun : IDisposable
         _input = new BattleScenarioInput(plan);
         _checks = scenario.Checks.ToArray();
         _done = new bool[_checks.Length];
-        foreach (var check in _checks) plan.Id(check.Actor);
+        foreach (var check in _checks)
+        {
+            plan.Id(check.Actor);
+        }
         _changes = scenario.Changes.OrderBy(x => x.Frame).ThenBy(x => x.Time).ToArray();
         var active = new Dictionary<ScenarioModifier, ScenarioHero>();
         foreach (var item in _changes)
         {
             plan.Id(item.Actor);
-            if (item.Change.Kind == BattleChangeKind.Add) active.Add(item.Key, item.Actor);
+            if (item.Change.Kind == BattleChangeKind.Add)
+            {
+                active.Add(item.Key, item.Actor);
+            }
             if (item.Change.Kind is BattleChangeKind.Remove or BattleChangeKind.Update)
             {
                 if (item.Source == null || !active.TryGetValue(item.Source, out var owner) || !ReferenceEquals(owner, item.Actor))
+                {
                     throw new ArgumentException("Modifier requires an active Add operation on the same actor.");
-                if (item.Change.Kind == BattleChangeKind.Remove) active.Remove(item.Source);
+                }
+                if (item.Change.Kind == BattleChangeKind.Remove)
+                {
+                    active.Remove(item.Source);
+                }
             }
-            else if (item.Source != null) throw new ArgumentException("Unexpected modifier source.");
+            else if (item.Source != null)
+            {
+                throw new ArgumentException("Unexpected modifier source.");
+            }
         }
         Runner = new BattleSimulationRunner(init, map, _input);
         try
@@ -125,7 +142,10 @@ public sealed class ScenarioRun : IDisposable
         {
             var item = _changes[_changeIndex++];
             var handle = item.Change.Apply(Hero(item.Actor), item.Source == null ? default : _handles[item.Source]);
-            if (handle.IsValid) _handles.Add(item.Key, handle);
+            if (handle.IsValid)
+            {
+                _handles.Add(item.Key, handle);
+            }
         }
     }
 
@@ -142,17 +162,25 @@ public sealed class ScenarioRun : IDisposable
         for (int i = 0; i < _checks.Length; i++)
         {
             var check = _checks[i];
-            if (_done[i] || frame < check.First) continue;
+            if (_done[i] || frame < check.First)
+            {
+                continue;
+            }
             string? mismatch = check.Compare(Read(check.Actor));
             if (mismatch != null && (!check.Any || frame == check.Last))
+            {
                 throw Failure(check.Actor, $"{check.Start}..{check.End}", check.Field, check.Expected, mismatch);
+            }
             _done[i] = check.Any ? mismatch == null : frame == check.Last;
         }
     }
 
     public void Step()
     {
-        if (Runner.CurrentFrameID >= EndFrame) throw new InvalidOperationException("Scenario already complete.");
+        if (Runner.CurrentFrameID >= EndFrame)
+        {
+            throw new InvalidOperationException("Scenario already complete.");
+        }
         ApplyChanges(Runner.CurrentFrameID + 1);
         Runner.Step();
         _recorder?.EndFrame();
@@ -161,8 +189,10 @@ public sealed class ScenarioRun : IDisposable
             var entry = _plan.Ordered[_checked++];
             var result = Result(entry.Action);
             if (entry.Expected != result.Result || (entry.Status.HasValue && entry.Status != result.Target?.Status))
+            {
                 throw Failure(entry.Action.Hero, entry.Action.Time.ToString(), $"Command #{result.Sequence}",
                     $"{entry.Expected} {entry.Status}", $"{result.Result} {result.Target?.Status} {result.Target?.Failure}");
+            }
         }
         CheckState(Runner.CurrentFrameID);
     }
@@ -171,7 +201,9 @@ public sealed class ScenarioRun : IDisposable
     {
         while (Runner.CurrentFrameID < EndFrame) Step();
         if (_checked != _plan.Ordered.Count || _changeIndex != _changes.Length || _done.Contains(false))
+        {
             throw new ScenarioFailure($"{_scenario.Name} ended with unconsumed inputs, changes or assertions.");
+        }
     }
 
     public void Dispose()

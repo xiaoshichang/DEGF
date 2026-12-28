@@ -23,14 +23,18 @@ namespace Moba.Share.Data
         internal static T Parse<T>(string value, string field) where T : struct, Enum
         {
             if (value == null || !Enum.IsDefined(typeof(T), value))
+            {
                 throw new InvalidDataException($"{field} 的取值无效（{value ?? "缺失"}）。");
+            }
             return Enum.Parse<T>(value);
         }
 
         private static void ValidatePositive(double value, string field)
         {
             if (!(value > 0 && value <= int.MaxValue / 10000.0) || Math.Round(value, 4) != value)
+            {
                 throw new InvalidDataException($"{field}必须为正数，最多四位小数且不能超出定点范围。");
+            }
         }
 
         partial void ValidateConfig()
@@ -39,17 +43,27 @@ namespace Moba.Share.Data
             ValidatePositive(ChaseRepathInterval, "追击重规划间隔（秒）");
             ValidatePositive(ChaseRepathDistance, "追击重规划位移（米）");
             if (IntentRules == null || ActionRules == null || StatusRules == null)
+            {
                 throw new InvalidDataException("意图、动作和状态规则表不能为空。");
+            }
 
             var intents = new HashSet<BattleIntentKind>();
             foreach (var row in IntentRules)
             {
                 var kind = Parse<BattleIntentKind>(row?.Current, "intentRules.current");
-                if (!intents.Add(kind)) throw new InvalidDataException($"重复的意图行 {kind}。");
+                if (!intents.Add(kind))
+                {
+                    throw new InvalidDataException($"重复的意图行 {kind}。");
+                }
                 row.Resolve(null);
             }
             foreach (BattleIntentKind kind in Enum.GetValues(typeof(BattleIntentKind)))
-                if (!intents.Contains(kind)) throw new InvalidDataException($"缺少意图行 {kind}。");
+            {
+                if (!intents.Contains(kind))
+                {
+                    throw new InvalidDataException($"缺少意图行 {kind}。");
+                }
+            }
 
             var actions = new HashSet<(AbilityType, AbilityPhase)>();
             foreach (var row in ActionRules)
@@ -57,13 +71,21 @@ namespace Moba.Share.Data
                 var type = Parse<AbilityType>(row?.AbilityType, "actionRules.abilityType");
                 var phase = Parse<AbilityPhase>(row.Phase, "actionRules.phase");
                 if (!Supports(type, phase) || !actions.Add((type, phase)))
+                {
                     throw new InvalidDataException($"无效或重复的动作行 {type}.{phase}。");
+                }
                 row.Resolve(null);
             }
             foreach (AbilityType type in Enum.GetValues(typeof(AbilityType)))
+            {
                 foreach (AbilityPhase phase in Enum.GetValues(typeof(AbilityPhase)))
+                {
                     if (Supports(type, phase) && !actions.Contains((type, phase)))
+                    {
                         throw new InvalidDataException($"缺少动作行 {type}.{phase}。");
+                    }
+                }
+            }
 
             StatusRuleConfig.ValidateAll(StatusRules);
         }
@@ -81,13 +103,19 @@ namespace Moba.Share.Data
         {
             var conflict = skill.Conflict;
             var intent = Intent(skill.IsBasicAttack ? BattleIntentKind.BasicAttack : BattleIntentKind.Skill);
-            if (conflict?.IntentOverrides != null) intent = conflict.IntentOverrides.Resolve(intent);
+            if (conflict?.IntentOverrides != null)
+            {
+                intent = conflict.IntentOverrides.Resolve(intent);
+            }
 
             var actions = new Dictionary<AbilityPhase, BattleActionRule>();
             foreach (var phase in AbilityConflictConfig.Phases(skill))
             {
                 var action = Action(skill.IsBasicAttack ? AbilityType.BasicAttack : AbilityType.Skill, phase);
-                if (conflict?.ActionOverrides != null) action = conflict.ActionOverrides.Resolve(action);
+                if (conflict?.ActionOverrides != null)
+                {
+                    action = conflict.ActionOverrides.Resolve(action);
+                }
                 var specific = conflict?.PhaseOverrides?.SingleOrDefault(row => row.Phase == phase.ToString());
                 actions.Add(phase, specific?.Resolve(action) ?? action);
             }
@@ -130,10 +158,15 @@ namespace Moba.Share.Data
             BattleIntentConflict Get(BattleOperation op)
             {
                 string value = this[op];
-                if (parent.HasValue && (value == null || value == "Inherit")) return parent.Value[op];
+                if (parent.HasValue && (value == null || value == "Inherit"))
+                {
+                    return parent.Value[op];
+                }
                 var result = BattleRulesConfig.Parse<BattleIntentConflict>(value, $"意图 {Current ?? "Skill"}.{op}");
                 if (!Supports(op, result))
+                {
                     throw new InvalidDataException($"意图 {Current ?? "Skill"}.{op} 不支持 {value}。");
+                }
                 return result;
             }
             return new(Get(BattleOperation.Move), Get(BattleOperation.BasicAttack),

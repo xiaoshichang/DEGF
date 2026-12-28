@@ -24,7 +24,10 @@ internal sealed partial class ContractRun
                 // 通过正式配置装载流程替换单个技能，不改变其他场景共享的定义。
                 var skill = SkillConfig(input.Int("id"));
                 skill.Graph = ReadGraph<AbilityGraphConfig>(input);
-                if (input.TryGetProperty("cooldown", out var cooldown)) skill.CooldownSeconds = cooldown.GetDouble();
+                if (input.TryGetProperty("cooldown", out var cooldown))
+                {
+                    skill.CooldownSeconds = cooldown.GetDouble();
+                }
                 var folder = Directory.CreateTempSubdirectory("MobaGraph-");
                 try
                 {

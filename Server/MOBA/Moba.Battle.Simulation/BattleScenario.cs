@@ -52,12 +52,19 @@ internal sealed class ScenarioPlan
         {
             var frame = BattleScenario.StepAt(action.Time);
             var id = Id(action.Hero);
-            if (Ordered.Count == 0 || Ordered[^1].Frame != frame || Ordered[^1].Executor != id) count = 0;
+            if (Ordered.Count == 0 || Ordered[^1].Frame != frame || Ordered[^1].Executor != id)
+            {
+                count = 0;
+            }
             if (++count > BattleInput.MaxCommandsPerFrame)
+            {
                 throw new ArgumentException($"Input budget exceeded for {action.Hero.Name} at {action.Time}s.");
+            }
             uint seq = sequences[id] = checked(sequences.GetValueOrDefault(id) + 1);
             if (!BattleCommandCodec.TryEncode(seq, frame, action.Build(this), out _, out var input))
+            {
                 throw new ArgumentException($"Invalid command for {action.Hero.Name} at {action.Time}s.");
+            }
             var entry = new ScheduledInput(frame, id, input, action, action.Expected, action.TargetStatus);
             Inputs.Add(action, entry);
             Ordered.Add(entry);
@@ -105,9 +112,14 @@ public sealed class BattleScenario
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         if (seat is < 1 or > BattleSeat.Capacity || _heroes.Any(h => h.Name == name || h.Seat == seat))
+        {
             throw new ArgumentException($"Duplicate name or invalid/duplicate seat: {name}, {seat}.");
+        }
         var facing = direction ?? (seat <= BattleSeat.TeamSize ? FixedVector2.UnitX : -FixedVector2.UnitX);
-        if (facing == default) throw new ArgumentException("Zero spawn direction.");
+        if (facing == default)
+        {
+            throw new ArgumentException("Zero spawn direction.");
+        }
         var actor = new ScenarioHero(name, seat, heroId, position, facing.Normalized);
         _heroes.Add(actor);
         return actor;
@@ -117,7 +129,10 @@ public sealed class BattleScenario
 
     public ScenarioTime At(decimal seconds)
     {
-        if (seconds < 0 || seconds > Duration) throw new ArgumentOutOfRangeException(nameof(seconds));
+        if (seconds < 0 || seconds > Duration)
+        {
+            throw new ArgumentOutOfRangeException(nameof(seconds));
+        }
         return new ScenarioTime(this, seconds);
     }
 
@@ -134,7 +149,10 @@ public sealed class BattleScenario
 
     private ScenarioAssertions Interval(decimal start, decimal end, bool any)
     {
-        if (start <= 0 || end < start || end > Duration) throw new ArgumentException($"Invalid check interval [{start}, {end}].");
+        if (start <= 0 || end < start || end > Duration)
+        {
+            throw new ArgumentException($"Invalid check interval [{start}, {end}].");
+        }
         return new ScenarioAssertions(this, start, end, any);
     }
 
@@ -158,7 +176,10 @@ public sealed class BattleScenario
             var seat = actor == null ? BattleSeat.Fill(i + 1, assets.Heroes) : new BattleSeat(i + 1, Guid.Empty, actor.HeroId);
             var id = ids.Allocate();
             var definition = assets.Heroes[seat.HeroId];
-            if (actor == null) heroes[i] = HeroInitData.AtSpawn(seat, id, definition);
+            if (actor == null)
+            {
+                heroes[i] = HeroInitData.AtSpawn(seat, id, definition);
+            }
             else
             {
                 plan.Ids.Add(actor, id);
@@ -198,7 +219,9 @@ public readonly struct ScenarioTime(BattleScenario scenario, decimal time)
             if (!p.Inputs.TryGetValue(begin, out var item)
                 || BattleCommandCodec.Decode(item.Input, out var command) != BattleCommandResult.Accepted
                 || command.Type != BattleCommandType.BeginAbility)
+            {
                 throw new ArgumentException("Expected an earlier Begin action in this scenario.");
+            }
             return cancel ? BattleCommand.CancelAbility(command.Slot, item.Input.CommandSeq)
                 : BattleCommand.ReleaseAbility(command.Slot, item.Input.CommandSeq, target);
         });

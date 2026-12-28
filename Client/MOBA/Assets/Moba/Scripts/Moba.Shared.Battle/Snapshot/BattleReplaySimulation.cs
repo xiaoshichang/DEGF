@@ -31,8 +31,14 @@ namespace Moba.Battle
             for (int i = 0; i < _frame.Operations.Length; i++)
             {
                 var item = _frame.Operations[i];
-                if (item.Kind == ReplayOperationKind.ClearControl) intents.ClearControl(item.Entity);
-                if (item.Kind != ReplayOperationKind.Command) continue;
+                if (item.Kind == ReplayOperationKind.ClearControl)
+                {
+                    intents.ClearControl(item.Entity);
+                }
+                if (item.Kind != ReplayOperationKind.Command)
+                {
+                    continue;
+                }
                 var result = intents.ProcessInput(item.Entity, item.Input, out var target);
                 _frame.Operations[i] = new ReplayOperation(item.Kind, item.Entity, item.Input, result, target: target);
             }
@@ -53,29 +59,54 @@ namespace Moba.Battle
                 };
                 if (next < phase || (step == 0 && next != 0) || !entities.TryGetEntity(item.Entity, out var entity)
                     || entity is not BattleHero hero)
+                {
                     throw new InvalidDataException($"step={step} invalid {item.Kind} for entity {item.Entity.Value}");
+                }
                 phase = next;
-                if (item.Kind == ReplayOperationKind.Unbind) _battle.GetSystem<BattleIntentSystem>().ClearControl(item.Entity);
-                if (item.Kind == ReplayOperationKind.Change) ApplyChange(hero, item.Change, step);
+                if (item.Kind == ReplayOperationKind.Unbind)
+                {
+                    _battle.GetSystem<BattleIntentSystem>().ClearControl(item.Entity);
+                }
+                if (item.Kind == ReplayOperationKind.Change)
+                {
+                    ApplyChange(hero, item.Change, step);
+                }
             }
-            if (step != 0) _battle.FixedTick(new FixedFrameContext((ulong)step, BattleInstance.FrameRate));
+            if (step != 0)
+            {
+                _battle.FixedTick(new FixedFrameContext((ulong)step, BattleInstance.FrameRate));
+            }
             foreach (var item in frame.Operations)
             {
-                if (item.Kind != ReplayOperationKind.Probe) continue;
+                if (item.Kind != ReplayOperationKind.Probe)
+                {
+                    continue;
+                }
 #if DE_DEBUG
                 var attributes = ((BattleHero)entities.GetEntity(item.Entity)).Attributes;
-                if (item.Probe == -1) attributes.ResetPropertyProbe();
-                else attributes.ApplyPropertyProbe(item.Probe);
+                if (item.Probe == -1)
+                {
+                    attributes.ResetPropertyProbe();
+                }
+                else
+                {
+                    attributes.ApplyPropertyProbe(item.Probe);
+                }
 #else
                 throw new InvalidDataException($"step={step} debug probe in release recording.");
 #endif
             }
-            if (step == 0) _battle.EndInitialSetup();
+            if (step == 0)
+            {
+                _battle.EndInitialSetup();
+            }
             frame.State.FrameEvents = _battle.Events.Completed;
             frame.State.FrameID = (ulong)step;
             frame.State.BattleId = _init.BattleId;
             for (int i = 0; i < _init.Heroes.Count; ++i)
+            {
                 frame.State.HeroStates[i] = ((BattleHero)entities.GetEntity(_init.Heroes[i].EntityId)).CaptureState();
+            }
         }
 
         private void ApplyChange(BattleHero hero, BattleChange change, int step)
@@ -84,15 +115,25 @@ namespace Moba.Battle
             if (change.Kind is BattleChangeKind.Remove or BattleChangeKind.Update)
             {
                 if (!_handles.TryGetValue(key, out var source))
+                {
                     throw new InvalidDataException($"step={step} entity={hero.Id.Value} unknown modifier {change.Handle}");
+                }
                 change.Apply(hero, source);
-                if (change.Kind == BattleChangeKind.Remove) _handles.Remove(key);
+                if (change.Kind == BattleChangeKind.Remove)
+                {
+                    _handles.Remove(key);
+                }
                 return;
             }
             var handle = change.Apply(hero);
             if (handle.Value != change.Handle)
+            {
                 throw new InvalidDataException($"step={step} entity={hero.Id.Value} expected modifier {change.Handle}, actual {handle.Value}");
-            if (handle.IsValid) _handles.Add(key, handle);
+            }
+            if (handle.IsValid)
+            {
+                _handles.Add(key, handle);
+            }
         }
 
         public void Dispose() => _battle.UnInit();

@@ -45,7 +45,10 @@ namespace Moba.Editor
             foreach (char ch in term)
             {
                 int index = text.IndexOf(ch, start);
-                if (index < 0) return false;
+                if (index < 0)
+                {
+                    return false;
+                }
                 start = index + 1;
             }
             return true;
@@ -85,7 +88,9 @@ namespace Moba.Editor
                     GUIUtility.ExitGUI();
                 }
                 if (_results.Length > 0 && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter))
+                {
                     Choose(_index);
+                }
                 if (_results.Length > 0 && (e.keyCode == KeyCode.UpArrow || e.keyCode == KeyCode.DownArrow))
                 {
                     _index = Mathf.Clamp(_index + (e.keyCode == KeyCode.UpArrow ? -1 : 1), 0, _results.Length - 1);
@@ -95,7 +100,10 @@ namespace Moba.Editor
             }
 
             string query = _search.OnGUI(new Rect(8, 7, rect.width - 16, 19), _query);
-            if (query != _query) Filter(query);
+            if (query != _query)
+            {
+                Filter(query);
+            }
             GUI.Label(new Rect(8, 28, rect.width - 16, 20), $"搜索 ID、名称或描述    ·    {_results.Length} 个技能", EditorStyles.miniLabel);
             if (_results.Length == 0)
             {
@@ -109,7 +117,10 @@ namespace Moba.Editor
             {
                 var ability = _results[i];
                 var row = new Rect(0, i * RowHeight, content.width, RowHeight);
-                if (i == _index) EditorGUI.DrawRect(row, new Color(0.2f, 0.53f, 0.9f, 0.28f));
+                if (i == _index)
+                {
+                    EditorGUI.DrawRect(row, new Color(0.2f, 0.53f, 0.9f, 0.28f));
+                }
                 GUI.Label(new Rect(10, row.y + 2, row.width - 20, 19), $"{ability.Id}   {ability.Name}", EditorStyles.boldLabel);
                 GUI.Label(new Rect(10, row.y + 21, row.width - 20, 32), ability.Description, EditorStyles.wordWrappedMiniLabel);
                 if (GUI.Button(row, new GUIContent("", ability.Description), GUIStyle.none))

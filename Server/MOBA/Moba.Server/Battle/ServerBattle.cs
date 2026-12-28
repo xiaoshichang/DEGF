@@ -86,7 +86,10 @@ public sealed class ServerBattle
     private void StartRecording()
     {
         var directory = Environment.GetEnvironmentVariable("MOBA_REPLAY_DIR");
-        if (string.IsNullOrWhiteSpace(directory)) return;
+        if (string.IsNullOrWhiteSpace(directory))
+        {
+            return;
+        }
         try
         {
             Directory.CreateDirectory(directory);

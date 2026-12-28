@@ -16,14 +16,23 @@ namespace Moba.Client
         internal void Received(BattleFrameSnapshotType type, int bytes)
         {
             Snapshots.Record(bytes);
-            if (type == BattleFrameSnapshotType.Full) ++Full;
-            else ++Delta;
+            if (type == BattleFrameSnapshotType.Full)
+            {
+                ++Full;
+            }
+            else
+            {
+                ++Delta;
+            }
         }
 
         internal void Update()
         {
             long now = MonotonicTime.NowMicroseconds / 1000;
-            if (now - _start < 1000) return;
+            if (now - _start < 1000)
+            {
+                return;
+            }
             Inputs.ClosePeriod(now - _start);
             Snapshots.ClosePeriod(now - _start);
             _start = now;

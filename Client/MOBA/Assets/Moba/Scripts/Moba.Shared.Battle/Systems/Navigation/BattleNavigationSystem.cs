@@ -20,12 +20,16 @@ namespace Moba.Battle
         {
             Battle.GetSystem<BattleCollisionSystem>().RegisterTerrain(Map);
             foreach (var mesh in Map.Surfaces)
+            {
                 _paths.Add(FixedPoint.FromRaw(mesh.RadiusTicks), new NavMeshPathfinder(mesh));
+            }
             foreach (var hero in Battle.GetSystem<BattleInitDataSystem>().Heroes)
             {
                 var mesh = Map.Surface(hero.PathingRadius);
                 if (mesh.FindTriangle(new NavPoint(hero.SpawnPosition)) < 0)
+                {
                     throw new InvalidOperationException($"Blocked spawn at seat {hero.Seat.SeatId}: {hero.SpawnPosition}.");
+                }
             }
         }
 

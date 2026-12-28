@@ -22,8 +22,14 @@ namespace Moba.Battle
             Array.Sort(tags, (a, b) => a.Id.CompareTo(b.Id));
             for (int i = 0; i < tags.Length; i++)
             {
-                if (!tags[i].IsValid) throw new InvalidDataException("不能添加无效标签。");
-                if (i > 0 && tags[i] == tags[i - 1]) throw new InvalidDataException($"重复标签 '{tags[i]}'。");
+                if (!tags[i].IsValid)
+                {
+                    throw new InvalidDataException("不能添加无效标签。");
+                }
+                if (i > 0 && tags[i] == tags[i - 1])
+                {
+                    throw new InvalidDataException($"重复标签 '{tags[i]}'。");
+                }
             }
         }
 
@@ -36,7 +42,10 @@ namespace Moba.Battle
             for (int i = 0; i < names.Length; i++)
             {
                 var tag = BattleTagRegistry.Get(names[i]);
-                if (!tag.Matches(root)) throw new InvalidDataException($"标签 '{tag}' 不属于 {root}。");
+                if (!tag.Matches(root))
+                {
+                    throw new InvalidDataException($"标签 '{tag}' 不属于 {root}。");
+                }
                 _tags[i] = tag;
             }
             ValidateAndSort(_tags);
@@ -45,14 +54,24 @@ namespace Moba.Battle
         public bool HasTag(BattleTag tag)
         {
             for (int i = 0; i < Count; i++)
-                if (_tags[i].Matches(tag)) return true;
+            {
+                if (_tags[i].Matches(tag))
+                {
+                    return true;
+                }
+            }
             return false;
         }
 
         public bool HasTagExact(BattleTag tag)
         {
             for (int i = 0; i < Count; i++)
-                if (_tags[i] == tag) return true;
+            {
+                if (_tags[i] == tag)
+                {
+                    return true;
+                }
+            }
             return false;
         }
 
@@ -66,8 +85,14 @@ namespace Moba.Battle
             for (int i = 0; i < tags.Count; i++)
             {
                 bool found = exact ? HasTagExact(tags[i]) : HasTag(tags[i]);
-                if (all && !found) return false;
-                if (!all && found) return true;
+                if (all && !found)
+                {
+                    return false;
+                }
+                if (!all && found)
+                {
+                    return true;
+                }
             }
             return all;
         }

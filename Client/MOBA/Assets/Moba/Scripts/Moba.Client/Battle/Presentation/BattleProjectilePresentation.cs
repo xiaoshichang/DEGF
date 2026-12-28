@@ -21,7 +21,10 @@ namespace Moba.Client
         private void Projectile(in BattlePresentationFrame frame, int caster, in BattleHeroState state, BattleProjectileState shot)
         {
             var cue = ProjectileCue(shot);
-            if (cue == null) return;
+            if (cue == null)
+            {
+                return;
+            }
             var position = shot.Position;
             var direction = shot.Step;
             if (shot.Slot == AbilitySlot.BasicAttack)
@@ -31,7 +34,10 @@ namespace Moba.Client
                     _initial[caster].Definition.Resolve(shot.Slot, shot.AbilityId).Graph.ProjectileSpeed(shot.NodeId), frame.RenderAlpha);
                 direction = end.Position - position;
             }
-            else if (frame.RenderAlpha < 1) position = LinearProjectilePosition(shot, frame.RenderAlpha);
+            else if (frame.RenderAlpha < 1)
+            {
+                position = LinearProjectilePosition(shot, frame.RenderAlpha);
+            }
             var pose = BattleHeroPose.ToPose(position, direction == FixedVector2.Zero ? state.Direction : direction);
             Sustain(cue, ProjectileSource(caster, shot, pose), frame.RenderSeconds, StepTime(shot.LaunchTime), 0);
         }

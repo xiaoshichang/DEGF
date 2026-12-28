@@ -29,7 +29,10 @@ namespace Moba.Battle
         internal static BattleActionRule? CurrentRule(BattleHero hero)
         {
             var action = hero.Action.Current;
-            if (action.ActionSequence == 0) return null;
+            if (action.ActionSequence == 0)
+            {
+                return null;
+            }
             var rules = hero.Definition.ConflictRules[hero.Definition.Resolve(action.Slot, action.AbilityId)];
             return rules.TryGetAction(action.Phase, out var row) ? row : null;
         }

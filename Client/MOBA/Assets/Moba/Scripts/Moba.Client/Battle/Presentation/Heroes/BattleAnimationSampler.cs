@@ -24,7 +24,9 @@ namespace Moba.Client
             {
                 _graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
                 for (int i = 0; i < views.Length; ++i)
+                {
                     _tracks[i] = new Track(_graph, views[i].Model, heroes[i]);
+                }
                 _graph.Play();
                 // 首份联机快照到达前先显示待机姿势。
                 _graph.Evaluate(0);
@@ -41,7 +43,10 @@ namespace Moba.Client
         {
             // 暂停和权威播放耗尽时保留姿势。预测即使在相同时刻也可能因校正而变化。
             bool authoritative = cues.Count == 0 && predictedSlot < 0 && !frame.AttackWindup.HasValue;
-            if (authoritative && frame.RenderSeconds == _lastAuthoritativeSeconds) return;
+            if (authoritative && frame.RenderSeconds == _lastAuthoritativeSeconds)
+            {
+                return;
+            }
             for (int i = 0; i < _tracks.Length; ++i)
             {
                 if (cues.TryGetValue(i, out var cue) &&
@@ -52,11 +57,17 @@ namespace Moba.Client
                 }
                 _tracks[i].ResetCue();
                 if (i == frame.PredictedSlot && frame.AttackWindup is double windup)
+                {
                     _tracks[i].SampleWindup(windup);
+                }
                 else if (i == predictedSlot)
+                {
                     _tracks[i].Sample(frame.PredictedPrevious, frame.PredictedCurrent, frame.LocalAlpha, frame.PredictedSeconds);
+                }
                 else
+                {
                     _tracks[i].Sample(frame.Heroes[i], frame.NextHeroes[i], frame.RenderAlpha, frame.RenderSeconds);
+                }
             }
             _graph.Evaluate(0);
             _lastAuthoritativeSeconds = authoritative ? frame.RenderSeconds : -1;
@@ -64,7 +75,10 @@ namespace Moba.Client
 
         public void Dispose()
         {
-            if (_graph.IsValid()) _graph.Destroy();
+            if (_graph.IsValid())
+            {
+                _graph.Destroy();
+            }
         }
 
         private sealed class Track
@@ -129,27 +143,40 @@ namespace Moba.Client
                     _cuePlayable = AnimationClipPlayable.Create(graph, clip);
                     graph.Connect(_cuePlayable, 0, _mixer, 4);
                 }
-                for (int i = 0; i < 4; ++i) _mixer.SetInputWeight(i, 0);
+                for (int i = 0; i < 4; ++i)
+                {
+                    _mixer.SetInputWeight(i, 0);
+                }
                 _mixer.SetInputWeight(4, 1);
                 _cuePlayable.SetTime(seconds);
             }
 
             internal void ResetCue()
             {
-                if (_cueClip != null) _mixer.SetInputWeight(4, 0);
+                if (_cueClip != null)
+                {
+                    _mixer.SetInputWeight(4, 0);
+                }
             }
 
             private static AnimationClip FindClip(AnimationClip[] clips, string suffix)
             {
                 foreach (var clip in clips)
-                    if (clip.name.EndsWith(suffix, StringComparison.Ordinal)) return clip;
+                {
+                    if (clip.name.EndsWith(suffix, StringComparison.Ordinal))
+                    {
+                        return clip;
+                    }
+                }
                 throw new InvalidOperationException($"Missing battle animation {suffix}.");
             }
 
             internal void SampleWindup(double progress)
             {
                 for (int i = 0; i < 4; ++i)
+                {
                     _mixer.SetInputWeight(i, i == (int)BattleAnimationType.Attack ? 1f : 0f);
+                }
                 _attack.SetTime(_attackLength * _releasePoint * progress);
             }
 
@@ -168,9 +195,14 @@ namespace Moba.Client
                 double blend = current.Type == BattleAnimationType.Attack || previous.Type == BattleAnimationType.Attack ? 0.06 : BlendSeconds;
                 float weight = snap ? 1f : Mathf.Clamp01((float)(elapsed / blend));
                 for (int i = 0; i < 4; i++)
+                {
                     _mixer.SetInputWeight(i, i == (int)current.Type ? weight : i == (int)previous.Type ? 1f - weight : 0f);
+                }
                 SampleClip(current, seconds, hero.Action);
-                if (weight < 1f) SampleClip(previous, seconds);
+                if (weight < 1f)
+                {
+                    SampleClip(previous, seconds);
+                }
             }
 
             private void SampleClip(BattleAnimationState state, double seconds, BattleActionState action = default)
@@ -184,9 +216,18 @@ namespace Moba.Client
                     var recovery = ability.RecoverySeconds;
                     _attack.SetTime(_attackLength * BattleAttackSampling.ClipProgress(state.StartTime, windup, recovery, seconds, _releasePoint));
                 }
-                else if (type == BattleAnimationType.Death) _death.SetTime(Math.Min(time, _deathLength));
-                else if (type == BattleAnimationType.Run) _run.SetTime(time % _runLength);
-                else _idle.SetTime(time % _idleLength);
+                else if (type == BattleAnimationType.Death)
+                {
+                    _death.SetTime(Math.Min(time, _deathLength));
+                }
+                else if (type == BattleAnimationType.Run)
+                {
+                    _run.SetTime(time % _runLength);
+                }
+                else
+                {
+                    _idle.SetTime(time % _idleLength);
+                }
             }
         }
     }

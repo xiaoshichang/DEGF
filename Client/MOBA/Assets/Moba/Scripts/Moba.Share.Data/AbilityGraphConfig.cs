@@ -36,18 +36,27 @@ namespace Moba.Share.Data
         {
             if (ability.InputMode is nameof(AbilityInputMode.Hold) or nameof(AbilityInputMode.Charge) or nameof(AbilityInputMode.Toggle)
                 || ability.Conflict?.Group == AbilityActivationGroup.Independent || ability.MaxCharges != 0)
+            {
                 throw new InvalidDataException("首版节点图仅支持独占、普通冷却的单次施法。");
+            }
             var sequences = new int[(int)AbilityCallback.AbilityAbortSeq + 1][];
-            for (int i = 0; i < sequences.Length; ++i) sequences[i] = Sequence((AbilityCallback)i);
+            for (int i = 0; i < sequences.Length; ++i)
+            {
+                sequences[i] = Sequence((AbilityCallback)i);
+            }
             var graph = new AbilityGraphDefinition(AbilityVariableConfig.Build(Variables), sequences,
                 AbilityNodeConfig.Build(Nodes), ability.TargetType == nameof(AbilityTargetType.Direction),
                 ability.IsBasicAttack ? Enum.Parse<BasicAttackType>(ability.AttackType) : null);
             if (graph.HasCircle && (ability.TargetType != nameof(AbilityTargetType.Point) || ability.Shape.Radius <= 0))
+            {
                 throw new InvalidDataException("ForEachEnemyInCircle 需要 Point 目标和正数半径。");
+            }
             if (graph.HasDash && (ability.ManaCostTiming != AbilityCastTiming.WindupEnd ||
                 ability.CooldownStartTiming != AbilityCastTiming.WindupEnd ||
                 !ability.ResolveTags().HasTag(BattleTags.Ability_Skill_Displacement)))
+            {
                 throw new InvalidDataException("Dash 需要位移标签，扣蓝和冷却必须在前摇结束时提交。");
+            }
             return graph;
         }
     }
@@ -86,7 +95,10 @@ namespace Moba.Share.Data
     {
         internal static AbilityVariableDefinition[] Build(AbilityVariableConfig[] declarations)
         {
-            if (declarations == null) return Array.Empty<AbilityVariableDefinition>();
+            if (declarations == null)
+            {
+                return Array.Empty<AbilityVariableDefinition>();
+            }
             var result = new AbilityVariableDefinition[declarations.Length];
             for (int i = 0; i < result.Length; ++i)
             {
@@ -216,15 +228,22 @@ namespace Moba.Share.Data
 
         internal static AbilityNodeDefinition[] Build(AbilityNodeConfig[] nodes)
         {
-            if (nodes == null || nodes.Length is 0 or > 128) throw new InvalidDataException("节点图需要 1～128 个节点。");
+            if (nodes == null || nodes.Length is 0 or > 128)
+            {
+                throw new InvalidDataException("节点图需要 1～128 个节点。");
+            }
             var result = new AbilityNodeDefinition[nodes.Length];
             for (int i = 0; i < result.Length; ++i)
             {
                 var n = nodes[i] ?? throw new InvalidDataException("节点不能为空。");
                 if (!AbilityConfig.ValidNumber(n.Speed) || !AbilityConfig.ValidNumber(n.Range) || !AbilityConfig.ValidNumber(n.Width))
+                {
                     throw new InvalidDataException($"节点 {n.Id} 的速度、射程或宽度无效。");
+                }
                 if (!AbilityConfig.ValidNumber(n.Duration) || !AbilityConfig.ValidNumber(n.TickInterval))
+                {
                     throw new InvalidDataException($"节点 {n.Id} 的持续时间或周期间隔无效。");
+                }
                 result[i] = new AbilityNodeDefinition(n.Id, n.Type, n.Children, n.Output, n.Source, n.Attribute, n.Expression,
                     n.Limit, (FixedPoint)n.Speed, n.DamageType, n.Penetration, n.OnLaunch, n.OnHit, n.OnDestroy,
                     AbilityVariableConfig.Build(n.Inputs), AbilityVariableConfig.Build(n.Variables),

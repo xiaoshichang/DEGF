@@ -34,12 +34,21 @@ namespace Moba.Battle
         {
             _entries.Clear();
             int origin = _mesh.FindTriangle(start);
-            if (origin < 0) return Array.Empty<FixedVector2>();
+            if (origin < 0)
+            {
+                return Array.Empty<FixedVector2>();
+            }
             int region = _mesh.Region(origin);
             var end = _query.ProjectPoint(target, region);
-            if (_query.CanMove(start, end)) return new[] { end.Position };
+            if (_query.CanMove(start, end))
+            {
+                return new[] { end.Position };
+            }
             int goal = _mesh.FindTriangle(end, region);
-            if (!Search(origin, goal, start, end)) return Array.Empty<FixedVector2>();
+            if (!Search(origin, goal, start, end))
+            {
+                return Array.Empty<FixedVector2>();
+            }
             Funnel(start, end);
 
             var path = new FixedVector2[_corners.Count];
@@ -48,7 +57,9 @@ namespace Moba.Battle
             {
                 var point = _corners[i];
                 if (!_query.CanMove(previous, point))
+                {
                     throw new InvalidDataException($"Invalid funnel segment {previous} to {point}.");
+                }
                 path[i] = point.Position;
                 previous = point;
             }
@@ -83,10 +94,16 @@ namespace Moba.Battle
             while (_heap.Count != 0)
             {
                 var (f, h, id) = Pop();
-                if (_cost[id] != f - h) continue;
+                if (_cost[id] != f - h)
+                {
+                    continue;
+                }
                 if (id / 3 == goal)
                 {
-                    for (int i = id; i >= 0; i = _parent[i]) _entries.Add(i);
+                    for (int i = id; i >= 0; i = _parent[i])
+                    {
+                        _entries.Add(i);
+                    }
                     _entries.Reverse();
                     return true;
                 }
@@ -99,10 +116,16 @@ namespace Moba.Battle
                 for (int e = triangle * 3; e < triangle * 3 + 3; ++e)
                 {
                     int next = _mesh.Across(e);
-                    if (e == entry || next < 0) continue;
+                    if (e == entry || next < 0)
+                    {
+                        continue;
+                    }
                     var mid = Mid(next);
                     long g = cost + Distance(from, mid, true);
-                    if (_visits[next] == _search && _cost[next] <= g) continue;
+                    if (_visits[next] == _search && _cost[next] <= g)
+                    {
+                        continue;
+                    }
                     _visits[next] = _search;
                     _cost[next] = g;
                     _parent[next] = entry;
@@ -120,7 +143,10 @@ namespace Moba.Battle
             while (i > 0)
             {
                 int parent = (i - 1) / 2;
-                if (_heap[parent].CompareTo(item) <= 0) break;
+                if (_heap[parent].CompareTo(item) <= 0)
+                {
+                    break;
+                }
                 _heap[i] = _heap[parent];
                 i = parent;
             }
@@ -132,13 +158,22 @@ namespace Moba.Battle
             var first = _heap[0];
             var last = _heap[_heap.Count - 1];
             _heap.RemoveAt(_heap.Count - 1);
-            if (_heap.Count == 0) return first;
+            if (_heap.Count == 0)
+            {
+                return first;
+            }
             int i = 0;
             while (i * 2 + 1 < _heap.Count)
             {
                 int child = i * 2 + 1;
-                if (child + 1 < _heap.Count && _heap[child + 1].CompareTo(_heap[child]) < 0) ++child;
-                if (last.CompareTo(_heap[child]) <= 0) break;
+                if (child + 1 < _heap.Count && _heap[child + 1].CompareTo(_heap[child]) < 0)
+                {
+                    ++child;
+                }
+                if (last.CompareTo(_heap[child]) <= 0)
+                {
+                    break;
+                }
                 _heap[i] = _heap[child];
                 i = child;
             }
@@ -193,10 +228,15 @@ namespace Moba.Battle
             void Add(NavPoint p)
             {
                 var last = _corners.Count == 0 ? start : _corners[^1];
-                if (last.Equals(p)) return;
+                if (last.Equals(p))
+                {
+                    return;
+                }
                 var previous = _corners.Count < 2 ? start : _corners[^2];
                 if (_corners.Count > 0 && NavPoint.Orient(previous, last, p) == 0 && NavPoint.Dot(last, previous, p) <= 0)
+                {
                     _corners.RemoveAt(_corners.Count - 1);
+                }
                 _corners.Add(p);
             }
         }

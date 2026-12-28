@@ -53,7 +53,9 @@ namespace Moba.Client
                 float x = i < 6 ? -180 : 180;
                 float y = 40 - (i % 6) * 40;
                 if (i % 2 == 0)
+                {
                     Fill(Create(panel, "Row", Center, new(x, y), new(344, 40)), new Color32(38, 64, 86, 110));
+                }
                 Text(layout, panel, Labels[i], x - 66, y, 188, 19, Muted);
                 _values[i] = Text(layout, panel, "", x + 96, y, 128, 20, Color.white, true);
             }
@@ -87,14 +89,20 @@ namespace Moba.Client
         {
             _controls = controls;
             _heroes = heroes;
-            if (_controls != null) _controls.Cancelled += Hide;
+            if (_controls != null)
+            {
+                _controls.Cancelled += Hide;
+            }
             _title.text = heroName;
         }
 
         internal void Unbind()
         {
             Hide();
-            if (_controls != null) _controls.Cancelled -= Hide;
+            if (_controls != null)
+            {
+                _controls.Cancelled -= Hide;
+            }
             _controls = null;
             _heroes = null;
         }
@@ -102,7 +110,9 @@ namespace Moba.Client
         public void OnPointerDown(PointerEventData e)
         {
             if (_pointer.HasValue || e.button != PointerEventData.InputButton.Left || _heroes == null || _controls?.CanControl == false)
+            {
                 return;
+            }
 
             if (_controls?.Abilities?.SelectingAlly == true)
             {
@@ -120,7 +130,10 @@ namespace Moba.Client
             if (e.button == PointerEventData.InputButton.Left && _controls?.Abilities?.SelectingAlly == true)
             {
                 var abilities = _controls.Abilities;
-                if (abilities.State.PointerId == e.pointerId && BattleAbilityButton.Cancelled(e)) abilities.Cancel();
+                if (abilities.State.PointerId == e.pointerId && BattleAbilityButton.Cancelled(e))
+                {
+                    abilities.Cancel();
+                }
                 else
                 {
                     bool outside = !RectTransformUtility.RectangleContainsScreenPoint((RectTransform)transform, e.position);
@@ -128,21 +141,29 @@ namespace Moba.Client
                 }
             }
             if (_pointer == e.pointerId && e.button == PointerEventData.InputButton.Left)
+            {
                 Hide();
+            }
         }
 
         private void OnDisable() => Hide();
 
         private void Hide()
         {
-            if (!_pointer.HasValue) return;
+            if (!_pointer.HasValue)
+            {
+                return;
+            }
             _pointer = null;
             _panel.SetActive(false);
         }
 
         internal void Refresh()
         {
-            if (!_pointer.HasValue) return;
+            if (!_pointer.HasValue)
+            {
+                return;
+            }
             var a = _heroes.LocalAttributes;
             if (_first || _lastHealth != (a.Health, a.MaxHealth))
             {
@@ -173,7 +194,10 @@ namespace Moba.Client
 
         private void SetValue(int index, decimal value, string suffix = "")
         {
-            if (!_first && value == _last[index]) return;
+            if (!_first && value == _last[index])
+            {
+                return;
+            }
             _last[index] = value;
             _values[index].text = value.ToString("0.####", CultureInfo.InvariantCulture) + suffix;
         }

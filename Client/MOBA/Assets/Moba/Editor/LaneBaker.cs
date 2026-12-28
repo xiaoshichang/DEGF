@@ -42,9 +42,15 @@ namespace Moba.Editor
                 int[] radii = null;
                 report.Run(1, () =>
                 {
-                    if (scene.path != ScenePath) throw new InvalidOperationException("Open the MOBA Lane authoring scene first.");
+                    if (scene.path != ScenePath)
+                    {
+                        throw new InvalidOperationException("Open the MOBA Lane authoring scene first.");
+                    }
                     var regions = GameObject.Find("/Regions");
-                    if (!regions) throw new InvalidDataException("Missing /Regions in Lane.");
+                    if (!regions)
+                    {
+                        throw new InvalidDataException("Missing /Regions in Lane.");
+                    }
                     Physics.SyncTransforms();
                     contours = LaneContour.Collect(regions.transform);
                     report.Detail("scene.jsonl", contours.Select(c => JsonUtility.ToJson(c)));
@@ -98,13 +104,17 @@ namespace Moba.Editor
                     {
                         var decoded = BattleNavigationMap.Read(stream);
                         if (decoded.Surfaces.Count != meshes.Count || surface.ContentHash != decoded.ContentHash)
+                        {
                             throw new InvalidDataException("MNAV readback differs from source.");
+                        }
                         for (int i = 0; i < meshes.Count; ++i)
                         {
                             var check = decoded.Surfaces[i];
                             if (check.RadiusTicks != meshes[i].RadiusTicks || check.TriangleCount != meshes[i].TriangleCount ||
                                 !LaneSurfaceCheck.CheckSpawns(check).SequenceEqual(LaneSurfaceCheck.CheckSpawns(meshes[i])))
+                            {
                                 throw new InvalidDataException($"MNAV readback differs for radius {meshes[i].RadiusTicks}.");
+                            }
                         }
                     }
                     report.Record(path);
@@ -113,7 +123,9 @@ namespace Moba.Editor
                 if (previewOnly)
                 {
                     foreach (var mesh in meshes)
+                    {
                         Debug.Log($"Lane R={mesh.RadiusTicks}: {mesh.TriangleCount} triangles, {mesh.BoundaryCount} boundary edges.");
+                    }
                     report.publication = "Preview";
                     return surface;
                 }
@@ -122,8 +134,14 @@ namespace Moba.Editor
             }
             finally
             {
-                if (root != null) Object.DestroyImmediate(root);
-                if (scenery?.FoundationMesh && !AssetDatabase.Contains(scenery.FoundationMesh)) Object.DestroyImmediate(scenery.FoundationMesh);
+                if (root != null)
+                {
+                    Object.DestroyImmediate(root);
+                }
+                if (scenery?.FoundationMesh && !AssetDatabase.Contains(scenery.FoundationMesh))
+                {
+                    Object.DestroyImmediate(scenery.FoundationMesh);
+                }
                 report.Finish();
             }
         }
@@ -141,36 +159,69 @@ namespace Moba.Editor
             try
             {
                 var cover = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
-                if (!cover) throw new InvalidDataException("Missing LaneCover.asset.");
+                if (!cover)
+                {
+                    throw new InvalidDataException("Missing LaneCover.asset.");
+                }
                 EditorUtility.CopySerialized(mesh, cover);
                 AssetDatabase.SaveAssetIfDirty(cover);
                 AssetDatabase.ImportAsset(meshPath, ImportAssetOptions.ForceSynchronousImport);
                 cover = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
                 foreach (var filter in root.GetComponentsInChildren<MeshFilter>())
-                    if (filter.sharedMesh == mesh) filter.sharedMesh = cover;
+                {
+                    if (filter.sharedMesh == mesh)
+                    {
+                        filter.sharedMesh = cover;
+                    }
+                }
                 // Unity 覆盖预制体时按名称匹配旧对象。重复的碎石和子网格也要有唯一名称。
                 int ordinal = 0;
                 foreach (var child in root.GetComponentsInChildren<Transform>(true))
-                    if (child != root.transform) child.name += $"_{++ordinal}";
+                {
+                    if (child != root.transform)
+                    {
+                        child.name += $"_{++ordinal}";
+                    }
+                }
                 var preview = GameObject.Find("/Lane");
                 if (preview && PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(preview) != prefabPath)
+                {
                     throw new InvalidDataException("Unexpected /Lane object in authoring scene.");
+                }
                 root.name = "Lane";
                 var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
-                if (!prefab) throw new IOException("Failed to export Lane.prefab.");
+                if (!prefab)
+                {
+                    throw new IOException("Failed to export Lane.prefab.");
+                }
                 Object.DestroyImmediate(root);
                 File.Copy(candidate, bytesPath, true);
                 AssetDatabase.ImportAsset(bytesPath, ImportAssetOptions.ForceSynchronousImport);
-                if (!preview) instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
-                if ((!preview && !instance) || !EditorSceneManager.SaveScene(scene)) throw new IOException("Failed to save Lane preview.");
-                foreach (var path in paths) report.Record(path);
+                if (!preview)
+                {
+                    instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+                }
+                if ((!preview && !instance) || !EditorSceneManager.SaveScene(scene))
+                {
+                    throw new IOException("Failed to save Lane preview.");
+                }
+                foreach (var path in paths)
+                {
+                    report.Record(path);
+                }
                 report.publication = "Published";
             }
             catch
             {
                 report.publication = "RestoreFailed";
-                if (instance) Object.DestroyImmediate(instance);
-                for (int i = 0; i < paths.Length; ++i) File.WriteAllBytes(paths[i], backups[i]);
+                if (instance)
+                {
+                    Object.DestroyImmediate(instance);
+                }
+                for (int i = 0; i < paths.Length; ++i)
+                {
+                    File.WriteAllBytes(paths[i], backups[i]);
+                }
                 AssetDatabase.ImportAsset(meshPath, ImportAssetOptions.ForceSynchronousImport);
                 AssetDatabase.ImportAsset(prefabPath, ImportAssetOptions.ForceSynchronousImport);
                 AssetDatabase.ImportAsset(bytesPath, ImportAssetOptions.ForceSynchronousImport);

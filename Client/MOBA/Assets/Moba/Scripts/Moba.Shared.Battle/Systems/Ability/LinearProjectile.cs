@@ -30,15 +30,24 @@ namespace Moba.Battle
             foreach (var entity in entities.Entities)
             {
                 if (entity is not BattleHero hero || !hero.Life.IsAlive || !BattleTargetRules.IsEnemy(Context.Caster, hero)
-                    || _hits.Contains(hero.Id)) continue;
+                    || _hits.Contains(hero.Id))
+                {
+                    continue;
+                }
 
                 var start = hero.Movement.StepStart;
                 var target = new Circle2D(start, hero.Collision.Radius);
                 var sweep = new Geometry2D.Sweep(circle, motion);
                 var delta = new Geometry2D.WideVector(hero.Transform.Position - start);
-                if (!sweep.AgainstCircle(target, delta, Geometry2D.Intersects(circle, target), out _)) continue;
+                if (!sweep.AgainstCircle(target, delta, Geometry2D.Intersects(circle, target), out _))
+                {
+                    continue;
+                }
                 // 最后一步可能只飞行一部分时间。保持双方完整速度，只接收飞行结束前的接触。
-                if (distance > Remaining && sweep.Time.SignAt(Remaining, -distance) < 0) continue;
+                if (distance > Remaining && sweep.Time.SignAt(Remaining, -distance) < 0)
+                {
+                    continue;
+                }
                 _contacts.Add((sweep.Time, hero.Id));
             }
             _contacts.Sort((a, b) =>
@@ -53,11 +62,20 @@ namespace Moba.Battle
                 battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, contact.Target, 0,
                     Origin.Instigator, Origin.ActionSequence, Slot, position, NodeId, _hits.Count == Limit ? Id : 0, Origin.AbilityId));
                 Graph.Hit(contact.Target, position, _hits.Count - 1);
-                if (_hits.Count == Limit) return false;
+                if (_hits.Count == Limit)
+                {
+                    return false;
+                }
             }
-            if (distance >= Remaining) return false;
+            if (distance >= Remaining)
+            {
+                return false;
+            }
             Position += motion;
-            if (motion != FixedVector2.Zero) Remaining -= distance;
+            if (motion != FixedVector2.Zero)
+            {
+                Remaining -= distance;
+            }
             return BattleMovementCodec.InMap(Position);
         }
     }

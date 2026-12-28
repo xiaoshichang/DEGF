@@ -9,7 +9,10 @@ public sealed class BattleReplayRunner(BattleReplayFile file)
     public void Seek(decimal seconds)
     {
         int step = checked((int)BattleSimulationRunner.FrameAt(seconds));
-        if (step > file.Count) throw new ArgumentOutOfRangeException(nameof(seconds));
+        if (step > file.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(seconds));
+        }
         Current = step;
     }
 
@@ -17,7 +20,10 @@ public sealed class BattleReplayRunner(BattleReplayFile file)
 
     public void Step()
     {
-        if (Current == file.Count) throw new InvalidOperationException("Replay complete.");
+        if (Current == file.Count)
+        {
+            throw new InvalidOperationException("Replay complete.");
+        }
         Current++;
     }
 }
@@ -28,12 +34,21 @@ public sealed record StateDifference(string Field, ulong? Expected, ulong? Actua
     {
         foreach (var (key, value) in expected)
         {
-            if (!actual.TryGetValue(key, out var other)) return new(key, value, null);
-            if (value != other) return new(key, value, other);
+            if (!actual.TryGetValue(key, out var other))
+            {
+                return new(key, value, null);
+            }
+            if (value != other)
+            {
+                return new(key, value, other);
+            }
         }
         foreach (var (key, value) in actual)
         {
-            if (!expected.ContainsKey(key)) return new(key, null, value);
+            if (!expected.ContainsKey(key))
+            {
+                return new(key, null, value);
+            }
         }
         return null;
     }

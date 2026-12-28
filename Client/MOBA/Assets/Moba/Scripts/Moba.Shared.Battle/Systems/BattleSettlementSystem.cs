@@ -25,11 +25,21 @@ namespace Moba.Battle
 
         public void Enqueue(BattleDamageRequest request)
         {
-            if (_derived) throw new InvalidOperationException("Derived damage cannot trigger another settlement.");
+            if (_derived)
+            {
+                throw new InvalidOperationException("Derived damage cannot trigger another settlement.");
+            }
             if (request.Amount <= 0 || request.Amount > int.MaxValue || request.Penetration < 0 || request.Type > BattleDamageType.True)
+            {
                 throw new ArgumentException("Invalid damage.");
+            }
             for (int i = 0; i < request.Tags.Count; i++)
-                if (!request.Tags[i].Matches(BattleTags.Damage)) throw new ArgumentException("Expected damage tags.");
+            {
+                if (!request.Tags[i].Matches(BattleTags.Damage))
+                {
+                    throw new ArgumentException("Expected damage tags.");
+                }
+            }
             ValidateSource(request.Context);
             _queue.Enqueue(now => Damage(request, now));
         }
@@ -39,14 +49,23 @@ namespace Moba.Battle
         {
             _queue.Enqueue(now =>
             {
-                if (owner.Life.IsAlive) Battle.GetSystem<BattleBuffSystem>().Apply(owner, graph, now);
+                if (owner.Life.IsAlive)
+                {
+                    Battle.GetSystem<BattleBuffSystem>().Apply(owner, graph, now);
+                }
             });
         }
 
         public void Enqueue(BattleHealRequest request)
         {
-            if (_derived) throw new InvalidOperationException("Derived damage cannot trigger healing.");
-            if (request.Amount <= 0 || request.Amount > int.MaxValue) throw new ArgumentException("Invalid healing.");
+            if (_derived)
+            {
+                throw new InvalidOperationException("Derived damage cannot trigger healing.");
+            }
+            if (request.Amount <= 0 || request.Amount > int.MaxValue)
+            {
+                throw new ArgumentException("Invalid healing.");
+            }
             ValidateSource(request.Context);
             _queue.Enqueue(now => Heal(request, now));
         }
@@ -54,22 +73,34 @@ namespace Moba.Battle
         private void ValidateSource(BattleEffectContext context)
         {
             if (context.Instigator.IsValid && !_entities.TryGetEntity(context.Instigator, out _))
+            {
                 throw new ArgumentException("Unknown settlement source.");
+            }
         }
 
         internal void Enqueue(BattleHero actor, BattleCombatInput input)
         {
-            if (_derived) throw new InvalidOperationException("Derived damage cannot trigger another settlement.");
+            if (_derived)
+            {
+                throw new InvalidOperationException("Derived damage cannot trigger another settlement.");
+            }
             if (!_entities.TryGetEntity(input.Target, out var entity) || entity is not BattleHero target)
+            {
                 throw new ArgumentException("Unknown settlement target.");
+            }
             // 外部输入在入队前检查，不能让调试请求在逻辑步中途造成护盾总量溢出。
             if (input.Kind == BattleChangeKind.AddShield)
             {
                 var key = (target.Id, input.ShieldType);
                 if (!_pendingShields.TryGetValue(key, out long total))
+                {
                     total = target.Shield.Total(input.ShieldType);
+                }
                 total += input.Amount.ToInt();
-                if (total > int.MaxValue) throw new ArgumentException("Shield total exceeds Int32.");
+                if (total > int.MaxValue)
+                {
+                    throw new ArgumentException("Shield total exceeds Int32.");
+                }
                 _pendingShields[key] = total;
             }
             _queue.Enqueue(now =>
@@ -138,7 +169,10 @@ namespace Moba.Battle
                 Battle.Events.Add(new BattleEvent(type, request.Target, 0, request.Context.Instigator));
             }
 
-            if (target != null) target.Life.LastDamage = result;
+            if (target != null)
+            {
+                target.Life.LastDamage = result;
+            }
             _damage.Add(result);
             DamageResolved?.Invoke(result);
         }
@@ -153,8 +187,13 @@ namespace Moba.Battle
                 ValidTarget = target != null && target.Life.IsAlive
             };
             if (result.ValidTarget)
+            {
                 (result.Applied, result.Overflow) = target.Resources.Heal(request.Amount, request.Context);
-            if (target != null) target.Life.LastHeal = result;
+            }
+            if (target != null)
+            {
+                target.Life.LastHeal = result;
+            }
             _healing.Add(result);
             HealResolved?.Invoke(result);
         }
@@ -176,7 +215,10 @@ namespace Moba.Battle
             {
                 while (_queue.Count > 0)
                 {
-                    if (++count > 4096) throw new InvalidOperationException("Settlement chain limit exceeded.");
+                    if (++count > 4096)
+                    {
+                        throw new InvalidOperationException("Settlement chain limit exceeded.");
+                    }
                     _queue.Dequeue()(now);
                 }
                 // OnRemove 可以提交新的结算，仍计入同一步的链长限制。
@@ -194,17 +236,31 @@ namespace Moba.Battle
                 hero.Movement.IsBlocked = false;
                 hero.Shield.Clear();
                 hero.Collision.SetEnabled(false);
-                if (now == 0) hero.Animation.SetInitialDeath();
+                if (now == 0)
+                {
+                    hero.Animation.SetInitialDeath();
+                }
                 foreach (var entity in _entities.Entities)
                 {
-                    if (entity is not BattleHero other) continue;
+                    if (entity is not BattleHero other)
+                    {
+                        continue;
+                    }
                     if (other.Action.Instance is AbilityInstance instance && instance.Target.EntityId == hero.Id
                         && other.Action.Current.Phase == AbilityPhase.Windup)
+                    {
                         other.Action.End();
-                    if (other.Intent.TargetId != hero.Id.Value && other.Intent.SecondTargetId != hero.Id.Value) continue;
+                    }
+                    if (other.Intent.TargetId != hero.Id.Value && other.Intent.SecondTargetId != hero.Id.Value)
+                    {
+                        continue;
+                    }
                     other.Intent.AbilityIntent = null;
                     other.Movement.LastChaseFailure = BattleChaseFailure.TargetInvalid;
-                    if (other.Movement.Control == BattleMovementControl.Chase) other.Movement.Stop();
+                    if (other.Movement.Control == BattleMovementControl.Chase)
+                    {
+                        other.Movement.Stop();
+                    }
                 }
             }
             _pendingDeaths.Clear();

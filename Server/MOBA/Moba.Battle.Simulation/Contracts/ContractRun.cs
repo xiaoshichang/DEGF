@@ -37,20 +37,32 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
 
     public void Dispose()
     {
-        for (int i = owned.Count - 1; i >= 0; --i) owned[i].Dispose();
+        for (int i = owned.Count - 1; i >= 0; --i)
+        {
+            owned[i].Dispose();
+        }
         bytes.Dispose();
     }
 
     internal static int Execute(string path, JsonElement root, BattleAssets assets, int selected)
     {
 #if !DEBUG
-        if (root.Flag("debugOnly")) throw new InvalidDataException("Requires a Debug build.");
+        if (root.Flag("debugOnly"))
+        {
+            throw new InvalidDataException("Requires a Debug build.");
+        }
 #endif
         var rows = root.TryGetProperty("rows", out var table) ? table.EnumerateArray().ToArray() : [root];
-        if (rows.Length == 0 || selected < 0 || selected > rows.Length) throw new InvalidDataException("Invalid row.");
+        if (rows.Length == 0 || selected < 0 || selected > rows.Length)
+        {
+            throw new InvalidDataException("Invalid row.");
+        }
         for (int i = 0; i < rows.Length; ++i)
         {
-            if (selected != 0 && selected != i + 1) continue;
+            if (selected != 0 && selected != i + 1)
+            {
+                continue;
+            }
             using var driver = new ContractRun(assets);
             driver.Apply($"{path} row={i + 1}", root.GetProperty("initial"), rows[i]);
         }
@@ -59,8 +71,14 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
 
     private void Apply(string name, JsonElement initial, JsonElement row)
     {
-        foreach (var p in row.GetProperty("checks").EnumerateObject()) checks.Add(p.Name, p.Value);
-        if (checks.Count == 0) throw new InvalidDataException($"{name}: empty checks.");
+        foreach (var p in row.GetProperty("checks").EnumerateObject())
+        {
+            checks.Add(p.Name, p.Value);
+        }
+        if (checks.Count == 0)
+        {
+            throw new InvalidDataException($"{name}: empty checks.");
+        }
         Init(initial);
         foreach (var input in row.GetProperty("inputs").EnumerateArray())
         {
@@ -69,7 +87,9 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
             string? error = expected.ValueKind == JsonValueKind.Object && expected.TryGetProperty("throws", out var type)
                 ? type.GetString() : null;
             if (error != null && expected.EnumerateObject().Any(p => p.Name is not ("throws" or "contains" or "excludes")))
+            {
                 throw new InvalidDataException($"{context}: unknown exception check {expected}.");
+            }
             try
             {
                 object? value;
@@ -77,14 +97,28 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
                 catch (Exception e) when (error != null)
                 {
                     if (error != e.GetType().Name && !(error == "IOException" && e is IOException))
+                    {
                         throw new ScenarioFailure($"{context}: expected {error}, actual {e.GetType().Name}: {e.Message}");
-                    if (expected.TryGetProperty("contains", out var parts)) Contains(context, e.Message, parts, true);
-                    if (expected.TryGetProperty("excludes", out var excluded)) Contains(context, e.Message, excluded, false);
+                    }
+                    if (expected.TryGetProperty("contains", out var parts))
+                    {
+                        Contains(context, e.Message, parts, true);
+                    }
+                    if (expected.TryGetProperty("excludes", out var excluded))
+                    {
+                        Contains(context, e.Message, excluded, false);
+                    }
                     continue;
                 }
                 catch (Exception e) { throw new InvalidOperationException(context, e); }
-                if (expected.ValueKind == JsonValueKind.Undefined) continue;
-                if (error != null) throw new ScenarioFailure($"{context}: expected {error}, operation succeeded.");
+                if (expected.ValueKind == JsonValueKind.Undefined)
+                {
+                    continue;
+                }
+                if (error != null)
+                {
+                    throw new ScenarioFailure($"{context}: expected {error}, operation succeeded.");
+                }
                 Compare(context, JsonSerializer.SerializeToElement(value), expected);
             }
             catch (ScenarioFailure failure)
@@ -92,21 +126,34 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
                 throw new ScenarioFailure(failure.Message, $"checks.{input.Text("as")} = {expected.GetRawText()}");
             }
         }
-        if (checks.Count > 0) throw new ScenarioFailure($"{name}: unreached checks.", JsonSerializer.Serialize(checks));
+        if (checks.Count > 0)
+        {
+            throw new ScenarioFailure($"{name}: unreached checks.", JsonSerializer.Serialize(checks));
+        }
     }
 
     private JsonElement TakeCheck(JsonElement input)
     {
-        if (!input.TryGetProperty("as", out var key)) return default;
-        if (checks.Remove(key.GetString()!, out var check)) return check;
+        if (!input.TryGetProperty("as", out var key))
+        {
+            return default;
+        }
+        if (checks.Remove(key.GetString()!, out var check))
+        {
+            return check;
+        }
         throw new InvalidDataException($"Missing or reused check {key} for {input}.");
     }
 
     private static void Contains(string context, string message, JsonElement parts, bool required)
     {
         foreach (var part in parts.EnumerateArray())
+        {
             if (message.Contains(part.GetString()!, StringComparison.Ordinal) != required)
+            {
                 throw new ScenarioFailure($"{context}: contains({part}) expected {required}, actual {message}");
+            }
+        }
     }
 
     // 对象只比较 JSON 点名的字段，数组比较完整内容和顺序。
@@ -117,27 +164,48 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
             foreach (var p in expected.EnumerateObject())
             {
                 if (actual.ValueKind == JsonValueKind.String && p.Name is "contains" or "excludes")
+                {
                     Contains(context, actual.GetString()!, p.Value, p.Name == "contains");
+                }
                 else if (actual.ValueKind == JsonValueKind.Object && actual.TryGetProperty(p.Name, out var v))
+                {
                     Compare(context + "." + p.Name, v, p.Value);
-                else throw new ScenarioFailure($"{context}: missing {p.Name} in {actual}.");
+                }
+                else
+                {
+                    throw new ScenarioFailure($"{context}: missing {p.Name} in {actual}.");
+                }
             }
         }
         else if (!JsonElement.DeepEquals(actual, expected))
+        {
             throw new ScenarioFailure($"{context}: expected {expected.GetRawText()}, actual {actual.GetRawText()}.");
+        }
     }
 
     private void Init(JsonElement data)
     {
         scenario = new BattleScenario("contract", data.GetProperty("duration").GetDecimal(), data.GetProperty("seed").GetUInt64());
-        if (data.TryGetProperty("mesh", out var mesh)) navigationMesh = ReadMesh(mesh);
+        if (data.TryGetProperty("mesh", out var mesh))
+        {
+            navigationMesh = ReadMesh(mesh);
+        }
         actors.Clear();
         sources.Clear();
         if (data.TryGetProperty("heroes", out var heroes))
-            foreach (var h in heroes.EnumerateArray()) AddHero(h);
+        {
+            foreach (var h in heroes.EnumerateArray())
+            {
+                AddHero(h);
+            }
+        }
         if (data.TryGetProperty("setup", out var setup))
+        {
             foreach (var change in setup.EnumerateArray())
+            {
                 sources.Add(scenario.Setup(actors[change.Int("actor")], Change(change)));
+            }
+        }
     }
 
     private void AddHero(JsonElement h)
@@ -154,7 +222,9 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
     {
         var kind = data.EnumValue<BattleChangeKind>("op");
         if (kind >= BattleChangeKind.ApplyDamage)
+        {
             return data.Deserialize<BattleCase.Operation>(OperationFields)!.CombatChange();
+        }
         return new BattleChange(kind, data.Int("amount"), data.TryGetProperty("attribute", out _) ? Modifier(data) : default);
     }
 
@@ -186,9 +256,14 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
         }
         var action = at.Send(actor, Command(c));
         var receipt = TakeCheck(c);
-        if (receipt.ValueKind == JsonValueKind.Undefined) return;
+        if (receipt.ValueKind == JsonValueKind.Undefined)
+        {
+            return;
+        }
         if (receipt.EnumerateObject().Any(p => p.Name is not ("result" or "status")))
+        {
             throw new InvalidDataException($"Unknown receipt check {receipt}.");
+        }
         action.Expect(receipt.EnumValue<BattleCommandResult>("result"),
             receipt.TryGetProperty("status", out _) ? receipt.EnumValue<BattleTargetStatus>("status") : null);
     }
@@ -200,11 +275,17 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
         switch (op)
         {
             case "schedule":
-                foreach (var item in input.GetProperty("commands").EnumerateArray()) Schedule(item);
+                foreach (var item in input.GetProperty("commands").EnumerateArray())
+                {
+                    Schedule(item);
+                }
                 break;
             case "start":
                 run = Own(scenario.Start(assets, input.Flag("record") ? bytes : null));
-                if (input.TryGetProperty("name", out var name)) runs.Add(name.GetString()!, run);
+                if (input.TryGetProperty("name", out var name))
+                {
+                    runs.Add(name.GetString()!, run);
+                }
                 break;
             case "select": run = runs[input.Text("name")]; break;
             case "close": run.Dispose(); owned.Remove(run); break;
@@ -232,8 +313,13 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
                 object? result = null;
                 int repeat = input.Int("repeat", 1);
                 if (repeat < 1 || repeat > BattleMessageLimits.MaxEventsPerFrame)
+                {
                     throw new InvalidDataException($"Invalid resource repeat {repeat}.");
-                for (int i = 0; i < repeat; i++) result = Resource(input, Hero(Battle, seat));
+                }
+                for (int i = 0; i < repeat; i++)
+                {
+                    result = Resource(input, Hero(Battle, seat));
+                }
                 return result;
             case "eventCount": return Battle.FrameEvents.Length;
             case "observe": Observe(input, Hero(Battle, seat)); break;

@@ -56,7 +56,10 @@ namespace Moba.Client
         // 失焦后可能不再收到下一次 Update，释放时立即同步零方向。
         internal void ReleaseStick()
         {
-            if (StickDirection == default && _submitted == default && !_finish.HasValue) return;
+            if (StickDirection == default && _submitted == default && !_finish.HasValue)
+            {
+                return;
+            }
             StickDirection = default;
             _releasePending = _finish.HasValue || !SubmitMovement(default);
         }
@@ -67,7 +70,10 @@ namespace Moba.Client
         // 收尾失败时冻结松手目标及此前的摇杆采样。新的起步和技能不能越过它，也不能覆盖原来的开始序号。
         internal void FinishHeldAbility(in BattleCommand command)
         {
-            if (_finish.HasValue || _held != (command.Slot, command.BeginCommandSeq)) return;
+            if (_finish.HasValue || _held != (command.Slot, command.BeginCommandSeq))
+            {
+                return;
+            }
             _finish = command;
             _beforeFinish = StickSample;
             _stopBeforeFinish = _releasePending;
@@ -77,28 +83,46 @@ namespace Moba.Client
 
         private bool FlushFinish()
         {
-            if (_finish is not BattleCommand command) return true;
-            if (!FlushMovement(_beforeFinish, ref _stopBeforeFinish) || !SendAtInputTime(command, out _)) return false;
+            if (_finish is not BattleCommand command)
+            {
+                return true;
+            }
+            if (!FlushMovement(_beforeFinish, ref _stopBeforeFinish) || !SendAtInputTime(command, out _))
+            {
+                return false;
+            }
             _finish = null;
             return true;
         }
 
         internal void ForgetHeldAbility(uint sequence)
         {
-            if (_held.Sequence == sequence) _held = default;
+            if (_held.Sequence == sequence)
+            {
+                _held = default;
+            }
         }
 
         internal void CancelHeldAbility()
         {
-            if (_held.Sequence == 0) return;
+            if (_held.Sequence == 0)
+            {
+                return;
+            }
             FinishHeldAbility(BattleCommand.CancelAbility(_held.Slot, _held.Sequence));
         }
 
         // 起步和停止不等换帧，转向只采当前逻辑步前最后一次拖动。未校时时用权威帧节流。
         internal void UpdateMovement()
         {
-            if (Dead) return;
-            if (!FlushFinish()) return;
+            if (Dead)
+            {
+                return;
+            }
+            if (!FlushFinish())
+            {
+                return;
+            }
             if (_owner.FrameStateSync.IsStopped)
             {
                 ReleaseStick();
@@ -117,7 +141,10 @@ namespace Moba.Client
 
         private bool FlushMovement((sbyte X, sbyte Y) direction, ref bool stopPending)
         {
-            if (stopPending && !SubmitMovement(default)) return false;
+            if (stopPending && !SubmitMovement(default))
+            {
+                return false;
+            }
             stopPending = false;
             return SubmitMovement(direction);
         }
@@ -142,8 +169,14 @@ namespace Moba.Client
         public bool SendCommand(in BattleCommand command, out uint commandSeq)
         {
             commandSeq = 0;
-            if (!FlushFinish()) return false;
-            if (command.Type != BattleCommandType.MoveDirection && !FlushMovement(StickSample, ref _releasePending)) return false;
+            if (!FlushFinish())
+            {
+                return false;
+            }
+            if (command.Type != BattleCommandType.MoveDirection && !FlushMovement(StickSample, ref _releasePending))
+            {
+                return false;
+            }
             return SendAtInputTime(command, out commandSeq);
         }
 
@@ -178,7 +211,9 @@ namespace Moba.Client
             }
             _pending.Enqueue(new ClientBattleInputRecord(input, baseline));
             if (command.Type == BattleCommandType.MoveDirection)
+            {
                 _submitted = (command.Movement.DirectionX, command.Movement.DirectionY);
+            }
             else if (command.Type == BattleCommandType.BeginAbility)
             {
                 _held = (command.Slot, next);
@@ -239,12 +274,21 @@ namespace Moba.Client
         // 无新指令确认的快照也可能报告死亡。保留发包序号，丢弃旧生命期的预测输入和手势。
         internal void ApplyLife(BattleFrameState frame)
         {
-            if (!_owner.Players.TryGetLocalEntityId(out var id)) return;
+            if (!_owner.Players.TryGetLocalEntityId(out var id))
+            {
+                return;
+            }
             var hero = (BattleHero)_owner.Battle.GetSystem<BattleEntitySystem>().GetEntity(id);
             bool dead = frame.Heroes[hero.Seat.SeatId - 1].LifeState == BattleLifeState.Dead;
-            if (dead == Dead) return;
+            if (dead == Dead)
+            {
+                return;
+            }
             Dead = dead;
-            if (!dead) return;
+            if (!dead)
+            {
+                return;
+            }
             ClearPending();
             _owner.Controls?.Cancel();
         }

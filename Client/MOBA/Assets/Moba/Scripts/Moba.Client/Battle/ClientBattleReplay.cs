@@ -29,7 +29,10 @@ namespace Moba.Client
 
         internal void Toggle()
         {
-            if (Step == Count) Seek(0);
+            if (Step == Count)
+            {
+                Seek(0);
+            }
             Playing = !Playing;
         }
 
@@ -51,8 +54,13 @@ namespace Moba.Client
         internal void Update(ClientBattle client, double elapsed)
         {
             if (!_eventBaseline.HasValue && Playing)
+            {
                 _position = Math.Min(Count, _position + elapsed * BattleInstance.FrameRate * Speed);
-            if (Step == Count) Playing = false;
+            }
+            if (Step == Count)
+            {
+                Playing = false;
+            }
 
             var current = _file.Seek(Step);
             if (_current != current)

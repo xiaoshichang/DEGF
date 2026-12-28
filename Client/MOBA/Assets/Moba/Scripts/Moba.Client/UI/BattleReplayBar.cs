@@ -66,7 +66,10 @@ namespace Moba.Client
         internal void Refresh()
         {
             _play.text = _replay.Playing ? "PAUSE" : _replay.Step == _replay.Count ? "RESTART" : "PLAY";
-            if (_step == _replay.Step) return;
+            if (_step == _replay.Step)
+            {
+                return;
+            }
             _step = _replay.Step;
             _timeline.SetValueWithoutNotify(_step);
             _time.SetText("{0:0.00} s  /  {1:0.00} s", (float)_step / BattleInstance.FrameRate, (float)_replay.Count / BattleInstance.FrameRate);

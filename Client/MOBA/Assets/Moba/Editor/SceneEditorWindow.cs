@@ -29,12 +29,17 @@ namespace Moba.Editor
         private static void Open()
         {
             if (InLane || SwitchScene(LaneBaker.ScenePath))
+            {
                 GetWindow<SceneEditorWindow>("场景编辑器").Focus();
+            }
         }
 
         private static bool SwitchScene(string path)
         {
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                return false;
+            }
             return EditorSceneManager.OpenScene(path, OpenSceneMode.Single).isLoaded;
         }
 
@@ -48,29 +53,47 @@ namespace Moba.Editor
         {
             SceneView.duringSceneGui -= DrawScene;
             SceneView.RepaintAll();
-            if (_map) DestroyImmediate(_map);
+            if (_map)
+            {
+                DestroyImmediate(_map);
+            }
         }
 
         private void Exit()
         {
-            if (SwitchScene(Runtime)) Close();
+            if (SwitchScene(Runtime))
+            {
+                Close();
+            }
         }
 
         private void OnDestroy()
         {
             // 直接点窗口的关闭按钮时，等 Unity 完成窗口销毁再切场景。脚本重载只触发 OnDisable。
-            if (InLane && CanEdit()) EditorApplication.delayCall += ExitAfterClose;
+            if (InLane && CanEdit())
+            {
+                EditorApplication.delayCall += ExitAfterClose;
+            }
         }
 
         private static void ExitAfterClose()
         {
-            if (!CanEdit() || !InLane || HasOpenInstances<SceneEditorWindow>()) return;
-            if (!SwitchScene(Runtime)) Open();
+            if (!CanEdit() || !InLane || HasOpenInstances<SceneEditorWindow>())
+            {
+                return;
+            }
+            if (!SwitchScene(Runtime))
+            {
+                Open();
+            }
         }
 
         private void DrawScene(SceneView view)
         {
-            if (_tab == 0 && InLane && CanEdit()) _preview?.Draw();
+            if (_tab == 0 && InLane && CanEdit())
+            {
+                _preview?.Draw();
+            }
         }
 
         private void OnGUI()
@@ -82,7 +105,10 @@ namespace Moba.Editor
             }
             if (!InLane)
             {
-                if (GUILayout.Button("进入场景编辑")) Open();
+                if (GUILayout.Button("进入场景编辑"))
+                {
+                    Open();
+                }
                 return;
             }
 
@@ -104,7 +130,10 @@ namespace Moba.Editor
             }
 
             using var content = new EditorGUILayout.VerticalScope(EditorStyles.inspectorDefaultMargins);
-            if (!string.IsNullOrEmpty(_error)) EditorGUILayout.HelpBox(_error, MessageType.Error);
+            if (!string.IsNullOrEmpty(_error))
+            {
+                EditorGUILayout.HelpBox(_error, MessageType.Error);
+            }
             switch (_tab)
             {
                 case 0: DrawTools(); break;
@@ -115,7 +144,10 @@ namespace Moba.Editor
 
         private BattleNavigationMap Published()
         {
-            if (_published != null) return _published;
+            if (_published != null)
+            {
+                return _published;
+            }
             if (_loadError == null)
             {
                 try
@@ -136,15 +168,30 @@ namespace Moba.Editor
         {
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button("添加地形")) LaneShapeEditor.Create();
-                if (GUILayout.Button(_preview?.IsPreview == true ? "刷新预览" : "预览导航")) Bake(true);
-                if (GUILayout.Button("烘焙发布")) Bake(false);
-                if (GUILayout.Button("导出截图")) EditorUtility.RevealInFinder(LaneCapture.Capture() + "/overview.png");
+                if (GUILayout.Button("添加地形"))
+                {
+                    LaneShapeEditor.Create();
+                }
+                if (GUILayout.Button(_preview?.IsPreview == true ? "刷新预览" : "预览导航"))
+                {
+                    Bake(true);
+                }
+                if (GUILayout.Button("烘焙发布"))
+                {
+                    Bake(false);
+                }
+                if (GUILayout.Button("导出截图"))
+                {
+                    EditorUtility.RevealInFinder(LaneCapture.Capture() + "/overview.png");
+                }
             }
             if (_preview == null)
             {
                 var map = Published();
-                if (map == null) return;
+                if (map == null)
+                {
+                    return;
+                }
                 _preview = new LaneSurfacePreview();
                 _preview.SetMap(map, false);
             }
@@ -153,8 +200,14 @@ namespace Moba.Editor
             if (_preview.IsPreview && GUILayout.Button("关闭预览"))
             {
                 var map = Published();
-                if (map != null) _preview.SetMap(map, false);
-                else _preview = null;
+                if (map != null)
+                {
+                    _preview.SetMap(map, false);
+                }
+                else
+                {
+                    _preview = null;
+                }
                 SceneView.RepaintAll();
             }
         }
@@ -171,7 +224,10 @@ namespace Moba.Editor
                 if (!previewOnly)
                 {
                     _published = map;
-                    if (_map) DestroyImmediate(_map);
+                    if (_map)
+                    {
+                        DestroyImmediate(_map);
+                    }
                     _tab = 2;
                 }
             }
@@ -189,8 +245,14 @@ namespace Moba.Editor
             EditorGUILayout.LabelField("已发布导航图", EditorStyles.boldLabel);
             EditorGUILayout.LabelField("深色为墙体，橙色为英雄中心无法到达的区域，金色为主路，蓝色为基地。", EditorStyles.wordWrappedMiniLabel);
             var map = Published();
-            if (map == null) return;
-            if (!_map) _map = LanePreview.CreateTexture(map);
+            if (map == null)
+            {
+                return;
+            }
+            if (!_map)
+            {
+                _map = LanePreview.CreateTexture(map);
+            }
             GUI.DrawTexture(GUILayoutUtility.GetRect(1, 1, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true)),
                 _map, ScaleMode.ScaleToFit);
         }

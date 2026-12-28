@@ -15,11 +15,22 @@ namespace Moba.Battle
 
         internal static BattleTargetFailure CheckUnit(BattleHero source, BattleHero target, BattleTargetRelation relation, bool includeSelf)
         {
-            if (source == target && !includeSelf) return BattleTargetFailure.InvalidTeam;
-            if (IsEnemy(source, target) != (relation == BattleTargetRelation.Enemy))
+            if (source == target && !includeSelf)
+            {
                 return BattleTargetFailure.InvalidTeam;
-            if (!IsSelectable(target)) return IsAlive(target) ? BattleTargetFailure.TargetNotSelectable : BattleTargetFailure.TargetDead;
-            if (!IsVisible(source, target)) return BattleTargetFailure.TargetNotVisible;
+            }
+            if (IsEnemy(source, target) != (relation == BattleTargetRelation.Enemy))
+            {
+                return BattleTargetFailure.InvalidTeam;
+            }
+            if (!IsSelectable(target))
+            {
+                return IsAlive(target) ? BattleTargetFailure.TargetNotSelectable : BattleTargetFailure.TargetDead;
+            }
+            if (!IsVisible(source, target))
+            {
+                return BattleTargetFailure.TargetNotVisible;
+            }
             return BattleTargetFailure.None;
         }
 
@@ -32,7 +43,9 @@ namespace Moba.Battle
             squared = 0;
             if (CheckUnit(source, target, query.Relation, query.IncludeSelf) != BattleTargetFailure.None
                 || !IsWithinRange(query.Center, target.Transform.Position, query.Radius))
+            {
                 return false;
+            }
 
             var delta = target.Transform.Position - query.Center;
             squared = delta.X.Raw * delta.X.Raw + delta.Y.Raw * delta.Y.Raw;

@@ -42,13 +42,22 @@ namespace Moba.Editor
         {
             minSize = new Vector2(720, 410);
             saveChangesMessage = "保存表现 Cue 目录的修改？";
-            if (_draft == null) Reload();
-            else BindDraft();
+            if (_draft == null)
+            {
+                Reload();
+            }
+            else
+            {
+                BindDraft();
+            }
         }
 
         private void Reload()
         {
-            if (_draft != null) DestroyImmediate(_draft);
+            if (_draft != null)
+            {
+                DestroyImmediate(_draft);
+            }
             _draft = Instantiate(Catalog);
             BindDraft();
             hasUnsavedChanges = false;
@@ -63,7 +72,10 @@ namespace Moba.Editor
 
         private void OnDestroy()
         {
-            if (_draft != null) DestroyImmediate(_draft);
+            if (_draft != null)
+            {
+                DestroyImmediate(_draft);
+            }
         }
 
         public override void SaveChanges()
@@ -71,17 +83,30 @@ namespace Moba.Editor
             try
             {
                 var error = _draft.Validate();
-                if (error != null) throw new InvalidDataException(error);
+                if (error != null)
+                {
+                    throw new InvalidDataException(error);
+                }
                 static bool IsPrefab(GameObject obj) =>
                     PrefabUtility.IsPartOfPrefabAsset(obj) && obj.transform.parent == null;
                 foreach (var cue in _draft.Cues)
+                {
                     foreach (var phase in Phases)
+                    {
                         foreach (var action in cue.Actions(phase))
+                        {
                             if (action.UsesPrefab && (!IsPrefab(action.Prefab) ||
                                 action.EnemyPrefab != null && !IsPrefab(action.EnemyPrefab)))
+                            {
                                 throw new InvalidDataException($"{cue.Id} 只能引用 Project 中的 Prefab 根节点。");
+                            }
+                        }
+                    }
+                }
                 foreach (var ability in AbilityConfigLoader.LoadAll(HeroEditorWindow.DataRoot).Values)
+                {
                     ValidateBindings(ability, _draft);
+                }
                 var asset = Catalog;
                 Undo.RecordObject(asset, "Save presentation cues");
                 asset.Cues = _draft.Cues;
@@ -106,11 +131,20 @@ namespace Moba.Editor
                     _filter = "";
                     hasUnsavedChanges = true;
                 }
-                if (GUILayout.Button("定位资源", EditorStyles.toolbarButton)) EditorGUIUtility.PingObject(Catalog);
+                if (GUILayout.Button("定位资源", EditorStyles.toolbarButton))
+                {
+                    EditorGUIUtility.PingObject(Catalog);
+                }
                 GUILayout.FlexibleSpace();
                 if (GUILayout.Button("重新加载", EditorStyles.toolbarButton) && (!hasUnsavedChanges ||
-                    EditorUtility.DisplayDialog("表现 Cue", "放弃未保存的修改？", "放弃", "取消"))) Reload();
-                if (GUILayout.Button("保存", EditorStyles.toolbarButton)) SaveChanges();
+                    EditorUtility.DisplayDialog("表现 Cue", "放弃未保存的修改？", "放弃", "取消")))
+                {
+                    Reload();
+                }
+                if (GUILayout.Button("保存", EditorStyles.toolbarButton))
+                {
+                    SaveChanges();
+                }
             }
             _serialized.Update();
             using var body = new EditorGUILayout.HorizontalScope();
@@ -123,7 +157,10 @@ namespace Moba.Editor
                 for (int i = 0; i < _draft.Cues.Length; ++i)
                 {
                     string id = _draft.Cues[i].Id ?? "";
-                    if (id.IndexOf(_filter, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    if (id.IndexOf(_filter, StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        continue;
+                    }
                     if (GUILayout.Toggle(i == _index, id, _cueButton) && _index != i)
                     {
                         GUI.FocusControl(null);
@@ -141,12 +178,23 @@ namespace Moba.Editor
                 EditorGUILayout.PropertyField(selected.FindPropertyRelative(nameof(GameplayCueConfig.InstancingPolicy)),
                     new GUIContent("Buff 实例策略", "PerInstance 每个 Buff 独立播放。PerOwner 同一持有者共享一份，最后一个来源消失时结束。"));
                 EditorGUILayout.HelpBox("瞬时回调需填写 Duration。WhileActive 的负 Start 从结束时间倒推。PlayAnimation、CameraShake 和 SetMaterialProperty 请选择英雄挂点。", MessageType.Info);
-                foreach (var phase in Phases) DrawActions(selected, phase);
+                foreach (var phase in Phases)
+                {
+                    DrawActions(selected, phase);
+                }
                 if (GUILayout.Button("删除 Cue") && EditorUtility.DisplayDialog("删除 Cue", _draft.Cues[_index].Id, "删除", "取消"))
+                {
                     _serialized.FindProperty("Cues").DeleteArrayElementAtIndex(_index--);
+                }
             }
-            if (_serialized.ApplyModifiedProperties()) hasUnsavedChanges = true;
-            if (_draft.Validate() is string error) EditorGUILayout.HelpBox(error, MessageType.Error);
+            if (_serialized.ApplyModifiedProperties())
+            {
+                hasUnsavedChanges = true;
+            }
+            if (_draft.Validate() is string error)
+            {
+                EditorGUILayout.HelpBox(error, MessageType.Error);
+            }
         }
 
         private static readonly GameplayCueEvent[] Phases = (GameplayCueEvent[])Enum.GetValues(typeof(GameplayCueEvent));
@@ -188,14 +236,20 @@ namespace Moba.Editor
                             item.FindPropertyRelative(nameof(CueAction.EnemyPrefab)).objectReferenceValue = null;
                         }
                         if (next != CueActionType.PlaySound)
+                        {
                             item.FindPropertyRelative(nameof(CueAction.Sound)).objectReferenceValue = null;
+                        }
                         if (next != CueActionType.PlayAnimation)
+                        {
                             item.FindPropertyRelative(nameof(CueAction.Clip)).objectReferenceValue = null;
+                        }
                         if (next is CueActionType.CameraShake or CueActionType.PlayAnimation or CueActionType.SetMaterialProperty)
                         {
                             var attach = item.FindPropertyRelative(nameof(CueAction.Anchor));
                             if ((CueAnchor)attach.enumValueIndex is CueAnchor.Origin or CueAnchor.CastPoint)
+                            {
                                 attach.enumValueIndex = (int)CueAnchor.Owner;
+                            }
                         }
                     }
                     if (i > 0 && GUILayout.Button("上移", GUILayout.Width(44)))
@@ -209,16 +263,25 @@ namespace Moba.Editor
                         break;
                     }
                 }
-                if (!item.isExpanded) continue;
+                if (!item.isExpanded)
+                {
+                    continue;
+                }
                 var kind = (CueActionType)type.enumValueIndex;
                 void Field(string name) => EditorGUILayout.PropertyField(item.FindPropertyRelative(name));
                 var anchor = item.FindPropertyRelative(nameof(CueAction.Anchor));
                 anchor.enumValueIndex = EditorGUILayout.Popup("Anchor", anchor.enumValueIndex, AnchorNames);
                 bool attached = (CueAnchor)anchor.enumValueIndex is CueAnchor.Caster or CueAnchor.Owner or CueAnchor.Target;
-                if (attached && kind is not (CueActionType.CameraShake or CueActionType.PlayAnimation)) Field(nameof(CueAction.Socket));
+                if (attached && kind is not (CueActionType.CameraShake or CueActionType.PlayAnimation))
+                {
+                    Field(nameof(CueAction.Socket));
+                }
                 Field(nameof(CueAction.Start));
                 Field(nameof(CueAction.Duration));
-                if (kind != CueActionType.SetMaterialProperty) Field(nameof(CueAction.Speed));
+                if (kind != CueActionType.SetMaterialProperty)
+                {
+                    Field(nameof(CueAction.Speed));
+                }
                 switch (kind)
                 {
                     case CueActionType.PlayEffect:
@@ -253,7 +316,10 @@ namespace Moba.Editor
                         break;
                 }
             }
-            if (!GUILayout.Button($"添加 {key} 动作")) return;
+            if (!GUILayout.Button($"添加 {key} 动作"))
+            {
+                return;
+            }
             _serialized.ApplyModifiedProperties();
             Undo.RecordObject(_draft, "Add cue action");
             var cue = _draft.Cues[_index];
@@ -307,7 +373,10 @@ namespace Moba.Editor
                     binding ??= new PresentationBindings();
                     field.SetValue(binding, choice);
                 }
-                if (GUILayout.Button("编辑", GUILayout.Width(44))) Open(choice);
+                if (GUILayout.Button("编辑", GUILayout.Width(44)))
+                {
+                    Open(choice);
+                }
             }
         }
 
@@ -315,27 +384,46 @@ namespace Moba.Editor
         {
             void Check(PresentationBindings binding, string type, int node)
             {
-                if (binding == null) return;
+                if (binding == null)
+                {
+                    return;
+                }
                 foreach (var field in typeof(PresentationBindings).GetFields(BindingFlags.Public | BindingFlags.Instance))
                 {
                     string id = (string)field.GetValue(binding);
-                    if (string.IsNullOrEmpty(id)) continue;
+                    if (string.IsNullOrEmpty(id))
+                    {
+                        continue;
+                    }
                     var cue = Array.Find(catalog.Cues, c => c.Id == id);
                     string context = $"技能 {skill.Id} 节点 {node} {field.Name} [{id}]";
                     if (cue == null || !Keys(type).Contains(field.Name))
+                    {
                         throw new InvalidDataException($"{context} 引用了缺失或不适用的 Cue。");
+                    }
                     bool instant = field.Name is not ("Active" or "Windup" or "Recovery");
                     if (instant && cue.Executed.Length == 0)
+                    {
                         throw new InvalidDataException($"{context} 需要配置 Executed。");
+                    }
                     if (!instant && !cue.HasLifecycle)
+                    {
                         throw new InvalidDataException($"{context} 需要配置 OnActive、WhileActive 或 Removed。");
+                    }
                     if (!instant && type == nameof(AbilityNodeKind.CreateProjectile) && cue.WhileActive.Any(p => p.Start < 0))
+                    {
                         throw new InvalidDataException($"{context} 的弹道结束时刻未知，不能使用负 Start。");
+                    }
                 }
             }
             Check(skill.Presentation, null, 0);
             if (skill.Graph != null)
-                foreach (var node in skill.Graph.Nodes) Check(node.Presentation, node.Type, node.Id);
+            {
+                foreach (var node in skill.Graph.Nodes)
+                {
+                    Check(node.Presentation, node.Type, node.Id);
+                }
+            }
         }
     }
 }

@@ -114,7 +114,10 @@ namespace Moba.Client
                     }
                     bar.Refresh(views, slot);
                     float fraction = views.ManaFraction(slot);
-                    if (mana.anchorMax.x != fraction) mana.anchorMax = new(fraction, 1);
+                    if (mana.anchorMax.x != fraction)
+                    {
+                        mana.anchorMax = new(fraction, 1);
+                    }
                 }
             }
             _floatingText.Refresh(camera, presentation);

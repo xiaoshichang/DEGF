@@ -63,7 +63,9 @@ namespace Moba.Client
         internal void StartReplay(string path)
         {
             if (CurrentBattle != null || PlayerAvatar != null || AuthModule.Instance.IsBusy)
+            {
                 throw new InvalidOperationException("Open a replay from the sign-in screen.");
+            }
             var battle = new ClientBattle();
             battle.InitReplay(path, Config);
             ShowBattle(battle, null);
@@ -127,7 +129,9 @@ namespace Moba.Client
                 bool replay = battle.IsReplay;
                 EndBattle();
                 if (replay && UIModule.Instance.PeekPanel() is LoginPanel login)
+                {
                     login.ShowReplayError(exception.Message);
+                }
                 DELogger.Error(nameof(MobaGameInstance), $"Battle update failed at frame {frame}. {exception}");
             }
         }

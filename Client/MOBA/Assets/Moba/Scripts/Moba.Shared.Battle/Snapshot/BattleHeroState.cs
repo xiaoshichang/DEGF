@@ -105,31 +105,56 @@ namespace Moba.Battle
             bool Enemy(uint id)
             {
                 for (int i = 0; i < init.Heroes.Count; ++i)
+                {
                     if (init.Heroes[i].EntityId.Value == id)
+                    {
                         return init.Heroes[i].Seat.TeamId != source.Seat.TeamId;
+                    }
+                }
                 return false;
             }
 
             bool ValidActionTarget(BattleActionState action, FixedVector2 position, bool blocked)
             {
-                if (action.ActionSequence == 0) return action.AbilityId == 0 && action.Point == FixedVector2.Zero;
+                if (action.ActionSequence == 0)
+                {
+                    return action.AbilityId == 0 && action.Point == FixedVector2.Zero;
+                }
                 var ability = source.Definition.Resolve(action.Slot, action.AbilityId);
-                if (ability == null) return false;
-                if (action.CommandSeq == 0) return action.TargetId == 0 && action.Point == FixedVector2.Zero;
-                if (ability.Graph == null) return false;
+                if (ability == null)
+                {
+                    return false;
+                }
+                if (action.CommandSeq == 0)
+                {
+                    return action.TargetId == 0 && action.Point == FixedVector2.Zero;
+                }
+                if (ability.Graph == null)
+                {
+                    return false;
+                }
                 if (action.Phase == AbilityPhase.Dashing)
                 {
                     // 贴墙裁剪时，导航在接触点的相邻刻度内选取可达点。
                     if (!ability.Graph.HasDash || action.PhaseDuration <= 0 || !blocked ||
                         !BattleMovementCodec.InMap(action.Point) ||
-                        !FixedVector2.WithinDistance(position, action.Point, ability.CastRange, FixedPoint.FromRaw(4))) return false;
+                        !FixedVector2.WithinDistance(position, action.Point, ability.CastRange, FixedPoint.FromRaw(4)))
+                    {
+                        return false;
+                    }
                 }
                 else if (ability.TargetType == AbilityTargetType.Point && (action.Phase == AbilityPhase.Windup ||
                     action.Phase == AbilityPhase.Recovery && ability.Graph.HasCircle))
                 {
-                    if (!BattleMovementCodec.InMap(action.Point)) return false;
+                    if (!BattleMovementCodec.InMap(action.Point))
+                    {
+                        return false;
+                    }
                 }
-                else if (action.Point != FixedVector2.Zero) return false;
+                else if (action.Point != FixedVector2.Zero)
+                {
+                    return false;
+                }
                 switch (ability.TargetType)
                 {
                     case AbilityTargetType.Enemy:
@@ -139,8 +164,12 @@ namespace Moba.Battle
                         return action.TargetId == source.EntityId.Value;
                     case AbilityTargetType.Ally:
                         for (int i = 0; i < init.Heroes.Count; ++i)
+                        {
                             if (init.Heroes[i].EntityId.Value == action.TargetId)
+                            {
                                 return init.Heroes[i].Seat.TeamId == source.Seat.TeamId;
+                            }
+                        }
                         return false;
                     default:
                         return action.TargetId == 0;
@@ -151,12 +180,17 @@ namespace Moba.Battle
             if (NextAttackTime < 0 || locked != (AttackCommandSeq != 0) || (!locked && ConsumeOnRelease) ||
                 (locked && (SyncIntent.SecondTargetId != 0 || !Enemy(LockedTargetId))) ||
                 !ValidActionTarget(Action, Position, Movement.IsBlocked))
+            {
                 return false;
+            }
             for (var ability = AbilitySlot.Skill1; ability <= AbilitySlot.Skill3; ++ability)
             {
                 var end = CooldownEnd(ability);
                 if (end < 0 || end > 0 && (source.Definition[ability].Graph == null ||
-                    end > FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate) + source.Definition[ability].CooldownSeconds)) return false;
+                    end > FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate) + source.Definition[ability].CooldownSeconds))
+                {
+                    return false;
+                }
             }
 
             uint last = 0;
@@ -167,44 +201,78 @@ namespace Moba.Battle
             {
                 var buff = Buff(i);
                 if (buff.Id <= last || buff.Stacks < 1 || buff.Start < 0 || buff.Start > now || buff.End <= now ||
-                    LifeState != BattleLifeState.Alive || buff.Slot > AbilitySlot.Skill3) return false;
+                    LifeState != BattleLifeState.Alive || buff.Slot > AbilitySlot.Skill3)
+                {
+                    return false;
+                }
                 AbilityNodeDefinition node = null;
                 foreach (var caster in init.Heroes)
+                {
                     if (caster.EntityId.Value == buff.SourceId)
+                    {
                         node = caster.Definition.Resolve(buff.Slot, buff.AbilityId)?.Graph?.FindNode(buff.NodeId, AbilityNodeKind.CreateBuff);
-                if (node == null || buff.End < buff.Start + node.Duration || buff.End > now + node.Duration) return false;
+                    }
+                }
+                if (node == null || buff.End < buff.Start + node.Duration || buff.End > now + node.Duration)
+                {
+                    return false;
+                }
                 if (buff.OverrideBasicAttackId != 0)
                 {
                     if (buff.OverrideOrder == 0 || buff.OverrideOrder > BuffCount ||
-                        !source.Definition.OverrideAttacks.ContainsKey(buff.OverrideBasicAttackId)) return false;
+                        !source.Definition.OverrideAttacks.ContainsKey(buff.OverrideBasicAttackId))
+                    {
+                        return false;
+                    }
                     overrideOrders |= 1UL << (buff.OverrideOrder - 1);
                     ++overrideCount;
                 }
-                else if (buff.OverrideOrder != 0) return false;
+                else if (buff.OverrideOrder != 0)
+                {
+                    return false;
+                }
                 last = buff.Id;
             }
             // 每份覆盖占一位，序号必须恰好为 1 到 overrideCount，不能重复或跳号。
-            if (overrideOrders != (1UL << overrideCount) - 1) return false;
+            if (overrideOrders != (1UL << overrideCount) - 1)
+            {
+                return false;
+            }
             last = 0;
             for (int i = 0; i < ProjectileCount; ++i)
             {
                 var shot = Projectile(i);
                 if (shot.Id <= last || shot.ActionSequence == 0 ||
                     shot.LaunchTime < 0 || shot.LaunchTime > FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate) ||
-                    !BattleMovementCodec.InMap(shot.Position)) return false;
+                    !BattleMovementCodec.InMap(shot.Position))
+                {
+                    return false;
+                }
                 var ability = source.Definition.Resolve(shot.Slot, shot.AbilityId);
                 var node = ability?.Graph?.FindNode(shot.NodeId, AbilityNodeKind.CreateProjectile);
-                if (node == null) return false;
+                if (node == null)
+                {
+                    return false;
+                }
                 if (shot.Slot == AbilitySlot.BasicAttack)
                 {
                     if (node.ProjectileType != ProjectileType.Tracking || ability.AttackType != BasicAttackType.Ranged ||
-                        shot.Damage <= 0 || !Enemy(shot.TargetId) || shot.Step != FixedVector2.Zero) return false;
+                        shot.Damage <= 0 || !Enemy(shot.TargetId) || shot.Step != FixedVector2.Zero)
+                    {
+                        return false;
+                    }
                 }
                 else
                 {
-                    if (shot.TargetId != 0 || shot.Damage != 0) return false;
+                    if (shot.TargetId != 0 || shot.Damage != 0)
+                    {
+                        return false;
+                    }
                     var bound = node.Speed / BattleInstance.FrameRate + FixedPoint.FromRaw(2);
-                    if (FixedMath.Abs(shot.Step.X) > bound || FixedMath.Abs(shot.Step.Y) > bound) return false;
+                    if (FixedMath.Abs(shot.Step.X) > bound || FixedMath.Abs(shot.Step.Y) > bound)
+                    {
+                        return false;
+                    }
                 }
                 last = shot.Id;
             }
@@ -216,14 +284,23 @@ namespace Moba.Battle
             SyncAttributes.MoveSpeed = Movement.Speed;
             bool dead = LifeState == BattleLifeState.Dead;
             if (LifeState == BattleLifeState.PendingDeath || dead != (Health == 0) || dead != (CurrentAnimation.Type == BattleAnimationType.Death)
-                || PhysicalShield < 0 || MagicalShield < 0 || UniversalShield < 0) return false;
+                || PhysicalShield < 0 || MagicalShield < 0 || UniversalShield < 0)
+            {
+                return false;
+            }
             if (dead)
             {
                 if (RespawnTime <= FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate) || TotalShield != 0 ||
                     Action.ActionSequence != 0 || !MoveIntent.IsZero || Movement.Control != BattleMovementControl.None ||
-                    SyncIntent.TargetId != 0 || SyncIntent.HeldCommandSeq != 0) return false;
+                    SyncIntent.TargetId != 0 || SyncIntent.HeldCommandSeq != 0)
+                {
+                    return false;
+                }
             }
-            else if (RespawnTime != 0) return false;
+            else if (RespawnTime != 0)
+            {
+                return false;
+            }
             return Action.IsValid && IsAnimationValid(frameID) && BattleMovementCodec.InMap(Position) && Direction != FixedVector2.Zero
                 && BattleMovementCodec.IsValid(Movement, MoveIntent)
                 && (SyncIntent.TargetId != 0 || (SyncIntent.SecondTargetId == 0 && SyncIntent.LockedSlot == default))

@@ -84,7 +84,10 @@ namespace Moba.Client
         {
             var battle = Current;
             if (battle?.Timeline.IsInitialized != true || battle.FrameStateSync.IsStopped || !battle.Players.TryGetLocalEntityId(out _)
-                || GameInstance.Instance is not MobaGameInstance { RoomPlayer: { } player }) return NoBattle;
+                || GameInstance.Instance is not MobaGameInstance { RoomPlayer: { } player })
+            {
+                return NoBattle;
+            }
             return player.CallServer("RequestBattleSettlement", battle.BattleId, target, op, type, value, extra, tags)
                 ? $"Sent {op} to the battle server." : "Failed to send settlement.";
         }
@@ -95,7 +98,9 @@ namespace Moba.Client
             var battle = Current;
             if (battle?.Timeline.IsInitialized != true || battle.FrameStateSync.IsStopped || !battle.Players.TryGetLocalEntityId(out _)
                 || GameInstance.Instance is not MobaGameInstance { RoomPlayer: { } player })
+            {
                 return NoBattle;
+            }
 
             return player.CallServer("RequestBattleAttributeCommand", battle.BattleId, command, amount, handle, attribute, operation, magnitude)
                 ? $"Sent {command} to the battle server." : "Failed to send attribute command.";

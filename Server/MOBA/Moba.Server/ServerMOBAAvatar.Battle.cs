@@ -13,7 +13,9 @@ public partial class ServerMOBAAvatar
             || SpaceCmpt.CurrentSpace is not ServerMOBASpace { CurrentBattle: { } battle }
             || !battle.Players.TryGetControlledEntityId(battleId, this, out var id)
             || !battle.Battle.GetSystem<BattleEntitySystem>().TryGetEntity(id, out var entity) || entity is not BattleHero hero)
+        {
             return;
+        }
 
         string message = command == "list" ? BattleTargetDiagnostics.List(hero) : BattleTargetDiagnostics.Show(hero);
         CallClient("ReceiveBattleTargetResult", battleId, 0, message);
@@ -22,7 +24,10 @@ public partial class ServerMOBAAvatar
     internal void ReportBattleTarget(Guid battleId, uint sequence, BattleCommandResult result, BattleTargetResult? target)
     {
         string message = $"CommandSeq={sequence} Result={result}";
-        if (target.HasValue) message += " " + BattleTargetDiagnostics.Describe(target.Value);
+        if (target.HasValue)
+        {
+            message += " " + BattleTargetDiagnostics.Describe(target.Value);
+        }
         CallClient("ReceiveBattleTargetResult", battleId, result == BattleCommandResult.Accepted ? 0 : 1, message);
     }
 
@@ -32,7 +37,9 @@ public partial class ServerMOBAAvatar
         if (!SessionCmpt.IsClientReady || SpaceCmpt.CurrentSpace is not ServerMOBASpace { CurrentBattle: { } battle }
             || !battle.Players.TryGetControlledEntityId(battleId, this, out var id)
             || !battle.Battle.GetSystem<BattleEntitySystem>().TryGetEntity(id, out var entity) || entity is not BattleHero hero)
+        {
             return;
+        }
         try
         {
             var result = BattleSettlementCommands.Execute(hero, target, op, type, value, extra, tags);
@@ -50,7 +57,9 @@ public partial class ServerMOBAAvatar
         if (!SessionCmpt.IsClientReady || SpaceCmpt.CurrentSpace is not ServerMOBASpace { CurrentBattle: { } battle }
             || !battle.Players.TryGetControlledEntityId(battleId, this, out var id)
             || !battle.Battle.GetSystem<BattleEntitySystem>().TryGetEntity(id, out var entity) || entity is not BattleHero hero)
+        {
             return;
+        }
 
         try
         {

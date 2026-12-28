@@ -51,11 +51,22 @@ namespace Moba.Battle
 
         internal BattleCommandResult Validate(uint sequence)
         {
-            if (sequence == 0) return BattleCommandResult.InvalidCommand;
+            if (sequence == 0)
+            {
+                return BattleCommandResult.InvalidCommand;
+            }
             if (Type == BattleCommandType.MoveDirection)
+            {
                 return Movement.IsValid ? BattleCommandResult.Accepted : BattleCommandResult.InvalidCommand;
-            if (Slot < AbilitySlot.BasicAttack || Slot > AbilitySlot.Skill3) return BattleCommandResult.InvalidAbility;
-            if (!Target.IsValid) return BattleCommandResult.InvalidTarget;
+            }
+            if (Slot < AbilitySlot.BasicAttack || Slot > AbilitySlot.Skill3)
+            {
+                return BattleCommandResult.InvalidAbility;
+            }
+            if (!Target.IsValid)
+            {
+                return BattleCommandResult.InvalidTarget;
+            }
             return Type switch
             {
                 BattleCommandType.CastAbility or BattleCommandType.BeginAbility => BattleCommandResult.Accepted,

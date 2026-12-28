@@ -33,7 +33,10 @@ namespace Moba.Editor
         private void Open()
         {
             string path = EditorUtility.OpenFilePanelWithFilters("选择录像或测试场景", "", new[] { "录像和场景", "json" });
-            if (path.Length == 0) return;
+            if (path.Length == 0)
+            {
+                return;
+            }
             CloseFile();
             try
             {
@@ -68,15 +71,22 @@ namespace Moba.Editor
                         BattleCommandCodec.Decode(entry.Input, out var command);
                         detail = $"#{entry.Input.CommandSeq} {command.Type} {entry.Result}";
                         if (command.Type == BattleCommandType.MoveDirection)
+                        {
                             detail += $" ({command.Movement.DirectionX}, {command.Movement.DirectionY})";
-                        else detail += $" {command.Slot} {command.Target.Kind} {command.Target.EntityId.Value}";
+                        }
+                        else
+                        {
+                            detail += $" {command.Slot} {command.Target.Kind} {command.Target.EntityId.Value}";
+                        }
                     }
                     else if (entry.Kind == ReplayOperationKind.Change)
                     {
                         var change = entry.Change;
                         detail = change.Handle == 0 ? $"{change.Kind} {change.Amount}" : $"{change.Kind} #{change.Handle}";
                         if (change.Kind == BattleChangeKind.Add || change.Kind == BattleChangeKind.Update)
+                        {
                             detail += $" {change.Modifier.Attribute} {change.Modifier.Operation} {change.Modifier.Magnitude}";
+                        }
                     }
                     log.AppendLine($"实体 {entry.Entity.Value}  {detail}");
                 }
@@ -86,7 +96,10 @@ namespace Moba.Editor
                     log.AppendLine($"事件 #{i}  {item.Type}  {item.Source.Value} → {item.Target.Value}  {item.Amount}");
                 }
                 _events = log.Length == 0 ? "本步无输入或事件" : log.ToString();
-                if (_step == _file.Count) _playing = false;
+                if (_step == _file.Count)
+                {
+                    _playing = false;
+                }
             }
             catch (Exception ex)
             {
@@ -98,12 +111,18 @@ namespace Moba.Editor
 
         private void Update()
         {
-            if (!_playing) return;
+            if (!_playing)
+            {
+                return;
+            }
             double now = EditorApplication.timeSinceStartup;
             _fraction += (now - _clock) * Speeds[_speed] * BattleInstance.FrameRate;
             _clock = now;
             int count = (int)_fraction;
-            if (count <= 0) return;
+            if (count <= 0)
+            {
+                return;
+            }
             _fraction -= count;
             Seek(_step + count);
         }
@@ -112,27 +131,51 @@ namespace Moba.Editor
         {
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
-                if (GUILayout.Button("打开录像或场景", EditorStyles.toolbarButton)) Open();
+                if (GUILayout.Button("打开录像或场景", EditorStyles.toolbarButton))
+                {
+                    Open();
+                }
                 if (_file != null)
                 {
-                    if (GUILayout.Button("上一步", EditorStyles.toolbarButton)) { _playing = false; Seek(_step - 1); }
+                    if (GUILayout.Button("上一步", EditorStyles.toolbarButton))
+                    {
+                        _playing = false;
+                        Seek(_step - 1);
+                    }
                     if (GUILayout.Button(_playing ? "暂停" : "播放", EditorStyles.toolbarButton))
                     {
-                        if (_step == _file.Count) Seek(0);
+                        if (_step == _file.Count)
+                        {
+                            Seek(0);
+                        }
                         _playing = !_playing && _error == null && _step < _file.Count;
                         _clock = EditorApplication.timeSinceStartup;
                         _fraction = 0;
                     }
-                    if (GUILayout.Button("下一步", EditorStyles.toolbarButton)) { _playing = false; Seek(_step + 1); }
+                    if (GUILayout.Button("下一步", EditorStyles.toolbarButton))
+                    {
+                        _playing = false;
+                        Seek(_step + 1);
+                    }
                     _speed = EditorGUILayout.Popup(_speed, Labels, EditorStyles.toolbarPopup, GUILayout.Width(65));
                     GUILayout.FlexibleSpace();
                     GUILayout.Label($"{_step / (double)BattleInstance.FrameRate:F3} s    {_step} / {_file.Count}");
                 }
             }
-            if (_error != null) EditorGUILayout.HelpBox(_error, MessageType.Error);
-            if (_file == null || _state == null) return;
+            if (_error != null)
+            {
+                EditorGUILayout.HelpBox(_error, MessageType.Error);
+            }
+            if (_file == null || _state == null)
+            {
+                return;
+            }
             int step = EditorGUILayout.IntSlider("逻辑步", _step, 0, _file.Count);
-            if (step != _step) { _playing = false; Seek(step); }
+            if (step != _step)
+            {
+                _playing = false;
+                Seek(step);
+            }
             using var row = new EditorGUILayout.HorizontalScope();
             float size = Mathf.Min(position.width - 330, position.height - 70);
             var rect = GUILayoutUtility.GetRect(size, size, GUILayout.Width(size), GUILayout.Height(size));
@@ -146,7 +189,10 @@ namespace Moba.Editor
                 float y = rect.center.y - size * p.Y.ToFloat() / (2 * BattleNavigationMap.HalfExtent);
                 var marker = new Rect(x - 10, y - 10, 20, 20);
                 EditorGUI.DrawRect(marker, hero.Seat.TeamId == 1 ? new Color(.08f, .26f, .62f) : new Color(.66f, .13f, .08f));
-                if (GUI.Button(marker, (i + 1).ToString(), EditorStyles.whiteBoldLabel)) _slot = i;
+                if (GUI.Button(marker, (i + 1).ToString(), EditorStyles.whiteBoldLabel))
+                {
+                    _slot = i;
+                }
             }
             using var column = new EditorGUILayout.VerticalScope();
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
@@ -156,7 +202,9 @@ namespace Moba.Editor
                 string name = _config.Heroes[_file.Init.Heroes[i].Seat.HeroId].Title;
                 if (GUILayout.Toggle(_slot == i, $"{i + 1}  {name}     HP {sample.Health}/{sample.MaxHealth}     {sample.Movement.Control}",
                         EditorStyles.miniButton))
+                {
                     _slot = i;
+                }
             }
             var selected = _state.Heroes[_slot];
             var a = selected.Attributes;
@@ -173,8 +221,14 @@ namespace Moba.Editor
             while (index < end)
             {
                 int mid = (index + end) / 2;
-                if (steps[mid] < _step) index = mid + 1;
-                else end = mid;
+                if (steps[mid] < _step)
+                {
+                    index = mid + 1;
+                }
+                else
+                {
+                    end = mid;
+                }
             }
             for (int i = Math.Max(0, index - 3); i < Math.Min(steps.Count, index + 4); ++i)
             {
@@ -194,7 +248,10 @@ namespace Moba.Editor
             _file?.Dispose();
             _file = null;
             _state = null;
-            if (_map != null) DestroyImmediate(_map);
+            if (_map != null)
+            {
+                DestroyImmediate(_map);
+            }
         }
 
         private void OnDisable() => CloseFile();

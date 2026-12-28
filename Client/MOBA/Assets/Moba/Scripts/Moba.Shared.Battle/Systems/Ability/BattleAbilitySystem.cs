@@ -25,9 +25,14 @@ namespace Moba.Battle
             var entities = _entities.Entities;
             for (int i = 0; i < entities.Count; ++i)
             {
-                if (entities[i] is not BattleHero hero || !hero.Life.IsAlive) continue;
+                if (entities[i] is not BattleHero hero || !hero.Life.IsAlive)
+                {
+                    continue;
+                }
                 if (_handler.Advance(hero, now) is AbilityInstance released)
+                {
                     Released?.Invoke(hero, released);
+                }
             }
         }
 
@@ -49,7 +54,9 @@ namespace Moba.Battle
         public override void FixedTick(in FixedFrameContext context)
         {
             for (int i = 0; i < _circles.Count; ++i)
+            {
                 _circles[i].Node.Resolve(_circles[i].Context);
+            }
             _circles.Clear();
         }
 

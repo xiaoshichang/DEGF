@@ -52,7 +52,9 @@ namespace Moba.Battle
             BattleNavigationMap map)
         {
             if (!BattleCase.TryParsePath(path, out var source, out var variant))
+            {
                 throw new InvalidDataException("Expected a JSON battle recording or scenario.");
+            }
             return BattleCase.Load(source, variant).Simulate(definitions, map);
         }
 
@@ -68,7 +70,9 @@ namespace Moba.Battle
         {
             // 紧凑的外部文件可以声明任意长的空白时间，分配整局缓存前先限制展开规模。
             if (steps < 1 || steps > 3600 * BattleInstance.FrameRate)
+            {
                 throw new InvalidDataException("Replay must contain between one step and one hour of battle.");
+            }
         }
 
         private void Compute(int steps, Dictionary<int, ReplayOperation[]> inputs, Action<BattleInstance, ReplayFrame> inspect)
@@ -102,13 +106,21 @@ namespace Moba.Battle
                 {
                     var item = actual.Operations[i];
                     if (item.Result != expected.Operations[i].Result || !Equals(item.Target, expected.Operations[i].Target))
+                    {
                         throw new InvalidDataException($"step={step} entity={item.Entity.Value} command #{item.Input.CommandSeq} diverged.");
+                    }
                 }
                 if (!actual.State.Events.SequenceEqual(expected.State.Events))
+                {
                     throw new InvalidDataException($"step={step} battle events diverged.");
+                }
                 for (int i = 0; i < Init.Heroes.Count; i++)
+                {
                     if (actual.State.Heroes[i].Compare(expected.State.Heroes[i]).Components.Any)
+                    {
                         throw new InvalidDataException($"step={step} seat={i + 1} state diverged.");
+                    }
+                }
             }
         }
 

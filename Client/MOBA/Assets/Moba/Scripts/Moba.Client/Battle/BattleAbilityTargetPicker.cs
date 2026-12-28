@@ -28,20 +28,32 @@ namespace Moba.Client
 
         internal static BattleTarget Ground(Vector2 screen)
         {
-            if (!BattleCamera.TryGroundPoint(screen, out var point)) return default;
+            if (!BattleCamera.TryGroundPoint(screen, out var point))
+            {
+                return default;
+            }
             return BattleTarget.FromPoint(new FixedVector2((FixedPoint)point.x, (FixedPoint)point.z));
         }
 
         internal BattleTarget Aim(AbilitySpec spec, Vector2 offset, float radius)
         {
-            if (offset.sqrMagnitude < 12 * 12) return default;
+            if (offset.sqrMagnitude < 12 * 12)
+            {
+                return default;
+            }
             var direction = BattleInputController.WorldDirection(offset);
             var type = spec.Ability.TargetType;
-            if (type == AbilityTargetType.Direction) return Direction(direction);
+            if (type == AbilityTargetType.Direction)
+            {
+                return Direction(direction);
+            }
 
             var distance = spec.CastRange * (FixedPoint)Mathf.Clamp01(offset.magnitude / radius);
             var point = _source.Transform.Position + Direction(direction).Vector * distance;
-            if (type == AbilityTargetType.Point) return BattleTarget.FromPoint(point);
+            if (type == AbilityTargetType.Point)
+            {
+                return BattleTarget.FromPoint(point);
+            }
 
             // 单体轮盘用落点附近的屏幕候选，仍须明确命中一个单位。
             var screen = CameraModule.Instance.OutputCamera.WorldToScreenPoint(BattleHeroPose.ToWorld(point) + Vector3.up);
@@ -59,14 +71,20 @@ namespace Moba.Client
             {
                 if (entities[i] is not BattleHero candidate || !BattleTargetRules.IsSelectable(candidate)
                     || !BattleTargetRules.IsVisible(_source, candidate)
-                    || BattleTargetRules.IsAlly(_source, candidate) != (type == AbilityTargetType.Ally)) continue;
+                    || BattleTargetRules.IsAlly(_source, candidate) != (type == AbilityTargetType.Ally))
+                {
+                    continue;
+                }
 
                 int slot = candidate.Seat.SeatId - 1;
                 var plate = _plates[slot];
                 var position = _views.HeroPosition(slot);
                 var height = Vector3.up * (2.3f * _views.HeroScale(slot));
                 var center = camera.WorldToScreenPoint(position + height * .5f);
-                if (center.z <= 0) continue;
+                if (center.z <= 0)
+                {
+                    continue;
+                }
                 bool hit = plate.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(plate, screen);
                 float distance = (screen - (Vector2)(hit ? plate.position : center)).sqrMagnitude;
                 if (!hit)
@@ -78,8 +96,14 @@ namespace Moba.Client
                     distance = (screen - feet - axis * along).sqrMagnitude;
                 }
                 float radius = 55 * plate.lossyScale.x;
-                if (!hit && (onPlate || distance > radius * radius)) continue;
-                if (hit == onPlate && (distance > bestDistance || distance == bestDistance && candidate.Id.Value >= best.Value)) continue;
+                if (!hit && (onPlate || distance > radius * radius))
+                {
+                    continue;
+                }
+                if (hit == onPlate && (distance > bestDistance || distance == bestDistance && candidate.Id.Value >= best.Value))
+                {
+                    continue;
+                }
                 best = candidate.Id;
                 bestDistance = distance;
                 onPlate = hit;
@@ -95,8 +119,14 @@ namespace Moba.Client
 
         internal static string Error(in BattleTargetResult result)
         {
-            if (result.Failure == BattleTargetFailure.InvalidTargetType) return "No valid target";
-            if (result.Status != BattleTargetStatus.Invalid) return null;
+            if (result.Failure == BattleTargetFailure.InvalidTargetType)
+            {
+                return "No valid target";
+            }
+            if (result.Status != BattleTargetStatus.Invalid)
+            {
+                return null;
+            }
             return result.Failure switch
             {
                 BattleTargetFailure.OutOfRange => "Out of range",

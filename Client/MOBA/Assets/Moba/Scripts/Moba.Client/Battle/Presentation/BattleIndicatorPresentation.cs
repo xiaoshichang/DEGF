@@ -23,7 +23,10 @@ namespace Moba.Client
         internal void Render(in BattleAbilityPreview preview, BattleHero source)
         {
             var state = preview.State;
-            if (state.Phase == BattleAbilityInputPhase.Idle) return;
+            if (state.Phase == BattleAbilityInputPhase.Idle)
+            {
+                return;
+            }
             var type = state.IndicatorType;
             var origin = _heroes.LocalPosition;
             float range = preview.Spec.CastRange.ToFloat();
@@ -36,7 +39,10 @@ namespace Moba.Client
                 _draw.Ring(origin, range, color);
                 return;
             }
-            if (type == AbilityIndicatorType.None) return;
+            if (type == AbilityIndicatorType.None)
+            {
+                return;
+            }
             if (type == AbilityIndicatorType.SelfCircle)
             {
                 Area(origin, shape, color);
@@ -44,7 +50,10 @@ namespace Moba.Client
             }
 
             var requested = preview.Requested;
-            if (range > 0) _draw.Ring(origin, range, Fade(color, .52f), .065f);
+            if (range > 0)
+            {
+                _draw.Ring(origin, range, Fade(color, .52f), .065f);
+            }
             if (requested.Kind == BattleTargetKind.Point)
             {
                 var point = BattleHeroPose.ToWorld(preview.Invalid ? requested.Vector : preview.Effective.Vector);
@@ -67,7 +76,10 @@ namespace Moba.Client
                 else
                 {
                     Area(point, shape, color);
-                    if (type == AbilityIndicatorType.PlacementCircle) _draw.Ring(point, .53f, color, .1f, true);
+                    if (type == AbilityIndicatorType.PlacementCircle)
+                    {
+                        _draw.Ring(point, .53f, color, .1f, true);
+                    }
                 }
                 _draw.Cross(point, color);
                 return;
@@ -77,10 +89,16 @@ namespace Moba.Client
                 var target = (BattleHero)source.Battle.GetSystem<BattleEntitySystem>().GetEntity(requested.EntityId);
                 var start = _heroes.HeroPosition(target.Seat.SeatId - 1);
                 var d = BattleHeroPose.ToWorld(target.Transform.Position - source.Transform.Position).normalized;
-                if (d != Vector3.zero) Strip(start, d, shape.Distance.ToFloat(), shape.Width.ToFloat(), color, type);
+                if (d != Vector3.zero)
+                {
+                    Strip(start, d, shape.Distance.ToFloat(), shape.Width.ToFloat(), color, type);
+                }
                 return;
             }
-            if (requested.Kind != BattleTargetKind.Direction) return;
+            if (requested.Kind != BattleTargetKind.Direction)
+            {
+                return;
+            }
             var direction = BattleHeroPose.ToWorld(requested.Vector).normalized;
             switch (type)
             {
@@ -106,7 +124,10 @@ namespace Moba.Client
             _draw.Arc(center, Vector3.forward, 360, 0, radius, Fade(color, .17f));
             _draw.Ring(center, radius, color);
             float inner = shape.InnerRadius.ToFloat();
-            if (inner <= 0) return;
+            if (inner <= 0)
+            {
+                return;
+            }
             _draw.Arc(center, Vector3.forward, 360, 0, inner, Fade(color, .23f));
             _draw.Ring(center, inner, color);
         }
@@ -121,7 +142,10 @@ namespace Moba.Client
                 _draw.Arc(origin, direction, angle, inner - .07f, inner, color);
             }
             _draw.Arc(origin, direction, angle, radius - .11f, radius, color);
-            if (angle >= 360) return;
+            if (angle >= 360)
+            {
+                return;
+            }
             var edge = direction * (radius * Mathf.Cos(angle * Mathf.Deg2Rad * .5f));
             var side = Right(direction) * (radius * Mathf.Sin(angle * Mathf.Deg2Rad * .5f));
             _draw.Line(origin, origin + edge + side, .085f, color);
@@ -138,7 +162,10 @@ namespace Moba.Client
             if (type == AbilityIndicatorType.Rectangle)
             {
                 _draw.Line(end - side, end + side, .11f, color);
-                for (int i = 1; i <= 3; i++) _draw.Tip(origin + d * (distance * i * .25f), d, .53f, color);
+                for (int i = 1; i <= 3; i++)
+                {
+                    _draw.Tip(origin + d * (distance * i * .25f), d, .53f, color);
+                }
             }
             else if (type == AbilityIndicatorType.ReturnArrow)
             {
@@ -147,7 +174,10 @@ namespace Moba.Client
                 _draw.Dashes(end - offset, origin - offset, Fade(color, .7f));
                 _draw.Tip(origin - offset + d, -d, .46f, color);
             }
-            else _draw.Arrow(origin, end, color);
+            else
+            {
+                _draw.Arrow(origin, end, color);
+            }
         }
     }
 }

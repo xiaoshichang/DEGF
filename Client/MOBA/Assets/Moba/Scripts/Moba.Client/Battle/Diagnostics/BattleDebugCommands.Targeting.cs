@@ -13,7 +13,10 @@ namespace Moba.Client
         private static string ShowAbilityInput()
         {
             var battle = Current;
-            if (battle?.Controls?.Abilities is not { } abilities) return NoBattle;
+            if (battle?.Controls?.Abilities is not { } abilities)
+            {
+                return NoBattle;
+            }
             var state = abilities.State;
             var attack = battle.Prediction.Attack;
             return $"Phase={state.Phase} Slot={state.Slot} Mode={state.InputMode} BeginSeq={state.BeginCommandSeq} " +
@@ -34,7 +37,9 @@ namespace Moba.Client
             var battle = Current;
             if (battle?.Timeline.IsInitialized != true || battle.FrameStateSync.IsStopped || !battle.Players.TryGetLocalEntityId(out _)
                 || GameInstance.Instance is not MobaGameInstance { RoomPlayer: { } player })
+            {
                 return NoBattle;
+            }
             return player.CallServer("RequestBattleTargets", battle.BattleId, command) ? "Requested targets." : "Failed to request targets.";
         }
 
@@ -46,9 +51,14 @@ namespace Moba.Client
 
         private static string CastAtUnit(AbilitySlot slot, string entity)
         {
-            if (entity == null) return SendTarget(BattleCommand.CastAbility(slot));
+            if (entity == null)
+            {
+                return SendTarget(BattleCommand.CastAbility(slot));
+            }
             if (!uint.TryParse(entity, NumberStyles.None, CultureInfo.InvariantCulture, out uint id) || id == 0)
+            {
                 return "Expected a positive battle entity ID.";
+            }
             return SendTarget(BattleCommand.CastAbility(slot, BattleTarget.FromEntity(new BattleEntityId(id))));
         }
 
@@ -56,7 +66,9 @@ namespace Moba.Client
         private static string Pair(int slot, long first, long second)
         {
             if (first <= 0 || second <= 0 || first > uint.MaxValue || second > uint.MaxValue || first == second)
+            {
                 return "Expected two different positive battle entity IDs.";
+            }
             var target = BattleTarget.FromEntityPair(new BattleEntityId((uint)first), new BattleEntityId((uint)second));
             return SendTarget(BattleCommand.CastAbility((AbilitySlot)slot, target));
         }
@@ -72,19 +84,29 @@ namespace Moba.Client
             static bool Valid(decimal value) => value >= int.MinValue / 10000m && value <= int.MaxValue / 10000m
                 && decimal.Round(value, 4) == value;
             if (!Valid(x) || !Valid(y) || beginSeq < 0 || beginSeq > uint.MaxValue)
+            {
                 return "Invalid vector or begin sequence. Coordinates support up to four decimal places.";
+            }
             var vector = new FixedVector2((FixedPoint)x, (FixedPoint)y);
-            if (direction && vector == FixedVector2.Zero) return "Direction must be nonzero.";
+            if (direction && vector == FixedVector2.Zero)
+            {
+                return "Direction must be nonzero.";
+            }
             var target = direction ? BattleTarget.FromDirection(vector) : BattleTarget.FromPoint(vector);
             var abilitySlot = (AbilitySlot)slot;
-            if (beginSeq != 0) return SendTarget(BattleCommand.ReleaseAbility(abilitySlot, (uint)beginSeq, target));
+            if (beginSeq != 0)
+            {
+                return SendTarget(BattleCommand.ReleaseAbility(abilitySlot, (uint)beginSeq, target));
+            }
 
             var battle = Current;
             if (direction && slot >= 1 && slot <= 3 && battle?.Timeline.IsInitialized == true
                 && battle.Players.TryGetLocalEntityId(out var id)
                 && battle.Battle.GetSystem<BattleEntitySystem>().TryGetEntity(id, out var entity)
                 && entity is BattleHero hero && hero.Abilities[abilitySlot].Ability.InputTrigger == AbilityInputTrigger.Hold)
+            {
                 return SendTarget(BattleCommand.BeginAbility(abilitySlot, target));
+            }
             return SendTarget(BattleCommand.CastAbility(abilitySlot, target));
         }
 
@@ -99,7 +121,10 @@ namespace Moba.Client
 
         private static string EndAbility(int slot, long beginSeq, bool cancel)
         {
-            if (beginSeq <= 0 || beginSeq > uint.MaxValue) return "Expected a positive begin sequence.";
+            if (beginSeq <= 0 || beginSeq > uint.MaxValue)
+            {
+                return "Expected a positive begin sequence.";
+            }
             return SendTarget(cancel ? BattleCommand.CancelAbility((AbilitySlot)slot, (uint)beginSeq)
                 : BattleCommand.ReleaseAbility((AbilitySlot)slot, (uint)beginSeq));
         }
@@ -107,9 +132,14 @@ namespace Moba.Client
         private static string SendTarget(in BattleCommand command)
         {
             var battle = Current;
-            if (battle?.Timeline.IsInitialized != true || battle.FrameStateSync.IsStopped) return NoBattle;
+            if (battle?.Timeline.IsInitialized != true || battle.FrameStateSync.IsStopped)
+            {
+                return NoBattle;
+            }
             if (command.Slot < AbilitySlot.BasicAttack || command.Slot > AbilitySlot.Skill3)
+            {
                 return "Expected slot 0 (attack) or 1-3 (skill).";
+            }
             return battle.Input.SendCommand(command, out uint sequence)
                 ? $"Submitted {command.Type} Slot={command.Slot} CommandSeq={sequence}."
                 : "Invalid target parameters, stale begin sequence or input queue unavailable.";

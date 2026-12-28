@@ -78,7 +78,9 @@ namespace Moba.Battle
         internal void EnsureCapacity(int count)
         {
             if (_count + _reserved + count > _pending.Length)
+            {
                 throw new InvalidOperationException($"Battle event limit exceeded ({_pending.Length} per step).");
+            }
         }
 
         internal void ReserveDeath()
@@ -128,7 +130,10 @@ namespace Moba.Battle
                     writer.WriteUInt32(item.ActionSequence);
                     writer.WriteInt32(item.AbilityId);
                 }
-                else writer.WriteInt32(item.Amount);
+                else
+                {
+                    writer.WriteInt32(item.Amount);
+                }
                 if (item.Type is BattleEventType.SkillCommitted or BattleEventType.SkillHit)
                 {
                     writer.WriteByte((byte)item.Slot);
@@ -136,7 +141,10 @@ namespace Moba.Battle
                     if (item.Type == BattleEventType.SkillHit)
                     {
                         writer.WriteInt32(item.NodeId);
-                        if (item.NodeId != 0) writer.WriteUInt32(item.DestroyedProjectileId);
+                        if (item.NodeId != 0)
+                        {
+                            writer.WriteUInt32(item.DestroyedProjectileId);
+                        }
                     }
                 }
             }
@@ -145,8 +153,14 @@ namespace Moba.Battle
         internal static BattleEvent[] Read(ref BattleReader reader, BattleInitData init)
         {
             int count = reader.ReadByte();
-            if (count == 0) return Array.Empty<BattleEvent>();
-            if (count > BattleMessageLimits.MaxEventsPerFrame) throw new InvalidDataException("Too many battle events.");
+            if (count == 0)
+            {
+                return Array.Empty<BattleEvent>();
+            }
+            if (count > BattleMessageLimits.MaxEventsPerFrame)
+            {
+                throw new InvalidDataException("Too many battle events.");
+            }
             var events = new BattleEvent[count];
             for (int i = 0; i < count; i++)
             {
@@ -161,7 +175,9 @@ namespace Moba.Battle
                     || (release && (action == 0 || !source.IsValid || (source == target) != (type == BattleEventType.SkillCommitted)))
                     || (type <= BattleEventType.ShieldAbsorbed ? amount <= 0 : amount != 0)
                     || !IsHero(init, target) || (source.IsValid && !IsHero(init, source)))
+                {
                     throw new InvalidDataException($"Invalid battle event at index {i}.");
+                }
                 AbilitySlot slot = default;
                 FixedVector2 point = default;
                 int nodeId = 0;
@@ -172,28 +188,43 @@ namespace Moba.Battle
                     point = reader.ReadVector2Int32(BattleMovementCodec.Precision);
                     if (slot > AbilitySlot.Skill3 || type == BattleEventType.SkillCommitted && slot == AbilitySlot.BasicAttack ||
                         !BattleMovementCodec.InMap(point))
+                    {
                         throw new InvalidDataException("Invalid skill event slot or position.");
+                    }
                     if (type == BattleEventType.SkillHit)
                     {
                         nodeId = reader.ReadInt32();
-                        if (nodeId != 0) destroyedProjectileId = reader.ReadUInt32();
+                        if (nodeId != 0)
+                        {
+                            destroyedProjectileId = reader.ReadUInt32();
+                        }
                     }
                 }
                 if (release)
                 {
                     foreach (var hero in init.Heroes)
                     {
-                        if (hero.EntityId != source) continue;
+                        if (hero.EntityId != source)
+                        {
+                            continue;
+                        }
                         var ability = hero.Definition.Resolve(slot, abilityId);
                         var graph = ability?.Graph;
-                        if (graph == null) throw new InvalidDataException("Invalid skill event origin.");
+                        if (graph == null)
+                        {
+                            throw new InvalidDataException("Invalid skill event origin.");
+                        }
                         if (type == BattleEventType.SkillHit)
                         {
                             if (nodeId == 0 && !graph.HasCircle && ability.AttackType != BasicAttackType.Melee)
+                            {
                                 throw new InvalidDataException("Invalid direct hit origin.");
+                            }
                             if (nodeId != 0 && (graph.FindNode(nodeId, AbilityNodeKind.CreateProjectile) == null ||
                                 ability.AttackType == BasicAttackType.Ranged && destroyedProjectileId == 0))
+                            {
                                 throw new InvalidDataException("Invalid projectile hit origin.");
+                            }
                         }
                         break;
                     }
@@ -206,7 +237,12 @@ namespace Moba.Battle
         private static bool IsHero(BattleInitData init, BattleEntityId id)
         {
             for (int i = 0; i < init.Heroes.Count; i++)
-                if (init.Heroes[i].EntityId == id) return true;
+            {
+                if (init.Heroes[i].EntityId == id)
+                {
+                    return true;
+                }
+            }
             return false;
         }
     }

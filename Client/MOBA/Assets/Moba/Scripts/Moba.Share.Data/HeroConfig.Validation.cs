@@ -27,7 +27,9 @@ namespace Moba.Share.Data
                 throw new InvalidDataException("移动速度和普攻射程必须为正数。");
             }
             if (!Positive(a.CollisionRadius))
+            {
                 throw new InvalidDataException("战斗碰撞半径量化后须为正数且不能超出定点范围。");
+            }
             if (!AbilityConfig.ValidNumber(a.PathingRadius) || a.PathingRadius <= 0 || a.PathingRadius >= 1)
             {
                 throw new InvalidDataException("当前出生阵型要求寻路半径大于 0 且小于 1 米，最多四位小数。");
@@ -65,11 +67,17 @@ namespace Moba.Share.Data
             foreach (var binding in Abilities)
             {
                 if (!abilities.TryGetValue(binding.AbilityId, out var ability))
+                {
                     return $"英雄 {Id} 的 {binding.Slot} 引用了不存在的技能 {binding.AbilityId}。";
+                }
                 if ((binding.Slot == nameof(AbilitySlot.BasicAttack)) != ability.IsBasicAttack)
+                {
                     return $"英雄 {Id} 的 {binding.Slot} 与技能 {binding.AbilityId} 的类型不匹配。";
+                }
                 if (ability.ManaCost > Attributes.MaxMana)
+                {
                     return $"英雄 {Id} 的 {binding.Slot} 技能 {binding.AbilityId} 消耗超过最大法力。";
+                }
             }
             return null;
         }

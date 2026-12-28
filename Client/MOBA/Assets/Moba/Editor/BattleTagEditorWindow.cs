@@ -37,7 +37,11 @@ namespace Moba.Editor
         // 避免 Unity 内联序列化递归的 Children 数组，保留脚本重载前尚未保存的说明。
         public void OnBeforeSerialize()
         {
-            if (!_dirty) { _draft = null; return; }
+            if (!_dirty)
+            {
+                _draft = null;
+                return;
+            }
             using var stream = new MemoryStream();
             new DataContractJsonSerializer(typeof(BattleTagDictionary)).WriteObject(stream, _data);
             _draft = stream.ToArray();
@@ -45,7 +49,10 @@ namespace Moba.Editor
 
         public void OnAfterDeserialize()
         {
-            if (!_dirty || _draft == null) return;
+            if (!_dirty || _draft == null)
+            {
+                return;
+            }
             using var stream = new MemoryStream(_draft);
             _data = (BattleTagDictionary)new DataContractJsonSerializer(typeof(BattleTagDictionary)).ReadObject(stream);
         }
@@ -61,7 +68,10 @@ namespace Moba.Editor
                 hasUnsavedChanges = true;
                 Rebuild(_data, _data.Build(draft: true), _selected);
             }
-            else Load();
+            else
+            {
+                Load();
+            }
         }
 
         private void Load()
@@ -138,7 +148,10 @@ namespace Moba.Editor
 
         private void Delete(Node node)
         {
-            if (!EditorUtility.DisplayDialog("删除标签", $"{node.Name}\n保存后将从词典中移除。", "删除", "取消")) return;
+            if (!EditorUtility.DisplayDialog("删除标签", $"{node.Name}\n保存后将从词典中移除。", "删除", "取消"))
+            {
+                return;
+            }
             try
             {
                 var parent = ParentOf(node);
@@ -156,7 +169,9 @@ namespace Moba.Editor
             try
             {
                 if (_writeTime != File.GetLastWriteTimeUtc(FilePath).Ticks)
+                {
                     throw new IOException("标签词典在外部已修改，请重新加载。");
+                }
                 Store.Save(_data, Root);
                 _writeTime = File.GetLastWriteTimeUtc(FilePath).Ticks;
                 _dirty = hasUnsavedChanges = false;
@@ -174,7 +189,10 @@ namespace Moba.Editor
         {
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
-                if (GUILayout.Button("定位 JSON", EditorStyles.toolbarButton)) EditorUtility.RevealInFinder(FilePath);
+                if (GUILayout.Button("定位 JSON", EditorStyles.toolbarButton))
+                {
+                    EditorUtility.RevealInFinder(FilePath);
+                }
                 if (GUILayout.Button("重新加载", EditorStyles.toolbarButton)
                     && (!_dirty || EditorUtility.DisplayDialog("重新加载", "放弃所有未保存的修改？", "重新加载", "取消")))
                 {
@@ -183,14 +201,25 @@ namespace Moba.Editor
                 }
                 using (new EditorGUI.DisabledScope(_dirty))
                     if (GUILayout.Button("重新编译", EditorStyles.toolbarButton))
+                    {
                         CompilationPipeline.RequestScriptCompilation(RequestScriptCompilationOptions.CleanBuildCache);
+                    }
                 GUILayout.FlexibleSpace();
                 GUILayout.Label(_dirty ? "有未保存的修改" : "BattleTags.json", EditorStyles.miniLabel);
                 using (new EditorGUI.DisabledScope(!_dirty))
-                    if (GUILayout.Button("保存并编译", EditorStyles.toolbarButton)) SaveChanges();
+                    if (GUILayout.Button("保存并编译", EditorStyles.toolbarButton))
+                    {
+                        SaveChanges();
+                    }
             }
-            if (_error != null) EditorGUILayout.HelpBox(_error, MessageType.Error);
-            if (_tree == null) return;
+            if (_error != null)
+            {
+                EditorGUILayout.HelpBox(_error, MessageType.Error);
+            }
+            if (_tree == null)
+            {
+                return;
+            }
             var missing = _nodes.FirstOrDefault(n => string.IsNullOrWhiteSpace(n.Definition.Description));
             if (missing != null && GUILayout.Button($"请补充 {missing.Name} 的说明    ·    点击定位", EditorStyles.helpBox))
             {
@@ -220,7 +249,10 @@ namespace Moba.Editor
         private void PathButton(string label, Node parent, Node existing = null)
         {
             var area = GUILayoutUtility.GetRect(new GUIContent(label), GUI.skin.button, GUILayout.Height(23), GUILayout.ExpandWidth(true));
-            if (GUI.Button(area, label)) EditNode(area, parent, existing);
+            if (GUI.Button(area, label))
+            {
+                EditNode(area, parent, existing);
+            }
         }
 
         private void DrawTree()
@@ -228,17 +260,27 @@ namespace Moba.Editor
             using (new EditorGUILayout.HorizontalScope())
             {
                 PathButton("＋ 新建根节点", null);
-                if (GUILayout.Button("全部展开", GUILayout.Height(23))) _tree.ExpandAll();
-                if (GUILayout.Button("全部折叠", GUILayout.Height(23))) _tree.CollapseAll();
+                if (GUILayout.Button("全部展开", GUILayout.Height(23)))
+                {
+                    _tree.ExpandAll();
+                }
+                if (GUILayout.Button("全部折叠", GUILayout.Height(23)))
+                {
+                    _tree.CollapseAll();
+                }
             }
             var rect = EditorGUILayout.GetControlRect(false, 20);
             _tree.searchString = _search.OnGUI(rect, _tree.searchString);
             if (!_tree.hasSearch && Event.current.type == EventType.Repaint)
+            {
                 GUI.Label(new Rect(rect.x + 18, rect.y, rect.width - 38, 18), "搜索路径、显示名称或说明", EditorStyles.centeredGreyMiniLabel);
+            }
             var area = GUILayoutUtility.GetRect(0, 0, GUILayout.ExpandHeight(true), GUILayout.ExpandWidth(true));
             _tree.OnGUI(area);
             if (_tree.hasSearch && _tree.GetRows().Count == 0)
+            {
                 GUI.Label(area, "找不到匹配的标签", EditorStyles.centeredGreyMiniLabel);
+            }
         }
 
         private static void CopyRow(string label, string value)
@@ -246,7 +288,10 @@ namespace Moba.Editor
             using var line = new EditorGUILayout.HorizontalScope();
             GUILayout.Label(label, EditorStyles.miniBoldLabel, GUILayout.Width(58));
             EditorGUILayout.LabelField(value, EditorStyles.wordWrappedLabel);
-            if (GUILayout.Button("复制", EditorStyles.miniButton, GUILayout.Width(44))) EditorGUIUtility.systemCopyBuffer = value;
+            if (GUILayout.Button("复制", EditorStyles.miniButton, GUILayout.Width(44)))
+            {
+                EditorGUIUtility.systemCopyBuffer = value;
+            }
         }
 
         private void DrawDetails(Node node)
@@ -272,7 +317,10 @@ namespace Moba.Editor
             EditorGUILayout.LabelField("详细说明", EditorStyles.boldLabel);
             var style = new GUIStyle(EditorStyles.textArea) { wordWrap = true };
             entry.Description = EditorGUILayout.TextArea(entry.Description, style, GUILayout.MinHeight(110));
-            if (EditorGUI.EndChangeCheck()) _dirty = hasUnsavedChanges = true;
+            if (EditorGUI.EndChangeCheck())
+            {
+                _dirty = hasUnsavedChanges = true;
+            }
             EditorGUILayout.Space(8);
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -281,7 +329,10 @@ namespace Moba.Editor
                 bool hasChildren = node.Last > node.Id;
                 using var disabled = new EditorGUI.DisabledScope(hasChildren);
                 var delete = new GUIContent("删除", hasChildren ? "请先删除下级标签。" : "删除当前标签");
-                if (GUILayout.Button(delete, GUILayout.Width(56), GUILayout.Height(23))) Delete(node);
+                if (GUILayout.Button(delete, GUILayout.Width(56), GUILayout.Height(23)))
+                {
+                    Delete(node);
+                }
             }
         }
     }

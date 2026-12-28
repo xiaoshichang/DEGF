@@ -23,7 +23,9 @@ namespace Moba.Battle
         public void EndInitialSetup()
         {
             if (CurrentFrameID != 0 || _isTicking || Events == null)
+            {
                 throw new InvalidOperationException("Initial setup requires an authority before its first tick.");
+            }
             GetSystem<BattleSettlementSystem>().Resolve(0);
             Events.Clear();
         }
@@ -62,7 +64,10 @@ namespace Moba.Battle
             }
             RegisterSystem(input);
             RegisterSystem(new BattleIntentSystem());
-            if (initialMode == BattleEntitySimulationMode.Authority) RegisterSystem(new BattleAbilitySystem());
+            if (initialMode == BattleEntitySimulationMode.Authority)
+            {
+                RegisterSystem(new BattleAbilitySystem());
+            }
             RegisterSystem(new BattleMovementControlSystem());
             RegisterSystem(new BattleMovementSystem());
             if (initialMode == BattleEntitySimulationMode.Authority)
@@ -85,7 +90,10 @@ namespace Moba.Battle
             CurrentFrameID = 0;
             try
             {
-                if (initialMode == BattleEntitySimulationMode.Authority) Events = new BattleEventBuffer();
+                if (initialMode == BattleEntitySimulationMode.Authority)
+                {
+                    Events = new BattleEventBuffer();
+                }
                 RegisterSystems(initData, map, initialMode, input);
 
                 foreach (var system in _systems)

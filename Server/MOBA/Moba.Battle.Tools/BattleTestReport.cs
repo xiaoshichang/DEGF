@@ -15,7 +15,9 @@ internal static class BattleTestReport
         var root = Path.GetFullPath(directory);
         var report = Path.GetFullPath(output);
         if (!report.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
+        {
             throw new ArgumentException("Expected an HTML output path.");
+        }
 
         var started = DateTimeOffset.Now;
         var timer = Stopwatch.StartNew();
@@ -24,7 +26,10 @@ internal static class BattleTestReport
         foreach (string folder in new[] { "Cases", "Contracts" })
         {
             var paths = Directory.GetFiles(Path.Combine(root, folder), "*.json", SearchOption.AllDirectories);
-            if (paths.Length == 0) throw new InvalidDataException($"No battle tests found in {folder}.");
+            if (paths.Length == 0)
+            {
+                throw new InvalidDataException($"No battle tests found in {folder}.");
+            }
             foreach (string path in paths.Order(StringComparer.Ordinal))
             {
                 files++;
@@ -63,14 +68,23 @@ internal static class BattleTestReport
             expected = root.GetProperty("expected").GetString() ?? "";
             if (root.TryGetProperty("rows", out var rows))
             {
-                if (rows.GetArrayLength() == 0) throw new InvalidDataException("Empty parameter table.");
-                for (int i = 1; i <= rows.GetArrayLength(); i++) RunGroup(i, $"参数行 {i}");
+                if (rows.GetArrayLength() == 0)
+                {
+                    throw new InvalidDataException("Empty parameter table.");
+                }
+                for (int i = 1; i <= rows.GetArrayLength(); i++)
+                {
+                    RunGroup(i, $"参数行 {i}");
+                }
             }
             else
             {
                 int variants = root.TryGetProperty("variants", out var value) ? value.GetArrayLength() : 0;
                 RunGroup(0, variants == 0 ? "" : "主场景");
-                for (int i = 1; i <= variants; i++) RunGroup(i, $"变体 #{i}");
+                for (int i = 1; i <= variants; i++)
+                {
+                    RunGroup(i, $"变体 #{i}");
+                }
             }
         }
         catch (Exception error)
@@ -97,7 +111,10 @@ internal static class BattleTestReport
                 condition ??= (current as ScenarioFailure)?.Condition;
             }
             string? detail = error == null ? null : string.Join(Environment.NewLine, messages);
-            if (detail != null) Console.Error.WriteLine($"[FAIL] {group} {detail}");
+            if (detail != null)
+            {
+                Console.Error.WriteLine($"[FAIL] {group} {detail}");
+            }
             results.Add(new Result(path, group, intent, flow, expected, ms, detail, condition));
         }
     }
@@ -122,8 +139,14 @@ internal static class BattleTestReport
                   </summary>
                   <div class="body">
                 """);
-            if (row.Condition != null) html.AppendLine($"<h3>失败条件</h3><pre>{Escape(row.Condition)}</pre>");
-            if (row.Error != null) html.AppendLine($"<h3>失败详情</h3><pre>{Escape(row.Error)}</pre>");
+            if (row.Condition != null)
+            {
+                html.AppendLine($"<h3>失败条件</h3><pre>{Escape(row.Condition)}</pre>");
+            }
+            if (row.Error != null)
+            {
+                html.AppendLine($"<h3>失败详情</h3><pre>{Escape(row.Error)}</pre>");
+            }
             html.AppendLine($"""
                     <p><strong>流程</strong>{Escape(row.Flow)}</p>
                     <p><strong>预期</strong>{Escape(row.Expected)}</p>

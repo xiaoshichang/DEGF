@@ -39,7 +39,10 @@ namespace Moba.Editor
                 hasUnsavedChanges = true;
                 LoadSkills();
             }
-            else Load();
+            else
+            {
+                Load();
+            }
         }
 
         private void OnDisable() => AbilityEditorWindow.Saved -= LoadSkills;
@@ -80,9 +83,14 @@ namespace Moba.Editor
             try
             {
                 string error = BattleRulesConfigLoader.Validate(_rules);
-                if (error != null) throw new InvalidDataException(error);
+                if (error != null)
+                {
+                    throw new InvalidDataException(error);
+                }
                 if (File.GetLastWriteTimeUtc(FilePath).Ticks != _writeTime)
+                {
                     throw new IOException("规则在外部已修改，请重新加载后再保存。");
+                }
                 _rules.Compile(AbilityConfigLoader.LoadAll(Root).Values);
                 BattleRulesConfigLoader.Save(_rules, Root);
                 _writeTime = File.GetLastWriteTimeUtc(FilePath).Ticks;
@@ -99,10 +107,16 @@ namespace Moba.Editor
 
         private void OnGUI()
         {
-            if (Event.current.type == EventType.MouseMove && _tab != 3) Repaint();
+            if (Event.current.type == EventType.MouseMove && _tab != 3)
+            {
+                Repaint();
+            }
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
-                if (GUILayout.Button("定位 JSON", EditorStyles.toolbarButton)) EditorUtility.RevealInFinder(FilePath);
+                if (GUILayout.Button("定位 JSON", EditorStyles.toolbarButton))
+                {
+                    EditorUtility.RevealInFinder(FilePath);
+                }
                 if (GUILayout.Button("重新加载", EditorStyles.toolbarButton)
                     && (!_dirty || EditorUtility.DisplayDialog("重新加载", "放弃当前规则修改？", "重新加载", "取消")))
                 {
@@ -111,16 +125,28 @@ namespace Moba.Editor
                 }
                 GUILayout.FlexibleSpace();
                 using (new EditorGUI.DisabledScope(!_dirty || BattleRulesConfigLoader.Validate(_rules) != null))
-                    if (GUILayout.Button("保存 JSON", EditorStyles.toolbarButton)) SaveChanges();
+                    if (GUILayout.Button("保存 JSON", EditorStyles.toolbarButton))
+                    {
+                        SaveChanges();
+                    }
             }
-            if (_error != null) EditorGUILayout.HelpBox(_error, MessageType.Error);
-            if (_rules == null) return;
+            if (_error != null)
+            {
+                EditorGUILayout.HelpBox(_error, MessageType.Error);
+            }
+            if (_rules == null)
+            {
+                return;
+            }
 
             int tab = GUILayout.Toolbar(_tab, Tabs);
             if (_tab != tab)
             {
                 _scroll = default;
-                if (tab == 3) LoadSkills();
+                if (tab == 3)
+                {
+                    LoadSkills();
+                }
                 _tab = tab;
             }
             using var view = new EditorGUILayout.ScrollViewScope(_scroll);
@@ -135,14 +161,26 @@ namespace Moba.Editor
                     case 1: DrawAction(); break;
                     case 2: DrawStatus(); break;
                 }
-                if (EditorGUI.EndChangeCheck()) _dirty = hasUnsavedChanges = true;
+                if (EditorGUI.EndChangeCheck())
+                {
+                    _dirty = hasUnsavedChanges = true;
+                }
             }
             string error = BattleRulesConfigLoader.Validate(_rules);
-            if (error != null) EditorGUILayout.HelpBox(error, MessageType.Error);
+            if (error != null)
+            {
+                EditorGUILayout.HelpBox(error, MessageType.Error);
+            }
             else if (_tab == 3)
             {
-                if (_abilityError != null) EditorGUILayout.HelpBox(_abilityError, MessageType.Error);
-                else _preview.Draw(_rules, _skills);
+                if (_abilityError != null)
+                {
+                    EditorGUILayout.HelpBox(_abilityError, MessageType.Error);
+                }
+                else
+                {
+                    _preview.Draw(_rules, _skills);
+                }
             }
         }
 

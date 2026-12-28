@@ -42,7 +42,10 @@ namespace Moba.Editor
             _displayName = EditorGUILayout.TextField("显示名称", _displayName);
             EditorGUILayout.LabelField("详细说明", EditorStyles.boldLabel);
             _description = EditorGUILayout.TextArea(_description, new GUIStyle(EditorStyles.textArea) { wordWrap = true }, GUILayout.Height(94));
-            if (EditorGUI.EndChangeCheck()) _error = null;
+            if (EditorGUI.EndChangeCheck())
+            {
+                _error = null;
+            }
             if (_focus)
             {
                 EditorGUI.FocusTextInControl("TagName");
@@ -55,11 +58,16 @@ namespace Moba.Editor
                 EditorGUILayout.HelpBox(_error, MessageType.Error);
             }
             else if (_existing != null && _existing.Last > _existing.Id)
+            {
                 EditorGUILayout.HelpBox($"同步修改 {_existing.Last - _existing.Id} 个下级节点的路径。", MessageType.Info);
+            }
             GUILayout.FlexibleSpace();
             using var row = new EditorGUILayout.HorizontalScope();
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("取消", GUILayout.Width(72), GUILayout.Height(23))) editorWindow.Close();
+            if (GUILayout.Button("取消", GUILayout.Width(72), GUILayout.Height(23)))
+            {
+                editorWindow.Close();
+            }
             using var disabled = new EditorGUI.DisabledScope(string.IsNullOrWhiteSpace(_name) || string.IsNullOrWhiteSpace(_description));
             if (GUILayout.Button("应用", GUILayout.Width(84), GUILayout.Height(23)))
             {

@@ -32,7 +32,9 @@ namespace Moba.Battle
                 timed != op.Duration.HasValue || (!damage && op.Penetration.HasValue) ||
                 (!damage && !defense && op.Tags != null) || (kind == BattleChangeKind.RemoveShield) != op.Handle.HasValue ||
                 op.Stick != null || op.Slot != null || op.Begin.HasValue || op.Attribute != null || op.Modifier != null || op.Magnitude.HasValue)
+            {
                 throw new InvalidDataException($"Invalid arguments for {kind}.");
+            }
             if (status)
             {
                 Status = BattleCase.Parse<BattleStatusKind>(op.Type);
@@ -46,15 +48,25 @@ namespace Moba.Battle
             if ((amount && (Amount <= 0 || Amount > int.MaxValue || op.Amount != Amount.ToDecimal())) ||
                 (timed && (Duration <= 0 || op.Duration != Duration.ToDecimal() || Duration > int.MaxValue)) ||
                 Penetration < 0 || op.Handle == 0 || (shield && Amount != Amount.ToInt()))
+            {
                 throw new InvalidDataException($"Invalid value for {kind}.");
+            }
             Tags = BattleTagContainer.Parse(op.Tags, BattleTags.Damage);
-            if (damage) DamageType = BattleCase.Parse<BattleDamageType>(op.Type);
-            if (shield) ShieldType = BattleCase.Parse<BattleShieldType>(op.Type);
+            if (damage)
+            {
+                DamageType = BattleCase.Parse<BattleDamageType>(op.Type);
+            }
+            if (shield)
+            {
+                ShieldType = BattleCase.Parse<BattleShieldType>(op.Type);
+            }
             if (defense)
             {
                 Defense = BattleTagRegistry.Get(op.Type);
                 if (Defense != BattleTags.State_Block && Defense != BattleTags.State_DamageImmune)
+                {
                     throw new InvalidDataException("Unknown defense tag.");
+                }
             }
         }
 
@@ -66,10 +78,22 @@ namespace Moba.Battle
                 return;
             }
             op.Target = new BattleCase.Target { Unit = checked((int)Target.Value) };
-            if (Amount > 0) op.Amount = Amount.ToDecimal();
-            if (Duration > 0) op.Duration = Duration.ToDecimal();
-            if (Penetration > 0) op.Penetration = Penetration;
-            if (Handle > 0) op.Handle = Handle;
+            if (Amount > 0)
+            {
+                op.Amount = Amount.ToDecimal();
+            }
+            if (Duration > 0)
+            {
+                op.Duration = Duration.ToDecimal();
+            }
+            if (Penetration > 0)
+            {
+                op.Penetration = Penetration;
+            }
+            if (Handle > 0)
+            {
+                op.Handle = Handle;
+            }
             op.Type = Kind switch
             {
                 BattleChangeKind.ApplyDamage => DamageType.ToString(),
@@ -77,9 +101,15 @@ namespace Moba.Battle
                 BattleChangeKind.AddDefense => Defense.Name,
                 _ => null
             };
-            if (Tags.IsEmpty) return;
+            if (Tags.IsEmpty)
+            {
+                return;
+            }
             op.Tags = new string[Tags.Count];
-            for (int i = 0; i < Tags.Count; i++) op.Tags[i] = Tags[i].Name;
+            for (int i = 0; i < Tags.Count; i++)
+            {
+                op.Tags[i] = Tags[i].Name;
+            }
         }
     }
 }

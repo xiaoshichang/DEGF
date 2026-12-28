@@ -34,7 +34,10 @@ namespace Moba.Client
         internal void Refresh(BattleHeroPresentation heroes, int slot)
         {
             var ends = heroes.HealthBarEnds(slot);
-            if (_last == ends) return;
+            if (_last == ends)
+            {
+                return;
+            }
             _last = ends;
             Health.rectTransform.anchorMax = new(ends.Health, 1);
             PlaceSegment(_universal, ends.Health, ends.Universal);

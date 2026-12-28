@@ -16,8 +16,13 @@ namespace Moba.Battle
             double begin = StepTime(start);
             double release = StepTime(start + windup);
             if (seconds < release && release > begin)
+            {
                 return releasePoint * Math.Max(0, (seconds - begin) / (release - begin));
-            if (recovery == 0) return releasePoint;
+            }
+            if (recovery == 0)
+            {
+                return releasePoint;
+            }
             return releasePoint + (1 - releasePoint) * Math.Min(1, (seconds - release) / recovery.ToDouble());
         }
 
@@ -31,7 +36,10 @@ namespace Moba.Battle
             for (int i = 0; i < next.ProjectileCount; ++i)
             {
                 var end = next.Projectile(i);
-                if (end.Id == shot.Id) return FixedVector2.Lerp(shot.Position, end.Position, (FixedPoint)alpha);
+                if (end.Id == shot.Id)
+                {
+                    return FixedVector2.Lerp(shot.Position, end.Position, (FixedPoint)alpha);
+                }
             }
             // 目标可能被别的攻击击杀。最后一步只前进一个步长，避免远处的箭瞬移到尸体。
             var destination = FixedVector2.MoveTowards(shot.Position, target.Position, speed / BattleInstance.FrameRate);

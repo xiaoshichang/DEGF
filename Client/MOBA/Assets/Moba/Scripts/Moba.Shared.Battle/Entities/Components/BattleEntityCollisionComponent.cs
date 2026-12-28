@@ -30,14 +30,20 @@ namespace Moba.Battle
 
         internal void SetRadius(FixedPoint radius)
         {
-            if (Radius == radius) return;
+            if (Radius == radius)
+            {
+                return;
+            }
             _collision.SetShape(ColliderId, ColliderShape2D.CreateCircle(radius));
             Radius = radius;
         }
 
         internal void SetEnabled(bool enabled)
         {
-            if (Enabled == enabled) return;
+            if (Enabled == enabled)
+            {
+                return;
+            }
             _collision.SetEnabled(ColliderId, enabled);
             Enabled = enabled;
         }

@@ -14,7 +14,9 @@ namespace Moba.Editor
             var contours = new List<TerrainContour> { new(BattleTerrain.Ground, polygons.Boundary) };
             contours.AddRange(polygons.Walls.Select(w => new TerrainContour(BattleTerrain.Wall, w)));
             foreach (var region in polygons.Regions)
+            {
                 contours.Add(new TerrainContour(region.kind == LaneShape.Usage.Lane ? BattleTerrain.Lane : BattleTerrain.Base, region.points));
+            }
             var map = new BattleNavigationMap(contours.ToArray(), meshes.ToArray());
             var mesh = meshes[meshes.Count - 1];
             report.Detail("clearance.txt", CheckEdges(mesh, map));
@@ -25,13 +27,18 @@ namespace Moba.Editor
         internal static IEnumerable<string> CheckSpawns(NavMeshData mesh)
         {
             int mid = mesh.FindTriangle(default);
-            if (mid < 0) throw new InvalidDataException("Center of Lane is blocked.");
+            if (mid < 0)
+            {
+                throw new InvalidDataException("Center of Lane is blocked.");
+            }
             var finder = new NavMeshPathfinder(mesh);
             string Route(NavPoint from, NavPoint to)
             {
                 var path = finder.FindPath(from, to);
                 if (path.Length == 0 || !new NavPoint(path[path.Length - 1]).Equals(to))
+                {
                     throw new InvalidDataException($"Cannot reach {to} from {from}.");
+                }
                 return $"from={from} to={to} portals={finder.EntryEdges.Count} path={string.Join(" ", path.Select(p => new NavPoint(p)))}";
             }
             for (int seat = 1; seat <= BattleSeat.Capacity; ++seat)
@@ -39,7 +46,9 @@ namespace Moba.Editor
                 var spawn = new NavPoint(HeroInitData.SpawnAt(seat));
                 int triangle = mesh.FindTriangle(spawn);
                 if (triangle < 0 || mesh.Region(mid) != mesh.Region(triangle))
+                {
                     throw new InvalidDataException($"Spawn {seat} at {spawn} cannot reach center.");
+                }
                 yield return $"seat={seat} position={spawn} triangle={triangle} region={mesh.Region(triangle)} center={mid} {Route(spawn, default)}";
             }
             foreach (int side in new[] { -1, 1 })
@@ -58,18 +67,30 @@ namespace Moba.Editor
                 int edge = mesh.Boundary(i);
                 var a = mesh.Vertex(edge);
                 var b = mesh.Vertex(NavMeshData.Next(edge));
-                if ((map.TerrainAt(a) & BattleTerrain.Wall) != 0) throw new InvalidDataException($"Nav vertex {a} inside terrain.");
+                if ((map.TerrainAt(a) & BattleTerrain.Wall) != 0)
+                {
+                    throw new InvalidDataException($"Nav vertex {a} inside terrain.");
+                }
                 decimal min = decimal.MaxValue;
                 foreach (var ring in map.Contours)
                 {
-                    if (ring.Kind != BattleTerrain.Wall && ring.Kind != BattleTerrain.Ground) continue;
+                    if (ring.Kind != BattleTerrain.Wall && ring.Kind != BattleTerrain.Ground)
+                    {
+                        continue;
+                    }
                     var c = ring.Points[ring.Points.Count - 1];
                     foreach (var d in ring.Points)
                     {
-                        if (NavPoint.SegmentsMeet(a, b, c, d)) throw new InvalidDataException($"Nav edge {edge} intersects {c}-{d}.");
+                        if (NavPoint.SegmentsMeet(a, b, c, d))
+                        {
+                            throw new InvalidDataException($"Nav edge {edge} intersects {c}-{d}.");
+                        }
                         min = Math.Min(min, Math.Min(Squared(a, c, d), Squared(b, c, d)));
                         min = Math.Min(min, Math.Min(Squared(c, a, b), Squared(d, a, b)));
-                        if (min < required) throw new InvalidDataException($"Insufficient clearance at nav edge {edge} {a}-{b} near {c}-{d}.");
+                        if (min < required)
+                        {
+                            throw new InvalidDataException($"Insufficient clearance at nav edge {edge} {a}-{b} near {c}-{d}.");
+                        }
                         c = d;
                     }
                 }
@@ -79,8 +100,14 @@ namespace Moba.Editor
 
         private static decimal Squared(NavPoint p, NavPoint a, NavPoint b)
         {
-            if (NavPoint.Dot(a, p, b) <= 0) return NavPoint.Dot(a, p, p);
-            if (NavPoint.Dot(b, p, a) <= 0) return NavPoint.Dot(b, p, p);
+            if (NavPoint.Dot(a, p, b) <= 0)
+            {
+                return NavPoint.Dot(a, p, p);
+            }
+            if (NavPoint.Dot(b, p, a) <= 0)
+            {
+                return NavPoint.Dot(b, p, p);
+            }
             decimal cross = NavPoint.Orient(a, b, p);
             return cross * cross / NavPoint.Dot(a, b, b);
         }

@@ -17,7 +17,9 @@ namespace Moba.Battle
             BattleNavigationMap map, Action<string> emit)
         {
             if (!BattleCase.TryParsePath(path, out var source, out int variant))
+            {
                 throw new InvalidDataException("Expected a battle case or recording.");
+            }
             emit($"map={map.ContentHash:X16} algorithm={BattleNavigationMap.AlgorithmVersion}");
             using var replay = BattleCase.Load(source, variant).Simulate(definitions, map, (battle, frame) =>
             {
@@ -30,7 +32,10 @@ namespace Moba.Battle
                     var movement = hero.Movement;
                     var line = new StringBuilder($"step={state.FrameID} seat={seat} position={new NavPoint(h.Position)}");
                     line.Append($" control={movement.Control} target={h.LockedTargetId} traveled={movement.State.Traveled.Raw} path=");
-                    foreach (var p in movement.RemainingPath) line.Append(new NavPoint(p));
+                    foreach (var p in movement.RemainingPath)
+                    {
+                        line.Append(new NavPoint(p));
+                    }
                     line.Append($" action={h.Action.ActionSequence} phase={h.Action.Phase} attackTarget={h.Action.TargetId} health={h.Health}");
                     for (int i = 0; i < h.ProjectileCount; ++i)
                     {
@@ -40,7 +45,9 @@ namespace Moba.Battle
                     emit(line.ToString());
                 }
                 foreach (var e in state.Events)
+                {
                     emit($"step={state.FrameID} event={e.Type} source={e.Source.Value} target={e.Target.Value} amount={e.Amount}");
+                }
             });
         }
     }

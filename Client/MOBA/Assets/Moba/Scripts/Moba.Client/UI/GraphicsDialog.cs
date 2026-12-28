@@ -68,9 +68,13 @@ namespace Moba.Client
             void Refresh()
             {
                 for (int i = 0; i < levels.Length; i++)
+                {
                     levels[i].image.color = (int)draft.Level == i ? Selected : Navy;
+                }
                 for (int i = 0; i < rates.Count; i++)
+                {
                     frames[i].image.color = draft.Fps == rates[i] ? Selected : Navy;
+                }
             }
 
             Title("Graphics", 218, 36, Gold);

@@ -65,7 +65,10 @@ namespace Moba.Client
         internal TMP_Text Label(RectTransform parent, string text, float size, Color color, float offset = 0)
         {
             var area = parent.rect.size;
-            if (offset != 0) area.x *= .5f;
+            if (offset != 0)
+            {
+                area.x *= .5f;
+            }
             var rect = Create(parent, "Label", new(.5f, .5f), new(offset, 0), area);
             var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
             label.font = Status.font;

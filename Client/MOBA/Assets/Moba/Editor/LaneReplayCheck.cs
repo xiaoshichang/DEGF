@@ -13,7 +13,10 @@ namespace Moba.Editor
         {
             string[] args = Environment.GetCommandLineArgs();
             int i = Array.IndexOf(args, "-laneReplay");
-            if (i < 0 || i + 2 >= args.Length) throw new ArgumentException("Expected -laneReplay <case.json> <server.trace>.");
+            if (i < 0 || i + 2 >= args.Length)
+            {
+                throw new ArgumentException("Expected -laneReplay <case.json> <server.trace>.");
+            }
             var config = new BattleConfig(HeroEditorWindow.DataRoot);
             using var stream = File.OpenRead(LaneBaker.Folder + "Lane.bytes");
             var map = BattleNavigationMap.Read(stream);
@@ -24,9 +27,14 @@ namespace Moba.Editor
                 string expected = server.ReadLine();
                 ++lines;
                 if (expected != actual)
+                {
                     throw new InvalidDataException($"First difference at line {lines}. Server [{expected}] Unity [{actual}]");
+                }
             });
-            if (!server.EndOfStream) throw new InvalidDataException($"Unity stopped before {server.ReadLine()}");
+            if (!server.EndOfStream)
+            {
+                throw new InvalidDataException($"Unity stopped before {server.ReadLine()}");
+            }
             Debug.Log($"Lane replay matched {lines} lines for {args[i + 1]}.");
         }
     }

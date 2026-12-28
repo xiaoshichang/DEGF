@@ -85,7 +85,8 @@ namespace Moba.Editor
             GUI.BeginGroup(rect);
             DrawCanvas(new Rect(Vector2.zero, rect.size));
             GUI.EndGroup();
-            using var panel = new EditorGUILayout.ScrollViewScope(_inspectorScroll, GUILayout.Width(Mathf.Clamp(position.width * .25f, 235, 320)));
+            float inspectorWidth = Mathf.Clamp(position.width * .25f, 235, 320) * 1.5f;
+            using var panel = new EditorGUILayout.ScrollViewScope(_inspectorScroll, GUILayout.Width(inspectorWidth));
             _inspectorScroll = panel.scrollPosition;
             EditorGUI.BeginChangeCheck();
             if (FindNode(_selectedNode) is AbilityNodeConfig selected) InspectNode(selected);
@@ -785,7 +786,7 @@ namespace Moba.Editor
         {
             EditorGUILayout.LabelField(NodeTitle(n), EditorStyles.boldLabel);
             float old = EditorGUIUtility.labelWidth;
-            EditorGUIUtility.labelWidth = 87;
+            EditorGUIUtility.labelWidth = 130;
             try
             {
                 foreach (var (field, options, label) in Schema(n).Fields)

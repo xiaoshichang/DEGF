@@ -16,16 +16,16 @@ namespace Moba.Client
         private PlayableGraph _graph;
         private double _lastAuthoritativeSeconds = -1;
 
-        internal BattleAnimationSampler(BattleHeroView[] views, IReadOnlyList<HeroInitData> heroes)
+        internal BattleAnimationSampler(BattleHeroPresentation[] heroes)
         {
-            _tracks = new Track[views.Length];
+            _tracks = new Track[heroes.Length];
             _graph = PlayableGraph.Create("Battle heroes");
             try
             {
                 _graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
-                for (int i = 0; i < views.Length; ++i)
+                for (int i = 0; i < heroes.Length; ++i)
                 {
-                    _tracks[i] = new Track(_graph, views[i].Model, heroes[i]);
+                    _tracks[i] = new Track(_graph, heroes[i].Animator, heroes[i].Definition);
                 }
                 _graph.Play();
                 // 首份联机快照到达前先显示待机姿势。
@@ -98,7 +98,7 @@ namespace Moba.Client
             private readonly float _idleLength;
             private readonly float _runLength;
 
-            internal Track(PlayableGraph graph, Animator model, in HeroInitData hero)
+            internal Track(PlayableGraph graph, Animator model, HeroDefinition definition)
             {
                 var clips = model.runtimeAnimatorController.animationClips;
                 var idle = FindClip(clips, "_Idle");
@@ -108,8 +108,8 @@ namespace Moba.Client
                 // 现有片段无动画事件。按弓手松弦、其余模型挥击伸展的位置分段采样。
                 _releasePoint = attack.name == "Archer_Attack" ? 0.5 : 0.75;
                 _attackLength = attack.length;
-                _definition = hero.Definition;
-                _windup = hero.Attributes.AttackWindupSeconds;
+                _definition = definition;
+                _windup = definition.Attributes.AttackWindupSeconds;
                 _deathLength = death.length;
                 _idleLength = idle.length;
                 _runLength = run.length;

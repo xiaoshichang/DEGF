@@ -31,9 +31,9 @@ namespace Moba.Client
             }
         }
 
-        internal void Refresh(BattleHeroPresentation heroes, int slot)
+        internal void Refresh(BattleUnitPresentation unit)
         {
-            var ends = heroes.HealthBarEnds(slot);
+            var ends = unit.HealthBarEnds;
             if (_last == ends)
             {
                 return;

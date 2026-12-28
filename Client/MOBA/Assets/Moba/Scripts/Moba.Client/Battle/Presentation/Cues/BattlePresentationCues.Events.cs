@@ -6,7 +6,7 @@ using static Moba.Battle.BattleAttackSampling;
 
 namespace Moba.Client
 {
-    internal sealed partial class BattleCuePlayer
+    internal sealed partial class BattlePresentationCues
     {
         private readonly List<(GameplayCueInstance instance, GameplayCueParameters source, double start)> _instant = new();
 
@@ -38,18 +38,18 @@ namespace Moba.Client
                 {
                     continue;
                 }
-                int caster = _slots[item.Source.Value];
-                ref readonly var state = ref frame.Heroes[caster];
-                var ability = _initial[caster].Definition.Resolve(item.Slot, item.AbilityId);
+                var caster = _entities.GetHero(item.Source);
+                ref readonly var state = ref frame.Heroes[caster.Slot];
+                var ability = caster.Definition.Resolve(item.Slot, item.AbilityId);
                 bool hit = item.Type == BattleEventType.SkillHit;
                 int target = -1;
                 if (hit || item.Type == BattleEventType.BasicAttackReleased)
                 {
-                    target = _slots[item.Target.Value];
+                    target = _entities.GetHero(item.Target).Slot;
                 }
                 else if (state.Action.ActionSequence == item.ActionSequence && state.Action.TargetId != 0)
                 {
-                    target = _slots[state.Action.TargetId];
+                    target = HeroSlot(state.Action.TargetId);
                 }
                 var binding = _skills[ability.Id].Presentation;
                 string id = hit ? binding?.Hit : binding?.Commit;
@@ -62,7 +62,7 @@ namespace Moba.Client
                 var pose = BattleHeroPose.ToPose(basic ? state.Position : item.Point, state.Direction);
                 var host = item.NodeId != 0 ? CueHost.Projectile : item.Slot == AbilitySlot.BasicAttack ? CueHost.Attack : CueHost.Ability;
                 Execute(id, new GameplayCueParameters(host,
-                    caster, caster, pose, pose.position, ability.Shape.Radius.ToFloat(), ability.Id, item.ActionSequence,
+                    caster.Slot, caster.Slot, pose, pose.position, ability.Shape.Radius.ToFloat(), ability.Id, item.ActionSequence,
                     target, item.NodeId, item.DestroyedProjectileId), now, restoring);
             }
             // 联机首个逻辑步没有第 0 帧快照。只有从开局观看时才能从空状态推导首次激活。
@@ -90,7 +90,7 @@ namespace Moba.Client
                             foreach (ref readonly var ev in frame.Events)
                             {
                                 if (ev.Type is BattleEventType.SkillCommitted or BattleEventType.BasicAttackReleased &&
-                                    ev.Source == _initial[i].EntityId &&
+                                    ev.Source == _entities.HeroAt(i).EntityId &&
                                     ev.ActionSequence == action.ActionSequence)
                                 {
                                     completed = true;
@@ -237,12 +237,12 @@ namespace Moba.Client
                 var direction = shot.Step;
                 if (shot.TargetId != 0)
                 {
-                    ref readonly var target = ref frame.Heroes[_slots[shot.TargetId]];
+                    ref readonly var target = ref frame.Heroes[HeroSlot(shot.TargetId)];
                     direction = target.Position - point;
                     if (!entered)
                     {
                         point = ProjectilePosition(shot, after, target,
-                            _initial[slot].Definition.Resolve(shot.Slot, shot.AbilityId).Graph.ProjectileSpeed(shot.NodeId), 1);
+                            _entities.HeroAt(slot).Definition.Resolve(shot.Slot, shot.AbilityId).Graph.ProjectileSpeed(shot.NodeId), 1);
                     }
                 }
                 else if (!entered)
@@ -250,7 +250,7 @@ namespace Moba.Client
                     point += shot.Step;
                     foreach (ref readonly var ev in frame.Events)
                     {
-                        if (ev.DestroyedProjectileId == shot.Id && ev.Source == _initial[slot].EntityId &&
+                        if (ev.DestroyedProjectileId == shot.Id && ev.Source == _entities.HeroAt(slot).EntityId &&
                             ev.ActionSequence == shot.ActionSequence && ev.NodeId == shot.NodeId)
                         {
                             point = ev.Point;

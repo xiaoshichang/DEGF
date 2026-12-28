@@ -85,12 +85,13 @@ namespace Moba.Client
 
         internal void Refresh(Camera camera, BattlePresentation presentation)
         {
-            var views = presentation.Heroes;
+            var views = presentation.Entities;
             var viewport = camera.pixelRect;
             for (int slot = 0; slot < Plates.Length; ++slot)
             {
                 var plate = Plates[slot];
-                var screen = camera.WorldToScreenPoint(views.HeroAnchor(slot, 2.6f));
+                var hero = views.HeroAt(slot);
+                var screen = camera.WorldToScreenPoint(hero.Anchor(2.6f));
                 bool visible = screen.z > 0 && viewport.Contains(screen);
                 if (plate.gameObject.activeSelf != visible)
                 {
@@ -101,7 +102,7 @@ namespace Moba.Client
                     RectTransformUtility.ScreenPointToLocalPointInRectangle(_body, screen, null, out var point);
                     plate.anchoredPosition = point;
                     var bar = _healthBars[slot];
-                    int seconds = views.RespawnSeconds(slot);
+                    int seconds = hero.RespawnSeconds;
                     var label = _respawnLabels[slot];
                     label.gameObject.SetActive(seconds > 0);
                     bar.Track.SetActive(seconds == 0);
@@ -112,8 +113,8 @@ namespace Moba.Client
                         label.SetText("Respawn {0}s", seconds);
                         continue;
                     }
-                    bar.Refresh(views, slot);
-                    float fraction = views.ManaFraction(slot);
+                    bar.Refresh(hero);
+                    float fraction = hero.ManaFraction;
                     if (mana.anchorMax.x != fraction)
                     {
                         mana.anchorMax = new(fraction, 1);

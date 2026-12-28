@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Moba.Client
 {
     /// <summary>仅持有当前仍可见的反馈。时间来自权威播放位置，暂停、倍速和回放共用一套时钟。</summary>
-    internal sealed class BattleEventPresentation
+    internal sealed class BattlePresentationEvents
     {
         internal const double Lifetime = 0.85;
         internal readonly struct Feedback
@@ -38,12 +38,11 @@ namespace Moba.Client
         }
 
         private readonly List<Feedback> _active = new();
-        private IReadOnlyList<HeroInitData> _heroes;
+        private BattlePresentationEntityViews _entities;
         internal IReadOnlyList<Feedback> Active => _active;
         internal double Seconds { get; private set; }
 
-        /// <summary>本局英雄按席位排列，用于将事件目标映射到角色。</summary>
-        internal void Init(IReadOnlyList<HeroInitData> heroes) => _heroes = heroes;
+        internal void Init(BattlePresentationEntityViews entities) => _entities = entities;
 
         internal void Play(BattleFrameState frame)
         {
@@ -58,8 +57,7 @@ namespace Moba.Client
                 {
                     continue;
                 }
-                int slot = 0;
-                while (_heroes[slot].EntityId != item.Target) ++slot;
+                int slot = _entities.GetHero(item.Target).Slot;
                 bool downward = item.Type is BattleEventType.HealthLost or BattleEventType.ShieldAbsorbed;
                 var start = ChooseStart(slot, downward, frame.FrameID / (double)BattleInstance.FrameRate);
                 _active.Add(new Feedback(new BattleEventId(frame.BattleId, frame.FrameID, i), slot, item, start));
@@ -123,7 +121,7 @@ namespace Moba.Client
         internal void UnInit()
         {
             Clear();
-            _heroes = null;
+            _entities = null;
             Seconds = 0;
         }
     }

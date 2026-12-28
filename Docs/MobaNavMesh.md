@@ -24,7 +24,7 @@
 
 仅将实际选用的资源及依赖导入 MOBA 工程，保留所需材质、贴图和有效的 Unity 引用。详见[战场资源](MobaNavigation.md#战场资源)。移除运行期对 ArtTest 的任何路径依赖。[LaneScenery](../Client/MOBA/Assets/Moba/Editor/LaneScenery.cs) 改读布景实例与逻辑轮廓，保留固定种子，场景预览、[Lane.prefab](../Client/MOBA/Assets/Moba/Asb/Map/Lane.prefab) 和 [Lane.png](../Client/MOBA/Assets/Moba/Asb/Map/Lane.png) 一同检查。
 
-**高度按箭身实际包络验收。** [普攻箭矢表现](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleProjectilePresentation.cs)目前将模型原点放在地面上方 1.15 米，并对模型做非均匀缩放。先用实际预制体、最终缩放和朝向测量箭身最低点，给出正的安全余量并随烘焙参数记录。按下式检查交战区内可被箭跨越的模型。
+**高度按箭身实际包络验收。** [普攻箭矢表现](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Cues/BattlePresentationCues.Projectiles.cs)目前将模型原点放在地面上方 1.15 米，并对模型做非均匀缩放。先用实际预制体、最终缩放和朝向测量箭身最低点，给出正的安全余量并随烘焙参数记录。按下式检查交战区内可被箭跨越的模型。
 
 ```text
 模型最高点相对地面高度 + 安全余量 ≤ 飞行箭身最低点相对地面高度
@@ -123,7 +123,7 @@
 | TraceSegment / CanMove | 起点、终点、半径 | 依次穿过共享边，给出直达结果或首次阻挡点、边、法线及线段参数。共点不能切角，不能把可绕行等同于可直达 |
 | MoveAndSlide | 起点、期望位移、半径 | 首次撞墙后把剩余位移投影到墙面切线，再检测一次。多面同时命中时检验全部约束，零进展时停住 |
 
-贴墙起步允许沿墙或离墙，向墙内移动在起点阻挡。量化后验证落点及本步直线，越界时回退到合法位置。摇杆每步只调用移动查询，不发起 A*。本人预演、[位置插值](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroPose.cs)和[校正](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleRenderCorrection.cs)遵循相同通行规则。
+贴墙起步允许沿墙或离墙，向墙内移动在起点阻挡。量化后验证落点及本步直线，越界时回退到合法位置。摇杆每步只调用移动查询，不发起 A*。本人预演、[位置插值](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/Heroes/BattleHeroPose.cs)和[校正](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/Heroes/BattleRenderCorrection.cs)遵循相同通行规则。
 
 ### 从寻路请求到追击截停
 

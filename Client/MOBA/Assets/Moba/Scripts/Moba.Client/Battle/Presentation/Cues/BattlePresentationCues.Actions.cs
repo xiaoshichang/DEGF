@@ -4,7 +4,7 @@ using Object = UnityEngine.Object;
 
 namespace Moba.Client
 {
-    internal sealed partial class BattleCuePlayer
+    internal sealed partial class BattlePresentationCues
     {
         private readonly Dictionary<int, (AnimationClip clip, float time)> _animations = new();
         private readonly List<(GameplayCueInstance instance, int index, int slot, float time)> _pending = new();
@@ -43,7 +43,7 @@ namespace Moba.Client
                     _animations[slot] = (action.Clip, action.Loop ? time % length : Mathf.Min(time, length));
                     break;
                 case CueActionType.CameraShake:
-                    if (slot == _heroes.LocalSlot)
+                    if (slot == _entities.LocalHero.Slot)
                     {
                         CameraOffset += action.Amplitude * (Mathf.Sin(time * action.Frequency * 2 * Mathf.PI)
                             * (1 - (float)elapsed / action.Duration));
@@ -64,7 +64,7 @@ namespace Moba.Client
                 var pose = source.Pose;
                 if (slot >= 0)
                 {
-                    var socket = Socket(slot, action.Socket);
+                    var socket = _entities.HeroAt(slot).Socket(action.Socket);
                     if (action.Type == CueActionType.SetMaterialProperty)
                     {
                         OverrideProperty(socket, action);
@@ -89,7 +89,7 @@ namespace Moba.Client
                     scale.x *= source.Radius;
                     scale.z *= source.Radius;
                 }
-                bool enemy = _initial[source.Caster].Seat.TeamId != _initial[_heroes.LocalSlot].Seat.TeamId;
+                bool enemy = _entities.HeroAt(source.Caster).TeamId != _entities.LocalHero.TeamId;
                 var prefab = action.UsesPrefab ? (enemy && action.EnemyPrefab ? action.EnemyPrefab : action.Prefab) : null;
                 instance.Apply(this, index, prefab, pose, scale, time, playbackRate);
             }

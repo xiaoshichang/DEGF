@@ -76,9 +76,8 @@ namespace Moba.Client
         internal BattleAbilityInputController(ClientBattle battle, BattleConfig config, RectTransform[] plates)
         {
             _battle = battle;
-            var views = battle.Presentation.Heroes;
-            var local = battle.Battle.GetSystem<BattleInitDataSystem>().Heroes[views.LocalSlot];
-            _hero = (BattleHero)battle.Battle.GetSystem<BattleEntitySystem>().GetEntity(local.EntityId);
+            var views = battle.Presentation.Entities;
+            _hero = (BattleHero)battle.Battle.GetSystem<BattleEntitySystem>().GetEntity(views.LocalHero.EntityId);
             _picker = new BattleAbilityTargetPicker(_hero, views, plates);
             _slots[0] = (AbilityInputMode.Tap, AbilityIndicatorType.None);
             for (int i = 1; i < _slots.Length; ++i)

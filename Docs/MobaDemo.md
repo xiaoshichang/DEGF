@@ -68,7 +68,7 @@ Android 玩家和 AI 英雄共用 [HeroShadow 材质](../Client/MOBA/Assets/Moba
 
 [触点处理](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleGestures.cs)按落指区域分配手势，拖过其他区域不换手。
 [战斗输入控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleInputController.cs) 按镜头朝向换算摇杆方向，写入 `CurrentBattle.Input.StickDirection`。起步、转向和停止才提交[移动指令](Protocol/MobaBattleInput.md#移动与停止)。小地图观察不改变移动方向。
-[战斗镜头](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattleCamera.cs)偏航 45°、俯角 55°。沿世界 X 轴的单路在画面中由左下通向右上，切换阵营不翻转。
+[战斗镜头](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattlePresentationCamera.cs)偏航 45°、俯角 55°。沿世界 X 轴的单路在画面中由左下通向右上，切换阵营不翻转。
 [战斗面板](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattlePanel.cs)在镜头更新后刷新[英雄头顶状态牌](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleHeroBillboards.cs)。本人名字为金色、血条为绿色，其他英雄的名字和血条按阵营显示蓝色或红色。所有英雄的血条下方都有一条蓝色法力条，按当前法力与法力上限的比例显示。死亡时两条资源条一起切换为复活倒计时。状态牌和属性详情不拦截触摸。
 
 头顶血条与头像详情使用相同的分段显示。生命右侧依次是灰白色通用盾、橙色物理盾、紫色魔法盾。同类护盾合并显示，分段位置固定，吸收顺序仍由结算系统决定。整条以最大生命和当前生命加护盾总量中的较大值为刻度上限。联机和回放都按当前播放时刻的快照刷新。
@@ -165,9 +165,9 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 
 [单位拾取](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAbilityTargetPicker.cs) 优先命中状态牌，再按屏幕距离和局内实体编号选取合法候选。场景按住时持续更新候选，拖动可调整选择，松手确认。超距单体按技能配置拒绝或追击，允许限制落点的技能预览有效点，提交原始请求点。
 
-[目标标记](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleTargetPresentation.cs)跟随模型的最终显示位置。四角弧线表示候选，断续圆环表示本机已选或等待确认，实线圆环和向内箭头表示服务器锁定。双目标按 1、2 标出，确认后虚线改为实线。FAR 表示距离不足，CHASE 表示已由自动追击控制。数值为按权威位置计算的剩余直线距离，虚线只提示目标方向。按住 ATK 显示当前攻击距离，松手仍由服务器选敌。
+[目标标记](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Indicators/BattlePresentationIndicators.Targets.cs)跟随模型的最终显示位置。四角弧线表示候选，断续圆环表示本机已选或等待确认，实线圆环和向内箭头表示服务器锁定。双目标按 1、2 标出，确认后虚线改为实线。FAR 表示距离不足，CHASE 表示已由自动追击控制。数值为按权威位置计算的剩余直线距离，虚线只提示目标方向。按住 ATK 显示当前攻击距离，松手仍由服务器选敌。
 
-[技能范围](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleIndicatorPresentation.cs)只随本机操作绘制。蓝色表示正常预览，琥珀色表示需要追击，红色表示非法或取消。位移、回旋和击退画理论路径，霹雳炮使用最大射程。地形截停、蓄力曲线和实际命中由后续执行逻辑确定。
+[技能范围](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Indicators/BattlePresentationIndicators.cs)只随本机操作绘制。蓝色表示正常预览，琥珀色表示需要追击，红色表示非法或取消。位移、回旋和击退画理论路径，霹雳炮使用最大射程。地形截停、蓄力曲线和实际命中由后续执行逻辑确定。
 
 ### 选敌 GM
 
@@ -824,7 +824,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 目录 | 职责 |
 | --- | --- |
 | [Logic](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Logic) | 玩家绑定、输入、本人预测和重放 |
-| [Presentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation) | [表现层架构与通信规范](MobaPresentation.md)，包括场景、英雄、镜头和本地绑定 |
+| [Presentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation) | [表现层架构与通信规范](MobaPresentation.md)，包括场景、实体表现、Cue、指示器和镜头 |
 | [Sync](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Sync) | 权威快照同步与历史、对局时间轴、网络采样、缓冲目标和播放速率 |
 | [Diagnostics](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Diagnostics) | 调试命令、移动轨迹和战斗流量统计 |
 
@@ -840,10 +840,10 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 4. `ClientBattle` 按 `RenderFrameID` 查询相邻权威帧，将只读样本与本人的预测端点交给 [BattlePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePresentation.cs)。本人按本地进度插值，代理按 `RenderAlpha` [插值播放](MobaNetworkTiming.md#下行姿态缓冲与播放)。没有预测逻辑步也更新一次表现。
    本人插值位置叠加经过导航检查的显示偏移。旧偏移每轮只衰减一次，偏移不参与动画移动判定。
    本人和远端模型共用 `BattlePresentation.TurnSpeedDegreesPerSecond`，默认每秒 1440°。本人直接向当前预测朝向转动，远端向播放时刻的插值朝向转动。每个渲染帧只应用一次转速上限。逻辑转向和位移立即生效。
-5. [BattleHeroPresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroPresentation.cs) 按席位更新英雄根节点、待机、跑步、普攻与死亡动画。[弹道视图](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleProjectilePresentation.cs)按同一播放时刻采样箭的位置。[BattleCamera](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattleCamera.cs) 跟随本人最终显示位置。只有小地图松手时平滑回跟，空格立即回跟。
+5. [BattlePresentationEntityViews](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/BattlePresentationEntityViews.cs) 按实体 ID 管理表现对象，按席位更新英雄姿态和属性。Cue 收集动画覆盖后，动画采样器统一更新模型。[弹道视图](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Cues/BattlePresentationCues.Projectiles.cs)按同一播放时刻采样箭的位置。[BattlePresentationCamera](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattlePresentationCamera.cs) 跟随本人最终显示位置。只有小地图松手时平滑回跟，空格立即回跟。
    每个渲染帧只采集一次操作，按[移动与停止](Protocol/MobaBattleInput.md#移动与停止)提交。结束时释放视图、镜头、地图与资源句柄。
 
-联机时 `CurrentFrameID`、`PendingFrames` 和 `InterpolationAlpha` 分别表示已模拟帧、待追帧数和本人预测插值进度。预测未运行时模拟帧号不推进。独立本地空局保留 `FixedTickClock`，通过 `Presentation.Bind(target, readPose)` 注册的对象按相邻本地步插值，释放前调用 `Unbind(target)`。
+联机时 `CurrentFrameID`、`PendingFrames` 和 `InterpolationAlpha` 分别表示已模拟帧、待追帧数和本人预测插值进度。预测未运行时模拟帧号不推进。独立本地空局保留 `FixedTickClock`，只推进逻辑并通知帧末回调。
 
 所有代理共用远端播放位置。`RenderBufferedFrames` 是当前实际余量，`SmoothedBufferedFrames` 是调速使用的平滑余量，`RenderTimeScale` 是下一段表现时间相对于本地单调时间的推进倍率。
 余量耗尽后保持最新姿态，恢复时丢弃等待时间。跨缺口的全量重建历史并重置调速器。

@@ -16,14 +16,14 @@ namespace Moba.Client
         private readonly RectTransform[] _edges = new RectTransform[4];
         private readonly RectTransform[] _heroes = new RectTransform[BattleSeat.Capacity];
 
-        internal BattleMinimap(RectTransform root, BattleNavigationMap map, BattleHeroPresentation views)
+        internal BattleMinimap(RectTransform root, BattleNavigationMap map, BattlePresentationEntityViews views)
         {
             // 45° 旋转后，长边与短边在方形视图上各投影原长的 1/√2。
             _scale = root.rect.width * Mathf.Sqrt(2f) / (Width + Height);
             _terrain = new GameObject("Terrain", typeof(RectTransform)).AddComponent<RawImage>();
             _terrain.rectTransform.SetParent(root, false);
             _terrain.rectTransform.sizeDelta = new Vector2(Width, Height) * _scale;
-            _terrain.rectTransform.localRotation = Quaternion.Euler(0, 0, BattleCamera.CameraYaw);
+            _terrain.rectTransform.localRotation = Quaternion.Euler(0, 0, BattlePresentationCamera.CameraYaw);
             _terrain.raycastTarget = false;
             _terrain.texture = DrawTerrain(map);
             for (int i = 0; i < _edges.Length; ++i)
@@ -36,7 +36,7 @@ namespace Moba.Client
                 var frame = CreateImage<MinimapDisc>(_terrain.transform, $"Hero {slot + 1}", Color.white);
                 frame.localRotation = Quaternion.Inverse(_terrain.rectTransform.localRotation);
                 frame.sizeDelta = Vector2.one * 14;
-                CreateImage<MinimapDisc>(frame, "Icon", Color.white, views.HeroIcon(slot)).sizeDelta = Vector2.one * 11;
+                CreateImage<MinimapDisc>(frame, "Icon", Color.white, views.HeroAt(slot).Icon).sizeDelta = Vector2.one * 11;
                 _heroes[slot] = frame;
             }
         }
@@ -95,11 +95,11 @@ namespace Moba.Client
 
         private Vector2 LocalPoint(Vector3 world) => new(world.x * _scale, world.z * _scale);
 
-        internal void Refresh(Camera camera, BattleHeroPresentation views)
+        internal void Refresh(Camera camera, BattlePresentationEntityViews views)
         {
             for (int slot = 0; slot < _heroes.Length; ++slot)
             {
-                _heroes[slot].anchoredPosition = LocalPoint(views.HeroPosition(slot));
+                _heroes[slot].anchoredPosition = LocalPoint(views.HeroAt(slot).Position);
             }
             // 透视镜头的四角投影为梯形。交给 RectMask2D 裁边，避免逐点限幅改变边线斜率。
             var bottomLeft = Corner(0, 0);

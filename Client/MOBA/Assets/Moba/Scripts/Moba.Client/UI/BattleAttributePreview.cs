@@ -29,7 +29,7 @@ namespace Moba.Client
         private RectTransform _manaBar;
         private GameObject _panel;
         private BattleInputController _controls;
-        private BattleHeroPresentation _heroes;
+        private BattleHeroPresentation _hero;
         private int? _pointer;
         private (int Current, int Max) _lastHealth, _lastMana;
         private bool _first;
@@ -85,10 +85,10 @@ namespace Moba.Client
             return Text(layout, parent, "", x + 57, 118, 206, 23, Color.white, true);
         }
 
-        internal void Bind(BattleInputController controls, BattleHeroPresentation heroes, string heroName)
+        internal void Bind(BattleInputController controls, BattleHeroPresentation hero, string heroName)
         {
             _controls = controls;
-            _heroes = heroes;
+            _hero = hero;
             if (_controls != null)
             {
                 _controls.Cancelled += Hide;
@@ -104,12 +104,12 @@ namespace Moba.Client
                 _controls.Cancelled -= Hide;
             }
             _controls = null;
-            _heroes = null;
+            _hero = null;
         }
 
         public void OnPointerDown(PointerEventData e)
         {
-            if (_pointer.HasValue || e.button != PointerEventData.InputButton.Left || _heroes == null || _controls?.CanControl == false)
+            if (_pointer.HasValue || e.button != PointerEventData.InputButton.Left || _hero == null || _controls?.CanControl == false)
             {
                 return;
             }
@@ -164,13 +164,13 @@ namespace Moba.Client
             {
                 return;
             }
-            var a = _heroes.LocalAttributes;
+            var a = _hero.Attributes;
             if (_first || _lastHealth != (a.Health, a.MaxHealth))
             {
                 _lastHealth = (a.Health, a.MaxHealth);
                 _health.text = $"{a.Health} / {a.MaxHealth}";
             }
-            _healthBar.Refresh(_heroes, _heroes.LocalSlot);
+            _healthBar.Refresh(_hero);
             if (_first || _lastMana != (a.Mana, a.MaxMana))
             {
                 _lastMana = (a.Mana, a.MaxMana);

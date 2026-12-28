@@ -18,7 +18,7 @@ namespace Moba.Client
         private readonly InputAction _zoom;
         private readonly List<RaycastResult> _hits = new();
         private PointerEventData _mouse;
-        private BattleCamera ViewCamera => _battle.Presentation.Camera;
+        private BattlePresentationCamera ViewCamera => _battle.Presentation.Camera;
 
         internal bool CanControl => _actions.CanReadInput && ViewCamera.CameraReady;
         internal bool MovementStopped => _battle.Input.Dead || _battle.FrameStateSync.IsStopped;

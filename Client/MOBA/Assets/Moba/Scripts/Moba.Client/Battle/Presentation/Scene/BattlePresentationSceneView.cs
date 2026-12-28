@@ -7,7 +7,7 @@ using Object = UnityEngine.Object;
 namespace Moba.Client
 {
     /// <summary>本局的地图根节点和资源句柄。挂在根节点下的对象随场景一起释放。</summary>
-    internal sealed class BattleSceneView
+    internal sealed class BattlePresentationSceneView
     {
         internal const string MapFolder = "Moba/Asb/Map/";
         private readonly List<AssetLoadHandle> _handles = new();

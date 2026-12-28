@@ -195,7 +195,7 @@ namespace Moba.Client
         {
             _performanceHome = _performance.anchoredPosition;
             var battle = Game.CurrentBattle;
-            var views = battle.Presentation.Heroes;
+            var views = battle.Presentation.Entities;
             _map = new BattleMinimap(_mapRect, battle.Battle.GetSystem<BattleNavigationSystem>().Map, views);
             if (!battle.IsReplay)
             {
@@ -218,24 +218,24 @@ namespace Moba.Client
         private void Observe(int direction)
         {
             var battle = Game.CurrentBattle;
-            var views = battle.Presentation.Heroes;
+            var views = battle.Presentation.Entities;
             _attributes.Unbind();
-            views.Observe((views.LocalSlot + direction + BattleSeat.Capacity) % BattleSeat.Capacity);
+            views.Observe((views.LocalHero.Slot + direction + BattleSeat.Capacity) % BattleSeat.Capacity);
             ShowHeroes(battle, null);
         }
 
         private void ShowHeroes(ClientBattle battle, string[] names)
         {
-            var views = battle.Presentation.Heroes;
-            _map.Highlight(views.LocalSlot);
+            var local = battle.Presentation.Entities.LocalHero;
+            _map.Highlight(local.Slot);
             var heroes = battle.Battle.GetSystem<BattleInitDataSystem>().Heroes;
-            _billboards.Show(heroes, views.LocalSlot, battle.IsReplay, names);
-            var seat = heroes[views.LocalSlot].Seat;
-            _layout.Find<Image>("Player/Icon").sprite = views.HeroIcon(views.LocalSlot);
-            _attributes.Bind(battle.Controls, views, Game.Heroes[seat.HeroId].Name);
+            _billboards.Show(heroes, local.Slot, battle.IsReplay, names);
+            var seat = heroes[local.Slot].Seat;
+            _layout.Find<Image>("Player/Icon").sprite = local.Icon;
+            _attributes.Bind(battle.Controls, local, Game.Heroes[seat.HeroId].Name);
             var playerName = _layout.Find<TMP_Text>("Player/Name");
             BattleHeroBillboards.ConfigureName(playerName);
-            playerName.text = battle.IsReplay ? Game.Heroes[seat.HeroId].Name : names[views.LocalSlot];
+            playerName.text = battle.IsReplay ? Game.Heroes[seat.HeroId].Name : names[local.Slot];
             var team = _layout.Find<TMP_Text>("Player/Team");
             team.text = (seat.TeamId == 1 ? "Blue" : "Red") + "   /   Slot " + seat.SeatId;
             team.color = BattleHeroBillboards.TeamColor(seat);
@@ -249,7 +249,7 @@ namespace Moba.Client
             {
                 return;
             }
-            var views = battle.Presentation.Heroes;
+            var views = battle.Presentation.Entities;
             _attributes.Refresh();
             if (battle.Presentation.Camera.CameraReady)
             {
@@ -313,10 +313,10 @@ namespace Moba.Client
             var hint = input.Hint;
             _hint.transform.parent.gameObject.SetActive(hint != null);
             _hint.text = hint ?? "";
-            var targets = battle.Presentation.Targets;
-            var selection = targets.Labels;
+            var indicators = battle.Presentation.Indicators;
+            var selection = indicators.Targets;
             bool pair = selection.Kind == BattleTargetKind.EntityPair;
-            MarkTarget(battle, _targetMarks[0], selection.EntityId, pair ? "1 / 2" : targets.Caption, targets.Remaining);
+            MarkTarget(battle, _targetMarks[0], selection.EntityId, pair ? "1 / 2" : indicators.TargetCaption, indicators.RemainingDistance);
             MarkTarget(battle, _targetMarks[1], selection.SecondEntityId, "2 / 2", 0);
         }
 

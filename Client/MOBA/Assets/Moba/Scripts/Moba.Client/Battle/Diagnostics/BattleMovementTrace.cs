@@ -81,7 +81,7 @@ namespace Moba.Client
 
         internal void Capture(ClientBattle battle, Camera camera)
         {
-            var views = battle.Presentation.Heroes;
+            var views = battle.Presentation.Entities;
             var sync = battle.FrameStateSync;
             if (!sync.TryGetFrame(sync.LastAppliedServerFrameID, out var latest))
             {
@@ -89,7 +89,7 @@ namespace Moba.Client
             }
             var timeline = battle.Timeline;
             var prediction = battle.Prediction;
-            int slot = views.LocalSlot;
+            int slot = views.LocalHero.Slot;
             ref var sample = ref _samples[_next];
             sample = new Sample
             {
@@ -111,15 +111,15 @@ namespace Moba.Client
                 Scale = timeline.RenderTimeScale,
                 Underruns = battle.NetworkStats.RenderUnderrunCount,
                 Wait = battle.NetworkStats.RenderUnderrunSeconds,
-                Smooth = views.SmoothingEnabled,
+                Smooth = views.HeroPoses.SmoothingEnabled,
                 Replay = _replay,
                 Rebased = _rebased,
                 Correction = _correction,
                 Authority = latest.Heroes[slot],
                 Prediction = prediction.CurrentState,
                 Stick = battle.Input.StickDirection,
-                Display = views.LocalPosition,
-                Forward = views.LocalForward,
+                Display = views.LocalHero.Position,
+                Forward = views.LocalHero.Root.forward,
                 Camera = camera.transform.position,
                 Focus = battle.Presentation.Camera.CameraFocus
             };

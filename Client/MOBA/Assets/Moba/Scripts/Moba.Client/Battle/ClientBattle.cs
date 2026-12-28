@@ -50,7 +50,7 @@ namespace Moba.Client
         public long PendingFrames => Timeline.IsInitialized ? Prediction.PendingFrames : _clock.PendingFrames;
         public double InterpolationAlpha => IsReplay ? Replay.Alpha : Timeline.IsInitialized ? Prediction.InterpolationAlpha : _clock.InterpolationAlpha;
 
-        /// <summary>初始化共享模拟和表现绑定，准备完成后开始累计本局时间。</summary>
+        /// <summary>初始化共享模拟和战斗表现，准备完成后开始累计本局时间。</summary>
         internal void Init(BattleInitData initData, Guid localAvatarId, NetworkClock clock, MobaInputSystem input, Action<FixedFrameContext> onFixedTick)
         {
             BattleId = initData.BattleId;
@@ -141,7 +141,7 @@ namespace Moba.Client
                 Timeline.Advance(deltaTime, FrameStateSync);
                 Controls?.Update();
                 Input.UpdateMovement();
-                Presentation.Heroes.AdvanceCorrection((float)deltaTime);
+                Presentation.Entities.HeroPoses.AdvanceCorrection((float)deltaTime);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 Traffic.Update();
                 MovementTrace.BeginUpdate();
@@ -255,28 +255,23 @@ namespace Moba.Client
             Presentation.Cues.Observe(current, previous);
         }
 
-        internal void OnPredictionReset() => Presentation.Heroes.ResetCorrection();
+        internal void OnPredictionReset() => Presentation.Entities.HeroPoses.ResetCorrection();
 
         // 重放结束后立即比较同一时刻的两条路径，后续正向步会覆盖这对预测状态。
         internal void OnPredictionCorrected(in BattleHeroState oldPrevious, in BattleHeroState oldCurrent, float alpha)
         {
-            float distance = Presentation.Heroes.OnPredictionCorrected(oldPrevious, oldCurrent,
+            float distance = Presentation.Entities.HeroPoses.OnPredictionCorrected(oldPrevious, oldCurrent,
                 Prediction.PreviousState, Prediction.CurrentState, alpha);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             MovementTrace.RecordCorrection(distance);
 #endif
         }
 
-        // 正向推进才通知外部。回调若结束当前对局，不再补帧或采样姿态。
+        // 正向推进才通知外部。回调若结束当前对局，不再补帧。
         internal bool AfterForwardStep(FixedFrameContext context)
         {
             _onFixedTick?.Invoke(context);
-            if (!Battle.IsInitialized)
-            {
-                return false;
-            }
-            Presentation.CaptureLocalBindings();
-            return true;
+            return Battle.IsInitialized;
         }
 
         /// <summary>解除本局回调、视图和主控关系后释放共享系统。</summary>

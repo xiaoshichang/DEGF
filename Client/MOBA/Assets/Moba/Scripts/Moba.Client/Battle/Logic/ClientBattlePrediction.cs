@@ -76,7 +76,7 @@ namespace Moba.Client
                 var context = new FixedFrameContext(_owner.CurrentFrameID + 1, BattleInstance.FrameRate);
                 SimulateFrame(context);
                 InterpolationAlpha = 0;
-                // 超限回退或重新接管后，正向追赶也可能经过已通知的帧。旧帧不能再次回调或采样本地绑定。
+                // 超限回退或重新接管后，正向追赶也可能经过已通知的帧。旧帧不能再次触发回调。
                 if (context.FrameID <= _lastNotifiedFrameID)
                 {
                     continue;

@@ -9,12 +9,12 @@ namespace Moba.Client
     internal sealed class BattleAbilityTargetPicker
     {
         private readonly BattleHero _source;
-        private readonly BattleHeroPresentation _views;
+        private readonly BattlePresentationEntityViews _views;
         private readonly RectTransform[] _plates;
         private readonly BattleEntitySystem _entities;
         private readonly BattleTargetingSystem _targeting;
 
-        internal BattleAbilityTargetPicker(BattleHero source, BattleHeroPresentation views, RectTransform[] plates)
+        internal BattleAbilityTargetPicker(BattleHero source, BattlePresentationEntityViews views, RectTransform[] plates)
         {
             _source = source;
             _views = views;
@@ -28,7 +28,7 @@ namespace Moba.Client
 
         internal static BattleTarget Ground(Vector2 screen)
         {
-            if (!BattleCamera.TryGroundPoint(screen, out var point))
+            if (!BattlePresentationCamera.TryGroundPoint(screen, out var point))
             {
                 return default;
             }
@@ -78,8 +78,9 @@ namespace Moba.Client
 
                 int slot = candidate.Seat.SeatId - 1;
                 var plate = _plates[slot];
-                var position = _views.HeroPosition(slot);
-                var height = Vector3.up * (2.3f * _views.HeroScale(slot));
+                var view = _views.Get(candidate.Id);
+                var position = view.Position;
+                var height = Vector3.up * (2.3f * view.Scale);
                 var center = camera.WorldToScreenPoint(position + height * .5f);
                 if (center.z <= 0)
                 {

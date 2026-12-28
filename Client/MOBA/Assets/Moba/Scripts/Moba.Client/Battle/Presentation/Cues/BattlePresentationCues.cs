@@ -10,28 +10,24 @@ using static Moba.Battle.BattleAttackSampling;
 namespace Moba.Client
 {
     /// <summary>根据当前快照维护持续 Cue 实例，瞬时表现由事件游标按逻辑帧交付。不持有历史帧。</summary>
-    internal sealed partial class BattleCuePlayer
+    internal sealed partial class BattlePresentationCues
     {
-        private readonly BattleSceneView _scene;
-        private readonly BattleHeroPresentation _heroes;
-        private readonly IReadOnlyList<HeroInitData> _initial;
+        private readonly BattlePresentationSceneView _scene;
+        private readonly BattlePresentationEntityViews _entities;
         private readonly PresentationCueCatalog _catalog;
         private readonly Dictionary<string, GameplayCueConfig> _cues = new();
         private readonly IReadOnlyDictionary<int, AbilityConfig> _skills;
         private readonly Dictionary<int, AbilityNodeConfig> _dashes = new();
         private readonly Dictionary<(int skill, int node), PresentationBindings> _bindings = new();
-        private readonly Dictionary<uint, int> _slots = new();
-        private readonly Dictionary<(int slot, string socket), Transform> _sockets = new();
         private Dictionary<CueKey, GameplayCueInstance> _active = new(), _next = new();
         // 同一持有者的连续激活区间保留首次实例和起点。当前来源、剩余时间每帧取自快照。
         private readonly Dictionary<(int slot, GameplayCueConfig cue), (uint id, double start)> _ownerOrigins = new();
         private readonly Dictionary<GameplayCueConfig, BattleBuffState> _ownerBuffs = new();
 
-        internal BattleCuePlayer(BattleSceneView scene, IReadOnlyList<HeroInitData> initial, BattleHeroPresentation heroes)
+        internal BattlePresentationCues(BattlePresentationSceneView scene, BattlePresentationEntityViews entities)
         {
             _scene = scene;
-            _heroes = heroes;
-            _initial = initial;
+            _entities = entities;
             _catalog = scene.Load<PresentationCueCatalog>(PresentationCueCatalog.AssetPath);
             if (_catalog.Validate() is string error)
             {
@@ -40,10 +36,6 @@ namespace Moba.Client
             foreach (var cue in _catalog.Cues)
             {
                 _cues.Add(cue.Id, cue);
-            }
-            foreach (var hero in initial)
-            {
-                _slots.Add(hero.EntityId.Value, hero.Seat.SeatId - 1);
             }
             _skills = ((MobaGameInstance)GameInstance.Instance).Config.Abilities;
             foreach (var skill in _skills.Values)
@@ -136,13 +128,15 @@ namespace Moba.Client
             {
                 _instant.RemoveRange(retained, _instant.Count - retained);
             }
-            _heroes.SampleAnimations(frame, predictedSlot, _animations);
+            _entities.SampleAnimations(frame, predictedSlot, _animations);
             ApplyActions(playbackRate);
         }
 
+        private int HeroSlot(uint id) => _entities.GetHero(new BattleEntityId(id)).Slot;
+
         private Pose Actor(int slot)
         {
-            var root = _heroes.HeroRoot(slot);
+            var root = _entities.HeroAt(slot).Root;
             return new Pose(root.position, root.rotation);
         }
 
@@ -165,19 +159,19 @@ namespace Moba.Client
 
         private GameplayCueParameters PhaseSource(int slot, BattleActionState action, Pose pose)
         {
-            var ability = _initial[slot].Definition.Resolve(action.Slot, action.AbilityId);
+            var ability = _entities.HeroAt(slot).Definition.Resolve(action.Slot, action.AbilityId);
             bool dash = action.Phase == AbilityPhase.Dashing;
             var host = action.Slot == AbilitySlot.BasicAttack ? CueHost.Attack : dash ? CueHost.Dash : CueHost.Ability;
             return new GameplayCueParameters(host, slot, slot, pose,
                 BattleHeroPose.ToWorld(action.Point), ability.Shape.Radius.ToFloat(), ability.Id, action.ActionSequence,
-                action.TargetId == 0 ? -1 : _slots[action.TargetId], dash ? _dashes[ability.Id].Id : 0);
+                action.TargetId == 0 ? -1 : HeroSlot(action.TargetId), dash ? _dashes[ability.Id].Id : 0);
         }
 
         private GameplayCueParameters BuffSource(int slot, BattleBuffState buff, Pose pose)
         {
-            int caster = _slots[buff.SourceId];
-            var ability = _initial[caster].Definition.Resolve(buff.Slot, buff.AbilityId);
-            return new GameplayCueParameters(CueHost.Buff, caster, slot, pose, pose.position, ability.Shape.Radius.ToFloat(),
+            var caster = _entities.GetHero(new BattleEntityId(buff.SourceId));
+            var ability = caster.Definition.Resolve(buff.Slot, buff.AbilityId);
+            return new GameplayCueParameters(CueHost.Buff, caster.Slot, slot, pose, pose.position, ability.Shape.Radius.ToFloat(),
                 ability.Id, 0, slot, buff.NodeId, buff.Id, buff.Stacks);
         }
 
@@ -262,36 +256,6 @@ namespace Moba.Client
             }
             _next.Add(key, instance);
             instance.Sample(this, source, seconds - start, end - start);
-        }
-
-        private Transform Socket(int slot, string path)
-        {
-            var root = _heroes.HeroRoot(slot);
-            if (string.IsNullOrEmpty(path))
-            {
-                return root;
-            }
-            if (_sockets.TryGetValue((slot, path), out var socket))
-            {
-                return socket;
-            }
-            socket = root.Find(path);
-            if (socket == null)
-            {
-                foreach (var child in root.GetComponentsInChildren<Transform>(true))
-                {
-                    if (child.name == path)
-                    {
-                        socket = child;
-                        break;
-                    }
-                }
-            }
-            if (socket == null)
-            {
-                Debug.LogWarning($"Missing effect socket {path} on {root.name}.");
-            }
-            return _sockets[(slot, path)] = socket != null ? socket : root;
         }
     }
 }

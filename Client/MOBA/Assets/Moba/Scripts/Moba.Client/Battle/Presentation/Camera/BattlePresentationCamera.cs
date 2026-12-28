@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Moba.Client
 {
     /// <summary>跟随本人最终显示位置，处理本地观察、回跟和缩放。</summary>
-    internal sealed class BattleCamera
+    internal sealed class BattlePresentationCamera
     {
         // 单路沿世界 +X 从蓝方通向红方。双方共用左下到右上的视角。
         internal const float CameraYaw = 45f;

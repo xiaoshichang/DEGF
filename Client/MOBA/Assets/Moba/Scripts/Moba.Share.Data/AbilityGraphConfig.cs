@@ -152,7 +152,7 @@ namespace Moba.Share.Data
         [NodeField("可选，同一 Buff 实例内区分大小写", AbilityNodeKind.AddModifier)]
         [NodeField("必填，与当前 Buff 内 AddModifier 的 key 一致，区分大小写", AbilityNodeKind.RemoveModifier)]
         [DataMember(Name = "key", Order = 34, EmitDefaultValue = false)] public string Key;
-        [NodeField("覆盖持有者默认普攻的技能 ID，仅在 CreateBuff.OnApply 中使用。", AbilityNodeKind.ModifyBasicAttack)]
+        [NodeField("覆盖持有者普攻的技能 ID，可在 CreateBuff 除 OnRemove 外的回调中使用。", AbilityNodeKind.AddBasicAttackOverride)]
         [DataMember(Name = "abilityId", Order = 32, EmitDefaultValue = false)] public int AbilityId;
         [NodeField("定点表达式", AbilityNodeKind.Set, AbilityNodeKind.Condition, AbilityNodeKind.Loop, AbilityNodeKind.Branch, AbilityNodeKind.Damage)]
         [NodeField("修正数值，每次执行时按当前 Buff 上下文计算", AbilityNodeKind.AddModifier)]
@@ -186,7 +186,8 @@ namespace Moba.Share.Data
         [NodeField("周期间隔（秒）", AbilityNodeKind.CreateBuff)]
         [DataMember(Name = "tickInterval", Order = 23, EmitDefaultValue = false)] public double TickInterval;
         /// <summary>OnApply 的入口节点 ID。新实例生效时初始化局部变量或执行一次性效果。详见 <see cref="BuffGraph.Apply"/>。</summary>
-        [NodeField("持有者在结算时仍存活，新实例才生效并触发一次。\n此时 StackCount 为 1，可用 Input 初始化局部变量，或用 ModifyBasicAttack 覆盖普攻。\n启用 RefreshSameSource 且找到同源实例时改触发 OnRefresh。", AbilityNodeKind.CreateBuff, Port = true)]
+        [NodeField("持有者在结算时仍存活，新实例才生效并触发一次。\n此时 StackCount 为 1，可用 Input 初始化局部变量，或用 AddBasicAttackOverride 覆盖普攻。\n" +
+            "启用 RefreshSameSource 且找到同源实例时改触发 OnRefresh。", AbilityNodeKind.CreateBuff, Port = true)]
         [DataMember(Name = "onApply", Order = 24, EmitDefaultValue = false)] public int OnApply;
         /// <summary>OnRefresh 的入口节点 ID。已有实例续期后执行，保留原有层数和周期进度。详见 <see cref="BuffGraph.Refresh"/>。</summary>
         [NodeField("按 ID 调用 Refresh 或同源续期后触发。到期时间更新为当前时间加 duration。\n保留输入、局部变量、层数和周期进度。不会重新触发 OnApply。", AbilityNodeKind.CreateBuff, Port = true)]

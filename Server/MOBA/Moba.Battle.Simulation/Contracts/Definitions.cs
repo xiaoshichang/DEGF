@@ -17,7 +17,7 @@ internal sealed partial class ContractRun
         {
             case "overrideReference":
                 var draft = SkillConfig(id);
-                draft.Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.ModifyBasicAttack)).AbilityId = d.Int("replacement");
+                draft.Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.AddBasicAttackOverride)).AbilityId = d.Int("replacement");
                 try
                 {
                     BattleConfig.ResolveOverrides(new Dictionary<int, AbilityConfig>(assets.Config.Abilities) { [id] = draft });

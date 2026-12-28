@@ -161,7 +161,7 @@ namespace Moba.Battle
         public int TickIndex { get; internal set; }
         internal BuffInstance Instance { get; set; }
         internal bool RemoveRequested { get; set; }
-        internal AbilityContext Attack { get; set; }
+        internal (BattleEntityId Target, FixedPoint Damage, bool IsOverride) Attack { get; set; }
         public BuffRemoveReason RemoveReason { get; internal set; }
         internal override FixedPoint SearchRange { get; }
 

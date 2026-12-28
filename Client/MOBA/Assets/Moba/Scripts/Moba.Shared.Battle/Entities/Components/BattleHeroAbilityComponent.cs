@@ -59,6 +59,7 @@ namespace Moba.Battle
     {
         private readonly List<BattleStatusRule> _limits = new();
         private readonly AbilitySpec _basicAttack;
+        private readonly List<AbilitySpec> _basicAttackOverrides = new();
         private readonly AbilitySpec _skill1;
         private readonly AbilitySpec _skill2;
         private readonly AbilitySpec _skill3;
@@ -66,23 +67,48 @@ namespace Moba.Battle
         [BattleProperty(BattlePropertyFlag.Sync)]
         internal FixedPoint NextAttackTime { get; set; }
 
-        /// <summary>由生效中的 Buff 授予。新普攻使用覆盖技能，已开始的动作仍持有自己的 Spec。</summary>
-        public AbilitySpec OverrideBasicAttackState { get; internal set; }
+        /// <summary>最后添加且仍生效的普攻覆盖。移除任意一项不改变其他覆盖的优先级。</summary>
+        public AbilitySpec OverrideBasicAttackState => _basicAttackOverrides.Count == 0 ? null : _basicAttackOverrides[^1];
 
-        internal AbilitySpec CreateOverride(int id) =>
+        private AbilitySpec CreateOverride(int id) =>
             new((BattleHero)Owner, AbilitySlot.BasicAttack, ((BattleHero)Owner).Definition.OverrideAttacks[id]);
 
-        // 代理从已同步的 Buff 恢复覆盖，不重放 OnApply 或重置攻击时钟。
+        // 每次授予都返回独立的 Spec。即使技能 ID 相同，也能按引用撤销并判断本击的来源。
+        internal AbilitySpec AddBasicAttackOverride(int id)
+        {
+            var spec = CreateOverride(id);
+            _basicAttackOverrides.Add(spec);
+            return spec;
+        }
+
+        internal void RemoveBasicAttackOverride(AbilitySpec spec)
+        {
+            if (!_basicAttackOverrides.Remove(spec))
+                throw new InvalidOperationException("普攻覆盖已移除或不属于当前英雄。");
+        }
+
+        // Buff 的创建顺序与授予普攻覆盖的顺序可以不同。0 表示没有覆盖，其余从 1 开始。
+        internal byte BasicAttackOverrideOrder(AbilitySpec spec) =>
+            spec == null ? (byte)0 : (byte)(_basicAttackOverrides.IndexOf(spec) + 1);
+
+        // 代理和预测实体按实际授予顺序恢复，快照入口已校验序号连续且唯一。
         internal void RestoreBasicAttack()
         {
-            for (int i = Buffs.Count - 1; i >= 0; --i)
+            Span<int> ids = stackalloc int[Buffs.Count];
+            int count = 0;
+            foreach (var buff in Buffs)
             {
-                int id = Buffs[i].OverrideBasicAttackId;
-                if (id == 0) continue;
-                if (OverrideBasicAttackState?.AbilityId != id) OverrideBasicAttackState = CreateOverride(id);
-                return;
+                if (buff.OverrideOrder == 0) continue;
+                ids[buff.OverrideOrder - 1] = buff.OverrideBasicAttackId;
+                ++count;
             }
-            OverrideBasicAttackState = null;
+            for (int i = 0; i < count; ++i)
+            {
+                if (i == _basicAttackOverrides.Count) AddBasicAttackOverride(ids[i]);
+                else if (_basicAttackOverrides[i].AbilityId != ids[i]) _basicAttackOverrides[i] = CreateOverride(ids[i]);
+            }
+            if (count < _basicAttackOverrides.Count)
+                _basicAttackOverrides.RemoveRange(count, _basicAttackOverrides.Count - count);
         }
 
         [BattleProperty(BattlePropertyFlag.Sync)]
@@ -105,6 +131,13 @@ namespace Moba.Battle
             _skill1 = new AbilitySpec(owner, AbilitySlot.Skill1, definition.Skill1);
             _skill2 = new AbilitySpec(owner, AbilitySlot.Skill2, definition.Skill2);
             _skill3 = new AbilitySpec(owner, AbilitySlot.Skill3, definition.Skill3);
+        }
+
+        /// <summary>整局卸载时 Buff 不再逐个移除，由技能组件释放全部覆盖。</summary>
+        protected override void OnUnInit()
+        {
+            _basicAttackOverrides.Clear();
+            base.OnUnInit();
         }
 
         /// <summary>上层提交汇总后的状态开关。这里不管理来源、层数、持续时间或强制行为。</summary>

@@ -50,7 +50,7 @@ namespace Moba.Share.Data
                 if (skill.Graph == null) continue;
                 foreach (var node in skill.Graph.Nodes)
                 {
-                    if (node.Type != nameof(AbilityNodeKind.ModifyBasicAttack)) continue;
+                    if (node.Type != nameof(AbilityNodeKind.AddBasicAttackOverride)) continue;
                     if (!abilities.TryGetValue(node.AbilityId, out var attack) || !attack.IsBasicAttack)
                         throw new InvalidDataException($"技能 {skill.Id} 节点 {node.Id} 需要有效的普攻技能，当前为 {node.AbilityId}。");
                     result.Add(attack.Id);

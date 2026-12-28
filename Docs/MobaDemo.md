@@ -376,7 +376,7 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 - [张飞的近战普攻 100100](../Data/MOBA/Json/Ability/100100.json) 用 `Damage` 对 `Target1` 结算 `AttackDamage`，当步入队。同一步出手可以互杀。
 - [太史慈的远程普攻 100200](../Data/MOBA/Json/Ability/100200.json) 仅用 #03 `CreateProjectile` 发射追踪弹，将 `AttackDamage` 复制到 `Input.BaseDamage`，命中时 #04 `Damage` 对 `HitTarget` 造成伤害。
 
-[驰步连珠 100203](../Data/MOBA/Json/Ability/100203.json) 滑步落地后重置攻击时钟，#04 `CreateBuff` 施加 5 秒强化。它的 `OnApply` 连接 #05 `ModifyBasicAttack`，将普攻覆盖为[驰步强化普攻 100204](../Data/MOBA/Json/Ability/100204.json)。`OnBasicAttackRecoveryStart` 连接 #06 `Sequence`，由 #07 `Condition` 检查 `IsAttackOverride`，通过后执行 #08 `RemoveSelf`。强化普攻由自己的 #01 发射追踪箭，#02 命中时按 `Input.BaseDamage * 1.5` 结算物理伤害。普通攻击图无需判断强化状态。
+[驰步连珠 100203](../Data/MOBA/Json/Ability/100203.json) 滑步落地后重置攻击时钟，#04 `CreateBuff` 施加 5 秒强化。它的 `OnApply` 连接 #05 `AddBasicAttackOverride`，将普攻覆盖为[驰步强化普攻 100204](../Data/MOBA/Json/Ability/100204.json)。`OnBasicAttackRecoveryStart` 连接 #06 `Sequence`，由 #07 `Condition` 检查 `IsAttackOverride`，通过后执行 #08 `RemoveSelf`。强化普攻由自己的 #01 发射追踪箭，#02 命中时按 `Input.BaseDamage * 1.5` 结算物理伤害。普通攻击图无需判断强化状态。
 
 两种普攻都以 `SkillHit` 通知接触，并给伤害请求附加 `Damage.Source.BasicAttack`。接触后可能被免疫、格挡或护盾吸收，实际扣血看 `HealthLost`。
 
@@ -494,7 +494,8 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `CreateBuff` | 从前摇结束入口或弹道事件给 `source` 指定的存活单位添加 Buff。配置 `duration`、`tickInterval`（秒）、输入、局部变量和六个事件端口 |
 | `AddModifier` | 在 `CreateBuff` 除 `OnRemove` 外的回调中修正持有者属性。选择 `attribute`、`operation`，用 `expression` 计算数值，`key` 可留空 |
 | `RemoveModifier` | 在 `CreateBuff` 除 `OnRemove` 外的回调中，按非空 `key` 撤销当前实例的一项修正。找不到时返回失败，匿名修正不受影响 |
-| `ModifyBasicAttack` | 仅在 `CreateBuff.OnApply` 下使用。`abilityId` 选择一份普攻技能。覆盖持续到 Buff 移除 |
+| `AddBasicAttackOverride` | 在 `CreateBuff` 除 `OnRemove` 外的回调中，用 `abilityId` 添加一份普攻覆盖。当前实例已有覆盖时返回失败。Buff 移除时自动撤销仍持有的覆盖 |
+| `RemoveBasicAttackOverride` | 在 `CreateBuff` 除 `OnRemove` 外的回调中撤销当前实例授予的普攻覆盖。无需参数，未持有覆盖时返回失败。Buff 和其他效果继续生效 |
 | `RemoveSelf` | 在 `CreateBuff` 的回调中请求移除当前 Buff 实例。本次回调结束后以 `Consumed` 移除一次，随后触发 `OnRemove`。禁止在 `OnRemove` 中再次使用 |
 | `Damage` | 在前摇结束入口、弹道事件或 Buff 回调中向存活敌人发起物理、魔法或真实伤害请求，表达式给出原始伤害，穿透只对本次请求生效 |
 
@@ -530,7 +531,14 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 若要在 Buff 结束前撤销这项加成，可执行 `RemoveModifier` 并填写 `key = power`。Buff 继续生效，之后可以用同一个键重新添加。
 属性和运算须符合[属性修正规则](MobaHeroAttributes.md#运行时读写)。表达式失败或数值越界时节点返回失败，原修正保持不变。
 
-每个 Buff 实例最多提供一份普攻覆盖。新覆盖写入持有者技能组件的 `OverrideBasicAttackState`，普攻槽优先使用它。移除当前覆盖后恢复其余实例中最新的一份，没有覆盖时恢复默认普攻。刷新保留原覆盖和优先级。普攻出手逻辑执行完后，`Recover` 按创建顺序通知持有者的 Buff，再进入后摇并执行技能图的 `AbilityRecoveryStartSeq`。需要持续覆盖时，保留 `OnApply` 的覆盖节点即可。
+每个 Buff 实例最多提供一份普攻覆盖。[英雄技能组件](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleHeroAbilityComponent.cs) 按添加顺序保存覆盖列表。
+`OverrideBasicAttackState` 只读列表末项，列表为空时普攻槽使用默认普攻。Buff 保存添加时返回的 `AbilitySpec`，移除时按引用撤销自己的那一项。
+即使多份覆盖使用同一技能 ID，也能独立撤销。刷新本身保留原覆盖和优先级，`OnRefresh` 可显式添加或撤销覆盖。
+例如在 `OnStackChanged` 达到阈值时添加覆盖，层数降回阈值以下时移除，再次达到阈值时可重新添加。最后添加的覆盖优先，与 Buff 的创建顺序无关。
+当前实例要更换覆盖时，依次执行 `RemoveBasicAttackOverride` 和 `AddBasicAttackOverride`。
+在 `OnBasicAttackRecoveryStart` 中执行 `RemoveBasicAttackOverride` 后，`IsAttackOverride` 仍表示本次出手是否使用了该覆盖。
+
+普攻出手逻辑执行完后，`Recover` 按创建顺序通知持有者的 Buff，再进入后摇并执行技能图的 `AbilityRecoveryStartSeq`。需要持续覆盖时，保留 `OnApply` 的覆盖节点即可。
 
 | 创建节点端口 | 触发时机 |
 | --- | --- |

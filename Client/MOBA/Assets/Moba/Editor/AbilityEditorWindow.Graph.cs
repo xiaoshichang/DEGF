@@ -578,7 +578,8 @@ namespace Moba.Editor
                     AbilityNodeKind.Dash => "{Speed} m/s",
                     AbilityNodeKind.ResetAttack => "Reset NextAttackTime",
                     AbilityNodeKind.ForEachEnemyInCircle => "CastVector → {Output}",
-                    AbilityNodeKind.ModifyBasicAttack => "BasicAttack → {AbilityId}",
+                    AbilityNodeKind.AddBasicAttackOverride => "BasicAttack → {AbilityId}",
+                    AbilityNodeKind.RemoveBasicAttackOverride => "撤销当前 Buff 的普攻覆盖",
                     AbilityNodeKind.AddModifier => (string.IsNullOrWhiteSpace(node.Key) ? "" : "{Key}\n") + "{Attribute} · {Operation}\n{Expression}",
                     AbilityNodeKind.RemoveModifier => "移除修正 · {Key}",
                     AbilityNodeKind.RemoveSelf => "移除当前 Buff",
@@ -656,7 +657,6 @@ namespace Moba.Editor
                         nameof(AbilityNodeConfig.OnHit) => GraphScope.ProjectileHit,
                         nameof(AbilityNodeConfig.OnLaunch) or nameof(AbilityNodeConfig.OnDestroy) => GraphScope.Projectile,
                         nameof(AbilityNodeConfig.OnTick) => GraphScope.BuffTick,
-                        nameof(AbilityNodeConfig.OnApply) => GraphScope.BuffApply,
                         nameof(AbilityNodeConfig.OnBasicAttackRecoveryStart) => GraphScope.BuffBasicAttackRecoveryStart,
                         nameof(AbilityNodeConfig.OnRemove) => GraphScope.BuffRemove,
                         _ => GraphScope.Buff
@@ -796,6 +796,10 @@ namespace Moba.Editor
         private void InspectNode(AbilityNodeConfig n)
         {
             EditorGUILayout.LabelField(NodeTitle(n), EditorStyles.boldLabel);
+            if (Kind(n) == AbilityNodeKind.AddBasicAttackOverride)
+                EditorGUILayout.HelpBox("Buff 生效期间可随时添加覆盖。当前实例已有覆盖时，先用 RemoveBasicAttackOverride 撤销再添加。", MessageType.None);
+            else if (Kind(n) == AbilityNodeKind.RemoveBasicAttackOverride)
+                EditorGUILayout.HelpBox("仅撤销当前 Buff 授予的普攻覆盖，保留 Buff 和其他效果。没有覆盖时返回失败。", MessageType.None);
             float old = EditorGUIUtility.labelWidth;
             EditorGUIUtility.labelWidth = 130;
             try

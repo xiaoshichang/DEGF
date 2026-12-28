@@ -27,7 +27,7 @@ namespace Moba.Battle
         }
     }
 
-    public enum GraphScope { Ability, WindupEnd, Projectile, ProjectileHit, Buff, BuffTick, BuffRemove, BuffBasicAttackRecoveryStart, BuffApply }
+    public enum GraphScope { Ability, WindupEnd, Projectile, ProjectileHit, Buff, BuffTick, BuffRemove, BuffBasicAttackRecoveryStart }
 
     // 编辑器和编译器使用同一份属性表。只有对应的入口提供命中、周期和移除信息。
     public readonly struct GraphProperty
@@ -69,13 +69,10 @@ namespace Moba.Battle
                     yield return new GraphProperty("StackCount", AbilityVariableType.Number, c => new GraphValue((FixedPoint)((BuffContext)c).StackCount));
                     if (scope == GraphScope.BuffBasicAttackRecoveryStart)
                     {
-                        yield return new GraphProperty("IsAttackOverride", AbilityVariableType.Number, c =>
-                        {
-                            var buff = (BuffContext)c;
-                            return new GraphValue((FixedPoint)(buff.Instance?.AttackOverride == buff.Attack.Spec ? 1 : 0));
-                        });
-                        yield return new GraphProperty("AttackTarget", AbilityVariableType.Target, c => new GraphValue(((BuffContext)c).Attack.Target.EntityId));
-                        yield return new GraphProperty("AttackDamage", AbilityVariableType.Number, c => new GraphValue(((BuffContext)c).Attack.AttackDamage));
+                        yield return new GraphProperty("IsAttackOverride", AbilityVariableType.Number,
+                            c => new GraphValue((FixedPoint)(((BuffContext)c).Attack.IsOverride ? 1 : 0)));
+                        yield return new GraphProperty("AttackTarget", AbilityVariableType.Target, c => new GraphValue(((BuffContext)c).Attack.Target));
+                        yield return new GraphProperty("AttackDamage", AbilityVariableType.Number, c => new GraphValue(((BuffContext)c).Attack.Damage));
                     }
                     if (scope == GraphScope.BuffTick)
                         yield return new GraphProperty("TickIndex", AbilityVariableType.Number, c => new GraphValue((FixedPoint)((BuffContext)c).TickIndex));
@@ -146,7 +143,7 @@ namespace Moba.Battle
     {
         Sequence, Selector, Parallel, Branch, Loop, Condition,
         Set, GetTarget, ReadAttribute, ReadPosition, VectorLength, CreateProjectile, Damage, CreateBuff, ForEachEnemyInCircle,
-        Dash, ResetAttack, ModifyBasicAttack, RemoveSelf, AddModifier, RemoveModifier
+        Dash, ResetAttack, AddBasicAttackOverride, RemoveSelf, AddModifier, RemoveModifier, RemoveBasicAttackOverride
     }
 
     public enum ProjectileType { Linear, Tracking }
@@ -205,7 +202,7 @@ namespace Moba.Battle
             Width = width;
             RefreshSameSource = refreshSameSource;
             AbilityId = abilityId;
-            if (Kind == AbilityNodeKind.ModifyBasicAttack ? abilityId <= 0 : abilityId != 0)
+            if (Kind == AbilityNodeKind.AddBasicAttackOverride ? abilityId <= 0 : abilityId != 0)
                 throw new InvalidDataException($"节点 {id} 的普攻覆盖配置无效。");
             Duration = duration;
             TickInterval = tickInterval;
@@ -270,7 +267,7 @@ namespace Moba.Battle
         internal IEnumerable<int> OverrideIds()
         {
             foreach (var node in _nodes)
-                if (node.Kind == AbilityNodeKind.ModifyBasicAttack) yield return node.AbilityId;
+                if (node.Kind == AbilityNodeKind.AddBasicAttackOverride) yield return node.AbilityId;
         }
 
         internal AbilityNodeDefinition FindNode(int id, AbilityNodeKind kind)
@@ -305,7 +302,7 @@ namespace Moba.Battle
                     if (attackType != BasicAttackType.Ranged) throw new InvalidDataException("Tracking 需要远程普攻的敌方目标。");
                     tracking = true;
                 }
-                if (buff && data.Kind is AbilityNodeKind.ModifyBasicAttack
+                if (buff && data.Kind is AbilityNodeKind.AddBasicAttackOverride or AbilityNodeKind.RemoveBasicAttackOverride
                     or AbilityNodeKind.AddModifier or AbilityNodeKind.RemoveModifier or AbilityNodeKind.RemoveSelf)
                     throw new InvalidDataException($"{data.Kind} 需要由 CreateBuff 管理的实例。");
                 if (attackType.HasValue && data.Kind == AbilityNodeKind.ResetAttack)
@@ -391,7 +388,6 @@ namespace Moba.Battle
 
         private static GraphScope BuffScope(BuffCallback callback) => callback switch
         {
-            BuffCallback.BuffApplySeq => GraphScope.BuffApply,
             BuffCallback.BuffTickSeq => GraphScope.BuffTick,
             BuffCallback.BuffRemoveSeq => GraphScope.BuffRemove,
             BuffCallback.BuffBasicAttackRecoveryStartSeq => GraphScope.BuffBasicAttackRecoveryStart,
@@ -450,7 +446,7 @@ namespace Moba.Battle
                     add(n.TickInterval.Raw);
                     foreach (int port in n.BuffPorts) add(port);
                 }
-                if (n.Kind == AbilityNodeKind.ModifyBasicAttack) add(n.AbilityId);
+                if (n.Kind == AbilityNodeKind.AddBasicAttackOverride) add(n.AbilityId);
                 if (n.Kind == AbilityNodeKind.AddModifier) Text(n.Operation);
                 if (n.Kind is AbilityNodeKind.AddModifier or AbilityNodeKind.RemoveModifier) Text(n.Key);
                 Declarations(n.Inputs);

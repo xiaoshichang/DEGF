@@ -248,7 +248,7 @@ namespace Moba.Editor
                 EditorGUILayout.LabelField(nameof(AbilityType), nameof(AbilityType.BasicAttack));
                 _ability.AttackType = EnumName(new GUIContent("attackType"), typeof(BasicAttackType), _ability.AttackType);
                 _ability.RecoverySeconds = EditorGUILayout.DoubleField("recoverySeconds", _ability.RecoverySeconds);
-                EditorGUILayout.HelpBox("射程、攻击间隔和前摇读取英雄属性。确认出手时采样 AttackDamage。Buff 可以通过 ModifyBasicAttack 覆盖普攻技能。", MessageType.Info);
+                EditorGUILayout.HelpBox("射程、攻击间隔和前摇读取英雄属性。确认出手时采样 AttackDamage。Buff 可以通过 AddBasicAttackOverride 覆盖普攻技能。", MessageType.Info);
                 return;
             }
             EditorGUILayout.LabelField("施法", EditorStyles.boldLabel);

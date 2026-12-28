@@ -18,7 +18,7 @@
       "nodes": [
         {"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 4, "onBasicAttackRecoveryStart": 6},
         {"id": 2, "type": "CreateBuff", "source": "Caster", "duration": 4, "onApply": 3, "onBasicAttackRecoveryStart": 4},
-        {"id": 3, "type": "ModifyBasicAttack", "abilityId": 100204},
+        {"id": 3, "type": "AddBasicAttackOverride", "abilityId": 100204},
         {"id": 4, "type": "Sequence", "children": [5, 6]},
         {"id": 5, "type": "Condition", "expression": "IsAttackOverride"},
         {"id": 6, "type": "RemoveSelf"}

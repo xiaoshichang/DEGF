@@ -3,7 +3,7 @@
   "milestones": ["M6-09", "M6-10"],
   "intent": "技能编辑器往返保存范围、位移和强化节点。",
   "flow": "保存正式技能并重载，再检查作用域、移速修正运算、强化回调和滑步入口。",
-  "expected": "新参数和序列完整保留。方向技能不能查询落点圆，滑步只能独占提交入口，修改普攻只能从 OnApply 触发，OnRemove 不能重复移除自身。",
+  "expected": "新参数和序列完整保留。方向技能不能查询落点圆，滑步只能独占提交入口，普攻后摇开始时可以添加覆盖，OnRemove 不能重复移除自身。",
   "initial": {"seed": 100, "duration": 1, "heroes": []},
   "inputs": [
     {"op": "config", "action": "overrideReference", "id": 100203, "replacement": 100204, "as": "valid"},
@@ -27,9 +27,9 @@
       "abilityWindupEndSeq": [1], "nodes": [{"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 2, "onRemove": 2},
         {"id": 2, "type": "RemoveSelf"}]
     }}},
-    {"op": "config", "action": "ability", "id": 100203, "as": "wrongCallback", "set": {"graph": {
+    {"op": "config", "action": "ability", "id": 100203, "as": "overrideOnRecovery", "set": {"graph": {
       "abilityWindupEndSeq": [1], "nodes": [{"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 2, "onBasicAttackRecoveryStart": 2},
-        {"id": 2, "type": "ModifyBasicAttack", "abilityId": 100204}]
+        {"id": 2, "type": "AddBasicAttackOverride", "abilityId": 100204}]
     }}}
   ],
   "checks": {
@@ -43,6 +43,6 @@
       "nodeCues": [{"type": "Dash", "active": "Cue.Ability.Dash", "hit": null, "land": "Cue.Ability.Dash.Land"},
                    {"type": "CreateBuff", "active": "Cue.Buff.EmpoweredAttack", "hit": null, "land": null}],
       "windupEnd": [1], "buffs": [{"onApply": 5, "onBasicAttackRecoveryStart": 6, "refreshSameSource": true}]},
-    "extra": false, "direction": false, "invalidModifier": false, "wrongCallback": false, "recursiveRemoval": false
+    "extra": false, "direction": false, "invalidModifier": false, "overrideOnRecovery": true, "recursiveRemoval": false
   }
 }

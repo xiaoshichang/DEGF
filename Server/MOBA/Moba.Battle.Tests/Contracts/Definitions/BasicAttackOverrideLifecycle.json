@@ -18,8 +18,8 @@
       "nodes": [
         {"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 2, "onApply": 3},
         {"id": 2, "type": "CreateBuff", "source": "Caster", "duration": 2, "onApply": 4},
-        {"id": 3, "type": "ModifyBasicAttack", "abilityId": 100204},
-        {"id": 4, "type": "ModifyBasicAttack", "abilityId": 100300}
+        {"id": 3, "type": "AddBasicAttackOverride", "abilityId": 100204},
+        {"id": 4, "type": "AddBasicAttackOverride", "abilityId": 100300}
       ]
     }},
     {"op": "until", "at": 0.4},

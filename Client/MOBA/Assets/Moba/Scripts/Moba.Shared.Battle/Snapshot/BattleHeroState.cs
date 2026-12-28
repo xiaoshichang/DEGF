@@ -161,6 +161,8 @@ namespace Moba.Battle
 
             uint last = 0;
             var now = FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate);
+            int overrideCount = 0;
+            ulong overrideOrders = 0;
             for (int i = 0; i < BuffCount; ++i)
             {
                 var buff = Buff(i);
@@ -170,11 +172,19 @@ namespace Moba.Battle
                 foreach (var caster in init.Heroes)
                     if (caster.EntityId.Value == buff.SourceId)
                         node = caster.Definition.Resolve(buff.Slot, buff.AbilityId)?.Graph?.FindNode(buff.NodeId, AbilityNodeKind.CreateBuff);
-                if (node == null || buff.End < buff.Start + node.Duration || buff.End > now + node.Duration ||
-                    buff.OverrideBasicAttackId != 0 &&
-                    !source.Definition.OverrideAttacks.ContainsKey(buff.OverrideBasicAttackId)) return false;
+                if (node == null || buff.End < buff.Start + node.Duration || buff.End > now + node.Duration) return false;
+                if (buff.OverrideBasicAttackId != 0)
+                {
+                    if (buff.OverrideOrder == 0 || buff.OverrideOrder > BuffCount ||
+                        !source.Definition.OverrideAttacks.ContainsKey(buff.OverrideBasicAttackId)) return false;
+                    overrideOrders |= 1UL << (buff.OverrideOrder - 1);
+                    ++overrideCount;
+                }
+                else if (buff.OverrideOrder != 0) return false;
                 last = buff.Id;
             }
+            // 每份覆盖占一位，序号必须恰好为 1 到 overrideCount，不能重复或跳号。
+            if (overrideOrders != (1UL << overrideCount) - 1) return false;
             last = 0;
             for (int i = 0; i < ProjectileCount; ++i)
             {

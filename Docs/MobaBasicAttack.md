@@ -56,7 +56,7 @@ T09、T10 是验证指令层的场景。可使用 [选敌 GM](MobaDemo.md#选敌
 
 十名英雄在 `BasicAttack` 槽分别绑定自己的普攻，例如[张飞 100100](../Data/MOBA/Json/Ability/100100.json)和[太史慈 100200](../Data/MOBA/Json/Ability/100200.json)。各自的 `recoverySeconds` 目前均为 0.3 秒，六名远程英雄的追踪弹速度均为 12 米/秒。
 
-Buff 可通过 `ModifyBasicAttack` 临时替换普攻技能。默认和覆盖技能共用攻击时钟。取消前摇保留强化。前摇中覆盖消失或切换时终止旧动作，保留攻击请求，按当前技能重新检查目标并起手。出手后，后摇与弹道保留出手技能 ID。太史慈的[驰步强化普攻](../Data/MOBA/Json/Ability/100204.json) 由 Buff 在 `OnBasicAttackRecoveryStart` 中检查 `IsAttackOverride` 并执行 `RemoveSelf`，只生效一次，失明出手也消耗强化。
+Buff 可通过 `AddBasicAttackOverride` 临时替换普攻技能，使用 `RemoveBasicAttackOverride` 可保留 Buff 并提前撤销该覆盖。默认和覆盖技能共用攻击时钟。取消前摇保留强化。前摇中覆盖消失或切换时终止旧动作，保留攻击请求，按当前技能重新检查目标并起手。出手后，后摇与弹道保留出手技能 ID。太史慈的[驰步强化普攻](../Data/MOBA/Json/Ability/100204.json) 由 Buff 在 `OnBasicAttackRecoveryStart` 中检查 `IsAttackOverride` 并执行 `RemoveSelf`，只生效一次，失明出手也消耗强化。
 
 ### 时间计算
 

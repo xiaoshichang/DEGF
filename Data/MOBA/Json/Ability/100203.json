@@ -70,7 +70,7 @@
       },
       {
         "id": 5,
-        "type": "ModifyBasicAttack",
+        "type": "AddBasicAttackOverride",
         "x": 1380,
         "y": 90,
         "abilityId": 100204

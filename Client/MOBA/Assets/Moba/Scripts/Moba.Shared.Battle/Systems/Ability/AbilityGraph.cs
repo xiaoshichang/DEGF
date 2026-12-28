@@ -94,7 +94,7 @@ namespace Moba.Battle
         /// <summary>OnApply 在新实例生效时执行，用于初始化计数器或执行一次性效果。</summary>
         /// <remarks>
         /// CreateBuff 排到结算队首时，持有者仍存活才会登记实例并调用一次 OnApply。
-        /// 由 CreateBuff 创建的实例可在此通过 ModifyBasicAttack 覆盖持有者的普攻，移除时自动撤销。
+        /// 由 CreateBuff 创建的实例可在此通过 AddBasicAttackOverride 覆盖持有者的普攻，移除时自动撤销。
         /// 此时可以读取 Input 和初始 StackCount。初始赋层不会额外触发 OnStackChanged。
         /// 默认重复创建独立实例。启用 RefreshSameSource 后，同一持有者、施法者、技能和节点只续期原实例。
         /// </remarks>
@@ -146,9 +146,10 @@ namespace Moba.Battle
         /// </remarks>
         public bool OnBasicAttackRecoveryStart(AbilityContext attack)
         {
-            Context.Attack = attack;
+            // 回调中可以主动撤销覆盖，本击是否由该 Buff 授予在出手时就已确定。
+            Context.Attack = (attack.Target.EntityId, attack.AttackDamage, Context.Instance?.AttackOverride == attack.Spec);
             try { return Invoke(BuffCallback.BuffBasicAttackRecoveryStartSeq); }
-            finally { Context.Attack = null; }
+            finally { Context.Attack = default; }
         }
 
         /// <summary>OnRemove 在实例移除时执行，用于收尾，或按移除原因决定是否触发最终效果。</summary>
@@ -172,6 +173,7 @@ namespace Moba.Battle
         [BattleProperty] public uint SourceId;
         [BattleProperty] public int AbilityId;
         [BattleProperty] public int OverrideBasicAttackId;
+        [BattleProperty] public byte OverrideOrder;
         [BattleProperty] public AbilitySlot Slot;
         [BattleProperty] public int NodeId;
         [BattleProperty] public FixedPoint Start;
@@ -192,11 +194,18 @@ namespace Moba.Battle
         internal readonly BattleHero Owner;
         internal AbilitySpec AttackOverride { get; private set; }
 
-        internal bool OverrideAttack(int id)
+        internal bool AddBasicAttackOverride(int id)
         {
             if (AttackOverride != null) return false;
-            AttackOverride = Owner.Abilities.CreateOverride(id);
-            Owner.Abilities.OverrideBasicAttackState = AttackOverride;
+            AttackOverride = Owner.Abilities.AddBasicAttackOverride(id);
+            return true;
+        }
+
+        internal bool TryRemoveBasicAttackOverride()
+        {
+            if (AttackOverride == null) return false;
+            Owner.Abilities.RemoveBasicAttackOverride(AttackOverride);
+            AttackOverride = null;
             return true;
         }
 
@@ -255,6 +264,7 @@ namespace Moba.Battle
 
         internal void Remove(BuffRemoveReason reason)
         {
+            TryRemoveBasicAttackOverride();
             if (_modifiers is { Count: > 0 })
             {
                 // 一次撤销，避免逐项移除时中间的生命上限裁掉当前生命。
@@ -271,6 +281,7 @@ namespace Moba.Battle
         {
             Id = Id, SourceId = Context.Caster.Id.Value, Slot = Context.Cast.Spec.Slot, NodeId = Data.Id,
             AbilityId = Context.Origin.AbilityId, OverrideBasicAttackId = AttackOverride?.AbilityId ?? 0,
+            OverrideOrder = Owner.Abilities.BasicAttackOverrideOrder(AttackOverride),
             Start = Start, End = End, Stacks = Context.StackCount
         };
     }
@@ -332,19 +343,6 @@ namespace Moba.Battle
         {
             var buff = _active[index];
             _active.RemoveAt(index);
-            var abilities = buff.Owner.Abilities;
-            if (buff.AttackOverride != null && abilities.OverrideBasicAttackState == buff.AttackOverride)
-            {
-                // 后生效的覆盖优先。移除旧 Buff 不得清掉新 Buff 的覆盖。
-                abilities.OverrideBasicAttackState = null;
-                for (int i = _active.Count - 1; i >= 0; --i)
-                {
-                    var previous = _active[i];
-                    if (previous.Owner != buff.Owner || previous.AttackOverride == null) continue;
-                    abilities.OverrideBasicAttackState = previous.AttackOverride;
-                    break;
-                }
-            }
             buff.Remove(reason);
         }
 

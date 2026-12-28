@@ -37,7 +37,8 @@ namespace Moba.Battle
             AbilityNodeKind.CreateBuff => new CreateBuffNode(data, slots),
             AbilityNodeKind.ForEachEnemyInCircle => new CircleNode(data, slots),
             AbilityNodeKind.Dash => new DashNode(data, slots, directional),
-            AbilityNodeKind.ModifyBasicAttack => new ModifyBasicAttackNode(data, slots),
+            AbilityNodeKind.AddBasicAttackOverride => new AddBasicAttackOverrideNode(data, slots),
+            AbilityNodeKind.RemoveBasicAttackOverride => new RemoveBasicAttackOverrideNode(data, slots),
             AbilityNodeKind.AddModifier => new AddModifierNode(data, slots),
             AbilityNodeKind.RemoveModifier => new RemoveModifierNode(data, slots),
             AbilityNodeKind.RemoveSelf => new RemoveSelfNode(data, slots),
@@ -395,16 +396,27 @@ namespace Moba.Battle
         }
     }
 
-    internal sealed class ModifyBasicAttackNode : GraphNode<BuffContext>
+    internal sealed class AddBasicAttackOverrideNode : GraphNode<BuffContext>
     {
-        internal ModifyBasicAttackNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
+        internal AddBasicAttackOverrideNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
-            if (slots.Scope != GraphScope.BuffApply)
-                throw new InvalidDataException("ModifyBasicAttack 只能连接到 CreateBuff 的 OnApply。");
+            if (slots.Scope == GraphScope.BuffRemove)
+                throw new InvalidDataException("OnRemove 中的 Buff 已经移除，不能再添加普攻覆盖。");
         }
 
         protected override bool Execute(BuffContext context) =>
-            context.Instance.OverrideAttack(Data.AbilityId);
+            context.Instance.AddBasicAttackOverride(Data.AbilityId);
+    }
+
+    internal sealed class RemoveBasicAttackOverrideNode : GraphNode<BuffContext>
+    {
+        internal RemoveBasicAttackOverrideNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
+        {
+            if (slots.Scope == GraphScope.BuffRemove)
+                throw new InvalidDataException("进入 OnRemove 前已撤销普攻覆盖，不能再执行 RemoveBasicAttackOverride。");
+        }
+
+        protected override bool Execute(BuffContext context) => context.Instance.TryRemoveBasicAttackOverride();
     }
 
     internal sealed class AddModifierNode : GraphNode<BuffContext>

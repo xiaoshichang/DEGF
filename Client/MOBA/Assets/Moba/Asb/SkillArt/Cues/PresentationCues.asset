@@ -706,9 +706,9 @@ MonoBehaviour:
     - Type: 0
       Anchor: 3
       Socket: 
-      Start: -0.24
+      Start: -0.3
       Duration: 0
-      Speed: 1
+      Speed: 0.8
       Prefab: {fileID: 3721086128180241751, guid: 2e48b4249b2466c489e691aa45d38fe1, type: 3}
       EnemyPrefab: {fileID: 0}
       Offset: {x: 0, y: 0, z: 0}
@@ -728,9 +728,9 @@ MonoBehaviour:
     - Type: 0
       Anchor: 3
       Socket: 
-      Start: -0.19999999
+      Start: -0.25
       Duration: 0
-      Speed: 1
+      Speed: 0.8
       Prefab: {fileID: 4181868141279319372, guid: 9490bfc9cfd4c7c42a9cef773e74dd53, type: 3}
       EnemyPrefab: {fileID: 0}
       Offset: {x: 0, y: 0, z: 0}
@@ -750,9 +750,9 @@ MonoBehaviour:
     - Type: 0
       Anchor: 3
       Socket: 
-      Start: -0.16
+      Start: -0.2
       Duration: 0
-      Speed: 1
+      Speed: 0.8
       Prefab: {fileID: 2506577942101932471, guid: e4d58a1237faab6438ef6cce85d8d1c6, type: 3}
       EnemyPrefab: {fileID: 0}
       Offset: {x: 0, y: 0, z: 0}

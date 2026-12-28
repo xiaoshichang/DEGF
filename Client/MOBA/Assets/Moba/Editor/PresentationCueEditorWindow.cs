@@ -138,6 +138,8 @@ namespace Moba.Editor
             {
                 var selected = _serialized.FindProperty("Cues").GetArrayElementAtIndex(_index);
                 EditorGUILayout.PropertyField(selected.FindPropertyRelative("Id"));
+                EditorGUILayout.PropertyField(selected.FindPropertyRelative(nameof(GameplayCueConfig.InstancingPolicy)),
+                    new GUIContent("Buff 实例策略", "PerInstance 每个 Buff 独立播放。PerOwner 同一持有者共享一份，最后一个来源消失时结束。"));
                 EditorGUILayout.HelpBox("瞬时回调需填写 Duration。WhileActive 的负 Start 从结束时间倒推。PlayAnimation、CameraShake 和 SetMaterialProperty 请选择英雄挂点。", MessageType.Info);
                 foreach (var phase in Phases) DrawActions(selected, phase);
                 if (GUILayout.Button("删除 Cue") && EditorUtility.DisplayDialog("删除 Cue", _draft.Cues[_index].Id, "删除", "取消"))

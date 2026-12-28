@@ -571,9 +571,10 @@ MonoBehaviour:
       Value: 0
     Removed: []
   - Id: Cue.Buff.Slow
+    InstancingPolicy: 1
     OnActive: []
     WhileActive:
-    - Type: 0
+    - Type: 5
       Anchor: 0
       Socket: 
       Start: 0

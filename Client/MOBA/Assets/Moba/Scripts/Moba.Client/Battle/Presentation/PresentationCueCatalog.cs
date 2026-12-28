@@ -6,6 +6,7 @@ namespace Moba.Client
 {
     public enum CueAnchor { Origin, Caster, Owner, CastPoint, Target }
     public enum GameplayCueEvent { OnActive, WhileActive, Executed, Removed }
+    public enum CueInstancingPolicy { PerInstance = 0, PerOwner = 1 }
     public enum CueActionType { PlayEffect, PlaySound, CameraShake, PlayAnimation, SetMaterialProperty, CustomAction }
 
     [Serializable]
@@ -75,6 +76,8 @@ namespace Moba.Client
     public sealed class GameplayCueConfig
     {
         public string Id;
+        [Tooltip("CreateBuff.active 的持续表现。PerInstance 按 Buff 独立播放，PerOwner 由同一持有者的同一 Cue 共享。")]
+        public CueInstancingPolicy InstancingPolicy;
         public CueAction[] OnActive = Array.Empty<CueAction>();
         public CueAction[] WhileActive = Array.Empty<CueAction>();
         public CueAction[] Executed = Array.Empty<CueAction>();
@@ -103,6 +106,8 @@ namespace Moba.Client
             foreach (var cue in Cues)
             {
                 if (string.IsNullOrWhiteSpace(cue.Id) || !ids.Add(cue.Id)) return $"Cue ID 为空或重复：{cue.Id}";
+                if (cue.InstancingPolicy is not (CueInstancingPolicy.PerInstance or CueInstancingPolicy.PerOwner))
+                    return $"{cue.Id} 的实例策略无效。";
                 if (!cue.HasLifecycle && cue.Executed.Length == 0) return $"{cue.Id} 缺少动作。";
                 foreach (GameplayCueEvent phase in Enum.GetValues(typeof(GameplayCueEvent)))
                 {

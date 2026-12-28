@@ -23,6 +23,9 @@ namespace Moba.Client
         private readonly Dictionary<uint, int> _slots = new();
         private readonly Dictionary<(int slot, string socket), Transform> _sockets = new();
         private readonly Dictionary<GameObject, Pool> _pools = new();
+        // 同一持有者的连续激活区间保留首次实例和起点。当前来源、剩余时间每帧取自快照。
+        private readonly Dictionary<(int slot, GameplayCueConfig cue), (uint id, double start)> _ownerOrigins = new();
+        private readonly Dictionary<GameplayCueConfig, BattleBuffState> _ownerBuffs = new();
 
         internal BattleCuePlayer(BattleSceneView scene, IReadOnlyList<HeroInitData> initial, BattleHeroPresentation heroes)
         {
@@ -72,13 +75,7 @@ namespace Moba.Client
                     ref readonly var local = ref (frame.LocalAlpha < 1 ? ref frame.PredictedPrevious : ref frame.PredictedCurrent);
                     if (local.Action.Phase == AbilityPhase.Dashing) SamplePhase(i, local, frame.PredictedSeconds);
                 }
-                for (int j = 0; j < state.BuffCount; ++j)
-                {
-                    var buff = state.Buff(j);
-                    var source = BuffSource(i, buff, Actor(i));
-                    var cue = Find(Binding(source.AbilityId, buff.NodeId)?.Active);
-                    if (cue != null) Sustain(cue, source, frame.RenderSeconds, StepTime(buff.Start), StepTime(buff.End));
-                }
+                SampleBuffs(i, state, frame.RenderSeconds);
                 for (int j = 0; j < state.ProjectileCount; ++j)
                     Projectile(frame, i, state, state.Projectile(j));
             }
@@ -132,6 +129,42 @@ namespace Moba.Client
             var ability = _initial[caster].Definition.Resolve(buff.Slot, buff.AbilityId);
             return new GameplayCueParameters(CueHost.Buff, caster, slot, pose, pose.position, ability.Shape.Radius.ToFloat(),
                 ability.Id, 0, slot, buff.NodeId, buff.Id, buff.Stacks);
+        }
+
+        private void SampleBuffs(int slot, in BattleHeroState state, double seconds)
+        {
+            if (state.BuffCount == 0) return;
+            var pose = Actor(slot);
+            _ownerBuffs.Clear();
+            for (int i = 0; i < state.BuffCount; ++i)
+            {
+                var buff = state.Buff(i);
+                var cue = Find(Binding(buff.AbilityId, buff.NodeId)?.Active);
+                if (cue == null) continue;
+                if (cue.InstancingPolicy == CueInstancingPolicy.PerInstance)
+                {
+                    Sustain(cue, BuffSource(slot, buff, pose), seconds, StepTime(buff.Start), StepTime(buff.End));
+                    continue;
+                }
+                // 快照按 ID 排序，最早仍存活的来源提供参数，负 Start 按最晚到期时间倒推。
+                if (!_ownerBuffs.TryGetValue(cue, out var first)) _ownerBuffs.Add(cue, buff);
+                else if (buff.End > first.End)
+                {
+                    first.End = buff.End;
+                    _ownerBuffs[cue] = first;
+                }
+            }
+            foreach (var (cue, buff) in _ownerBuffs)
+            {
+                if (!_ownerOrigins.TryGetValue((slot, cue), out var origin))
+                {
+                    // 中途加入时，第一份快照只提供当前仍存活的来源。
+                    origin = (buff.Id, StepTime(buff.Start));
+                    _ownerOrigins.Add((slot, cue), origin);
+                }
+                Schedule(cue.WhileActive, GameplayCueEvent.WhileActive, BuffSource(slot, buff, pose),
+                    seconds - origin.start, StepTime(buff.End) - origin.start, 0, false, origin.id);
+            }
         }
 
         private void SamplePhase(int slot, in BattleHeroState state, double seconds)

@@ -9,7 +9,7 @@ namespace Moba.Client
     {
         private readonly Dictionary<int, (AnimationClip clip, float time)> _animations = new();
         private readonly List<(CueAction action, GameplayCueEvent phase, GameplayCueParameters source,
-            int slot, float time, ulong serial)> _pending = new();
+            int slot, float time, ulong serial, uint ownerInstance)> _pending = new();
         private Dictionary<ActionKey, LiveAction> _live = new(), _next = new();
         private readonly Dictionary<Transform, Renderer[]> _renderers = new();
         private readonly Dictionary<Renderer, MaterialPropertyBlock> _original = new();
@@ -32,7 +32,7 @@ namespace Moba.Client
         }
 
         private bool Schedule(CueAction[] actions, GameplayCueEvent phase, in GameplayCueParameters source,
-            double age, double lifetime, ulong serial, bool restored)
+            double age, double lifetime, ulong serial, bool restored, uint ownerInstance = 0)
         {
             bool pending = false;
             foreach (var action in actions)
@@ -65,7 +65,7 @@ namespace Moba.Client
                                 * (1 - (float)elapsed / action.Duration));
                         break;
                     default:
-                        _pending.Add((action, phase, source, slot, time, serial));
+                        _pending.Add((action, phase, source, slot, time, serial, ownerInstance));
                         break;
                 }
             }
@@ -74,7 +74,7 @@ namespace Moba.Client
 
         private void ApplyActions(float playbackRate)
         {
-            foreach (var (action, phase, source, slot, time, serial) in _pending)
+            foreach (var (action, phase, source, slot, time, serial, ownerInstance) in _pending)
             {
                 var pose = source.Pose;
                 if (slot >= 0)
@@ -105,7 +105,9 @@ namespace Moba.Client
 
                 // 音频和自定义脚本有私有状态。不能按数组下标把活跃实例换给另一枚弹道或另一次命中。
                 uint id = source.InstanceId != 0 ? source.InstanceId : source.ActionSequence;
-                var key = (action, source.Host, source.Caster, id, serial);
+                ActionKey key = ownerInstance != 0
+                    ? (action, source.Host, source.Owner, ownerInstance, serial)
+                    : (action, source.Host, source.Caster, id, serial);
                 if (action.Type == CueActionType.PlaySound && !action.Loop && time >= action.Sound.length) continue;
                 if (_live.Remove(key, out var live) && live.Prefab != prefab)
                 {

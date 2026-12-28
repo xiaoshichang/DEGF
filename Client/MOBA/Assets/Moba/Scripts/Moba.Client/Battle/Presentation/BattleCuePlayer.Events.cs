@@ -95,7 +95,7 @@ namespace Moba.Client
             }
         }
 
-        // 快照按实例 ID 递增。同名、同来源的多个实例各自进入和退出。
+        // 按 ID 比较单个 Buff。共享 Cue 只合并持续生命周期，刷新和显式 remove 仍逐个触发。
         private void ObserveBuffs(int slot, in BattleHeroState before, in BattleHeroState after, double now, bool restoring)
         {
             int a = 0, b = 0;
@@ -109,18 +109,45 @@ namespace Moba.Client
                 if (!removed) ++b;
                 if (!entered && !removed && next.End <= old.End && next.Stacks == old.Stacks) continue;
                 var buff = removed ? old : next;
-                var source = BuffSource(slot, buff, BattleHeroPose.ToPose(after.Position, after.Direction));
-                var binding = Binding(source.AbilityId, buff.NodeId);
+                var binding = Binding(buff.AbilityId, buff.NodeId);
                 if (binding == null) continue;
+                var source = BuffSource(slot, buff, BattleHeroPose.ToPose(after.Position, after.Direction));
                 if (!entered && !removed)
-                    Execute(binding.Refresh ?? binding.Active, source, now, restoring);
-                else
                 {
-                    Pulse(Find(binding.Active), entered ? GameplayCueEvent.OnActive : GameplayCueEvent.Removed,
-                        source, now, restoring);
-                    if (removed) Execute(binding.Remove, source, now, restoring);
+                    Execute(binding.Refresh ?? binding.Active, source, now, restoring);
+                    continue;
                 }
+                var cue = Find(binding.Active);
+                if (cue?.InstancingPolicy != CueInstancingPolicy.PerOwner || OwnerCueChanged(slot, cue, buff, before, after))
+                    Pulse(cue, entered ? GameplayCueEvent.OnActive : GameplayCueEvent.Removed, source, now, restoring);
+                if (removed) Execute(binding.Remove, source, now, restoring);
             }
+        }
+
+        // 比较完整端点，同帧替换来源保持连续。同时增减多个来源时只由最小 ID 触发一次。
+        private bool OwnerCueChanged(int slot, GameplayCueConfig cue, in BattleBuffState buff,
+            in BattleHeroState before, in BattleHeroState after)
+        {
+            var prior = FirstOwnerBuff(before, cue);
+            var current = FirstOwnerBuff(after, cue);
+            if (prior.Id == 0 && current.Id == buff.Id)
+            {
+                _ownerOrigins[(slot, cue)] = (buff.Id, StepTime(buff.Start));
+                return true;
+            }
+            if (current.Id != 0 || prior.Id != buff.Id) return false;
+            _ownerOrigins.Remove((slot, cue));
+            return true;
+        }
+
+        private BattleBuffState FirstOwnerBuff(in BattleHeroState state, GameplayCueConfig cue)
+        {
+            for (int i = 0; i < state.BuffCount; ++i)
+            {
+                var buff = state.Buff(i);
+                if (Binding(buff.AbilityId, buff.NodeId)?.Active == cue.Id) return buff;
+            }
+            return default;
         }
 
         private void ObserveProjectiles(int slot, in BattleHeroState before, in BattleHeroState after,
@@ -167,6 +194,7 @@ namespace Moba.Client
         internal void Clear()
         {
             _instant.Clear();
+            _ownerOrigins.Clear();
             StopActions();
         }
 
@@ -182,6 +210,27 @@ namespace Moba.Client
             int first = Mathf.Max(1, step - Mathf.CeilToInt(history * BattleInstance.FrameRate));
             for (int i = first; i <= step; ++i)
                 Observe(replay.ReadState((ulong)i), replay.ReadState((ulong)(i - 1)), true);
+
+            // 共享 Cue 可能比当前所有来源都早。沿各来源生效前一帧回溯，无需重放沿途事件。
+            var heroes = replay.ReadState((ulong)step).Heroes;
+            for (int slot = 0; slot < heroes.Length; ++slot)
+            {
+                ref readonly var state = ref heroes[slot];
+                for (int i = 0; i < state.BuffCount; ++i)
+                {
+                    var buff = state.Buff(i);
+                    var cue = Find(Binding(buff.AbilityId, buff.NodeId)?.Active);
+                    if (cue?.InstancingPolicy != CueInstancingPolicy.PerOwner || _ownerOrigins.ContainsKey((slot, cue))) continue;
+                    while (buff.Start > 0)
+                    {
+                        ulong start = (ulong)FixedMath.Ceil(buff.Start * BattleInstance.FrameRate).ToLong();
+                        var prior = FirstOwnerBuff(replay.ReadState(start - 1).Heroes[slot], cue);
+                        if (prior.Id == 0) break;
+                        buff = prior;
+                    }
+                    _ownerOrigins.Add((slot, cue), (buff.Id, StepTime(buff.Start)));
+                }
+            }
         }
     }
 }

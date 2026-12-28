@@ -4,12 +4,12 @@ using Assets.Scripts.DE.Client.Framework;
 using Moba.Battle;
 using Moba.Share.Data;
 using UnityEngine;
-using Object = UnityEngine.Object;
+using CueKey = System.ValueTuple<Moba.Client.GameplayCueConfig, Moba.Client.CueHost, int, uint, Moba.Battle.AbilityPhase>;
 using static Moba.Battle.BattleAttackSampling;
 
 namespace Moba.Client
 {
-    /// <summary>持续表现直接采样当前快照，瞬时表现由事件游标按逻辑帧交付。只保存值，不持有历史帧。</summary>
+    /// <summary>根据当前快照维护持续 Cue 实例，瞬时表现由事件游标按逻辑帧交付。不持有历史帧。</summary>
     internal sealed partial class BattleCuePlayer
     {
         private readonly BattleSceneView _scene;
@@ -22,7 +22,7 @@ namespace Moba.Client
         private readonly Dictionary<(int skill, int node), PresentationBindings> _bindings = new();
         private readonly Dictionary<uint, int> _slots = new();
         private readonly Dictionary<(int slot, string socket), Transform> _sockets = new();
-        private readonly Dictionary<GameObject, Pool> _pools = new();
+        private Dictionary<CueKey, GameplayCueInstance> _active = new(), _next = new();
         // 同一持有者的连续激活区间保留首次实例和起点。当前来源、剩余时间每帧取自快照。
         private readonly Dictionary<(int slot, GameplayCueConfig cue), (uint id, double start)> _ownerOrigins = new();
         private readonly Dictionary<GameplayCueConfig, BattleBuffState> _ownerBuffs = new();
@@ -79,18 +79,23 @@ namespace Moba.Client
                 for (int j = 0; j < state.ProjectileCount; ++j)
                     Projectile(frame, i, state, state.Projectile(j));
             }
+            // 本帧仍可见的宿主已移至 _next。结束旧实例后才挂接新动作，特效可当帧复用。
+            foreach (var instance in _active.Values) instance.End();
+            _active.Clear();
+            (_active, _next) = (_next, _active);
+
             // 按权威事件顺序采样，同一英雄的动画或同一属性发生重叠时后提交的动作优先。
             int retained = 0;
             for (int i = 0; i < _instant.Count; ++i)
             {
                 var item = _instant[i];
-                if (Schedule(item.actions, item.phase, item.source, frame.RenderSeconds - item.start,
-                    0, item.serial, item.restored)) _instant[retained++] = item;
+                if (item.instance.Sample(this, item.source, frame.RenderSeconds - item.start, 0))
+                    _instant[retained++] = item;
+                else item.instance.End();
             }
             if (retained < _instant.Count) _instant.RemoveRange(retained, _instant.Count - retained);
             _heroes.SampleAnimations(frame, predictedSlot, _animations);
             ApplyActions(playbackRate);
-            foreach (var pool in _pools.Values) pool.Finish();
         }
 
         private Pose Actor(int slot)
@@ -162,8 +167,7 @@ namespace Moba.Client
                     origin = (buff.Id, StepTime(buff.Start));
                     _ownerOrigins.Add((slot, cue), origin);
                 }
-                Schedule(cue.WhileActive, GameplayCueEvent.WhileActive, BuffSource(slot, buff, pose),
-                    seconds - origin.start, StepTime(buff.End) - origin.start, 0, false, origin.id);
+                Sustain(cue, BuffSource(slot, buff, pose), seconds, origin.start, StepTime(buff.End), ownerInstance: origin.id);
             }
         }
 
@@ -176,14 +180,23 @@ namespace Moba.Client
             if (action.Phase == AbilityPhase.Dashing)
                 pose.rotation = Quaternion.LookRotation(BattleHeroPose.ToWorld(state.Direction));
             Sustain(cue, PhaseSource(slot, action, pose), seconds, StepTime(action.PhaseStartTime),
-                StepTime(action.PhaseStartTime + action.PhaseDuration), (ulong)action.Phase);
+                StepTime(action.PhaseStartTime + action.PhaseDuration), action.Phase);
         }
 
-        // WhileActive 描述宿主仍存在时的动作集合。状态型动作按宿主复用，视觉按绝对时间重采样。
+        // 首次看见宿主时触发 WhileActive。后续只更新姿态与绝对时间，刷新或预测校正可改变结束时间。
         private void Sustain(GameplayCueConfig cue, in GameplayCueParameters source, double seconds, double start, double end,
-            ulong stage = 0)
+            AbilityPhase stage = default, uint ownerInstance = 0)
         {
-            Schedule(cue.WhileActive, GameplayCueEvent.WhileActive, source, seconds - start, end - start, stage, false);
+            uint id = source.InstanceId != 0 ? source.InstanceId : source.ActionSequence;
+            if (ownerInstance != 0) id = ownerInstance;
+            CueKey key = (cue, source.Host, source.Owner, id, stage);
+            if (!_active.Remove(key, out var instance))
+            {
+                if (cue.WhileActive.Length == 0) return;
+                instance = GameplayCueInstance.Begin(cue, GameplayCueEvent.WhileActive);
+            }
+            _next.Add(key, instance);
+            instance.Sample(this, source, seconds - start, end - start);
         }
 
         private Transform Socket(int slot, string path)
@@ -197,60 +210,6 @@ namespace Moba.Client
                     if (child.name == path) { socket = child; break; }
             if (socket == null) Debug.LogWarning($"Missing effect socket {path} on {root.name}.");
             return _sockets[(slot, path)] = socket != null ? socket : root;
-        }
-
-        // 每种 Prefab 只保留同时可见的峰值数量。复用时按绝对时间重新采样，不依赖上一个宿主。
-        private sealed class Pool
-        {
-            private readonly List<View> _views = new();
-            private int _used;
-
-            internal View Take(GameObject prefab, Transform root)
-            {
-                if (_used == _views.Count) _views.Add(new View(Object.Instantiate(prefab, root)));
-                return _views[_used++];
-            }
-
-            internal void Finish()
-            {
-                for (int i = _used; i < _views.Count; ++i) _views[i].Hide();
-                _used = 0;
-            }
-        }
-
-        private sealed class View
-        {
-            private readonly Transform _root;
-            private readonly Vector3 _baseScale;
-            private readonly ParticleSystem[] _particles;
-
-            internal View(GameObject instance)
-            {
-                _root = instance.transform;
-                _baseScale = _root.localScale;
-                _particles = instance.GetComponentsInChildren<ParticleSystem>(true);
-                foreach (var particle in _particles)
-                {
-                    var main = particle.main;
-                    main.stopAction = ParticleSystemStopAction.None;
-                    particle.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
-                    if (particle.useAutoRandomSeed) particle.randomSeed = 1;
-                }
-            }
-
-            internal void Sample(Vector3 position, Quaternion rotation, Vector3 scale, float time)
-            {
-                _root.SetPositionAndRotation(position, rotation);
-                _root.localScale = Vector3.Scale(_baseScale, scale);
-                if (!_root.gameObject.activeSelf) _root.gameObject.SetActive(true);
-                foreach (var particle in _particles)
-                    particle.Simulate(time, false, true, false);
-            }
-
-            internal void Hide()
-            {
-                if (_root.gameObject.activeSelf) _root.gameObject.SetActive(false);
-            }
         }
     }
 }

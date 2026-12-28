@@ -8,16 +8,14 @@ namespace Moba.Client
 {
     internal sealed partial class BattleCuePlayer
     {
-        private readonly List<(CueAction[] actions, GameplayCueEvent phase, GameplayCueParameters source,
-            double start, ulong serial, bool restored)> _instant = new();
-        private ulong _serial;
+        private readonly List<(GameplayCueInstance instance, GameplayCueParameters source, double start)> _instant = new();
 
         private void Pulse(GameplayCueConfig cue, GameplayCueEvent phase, in GameplayCueParameters source,
             double now, bool restoring)
         {
             if (cue == null || restoring && phase == GameplayCueEvent.OnActive) return;
-            var actions = cue.Actions(phase);
-            if (actions.Length > 0) _instant.Add((actions, phase, source, now, ++_serial, restoring));
+            var instance = GameplayCueInstance.Begin(cue, phase, restoring);
+            if (instance != null) _instant.Add((instance, source, now));
         }
 
         // 显式命中或刷新绑定优先。未单独指定时复用宿主 Cue 的 Executed。
@@ -193,9 +191,12 @@ namespace Moba.Client
 
         internal void Clear()
         {
+            BeginFrame();
+            foreach (var instance in _active.Values) instance.End();
+            _active.Clear();
+            foreach (var item in _instant) item.instance.End();
             _instant.Clear();
             _ownerOrigins.Clear();
-            StopActions();
         }
 
         // 跳转只补采样仍可见的视觉动作。过往声音、自定义回调和震屏不重发。

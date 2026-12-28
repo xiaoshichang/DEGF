@@ -1,16 +1,14 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Object = UnityEngine.Object;
-using ActionKey = System.ValueTuple<Moba.Client.CueAction, Moba.Client.CueHost, int, uint, ulong>;
 
 namespace Moba.Client
 {
     internal sealed partial class BattleCuePlayer
     {
         private readonly Dictionary<int, (AnimationClip clip, float time)> _animations = new();
-        private readonly List<(CueAction action, GameplayCueEvent phase, GameplayCueParameters source,
-            int slot, float time, ulong serial, uint ownerInstance)> _pending = new();
-        private Dictionary<ActionKey, LiveAction> _live = new(), _next = new();
+        private readonly List<(GameplayCueInstance instance, int index, int slot, float time)> _pending = new();
+        private readonly Dictionary<GameObject, Stack<LiveAction>> _pools = new();
         private readonly Dictionary<Transform, Renderer[]> _renderers = new();
         private readonly Dictionary<Renderer, MaterialPropertyBlock> _original = new();
         private readonly Stack<MaterialPropertyBlock> _blocks = new();
@@ -31,51 +29,33 @@ namespace Moba.Client
             _original.Clear();
         }
 
-        private bool Schedule(CueAction[] actions, GameplayCueEvent phase, in GameplayCueParameters source,
-            double age, double lifetime, ulong serial, bool restored, uint ownerInstance = 0)
+        // 动画先于挂点求值，后提交的动画和材质覆盖仍优先。
+        private void QueueAction(GameplayCueInstance instance, int index, int slot, double elapsed, float time)
         {
-            bool pending = false;
-            foreach (var action in actions)
+            var action = instance.Actions[index];
+            switch (action.Type)
             {
-                if (restored && action.Type is CueActionType.PlaySound or CueActionType.CameraShake or CueActionType.CustomAction)
-                    continue;
-                double start = action.Start >= 0 ? action.Start : lifetime + action.Start;
-                double elapsed = age - start;
-                if (action.Duration > 0 && elapsed >= action.Duration) continue;
-                pending = true;
-                if (elapsed < 0) continue;
-                int slot = action.Anchor switch
-                {
-                    CueAnchor.Caster => source.Caster,
-                    CueAnchor.Owner => source.Owner,
-                    CueAnchor.Target => source.Target,
-                    _ => -1
-                };
-                if (action.Anchor == CueAnchor.Target && slot < 0) continue;
-                float time = (float)elapsed * action.Speed;
-                switch (action.Type)
-                {
-                    case CueActionType.PlayAnimation:
-                        float length = action.Clip.length;
-                        _animations[slot] = (action.Clip, action.Loop ? time % length : Mathf.Min(time, length));
-                        break;
-                    case CueActionType.CameraShake:
-                        if (slot == _heroes.LocalSlot)
-                            CameraOffset += action.Amplitude * (Mathf.Sin(time * action.Frequency * 2 * Mathf.PI)
-                                * (1 - (float)elapsed / action.Duration));
-                        break;
-                    default:
-                        _pending.Add((action, phase, source, slot, time, serial, ownerInstance));
-                        break;
-                }
+                case CueActionType.PlayAnimation:
+                    float length = action.Clip.length;
+                    _animations[slot] = (action.Clip, action.Loop ? time % length : Mathf.Min(time, length));
+                    break;
+                case CueActionType.CameraShake:
+                    if (slot == _heroes.LocalSlot)
+                        CameraOffset += action.Amplitude * (Mathf.Sin(time * action.Frequency * 2 * Mathf.PI)
+                            * (1 - (float)elapsed / action.Duration));
+                    break;
+                default:
+                    _pending.Add((instance, index, slot, time));
+                    break;
             }
-            return pending;
         }
 
         private void ApplyActions(float playbackRate)
         {
-            foreach (var (action, phase, source, slot, time, serial, ownerInstance) in _pending)
+            foreach (var (instance, index, slot, time) in _pending)
             {
+                var action = instance.Actions[index];
+                var source = instance.Source;
                 var pose = source.Pose;
                 if (slot >= 0)
                 {
@@ -96,31 +76,8 @@ namespace Moba.Client
                 if (action.ScaleByRadius) { scale.x *= source.Radius; scale.z *= source.Radius; }
                 bool enemy = _initial[source.Caster].Seat.TeamId != _initial[_heroes.LocalSlot].Seat.TeamId;
                 var prefab = action.UsesPrefab ? (enemy && action.EnemyPrefab ? action.EnemyPrefab : action.Prefab) : null;
-                if (action.Type == CueActionType.PlayEffect)
-                {
-                    if (!_pools.TryGetValue(prefab, out var pool)) _pools.Add(prefab, pool = new Pool());
-                    pool.Take(prefab, _scene.Root).Sample(pose.position, pose.rotation, scale, time);
-                    continue;
-                }
-
-                // 音频和自定义脚本有私有状态。不能按数组下标把活跃实例换给另一枚弹道或另一次命中。
-                uint id = source.InstanceId != 0 ? source.InstanceId : source.ActionSequence;
-                ActionKey key = ownerInstance != 0
-                    ? (action, source.Host, source.Owner, ownerInstance, serial)
-                    : (action, source.Host, source.Caster, id, serial);
-                if (action.Type == CueActionType.PlaySound && !action.Loop && time >= action.Sound.length) continue;
-                if (_live.Remove(key, out var live) && live.Prefab != prefab)
-                {
-                    live.Stop();
-                    live = null;
-                }
-                live ??= new LiveAction(action, prefab, _scene.Root);
-                _next.Add(key, live);
-                live.Sample(source, phase, pose, scale, time, playbackRate);
+                instance.Apply(this, index, prefab, pose, scale, time, playbackRate);
             }
-            foreach (var live in _live.Values) live.Stop();
-            _live.Clear();
-            (_live, _next) = (_next, _live);
         }
 
         private void OverrideProperty(Transform socket, CueAction action)
@@ -143,12 +100,11 @@ namespace Moba.Client
             }
         }
 
-        private void StopActions()
+        private LiveAction StartAction(CueAction action, GameObject prefab)
         {
-            BeginFrame();
-            foreach (var live in _live.Values) live.Stop();
-            _live.Clear();
-            foreach (var pool in _pools.Values) pool.Finish();
+            if (action.Type != CueActionType.PlayEffect) return new LiveAction(action, prefab, _scene.Root);
+            if (!_pools.TryGetValue(prefab, out var pool)) _pools.Add(prefab, pool = new Stack<LiveAction>());
+            return pool.Count > 0 ? pool.Pop() : new LiveAction(action, prefab, _scene.Root, pool);
         }
 
         private sealed class LiveAction
@@ -159,9 +115,11 @@ namespace Moba.Client
             private readonly AudioSource _audio;
             private readonly float _speed;
             private readonly CustomCueAction _custom;
+            private readonly Stack<LiveAction> _pool;
+            private readonly ParticleSystem[] _particles;
             private bool _started, _paused;
 
-            internal LiveAction(CueAction action, GameObject prefab, Transform parent)
+            internal LiveAction(CueAction action, GameObject prefab, Transform parent, Stack<LiveAction> pool = null)
             {
                 Prefab = prefab;
                 if (action.Type == CueActionType.PlaySound)
@@ -175,12 +133,24 @@ namespace Moba.Client
                     _audio.volume = action.Volume;
                     _audio.spatialBlend = action.SpatialBlend;
                     _audio.loop = action.Loop;
+                    return;
                 }
-                else
+
+                _root = Object.Instantiate(prefab, parent).transform;
+                _baseScale = _root.localScale;
+                if (action.Type == CueActionType.CustomAction)
                 {
-                    _root = Object.Instantiate(prefab, parent).transform;
                     _custom = _root.GetComponent<CustomCueAction>();
-                    _baseScale = _root.localScale;
+                    return;
+                }
+                _pool = pool;
+                _particles = _root.GetComponentsInChildren<ParticleSystem>(true);
+                foreach (var particle in _particles)
+                {
+                    var main = particle.main;
+                    main.stopAction = ParticleSystemStopAction.None;
+                    particle.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+                    if (particle.useAutoRandomSeed) particle.randomSeed = 1;
                 }
             }
 
@@ -188,6 +158,13 @@ namespace Moba.Client
                 float time, float playbackRate)
             {
                 _root.SetPositionAndRotation(pose.position, pose.rotation);
+                if (_pool != null)
+                {
+                    _root.localScale = Vector3.Scale(_baseScale, scale);
+                    if (!_root.gameObject.activeSelf) _root.gameObject.SetActive(true);
+                    foreach (var particle in _particles) particle.Simulate(time, false, true, false);
+                    return;
+                }
                 if (_custom != null)
                 {
                     _root.localScale = Vector3.Scale(_baseScale, scale);
@@ -231,7 +208,8 @@ namespace Moba.Client
             {
                 if (_custom != null) _custom.End();
                 _root.gameObject.SetActive(false);
-                Object.Destroy(_root.gameObject);
+                if (_pool != null) _pool.Push(this);
+                else Object.Destroy(_root.gameObject);
             }
         }
     }

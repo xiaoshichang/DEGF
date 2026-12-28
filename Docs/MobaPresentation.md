@@ -14,7 +14,8 @@
 | [Heroes](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroPresentation.cs) | 每局一份英雄列表，按席位读取开局名单和帧状态 | 视图映射、姿态采样、本人显示偏移、生命比例与本人属性值副本 |
 | [BattleHeroView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleHeroView.cs) | 每个英雄实例一个，接收最终姿态 | 根节点、阵营圈、本人圈和模拟阴影 |
 | [BattleAnimationSampler](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Heroes/BattleAnimationSampler.cs) | 每局共用一个手动更新的 PlayableGraph，每个英雄独立采样 | Idle、Run、Attack 和 Death 片段的播放位置、混合权重与骨骼姿势 |
-| [BattleCuePlayer](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleCuePlayer.cs) | 按 Prefab 在局内复用特效实例，随战场根节点释放 | 采样施法、弹道、位移和 Buff 状态，按权威事件和相邻帧变化播放瞬时特效 |
+| [BattleCuePlayer](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleCuePlayer.cs) | 按施法阶段、弹道和 Buff 状态识别持续实例，按权威事件和相邻帧变化派发瞬时回调 | 管理实例的创建、共享和结束，按 Prefab 复用特效 |
+| [GameplayCueInstance](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleCuePlayer.Instance.cs) | 每次回调创建一份，持有各动作的播放资源 | 按绝对时间采样动作，动作到期或实例结束时释放资源 |
 | [Events](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattleEventPresentation.cs) | 按帧号和帧内顺序交付的权威资源变化 | 按席位保留可见反馈，由 [BattleFloatingText](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleFloatingText.cs) 按英雄胸口投影定位并复用文字对象 |
 | [Camera](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattleCamera.cs) | 每局一个镜头，接收本人最终显示位置和本地观察操作 | 焦点、拖动、回跟与缩放 |
 | [BattlePoseBindings](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePoseBindings.cs) | 每个独立本地对象绑定一个姿态读取函数 | 对应的本地 Transform，和联机英雄分开更新 |
@@ -96,11 +97,13 @@ Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，�
 | 回调 | 何时触发 | 以减速 Buff 为例 |
 | --- | --- | --- |
 | `OnActive` | 连续权威帧首次出现该实例或进入该阶段时触发一次 | 刚被减速时闪光 |
-| `WhileActive` | 从当前状态恢复并按宿主年龄采样。声音和自定义行为按实例维持到动作结束 | 脚边的冰蓝下箭头随时间起伏，移动时出现拖痕 |
+| `WhileActive` | 客户端首次看到持续状态时触发一次，包括中途加入和录像跳转后的首次显示 | 建立脚边的减速表现，随移动显示拖痕 |
 | `Executed` | 每次独立事件触发一次，同帧的多次命中分别播放 | 同一个 Buff 延长到期时间或改变层数 |
 | `Removed` | 观察到实例消失或阶段退出时触发一次，包括中断 | 可选的减速解除特效 |
 
-连续播放时，如果从第 1 帧开始就已存在技能状态，可以从开局空状态判断首次激活。遇到缺口、重连或录像拖动时，只根据目标帧恢复持续状态，不补发 `OnActive`。播放时跨过多帧仍按权威帧顺序消费事件。持续阶段的回调与具体结果分开处理，滑步被打断会退出 `active`，只有到达终点才会触发 `land`。
+`WhileActive` 建立的 `GameplayCueInstance` 随宿主保留。后续每帧调用实例的 `Sample`，按播放时刻与宿主起点之差定位动作。暂停时可重复采样同一时刻。即使所有动作都在等待或已经到期，实例也保留到宿主结束。此时 `End` 释放仍在播放的动作，`Removed` 由权威帧变化单独触发。
+
+连续播放时，如果从第 1 帧开始就已存在技能状态，可以从开局空状态判断首次激活。遇到缺口、重连或录像拖动时，结束旧实例，按目标时刻恢复持续状态，不补发 `OnActive`。播放时跨过多帧仍按权威帧顺序消费事件。持续阶段的回调与具体结果分开处理，滑步被打断会退出 `active`，只有到达终点才会触发 `land`。
 
 | 配置位置 | 持续绑定，使用 OnActive、WhileActive、Removed | 瞬时绑定，使用 Executed |
 | --- | --- | --- |
@@ -114,7 +117,7 @@ Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，�
 在表现 Cue 编辑器中，**Buff 实例策略**（`InstancingPolicy`）控制 `CreateBuff.presentation.active` 的持续表现。
 
 - `PerInstance` 是默认值。每个 Buff 独立触发和结束。
-- `PerOwner` 让同一持有者的同一 Cue 共享一份表现。首个来源触发 `OnActive`，每帧只采样一次 `WhileActive`，最后一个来源消失才触发 `Removed`。同帧替换来源沿用原实例和起点。参数取自最早仍存活的 Buff，负 `Start` 从当前最晚到期时间倒推。
+- `PerOwner` 让同一持有者的同一 Cue 共享一份表现。首个来源触发 `OnActive`，首次可见时触发一次 `WhileActive`，最后一个来源消失才触发 `Removed`。同帧替换来源沿用原实例和起点。参数取自最早仍存活的 Buff，负 `Start` 从当前最晚到期时间倒推。
 
 两种策略都保留每个 Buff 的刷新和显式移除事件，`Executed` 仍逐次播放。录像跳转会追溯共享表现连续生效的起点，联机中途加入时以快照中最早仍存活的来源为准。
 

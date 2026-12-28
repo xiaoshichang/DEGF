@@ -159,7 +159,7 @@ namespace Moba.Editor
             string hint = phase switch
             {
                 GameplayCueEvent.OnActive => "首次激活一次，跳转和断线恢复时跳过",
-                GameplayCueEvent.WhileActive => "随宿主存在，Duration 为 0 时跟随至结束",
+                GameplayCueEvent.WhileActive => "首次可见时建立一次，按绝对时间采样，Duration 为 0 时跟随宿主",
                 GameplayCueEvent.Executed => "一次性触发，例如提交、命中或刷新",
                 _ => "阶段结束或宿主移除时触发一次"
             };

@@ -891,6 +891,7 @@ namespace Moba.Editor
                     }
                 }
 
+                var baseEdge = a < stop ? (a, stop) : (stop, a);
                 foreach (var kv in local)
                 {
                     var key = kv.Key;
@@ -898,7 +899,7 @@ namespace Moba.Editor
                     if (Nk(in _tris[tri], edge) >= 0)
                         continue; // wired internally above
 
-                    if (key == (a < stop ? (a, stop) : (stop, a)))
+                    if (key.Equals(baseEdge))
                         continue; // base edge is internal (left/right pair) — handled by local pairing
 
                     bool found = boundary.TryGetValue(key, out var outer);

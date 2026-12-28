@@ -70,15 +70,17 @@ namespace Moba.Client
             }
 
             var next = Step == Count ? current : _file.Seek(Step + 1);
-            var sample = new BattlePresentationFrame(new BattlePresentationFrameParams
+            var args = new BattlePresentationRenderParams
             {
                 FrameID = current.FrameID,
                 Heroes = current.Heroes,
                 NextHeroes = next.Heroes,
                 RenderAlpha = Alpha,
                 LocalAlpha = Alpha,
-                PredictedSlot = -1
-            });
+                PredictedSlot = -1,
+                IsReplay = true,
+                PlaybackRate = Playing ? Speed : 0
+            };
             if (_eventBaseline.HasValue)
             {
                 client.ResetEvents((ulong)_eventBaseline.Value);
@@ -86,7 +88,7 @@ namespace Moba.Client
                 _eventBaseline = null;
             }
             client.AdvanceEvents((ulong)Step, Alpha);
-            client.Presentation.Render(sample, null, null, isReplay: true, playbackRate: Playing ? Speed : 0);
+            client.Presentation.Render(args);
         }
 
         public void Dispose() => _file.Dispose();

@@ -3,7 +3,8 @@ using Moba.Battle;
 
 namespace Moba.Client
 {
-    internal ref struct BattlePresentationFrameParams
+    /// <summary>联机和回放共用的单次渲染输入。</summary>
+    internal ref struct BattlePresentationRenderParams
     {
         internal ulong FrameID;
         internal ReadOnlySpan<BattleHeroState> Heroes;
@@ -15,6 +16,10 @@ namespace Moba.Client
         internal BattleHeroState PredictedCurrent;
         internal double PredictedSeconds;
         internal ClientBasicAttackPrediction Attack;
+        internal BattleAbilityInputController Input;
+        internal ClientBattleFrameStateSync Sync;
+        internal bool IsReplay;
+        internal float PlaybackRate;
     }
 
     /// <summary>只在本轮 Render 内借用权威帧，禁止跨帧持有历史窗口中的数据。</summary>
@@ -32,7 +37,7 @@ namespace Moba.Client
         internal readonly double? AttackWindup;
         internal readonly uint CancelledAttack;
 
-        internal BattlePresentationFrame(in BattlePresentationFrameParams args)
+        internal BattlePresentationFrame(in BattlePresentationRenderParams args)
         {
             Heroes = args.Heroes;
             NextHeroes = args.NextHeroes.IsEmpty ? Heroes : args.NextHeroes;

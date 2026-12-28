@@ -182,7 +182,7 @@ namespace Moba.Client
                     next = following.Heroes;
                 }
             }
-            var sample = new BattlePresentationFrame(new BattlePresentationFrameParams
+            var args = new BattlePresentationRenderParams
             {
                 FrameID = id,
                 Heroes = from,
@@ -193,15 +193,18 @@ namespace Moba.Client
                 PredictedPrevious = Prediction.PreviousState,
                 PredictedCurrent = Prediction.CurrentState,
                 PredictedSeconds = Prediction.RenderSeconds,
-                Attack = Prediction.Attack
-            });
+                Attack = Prediction.Attack,
+                Input = Controls?.Abilities,
+                Sync = FrameStateSync,
+                PlaybackRate = 1
+            };
             // 最新快照还原与摇杆重放结束后，使用本轮最终姿态刷新预览。
-            Controls?.Abilities?.Update();
+            args.Input?.Update();
             if (!from.IsEmpty && Presentation.Cues != null)
             {
                 UpdateEvents(id);
             }
-            Presentation.Render(sample, Controls?.Abilities, FrameStateSync);
+            Presentation.Render(args);
         }
 
         private void UpdateEvents(ulong id)

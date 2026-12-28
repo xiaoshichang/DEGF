@@ -38,18 +38,18 @@ namespace Moba.Client
         }
 
         /// <summary>每轮只显示一次。镜头跟随英雄校正后的最终显示位置。</summary>
-        internal void Render(in BattlePresentationFrame frame, BattleAbilityInputController input, ClientBattleFrameStateSync sync,
-            bool isReplay = false, float playbackRate = 1)
+        internal void Render(in BattlePresentationRenderParams args)
         {
             if (_scene == null)
             {
                 return;
             }
 
-            float? maxTurnDegrees = isReplay ? null : Mathf.Max(0f, TurnSpeedDegreesPerSecond) * Time.unscaledDeltaTime;
+            var frame = new BattlePresentationFrame(args);
+            float? maxTurnDegrees = args.IsReplay ? null : Mathf.Max(0f, TurnSpeedDegreesPerSecond) * Time.unscaledDeltaTime;
             int predictedSlot = Entities.RenderPoses(frame, maxTurnDegrees);
-            Indicators.Collect(input, sync);
-            Cues.Render(frame, predictedSlot, playbackRate);
+            Indicators.Collect(args.Input, args.Sync);
+            Cues.Render(frame, predictedSlot, args.PlaybackRate);
             Indicators.Submit();
             Camera.Render(Entities.LocalHero.Position, Cues.CameraOffset);
         }

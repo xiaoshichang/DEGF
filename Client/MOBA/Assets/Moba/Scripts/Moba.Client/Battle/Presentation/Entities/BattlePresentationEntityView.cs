@@ -5,23 +5,22 @@ using UnityEngine;
 namespace Moba.Client
 {
     /// <summary>一个战斗实体对应一个场景根节点。模型和挂点随本局场景释放。</summary>
-    internal abstract class BattleEntityPresentation
+    internal abstract class BattlePresentationEntityView
     {
         private readonly Dictionary<string, Transform> _sockets = new();
 
         internal BattleEntityId EntityId { get; }
         internal Transform Root { get; }
         protected GameObject Model { get; }
-        internal Vector3 Position => Root.position;
-        internal float Scale => Root.localScale.x;
-        internal Vector3 Anchor(float height) => Position + Vector3.up * (height * Scale);
+        internal BattlePresentationPose Pose { get; }
 
-        protected BattleEntityPresentation(Transform parent, BattleEntityId id, string name, GameObject prefab, Pose spawn)
+        protected BattlePresentationEntityView(Transform parent, BattleEntityId id, string name, GameObject prefab, Pose spawn,
+            BattleNavigationSystem navigation)
         {
             EntityId = id;
             Root = new GameObject($"{name} {id.Value}").transform;
             Root.SetParent(parent, false);
-            Root.SetLocalPositionAndRotation(spawn.position, spawn.rotation);
+            Pose = new BattlePresentationPose(Root, navigation, spawn);
             Model = Object.Instantiate(prefab, Root, false);
         }
 
@@ -52,19 +51,6 @@ namespace Moba.Client
                 Debug.LogWarning($"Missing effect socket {path} on {Root.name}.");
             }
             return _sockets[path] = socket != null ? socket : Root;
-        }
-
-        /// <summary>联机每次显示只推进一次转角。回放直接使用采样朝向，倒拖时不依赖上一画面。</summary>
-        protected void ApplyPose(Pose pose, float? maxTurnDegrees, float scale)
-        {
-            if (Scale != scale)
-            {
-                Root.localScale = Vector3.one * scale;
-            }
-            var rotation = maxTurnDegrees.HasValue
-                ? Quaternion.RotateTowards(Root.localRotation, pose.rotation, maxTurnDegrees.Value)
-                : pose.rotation;
-            Root.SetLocalPositionAndRotation(pose.position, rotation);
         }
     }
 }

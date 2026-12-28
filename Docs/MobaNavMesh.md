@@ -123,7 +123,7 @@
 | TraceSegment / CanMove | 起点、终点、半径 | 依次穿过共享边，给出直达结果或首次阻挡点、边、法线及线段参数。共点不能切角，不能把可绕行等同于可直达 |
 | MoveAndSlide | 起点、期望位移、半径 | 首次撞墙后把剩余位移投影到墙面切线，再检测一次。多面同时命中时检验全部约束，零进展时停住 |
 
-贴墙起步允许沿墙或离墙，向墙内移动在起点阻挡。量化后验证落点及本步直线，越界时回退到合法位置。摇杆每步只调用移动查询，不发起 A*。本人预演、[位置插值](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/Heroes/BattleHeroPose.cs)和[校正](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/Heroes/BattleRenderCorrection.cs)遵循相同通行规则。
+贴墙起步允许沿墙或离墙，向墙内移动在起点阻挡。量化后验证落点及本步直线，越界时回退到合法位置。摇杆每步只调用移动查询，不发起 A*。本人预演、[位置插值](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/BattlePresentationPose.cs)和[校正](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/Heroes/BattleRenderCorrection.cs)遵循相同通行规则。
 
 ### 从寻路请求到追击截停
 

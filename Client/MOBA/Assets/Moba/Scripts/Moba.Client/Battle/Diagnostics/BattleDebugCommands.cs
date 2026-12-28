@@ -126,7 +126,7 @@ namespace Moba.Client
             {
                 return NoBattle;
             }
-            battle.Presentation.Entities.HeroPoses.SmoothingEnabled = enabled;
+            battle.PredictionSmoothingEnabled = enabled;
             return enabled ? "Position smoothing enabled." : "Position smoothing disabled.";
         }
 

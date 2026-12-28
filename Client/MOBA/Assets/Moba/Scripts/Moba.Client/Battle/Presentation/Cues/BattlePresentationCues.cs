@@ -163,7 +163,7 @@ namespace Moba.Client
             bool dash = action.Phase == AbilityPhase.Dashing;
             var host = action.Slot == AbilitySlot.BasicAttack ? CueHost.Attack : dash ? CueHost.Dash : CueHost.Ability;
             return new GameplayCueParameters(host, slot, slot, pose,
-                BattleHeroPose.ToWorld(action.Point), ability.Shape.Radius.ToFloat(), ability.Id, action.ActionSequence,
+                BattlePresentationPose.ToWorld(action.Point), ability.Shape.Radius.ToFloat(), ability.Id, action.ActionSequence,
                 action.TargetId == 0 ? -1 : HeroSlot(action.TargetId), dash ? _dashes[ability.Id].Id : 0);
         }
 
@@ -230,7 +230,7 @@ namespace Moba.Client
             var pose = Actor(slot);
             if (action.Phase == AbilityPhase.Dashing)
             {
-                pose.rotation = Quaternion.LookRotation(BattleHeroPose.ToWorld(state.Direction));
+                pose.rotation = Quaternion.LookRotation(BattlePresentationPose.ToWorld(state.Direction));
             }
             Sustain(cue, PhaseSource(slot, action, pose), seconds, StepTime(action.PhaseStartTime),
                 StepTime(action.PhaseStartTime + action.PhaseDuration), action.Phase);

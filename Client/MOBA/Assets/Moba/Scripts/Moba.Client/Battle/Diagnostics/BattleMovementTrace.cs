@@ -111,14 +111,14 @@ namespace Moba.Client
                 Scale = timeline.RenderTimeScale,
                 Underruns = battle.NetworkStats.RenderUnderrunCount,
                 Wait = battle.NetworkStats.RenderUnderrunSeconds,
-                Smooth = views.HeroPoses.SmoothingEnabled,
+                Smooth = battle.PredictionSmoothingEnabled,
                 Replay = _replay,
                 Rebased = _rebased,
                 Correction = _correction,
                 Authority = latest.Heroes[slot],
                 Prediction = prediction.CurrentState,
                 Stick = battle.Input.StickDirection,
-                Display = views.LocalHero.Position,
+                Display = views.LocalHero.Pose.Position,
                 Forward = views.LocalHero.Root.forward,
                 Camera = camera.transform.position,
                 Focus = battle.Presentation.Camera.CameraFocus
@@ -139,9 +139,9 @@ namespace Moba.Client
         // 用同一时间轴相邻两帧的实际位移，排除渲染插值和网络校正。横向偏差容许两个定点刻度的截断。
         private static void MeasureStep(ref Sample sample, in BattleHeroState from, in BattleHeroState to)
         {
-            var delta = BattleHeroPose.ToWorld(to.Position - from.Position);
+            var delta = BattlePresentationPose.ToWorld(to.Position - from.Position);
             sample.LogicSpeed = delta.magnitude * BattleInstance.FrameRate;
-            var facing = BattleHeroPose.ToWorld(to.Direction);
+            var facing = BattlePresentationPose.ToWorld(to.Direction);
             sample.Sliding = !to.MoveIntent.IsZero
                 && Mathf.Abs(delta.x * facing.z - delta.z * facing.x) > 2f / BattleNavigationMap.Precision;
         }
@@ -181,7 +181,7 @@ namespace Moba.Client
                             writer.Write(",,,,,,,");
                         }
                         writer.Write(FormattableString.Invariant($"{s.Display.x:F6},{s.Display.z:F6},{s.FrameMs:F3},{s.Stick.x:F5},{s.Stick.y:F5},"));
-                        var facing = BattleHeroPose.ToWorld(s.Predicting ? s.Prediction.Direction : s.Authority.Direction);
+                        var facing = BattlePresentationPose.ToWorld(s.Predicting ? s.Prediction.Direction : s.Authority.Direction);
                         writer.Write(FormattableString.Invariant($"{facing.x:F5},{facing.z:F5},{s.Forward.x:F5},{s.Forward.z:F5},"));
                         writer.Write(s.LogicSpeed.HasValue ? FormattableString.Invariant($"{s.LogicSpeed:F4},{s.Sliding},") : ",,");
                         ref readonly var prev = ref _samples[(index + Capacity - 1) % Capacity];
@@ -204,7 +204,7 @@ namespace Moba.Client
 
         private static void WriteState(TextWriter writer, in BattleHeroState state)
         {
-            var p = BattleHeroPose.ToWorld(state.Position);
+            var p = BattlePresentationPose.ToWorld(state.Position);
             var move = state.Movement;
             double remainder = move.Remainder.ToDouble();
             writer.Write(FormattableString.Invariant($"{p.x:F6},{p.z:F6},{state.MoveIntent.DirectionX},{state.MoveIntent.DirectionY},{move.IsBlocked},{remainder:F4},"));

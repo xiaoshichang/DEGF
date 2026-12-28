@@ -38,7 +38,7 @@ namespace Moba.Client
             {
                 position = LinearProjectilePosition(shot, frame.RenderAlpha);
             }
-            var pose = BattleHeroPose.ToPose(position, direction == FixedVector2.Zero ? state.Direction : direction);
+            var pose = BattlePresentationPose.ToPose(position, direction == FixedVector2.Zero ? state.Direction : direction);
             Sustain(cue, ProjectileSource(caster, shot, pose), frame.RenderSeconds, StepTime(shot.LaunchTime), 0);
         }
     }

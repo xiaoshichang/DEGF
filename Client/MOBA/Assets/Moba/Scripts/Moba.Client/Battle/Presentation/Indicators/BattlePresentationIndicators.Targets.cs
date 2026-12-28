@@ -104,10 +104,10 @@ namespace Moba.Client
             {
                 bool chase = local.Movement.Control == BattleMovementControl.Chase;
                 TargetCaption = chase ? "CHASE {0:1}m" : "FAR {0:1}m";
-                RemainingDistance = Mathf.Max(0, BattleHeroPose.ToWorld(destination - local.Position).magnitude - spec.CastRange.ToFloat());
+                RemainingDistance = Mathf.Max(0, BattlePresentationPose.ToWorld(destination - local.Position).magnitude - spec.CastRange.ToFloat());
                 if (chase)
                 {
-                    Dashes(_entities.LocalHero.Position, Position(target), Fade(color, .75f));
+                    Dashes(_entities.LocalHero.Pose.Position, Position(target), Fade(color, .75f));
                 }
             }
             if (other != null)
@@ -187,7 +187,7 @@ namespace Moba.Client
 
         private static bool Contains(in BattleTarget t, BattleEntityId id) => t.EntityId == id || t.SecondEntityId == id;
         private static Color Team(BattleHero source, BattleHero target) => BattleTargetRules.IsAlly(source, target) ? Ally : Enemy;
-        private Vector3 Position(BattleHero hero) => _entities.Get(hero.Id).Position;
+        private Vector3 Position(BattleHero hero) => _entities.Get(hero.Id).Pose.Position;
 
         private static bool TryResolve(BattleHero source, in BattleTarget t, out BattleHero first, out BattleHero second)
         {

@@ -838,7 +838,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
    每步先按序执行到期输入，再运行共享模拟并保留相邻状态。重模拟最多 32 步，不占用正向预算。逻辑校正立即生效，表现层从重模拟前后相同的采样时刻计算偏差。
 4. `ClientBattle` 按 `RenderFrameID` 查询相邻权威帧，将只读样本与本人的预测端点交给 [BattlePresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePresentation.cs)。本人按本地进度插值，代理按 `RenderAlpha` [插值播放](MobaNetworkTiming.md#下行姿态缓冲与播放)。没有预测逻辑步也更新一次表现。
    本人插值位置叠加经过导航检查的显示偏移。旧偏移每轮只衰减一次，偏移不参与动画移动判定。
-   本人和远端模型共用 `BattlePresentation.TurnSpeedDegreesPerSecond`，默认每秒 1440°。本人直接向当前预测朝向转动，远端向播放时刻的插值朝向转动。每个渲染帧只应用一次转速上限。逻辑转向和位移立即生效。
+   每个实体视图的 `Pose` 组件将联机模型转速限制在每秒 1440°。本人直接向当前预测朝向转动，远端向播放时刻的插值朝向转动。每个渲染帧只应用一次转速上限。逻辑转向和位移立即生效。
 5. [BattlePresentationEntityViews](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/BattlePresentationEntityViews.cs) 按实体 ID 管理表现对象，按席位更新英雄姿态和属性。Cue 收集动画覆盖后，动画采样器统一更新模型。[弹道视图](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Cues/BattlePresentationCues.Projectiles.cs)按同一播放时刻采样箭的位置。[BattlePresentationCamera](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattlePresentationCamera.cs) 跟随本人最终显示位置。只有小地图松手时平滑回跟，空格立即回跟。
    每个渲染帧只采集一次操作，按[移动与停止](Protocol/MobaBattleInput.md#移动与停止)提交。结束时释放视图、镜头、地图与资源句柄。
 

@@ -29,7 +29,7 @@ namespace Moba.Client
         private RectTransform _manaBar;
         private GameObject _panel;
         private BattleInputController _controls;
-        private BattleHeroPresentation _hero;
+        private BattlePresentationHeroView _hero;
         private int? _pointer;
         private (int Current, int Max) _lastHealth, _lastMana;
         private bool _first;
@@ -85,7 +85,7 @@ namespace Moba.Client
             return Text(layout, parent, "", x + 57, 118, 206, 23, Color.white, true);
         }
 
-        internal void Bind(BattleInputController controls, BattleHeroPresentation hero, string heroName)
+        internal void Bind(BattleInputController controls, BattlePresentationHeroView hero, string heroName)
         {
             _controls = controls;
             _hero = hero;

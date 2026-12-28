@@ -56,7 +56,7 @@ namespace Moba.Client
             }
 
             // 单体轮盘用落点附近的屏幕候选，仍须明确命中一个单位。
-            var screen = CameraModule.Instance.OutputCamera.WorldToScreenPoint(BattleHeroPose.ToWorld(point) + Vector3.up);
+            var screen = CameraModule.Instance.OutputCamera.WorldToScreenPoint(BattlePresentationPose.ToWorld(point) + Vector3.up);
             return screen.z > 0 ? PickUnit(screen, type) : default;
         }
 
@@ -78,9 +78,9 @@ namespace Moba.Client
 
                 int slot = candidate.Seat.SeatId - 1;
                 var plate = _plates[slot];
-                var view = _views.Get(candidate.Id);
-                var position = view.Position;
-                var height = Vector3.up * (2.3f * view.Scale);
+                var pose = _views.Get(candidate.Id).Pose;
+                var position = pose.Position;
+                var height = Vector3.up * (2.3f * pose.Scale);
                 var center = camera.WorldToScreenPoint(position + height * .5f);
                 if (center.z <= 0)
                 {

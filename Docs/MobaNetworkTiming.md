@@ -149,7 +149,7 @@ M4-02 沿用[逐帧差异链](Protocol/MobaBattleFrameSnapshot.md#客户端接�
 根据 `RenderFrameID` 和 `RenderAlpha` 选择端点，播放在 101.4 时取第 101、102 帧，插值系数为 0.4。
 所有代理使用相同的播放时刻。本人平时采样预测状态，追击时按权威时间轴播放位置、朝向和动画。插值结果只写入 Unity 视图，不影响逻辑位置、碰撞体和路径。
 
-| 场景 | [BattleHeroPose](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/Heroes/BattleHeroPose.cs) 的处理 |
+| 场景 | [BattlePresentationPose](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/BattlePresentationPose.cs) 的处理 |
 | --- | --- |
 | 直线段 | 位置线性插值，本人使用最新预测朝向，代理按播放进度做球面插值。每个渲染帧再按 `TurnSpeedDegreesPerSecond` 限速转向一次 |
 | 经过墙角 | 复用导航系统的 `CanMove` 检查两点间直线。能通行才直接插值，否则保留前帧位置，到达下一帧时切换 |
@@ -365,7 +365,7 @@ M4-04 已扩展[输入协议](Protocol/MobaBattleInput.md)。摇杆起步、回�
 #### 如何计算偏移
 
 1. 每轮联机更新使用本地单调时钟的实际秒数推进一次已有偏移。即使没有逻辑步也会推进，补帧和重模拟不会加快衰减。
-2. `Reconcile` 在恢复前保留相邻两个预测状态。重模拟回到 P 后、继续正向推进前，`ClientBattle.OnPredictionCorrected` 通知 `BattleHeroPose` 用同一时刻分别采样旧路径和新路径。
+2. `Reconcile` 在恢复前保留相邻两个预测状态。重模拟回到 P 后、继续正向推进前，`ClientBattle.OnPredictionCorrected` 通知 `BattlePresentationHeroPrediction` 用同一时刻分别采样旧路径和新路径。
 3. 本轮仍显示 P − 1 到 P 之间的姿态时，两次采样使用同一插值进度。若本轮还会越过 P，或 F 已等于 P，则直接比较 P 的帧末位置。目标回退时沿用已显示的进度。
 4. 将旧采样位置减去新采样位置，差值加到剩余偏移。两次采样都不带表现偏移，避免把旧偏移或正常移动重复算入。新加入的误差从下一轮开始衰减。
 

@@ -59,7 +59,7 @@ namespace Moba.Client
                     id = projectile?.Hit ?? projectile?.Active;
                 }
                 bool basic = item.Type == BattleEventType.BasicAttackReleased;
-                var pose = BattleHeroPose.ToPose(basic ? state.Position : item.Point, state.Direction);
+                var pose = BattlePresentationPose.ToPose(basic ? state.Position : item.Point, state.Direction);
                 var host = item.NodeId != 0 ? CueHost.Projectile : item.Slot == AbilitySlot.BasicAttack ? CueHost.Attack : CueHost.Ability;
                 Execute(id, new GameplayCueParameters(host,
                     caster.Slot, caster.Slot, pose, pose.position, ability.Shape.Radius.ToFloat(), ability.Id, item.ActionSequence,
@@ -80,7 +80,7 @@ namespace Moba.Client
                 {
                     if (action.CommandSeq != 0)
                     {
-                        var pose = BattleHeroPose.ToPose(after.Position, before.Direction);
+                        var pose = BattlePresentationPose.ToPose(after.Position, before.Direction);
                         var source = PhaseSource(i, action, pose);
                         Pulse(PhaseCue(i, action), GameplayCueEvent.Removed, source, now, restoring);
                         bool completed = now >= StepTime(action.PhaseStartTime + action.PhaseDuration);
@@ -115,7 +115,7 @@ namespace Moba.Client
                     if (entered != null)
                     {
                         Pulse(entered, GameplayCueEvent.OnActive, PhaseSource(i, after.Action,
-                            BattleHeroPose.ToPose(after.Position, after.Direction)), now, restoring);
+                            BattlePresentationPose.ToPose(after.Position, after.Direction)), now, restoring);
                     }
                 }
                 ObserveBuffs(i, before, after, now, restoring);
@@ -151,7 +151,7 @@ namespace Moba.Client
                 {
                     continue;
                 }
-                var source = BuffSource(slot, buff, BattleHeroPose.ToPose(after.Position, after.Direction));
+                var source = BuffSource(slot, buff, BattlePresentationPose.ToPose(after.Position, after.Direction));
                 if (!entered && !removed)
                 {
                     Execute(binding.Refresh ?? binding.Active, source, now, restoring);
@@ -258,7 +258,7 @@ namespace Moba.Client
                         }
                     }
                 }
-                var pose = BattleHeroPose.ToPose(point, direction == FixedVector2.Zero ? after.Direction : direction);
+                var pose = BattlePresentationPose.ToPose(point, direction == FixedVector2.Zero ? after.Direction : direction);
                 var source = ProjectileSource(slot, shot, pose);
                 Pulse(cue, phase, source, now, restoring);
                 if (!entered)

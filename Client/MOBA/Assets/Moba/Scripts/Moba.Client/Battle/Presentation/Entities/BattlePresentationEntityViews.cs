@@ -8,21 +8,19 @@ namespace Moba.Client
     /// <summary>按实体 ID 查找本局表现，按席位对齐英雄快照和动画轨道。</summary>
     internal sealed class BattlePresentationEntityViews
     {
-        private readonly Dictionary<BattleEntityId, BattleEntityPresentation> _entities = new();
-        private BattleHeroPresentation[] _heroes;
+        private readonly Dictionary<BattleEntityId, BattlePresentationEntityView> _entities = new();
+        private BattlePresentationHeroView[] _heroes;
         private BattleAnimationSampler _animations;
 
-        internal BattleHeroPose HeroPoses { get; } = new();
-        internal BattleHeroPresentation LocalHero { get; private set; }
-        internal BattleEntityPresentation Get(BattleEntityId id) => _entities[id];
-        internal BattleHeroPresentation GetHero(BattleEntityId id) => (BattleHeroPresentation)Get(id);
-        internal BattleHeroPresentation HeroAt(int slot) => _heroes[slot];
+        internal BattlePresentationHeroView LocalHero { get; private set; }
+        internal BattlePresentationEntityView Get(BattleEntityId id) => _entities[id];
+        internal BattlePresentationHeroView GetHero(BattleEntityId id) => (BattlePresentationHeroView)Get(id);
+        internal BattlePresentationHeroView HeroAt(int slot) => _heroes[slot];
 
         internal void Init(BattlePresentationSceneView scene, IReadOnlyList<HeroInitData> heroes, BattleEntityId localId,
             BattleNavigationSystem navigation)
         {
-            HeroPoses.Init(navigation);
-            _heroes = new BattleHeroPresentation[heroes.Count];
+            _heroes = new BattlePresentationHeroView[heroes.Count];
             var blue = scene.Load<Material>(BattlePresentationSceneView.MapFolder + "Dawn.mat");
             var red = scene.Load<Material>(BattlePresentationSceneView.MapFolder + "Dusk.mat");
             var gold = scene.Load<Material>(BattlePresentationSceneView.MapFolder + "Brass.mat");
@@ -41,7 +39,7 @@ namespace Moba.Client
                     assets.Add(id, heroAssets);
                 }
                 bool local = hero.EntityId == localId;
-                var view = new BattleHeroPresentation(scene.Root, hero, heroAssets.Prefab, heroAssets.Icon,
+                var view = new BattlePresentationHeroView(scene.Root, navigation, hero, heroAssets.Prefab, heroAssets.Icon,
                     hero.Seat.TeamId == 1 ? blue : red, local ? gold : null, quad, shadow);
                 _entities.Add(view.EntityId, view);
                 _heroes[view.Slot] = view;
@@ -59,18 +57,13 @@ namespace Moba.Client
             LocalHero = _heroes[slot];
         }
 
-        internal int RenderPoses(in BattlePresentationFrame frame, float? maxTurnDegrees)
+        internal int RenderPoses(in BattlePresentationFrame frame, bool isReplay)
         {
+            float? deltaSeconds = isReplay ? null : Time.unscaledDeltaTime;
             int predictedSlot = -1;
             for (int i = 0; i < frame.Heroes.Length; ++i)
             {
-                var hero = _heroes[i];
-                // 预测只驱动本人姿态与动画，属性在权威端点离散切换。
-                ref readonly var displayed = ref (frame.RenderAlpha >= 1 ? ref frame.NextHeroes[i] : ref frame.Heroes[i]);
-                hero.SampleAttributes(displayed, frame.RenderSeconds);
-                var pose = HeroPoses.Sample(hero, frame, displayed, out bool predicted);
-                hero.ApplyPose(pose, maxTurnDegrees);
-                if (predicted)
+                if (_heroes[i].RenderPose(frame, deltaSeconds))
                 {
                     predictedSlot = i;
                 }
@@ -92,7 +85,6 @@ namespace Moba.Client
             _animations?.Dispose();
             _animations = null;
             LocalHero = null;
-            HeroPoses.UnInit();
             _entities.Clear();
             _heroes = null;
         }

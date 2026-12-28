@@ -16,7 +16,7 @@ namespace Moba.Client
         private PlayableGraph _graph;
         private double _lastAuthoritativeSeconds = -1;
 
-        internal BattleAnimationSampler(BattleHeroPresentation[] heroes)
+        internal BattleAnimationSampler(BattlePresentationHeroView[] heroes)
         {
             _tracks = new Track[heroes.Length];
             _graph = PlayableGraph.Create("Battle heroes");

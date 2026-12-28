@@ -12,10 +12,11 @@
 | --- | --- | --- |
 | [BattlePresentationSceneView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Scene/BattlePresentationSceneView.cs) | 每局一个场景，加载地图预制体，持有本局资源句柄 | 地图根节点及其销毁 |
 | [BattlePresentationEntityViews](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/BattlePresentationEntityViews.cs) | 每局一份，按实体 ID 查找表现，按席位批量更新英雄 | 实体索引、席位数组、当前观察的英雄 |
-| [BattleEntityPresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/BattleEntityPresentation.cs) | 每个实体一个，接收采样后的姿态 | 模型根节点、位置、朝向、缩放和挂点缓存 |
-| [BattleUnitPresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/BattleUnitPresentation.cs) | 单位的阵营和权威属性 | 阵营圈、碰撞半径缩放、生命与护盾分段 |
-| [BattleHeroPresentation](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/Heroes/BattleHeroPresentation.cs) | 每名英雄一份，引用英雄定义和动画组件 | 头像、观察高亮、模拟阴影、蓝量和复活倒计时 |
-| [BattleHeroPose](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/Heroes/BattleHeroPose.cs) | 每局一份，采样相邻权威帧或本人预测状态 | 英雄姿态、追击时的时间轴切换和本人显示校正 |
+| [BattlePresentationEntityView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/BattlePresentationEntityView.cs) | 每个实体一个，持有独立的 `Pose` 组件 | 模型根节点和挂点缓存 |
+| [BattlePresentationUnitView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/BattlePresentationUnitView.cs) | 单位的阵营和权威属性 | 阵营圈、碰撞半径缩放、生命与护盾分段 |
+| [BattlePresentationHeroView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/Heroes/BattlePresentationHeroView.cs) | 每名英雄一份，引用英雄定义和动画组件 | 头像、观察高亮、模拟阴影、蓝量和复活倒计时 |
+| [BattlePresentationPose](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/BattlePresentationPose.cs) | 每个实体视图一份 | 位置插值、方向采样、模型转速限制、缩放和锚点 |
+| [BattlePresentationHeroPrediction](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/Heroes/BattlePresentationHeroPrediction.cs) | 仅本机正在预测的英雄持有 | 预测姿态、追击时的时间轴切换和本人显示校正 |
 | [BattleAnimationSampler](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/Heroes/BattleAnimationSampler.cs) | 每局共用一个手动更新的 PlayableGraph，每个英雄独立采样 | Idle、Run、Attack 和 Death 片段的播放位置、混合权重与骨骼姿势 |
 | [BattlePresentationCues](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Cues/BattlePresentationCues.cs) | 按施法阶段、弹道和 Buff 状态识别持续实例，按权威事件和相邻帧变化派发瞬时回调 | 管理实例的创建、共享和结束，按 Prefab 复用特效 |
 | [GameplayCueInstance](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Cues/BattlePresentationCues.Instance.cs) | 每次回调创建一份，持有各动作的播放资源 | 按绝对时间采样动作，动作到期或实例结束时释放资源 |
@@ -24,7 +25,7 @@
 | [BattlePresentationCamera](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattlePresentationCamera.cs) | 每局一个镜头，接收本人最终显示位置和本地观察操作 | 焦点、拖动、回跟与缩放 |
 | [战斗 UI](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattlePanel.cs) | 由 UI 系统管理面板，读取名单、图标、显示位置、镜头和对局读数 | 名牌、血条、头像按住预览、小地图、计时和本地控件 |
 
-当前只接入英雄。`BattleHeroPresentation` 继承 `BattleUnitPresentation`，后者继承 `BattleEntityPresentation`。每个实体在本局只有一个表现对象。指示器按 `BattleEntityId` 调用 `Entities.Get(id)` 读取最终显示位置。Cue 和飘字通过 `GetHero(id)` 取得英雄席位。快照、动画和 HUD 通过 `HeroAt(slot)` 或席位数组访问同一对象。回放切换观察对象时，`LocalHero` 和高亮一起切换。相同 `HeroId` 的英雄共享预制体和图标，各自持有模型、挂点和显示状态。
+当前只接入英雄。`BattlePresentationHeroView` 继承 `BattlePresentationUnitView`，后者继承 `BattlePresentationEntityView`。每个实体在本局只有一个表现对象。指示器按 `BattleEntityId` 从 `Entities.Get(id).Pose.Position` 读取最终显示位置。Cue 和飘字通过 `GetHero(id)` 取得英雄席位。快照、动画和 HUD 通过 `HeroAt(slot)` 或席位数组访问同一对象。回放切换观察对象时，`LocalHero` 和高亮一起切换，所有英雄仍然只采样权威帧。相同 `HeroId` 的英雄共享预制体和图标，各自持有模型、挂点和显示状态。
 
 ## 通信与时序
 
@@ -35,17 +36,17 @@ flowchart TD
     Sync[权威帧历史和时间轴] -->|相邻状态和播放进度| ClientBattle
     ClientBattle -->|BattlePresentationRenderParams| BattlePresentation
     BattlePresentation -->|BattlePresentationFrame| Entities[BattlePresentationEntityViews]
-    Entities -->|按席位采样| BattleHeroPose
-    BattleHeroPose -->|采样姿态| Entities
-    Entities -->|最终姿态和权威属性| Hero[BattleHeroPresentation]
-    Hero -->|本人最终显示位置| BattlePresentationCamera
+    Entities -->|按席位读取权威状态| Hero[BattlePresentationHeroView]
+    BattlePresentationHeroPrediction -->|仅本机预测英雄| Hero
+    Hero -->|采样姿态和缩放| BattlePresentationPose
+    BattlePresentationPose -->|本人最终显示位置| BattlePresentationCamera
     Input -->|观察和回跟| BattlePresentationCamera
     Hero -->|显示位置和图标| HUD[名牌与小地图]
     BattlePresentationCamera -->|镜头投影| HUD
 ```
 
 1. **开局**　`ClientBattle` 读取导航数据并释放字节资源，完成共享模拟和玩家绑定。表现层接收英雄名单、主控 ID 和导航查询依赖。先建场景，再建英雄，最后让镜头对准本人。无主控的本地空局只推进逻辑，不创建场景和实体表现。
-2. **同步和校正**　每轮先应用快照、推进时间轴并采集输入，旧显示偏移衰减一次。预测接管、停止或重建基准时，`ClientBattle.OnPredictionReset` 清除旧偏移。可对齐的重放结束后，`OnPredictionCorrected` 在正向补帧前用相同插值进度比较新旧路径。校正只改变显示偏移，重放期间不写视图、不触发外部表现。
+2. **同步和校正**　每轮先应用快照、推进时间轴并采集输入，旧显示偏移衰减一次。预测接管时，`ClientBattle.OnPredictionChanged` 按实体 ID 给对应英雄视图创建预测组件，停止预测或失去控制时移除。重建基准时，`OnPredictionReset` 清除旧偏移。可对齐的重放结束后，`OnPredictionCorrected` 在正向补帧前用相同插值进度比较新旧路径。校正只改变显示偏移，重放期间不写视图、不触发外部表现。
 3. **正向推进**　每个首次向前经过的逻辑步结束后通知外部回调。若回调已经结束对局，停止本轮更新。
 4. **显示**　每轮只调用一次 `Render`，即使没有推进逻辑步。联机和回放都通过 `BattlePresentationRenderParams` 提交帧数据和播放参数。`Render` 在内部构造一次只读的 [BattlePresentationFrame](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePresentationFrame.cs)，供姿态、动画和 Cue 模块共享。权威帧切片仅供本次同步调用使用。本人手动移动取相邻预测状态和本地进度，追击期间的姿态与跑步状态和其他英雄一起按权威时间轴采样。摇杆接管立即切回预测，切换时沿用位置校正。缺少下一帧时保持端点。镜头读取校正后的本人位置，面板在 `LateUpdate` 用同一画面的镜头和位置投影名牌、血条与小地图。血条与本人属性预览读取同一显示样本。预测推进手动移动和对应动画，生命和法力沿用权威值。代理的生命按播放时间离散切换，不提前取下一端点或插值计算。
 5. **结束或加载中断**　先释放镜头、指示器和 Cue，再销毁动画图、清空实体索引和导航引用，最后销毁场景根节点并归还资源句柄。下局重新创建表现状态。

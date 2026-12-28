@@ -36,7 +36,7 @@ namespace Moba.Client
                 if (_used[slot] == 0)
                 {
                     // 使用本帧最终显示位置，包含本人预测、位置校正、远端插值和模型缩放。
-                    var screen = camera.WorldToScreenPoint(presentation.Entities.HeroAt(slot).Anchor(1.1f));
+                    var screen = camera.WorldToScreenPoint(presentation.Entities.HeroAt(slot).Pose.Anchor(1.1f));
                     if (screen.z <= 0 || !camera.pixelRect.Contains(screen))
                     {
                         continue;

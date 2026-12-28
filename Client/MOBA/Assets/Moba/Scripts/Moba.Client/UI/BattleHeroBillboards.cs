@@ -91,7 +91,7 @@ namespace Moba.Client
             {
                 var plate = Plates[slot];
                 var hero = views.HeroAt(slot);
-                var screen = camera.WorldToScreenPoint(hero.Anchor(2.6f));
+                var screen = camera.WorldToScreenPoint(hero.Pose.Anchor(2.6f));
                 bool visible = screen.z > 0 && viewport.Contains(screen);
                 if (plate.gameObject.activeSelf != visible)
                 {

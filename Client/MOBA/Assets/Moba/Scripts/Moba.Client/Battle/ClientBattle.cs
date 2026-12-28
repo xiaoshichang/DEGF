@@ -41,6 +41,17 @@ namespace Moba.Client
         public ClientBattlePrediction Prediction { get; }
         public BattlePresentation Presentation { get; } = new BattlePresentation();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+        private bool _predictionSmoothingEnabled = true;
+        internal bool PredictionSmoothingEnabled
+        {
+            get => _predictionSmoothingEnabled;
+            set
+            {
+                _predictionSmoothingEnabled = value;
+                PredictedView?.SetSmoothing(value);
+            }
+        }
+
         internal ClientBattleTrafficStats Traffic { get; } = new();
         internal BattlePropertyCheck PropertyCheck { get; } = new();
         internal BattleMovementTrace MovementTrace { get; } = new BattleMovementTrace();
@@ -141,7 +152,7 @@ namespace Moba.Client
                 Timeline.Advance(deltaTime, FrameStateSync);
                 Controls?.Update();
                 Input.UpdateMovement();
-                Presentation.Entities.HeroPoses.AdvanceCorrection((float)deltaTime);
+                PredictedView?.AdvanceCorrection((float)deltaTime);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 Traffic.Update();
                 MovementTrace.BeginUpdate();
@@ -258,12 +269,24 @@ namespace Moba.Client
             Presentation.Cues.Observe(current, previous);
         }
 
-        internal void OnPredictionReset() => Presentation.Entities.HeroPoses.ResetCorrection();
+        private BattlePresentationHeroPrediction PredictedView =>
+            Prediction.IsActive ? Presentation.Entities.HeroAt(Prediction.LocalSlot).Prediction : null;
+
+        internal void OnPredictionChanged(BattleEntityId id, bool active)
+        {
+            var hero = Presentation.Entities.GetHero(id);
+            hero.SetPredicted(active);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            hero.Prediction?.SetSmoothing(PredictionSmoothingEnabled);
+#endif
+        }
+
+        internal void OnPredictionReset() => PredictedView.ResetCorrection();
 
         // 重放结束后立即比较同一时刻的两条路径，后续正向步会覆盖这对预测状态。
         internal void OnPredictionCorrected(in BattleHeroState oldPrevious, in BattleHeroState oldCurrent, float alpha)
         {
-            float distance = Presentation.Entities.HeroPoses.OnPredictionCorrected(oldPrevious, oldCurrent,
+            float distance = PredictedView.OnPredictionCorrected(oldPrevious, oldCurrent,
                 Prediction.PreviousState, Prediction.CurrentState, alpha);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             MovementTrace.RecordCorrection(distance);
@@ -291,8 +314,8 @@ namespace Moba.Client
             Controls?.UnInit();
             Controls = null;
             _events.Reset(0);
-            Presentation.UnInit();
             Prediction.UnInit();
+            Presentation.UnInit();
             Timeline.UnInit();
             FrameStateSync.UnInit();
             Players.UnInit();

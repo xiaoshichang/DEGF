@@ -55,7 +55,6 @@ namespace Moba.Client
                 {
                     // 即使本轮没有新快照，也要让本人逻辑位置和碰撞体回到最近权威状态。
                     Stop();
-                    _owner.OnPredictionReset();
                     _owner.Battle.ApplyProxyState(latest.State);
                 }
                 return;
@@ -111,7 +110,7 @@ namespace Moba.Client
             _hero = (BattleHero)battle.GetSystem<BattleEntitySystem>().GetEntity(id);
             _hero.SetPredicted(true);
             Attack = new ClientBasicAttackPrediction(_hero);
-            _owner.OnPredictionReset();
+            _owner.OnPredictionChanged(id, true);
             Restore(frame);
         }
 
@@ -181,7 +180,6 @@ namespace Moba.Client
                 return;
             }
             Stop();
-            _owner.OnPredictionReset();
             var sync = _owner.FrameStateSync;
             if (sync.TryGetFrame(sync.LastAppliedServerFrameID, out var latest))
             {
@@ -194,6 +192,7 @@ namespace Moba.Client
             Attack.Clear();
             Attack = null;
             _hero.SetPredicted(false);
+            _owner.OnPredictionChanged(_hero.Id, false);
             _hero = null;
             _lastReconciledServerFrameID = 0;
             PreviousState = CurrentState = default;

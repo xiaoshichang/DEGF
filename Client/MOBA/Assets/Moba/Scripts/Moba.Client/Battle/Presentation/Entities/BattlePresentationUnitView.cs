@@ -4,16 +4,16 @@ using UnityEngine;
 namespace Moba.Client
 {
     /// <summary>单位的阵营标记、碰撞半径缩放和权威血条。</summary>
-    internal abstract class BattleUnitPresentation : BattleEntityPresentation
+    internal abstract class BattlePresentationUnitView : BattlePresentationEntityView
     {
         private readonly float _baseRadius;
         internal int TeamId { get; }
         internal BattleEntityAttributeValues Attributes { get; private set; }
         internal (float Health, float Universal, float Physical, float Magical) HealthBarEnds { get; private set; }
 
-        protected BattleUnitPresentation(Transform parent, BattleEntityId id, string name, GameObject prefab, Pose spawn,
-            int teamId, in BattleEntityAttributeValues attributes, Material teamRing)
-            : base(parent, id, name, prefab, spawn)
+        protected BattlePresentationUnitView(Transform parent, BattleEntityId id, string name, GameObject prefab, Pose spawn,
+            BattleNavigationSystem navigation, int teamId, in BattleEntityAttributeValues attributes, Material teamRing)
+            : base(parent, id, name, prefab, spawn, navigation)
         {
             TeamId = teamId;
             _baseRadius = attributes.CollisionRadius.ToFloat();
@@ -32,8 +32,7 @@ namespace Moba.Client
             HealthBarEnds = (attributes.Health / scale, universal / scale, physical / scale, magical / scale);
         }
 
-        internal void ApplyPose(Pose pose, float? maxTurnDegrees) =>
-            ApplyPose(pose, maxTurnDegrees, Attributes.CollisionRadius.ToFloat() / _baseRadius);
+        protected float ModelScale => Attributes.CollisionRadius.ToFloat() / _baseRadius;
 
         protected LineRenderer Ring(Material material, float radius, float width)
         {

@@ -52,7 +52,7 @@ namespace Moba.Client
                 return;
             }
             var type = state.IndicatorType;
-            var origin = _entities.LocalHero.Position;
+            var origin = _entities.LocalHero.Pose.Position;
             float range = preview.Spec.CastRange.ToFloat();
             var shape = preview.Spec.Ability.Shape;
             var color = state.IsCancelling ? Fade(Invalid, .4f) : preview.Invalid ? Invalid
@@ -80,7 +80,7 @@ namespace Moba.Client
             }
             if (requested.Kind == BattleTargetKind.Point)
             {
-                var point = BattleHeroPose.ToWorld(preview.Invalid ? requested.Vector : preview.Effective.Vector);
+                var point = BattlePresentationPose.ToWorld(preview.Invalid ? requested.Vector : preview.Effective.Vector);
                 if (preview.Invalid)
                 {
                     Cross(point, color, true);
@@ -88,7 +88,7 @@ namespace Moba.Client
                 }
                 if (requested.Vector != preview.Effective.Vector)
                 {
-                    var original = BattleHeroPose.ToWorld(requested.Vector);
+                    var original = BattlePresentationPose.ToWorld(requested.Vector);
                     Dashes(point, original, Fade(color, .4f));
                     Cross(original, Fade(color, .65f));
                 }
@@ -111,8 +111,8 @@ namespace Moba.Client
             if (type == AbilityIndicatorType.Knockback && requested.Kind == BattleTargetKind.Entity && !preview.Invalid)
             {
                 var target = (BattleHero)source.Battle.GetSystem<BattleEntitySystem>().GetEntity(requested.EntityId);
-                var start = _entities.Get(target.Id).Position;
-                var d = BattleHeroPose.ToWorld(target.Transform.Position - source.Transform.Position).normalized;
+                var start = _entities.Get(target.Id).Pose.Position;
+                var d = BattlePresentationPose.ToWorld(target.Transform.Position - source.Transform.Position).normalized;
                 if (d != Vector3.zero)
                 {
                     Strip(start, d, shape.Distance.ToFloat(), shape.Width.ToFloat(), color, type);
@@ -123,7 +123,7 @@ namespace Moba.Client
             {
                 return;
             }
-            var direction = BattleHeroPose.ToWorld(requested.Vector).normalized;
+            var direction = BattlePresentationPose.ToWorld(requested.Vector).normalized;
             switch (type)
             {
                 case AbilityIndicatorType.Sector:

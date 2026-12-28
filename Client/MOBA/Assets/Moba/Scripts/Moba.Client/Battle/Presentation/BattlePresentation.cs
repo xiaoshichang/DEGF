@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Moba.Battle;
-using UnityEngine;
 
 namespace Moba.Client
 {
@@ -18,9 +17,6 @@ namespace Moba.Client
         {
         }
 
-        /// <summary>本人和远端英雄模型的最大转速（度/秒）。仅影响显示，不延迟逻辑转向和移动。</summary>
-        public float TurnSpeedDegreesPerSecond { get; set; } = 1440f;
-
         internal void Init(IReadOnlyList<HeroInitData> heroes, BattleEntityId localId, BattleNavigationSystem navigation)
         {
             if (!localId.IsValid)
@@ -34,7 +30,7 @@ namespace Moba.Client
             Cues = new BattlePresentationCues(_scene, Entities);
             Indicators = new BattlePresentationIndicators(_scene, Entities);
             Camera = new BattlePresentationCamera();
-            Camera.Init(_scene.Root, Entities.LocalHero.Position);
+            Camera.Init(_scene.Root, Entities.LocalHero.Pose.Position);
         }
 
         /// <summary>每轮只显示一次。镜头跟随英雄校正后的最终显示位置。</summary>
@@ -46,12 +42,11 @@ namespace Moba.Client
             }
 
             var frame = new BattlePresentationFrame(args);
-            float? maxTurnDegrees = args.IsReplay ? null : Mathf.Max(0f, TurnSpeedDegreesPerSecond) * Time.unscaledDeltaTime;
-            int predictedSlot = Entities.RenderPoses(frame, maxTurnDegrees);
+            int predictedSlot = Entities.RenderPoses(frame, args.IsReplay);
             Indicators.Collect(args.Input, args.Sync);
             Cues.Render(frame, predictedSlot, args.PlaybackRate);
             Indicators.Submit();
-            Camera.Render(Entities.LocalHero.Position, Cues.CameraOffset);
+            Camera.Render(Entities.LocalHero.Pose.Position, Cues.CameraOffset);
         }
 
         internal void UnInit()

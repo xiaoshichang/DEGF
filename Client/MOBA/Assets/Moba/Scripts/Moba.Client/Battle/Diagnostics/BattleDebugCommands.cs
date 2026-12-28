@@ -106,24 +106,6 @@ namespace Moba.Client
                 ? $"Sent {command} to the battle server." : "Failed to send attribute command.";
         }
 
-        [Preserve, GMCommand("Tune stick start/release radii, direction threshold and model turn speed.", "battle.debug.movement")]
-        private static string Movement(float startRadius, float releaseRadius, float turnDegrees, int degreesPerSecond)
-        {
-            var battle = Current;
-            if (battle?.Timeline.IsInitialized != true)
-            {
-                return NoBattle;
-            }
-            if (!(releaseRadius > 0 && releaseRadius < startRadius && startRadius <= BattleGestures.Radius
-                && turnDegrees >= 0 && turnDegrees < 180 && degreesPerSecond > 0))
-            {
-                return $"Expected 0 < release < start <= {BattleGestures.Radius}, 0 <= threshold < 180 and positive turn speed.";
-            }
-            battle.Input.StickThresholds = (startRadius, releaseRadius, turnDegrees);
-            battle.Presentation.TurnSpeedDegreesPerSecond = degreesPerSecond;
-            return $"Stick start {startRadius}, release {releaseRadius}, direction threshold {turnDegrees} deg, turn speed {degreesPerSecond} deg/s.";
-        }
-
         [Preserve, GMCommand("Set local movement prediction (on/off).", "battle.debug.prediction")]
         private static string Prediction(bool enabled)
         {

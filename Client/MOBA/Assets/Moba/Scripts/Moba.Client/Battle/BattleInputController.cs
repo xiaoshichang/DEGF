@@ -11,6 +11,9 @@ namespace Moba.Client
     /// <summary>采集本局摇杆、技能和镜头操作，失焦或指针设备断开时收回持续输入。</summary>
     internal sealed class BattleInputController
     {
+        internal const float StickStartRadius = 14;
+        private const float StickReleaseRadius = 9;
+        private const float StickTurnDegrees = 1;
         private readonly ClientBattle _battle;
         private readonly PlayerInputActions _actions;
         private readonly InputAction _follow;
@@ -22,7 +25,6 @@ namespace Moba.Client
 
         internal bool CanControl => _actions.CanReadInput && ViewCamera.CameraReady;
         internal bool MovementStopped => _battle.Input.Dead || _battle.FrameStateSync.IsStopped;
-        internal float StickStartRadius => _battle.Input.StickThresholds.StartRadius;
         internal event Action Cancelled;
         internal BattleAbilityInputController Abilities { get; private set; }
 
@@ -52,8 +54,7 @@ namespace Moba.Client
         internal void MoveStick(Vector2 delta)
         {
             var previous = _battle.Input.StickDirection;
-            var thresholds = _battle.Input.StickThresholds;
-            float threshold = previous == Vector2.zero ? thresholds.StartRadius : thresholds.ReleaseRadius;
+            float threshold = previous == Vector2.zero ? StickStartRadius : StickReleaseRadius;
             if (delta.sqrMagnitude < threshold * threshold)
             {
                 _battle.Input.ReleaseStick();
@@ -61,7 +62,7 @@ namespace Moba.Client
             }
             var direction = WorldDirection(delta);
             // 和上次接受的方向比较，缓慢连续画圈也能累积到转向阈值。
-            if (previous == Vector2.zero || Vector2.Angle(previous, direction) >= thresholds.TurnDegrees)
+            if (previous == Vector2.zero || Vector2.Angle(previous, direction) >= StickTurnDegrees)
             {
                 _battle.Input.StickDirection = direction;
             }

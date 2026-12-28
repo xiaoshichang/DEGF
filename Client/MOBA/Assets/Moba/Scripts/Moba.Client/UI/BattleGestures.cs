@@ -114,7 +114,7 @@ namespace Moba.Client
         }
 
         private bool Moved(PointerEventData e) =>
-            (e.position - e.pressPosition).magnitude >= _controller.StickStartRadius * rectTransform.lossyScale.x;
+            (e.position - e.pressPosition).magnitude >= BattleInputController.StickStartRadius * rectTransform.lossyScale.x;
 
         public void OnDrag(PointerEventData e)
         {

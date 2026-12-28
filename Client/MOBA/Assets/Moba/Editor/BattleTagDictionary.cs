@@ -44,7 +44,10 @@ namespace Moba.Tags
         // 每层按名称排序后深度优先编号，保证兄弟节点的书写顺序不影响匹配区间。
         internal Node[] Build(bool draft = false)
         {
-            if (Tags == null || Tags.Length == 0) throw new InvalidDataException("至少需要一个根标签。");
+            if (Tags == null || Tags.Length == 0)
+            {
+                throw new InvalidDataException("至少需要一个根标签。");
+            }
             var nodes = new List<Node>();
             Visit(Tags, null);
             return nodes.ToArray();
@@ -57,11 +60,25 @@ namespace Moba.Tags
                     string name = entry?.Name;
                     string path = parent == null ? name : parent.Name + "." + name;
                     if (name == null || !Regex.IsMatch(name, @"\A[A-Z][A-Za-z0-9]*\z"))
+                    {
                         throw new InvalidDataException($"节点 '{path}' 名称无效。只填本级名称，以大写英文字母开头，仅含英文字母和数字。");
-                    if (path == "BattleTags") throw new InvalidDataException("根节点不能使用保留名 BattleTags。");
-                    if (!names.Add(name)) throw new InvalidDataException($"同级标签 '{path}' 重复或存在大小写冲突。");
-                    if (!draft && string.IsNullOrWhiteSpace(entry.Description)) throw new InvalidDataException($"{path} 缺少说明。");
-                    if (nodes.Count == ushort.MaxValue) throw new InvalidDataException("标签总数（含父节点）超过 65535。");
+                    }
+                    if (path == "BattleTags")
+                    {
+                        throw new InvalidDataException("根节点不能使用保留名 BattleTags。");
+                    }
+                    if (!names.Add(name))
+                    {
+                        throw new InvalidDataException($"同级标签 '{path}' 重复或存在大小写冲突。");
+                    }
+                    if (!draft && string.IsNullOrWhiteSpace(entry.Description))
+                    {
+                        throw new InvalidDataException($"{path} 缺少说明。");
+                    }
+                    if (nodes.Count == ushort.MaxValue)
+                    {
+                        throw new InvalidDataException("标签总数（含父节点）超过 65535。");
+                    }
                     var node = new Node
                     {
                         Name = path,
@@ -70,7 +87,10 @@ namespace Moba.Tags
                         Parent = parent?.Id ?? 0
                     };
                     nodes.Add(node);
-                    if (entry.Children != null) Visit(entry.Children, node);
+                    if (entry.Children != null)
+                    {
+                        Visit(entry.Children, node);
+                    }
                     node.Last = (ushort)nodes.Count;
                 }
             }

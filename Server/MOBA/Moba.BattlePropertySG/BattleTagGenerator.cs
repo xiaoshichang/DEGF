@@ -19,7 +19,10 @@ namespace Moba.BattlePropertySG
 
         public void Execute(GeneratorExecutionContext context)
         {
-            if (context.Compilation.AssemblyName != "Moba.Shared.Battle") return;
+            if (context.Compilation.AssemblyName != "Moba.Shared.Battle")
+            {
+                return;
+            }
             var files = context.AdditionalFiles.Where(f => Path.GetFileName(f.Path) == "BattleTags.json").ToArray();
             if (files.Length != 1)
             {

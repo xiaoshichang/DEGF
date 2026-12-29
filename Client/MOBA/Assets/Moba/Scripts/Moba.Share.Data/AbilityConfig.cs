@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Runtime.Serialization;
 using DE.Share.DataFramework;
 using FixedNumerics;
@@ -162,14 +163,34 @@ namespace Moba.Share.Data
                 throw new InvalidDataException("Charge 和 Toggle 标签必须与输入方式匹配。");
             }
             Conflict?.Validate(this, tags);
-            Graph?.Build(this);
+            // 引用独立 Buff 的图需要等整套配置就绪，再按当前数据目录编译。
+            if (Graph?.Nodes != null && Array.Exists(Graph.Nodes, n => n?.Type == nameof(AbilityNodeKind.CreateBuff)))
+            {
+                if (Array.Exists(Graph.Nodes, n => n?.Type == nameof(AbilityNodeKind.CreateBuff) && n.BuffId <= 0))
+                {
+                    throw new InvalidDataException("CreateBuff 必须指定独立配置的 buffId。");
+                }
+            }
+            else if (Graph != null)
+            {
+                Graph.Build(this, null);
+            }
         }
 
         internal static bool ValidNumber(double value) =>
             value >= 0 && value <= int.MaxValue / 10000.0 && Math.Round(value, 4) == value;
 
-        public Ability CreateAbility()
+        public Ability CreateAbility(IReadOnlyDictionary<int, BuffGraphDefinition> buffs)
         {
+            BuffGraphDefinition Resolve(int id)
+            {
+                if (!buffs.TryGetValue(id, out var definition))
+                {
+                    throw new InvalidDataException($"技能 {Id} 引用了不存在的 Buff {id}。");
+                }
+                return definition;
+            }
+
             var trigger = InputMode switch
             {
                 nameof(AbilityInputMode.Hold) => AbilityInputTrigger.Hold,
@@ -178,7 +199,7 @@ namespace Moba.Share.Data
             };
             return new Ability(Id, Enum.Parse<AbilityTargetType>(TargetType), Enum.Parse<AbilityOutOfRangePolicy>(OutOfRangePolicy),
                 trigger, (FixedPoint)CastRange, ManaCost, (FixedPoint)CooldownSeconds, (FixedPoint)CastPointSeconds,
-                (FixedPoint)RecoverySeconds, MaxCharges, (FixedPoint)RechargeSeconds, Shape.Build(), ResolveTags(), Graph?.Build(this),
+                (FixedPoint)RecoverySeconds, MaxCharges, (FixedPoint)RechargeSeconds, Shape.Build(), ResolveTags(), Graph?.Build(this, Resolve),
                 ManaCostTiming, CooldownStartTiming, IsBasicAttack ? Enum.Parse<BasicAttackType>(AttackType) : null);
         }
     }

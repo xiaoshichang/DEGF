@@ -51,7 +51,7 @@ namespace Moba.Battle
         internal void Destroy() => Node.OnDestroy?.Execute(Context);
     }
 
-    /// <summary>同一 Buff 的六个回调共用一个 <see cref="BuffContext"/>。输入在创建时按值捕获，局部变量跨回调保留。</summary>
+    /// <summary>同一 Buff 的各个回调共用一个 <see cref="BuffContext"/>。输入在创建时按值捕获，局部变量跨回调保留。</summary>
     /// <remarks>
     /// CreateBuff 生成的实例由 BattleBuffSystem 驱动。Owner 是持有者，Caster 是施加者，
     /// OwnerAbility 指向原施法。独立 BuffGraph 由调用方安排回调时机，没有 OwnerAbility。
@@ -59,13 +59,14 @@ namespace Moba.Battle
     /// </remarks>
     public sealed class BuffGraph
     {
-        private readonly BuffGraphDefinition _definition;
-        internal readonly CreateBuffNode Node;
+        internal readonly BuffGraphDefinition Definition;
+        internal readonly bool BindToAction;
         public BuffContext Context { get; }
 
         public BuffGraph(BuffGraphDefinition definition, BattleHero caster, BattleEntityId owner,
             BattleEffectContext origin, GraphValue[] inputs, FixedPoint searchRange = default)
         {
+            definition.ValidateStandalone();
             if (inputs.Length != definition.Inputs.Length)
             {
                 throw new ArgumentException("Buff 输入数量与声明不符。");
@@ -77,25 +78,22 @@ namespace Moba.Battle
                     throw new ArgumentException($"Buff 输入 {definition.Inputs[i].Name} 类型不符。");
                 }
             }
-            _definition = definition;
+            Definition = definition;
             Context = new BuffContext(definition.Variables, definition.Inputs, caster, owner, origin,
                 (GraphValue[])inputs.Clone(), searchRange);
         }
 
         internal BuffGraph(CreateBuffNode node, AbilityContext cast, BattleEntityId owner, GraphValue[] inputs)
         {
-            Node = node;
-            Context = new BuffContext(node.Data.Variables, node.Data.Inputs, cast.Caster, owner, cast.Origin,
+            Definition = node.Data.Buff;
+            BindToAction = node.Data.BindToAction;
+            Context = new BuffContext(Definition.Variables, Definition.Inputs, cast.Caster, owner, cast.Origin,
                 inputs, cast.SearchRange, cast.Instance);
         }
 
         private bool Invoke(BuffCallback entry)
         {
-            if (Node == null)
-            {
-                return _definition.Invoke((int)entry, Context);
-            }
-            bool success = Node.Callbacks[(int)entry]?.Execute(Context) ?? true;
+            bool success = Definition.Invoke((int)entry, Context);
             if (Context.RemoveRequested)
             {
                 Context.RemoveRequested = false;
@@ -109,7 +107,7 @@ namespace Moba.Battle
         /// CreateBuff 排到结算队首时，持有者仍存活才会登记实例并调用一次 OnApply。
         /// 由 CreateBuff 创建的实例可在此通过 AddBasicAttackOverride 覆盖持有者的普攻，移除时自动撤销。
         /// 此时可以读取 Input 和初始 StackCount。初始赋层不会额外触发 OnStackChanged。
-        /// 默认重复创建独立实例。启用 RefreshSameSource 后，同一持有者、施法者、技能和节点只续期原实例。
+        /// 默认重复创建独立实例。启用 RefreshSameSource 后，同一持有者、施加者和 Buff ID 只续期原实例。
         /// </remarks>
         /// <param name="stacks">初始层数。CreateBuff 创建的实例从 1 层开始。</param>
         public bool Apply(int stacks = 1)
@@ -190,7 +188,7 @@ namespace Moba.Battle
         [BattleProperty] public int OverrideBasicAttackId;
         [BattleProperty] public byte OverrideOrder;
         [BattleProperty] public AbilitySlot Slot;
-        [BattleProperty] public int NodeId;
+        [BattleProperty] public int BuffId;
         [BattleProperty] public FixedPoint Start;
         [BattleProperty] public FixedPoint End;
         [BattleProperty] public int Stacks;
@@ -204,7 +202,7 @@ namespace Moba.Battle
         public FixedPoint End { get; internal set; }
         public int Ticks { get; internal set; }
         internal readonly BuffGraph Graph;
-        internal AbilityNodeDefinition Data => Graph.Node.Data;
+        internal BuffGraphDefinition Data => Graph.Definition;
 
         internal readonly BattleHero Owner;
         internal AbilitySpec AttackOverride { get; private set; }
@@ -343,7 +341,7 @@ namespace Moba.Battle
 
         internal BattleBuffState Capture() => new()
         {
-            Id = Id, SourceId = Context.Caster.Id.Value, Slot = Context.Cast.Spec.Slot, NodeId = Data.Id,
+            Id = Id, SourceId = Context.Caster.Id.Value, Slot = Context.Cast.Spec.Slot, BuffId = Data.Id,
             AbilityId = Context.Origin.AbilityId, OverrideBasicAttackId = AttackOverride?.AbilityId ?? 0,
             OverrideOrder = Owner.Abilities.BasicAttackOverrideOrder(AttackOverride),
             Start = Start, End = End, Stacks = Context.StackCount
@@ -359,7 +357,7 @@ namespace Moba.Battle
         internal uint LastId { get; private set; }
 
         // 先判免控和韧性，再创建或刷新整份 Buff。控制打断举盾等动作后，既定到期时间保持不变。
-        private static FixedPoint Duration(BattleHero owner, AbilityNodeDefinition data)
+        private static FixedPoint Duration(BattleHero owner, BuffGraphDefinition data)
         {
             if (data.Control.HasValue && owner.Controls.IsImmune)
             {
@@ -371,12 +369,12 @@ namespace Moba.Battle
         internal void Apply(BattleHero owner, BuffGraph graph, FixedPoint now)
         {
             var cast = graph.Context.Cast;
-            if (graph.Node.Data.BindToAction && (cast.Caster.Action.Instance?.Context != cast ||
+            if (graph.BindToAction && (cast.Caster.Action.Instance?.Context != cast ||
                 cast.Caster.Action.Current.Phase is not (AbilityPhase.Holding or AbilityPhase.Dashing)))
             {
                 return;
             }
-            var duration = Duration(owner, graph.Node.Data);
+            var duration = Duration(owner, graph.Definition);
             if (duration <= 0)
             {
                 return;
@@ -389,8 +387,8 @@ namespace Moba.Battle
                     continue;
                 }
                 ++count;
-                if (graph.Node.Data.RefreshSameSource && active.Context.Caster == graph.Context.Caster &&
-                    active.Context.Origin.AbilityId == graph.Context.Origin.AbilityId && active.Data.Id == graph.Node.Data.Id)
+                if (graph.Definition.RefreshSameSource && active.Context.Caster == graph.Context.Caster &&
+                    active.Data.Id == graph.Definition.Id)
                 {
                     active.Refresh(now, duration);
                     return;
@@ -398,7 +396,7 @@ namespace Moba.Battle
             }
             if (count >= MaxPerHero)
             {
-                if (graph.Node.Data.BindToAction && owner == cast.Caster)
+                if (graph.BindToAction && owner == cast.Caster)
                 {
                     owner.Action.End();
                 }
@@ -445,7 +443,7 @@ namespace Moba.Battle
             for (int i = _active.Count - 1; i >= 0; --i)
             {
                 var buff = _active[i];
-                if (buff.Data.BindToAction && buff.Context.Cast == cast)
+                if (buff.Graph.BindToAction && buff.Context.Cast == cast)
                 {
                     RemoveAt(i, BuffRemoveReason.Cancelled);
                 }
@@ -503,7 +501,7 @@ namespace Moba.Battle
             _active.RemoveAt(index);
             buff.Remove(reason);
             var cast = buff.Context.Cast;
-            if (buff.Data.BindToAction && buff.Owner.Action.Instance?.Context == cast &&
+            if (buff.Graph.BindToAction && buff.Owner.Action.Instance?.Context == cast &&
                 buff.Owner.Action.Current.Phase == AbilityPhase.Holding && buff.Owner.Life.IsAlive)
             {
                 AbilityInstanceHandler.Recover(buff.Owner, cast.Instance, Battle.Time);
@@ -515,7 +513,7 @@ namespace Moba.Battle
             for (int i = 0; i < _active.Count;)
             {
                 var buff = _active[i];
-                if (buff.Owner == attack.Caster && buff.Data.BuffPorts[(int)BuffCallback.BuffBasicAttackRecoveryStartSeq] != 0)
+                if (buff.Owner == attack.Caster && buff.Data.HasCallback(BuffCallback.BuffBasicAttackRecoveryStartSeq))
                 {
                     buff.Graph.OnBasicAttackRecoveryStart(attack);
                 }

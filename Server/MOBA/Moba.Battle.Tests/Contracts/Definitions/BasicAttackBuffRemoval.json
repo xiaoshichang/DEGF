@@ -9,21 +9,48 @@
     {"seat": 6, "heroId": 1001, "position": [6, 0]}
   ]},
   "inputs": [
-    {"op": "schedule", "commands": [
-      {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
-      {"at": 0.5, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
-    ]},
-    {"op": "graph", "action": "start", "id": 100201, "graph": {
-      "abilityWindupEndSeq": [1, 2, 2],
-      "nodes": [
-        {"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 4, "onBasicAttackRecoveryStart": 6},
-        {"id": 2, "type": "CreateBuff", "source": "Caster", "duration": 4, "onApply": 3, "onBasicAttackRecoveryStart": 4},
-        {"id": 3, "type": "AddBasicAttackOverride", "abilityId": 100204},
-        {"id": 4, "type": "Sequence", "children": [5, 6]},
-        {"id": 5, "type": "Condition", "expression": "IsAttackOverride"},
-        {"id": 6, "type": "RemoveSelf"}
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+        {"at": 0.5, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
       ]
-    }},
+    },
+    {
+      "op": "graph",
+      "action": "start",
+      "id": 100201,
+      "graph": {
+        "abilityWindupEndSeq": [1, 2, 2],
+        "nodes": [
+          {"id": 1, "type": "CreateBuff", "source": "Caster", "buffId": 90000001},
+          {"id": 2, "type": "CreateBuff", "source": "Caster", "buffId": 90000002}
+        ]
+      },
+      "buffDefinitions": [
+        {
+          "id": 90000001,
+          "name": "BasicAttackBuffRemoval 1",
+          "duration": 4,
+          "graph": {"buffBasicAttackRecoveryStartSeq": [6], "nodes": [{"id": 6, "type": "RemoveSelf"}]}
+        },
+        {
+          "id": 90000002,
+          "name": "BasicAttackBuffRemoval 2",
+          "duration": 4,
+          "graph": {
+            "buffApplySeq": [3],
+            "buffBasicAttackRecoveryStartSeq": [4],
+            "nodes": [
+              {"id": 3, "type": "AddBasicAttackOverride", "abilityId": 100204},
+              {"id": 4, "type": "Sequence", "children": [5, 6]},
+              {"id": 5, "type": "Condition", "expression": "IsAttackOverride"},
+              {"id": 6, "type": "RemoveSelf"}
+            ]
+          }
+        }
+      ]
+    },
     {"op": "until", "at": 0.6},
     {"op": "state", "as": "windup"},
     {"op": "until", "at": 0.7},

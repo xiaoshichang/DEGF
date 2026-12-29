@@ -141,7 +141,8 @@ namespace Moba.Battle
                 Add("Action", context.Origin.ActionSequence);
                 Number("Ability", context.Origin.AbilityId);
                 Number("CommitTime", context.Origin.CommitTime.Raw);
-                Number("Node", buff.Data.Id);
+                Number("BuffId", buff.Data.Id);
+                Number("BindToAction", buff.Graph.BindToAction ? 1 : 0);
                 Number("Start", buff.Start.Raw);
                 Number("End", buff.End.Raw);
                 Number("Ticks", buff.Ticks);

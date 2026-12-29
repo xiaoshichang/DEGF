@@ -280,21 +280,48 @@ namespace Moba.Battle
     {
         private readonly Func<GraphContext, GraphValue?>[] _inputs;
 
-        internal GraphInputs(AbilityNodeDefinition data, GraphSlots slots)
+        // 弹道自带输入声明。Buff 以独立定义的顺序绑定，创建节点只覆盖指定名称。
+        internal GraphInputs(AbilityNodeDefinition data, GraphSlots slots, Func<GraphContext, GraphValue> owner = null)
         {
-            _inputs = new Func<GraphContext, GraphValue?>[data.Inputs.Length];
-            for (int i = 0; i < _inputs.Length; i++)
+            var declarations = data.Buff?.Inputs ?? data.Inputs;
+            _inputs = new Func<GraphContext, GraphValue?>[declarations.Length];
+            foreach (var input in data.Inputs)
             {
-                var input = data.Inputs[i];
+                int index = Array.FindIndex(declarations, p => p.Name == input.Name);
+                if (index < 0 || input.Type != declarations[index].Type || _inputs[index] != null)
+                {
+                    throw new InvalidDataException($"参数「{input.Name}」未声明、类型不符或重复传入。");
+                }
                 if (input.Type == AbilityVariableType.Number)
                 {
                     var expression = new GraphExpression(input.Value, slots);
-                    _inputs[i] = c => expression.TryEvaluate(c, out var number) ? new GraphValue(number) : null;
+                    _inputs[index] = c => expression.TryEvaluate(c, out var number) ? new GraphValue(number) : null;
                 }
                 else
                 {
                     var read = slots.Read(input.Value, input.Type);
-                    _inputs[i] = c => read(c);
+                    _inputs[index] = c => read(c);
+                }
+            }
+            for (int i = 0; i < declarations.Length; ++i)
+            {
+                if (_inputs[i] != null)
+                {
+                    continue;
+                }
+                var parameter = declarations[i];
+                if (parameter.Value == null)
+                {
+                    throw new InvalidDataException($"未传入 Buff {data.Buff.Id} 的必填参数「{parameter.Name}」。");
+                }
+                if (parameter.Type == AbilityVariableType.Target)
+                {
+                    _inputs[i] = parameter.Value == "Owner" ? c => owner(c) : c => new GraphValue(c.Caster.Id);
+                }
+                else
+                {
+                    var value = data.Buff.Defaults[i];
+                    _inputs[i] = _ => value;
                 }
             }
         }
@@ -316,7 +343,6 @@ namespace Moba.Battle
 
     internal sealed class CreateBuffNode : GraphNode
     {
-        internal readonly GraphNode[] Callbacks;
         private readonly GraphInputs _inputs;
         private readonly Func<GraphContext, GraphValue> _owner;
 
@@ -326,23 +352,13 @@ namespace Moba.Battle
             {
                 throw new InvalidDataException("请在提交、弹道、冲锋命中或撞墙事件中创建 Buff。");
             }
-            if (data.Duration <= 0)
-            {
-                throw new InvalidDataException("Buff 持续时间必须大于 0。");
-            }
-            if (data.Control == BattleStatusKind.Knockback &&
+            if (data.Buff.Control == BattleStatusKind.Knockback &&
                 (slots.Scope != GraphScope.DashHit || !data.BindToAction || data.Source != "HitTarget"))
             {
                 throw new InvalidDataException("Knockback 需要由 Dash.OnHit 给 HitTarget 创建绑定冲锋的 Buff。");
             }
-            bool periodic = data.BuffPorts[(int)BuffCallback.BuffTickSeq] != 0;
-            if (periodic ? data.TickInterval < FixedPoint.FromRatio(1, BattleInstance.FrameRate) : data.TickInterval != 0)
-            {
-                throw new InvalidDataException("连接 OnTick 时请填写至少一帧的 tickInterval，未连接时请设为 0。");
-            }
             _owner = slots.Read(data.Source, AbilityVariableType.Target);
-            _inputs = new GraphInputs(data, slots);
-            Callbacks = new GraphNode[data.BuffPorts.Length];
+            _inputs = new GraphInputs(data, slots, _owner);
         }
 
         internal override bool Execute(GraphContext context)
@@ -652,7 +668,7 @@ namespace Moba.Battle
         {
             if (slots.Scope != GraphScope.BuffApply)
             {
-                throw new InvalidDataException("AddShield 需要 CreateBuff 的 OnApply 入口。");
+                throw new InvalidDataException("AddShield 需要 Buff 图的 OnApply 入口。");
             }
             _type = AbilityNodeDefinition.Parse<BattleShieldType>(data.ShieldType);
             _amount = new GraphExpression(data.Expression, slots);

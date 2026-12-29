@@ -26,6 +26,18 @@ namespace Moba.Battle
         public AbilityVariableDefinition Definition(int index) => _definitions[index];
         public GraphValue this[int index] => _values[index];
 
+        internal int Index(string name)
+        {
+            for (int i = 0; i < _definitions.Length; ++i)
+            {
+                if (_definitions[i].Name == name)
+                {
+                    return i;
+                }
+            }
+            throw new InvalidOperationException($"未找到已绑定的变量 {name}。");
+        }
+
         internal GraphVariables(AbilityVariableDefinition[] definitions, GraphValue[] values)
         {
             _definitions = definitions;

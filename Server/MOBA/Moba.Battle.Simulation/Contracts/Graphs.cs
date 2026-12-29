@@ -16,6 +16,17 @@ internal sealed partial class ContractRun
         return (T)new DataContractJsonSerializer(typeof(T)).ReadObject(stream)!;
     }
 
+    private static IEnumerable<BuffConfig> BuffDefinitions(JsonElement input)
+    {
+        if (input.TryGetProperty("buffDefinitions", out var definitions))
+        {
+            foreach (var definition in definitions.EnumerateArray())
+            {
+                yield return BuffConfigLoader.Deserialize(definition.GetRawText());
+            }
+        }
+    }
+
     private object? GraphOperation(JsonElement input, int seat)
     {
         switch (input.Text("action"))
@@ -36,6 +47,10 @@ internal sealed partial class ContractRun
                         var destination = Path.Combine(folder.FullName, Path.GetRelativePath(Root, path));
                         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                         File.Copy(path, destination);
+                    }
+                    foreach (var buff in BuffDefinitions(input))
+                    {
+                        BuffConfigLoader.Save(buff, folder.FullName);
                     }
                     AbilityConfigLoader.Save(skill, folder.FullName);
                     run = Own(scenario.Start(new BattleAssets(folder.FullName)));
@@ -58,7 +73,7 @@ internal sealed partial class ContractRun
                     raw = r.Request.Amount.ToDecimal()
                 }).ToArray();
             case "apply":
-                var definition = ReadGraph<BuffGraphConfig>(input).Build();
+                var definition = BuffConfig.CompileAll(BuffDefinitions(input).ToDictionary(buff => buff.Id)).Values.Single();
                 var caster = Hero(Battle, seat);
                 var args = input.GetProperty("values").EnumerateArray().Select(v => new GraphValue((FixedPoint)v.GetDecimal())).ToArray();
                 _buff = new BuffGraph(definition, caster, Hero(Battle, input.Int("owner")).Id,

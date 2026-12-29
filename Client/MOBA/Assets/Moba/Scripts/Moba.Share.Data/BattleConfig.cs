@@ -12,6 +12,7 @@ namespace Moba.Share.Data
     {
         public IReadOnlyDictionary<int, HeroConfig> Heroes { get; }
         public IReadOnlyDictionary<int, AbilityConfig> Abilities { get; }
+        public IReadOnlyDictionary<int, BuffConfig> Buffs { get; }
         public IReadOnlyDictionary<string, StatusRuleConfig> StatusRules { get; }
         public IReadOnlyDictionary<int, HeroDefinition> Definitions { get; }
 
@@ -21,14 +22,16 @@ namespace Moba.Share.Data
 
         public BattleConfig(string dataRoot)
         {
+            Buffs = BuffConfigLoader.LoadAll(dataRoot);
+            var buffDefinitions = BuffConfig.CompileAll(Buffs);
             Abilities = AbilityConfigLoader.LoadAll(dataRoot);
             var config = BattleRulesConfigLoader.Load(dataRoot);
             var rules = config.Compile(Abilities.Values);
             StatusRules = config.StatusRules.ToDictionary(row => row.Status);
             Heroes = HeroConfigLoader.LoadAll(dataRoot);
             var definitions = new SortedList<int, HeroDefinition>();
-            var abilities = Abilities.Values.ToDictionary(config => config.Id, config => config.CreateAbility());
-            var overrides = ResolveOverrides(Abilities).ToDictionary(id => id, id => abilities[id]);
+            var abilities = Abilities.Values.ToDictionary(config => config.Id, config => config.CreateAbility(buffDefinitions));
+            var overrides = ResolveOverrides(Abilities, Buffs).ToDictionary(id => id, id => abilities[id]);
             foreach (var hero in Heroes.Values)
             {
                 string error = hero.ValidateAbilityReferences(Abilities);
@@ -47,16 +50,16 @@ namespace Moba.Share.Data
             Definitions = definitions;
         }
 
-        public static HashSet<int> ResolveOverrides(IReadOnlyDictionary<int, AbilityConfig> abilities)
+        public static HashSet<int> ResolveOverrides(IReadOnlyDictionary<int, AbilityConfig> abilities, IReadOnlyDictionary<int, BuffConfig> buffs)
         {
             var result = new HashSet<int>();
-            foreach (var skill in abilities.Values)
+            foreach (var buff in buffs.Values)
             {
-                if (skill.Graph == null)
+                if (buff.Graph == null)
                 {
                     continue;
                 }
-                foreach (var node in skill.Graph.Nodes)
+                foreach (var node in buff.Graph.Nodes)
                 {
                     if (node.Type != nameof(AbilityNodeKind.AddBasicAttackOverride))
                     {
@@ -64,7 +67,7 @@ namespace Moba.Share.Data
                     }
                     if (!abilities.TryGetValue(node.AbilityId, out var attack) || !attack.IsBasicAttack)
                     {
-                        throw new InvalidDataException($"技能 {skill.Id} 节点 {node.Id} 需要有效的普攻技能，当前为 {node.AbilityId}。");
+                        throw new InvalidDataException($"Buff {buff.Id} 节点 {node.Id} 需要有效的普攻技能，当前为 {node.AbilityId}。");
                     }
                     result.Add(attack.Id);
                 }

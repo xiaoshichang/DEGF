@@ -20,7 +20,7 @@ namespace Moba.Client
         private readonly IReadOnlyDictionary<int, AbilityConfig> _skills;
         private readonly Dictionary<int, AbilityNodeConfig> _phaseNodes = new();
         private readonly Dictionary<(int skill, int node), PresentationBindings> _bindings = new();
-        private readonly Dictionary<(int skill, int node), (Sprite icon, int priority, PresentationBindings[] cues)> _buffs = new();
+        private readonly Dictionary<int, (Sprite icon, int priority, PresentationBindings[] cues)> _buffs = new();
         private Dictionary<CueKey, GameplayCueInstance> _active = new(), _next = new();
         // 同一持有者的连续激活区间保留首次实例和起点。当前来源、剩余时间每帧取自快照。
         private readonly Dictionary<(int slot, GameplayCueConfig cue), (uint id, double start)> _ownerOrigins = new();
@@ -54,26 +54,26 @@ namespace Moba.Client
                     {
                         _phaseNodes.Add(skill.Id, node);
                     }
-                    if (node.Type == nameof(AbilityNodeKind.CreateBuff))
-                    {
-                        var rule = string.IsNullOrEmpty(node.Control) ? null : config.StatusRules[node.Control];
-                        Sprite icon = null;
-                        if (!string.IsNullOrEmpty(rule?.IconPath) && !icons.TryGetValue(rule.IconPath, out icon))
-                        {
-                            icon = scene.Load<Sprite>(rule.IconPath);
-                            icons.Add(rule.IconPath, icon);
-                        }
-                        _buffs.Add((skill.Id, node.Id), (icon, rule?.Priority ?? 0, BuffBindings(rule?.Presentation, node.Presentation)));
-                    }
-                    else if (node.Presentation != null)
+                    if (node.Presentation != null)
                     {
                         _bindings.Add((skill.Id, node.Id), node.Presentation);
                     }
                 }
             }
+            foreach (var buff in config.Buffs.Values)
+            {
+                var rule = string.IsNullOrEmpty(buff.Control) ? null : config.StatusRules[buff.Control];
+                Sprite icon = null;
+                if (!string.IsNullOrEmpty(rule?.IconPath) && !icons.TryGetValue(rule.IconPath, out icon))
+                {
+                    icon = scene.Load<Sprite>(rule.IconPath);
+                    icons.Add(rule.IconPath, icon);
+                }
+                _buffs.Add(buff.Id, (icon, rule?.Priority ?? 0, BuffBindings(rule?.Presentation, buff.Presentation)));
+            }
         }
 
-        // 每个节点只组合一次。状态与技能各自保留刷新和移除动作，同一个持续 Cue 只启动一次。
+        // 每个 Buff 只组合一次。状态与 Buff各自保留刷新和移除动作，同一个持续 Cue 只启动一次。
         private static PresentationBindings[] BuffBindings(PresentationBindings status, PresentationBindings skill)
         {
             if (status == null)
@@ -205,7 +205,7 @@ namespace Moba.Client
             var caster = _entities.GetHero(new BattleEntityId(buff.SourceId));
             var ability = caster.Definition.Resolve(buff.Slot, buff.AbilityId);
             return new GameplayCueParameters(CueHost.Buff, caster.Slot, slot, pose, pose.position, ability.Shape.Radius.ToFloat(),
-                ability.Id, 0, slot, buff.NodeId, buff.Id, buff.Stacks);
+                ability.Id, 0, slot, buff.BuffId, buff.Id, buff.Stacks);
         }
 
         private void SampleBuffs(int slot, in BattleHeroState state, double seconds)
@@ -223,7 +223,7 @@ namespace Moba.Client
             for (int i = 0; i < state.BuffCount; ++i)
             {
                 var buff = state.Buff(i);
-                var binding = _buffs[(buff.AbilityId, buff.NodeId)];
+                var binding = _buffs[buff.BuffId];
                 // 同优先级取较晚生效者。快照按 ID 递增，同帧保留较小 ID。图标互斥不影响场景表现。
                 if (binding.icon != null && (binding.priority > priority ||
                     binding.priority == priority && buff.Start > latestStart))

@@ -1,0 +1,29 @@
+{
+  "id": 10030202,
+  "name": "太平禁咒·魔抗削减",
+  "duration": 3,
+  "refreshSameSource": true,
+  "graph": {
+    "buffApplySeq": [
+      3
+    ],
+    "inputs": [
+      {
+        "name": "ResistChange",
+        "type": "Number",
+        "defaultValue": "-20"
+      }
+    ],
+    "nodes": [
+      {
+        "id": 3,
+        "type": "AddModifier",
+        "x": 304,
+        "y": 24,
+        "attribute": "MagicResist",
+        "operation": "AddBase",
+        "expression": "Input.ResistChange"
+      }
+    ]
+  }
+}

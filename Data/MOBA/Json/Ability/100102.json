@@ -82,8 +82,7 @@
         "x": 1424,
         "y": 24,
         "source": "Enemy",
-        "duration": 1.5,
-        "control": "Taunt"
+        "buffId": 10010201
       }
     ]
   }

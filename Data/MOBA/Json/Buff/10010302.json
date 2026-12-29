@@ -1,0 +1,21 @@
+{
+  "id": 10010302,
+  "name": "燕人破阵·推行",
+  "duration": 1,
+  "control": "Knockback",
+  "graph": {
+    "buffWallHitSeq": [
+      9
+    ],
+    "nodes": [
+      {
+        "id": 9,
+        "type": "CreateBuff",
+        "x": 304,
+        "y": 250,
+        "source": "Owner",
+        "buffId": 10010303
+      }
+    ]
+  }
+}

@@ -58,8 +58,8 @@
     "predicted": {"phase": null, "position": [4, 0], "movementBlocked": false, "buffCount": 1, "nextAttackTime": 0, "projectiles": []},
     "repeated": {"position": [4, 0], "buffCount": 1, "nextAttackTime": 0, "projectiles": []},
     "landed": {"basicAttackId": 100204, "overrideBasicAttackId": 100204, "phase": "Recovery", "position": [4, 0], "nextAttackTime": 0.7, "buffs": [
-      {"id": 1, "source": 6, "node": 5, "start": 0.4, "end": 2.4, "stacks": 1},
-      {"id": 2, "source": 1, "node": 4, "start": 0.7, "end": 5.7, "stacks": 1}
+      {"id": 1, "source": 6, "buffId": 10020201, "start": 0.4, "end": 2.4, "stacks": 1},
+      {"id": 2, "source": 1, "buffId": 10020301, "start": 0.7, "end": 5.7, "stacks": 1}
     ]},
     "impact": {"phase": "Recovery", "actionPoint": [1, 0]},
     "enhanced": {"buffCount": 1, "projectileNodes": [1], "projectileAbilities": [100204], "actionAbilityId": 100204, "basicAttackId": 100200},

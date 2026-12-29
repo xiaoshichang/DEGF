@@ -9,19 +9,39 @@
     {"seat": 6, "heroId": 1001, "position": [6, 0]}
   ]},
   "inputs": [
-    {"op": "schedule", "commands": [
-      {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
-      {"at": 0.5, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
-    ]},
-    {"op": "graph", "action": "start", "id": 100201, "graph": {
-      "abilityWindupEndSeq": [1, 2],
-      "nodes": [
-        {"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 2, "onApply": 3},
-        {"id": 2, "type": "CreateBuff", "source": "Caster", "duration": 2, "onApply": 4},
-        {"id": 3, "type": "AddBasicAttackOverride", "abilityId": 100204},
-        {"id": 4, "type": "AddBasicAttackOverride", "abilityId": 100300}
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+        {"at": 0.5, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
       ]
-    }},
+    },
+    {
+      "op": "graph",
+      "action": "start",
+      "id": 100201,
+      "graph": {
+        "abilityWindupEndSeq": [1, 2],
+        "nodes": [
+          {"id": 1, "type": "CreateBuff", "source": "Caster", "buffId": 90000001},
+          {"id": 2, "type": "CreateBuff", "source": "Caster", "buffId": 90000002}
+        ]
+      },
+      "buffDefinitions": [
+        {
+          "id": 90000001,
+          "name": "BasicAttackOverrideLifecycle 1",
+          "duration": 2,
+          "graph": {"buffApplySeq": [3], "nodes": [{"id": 3, "type": "AddBasicAttackOverride", "abilityId": 100204}]}
+        },
+        {
+          "id": 90000002,
+          "name": "BasicAttackOverrideLifecycle 2",
+          "duration": 2,
+          "graph": {"buffApplySeq": [4], "nodes": [{"id": 4, "type": "AddBasicAttackOverride", "abilityId": 100300}]}
+        }
+      ]
+    },
     {"op": "until", "at": 0.4},
     {"op": "state", "as": "latest"},
     {"op": "graph", "action": "removeBuff", "id": 2, "reason": "Dispelled", "as": "removed"},

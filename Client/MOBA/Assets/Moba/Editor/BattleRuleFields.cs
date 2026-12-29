@@ -30,10 +30,13 @@ namespace Moba.Editor
             return names[next];
         }
 
-        internal static void SkillTags(string label, ref string[] names, bool useNames = false)
+        internal static void SkillTags(string label, ref string[] names, bool useNames = false) =>
+            Tags(label, ref names, BattleTags.Ability, useNames);
+
+        internal static void Tags(string label, ref string[] names, BattleTag root, bool useNames = true)
         {
             var selected = names ?? Array.Empty<string>();
-            var options = BattleTagRegistry.All.Where(t => t.Matches(BattleTags.Ability) && !selected.Contains(t.Name)).ToArray();
+            var options = BattleTagRegistry.All.Where(t => t.Matches(root) && !selected.Contains(t.Name)).ToArray();
             GUIContent Label(BattleTag tag) => useNames ? new GUIContent(tag.Name, $"{tag.DisplayName}  {tag.Description}")
                 : new GUIContent($"{tag.DisplayName}    {tag.Name}", tag.Description);
             using (new EditorGUILayout.HorizontalScope())

@@ -215,12 +215,12 @@ namespace Moba.Battle
                 {
                     return false;
                 }
-                AbilityNodeDefinition node = null;
+                BuffGraphDefinition node = null;
                 foreach (var caster in init.Heroes)
                 {
                     if (caster.EntityId.Value == buff.SourceId)
                     {
-                        node = caster.Definition.Resolve(buff.Slot, buff.AbilityId)?.Graph?.FindNode(buff.NodeId, AbilityNodeKind.CreateBuff);
+                        node = caster.Definition.Resolve(buff.Slot, buff.AbilityId)?.Graph?.FindBuff(buff.BuffId);
                     }
                 }
                 if (node == null || !node.ScalesWithTenacity && buff.End < buff.Start + node.Duration || buff.End > now + node.Duration)

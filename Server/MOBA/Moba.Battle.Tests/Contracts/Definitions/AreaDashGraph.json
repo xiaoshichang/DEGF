@@ -13,36 +13,89 @@
     {"op": "config", "action": "saveAbility", "id": 100202, "abort": [], "manaCostTiming": "WindupEnd", "as": "rain"},
     {"op": "config", "action": "saveAbility", "id": 100203, "abort": [], "manaCostTiming": "WindupEnd", "as": "dash"},
     {"op": "config", "action": "ability", "id": 100203, "set": {"windupEnd": [1, 3]}, "as": "extra"},
-    {"op": "config", "action": "ability", "id": 100203, "as": "direction", "set": {"graph": {
-      "variables": [{"name": "Enemy", "type": "Target"}], "abilityWindupEndSeq": [1], "nodes": [
-        {"id": 1, "type": "ForEachEnemyInCircle", "output": "Enemy", "children": [2]},
-        {"id": 2, "type": "Damage", "source": "Enemy", "damageType": "Physical", "expression": "10"}
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100203,
+      "as": "direction",
+      "set": {
+        "graph": {
+          "variables": [{"name": "Enemy", "type": "Target"}],
+          "abilityWindupEndSeq": [1],
+          "nodes": [
+            {"id": 1, "type": "ForEachEnemyInCircle", "output": "Enemy", "children": [2]},
+            {"id": 2, "type": "Damage", "source": "Enemy", "damageType": "Physical", "expression": "10"}
+          ]
+        }
+      }
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100202,
+      "as": "invalidModifier",
+      "set": {"graph": {"abilityWindupEndSeq": [1], "nodes": [{"id": 1, "type": "CreateBuff", "source": "Caster", "buffId": 90000001}]}},
+      "buffDefinitions": [
+        {
+          "id": 90000001,
+          "name": "AreaDashGraph 1",
+          "duration": 2,
+          "graph": {"buffApplySeq": [2], "nodes": [{"id": 2, "type": "AddModifier", "attribute": "MoveSpeed", "operation": "AddBase", "expression": "1"}]}
+        }
       ]
-    }}},
-    {"op": "config", "action": "ability", "id": 100202, "as": "invalidModifier", "set": {"graph": {
-      "abilityWindupEndSeq": [1], "nodes": [{"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 2, "onApply": 2},
-        {"id": 2, "type": "AddModifier", "attribute": "MoveSpeed", "operation": "AddBase", "expression": "1"}]
-    }}},
-    {"op": "config", "action": "ability", "id": 100203, "as": "recursiveRemoval", "set": {"graph": {
-      "abilityWindupEndSeq": [1], "nodes": [{"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 2, "onRemove": 2},
-        {"id": 2, "type": "RemoveSelf"}]
-    }}},
-    {"op": "config", "action": "ability", "id": 100203, "as": "overrideOnRecovery", "set": {"graph": {
-      "abilityWindupEndSeq": [1], "nodes": [{"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 2, "onBasicAttackRecoveryStart": 2},
-        {"id": 2, "type": "AddBasicAttackOverride", "abilityId": 100204}]
-    }}}
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100203,
+      "as": "recursiveRemoval",
+      "set": {"graph": {"abilityWindupEndSeq": [1], "nodes": [{"id": 1, "type": "CreateBuff", "source": "Caster", "buffId": 90000001}]}},
+      "buffDefinitions": [{"id": 90000001, "name": "AreaDashGraph 1", "duration": 2, "graph": {"buffRemoveSeq": [2], "nodes": [{"id": 2, "type": "RemoveSelf"}]}}]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100203,
+      "as": "overrideOnRecovery",
+      "set": {"graph": {"abilityWindupEndSeq": [1], "nodes": [{"id": 1, "type": "CreateBuff", "source": "Caster", "buffId": 90000001}]}},
+      "buffDefinitions": [
+        {
+          "id": 90000001,
+          "name": "AreaDashGraph 1",
+          "duration": 2,
+          "graph": {"buffBasicAttackRecoveryStartSeq": [2], "nodes": [{"id": 2, "type": "AddBasicAttackOverride", "abilityId": 100204}]}
+        }
+      ]
+    }
   ],
   "checks": {
-    "valid": true, "notAttack": false, "missing": false,
-    "enhanced": {"stable": true, "commitCue": "Cue.Attack.100204.Release", "onHit": 2,
-      "nodeCues": [{"type": "CreateProjectile", "active": "Cue.Projectile.100204", "hit": null, "land": null}]},
-    "rain": {"stable": true, "windupCue": "Cue.Ability.ArrowRain.Windup", "commitCue": "Cue.Ability.ArrowRain.Impact",
-      "nodeCues": [{"type": "CreateBuff", "active": "Cue.Buff.Slow", "hit": null, "land": null}],
-      "windupEnd": [1, 2], "buffs": [{"onApply": 6, "onBasicAttackRecoveryStart": 0, "refreshSameSource": true}]},
-    "dash": {"stable": true,
-      "nodeCues": [{"type": "Dash", "active": "Cue.Ability.Dash", "hit": null, "land": "Cue.Ability.Dash.Land"},
-                   {"type": "CreateBuff", "active": "Cue.Buff.EmpoweredAttack", "hit": null, "land": null}],
-      "windupEnd": [1], "buffs": [{"onApply": 5, "onBasicAttackRecoveryStart": 6, "refreshSameSource": true}]},
-    "extra": false, "direction": false, "invalidModifier": false, "overrideOnRecovery": true, "recursiveRemoval": false
+    "valid": true,
+    "notAttack": false,
+    "missing": false,
+    "enhanced": {
+      "stable": true,
+      "commitCue": "Cue.Attack.100204.Release",
+      "onHit": 2,
+      "nodeCues": [{"type": "CreateProjectile", "active": "Cue.Projectile.100204", "hit": null, "land": null}]
+    },
+    "rain": {
+      "stable": true,
+      "windupCue": "Cue.Ability.ArrowRain.Windup",
+      "commitCue": "Cue.Ability.ArrowRain.Impact",
+      "nodeCues": [],
+      "windupEnd": [1, 2],
+      "buffs": [{"buffId": 10020201, "bindToAction": false}]
+    },
+    "dash": {
+      "stable": true,
+      "nodeCues": [{"type": "Dash", "active": "Cue.Ability.Dash", "hit": null, "land": "Cue.Ability.Dash.Land"}],
+      "windupEnd": [1],
+      "buffs": [{"buffId": 10020301, "bindToAction": false}]
+    },
+    "extra": false,
+    "direction": false,
+    "invalidModifier": false,
+    "overrideOnRecovery": true,
+    "recursiveRemoval": false
   }
 }

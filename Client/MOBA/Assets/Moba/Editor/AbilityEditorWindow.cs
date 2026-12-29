@@ -10,10 +10,10 @@ using UnityEngine;
 namespace Moba.Editor
 {
     /// <summary>编辑单个技能的共享 JSON。切换技能和关闭窗口前保留保存或放弃的选择。</summary>
-    public sealed partial class AbilityEditorWindow : EditorWindow
+    public sealed partial class AbilityEditorWindow : GraphEditorWindow
     {
         internal static event Action Saved;
-        private static string DataRoot => HeroEditorWindow.DataRoot;
+        protected override AbilityConfig Skill => _ability;
         private static readonly string[] Tabs = { "基础配置", "操作方式", "冲突规则", "技能行为", "技能表现" };
 
         [SerializeField] private AbilityConfig _ability;
@@ -41,6 +41,7 @@ namespace Moba.Editor
             wantsMouseMove = true;
             BattleRulesEditorWindow.Saved += LoadGlobal;
             LoadGlobal();
+            ReadBuffs();
             if (_dirty)
             {
                 SetDirty(true);
@@ -51,7 +52,7 @@ namespace Moba.Editor
             }
         }
 
-        private void SetDirty(bool dirty)
+        protected override void SetDirty(bool dirty)
         {
             _dirty = hasUnsavedChanges = dirty;
             saveChangesMessage = $"保存对技能 {_ability.Id} 的修改？";
@@ -111,7 +112,8 @@ namespace Moba.Editor
         {
             try
             {
-                string error = AbilityConfigLoader.Validate(_ability);
+                ReadBuffs();
+                string error = ValidateDraft();
                 if (error != null)
                 {
                     throw new InvalidDataException(error);
@@ -124,7 +126,7 @@ namespace Moba.Editor
                 // 技能可能被多个英雄共用。写入前对磁盘上的英雄检查修改后的消耗。
                 var abilities = AbilityConfigLoader.LoadAll(DataRoot);
                 abilities[_ability.Id] = _ability;
-                BattleConfig.ResolveOverrides(abilities);
+                BattleConfig.ResolveOverrides(abilities, Buffs);
                 foreach (var hero in HeroConfigLoader.LoadAll(DataRoot).Values)
                 {
                     error = hero.ValidateAbilityReferences(abilities);
@@ -178,11 +180,12 @@ namespace Moba.Editor
                 if (GUILayout.Button("重新加载", EditorStyles.toolbarButton)
                     && (!_dirty || EditorUtility.DisplayDialog("重新加载", "放弃当前技能的修改并从磁盘读取？", "重新加载", "取消")))
                 {
+                    ReadBuffs();
                     Load(_ability?.Id);
                     LoadGlobal();
                     GUIUtility.ExitGUI();
                 }
-                using (new EditorGUI.DisabledScope(!_dirty || AbilityConfigLoader.Validate(_ability) != null))
+                using (new EditorGUI.DisabledScope(!_dirty || ValidateDraft() != null))
                 {
                     if (GUILayout.Button("保存 JSON", EditorStyles.toolbarButton))
                     {
@@ -257,7 +260,7 @@ namespace Moba.Editor
                     {
                         foreach (var node in _ability.Graph.Nodes)
                         {
-                            if (Kind(node) is not (AbilityNodeKind.CreateProjectile or AbilityNodeKind.CreateBuff or AbilityNodeKind.Dash or AbilityNodeKind.Channel))
+                            if (Kind(node) is not (AbilityNodeKind.CreateProjectile or AbilityNodeKind.Dash or AbilityNodeKind.Channel))
                             {
                                 continue;
                             }
@@ -272,25 +275,32 @@ namespace Moba.Editor
             {
                 SetDirty(true);
             }
-            string error = AbilityConfigLoader.Validate(_ability);
+            string error = ValidateDraft();
             if (error != null)
             {
                 EditorGUILayout.HelpBox(error, MessageType.Error);
             }
         }
 
-        // Unity 的 EnumPopup 会拆开复合名称，技能配置直接使用持久化枚举名。
-        private static string EnumName(GUIContent label, Type type, string current, params GUILayoutOption[] options)
-        {
-            string[] names = Enum.GetNames(type);
-            int index = Array.IndexOf(names, current);
-            int next = label == null ? EditorGUILayout.Popup(index, names, options)
-                : EditorGUILayout.Popup(label, index, names.Select(name => new GUIContent(name)).ToArray(), options);
-            return names[next];
-        }
+        private void OnFocus() => ReadBuffs();
 
-        private static T EnumField<T>(string label, T value, params GUILayoutOption[] options) where T : struct, Enum =>
-            Enum.Parse<T>(EnumName(label == null ? null : new GUIContent(label, typeof(T).Name), typeof(T), value.ToString(), options));
+        protected override string ValidateDraft()
+        {
+            string error = AbilityConfigLoader.Validate(_ability);
+            if (error != null || BuffError != null)
+            {
+                return error ?? BuffError;
+            }
+            try
+            {
+                _ability.CreateAbility(BuffDefinitions);
+                return null;
+            }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
+        }
 
         private void DrawConfig()
         {

@@ -9,34 +9,90 @@
     {"seat": 6, "heroId": 1001, "position": [6, 0]}
   ]},
   "inputs": [
-    {"op": "schedule", "commands": [
-      {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
-      {"at": 0.4, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [-1, 0]}}
-    ]},
-    {"op": "graph", "action": "start", "id": 100201, "cooldown": 0, "graph": {
-      "variables": [{"name": "Count", "type": "Number"}],
-      "abilityWindupEndSeq": [1, 2],
-      "nodes": [
-        {"id": 1, "type": "CreateBuff", "source": "Caster", "duration": 0.6, "onApply": 3, "onRemove": 3},
-        {"id": 2, "type": "CreateProjectile", "projectileType": "Linear", "speed": 18, "range": 14, "width": 0.36, "limit": 1,
-          "variables": [{"name": "Count", "type": "Number"}], "onHit": 4},
-        {"id": 3, "type": "Set", "output": "OwnerAbility.Count", "expression": "OwnerAbility.Count + 1"},
-        {"id": 4, "type": "Loop", "limit": 2, "expression": "1", "children": [5]},
-        {"id": 5, "type": "Sequence", "children": [6, 7]},
-        {"id": 6, "type": "Set", "output": "Count", "expression": "Count + 1"},
-        {"id": 7, "type": "CreateBuff", "source": "HitTarget", "duration": 0.3, "tickInterval": 0.1,
-          "inputs": [{"name": "Index", "type": "Number", "value": "Count + HitIndex"},
-                     {"name": "Victim", "type": "Target", "value": "HitTarget"},
-                     {"name": "Aim", "type": "Vector", "value": "Direction"}],
-          "variables": [{"name": "Count", "type": "Number"}, {"name": "Length", "type": "Number"}],
-          "onApply": 3, "onTick": 8, "onRemove": 11},
-        {"id": 8, "type": "Sequence", "children": [3, 6, 9, 10]},
-        {"id": 9, "type": "VectorLength", "source": "Input.Aim", "output": "Length"},
-        {"id": 10, "type": "Damage", "source": "Input.Victim", "damageType": "True",
-          "expression": "Count * 100 + Input.Index * 10 * Length + OwnerAbility.Count"},
-        {"id": 11, "type": "Damage", "source": "Owner", "damageType": "True", "expression": "OwnerAbility.Count + Count + RemoveReason"}
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+        {"at": 0.4, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [-1, 0]}}
       ]
-    }},
+    },
+    {
+      "op": "graph",
+      "action": "start",
+      "id": 100201,
+      "cooldown": 0,
+      "graph": {
+        "variables": [{"name": "Count", "type": "Number"}],
+        "abilityWindupEndSeq": [1, 2],
+        "nodes": [
+          {"id": 1, "type": "CreateBuff", "source": "Caster", "buffId": 90000001},
+          {
+            "id": 2,
+            "type": "CreateProjectile",
+            "projectileType": "Linear",
+            "speed": 18,
+            "range": 14,
+            "width": 0.36,
+            "limit": 1,
+            "variables": [{"name": "Count", "type": "Number"}],
+            "onHit": 4
+          },
+          {"id": 4, "type": "Loop", "limit": 2, "expression": "1", "children": [5]},
+          {"id": 5, "type": "Sequence", "children": [6, 7]},
+          {"id": 6, "type": "Set", "output": "Count", "expression": "Count + 1"},
+          {
+            "id": 7,
+            "type": "CreateBuff",
+            "source": "HitTarget",
+            "inputs": [
+              {"name": "Index", "type": "Number", "value": "Count + HitIndex"},
+              {"name": "Victim", "type": "Target", "value": "HitTarget"},
+              {"name": "Aim", "type": "Vector", "value": "Direction"}
+            ],
+            "buffId": 90000007
+          }
+        ]
+      },
+      "buffDefinitions": [
+        {
+          "id": 90000001,
+          "name": "CreateBuffContexts 1",
+          "duration": 0.6,
+          "graph": {
+            "buffApplySeq": [3],
+            "buffRemoveSeq": [3],
+            "nodes": [{"id": 3, "type": "Set", "output": "OwnerAbility.Count", "expression": "OwnerAbility.Count + 1"}]
+          }
+        },
+        {
+          "id": 90000007,
+          "name": "CreateBuffContexts 7",
+          "duration": 0.3,
+          "tickInterval": 0.1,
+          "graph": {
+            "inputs": [{"name": "Index", "type": "Number"}, {"name": "Victim", "type": "Target"}, {"name": "Aim", "type": "Vector"}],
+            "variables": [{"name": "Count", "type": "Number"}, {"name": "Length", "type": "Number"}],
+            "buffApplySeq": [3],
+            "buffTickSeq": [8],
+            "buffRemoveSeq": [11],
+            "nodes": [
+              {"id": 3, "type": "Set", "output": "OwnerAbility.Count", "expression": "OwnerAbility.Count + 1"},
+              {"id": 6, "type": "Set", "output": "Count", "expression": "Count + 1"},
+              {"id": 8, "type": "Sequence", "children": [3, 6, 9, 10]},
+              {"id": 9, "type": "VectorLength", "source": "Input.Aim", "output": "Length"},
+              {
+                "id": 10,
+                "type": "Damage",
+                "source": "Input.Victim",
+                "damageType": "True",
+                "expression": "Count * 100 + Input.Index * 10 * Length + OwnerAbility.Count"
+              },
+              {"id": 11, "type": "Damage", "source": "Owner", "damageType": "True", "expression": "OwnerAbility.Count + Count + RemoveReason"}
+            ]
+          }
+        }
+      ]
+    },
     {"op": "until", "at": 0.6},
     {"op": "graph", "action": "damage", "as": "first"},
     {"op": "until", "at": 0.7},

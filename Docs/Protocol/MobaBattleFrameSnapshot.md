@@ -141,10 +141,10 @@ Attack（3）的 ActionSequence 对应当前普攻或技能动作，其他动画
 **冷却与弹道**　Cooldown1～3 和 NextAttackTime 为开局后的定点秒数。每名发射者的 Projectiles 按递增 ID 存放，最多 64 枚。
 每项按 AbilityId、ActionSequence、Damage、Id、LaunchTime、NodeId、Position、Slot、Step、TargetId 编码，共 48 字节。AbilityId 和 NodeId 均为 Int32，分别指向实际出手技能和该图中的 CreateProjectile。客户端可从任意飞行帧恢复表现。
 追踪弹的 TargetId 为当前敌人，Step 为零。普攻的 Damage 保留出手时攻击力的整数部分，技能追踪弹的 Damage 为零。弹射沿用原 ID，每跳更新 TargetId。命中时由技能图按定点输入计算伤害，包括强化箭的 1.5 倍系数。直线弹使用技能槽，Step 为下一步的表现位移，Damage 与 TargetId 为零。
-发射者死亡不会撤箭。客户端只插值显示。技能图局部变量、每枚弹道的输入快照和局部变量、原施法共享变量、命中去重表、剩余射程和积分余数由权威端维护并纳入模拟摘要。Buff 的实例 ID、来源和持有者、创建节点、生效与到期时间、周期次数、层数、输入、局部变量和原施法上下文也计入模拟摘要。
+发射者死亡不会撤箭。客户端只插值显示。技能图局部变量、每枚弹道的输入快照和局部变量、原施法共享变量、命中去重表、剩余射程和积分余数由权威端维护并纳入模拟摘要。Buff 的实例 ID、来源和持有者、Buff 配置 ID、动作绑定标志、生效与到期时间、周期次数、层数、输入、局部变量和原施法上下文也计入模拟摘要。
 
-**持续效果**　持有者的 Buffs 列表按局内 ID 递增，最多 32 项。每项按 AbilityId、End、Id、NodeId、OverrideBasicAttackId、OverrideOrder、Slot、SourceId、Stacks、Start 编码，共 37 字节。
-AbilityId 定位施加技能，NodeId 指向 CreateBuff。Start、End 为生效和到期的逻辑秒数，区间左闭右开。嘲讽与眩晕的 End 已按生效时的韧性缩短。刷新更新 End，保留 Id 和 Start。代理按列表还原表现，直接使用 Movement.Speed 中的有效移速。属性修正句柄和回调上下文只在权威模拟中维护。
+**持续效果**　持有者的 Buffs 列表按局内 ID 递增，最多 32 项。每项按 AbilityId、BuffId、End、Id、OverrideBasicAttackId、OverrideOrder、Slot、SourceId、Stacks、Start 编码，共 37 字节。
+AbilityId 定位施加技能，BuffId 指向独立 Buff 配置，Id 标识局内实例。校验时检查该技能能否直接或经由其他 Buff 施加此效果。原先使用创建节点 ID 的快照与新结构不兼容，旧录像需要重新生成。Start、End 为生效和到期的逻辑秒数，区间左闭右开。嘲讽与眩晕的 End 已按生效时的韧性缩短。刷新更新 End，保留 Id 和 Start。代理按列表还原表现，直接使用 Movement.Speed 中的有效移速。属性修正句柄和回调上下文只在权威模拟中维护。
 
 OverrideBasicAttackId 和 OverrideOrder 同为零表示该实例未提供普攻覆盖。OverrideOrder 为 Byte，按持有者当前各份覆盖的添加顺序从 1 连续编号，序号唯一。
 代理和预测实体按该序号恢复列表，序号最大的覆盖生效。撤销后再次添加的覆盖排在末尾。无覆盖时使用英雄默认普攻。

@@ -82,19 +82,7 @@
         "x": 1376,
         "y": 90,
         "source": "Enemy",
-        "duration": 2,
-        "control": "Slow",
-        "refreshSameSource": true,
-        "onApply": 6
-      },
-      {
-        "id": 6,
-        "type": "AddModifier",
-        "x": 1644,
-        "y": 145,
-        "attribute": "MoveSpeed",
-        "operation": "MultiplyCompound",
-        "expression": "0.65"
+        "buffId": 10020201
       }
     ]
   }

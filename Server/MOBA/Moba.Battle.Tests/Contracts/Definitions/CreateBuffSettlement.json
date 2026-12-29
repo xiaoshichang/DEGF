@@ -10,23 +10,39 @@
     {"seat": 7, "heroId": 1001, "position": [8, 0]}
   ]},
   "inputs": [
-    {"op": "schedule", "commands": [
-      {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}}
-    ]},
-    {"op": "graph", "action": "start", "id": 100201, "graph": {
-      "variables": [{"name": "Enemy", "type": "Target"}, {"name": "Count", "type": "Number"}],
-      "abilityWindupEndSeq": [1, 2, 3, 2],
-      "nodes": [
-        {"id": 1, "type": "GetTarget", "source": "NearestEnemy", "output": "Enemy"},
-        {"id": 2, "type": "CreateBuff", "source": "Enemy", "duration": 0.5, "onApply": 4, "onRemove": 5,
-          "variables": [{"name": "NextEnemy", "type": "Target"}]},
-        {"id": 3, "type": "Damage", "source": "Enemy", "damageType": "True", "expression": "2000"},
-        {"id": 4, "type": "Set", "output": "OwnerAbility.Count", "expression": "OwnerAbility.Count + 1"},
-        {"id": 5, "type": "Sequence", "children": [6, 7]},
-        {"id": 6, "type": "GetTarget", "source": "NearestEnemy", "output": "NextEnemy"},
-        {"id": 7, "type": "Damage", "source": "NextEnemy", "damageType": "True", "expression": "OwnerAbility.Count"}
+    {"op": "schedule", "commands": [{"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}}]},
+    {
+      "op": "graph",
+      "action": "start",
+      "id": 100201,
+      "graph": {
+        "variables": [{"name": "Enemy", "type": "Target"}, {"name": "Count", "type": "Number"}],
+        "abilityWindupEndSeq": [1, 2, 3, 2],
+        "nodes": [
+          {"id": 1, "type": "GetTarget", "source": "NearestEnemy", "output": "Enemy"},
+          {"id": 2, "type": "CreateBuff", "source": "Enemy", "buffId": 90000002},
+          {"id": 3, "type": "Damage", "source": "Enemy", "damageType": "True", "expression": "2000"}
+        ]
+      },
+      "buffDefinitions": [
+        {
+          "id": 90000002,
+          "name": "CreateBuffSettlement 2",
+          "duration": 0.5,
+          "graph": {
+            "variables": [{"name": "NextEnemy", "type": "Target"}],
+            "buffApplySeq": [4],
+            "buffRemoveSeq": [5],
+            "nodes": [
+              {"id": 4, "type": "Set", "output": "OwnerAbility.Count", "expression": "OwnerAbility.Count + 1"},
+              {"id": 5, "type": "Sequence", "children": [6, 7]},
+              {"id": 6, "type": "GetTarget", "source": "NearestEnemy", "output": "NextEnemy"},
+              {"id": 7, "type": "Damage", "source": "NextEnemy", "damageType": "True", "expression": "OwnerAbility.Count"}
+            ]
+          }
+        }
       ]
-    }},
+    },
     {"op": "until", "at": 0.2},
     {"op": "graph", "action": "damage", "as": "damage"},
     {"op": "graph", "action": "activeBuffs", "as": "afterDeath"},

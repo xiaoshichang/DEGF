@@ -1,0 +1,30 @@
+{
+  "id": 10020201,
+  "name": "北海箭雨·减速",
+  "duration": 2,
+  "control": "Slow",
+  "refreshSameSource": true,
+  "graph": {
+    "buffApplySeq": [
+      6
+    ],
+    "inputs": [
+      {
+        "name": "SpeedMultiplier",
+        "type": "Number",
+        "defaultValue": "0.65"
+      }
+    ],
+    "nodes": [
+      {
+        "id": 6,
+        "type": "AddModifier",
+        "x": 304,
+        "y": 24,
+        "attribute": "MoveSpeed",
+        "operation": "MultiplyCompound",
+        "expression": "Input.SpeedMultiplier"
+      }
+    ]
+  }
+}

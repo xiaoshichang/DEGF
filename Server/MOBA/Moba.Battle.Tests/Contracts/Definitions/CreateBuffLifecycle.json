@@ -9,27 +9,49 @@
     {"seat": 6, "heroId": 1001, "position": [6, 0]}
   ]},
   "inputs": [
-    {"op": "schedule", "commands": [
-      {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
-      {"at": 0.6, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 2000}
-    ]},
-    {"op": "graph", "action": "start", "id": 100201, "graph": {
-      "variables": [{"name": "N", "type": "Number"}, {"name": "Enemy", "type": "Target"}],
-      "abilityWindupEndSeq": [1, 2, 3, 3, 4],
-      "nodes": [
-        {"id": 1, "type": "GetTarget", "source": "NearestEnemy", "output": "Enemy"},
-        {"id": 2, "type": "Set", "output": "N", "expression": "10"},
-        {"id": 3, "type": "CreateBuff", "source": "Caster", "duration": 0.3,
-          "inputs": [{"name": "Base", "type": "Number", "value": "N"}],
-          "variables": [{"name": "N", "type": "Number"}],
-          "onApply": 5, "onRefresh": 6, "onStackChanged": 7, "onRemove": 8},
-        {"id": 4, "type": "Set", "output": "N", "expression": "50"},
-        {"id": 5, "type": "Set", "output": "N", "expression": "Input.Base"},
-        {"id": 6, "type": "Set", "output": "N", "expression": "N + 1"},
-        {"id": 7, "type": "Set", "output": "N", "expression": "N * StackCount"},
-        {"id": 8, "type": "Damage", "source": "OwnerAbility.Enemy", "damageType": "True", "expression": "N + RemoveReason"}
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+        {"at": 0.6, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 2000}
       ]
-    }},
+    },
+    {
+      "op": "graph",
+      "action": "start",
+      "id": 100201,
+      "graph": {
+        "variables": [{"name": "N", "type": "Number"}, {"name": "Enemy", "type": "Target"}],
+        "abilityWindupEndSeq": [1, 2, 3, 3, 4],
+        "nodes": [
+          {"id": 1, "type": "GetTarget", "source": "NearestEnemy", "output": "Enemy"},
+          {"id": 2, "type": "Set", "output": "N", "expression": "10"},
+          {"id": 3, "type": "CreateBuff", "source": "Caster", "inputs": [{"name": "Base", "type": "Number", "value": "N"}], "buffId": 90000003},
+          {"id": 4, "type": "Set", "output": "N", "expression": "50"}
+        ]
+      },
+      "buffDefinitions": [
+        {
+          "id": 90000003,
+          "name": "CreateBuffLifecycle 3",
+          "duration": 0.3,
+          "graph": {
+            "inputs": [{"name": "Base", "type": "Number"}],
+            "variables": [{"name": "N", "type": "Number"}],
+            "buffApplySeq": [5],
+            "buffRefreshSeq": [6],
+            "buffStackChangedSeq": [7],
+            "buffRemoveSeq": [8],
+            "nodes": [
+              {"id": 5, "type": "Set", "output": "N", "expression": "Input.Base"},
+              {"id": 6, "type": "Set", "output": "N", "expression": "N + 1"},
+              {"id": 7, "type": "Set", "output": "N", "expression": "N * StackCount"},
+              {"id": 8, "type": "Damage", "source": "OwnerAbility.Enemy", "damageType": "True", "expression": "N + RemoveReason"}
+            ]
+          }
+        }
+      ]
+    },
     {"op": "until", "at": 0.4},
     {"op": "graph", "action": "refreshBuff", "id": 1, "as": "refreshed"},
     {"op": "graph", "action": "stackBuff", "id": 1, "count": 3},

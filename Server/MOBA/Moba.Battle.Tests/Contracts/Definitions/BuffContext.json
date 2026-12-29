@@ -10,7 +10,7 @@
   ]},
   "inputs": [
     {"op": "start"},
-    {"op": "graph", "action": "apply", "owner": 6, "id": 100202, "values": [20], "as": "applied", "graph": {
+    {"op": "graph", "action": "apply", "owner": 6, "id": 100202, "values": [20], "as": "applied", "buffDefinitions": [{"id": 90000001, "name": "BuffContext", "duration": 1, "tickInterval": 0.1, "graph": {
       "inputs": [{"name": "Base", "type": "Number"}],
       "variables": [{"name": "N", "type": "Number"}],
       "buffApplySeq": [1], "buffRefreshSeq": [2], "buffStackChangedSeq": [3], "buffTickSeq": [4], "buffRemoveSeq": [5],
@@ -21,7 +21,7 @@
         {"id": 4, "type": "Damage", "source": "Owner", "damageType": "Physical", "expression": "N + TickIndex"},
         {"id": 5, "type": "Set", "expression": "N + RemoveReason", "output": "N"}
       ]
-    }},
+    }}]},
     {"op": "graph", "action": "refresh"},
     {"op": "graph", "action": "stack", "count": 2},
     {"op": "graph", "action": "tick", "index": 3},
@@ -29,9 +29,9 @@
     {"op": "graph", "action": "damage", "as": "damage"},
     {"op": "graph", "action": "remove", "reason": "Dispelled"},
     {"op": "graph", "action": "locals", "as": "removed"},
-    {"op": "graph", "action": "apply", "owner": 6, "id": 100202, "values": [], "as": "invalid", "graph": {
+    {"op": "graph", "action": "apply", "owner": 6, "id": 100202, "values": [], "as": "invalid", "buffDefinitions": [{"id": 90000001, "name": "BuffContext", "duration": 1, "graph": {
       "buffApplySeq": [1], "nodes": [{"id": 1, "type": "Condition", "expression": "TickIndex"}]
-    }}
+    }}]}
   ],
   "checks": {
     "applied": true,

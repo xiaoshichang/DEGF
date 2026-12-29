@@ -84,7 +84,7 @@ Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，�
 
 ## 技能特效
 
-[技能编辑器](MobaDemo.md#技能表现)将 Cue ID 保存到技能或节点的 `presentation`。客户端从[表现目录](../Client/MOBA/Assets/Moba/Asb/SkillArt/Cues/PresentationCues.asset)查找对应的 [GameplayCueConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Cues/PresentationCueCatalog.cs)。每个 Cue 按生命周期组织四组有序的 `CueAction`。特效模型、材质、拖尾形状和粒子曲线在 Prefab 资源中编辑。服务器只同步玩法状态和事件，修改特效不改变施法和伤害。
+[技能编辑器](MobaDemo.md#技能表现)将 Cue ID 保存到技能或节点的 `presentation`。Buff 的 Cue 在 **MOBA → Buff 编辑器 → 表现** 中绑定，客户端用快照里的 BuffId 查找独立定义。客户端从[表现目录](../Client/MOBA/Assets/Moba/Asb/SkillArt/Cues/PresentationCues.asset)查找对应的 [GameplayCueConfig](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Cues/PresentationCueCatalog.cs)。每个 Cue 按生命周期组织四组有序的 `CueAction`。特效模型、材质、拖尾形状和粒子曲线在 Prefab 资源中编辑。服务器只同步玩法状态和事件，修改特效不改变施法和伤害。
 
 每名英雄在普攻技能的 `presentation.commit` 绑定独立的 `Cue.Attack.<英雄名>.Release`。这些 Cue 初始使用相同的出手光环 Prefab，可在表现 Cue 编辑器内分别调整。远程普攻的 `CreateProjectile` 按 `Cue.Projectile.<英雄ID>` 绑定飞行 Cue。
 
@@ -114,13 +114,13 @@ Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，�
 | --- | --- | --- |
 | Ability | `windup` 前摇、`recovery` 后摇 | `commit` 普攻出手或技能提交、`hit` 近战普攻或范围逐目标命中、`abort` 阶段提前中止 |
 | CreateProjectile | `active` 随弹道飞行，留空时不显示飞行特效 | `hit` 每次接触、`destroy` 弹道消失 |
-| 状态规则和 CreateBuff | `active` 跟随持有者 | `refresh` 同一实例延长到期时间或层数变化、`remove` 实例消失 |
+| 状态规则和独立 Buff | `active` 跟随持有者 | `refresh` 同一实例延长到期时间或层数变化、`remove` 实例消失 |
 | Dash | `active` 滑步期间 | `land` 到达终点 |
 | Channel | `active` 在引导阶段按权威时间采样，完成或中断时移除 | 范围命中触发技能的 `hit` |
 
-`CreateProjectile.hit` 和 `CreateBuff.refresh` 可单独绑定。留空时各自使用 `active` 所引用 Cue 的 `Executed`。弹道销毁、Buff 移除及滑步完成有独立的结果绑定。同时配置宿主的 `Removed` 和结果绑定时两者都会执行，避免在两处重复放置同一动作。
+`CreateProjectile.hit` 和 Buff 的 `presentation.refresh` 可单独绑定。留空时各自使用 `active` 所引用 Cue 的 `Executed`。弹道销毁、Buff 移除及滑步完成有独立的结果绑定。同时配置宿主的 `Removed` 和结果绑定时两者都会执行，避免在两处重复放置同一动作。
 
-在表现 Cue 编辑器中，**Buff 实例策略**（`InstancingPolicy`）控制状态规则和 `CreateBuff` 的 `presentation.active` 持续表现。
+在表现 Cue 编辑器中，**Buff 实例策略**（`InstancingPolicy`）控制状态规则和独立 Buff 的 `presentation.active` 持续表现。
 
 - `PerInstance` 是默认值。每个 Buff 独立触发和结束。
 - `PerOwner` 让同一持有者的同一 Cue 共享一份表现。首个来源触发 `OnActive`，首次可见时触发一次 `WhileActive`，最后一个来源消失才触发 `Removed`。同帧替换来源沿用原实例和起点。参数取自最早仍存活的 Buff，负 `Start` 从当前最晚到期时间倒推。
@@ -129,11 +129,11 @@ Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，�
 
 ### 控制状态图标与表现
 
-在 **MOBA → 战斗规则编辑器 → 状态限制** 编辑[状态规则](../Data/MOBA/Json/BattleRules.json)。`iconPath` 指向[头顶图标](../Client/MOBA/Assets/Moba/Asb/UI/Status)的单张 Sprite。可选的 `presentation` 支持 `active`、`refresh`、`remove`。技能的 `CreateBuff.control` 引用状态后自动应用这些配置，节点自己的表现仍会叠加。两处指定相同的持续 Cue 时只启动一次。
+在 **MOBA → 战斗规则编辑器 → 状态限制** 编辑[状态规则](../Data/MOBA/Json/BattleRules.json)。`iconPath` 指向[头顶图标](../Client/MOBA/Assets/Moba/Asb/UI/Status)的单张 Sprite。可选的 `presentation` 支持 `active`、`refresh`、`remove`。独立 Buff 的 `control` 引用状态后自动应用这些配置，Buff 自己的表现仍会叠加。两处指定相同的持续 Cue 时只启动一次。
 
-[客户端](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Cues/BattlePresentationCues.cs)从显示时刻的权威 Buff 快照中挑选已配置图标的状态。每名英雄血条上方只显示一个气泡，优先级高者优先，同级取较晚生效者，同帧取较小的 Buff ID。状态结束时立即显示下一项，回放跳转也按该时刻的快照恢复。锁定和选敌提示排在气泡上方。图标互斥不影响状态的计时、行为仲裁和场景中的特效。
+[客户端](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Cues/BattlePresentationCues.cs)从显示时刻的权威 Buff 快照中挑选已配置图标的状态。每名英雄血条上方只显示一个气泡，优先级高者优先，同级取较晚生效者，同帧取较小的 Buff 实例 ID。状态结束时立即显示下一项，回放跳转也按该时刻的快照恢复。锁定和选敌提示排在气泡上方。图标互斥不影响状态的计时、行为仲裁和场景中的特效。
 
-例如[北海箭雨](../Data/MOBA/Json/Ability/100202.json)施加 `Slow`，状态规则统一绑定 `Cue.Buff.Slow`。该 Cue 使用 `PerOwner`。[SlowCueAction](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Cues/SlowCueAction.cs) 根据持有者的实际位移拉出冰蓝拖痕，停步时收回。移速数值由技能图的 `AddModifier` 控制。
+例如[北海箭雨](../Data/MOBA/Json/Ability/100202.json)施加 `Slow`，状态规则统一绑定 `Cue.Buff.Slow`。该 Cue 使用 `PerOwner`。[SlowCueAction](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Cues/SlowCueAction.cs) 根据持有者的实际位移拉出冰蓝拖痕，停步时收回。移速数值由[减速 Buff 图](../Data/MOBA/Json/Buff/10020201.json)的 `AddModifier` 控制。
 
 ### 动作和参数
 

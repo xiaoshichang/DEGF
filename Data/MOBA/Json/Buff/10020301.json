@@ -1,0 +1,49 @@
+{
+  "id": 10020301,
+  "name": "驰步连珠·强化普攻",
+  "duration": 5,
+  "refreshSameSource": true,
+  "graph": {
+    "buffApplySeq": [
+      5
+    ],
+    "buffBasicAttackRecoveryStartSeq": [
+      6
+    ],
+    "nodes": [
+      {
+        "id": 5,
+        "type": "AddBasicAttackOverride",
+        "x": 304,
+        "y": 24,
+        "abilityId": 100204
+      },
+      {
+        "id": 6,
+        "type": "Sequence",
+        "x": 304,
+        "y": 219,
+        "children": [
+          7,
+          8
+        ]
+      },
+      {
+        "id": 7,
+        "type": "Condition",
+        "x": 572,
+        "y": 219,
+        "expression": "IsAttackOverride"
+      },
+      {
+        "id": 8,
+        "type": "RemoveSelf",
+        "x": 840,
+        "y": 219
+      }
+    ]
+  },
+  "presentation": {
+    "active": "Cue.Buff.EmpoweredAttack"
+  }
+}

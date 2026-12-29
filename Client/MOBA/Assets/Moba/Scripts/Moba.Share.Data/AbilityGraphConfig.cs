@@ -32,7 +32,7 @@ namespace Moba.Share.Data
             }
         }
 
-        internal AbilityGraphDefinition Build(AbilityConfig ability)
+        internal AbilityGraphDefinition Build(AbilityConfig ability, Func<int, BuffGraphDefinition> resolve)
         {
             if (ability.InputMode is nameof(AbilityInputMode.Charge) or nameof(AbilityInputMode.Toggle)
                 || ability.Conflict?.Group == AbilityActivationGroup.Independent || ability.MaxCharges != 0)
@@ -45,7 +45,7 @@ namespace Moba.Share.Data
                 sequences[i] = Sequence((AbilityCallback)i);
             }
             var graph = new AbilityGraphDefinition(AbilityVariableConfig.Build(Variables), sequences,
-                AbilityNodeConfig.Build(Nodes), Enum.Parse<AbilityTargetType>(ability.TargetType),
+                AbilityNodeConfig.Build(Nodes, resolve), Enum.Parse<AbilityTargetType>(ability.TargetType),
                 ability.IsBasicAttack ? Enum.Parse<BasicAttackType>(ability.AttackType) : null);
             if (graph.HasChannel && (ability.ManaCostTiming != AbilityCastTiming.WindupEnd ||
                 ability.CooldownStartTiming != AbilityCastTiming.WindupEnd ||
@@ -79,8 +79,8 @@ namespace Moba.Share.Data
     [Serializable, DataContract]
     public sealed class BuffGraphConfig
     {
-        [DataMember(Name = "inputs", Order = 0)] public AbilityVariableConfig[] Inputs;
-        [DataMember(Name = "variables", Order = 1)] public AbilityVariableConfig[] Variables;
+        [DataMember(Name = "inputs", Order = 0, EmitDefaultValue = false)] public BuffInputConfig[] Inputs;
+        [DataMember(Name = "variables", Order = 1, EmitDefaultValue = false)] public AbilityVariableConfig[] Variables;
         /// <summary>OnApply 的节点序列。新实例生效时初始化局部变量或执行一次性效果。详见 <see cref="BuffGraph.Apply"/>。</summary>
         [DataMember(Name = "buffApplySeq", Order = 2, EmitDefaultValue = false)] public int[] BuffApplySeq;
         /// <summary>OnRefresh 的节点序列。已有实例续期后执行，保留原有层数和周期进度。详见 <see cref="BuffGraph.Refresh"/>。</summary>
@@ -93,10 +93,42 @@ namespace Moba.Share.Data
         [DataMember(Name = "buffRemoveSeq", Order = 6, EmitDefaultValue = false)] public int[] BuffRemoveSeq;
         /// <summary>普攻出手逻辑执行完、进入后摇前的节点序列。详见 <see cref="BuffGraph.OnBasicAttackRecoveryStart"/>。</summary>
         [DataMember(Name = "buffBasicAttackRecoveryStartSeq", Order = 8, EmitDefaultValue = false)] public int[] BuffBasicAttackRecoveryStartSeq;
-        [DataMember(Name = "nodes", Order = 7, IsRequired = true)] public AbilityNodeConfig[] Nodes;
+        [DataMember(Name = "buffWallHitSeq", Order = 9, EmitDefaultValue = false)] public int[] BuffWallHitSeq;
+        [DataMember(Name = "nodes", Order = 7, IsRequired = true)] public AbilityNodeConfig[] Nodes = Array.Empty<AbilityNodeConfig>();
 
-        public BuffGraphDefinition Build() => new(AbilityVariableConfig.Build(Variables), AbilityVariableConfig.Build(Inputs),
-            new[] { BuffApplySeq, BuffRefreshSeq, BuffStackChangedSeq, BuffTickSeq, BuffRemoveSeq, BuffBasicAttackRecoveryStartSeq }, AbilityNodeConfig.Build(Nodes));
+        public ref int[] Sequence(BuffCallback callback)
+        {
+            switch (callback)
+            {
+                case BuffCallback.BuffApplySeq: return ref BuffApplySeq;
+                case BuffCallback.BuffRefreshSeq: return ref BuffRefreshSeq;
+                case BuffCallback.BuffStackChangedSeq: return ref BuffStackChangedSeq;
+                case BuffCallback.BuffTickSeq: return ref BuffTickSeq;
+                case BuffCallback.BuffRemoveSeq: return ref BuffRemoveSeq;
+                case BuffCallback.BuffBasicAttackRecoveryStartSeq: return ref BuffBasicAttackRecoveryStartSeq;
+                case BuffCallback.BuffWallHitSeq: return ref BuffWallHitSeq;
+                default: throw new ArgumentOutOfRangeException(nameof(callback));
+            }
+        }
+
+        internal BuffGraphDefinition Build(BuffConfig buff, Func<int, BuffGraphDefinition> resolve)
+        {
+            var sequences = new int[(int)BuffCallback.BuffWallHitSeq + 1][];
+            for (int i = 0; i < sequences.Length; ++i)
+            {
+                sequences[i] = Sequence((BuffCallback)i);
+            }
+            var nodes = Nodes is { Length: 0 } ? Array.Empty<AbilityNodeDefinition>() : AbilityNodeConfig.Build(Nodes, resolve);
+            return new BuffGraphDefinition(AbilityVariableConfig.Build(Variables), AbilityVariableConfig.Build(Inputs), sequences, nodes,
+                buff.Id, (FixedPoint)buff.Duration, (FixedPoint)buff.TickInterval,
+                buff.RefreshSameSource, buff.Control, buff.Tags);
+        }
+    }
+
+    [Serializable, DataContract]
+    public sealed class BuffInputConfig : AbilityVariableConfig
+    {
+        [DataMember(Name = "defaultValue", Order = 2, EmitDefaultValue = false)] public string DefaultValue;
     }
 
     [Serializable, DataContract]
@@ -118,7 +150,8 @@ namespace Moba.Share.Data
             for (int i = 0; i < result.Length; ++i)
             {
                 var item = declarations[i] ?? throw new InvalidDataException("变量声明不能为空。");
-                result[i] = new AbilityVariableDefinition(item.Name, item.Type, (item as GraphInputConfig)?.Value);
+                string value = item is BuffInputConfig buff ? buff.DefaultValue : (item as GraphInputConfig)?.Value;
+                result[i] = new AbilityVariableDefinition(item.Name, item.Type, value);
             }
             return result;
         }
@@ -179,7 +212,7 @@ namespace Moba.Share.Data
         [NodeField("可选，同一 Buff 实例内区分大小写", AbilityNodeKind.AddModifier)]
         [NodeField("必填，与当前 Buff 内 AddModifier 的 key 一致，区分大小写", AbilityNodeKind.RemoveModifier)]
         [DataMember(Name = "key", Order = 34, EmitDefaultValue = false)] public string Key;
-        [NodeField("覆盖持有者普攻的技能 ID，可在 CreateBuff 除 OnRemove 外的回调中使用。", AbilityNodeKind.AddBasicAttackOverride)]
+        [NodeField("覆盖持有者普攻的技能 ID，可在 Buff 图除 OnRemove 外的回调中使用。", AbilityNodeKind.AddBasicAttackOverride)]
         [DataMember(Name = "abilityId", Order = 32, EmitDefaultValue = false)] public int AbilityId;
         [NodeField("定点表达式", AbilityNodeKind.Set, AbilityNodeKind.Condition, AbilityNodeKind.Loop, AbilityNodeKind.Branch, AbilityNodeKind.Damage)]
         [NodeField("修正数值，每次执行时按当前 Buff 上下文计算", AbilityNodeKind.AddModifier)]
@@ -191,14 +224,10 @@ namespace Moba.Share.Data
         [DataMember(Name = "onAbsorb", Order = 37, EmitDefaultValue = false)] public int OnAbsorb;
         [NodeField("OnBreak", AbilityNodeKind.AddShield, Port = true)]
         [DataMember(Name = "onBreak", Order = 38, EmitDefaultValue = false)] public int OnBreak;
-        [NodeField("控制类型，留空表示普通 Buff。控制免疫会拦截整份控制 Buff。", AbilityNodeKind.CreateBuff, Choices = typeof(BattleStatusKind))]
-        [DataMember(Name = "control", Order = 39, EmitDefaultValue = false)] public string Control;
-        [NodeField("被推者触墙时执行，仅适用于 Knockback。", AbilityNodeKind.CreateBuff, Port = true)]
-        [DataMember(Name = "onWallHit", Order = 40, EmitDefaultValue = false)] public int OnWallHit;
+        [NodeField("独立 Buff 配置", AbilityNodeKind.CreateBuff)]
+        [DataMember(Name = "buffId", Order = 39, EmitDefaultValue = false)] public int BuffId;
         [NodeField("进入后摇或中断时撤掉本次施法创建的效果", AbilityNodeKind.CreateBuff)]
         [DataMember(Name = "bindToAction", Order = 41, EmitDefaultValue = false)] public bool BindToAction;
-        [NodeField("持有期间授予的状态标签", AbilityNodeKind.CreateBuff)]
-        [DataMember(Name = "tags", Order = 42, EmitDefaultValue = false)] public string[] Tags;
         [NodeField("OnStart", AbilityNodeKind.Dash, AbilityNodeKind.Channel, Port = true)]
         [DataMember(Name = "onStart", Order = 43, EmitDefaultValue = false)] public int OnStart;
         [NodeField("弹射半径（米）", AbilityNodeKind.CreateProjectile)]
@@ -231,43 +260,20 @@ namespace Moba.Share.Data
         [DataMember(Name = "onHit", Order = 14, EmitDefaultValue = false)] public int OnHit;
         [NodeField("OnDestroy", AbilityNodeKind.CreateProjectile, Port = true)]
         [DataMember(Name = "onDestroy", Order = 15, EmitDefaultValue = false)] public int OnDestroy;
-        [NodeField("同一施法者、技能和节点再次施加时刷新已有实例", AbilityNodeKind.CreateBuff)]
-        [DataMember(Name = "refreshSameSource", Order = 29, EmitDefaultValue = false)] public bool RefreshSameSource;
-        [NodeField("持续时间（秒）", AbilityNodeKind.CreateBuff)]
-        [DataMember(Name = "duration", Order = 22, EmitDefaultValue = false)] public double Duration;
-        [NodeField("周期间隔（秒）", AbilityNodeKind.CreateBuff, AbilityNodeKind.Channel)]
+        [NodeField("周期间隔（秒）", AbilityNodeKind.Channel)]
         [DataMember(Name = "tickInterval", Order = 23, EmitDefaultValue = false)] public double TickInterval;
-        /// <summary>OnApply 的入口节点 ID。新实例生效时初始化局部变量或执行一次性效果。详见 <see cref="BuffGraph.Apply"/>。</summary>
-        [NodeField("持有者在结算时仍存活，新实例才生效并触发一次。\n此时 StackCount 为 1，可用 Input 初始化局部变量，或用 AddBasicAttackOverride 覆盖普攻。\n" +
-            "启用 RefreshSameSource 且找到同源实例时改触发 OnRefresh。", AbilityNodeKind.CreateBuff, Port = true)]
-        [DataMember(Name = "onApply", Order = 24, EmitDefaultValue = false)] public int OnApply;
-        /// <summary>OnRefresh 的入口节点 ID。已有实例续期后执行，保留原有层数和周期进度。详见 <see cref="BuffGraph.Refresh"/>。</summary>
-        [NodeField("按 ID 调用 Refresh 或同源续期后触发。到期时间更新为当前时间加本次有效时长。\n保留输入、局部变量、层数和周期进度。不会重新触发 OnApply。", AbilityNodeKind.CreateBuff, Port = true)]
-        [DataMember(Name = "onRefresh", Order = 25, EmitDefaultValue = false)] public int OnRefresh;
-        /// <summary>OnStackChanged 的入口节点 ID。层数变化后按新的 StackCount 更新效果。详见 <see cref="BuffGraph.StackChanged"/>。</summary>
-        [NodeField("SetStacks 改变层数后触发。StackCount 是新的总层数。\n初始赋层和重复设置相同层数均不触发。改层不会自动续期。", AbilityNodeKind.CreateBuff, Port = true)]
-        [DataMember(Name = "onStackChanged", Order = 26, EmitDefaultValue = false)] public int OnStackChanged;
-        /// <summary>OnTick 的入口节点 ID。每个周期执行一次，仅此入口可读 TickIndex。详见 <see cref="BuffGraph.Tick"/>。</summary>
         [NodeField("引导满一个间隔后首次触发，TickIndex 从 1 开始。最后一次触发后执行 OnComplete。", AbilityNodeKind.Channel, Port = true)]
-        [NodeField("生效满一个 tickInterval 后首次触发，TickIndex 从 1 开始，仅在此回调可读。\n刷新保留周期进度。与到期同帧时只触发 OnRemove。", AbilityNodeKind.CreateBuff, Port = true)]
         [DataMember(Name = "onTick", Order = 27, EmitDefaultValue = false)] public int OnTick;
-        /// <summary>OnRemove 的入口节点 ID。实例移除时收尾，仅此入口可读 RemoveReason。详见 <see cref="BuffGraph.Remove"/>。</summary>
-        [NodeField("到期、持有者死亡、RemoveSelf 消耗或主动移除时触发一次。仅在此回调可读 RemoveReason。\n仍可读取最后的层数和局部变量。整局卸载时跳过此回调。", AbilityNodeKind.CreateBuff, Port = true)]
-        [DataMember(Name = "onRemove", Order = 28, EmitDefaultValue = false)] public int OnRemove;
-        /// <summary>持有者普攻出手逻辑执行完、进入后摇前触发。参见 <see cref="BuffGraph.OnBasicAttackRecoveryStart"/>。</summary>
-        [NodeField("普攻出手逻辑执行完、进入后摇前触发。取消前摇不触发，失明出手仍触发，不等待弹道命中。\n可读取 AttackTarget、AttackDamage。IsAttackOverride 为 1 表示本击使用了当前 Buff 的普攻覆盖。", AbilityNodeKind.CreateBuff, Port = true)]
-        [DataMember(Name = "onBasicAttackRecoveryStart", Order = 31, EmitDefaultValue = false)] public int OnBasicAttackRecoveryStart;
         [NodeField("创建时按值传入", AbilityNodeKind.CreateProjectile, AbilityNodeKind.CreateBuff)]
         [DataMember(Name = "inputs", Order = 20, EmitDefaultValue = false)] public GraphInputConfig[] Inputs;
-        [NodeField("每个 Buff 的局部变量", AbilityNodeKind.CreateBuff)]
         [NodeField("每枚弹道的局部变量", AbilityNodeKind.CreateProjectile)]
         [DataMember(Name = "variables", Order = 21, EmitDefaultValue = false)] public AbilityVariableConfig[] Variables;
-        [NodeField("表现绑定", AbilityNodeKind.CreateProjectile, AbilityNodeKind.CreateBuff, AbilityNodeKind.Dash, AbilityNodeKind.Channel)]
+        [NodeField("表现绑定", AbilityNodeKind.CreateProjectile, AbilityNodeKind.Dash, AbilityNodeKind.Channel)]
         [DataMember(Name = "presentation", Order = 32, EmitDefaultValue = false)] public PresentationBindings Presentation;
         [NodeField("卡片摘要")]
         [DataMember(Name = "summary", Order = 16, EmitDefaultValue = false)] public string Summary;
 
-        internal static AbilityNodeDefinition[] Build(AbilityNodeConfig[] nodes)
+        internal static AbilityNodeDefinition[] Build(AbilityNodeConfig[] nodes, Func<int, BuffGraphDefinition> resolve)
         {
             if (nodes == null || nodes.Length is 0 or > 128)
             {
@@ -282,20 +288,23 @@ namespace Moba.Share.Data
                 {
                     throw new InvalidDataException($"节点 {n.Id} 的速度、射程、宽度或弹射半径无效。");
                 }
-                if (!AbilityConfig.ValidNumber(n.Duration) || !AbilityConfig.ValidNumber(n.TickInterval))
+                if (!AbilityConfig.ValidNumber(n.TickInterval))
                 {
-                    throw new InvalidDataException($"节点 {n.Id} 的持续时间或周期间隔无效。");
+                    throw new InvalidDataException($"节点 {n.Id} 的周期间隔无效。");
+                }
+                bool createsBuff = n.Type == nameof(AbilityNodeKind.CreateBuff);
+                if (createsBuff ? n.BuffId <= 0 || n.Presentation != null || n.Variables != null : n.BuffId != 0)
+                {
+                    throw new InvalidDataException($"节点 {n.Id} 的 Buff 引用无效，局部变量和表现请在独立 Buff 中配置。");
                 }
                 result[i] = new AbilityNodeDefinition(n.Id, n.Type, n.Children, n.Output, n.Source, n.Attribute, n.Expression,
                     n.Limit, (FixedPoint)n.Speed, n.DamageType, n.Penetration, n.OnLaunch, n.OnHit, n.OnDestroy,
                     AbilityVariableConfig.Build(n.Inputs), AbilityVariableConfig.Build(n.Variables),
                     n.ProjectileType, (FixedPoint)n.Range, (FixedPoint)n.Width,
-                    duration: (FixedPoint)n.Duration, tickInterval: (FixedPoint)n.TickInterval,
-                    onApply: n.OnApply, onRefresh: n.OnRefresh, onStackChanged: n.OnStackChanged, onTick: n.OnTick, onRemove: n.OnRemove,
-                    onBasicAttackRecoveryStart: n.OnBasicAttackRecoveryStart, refreshSameSource: n.RefreshSameSource,
+                    buff: createsBuff ? resolve(n.BuffId) : null, tickInterval: (FixedPoint)n.TickInterval, onTick: n.OnTick,
                     abilityId: n.AbilityId, operation: n.Operation, key: n.Key,
-                    shieldType: n.ShieldType, onAbsorb: n.OnAbsorb, onBreak: n.OnBreak, control: n.Control, onWallHit: n.OnWallHit,
-                    bindToAction: n.BindToAction, tags: n.Tags, onStart: n.OnStart,
+                    shieldType: n.ShieldType, onAbsorb: n.OnAbsorb, onBreak: n.OnBreak,
+                    bindToAction: n.BindToAction, onStart: n.OnStart,
                     bounceRadius: (FixedPoint)n.BounceRadius, tickCount: n.TickCount, onComplete: n.OnComplete, onInterrupt: n.OnInterrupt);
             }
             return result;

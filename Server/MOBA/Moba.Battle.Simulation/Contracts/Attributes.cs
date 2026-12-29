@@ -126,7 +126,7 @@ internal sealed partial class ContractRun
             movementBlocked = state.Movement.IsBlocked, action = state.Action.ActionSequence, command = state.Action.CommandSeq,
             actionPoint = Position(state.Action.Point), buffCount = state.BuffCount,
             buffs = Enumerable.Range(0, state.BuffCount).Select(state.Buff).Select(p => new
-                { id = p.Id, source = p.SourceId, node = p.NodeId, start = (decimal)p.Start, end = (decimal)p.End, stacks = p.Stacks }),
+                { id = p.Id, source = p.SourceId, buffId = p.BuffId, start = (decimal)p.Start, end = (decimal)p.End, stacks = p.Stacks }),
             skill2CooldownEnd = (decimal)state.CooldownEnd(AbilitySlot.Skill2),
             skill3CooldownEnd = (decimal)state.CooldownEnd(AbilitySlot.Skill3),
             skill1CooldownEnd = (decimal)h.Abilities[AbilitySlot.Skill1].CooldownEnd, actionSlot = state.Action.Slot.ToString(),

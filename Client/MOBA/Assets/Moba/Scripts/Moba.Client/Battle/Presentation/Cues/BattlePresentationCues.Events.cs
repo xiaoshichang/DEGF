@@ -148,7 +148,7 @@ namespace Moba.Client
                     continue;
                 }
                 var buff = removed ? old : next;
-                var layers = _buffs[(buff.AbilityId, buff.NodeId)].cues;
+                var layers = _buffs[buff.BuffId].cues;
                 if (layers.Length == 0)
                 {
                     continue;
@@ -198,7 +198,7 @@ namespace Moba.Client
             for (int i = 0; i < state.BuffCount; ++i)
             {
                 var buff = state.Buff(i);
-                foreach (var binding in _buffs[(buff.AbilityId, buff.NodeId)].cues)
+                foreach (var binding in _buffs[buff.BuffId].cues)
                 {
                     if (binding.Active == cue.Id)
                     {
@@ -321,7 +321,7 @@ namespace Moba.Client
                 for (int i = 0; i < state.BuffCount; ++i)
                 {
                     var current = state.Buff(i);
-                    foreach (var binding in _buffs[(current.AbilityId, current.NodeId)].cues)
+                    foreach (var binding in _buffs[current.BuffId].cues)
                     {
                         var buff = current;
                         var cue = Find(binding.Active);

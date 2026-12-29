@@ -107,6 +107,10 @@ namespace Moba.Editor
                 {
                     ValidateBindings(ability, _draft);
                 }
+                foreach (var buff in BuffConfigLoader.LoadAll(HeroEditorWindow.DataRoot).Values)
+                {
+                    ValidateBindings(buff, _draft);
+                }
                 ValidateStatusBindings(BattleRulesConfigLoader.Load(HeroEditorWindow.DataRoot), _draft);
                 var asset = Catalog;
                 Undo.RecordObject(asset, "Save presentation cues");
@@ -394,6 +398,9 @@ namespace Moba.Editor
                 Check(row.Presentation, nameof(AbilityNodeKind.CreateBuff), $"状态 {row.Status}", catalog);
             }
         }
+
+        internal static void ValidateBindings(BuffConfig buff, PresentationCueCatalog catalog) =>
+            Check(buff.Presentation, nameof(AbilityNodeKind.CreateBuff), $"Buff {buff.Id}", catalog);
 
         internal static void ValidateBindings(AbilityConfig skill, PresentationCueCatalog catalog)
         {

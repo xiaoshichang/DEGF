@@ -55,7 +55,6 @@
         "x": 304,
         "y": 24,
         "source": "Caster",
-        "duration": 5,
         "bindToAction": true,
         "inputs": [
           {
@@ -64,97 +63,7 @@
             "value": "CastVector"
           }
         ],
-        "variables": [
-          {
-            "name": "MaxHP",
-            "type": "Number"
-          }
-        ],
-        "onApply": 2,
-        "presentation": {
-          "active": "Cue.Buff.Guard"
-        }
-      },
-      {
-        "id": 2,
-        "type": "Sequence",
-        "x": 584,
-        "y": 24,
-        "children": [
-          3,
-          4,
-          5,
-          6
-        ]
-      },
-      {
-        "id": 3,
-        "type": "ReadAttribute",
-        "x": 864,
-        "y": 24,
-        "source": "Owner",
-        "attribute": "MaxHealth",
-        "output": "MaxHP"
-      },
-      {
-        "id": 4,
-        "type": "AddModifier",
-        "x": 1144,
-        "y": 24,
-        "attribute": "Armor",
-        "operation": "AddBase",
-        "expression": "25"
-      },
-      {
-        "id": 5,
-        "type": "AddModifier",
-        "x": 1424,
-        "y": 24,
-        "attribute": "Tenacity",
-        "operation": "AddBase",
-        "expression": "0.3"
-      },
-      {
-        "id": 6,
-        "type": "AddShield",
-        "x": 1704,
-        "y": 24,
-        "shieldType": "Universal",
-        "expression": "120 + 0.1 * MaxHP",
-        "onAbsorb": 7,
-        "onBreak": 10
-      },
-      {
-        "id": 7,
-        "type": "Sequence",
-        "x": 1984,
-        "y": 24,
-        "children": [
-          8,
-          9
-        ]
-      },
-      {
-        "id": 8,
-        "type": "Condition",
-        "x": 2264,
-        "y": 24,
-        "expression": "IsBasicAttack && !IsDerived && dot(Input.ShieldDirection, IncomingDirection) >= 0.5"
-      },
-      {
-        "id": 9,
-        "type": "Damage",
-        "x": 2544,
-        "y": 24,
-        "source": "Attacker",
-        "damageType": "Magical",
-        "expression": "AbsorbedDamage * 0.25"
-      },
-      {
-        "id": 10,
-        "type": "RemoveSelf",
-        "x": 1984,
-        "y": 269
+        "buffId": 10010101
       }
     ]
   }

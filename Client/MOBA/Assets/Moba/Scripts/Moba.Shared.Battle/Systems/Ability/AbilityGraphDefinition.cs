@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Globalization;
 using FixedNumerics;
 
 namespace Moba.Battle
@@ -127,15 +128,19 @@ namespace Moba.Battle
         internal readonly GraphScope Scope;
         private readonly AbilityVariableDefinition[] _variables, _inputs, _ownerVariables;
 
-        internal GraphSlots WithScope(GraphScope scope) => new(scope, _variables, _inputs, _ownerVariables);
+        private readonly HashSet<(string Name, AbilityVariableType Type)> _ownerReferences;
+
+        internal GraphSlots WithScope(GraphScope scope) => new(scope, _variables, _inputs, _ownerVariables, ownerReferences: _ownerReferences);
 
         internal GraphSlots(GraphScope scope, AbilityVariableDefinition[] variables, AbilityVariableDefinition[] inputs,
-            AbilityVariableDefinition[] ownerVariables = null, bool basicAttack = false)
+            AbilityVariableDefinition[] ownerVariables = null, bool basicAttack = false,
+            HashSet<(string Name, AbilityVariableType Type)> ownerReferences = null)
         {
             Scope = scope;
             _variables = variables;
             _inputs = inputs;
             _ownerVariables = ownerVariables;
+            _ownerReferences = ownerReferences;
             if (variables.Length + inputs.Length > 64)
             {
                 throw new InvalidDataException("输入和局部变量总数不能超过 64。");
@@ -195,7 +200,17 @@ namespace Moba.Battle
         {
             if (name == null || !_slots.TryGetValue(name, out var slot))
             {
-                throw new InvalidDataException($"{Scope} 中没有可读的 {type}「{name}」。");
+                // 独立 Buff 可由不同技能创建。先记录用到的原施法变量，再逐个校验所有调用方的声明。
+                const string prefix = "OwnerAbility.";
+                if (_ownerReferences == null || name?.StartsWith(prefix, StringComparison.Ordinal) != true)
+                {
+                    throw new InvalidDataException($"{Scope} 中没有可读的 {type}「{name}」。");
+                }
+                string key = name.Substring(prefix.Length);
+                _ownerReferences.Add((key, type));
+                slot = (type, (c, value) => c.Cast.Write(c.Cast.Variables.Index(key), value),
+                    c => c.Cast.Variables[c.Cast.Variables.Index(key)]);
+                _slots.Add(name, slot);
             }
             if (slot.Type != type)
             {
@@ -226,21 +241,16 @@ namespace Moba.Battle
     {
         internal readonly int Id, Limit, Penetration, OnLaunch, OnHit, OnDestroy;
         internal readonly AbilityNodeKind Kind;
-        internal readonly FixedPoint Speed, Range, Width, Duration, TickInterval, BounceRadius;
-        internal readonly int[] BuffPorts;
-        internal readonly bool RefreshSameSource;
+        internal readonly FixedPoint Speed, Range, Width, TickInterval, BounceRadius;
+        internal readonly BuffGraphDefinition Buff;
         internal readonly int AbilityId;
         internal readonly ProjectileType ProjectileType;
         internal readonly int[] Children;
         internal readonly AbilityVariableDefinition[] Inputs, Variables;
         internal readonly string Output, Source, Attribute, Expression, DamageType;
         internal readonly string Operation, Key, ShieldType;
-        internal readonly BattleStatusKind? Control;
         internal readonly int OnAbsorb, OnBreak, OnStart, OnTick, TickCount, OnComplete, OnInterrupt;
         internal readonly bool BindToAction;
-        internal readonly BattleTagContainer Tags;
-        internal bool ScalesWithTenacity => Control is BattleStatusKind.Root or BattleStatusKind.Silence or BattleStatusKind.Disarm
-            or BattleStatusKind.Stun or BattleStatusKind.Taunt;
 
         internal static T Parse<T>(string text) where T : struct, Enum
         {
@@ -255,39 +265,25 @@ namespace Moba.Battle
             string expression, int limit, FixedPoint speed, string damageType, int penetration, int onLaunch, int onHit, int onDestroy,
             AbilityVariableDefinition[] inputs = null, AbilityVariableDefinition[] variables = null,
             string projectileType = null, FixedPoint range = default, FixedPoint width = default,
-            FixedPoint duration = default, FixedPoint tickInterval = default,
-            int onApply = 0, int onRefresh = 0, int onStackChanged = 0, int onTick = 0, int onRemove = 0,
-            bool refreshSameSource = false,
-            int abilityId = 0, int onBasicAttackRecoveryStart = 0, string operation = null, string key = null,
-            string shieldType = null, int onAbsorb = 0, int onBreak = 0, string control = null, int onWallHit = 0,
-            bool bindToAction = false, string[] tags = null, int onStart = 0,
+            BuffGraphDefinition buff = null, FixedPoint tickInterval = default, int onTick = 0,
+            int abilityId = 0, string operation = null, string key = null,
+            string shieldType = null, int onAbsorb = 0, int onBreak = 0, bool bindToAction = false, int onStart = 0,
             FixedPoint bounceRadius = default, int tickCount = 0, int onComplete = 0, int onInterrupt = 0)
         {
             Id = id;
             Kind = Parse<AbilityNodeKind>(type);
             if (Kind != AbilityNodeKind.AddShield && (shieldType != null || onAbsorb != 0 || onBreak != 0)
                 || Kind is not (AbilityNodeKind.Dash or AbilityNodeKind.Channel) && onStart != 0
-                || Kind != AbilityNodeKind.CreateBuff && (control != null || onWallHit != 0 || bindToAction || tags is { Length: > 0 })
-                || bindToAction && refreshSameSource)
+                || (Kind == AbilityNodeKind.CreateBuff) != (buff != null)
+                || bindToAction && (buff == null || buff.RefreshSameSource))
             {
-                throw new InvalidDataException($"节点 {id} 的护盾、控制或动作绑定配置无效。");
+                throw new InvalidDataException($"节点 {id} 的护盾、Buff 引用或动作绑定配置无效。");
             }
+            Buff = buff;
             ShieldType = shieldType;
             OnAbsorb = onAbsorb;
             OnBreak = onBreak;
-            if (control != null)
-            {
-                Control = Parse<BattleStatusKind>(control);
-                if (!BattleStatusRule.SupportsBuff(Control.Value))
-                {
-                    throw new InvalidDataException($"节点 {id} 尚不支持控制 {control}。");
-                }
-            }
-            if (onWallHit != 0 && Control != BattleStatusKind.Knockback)
-            {
-                throw new InvalidDataException($"节点 {id} 只有 Knockback 可以配置 OnWallHit。");
-            }
-            if (Kind != AbilityNodeKind.Channel && (tickCount != 0 || onComplete != 0 || onInterrupt != 0))
+            if (Kind != AbilityNodeKind.Channel && (tickInterval != 0 || onTick != 0 || tickCount != 0 || onComplete != 0 || onInterrupt != 0))
             {
                 throw new InvalidDataException($"节点 {id} 不支持引导配置。");
             }
@@ -297,7 +293,6 @@ namespace Moba.Battle
             OnComplete = onComplete;
             OnInterrupt = onInterrupt;
             BindToAction = bindToAction;
-            Tags = BattleTagContainer.Parse(tags, BattleTags.State);
             Children = children == null ? Array.Empty<int>() : (int[])children.Clone();
             Output = output;
             Source = source;
@@ -320,24 +315,12 @@ namespace Moba.Battle
             Speed = speed;
             Range = range;
             Width = width;
-            RefreshSameSource = refreshSameSource;
             AbilityId = abilityId;
             if (Kind == AbilityNodeKind.AddBasicAttackOverride ? abilityId <= 0 : abilityId != 0)
             {
                 throw new InvalidDataException($"节点 {id} 的普攻覆盖配置无效。");
             }
-            Duration = duration;
             TickInterval = tickInterval;
-            if (Kind == AbilityNodeKind.CreateBuff)
-            {
-                BuffPorts = new[] { onApply, onRefresh, onStackChanged, onTick, onRemove, onBasicAttackRecoveryStart, onWallHit };
-            }
-            else if (onApply != 0 || onRefresh != 0 || onStackChanged != 0 || onRemove != 0 || duration != 0
-                || Kind != AbilityNodeKind.Channel && (onTick != 0 || tickInterval != 0)
-                || onBasicAttackRecoveryStart != 0 || refreshSameSource)
-            {
-                throw new InvalidDataException($"节点 {id} 不支持 Buff 配置。");
-            }
             if (Kind == AbilityNodeKind.CreateProjectile)
             {
                 ProjectileType = Parse<ProjectileType>(projectileType);
@@ -366,7 +349,7 @@ namespace Moba.Battle
         public FixedPoint ProjectileSpeed(int nodeId) => FindNode(nodeId, AbilityNodeKind.CreateProjectile).Speed;
     }
 
-    /// <summary>Buff 回调入口。枚举顺序对应 BuffGraphConfig 的序列和 CreateBuff 的事件端口。</summary>
+    /// <summary>Buff 回调入口。枚举顺序对应 BuffGraphConfig 的序列。</summary>
     public enum BuffCallback
     {
         /// <summary>OnApply 在实例首次生效、初始层数已写入后执行。</summary>
@@ -387,14 +370,76 @@ namespace Moba.Battle
 
     public sealed class BuffGraphDefinition : GraphDefinition
     {
+        public int Id { get; }
+        internal readonly GraphValue[] Defaults;
+        internal readonly FixedPoint Duration, TickInterval;
+        internal readonly bool RefreshSameSource;
+        internal readonly BattleStatusKind? Control;
+        internal readonly BattleTagContainer Tags;
+        internal bool ScalesWithTenacity => Control is BattleStatusKind.Root or BattleStatusKind.Silence or BattleStatusKind.Disarm
+            or BattleStatusKind.Stun or BattleStatusKind.Taunt;
+
         public BuffGraphDefinition(AbilityVariableDefinition[] variables, AbilityVariableDefinition[] inputs,
-            int[][] sequences, AbilityNodeDefinition[] nodes)
-            : base(variables, inputs, sequences, nodes, default, true) { }
+            int[][] sequences, AbilityNodeDefinition[] nodes, int id, FixedPoint duration, FixedPoint tickInterval,
+            bool refreshSameSource = false, string control = null, string[] tags = null)
+            : base(variables, inputs, sequences, nodes, default, true)
+        {
+            Id = id;
+            Defaults = new GraphValue[inputs.Length];
+            for (int i = 0; i < inputs.Length; ++i)
+            {
+                var p = inputs[i];
+                if (p.Value == null)
+                {
+                    continue;
+                }
+                FixedPoint Number(string text)
+                {
+                    if (!decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
+                        CultureInfo.InvariantCulture, out var value) || Math.Round(value, 4) != value ||
+                        value < long.MinValue / 10000m || value > long.MaxValue / 10000m)
+                    {
+                        throw new InvalidDataException($"参数 {p.Name} 的默认数值无效，最多四位小数。");
+                    }
+                    return (FixedPoint)value;
+                }
+                Defaults[i] = p.Type switch
+                {
+                    AbilityVariableType.Number => new GraphValue(Number(p.Value)),
+                    AbilityVariableType.Vector when p.Value.Split(',') is { Length: 2 } xy =>
+                        new GraphValue(new FixedVector2(Number(xy[0].Trim()), Number(xy[1].Trim()))),
+                    AbilityVariableType.Target when p.Value is "Caster" or "Owner" => default,
+                    _ => throw new InvalidDataException($"参数 {p.Name} 的默认值无效，向量使用 x,y，目标使用 Caster 或 Owner。")
+                };
+            }
+            Duration = duration;
+            TickInterval = tickInterval;
+            RefreshSameSource = refreshSameSource;
+            Tags = BattleTagContainer.Parse(tags, BattleTags.State);
+            if (control != null)
+            {
+                Control = AbilityNodeDefinition.Parse<BattleStatusKind>(control);
+                if (!BattleStatusRule.SupportsBuff(Control.Value))
+                {
+                    throw new InvalidDataException($"不支持控制 {control}。");
+                }
+            }
+            if (HasCallback(BuffCallback.BuffWallHitSeq) && Control != BattleStatusKind.Knockback)
+            {
+                throw new InvalidDataException("只有 Knockback 可以配置 OnWallHit。");
+            }
+            if (id <= 0 || duration <= 0 || (HasCallback(BuffCallback.BuffTickSeq)
+                ? tickInterval < FixedPoint.FromRatio(1, BattleInstance.FrameRate) : tickInterval != 0))
+            {
+                throw new InvalidDataException("Buff 需要正持续时间。仅有 OnTick 时填写周期间隔，且至少为一帧。");
+            }
+        }
     }
 
     public abstract class GraphDefinition
     {
         private readonly GraphNode[][] _sequences;
+        private readonly HashSet<(string Name, AbilityVariableType Type)> _ownerReferences;
         internal readonly AbilityVariableDefinition[] Variables, Inputs;
         private readonly AbilityNodeDefinition[] _nodes;
         internal DashNode Dash { get; }
@@ -405,6 +450,46 @@ namespace Moba.Battle
         public bool HasDashHit => Dash?.OnHit != null;
         public FixedPoint HoldDuration { get; private set; }
 
+        // 手动驱动的事件图没有施法对象或已登记的 Buff 实例。
+        internal void ValidateStandalone()
+        {
+            foreach (var reference in _ownerReferences)
+            {
+                throw new InvalidDataException($"独立调用不能访问 OwnerAbility.{reference.Name}。");
+            }
+            foreach (var node in _nodes)
+            {
+                if (node.Kind is AbilityNodeKind.CreateBuff or AbilityNodeKind.AddBasicAttackOverride or AbilityNodeKind.RemoveBasicAttackOverride
+                    or AbilityNodeKind.AddModifier or AbilityNodeKind.RemoveModifier or AbilityNodeKind.RemoveSelf or AbilityNodeKind.AddShield)
+                {
+                    throw new InvalidDataException($"{node.Kind} 需要由 CreateBuff 管理的实例。");
+                }
+            }
+        }
+
+        internal bool HasCallback(BuffCallback entry) => _sequences[(int)entry].Length != 0;
+
+        internal BuffGraphDefinition FindBuff(int id)
+        {
+            foreach (var node in _nodes)
+            {
+                if (node.Buff == null)
+                {
+                    continue;
+                }
+                if (node.Buff.Id == id)
+                {
+                    return node.Buff;
+                }
+                var nested = node.Buff.FindBuff(id);
+                if (nested != null)
+                {
+                    return nested;
+                }
+            }
+            return null;
+        }
+
         internal IEnumerable<int> OverrideIds()
         {
             foreach (var node in _nodes)
@@ -412,6 +497,13 @@ namespace Moba.Battle
                 if (node.Kind == AbilityNodeKind.AddBasicAttackOverride)
                 {
                     yield return node.AbilityId;
+                }
+                if (node.Buff != null)
+                {
+                    foreach (int id in node.Buff.OverrideIds())
+                    {
+                        yield return id;
+                    }
                 }
             }
         }
@@ -441,8 +533,13 @@ namespace Moba.Battle
         }
 
         internal GraphDefinition(AbilityVariableDefinition[] variables, AbilityVariableDefinition[] inputs,
-            int[][] sequences, AbilityNodeDefinition[] nodes, AbilityTargetType targetType, bool buff, BasicAttackType? attackType = null)
+            int[][] sequences, AbilityNodeDefinition[] nodes, AbilityTargetType targetType, bool buff,
+            BasicAttackType? attackType = null)
         {
+            if (buff)
+            {
+                _ownerReferences = new HashSet<(string, AbilityVariableType)>();
+            }
             Variables = (AbilityVariableDefinition[])variables.Clone();
             Inputs = (AbilityVariableDefinition[])inputs.Clone();
             _nodes = (AbilityNodeDefinition[])nodes.Clone();
@@ -465,11 +562,19 @@ namespace Moba.Battle
                     }
                     tracking = true;
                 }
-                if (buff && data.Kind is AbilityNodeKind.AddBasicAttackOverride or AbilityNodeKind.RemoveBasicAttackOverride
-                    or AbilityNodeKind.AddModifier or AbilityNodeKind.RemoveModifier or AbilityNodeKind.RemoveSelf
-                    or AbilityNodeKind.AddShield)
+                if (data.Buff != null)
                 {
-                    throw new InvalidDataException($"{data.Kind} 需要由 CreateBuff 管理的实例。");
+                    foreach (var reference in data.Buff._ownerReferences)
+                    {
+                        if (buff)
+                        {
+                            _ownerReferences.Add(reference);
+                        }
+                        else if (!Array.Exists(Variables, v => v.Name == reference.Name && v.Type == reference.Type))
+                        {
+                            throw new InvalidDataException($"Buff {data.Buff.Id} 需要技能声明 {reference.Type} 变量 OwnerAbility.{reference.Name}。");
+                        }
+                    }
                 }
                 if (attackType.HasValue && data.Kind == AbilityNodeKind.ResetAttack)
                 {
@@ -568,20 +673,6 @@ namespace Moba.Battle
                         launch.OnHit = Link(data.OnHit, new GraphSlots(GraphScope.ProjectileHit, data.Variables, data.Inputs, Variables), multiplier);
                     }
                 }
-                if (node is CreateBuffNode create)
-                {
-                    var local = new GraphSlots(GraphScope.Buff, data.Variables, data.Inputs, Variables);
-                    for (int i = 0; i < data.BuffPorts.Length; ++i)
-                    {
-                        if (data.BuffPorts[i] == 0)
-                        {
-                            continue;
-                        }
-                        var scope = BuffScope((BuffCallback)i);
-                        var nested = scope == GraphScope.Buff ? local : new GraphSlots(scope, data.Variables, data.Inputs, Variables);
-                        create.Callbacks[i] = Link(data.BuffPorts[i], nested, multiplier);
-                    }
-                }
                 int repeats = node is LoopNode ? data.Limit : node is CircleNode ? BattleSeat.Capacity : 1;
                 for (int i = 0; i < node.Children.Length; ++i)
                 {
@@ -591,7 +682,7 @@ namespace Moba.Battle
                 return node;
             }
 
-            var defaults = new GraphSlots(buff ? GraphScope.Buff : GraphScope.Ability, Variables, Inputs);
+            var defaults = new GraphSlots(buff ? GraphScope.Buff : GraphScope.Ability, Variables, Inputs, ownerReferences: _ownerReferences);
             _sequences = new GraphNode[sequences.Length][];
             for (int i = 0; i < sequences.Length; ++i)
             {
@@ -602,7 +693,8 @@ namespace Moba.Battle
                     _sequences[i] = Array.Empty<GraphNode>();
                     continue;
                 }
-                var slots = scope == defaults.Scope ? defaults : new GraphSlots(scope, Variables, Inputs, basicAttack: attackType.HasValue);
+                var slots = scope == defaults.Scope ? defaults : new GraphSlots(scope, Variables, Inputs,
+                    basicAttack: attackType.HasValue, ownerReferences: _ownerReferences);
                 var sequence = _sequences[i] = new GraphNode[ids.Length];
                 for (int j = 0; j < ids.Length; ++j)
                 {
@@ -635,7 +727,7 @@ namespace Moba.Battle
             if (!buff && !HasDash && _sequences[(int)AbilityCallback.AbilityWindupEndSeq] is { Length: 1 } commitNodes &&
                 commitNodes[0] is CreateBuffNode hold && hold.Data.BindToAction && hold.Data.Source == "Caster")
             {
-                HoldDuration = hold.Data.Duration;
+                HoldDuration = hold.Data.Buff.Duration;
             }
             if (seen.Count != nodes.Length)
             {
@@ -643,7 +735,7 @@ namespace Moba.Battle
             }
         }
 
-        private static GraphScope BuffScope(BuffCallback callback) => callback switch
+        public static GraphScope BuffScope(BuffCallback callback) => callback switch
         {
             BuffCallback.BuffApplySeq => GraphScope.BuffApply,
             BuffCallback.BuffTickSeq => GraphScope.BuffTick,
@@ -726,22 +818,20 @@ namespace Moba.Battle
                 add(n.OnAbsorb);
                 add(n.OnBreak);
                 Text(n.ShieldType);
-                add(n.Control.HasValue ? (int)n.Control.Value : -1);
                 add(n.BindToAction ? 1 : 0);
-                add(n.Tags.Count);
-                for (int j = 0; j < n.Tags.Count; ++j)
+                if (n.Buff is BuffGraphDefinition buff)
                 {
-                    Text(n.Tags[j].Name);
-                }
-                if (n.Kind == AbilityNodeKind.CreateBuff)
-                {
-                    add(n.RefreshSameSource ? 1 : 0);
-                    add(n.Duration.Raw);
-                    add(n.TickInterval.Raw);
-                    foreach (int port in n.BuffPorts)
+                    add(buff.Id);
+                    add(buff.Control.HasValue ? (int)buff.Control.Value : -1);
+                    add(buff.Tags.Count);
+                    for (int j = 0; j < buff.Tags.Count; ++j)
                     {
-                        add(port);
+                        Text(buff.Tags[j].Name);
                     }
+                    add(buff.RefreshSameSource ? 1 : 0);
+                    add(buff.Duration.Raw);
+                    add(buff.TickInterval.Raw);
+                    buff.Hash(add);
                 }
                 if (n.Kind == AbilityNodeKind.AddBasicAttackOverride)
                 {

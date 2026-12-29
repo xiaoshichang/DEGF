@@ -17,10 +17,12 @@ internal sealed partial class ContractRun
         {
             case "overrideReference":
                 var draft = SkillConfig(id);
-                draft.Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.AddBasicAttackOverride)).AbilityId = d.Int("replacement");
+                var buffs = BuffConfigLoader.LoadAll(Root);
+                var buffId = draft.Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.CreateBuff)).BuffId;
+                buffs[buffId].Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.AddBasicAttackOverride)).AbilityId = d.Int("replacement");
                 try
                 {
-                    BattleConfig.ResolveOverrides(new Dictionary<int, AbilityConfig>(assets.Config.Abilities) { [id] = draft });
+                    BattleConfig.ResolveOverrides(assets.Config.Abilities, buffs);
                     return true;
                 }
                 catch (InvalidDataException) { return false; }
@@ -45,7 +47,7 @@ internal sealed partial class ContractRun
                         abort = loaded.Graph.AbilityAbortSeq, windupEnd = loaded.Graph.AbilityWindupEndSeq,
                         onHit = loaded.Graph.Nodes.FirstOrDefault(n => n.Type == nameof(AbilityNodeKind.CreateProjectile))?.OnHit,
                         buffs = loaded.Graph.Nodes.Where(n => n.Type == nameof(AbilityNodeKind.CreateBuff)).Select(n =>
-                            new { onApply = n.OnApply, onBasicAttackRecoveryStart = n.OnBasicAttackRecoveryStart, refreshSameSource = n.RefreshSameSource }),
+                            new { buffId = n.BuffId, bindToAction = n.BindToAction }),
                         manaCostTiming = loaded.ManaCostTiming.ToString(), cooldownStartTiming = loaded.CooldownStartTiming.ToString()
                     };
                 }
@@ -77,7 +79,21 @@ internal sealed partial class ContractRun
                         default: throw new InvalidDataException($"Unknown ability field {p.Name}.");
                     }
                 }
-                return AbilityConfigLoader.Validate(skill) == null;
+                if (AbilityConfigLoader.Validate(skill) != null)
+                {
+                    return false;
+                }
+                try
+                {
+                    var definitions = new Dictionary<int, BuffConfig>(assets.Config.Buffs);
+                    foreach (var buff in BuffDefinitions(d))
+                    {
+                        definitions[buff.Id] = buff;
+                    }
+                    skill.CreateAbility(BuffConfig.CompileAll(definitions));
+                    return true;
+                }
+                catch (InvalidDataException) { return false; }
             case "hero":
                 var hero = HeroConfigLoader.Read(HeroConfigLoader.GetFilePath(id, Root));
                 var binding = hero.Abilities[d.Int("index")];
@@ -133,12 +149,13 @@ internal sealed partial class ContractRun
             config.ChaseRepathInterval = interval.GetDouble();
             rules = config.Compile(assets.Config.Abilities.Values);
         }
+        var buffDefinitions = BuffConfig.CompileAll(assets.Config.Buffs);
         var overrides = new Dictionary<int, Ability>(h.OverrideAttacks);
         if (d.TryGetProperty("overrideSpeed", out var overrideSpeed))
         {
             var replacement = SkillConfig(d.Int("overrideId"));
             replacement.Graph.Nodes.First(n => n.Type == nameof(AbilityNodeKind.CreateProjectile)).Speed = overrideSpeed.GetDouble();
-            overrides[replacement.Id] = replacement.CreateAbility();
+            overrides[replacement.Id] = replacement.CreateAbility(buffDefinitions);
         }
         var attack = SkillConfig(h.BasicAttack.Id);
         if (d.TryGetProperty("recoverySeconds", out var recovery))
@@ -149,7 +166,7 @@ internal sealed partial class ContractRun
         {
             attack.Graph.Nodes.First(n => n.Type == nameof(AbilityNodeKind.CreateProjectile)).Speed = speed.GetDouble();
         }
-        local[id] = new HeroDefinition(id, h.Attributes, h.PathingRadius, attack.CreateAbility(),
+        local[id] = new HeroDefinition(id, h.Attributes, h.PathingRadius, attack.CreateAbility(buffDefinitions),
             first, h.Skill2, h.Skill3, rules, overrides);
         if (d.Flag("remove"))
         {
@@ -202,7 +219,9 @@ internal sealed partial class ContractRun
             });
         }
         return new { decoded = true, size = payload.Length == BattleInitDataCodec.MessageBytes, seed = init.RandomSeed == decoded.RandomSeed,
-            heroes = client.Heroes.Count, abilities = client.Abilities.Count, bindings = skills.Concat(BattleConfig.ResolveOverrides(client.Abilities)).Distinct().Order().SequenceEqual(client.Abilities.Keys.Order()), seats };
+            heroes = client.Heroes.Count, abilities = client.Abilities.Count,
+            bindings = skills.Concat(BattleConfig.ResolveOverrides(client.Abilities, client.Buffs)).Distinct().Order()
+                .SequenceEqual(client.Abilities.Keys.Order()), seats };
     }
 
     private static object Rule(JsonElement d)

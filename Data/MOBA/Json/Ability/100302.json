@@ -52,9 +52,7 @@
         "x": 864,
         "y": 168,
         "source": "HitTarget",
-        "duration": 1.5,
-        "control": "Silence",
-        "refreshSameSource": true
+        "buffId": 10030201
       },
       {
         "id": 2,
@@ -62,18 +60,7 @@
         "x": 1132,
         "y": 168,
         "source": "HitTarget",
-        "duration": 3,
-        "refreshSameSource": true,
-        "onApply": 3
-      },
-      {
-        "id": 3,
-        "type": "AddModifier",
-        "x": 1400,
-        "y": 264,
-        "attribute": "MagicResist",
-        "operation": "AddBase",
-        "expression": "-20"
+        "buffId": 10030202
       }
     ]
   }

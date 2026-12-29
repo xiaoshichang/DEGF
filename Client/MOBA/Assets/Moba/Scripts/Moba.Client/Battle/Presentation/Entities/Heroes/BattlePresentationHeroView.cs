@@ -12,6 +12,7 @@ namespace Moba.Client
         internal HeroDefinition Definition { get; }
         internal Animator Animator { get; }
         internal Sprite Icon { get; }
+        internal Sprite StatusIcon { get; set; }
         internal float ManaFraction => (float)Attributes.Mana / Attributes.MaxMana;
         internal int RespawnSeconds { get; private set; }
 

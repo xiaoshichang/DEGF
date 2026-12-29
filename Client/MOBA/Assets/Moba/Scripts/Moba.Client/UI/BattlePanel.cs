@@ -325,9 +325,10 @@ namespace Moba.Client
             var mark = (RectTransform)label.transform.parent;
             if (id.IsValid && battle.Battle.GetSystem<BattleEntitySystem>().TryGetEntity(id, out var entity))
             {
-                var plate = _billboards.Plates[((BattleHero)entity).Seat.SeatId - 1];
+                int slot = ((BattleHero)entity).Seat.SeatId - 1;
+                var plate = _billboards.Plates[slot];
                 label.SetText(text, remaining);
-                mark.anchoredPosition = plate.anchoredPosition + Vector2.up * (plate.rect.height + mark.rect.height * .5f + 2);
+                mark.anchoredPosition = plate.anchoredPosition + Vector2.up * (_billboards.Height(slot) + mark.rect.height * .5f + 2);
                 mark.gameObject.SetActive(plate.gameObject.activeSelf);
             }
             else

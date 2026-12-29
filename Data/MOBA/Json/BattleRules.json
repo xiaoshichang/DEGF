@@ -111,7 +111,8 @@
       "dispellable": true,
       "blockAbilityTags": [
         "Ability.Skill.Displacement"
-      ]
+      ],
+      "iconPath": "Moba/Asb/UI/Status/Root.png"
     },
     {
       "status": "Silence",
@@ -127,7 +128,8 @@
       ],
       "forcedBehavior": "None",
       "priority": 0,
-      "dispellable": true
+      "dispellable": true,
+      "iconPath": "Moba/Asb/UI/Status/Silence.png"
     },
     {
       "status": "Disarm",
@@ -140,7 +142,8 @@
       ],
       "forcedBehavior": "None",
       "priority": 0,
-      "dispellable": true
+      "dispellable": true,
+      "iconPath": "Moba/Asb/UI/Status/Disarm.png"
     },
     {
       "status": "Stun",
@@ -165,7 +168,8 @@
       "dispellable": true,
       "blockAbilityTags": [
         "Ability.Skill.Displacement"
-      ]
+      ],
+      "iconPath": "Moba/Asb/UI/Status/Stun.png"
     },
     {
       "status": "Sleep",
@@ -190,7 +194,8 @@
       "dispellable": true,
       "blockAbilityTags": [
         "Ability.Skill.Displacement"
-      ]
+      ],
+      "iconPath": "Moba/Asb/UI/Status/Sleep.png"
     },
     {
       "status": "Fear",
@@ -215,7 +220,8 @@
       "dispellable": true,
       "blockAbilityTags": [
         "Ability.Skill.Displacement"
-      ]
+      ],
+      "iconPath": "Moba/Asb/UI/Status/Fear.png"
     },
     {
       "status": "Charm",
@@ -240,7 +246,8 @@
       "dispellable": true,
       "blockAbilityTags": [
         "Ability.Skill.Displacement"
-      ]
+      ],
+      "iconPath": "Moba/Asb/UI/Status/Charm.png"
     },
     {
       "status": "Taunt",
@@ -265,7 +272,8 @@
       "dispellable": true,
       "blockAbilityTags": [
         "Ability.Skill.Displacement"
-      ]
+      ],
+      "iconPath": "Moba/Asb/UI/Status/Taunt.png"
     },
     {
       "status": "Knockback",
@@ -290,7 +298,8 @@
       "dispellable": false,
       "blockAbilityTags": [
         "Ability.Skill.Displacement"
-      ]
+      ],
+      "iconPath": "Moba/Asb/UI/Status/Knockback.png"
     },
     {
       "status": "Knockup",
@@ -315,7 +324,8 @@
       "dispellable": false,
       "blockAbilityTags": [
         "Ability.Skill.Displacement"
-      ]
+      ],
+      "iconPath": "Moba/Asb/UI/Status/Knockup.png"
     },
     {
       "status": "Slow",
@@ -324,7 +334,11 @@
       "interrupt": [],
       "forcedBehavior": "None",
       "priority": 0,
-      "dispellable": true
+      "dispellable": true,
+      "iconPath": "Moba/Asb/UI/Status/Slow.png",
+      "presentation": {
+        "active": "Cue.Buff.Slow"
+      }
     },
     {
       "status": "Blind",
@@ -333,7 +347,8 @@
       "interrupt": [],
       "forcedBehavior": "None",
       "priority": 0,
-      "dispellable": true
+      "dispellable": true,
+      "iconPath": "Moba/Asb/UI/Status/Blind.png"
     }
   ],
   "basicAttackAcquireRange": 8,

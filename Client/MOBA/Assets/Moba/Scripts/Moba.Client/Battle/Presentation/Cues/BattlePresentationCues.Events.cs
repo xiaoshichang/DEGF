@@ -148,25 +148,28 @@ namespace Moba.Client
                     continue;
                 }
                 var buff = removed ? old : next;
-                var binding = Binding(buff.AbilityId, buff.NodeId);
-                if (binding == null)
+                var layers = _buffs[(buff.AbilityId, buff.NodeId)].cues;
+                if (layers.Length == 0)
                 {
                     continue;
                 }
                 var source = BuffSource(slot, buff, BattlePresentationPose.ToPose(after.Position, after.Direction));
-                if (!entered && !removed)
+                foreach (var binding in layers)
                 {
-                    Execute(binding.Refresh ?? binding.Active, source, now, restoring);
-                    continue;
-                }
-                var cue = Find(binding.Active);
-                if (cue?.InstancingPolicy != CueInstancingPolicy.PerOwner || OwnerCueChanged(slot, cue, buff, before, after))
-                {
-                    Pulse(cue, entered ? GameplayCueEvent.OnActive : GameplayCueEvent.Removed, source, now, restoring);
-                }
-                if (removed)
-                {
-                    Execute(binding.Remove, source, now, restoring);
+                    if (!entered && !removed)
+                    {
+                        Execute(binding.Refresh ?? binding.Active, source, now, restoring);
+                        continue;
+                    }
+                    var cue = Find(binding.Active);
+                    if (cue?.InstancingPolicy != CueInstancingPolicy.PerOwner || OwnerCueChanged(slot, cue, buff, before, after))
+                    {
+                        Pulse(cue, entered ? GameplayCueEvent.OnActive : GameplayCueEvent.Removed, source, now, restoring);
+                    }
+                    if (removed)
+                    {
+                        Execute(binding.Remove, source, now, restoring);
+                    }
                 }
             }
         }
@@ -195,9 +198,12 @@ namespace Moba.Client
             for (int i = 0; i < state.BuffCount; ++i)
             {
                 var buff = state.Buff(i);
-                if (Binding(buff.AbilityId, buff.NodeId)?.Active == cue.Id)
+                foreach (var binding in _buffs[(buff.AbilityId, buff.NodeId)].cues)
                 {
-                    return buff;
+                    if (binding.Active == cue.Id)
+                    {
+                        return buff;
+                    }
                 }
             }
             return default;
@@ -314,23 +320,27 @@ namespace Moba.Client
                 ref readonly var state = ref heroes[slot];
                 for (int i = 0; i < state.BuffCount; ++i)
                 {
-                    var buff = state.Buff(i);
-                    var cue = Find(Binding(buff.AbilityId, buff.NodeId)?.Active);
-                    if (cue?.InstancingPolicy != CueInstancingPolicy.PerOwner || _ownerOrigins.ContainsKey((slot, cue)))
+                    var current = state.Buff(i);
+                    foreach (var binding in _buffs[(current.AbilityId, current.NodeId)].cues)
                     {
-                        continue;
-                    }
-                    while (buff.Start > 0)
-                    {
-                        ulong start = (ulong)FixedMath.Ceil(buff.Start * BattleInstance.FrameRate).ToLong();
-                        var prior = FirstOwnerBuff(replay.ReadState(start - 1).Heroes[slot], cue);
-                        if (prior.Id == 0)
+                        var buff = current;
+                        var cue = Find(binding.Active);
+                        if (cue?.InstancingPolicy != CueInstancingPolicy.PerOwner || _ownerOrigins.ContainsKey((slot, cue)))
                         {
-                            break;
+                            continue;
                         }
-                        buff = prior;
+                        while (buff.Start > 0)
+                        {
+                            ulong start = (ulong)FixedMath.Ceil(buff.Start * BattleInstance.FrameRate).ToLong();
+                            var prior = FirstOwnerBuff(replay.ReadState(start - 1).Heroes[slot], cue);
+                            if (prior.Id == 0)
+                            {
+                                break;
+                            }
+                            buff = prior;
+                        }
+                        _ownerOrigins.Add((slot, cue), (buff.Id, StepTime(buff.Start)));
                     }
-                    _ownerOrigins.Add((slot, cue), (buff.Id, StepTime(buff.Start)));
                 }
             }
         }

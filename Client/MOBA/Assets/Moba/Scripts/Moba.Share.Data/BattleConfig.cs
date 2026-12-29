@@ -12,6 +12,7 @@ namespace Moba.Share.Data
     {
         public IReadOnlyDictionary<int, HeroConfig> Heroes { get; }
         public IReadOnlyDictionary<int, AbilityConfig> Abilities { get; }
+        public IReadOnlyDictionary<string, StatusRuleConfig> StatusRules { get; }
         public IReadOnlyDictionary<int, HeroDefinition> Definitions { get; }
 
         public BattleConfig() : this(null)
@@ -21,7 +22,9 @@ namespace Moba.Share.Data
         public BattleConfig(string dataRoot)
         {
             Abilities = AbilityConfigLoader.LoadAll(dataRoot);
-            var rules = BattleRulesConfigLoader.Load(dataRoot).Compile(Abilities.Values);
+            var config = BattleRulesConfigLoader.Load(dataRoot);
+            var rules = config.Compile(Abilities.Values);
+            StatusRules = config.StatusRules.ToDictionary(row => row.Status);
             Heroes = HeroConfigLoader.LoadAll(dataRoot);
             var definitions = new SortedList<int, HeroDefinition>();
             var abilities = Abilities.Values.ToDictionary(config => config.Id, config => config.CreateAbility());

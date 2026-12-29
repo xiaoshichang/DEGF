@@ -22,6 +22,10 @@ namespace Moba.Share.Data
         [DataMember(Name = "dispellable", Order = 6, IsRequired = true)] public bool Dispellable;
         [DataMember(Name = "blockAbilityTags", Order = 7, EmitDefaultValue = false)] public string[] BlockAbilityTags;
 
+        // 仅供客户端显示，不编译进战斗规则。
+        [DataMember(Name = "iconPath", Order = 8, EmitDefaultValue = false)] public string IconPath;
+        [DataMember(Name = "presentation", Order = 9, EmitDefaultValue = false)] public PresentationBindings Presentation;
+
         public BattleTagContainer BlockedTags => BattleTagContainer.Parse(BlockAbilityTags, BattleTags.Ability);
 
         public bool Blocks(BattleOperation operation, in BattleTagContainer tags)

@@ -107,6 +107,7 @@ namespace Moba.Editor
                 {
                     ValidateBindings(ability, _draft);
                 }
+                ValidateStatusBindings(BattleRulesConfigLoader.Load(HeroEditorWindow.DataRoot), _draft);
                 var asset = Catalog;
                 Undo.RecordObject(asset, "Save presentation cues");
                 asset.Cues = _draft.Cues;
@@ -380,48 +381,61 @@ namespace Moba.Editor
             }
         }
 
+        internal static void ValidateStatusBindings(BattleRulesConfig rules, PresentationCueCatalog catalog)
+        {
+            foreach (var row in rules.StatusRules)
+            {
+                if (!string.IsNullOrEmpty(row.IconPath) && !AssetDatabase.LoadAssetAtPath<Sprite>("Assets/" + row.IconPath))
+                {
+                    throw new InvalidDataException($"状态 {row.Status} 头顶图标无效：{row.IconPath}");
+                }
+                Check(row.Presentation, nameof(AbilityNodeKind.CreateBuff), $"状态 {row.Status}", catalog);
+            }
+        }
+
         internal static void ValidateBindings(AbilityConfig skill, PresentationCueCatalog catalog)
         {
-            void Check(PresentationBindings binding, string type, int node)
-            {
-                if (binding == null)
-                {
-                    return;
-                }
-                foreach (var field in typeof(PresentationBindings).GetFields(BindingFlags.Public | BindingFlags.Instance))
-                {
-                    string id = (string)field.GetValue(binding);
-                    if (string.IsNullOrEmpty(id))
-                    {
-                        continue;
-                    }
-                    var cue = Array.Find(catalog.Cues, c => c.Id == id);
-                    string context = $"技能 {skill.Id} 节点 {node} {field.Name} [{id}]";
-                    if (cue == null || !Keys(type).Contains(field.Name))
-                    {
-                        throw new InvalidDataException($"{context} 引用了缺失或不适用的 Cue。");
-                    }
-                    bool instant = field.Name is not ("Active" or "Windup" or "Recovery");
-                    if (instant && cue.Executed.Length == 0)
-                    {
-                        throw new InvalidDataException($"{context} 需要配置 Executed。");
-                    }
-                    if (!instant && !cue.HasLifecycle)
-                    {
-                        throw new InvalidDataException($"{context} 需要配置 OnActive、WhileActive 或 Removed。");
-                    }
-                    if (!instant && type == nameof(AbilityNodeKind.CreateProjectile) && cue.WhileActive.Any(p => p.Start < 0))
-                    {
-                        throw new InvalidDataException($"{context} 的弹道结束时刻未知，不能使用负 Start。");
-                    }
-                }
-            }
-            Check(skill.Presentation, null, 0);
+            Check(skill.Presentation, null, $"技能 {skill.Id}", catalog);
             if (skill.Graph != null)
             {
                 foreach (var node in skill.Graph.Nodes)
                 {
-                    Check(node.Presentation, node.Type, node.Id);
+                    Check(node.Presentation, node.Type, $"技能 {skill.Id} 节点 {node.Id}", catalog);
+                }
+            }
+        }
+
+        private static void Check(PresentationBindings binding, string type, string owner, PresentationCueCatalog catalog)
+        {
+            if (binding == null)
+            {
+                return;
+            }
+            foreach (var field in typeof(PresentationBindings).GetFields(BindingFlags.Public | BindingFlags.Instance))
+            {
+                string id = (string)field.GetValue(binding);
+                if (string.IsNullOrEmpty(id))
+                {
+                    continue;
+                }
+                var cue = Array.Find(catalog.Cues, c => c.Id == id);
+                string context = $"{owner} {field.Name} [{id}]";
+                if (cue == null || !Keys(type).Contains(field.Name))
+                {
+                    throw new InvalidDataException($"{context} 引用了缺失或不适用的 Cue。");
+                }
+                bool instant = field.Name is not ("Active" or "Windup" or "Recovery");
+                if (instant && cue.Executed.Length == 0)
+                {
+                    throw new InvalidDataException($"{context} 需要配置 Executed。");
+                }
+                if (!instant && !cue.HasLifecycle)
+                {
+                    throw new InvalidDataException($"{context} 需要配置 OnActive、WhileActive 或 Removed。");
+                }
+                if (!instant && type == nameof(AbilityNodeKind.CreateProjectile) && cue.WhileActive.Any(p => p.Start < 0))
+                {
+                    throw new InvalidDataException($"{context} 的弹道结束时刻未知，不能使用负 Start。");
                 }
             }
         }

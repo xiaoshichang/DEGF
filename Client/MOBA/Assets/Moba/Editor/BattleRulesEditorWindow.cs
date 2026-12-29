@@ -92,6 +92,7 @@ namespace Moba.Editor
                     throw new IOException("规则在外部已修改，请重新加载后再保存。");
                 }
                 _rules.Compile(AbilityConfigLoader.LoadAll(Root).Values);
+                PresentationCueEditorWindow.ValidateStatusBindings(_rules, PresentationCueEditorWindow.Catalog);
                 BattleRulesConfigLoader.Save(_rules, Root);
                 _writeTime = File.GetLastWriteTimeUtc(FilePath).Ticks;
                 _dirty = hasUnsavedChanges = false;
@@ -235,6 +236,20 @@ namespace Moba.Editor
                 }
                 float width = EditorGUIUtility.labelWidth;
                 EditorGUIUtility.labelWidth = 96;
+                var icon = string.IsNullOrEmpty(row.IconPath) ? null : AssetDatabase.LoadAssetAtPath<Sprite>("Assets/" + row.IconPath);
+                var selectedIcon = (Sprite)EditorGUILayout.ObjectField("头顶图标", icon, typeof(Sprite), false);
+                if (selectedIcon != icon)
+                {
+                    var path = AssetDatabase.GetAssetPath(selectedIcon);
+                    if (!selectedIcon || path.StartsWith("Assets/", StringComparison.Ordinal))
+                    {
+                        row.IconPath = selectedIcon ? path.Substring("Assets/".Length) : null;
+                    }
+                    else
+                    {
+                        ShowNotification(new GUIContent("请选择 Assets 目录下的图标"));
+                    }
+                }
                 SkillTags("禁止技能标签", ref row.BlockAbilityTags);
                 row.BlockedIntent = Choice<BlockedIntentPolicy>("受限意图", row.BlockedIntent);
                 using (new EditorGUILayout.HorizontalScope())
@@ -244,6 +259,9 @@ namespace Moba.Editor
                     row.Priority = EditorGUILayout.IntField("优先级", row.Priority, GUILayout.Width(132));
                 }
                 EditorGUIUtility.labelWidth = width;
+                EditorGUILayout.LabelField("状态表现（与技能节点的表现叠加）", EditorStyles.boldLabel);
+                PresentationCueEditorWindow.DrawBindings(ref row.Presentation, nameof(AbilityNodeKind.CreateBuff));
+                EditorGUILayout.LabelField("头顶只显示最高优先级的图标。同优先级显示较晚生效的状态。", EditorStyles.wordWrappedMiniLabel);
             }
             EditorGUILayout.LabelField("勾选即禁止或打断。点击行名编辑该状态的其他设置。强制行为按优先级仲裁，净化仅供预览。", EditorStyles.wordWrappedMiniLabel);
         }

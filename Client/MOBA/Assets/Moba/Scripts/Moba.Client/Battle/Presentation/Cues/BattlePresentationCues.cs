@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Assets.Scripts.DE.Client.Framework;
+using FixedNumerics;
 using Moba.Battle;
 using Moba.Share.Data;
 using UnityEngine;
@@ -19,6 +20,7 @@ namespace Moba.Client
         private readonly IReadOnlyDictionary<int, AbilityConfig> _skills;
         private readonly Dictionary<int, AbilityNodeConfig> _dashes = new();
         private readonly Dictionary<(int skill, int node), PresentationBindings> _bindings = new();
+        private readonly Dictionary<(int skill, int node), (Sprite icon, int priority, PresentationBindings[] cues)> _buffs = new();
         private Dictionary<CueKey, GameplayCueInstance> _active = new(), _next = new();
         // 同一持有者的连续激活区间保留首次实例和起点。当前来源、剩余时间每帧取自快照。
         private readonly Dictionary<(int slot, GameplayCueConfig cue), (uint id, double start)> _ownerOrigins = new();
@@ -37,7 +39,9 @@ namespace Moba.Client
             {
                 _cues.Add(cue.Id, cue);
             }
-            _skills = ((MobaGameInstance)GameInstance.Instance).Config.Abilities;
+            var config = ((MobaGameInstance)GameInstance.Instance).Config;
+            _skills = config.Abilities;
+            var icons = new Dictionary<string, Sprite>();
             foreach (var skill in _skills.Values)
             {
                 if (skill.Graph == null)
@@ -50,12 +54,41 @@ namespace Moba.Client
                     {
                         _dashes.Add(skill.Id, node);
                     }
-                    if (node.Presentation != null)
+                    if (node.Type == nameof(AbilityNodeKind.CreateBuff))
+                    {
+                        var rule = string.IsNullOrEmpty(node.Control) ? null : config.StatusRules[node.Control];
+                        Sprite icon = null;
+                        if (!string.IsNullOrEmpty(rule?.IconPath) && !icons.TryGetValue(rule.IconPath, out icon))
+                        {
+                            icon = scene.Load<Sprite>(rule.IconPath);
+                            icons.Add(rule.IconPath, icon);
+                        }
+                        _buffs.Add((skill.Id, node.Id), (icon, rule?.Priority ?? 0, BuffBindings(rule?.Presentation, node.Presentation)));
+                    }
+                    else if (node.Presentation != null)
                     {
                         _bindings.Add((skill.Id, node.Id), node.Presentation);
                     }
                 }
             }
+        }
+
+        // 每个节点只组合一次。状态与技能各自保留刷新和移除动作，同一个持续 Cue 只启动一次。
+        private static PresentationBindings[] BuffBindings(PresentationBindings status, PresentationBindings skill)
+        {
+            if (status == null)
+            {
+                return skill == null ? Array.Empty<PresentationBindings>() : new[] { skill };
+            }
+            if (skill == null)
+            {
+                return new[] { status };
+            }
+            if (skill.Active != null && skill.Active == status.Active)
+            {
+                skill = new PresentationBindings { Refresh = skill.Refresh, Remove = skill.Remove };
+            }
+            return new[] { status, skill };
         }
 
         private PresentationBindings Binding(int ability, int node) =>
@@ -177,34 +210,50 @@ namespace Moba.Client
 
         private void SampleBuffs(int slot, in BattleHeroState state, double seconds)
         {
+            var hero = _entities.HeroAt(slot);
+            hero.StatusIcon = null;
             if (state.BuffCount == 0)
             {
                 return;
             }
             var pose = Actor(slot);
+            int priority = -1;
+            FixedPoint latestStart = default;
             _ownerBuffs.Clear();
             for (int i = 0; i < state.BuffCount; ++i)
             {
                 var buff = state.Buff(i);
-                var cue = Find(Binding(buff.AbilityId, buff.NodeId)?.Active);
-                if (cue == null)
+                var binding = _buffs[(buff.AbilityId, buff.NodeId)];
+                // 同优先级取较晚生效者。快照按 ID 递增，同帧保留较小 ID。图标互斥不影响场景表现。
+                if (binding.icon != null && (binding.priority > priority ||
+                    binding.priority == priority && buff.Start > latestStart))
                 {
-                    continue;
+                    hero.StatusIcon = binding.icon;
+                    priority = binding.priority;
+                    latestStart = buff.Start;
                 }
-                if (cue.InstancingPolicy == CueInstancingPolicy.PerInstance)
+                foreach (var layer in binding.cues)
                 {
-                    Sustain(cue, BuffSource(slot, buff, pose), seconds, StepTime(buff.Start), StepTime(buff.End));
-                    continue;
-                }
-                // 快照按 ID 排序，最早仍存活的来源提供参数，负 Start 按最晚到期时间倒推。
-                if (!_ownerBuffs.TryGetValue(cue, out var first))
-                {
-                    _ownerBuffs.Add(cue, buff);
-                }
-                else if (buff.End > first.End)
-                {
-                    first.End = buff.End;
-                    _ownerBuffs[cue] = first;
+                    var cue = Find(layer.Active);
+                    if (cue == null)
+                    {
+                        continue;
+                    }
+                    if (cue.InstancingPolicy == CueInstancingPolicy.PerInstance)
+                    {
+                        Sustain(cue, BuffSource(slot, buff, pose), seconds, StepTime(buff.Start), StepTime(buff.End));
+                        continue;
+                    }
+                    // 快照按 ID 排序，最早仍存活的来源提供参数，负 Start 按最晚到期时间倒推。
+                    if (!_ownerBuffs.TryGetValue(cue, out var first))
+                    {
+                        _ownerBuffs.Add(cue, buff);
+                    }
+                    else if (buff.End > first.End)
+                    {
+                        first.End = buff.End;
+                        _ownerBuffs[cue] = first;
+                    }
                 }
             }
             foreach (var (cue, buff) in _ownerBuffs)

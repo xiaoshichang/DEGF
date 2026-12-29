@@ -114,19 +114,25 @@ Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，�
 | --- | --- | --- |
 | Ability | `windup` 前摇、`recovery` 后摇 | `commit` 普攻出手或技能提交、`hit` 近战普攻或范围逐目标命中、`abort` 阶段提前中止 |
 | CreateProjectile | `active` 随弹道飞行，留空时不显示飞行特效 | `hit` 每次接触、`destroy` 弹道消失 |
-| CreateBuff | `active` 跟随持有者 | `refresh` 同一实例延长到期时间或层数变化、`remove` 实例消失 |
+| 状态规则和 CreateBuff | `active` 跟随持有者 | `refresh` 同一实例延长到期时间或层数变化、`remove` 实例消失 |
 | Dash | `active` 滑步期间 | `land` 到达终点 |
 
 `CreateProjectile.hit` 和 `CreateBuff.refresh` 可单独绑定。留空时各自使用 `active` 所引用 Cue 的 `Executed`。弹道销毁、Buff 移除及滑步完成有独立的结果绑定。同时配置宿主的 `Removed` 和结果绑定时两者都会执行，避免在两处重复放置同一动作。
 
-在表现 Cue 编辑器中，**Buff 实例策略**（`InstancingPolicy`）控制 `CreateBuff.presentation.active` 的持续表现。
+在表现 Cue 编辑器中，**Buff 实例策略**（`InstancingPolicy`）控制状态规则和 `CreateBuff` 的 `presentation.active` 持续表现。
 
 - `PerInstance` 是默认值。每个 Buff 独立触发和结束。
 - `PerOwner` 让同一持有者的同一 Cue 共享一份表现。首个来源触发 `OnActive`，首次可见时触发一次 `WhileActive`，最后一个来源消失才触发 `Removed`。同帧替换来源沿用原实例和起点。参数取自最早仍存活的 Buff，负 `Start` 从当前最晚到期时间倒推。
 
 两种策略都保留每个 Buff 的刷新和显式移除事件，`Executed` 仍逐次播放。录像跳转会追溯共享表现连续生效的起点，联机中途加入时以快照中最早仍存活的来源为准。
 
-减速 Buff 可将 `CreateBuff.presentation.active` 设为 `Cue.Buff.Slow`，例如[北海箭雨](../Data/MOBA/Json/Ability/100202.json)。该 Cue 使用 `PerOwner`。[SlowCueAction](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Cues/SlowCueAction.cs) 根据持有者的实际位移拉出冰蓝拖痕，停步时收回。移速数值由技能图的 `AddModifier` 控制。
+### 控制状态图标与表现
+
+在 **MOBA → 战斗规则编辑器 → 状态限制** 编辑[状态规则](../Data/MOBA/Json/BattleRules.json)。`iconPath` 指向[头顶图标](../Client/MOBA/Assets/Moba/Asb/UI/Status)的单张 Sprite。可选的 `presentation` 支持 `active`、`refresh`、`remove`。技能的 `CreateBuff.control` 引用状态后自动应用这些配置，节点自己的表现仍会叠加。两处指定相同的持续 Cue 时只启动一次。
+
+[客户端](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Cues/BattlePresentationCues.cs)从显示时刻的权威 Buff 快照中挑选已配置图标的状态。每名英雄血条上方只显示一个气泡，优先级高者优先，同级取较晚生效者，同帧取较小的 Buff ID。状态结束时立即显示下一项，回放跳转也按该时刻的快照恢复。锁定和选敌提示排在气泡上方。图标互斥不影响状态的计时、行为仲裁和场景中的特效。
+
+例如[北海箭雨](../Data/MOBA/Json/Ability/100202.json)施加 `Slow`，状态规则统一绑定 `Cue.Buff.Slow`。该 Cue 使用 `PerOwner`。[SlowCueAction](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Cues/SlowCueAction.cs) 根据持有者的实际位移拉出冰蓝拖痕，停步时收回。移速数值由技能图的 `AddModifier` 控制。
 
 ### 动作和参数
 
@@ -150,6 +156,9 @@ Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，�
 
 | 动作 | 画面特征 |
 | --- | --- |
+| 据水横盾 | 举盾期间 `Cue.Buff.Guard` 跟随持有者，松手、破盾、中断或到期时移除 |
+| 当阳怒喝 | 前摇范围圈跟随张飞，提交时出现扬尘，被嘲讽者头顶显示怒脸气泡 |
+| 燕人破阵 | 复用冲锋拖尾和落地弧光，提前进入后摇也播放落地表现。被推者头顶的击退箭头在撞墙眩晕后切换为旋涡气泡 |
 | 太史慈普攻 | 普通箭使用 `Cue.Projectile.1002`。强化普攻的出手和飞行分别使用 `Cue.Attack.100204.Release` 与 `Cue.Projectile.100204`，后者显示金色双尾和亮金箭头。动作、弹道和相关事件用实际 `AbilityId` 定位表现，消费 Buff 后仍能从飞行途中恢复强化箭 |
 | 贯阵神箭 | 青色长尾、白色亮芯和向后展开的双翼随箭移动，每次命中在接触点出现青色波纹 |
 | 北海箭雨 | 预警用阵营色细圈标出伤害边界。前摇最后 0.3 秒分三批落下紫白箭，提交时每支箭在各自落点留下短暂的箭身和波纹 |

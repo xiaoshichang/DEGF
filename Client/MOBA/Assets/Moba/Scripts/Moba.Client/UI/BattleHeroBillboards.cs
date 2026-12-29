@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Moba.Battle;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using static Moba.Client.PanelLayout;
 using static Moba.Client.RoomActions;
 
@@ -11,6 +12,7 @@ namespace Moba.Client
     internal sealed class BattleHeroBillboards
     {
         internal readonly RectTransform[] Plates = new RectTransform[BattleSeat.Capacity];
+        private readonly Image[] _statusIcons = new Image[BattleSeat.Capacity];
         private readonly TMP_Text[] _names = new TMP_Text[BattleSeat.Capacity];
         private readonly BattleHealthBar[] _healthBars = new BattleHealthBar[BattleSeat.Capacity];
         private readonly RectTransform[] _manaBars = new RectTransform[BattleSeat.Capacity];
@@ -31,6 +33,9 @@ namespace Moba.Client
                 var plate = Create(billboards, $"Hero {slot + 1}", center, Vector2.zero, new(172, 40));
                 plate.pivot = new(.5f, 0);
                 Fill(plate, navy);
+                var bubble = Create(plate, "Control", new(.5f, 1), new(0, 22), new(48, 42));
+                _statusIcons[slot] = Fill(bubble, Color.white);
+                _statusIcons[slot].enabled = false;
                 var label = layout.Label(plate, "", 18, Color.white);
                 ConfigureName(label);
                 _names[slot] = label;
@@ -83,6 +88,14 @@ namespace Moba.Client
             label.overflowMode = TextOverflowModes.Ellipsis;
         }
 
+        // 锁定、追击、选敌提示跟在状态气泡上方，保留原有的血条点选区域。
+        internal float Height(int slot)
+        {
+            var icon = _statusIcons[slot];
+            var rect = icon.rectTransform;
+            return Plates[slot].rect.height + (icon.enabled ? rect.anchoredPosition.y + rect.rect.yMax : 0);
+        }
+
         internal void Refresh(Camera camera, BattlePresentation presentation)
         {
             var views = presentation.Entities;
@@ -101,6 +114,9 @@ namespace Moba.Client
                 {
                     RectTransformUtility.ScreenPointToLocalPointInRectangle(_body, screen, null, out var point);
                     plate.anchoredPosition = point;
+                    var icon = _statusIcons[slot];
+                    icon.sprite = hero.StatusIcon;
+                    icon.enabled = icon.sprite != null;
                     var bar = _healthBars[slot];
                     int seconds = hero.RespawnSeconds;
                     var label = _respawnLabels[slot];

@@ -4,7 +4,7 @@ using Xunit.Sdk;
 
 namespace Moba.Battle.Tests;
 
-// 发现阶段为每个 JSON 文件附上标签，保持 dotnet test --filter AbilityId 和 Milestone 可用。
+// 英雄场景按目录筛选，数字文件名标识单个技能的输入用例。
 [XunitTestCaseDiscoverer("Moba.Battle.Tests.BattleCaseDiscoverer", "Moba.Battle.Tests")]
 public sealed class BattleCaseTheoryAttribute : TheoryAttribute;
 
@@ -16,13 +16,18 @@ public sealed class BattleCaseDiscoverer(IMessageSink diagnostics) : TheoryDisco
         foreach (var test in base.CreateTestCasesForDataRow(options, method, theory, row))
         {
             var path = (string)row[0];
-            var group = path.Split(Path.DirectorySeparatorChar)[1];
+            var parts = path.Split(Path.DirectorySeparatorChar);
             using var json = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, path)));
-            if (group == "Abilities")
+            if (parts[1] == "Hero")
             {
-                test.Traits["AbilityId"] = [Path.GetFileNameWithoutExtension(path)];
+                test.Traits["HeroId"] = [parts[2]];
+                var name = Path.GetFileNameWithoutExtension(path);
+                if (int.TryParse(name, out _))
+                {
+                    test.Traits["AbilityId"] = [name];
+                }
             }
-            test.Traits["Milestone"] = group == "Abilities" && !json.RootElement.TryGetProperty("milestones", out _)
+            test.Traits["Milestone"] = test.Traits.ContainsKey("AbilityId") && !json.RootElement.TryGetProperty("milestones", out _)
                 ? ["M6-01", "M6-04"] : json.RootElement.GetProperty("milestones").Deserialize<List<string>>()!;
             yield return test;
         }

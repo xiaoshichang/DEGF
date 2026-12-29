@@ -515,7 +515,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 **[北海箭雨](../Data/MOBA/Json/Ability/100202.json)**　前摇 0.35 秒，地面预警半径 3 米。提交时扣 60 法力，冷却 10 秒。`OnTarget` 的 `Sequence` 先提交 `100 + 0.8 * AD` 的物理伤害，再施加持续 2 秒的 35% 减速。离开预警圈可躲避，命中后走出范围仍受减速。多份减速独立计时，只取最强值。
 
-**[驰步连珠](../Data/MOBA/Json/Ability/100203.json)**　按移动方向以 20 米/秒滑步最多 4 米，静止时取朝向。碰到地形按英雄寻路半径裁剪，完全受阻不扣费、不登记冷却。成功提交消耗 50 法力，冷却 14 秒。途中被打断保留消耗，跳过落地奖励。落地的 `Sequence` 先重置普攻，再赋予 5 秒内下一次出手 1.5 倍伤害。前摇取消保留强化，出手时即使失明也消费。可在 REPLAYS 打开[三技能连招](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/TaishiCiCombo.json)观察完整流程。
+**[驰步连珠](../Data/MOBA/Json/Ability/100203.json)**　按移动方向以 20 米/秒滑步最多 4 米，静止时取朝向。碰到地形按英雄寻路半径裁剪，完全受阻不扣费、不登记冷却。成功提交消耗 50 法力，冷却 14 秒。途中被打断保留消耗，跳过落地奖励。落地的 `Sequence` 先重置普攻，再赋予 5 秒内下一次出手 1.5 倍伤害。前摇取消保留强化，出手时即使失明也消费。可在 REPLAYS 打开[三技能连招](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1002/TaishiCiCombo.json)观察完整流程。
 
 **Buff 回调**　将鼠标悬停在 `CreateBuff` 的回调名称或黄色端口上，可查看触发条件和可读数据。`CreateBuff` 每执行一次都会独立捕获 `inputs`。例如从 `OnHit` 拉出 `CreateBuff`，默认 `source = HitTarget`。把弹道的 `HitDamage` 传入 `Base`，在 `OnTick` 中用 `Input.Base * StackCount` 对 `Owner` 造成伤害。要在多枚箭和多个 Buff 间累计次数，在技能上声明 `Count`，各回调写 `OwnerAbility.Count`。弹道销毁后原施法仍可访问。要在 Buff 中保留命中位置，请在创建时显式传入 `HitPosition`。
 
@@ -612,7 +612,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 |---|---|
 | 自身 | 输入 None，解析为施法者局内 ID |
 | 方向 | 只在首次提交时归一化非零向量，不要求前方存在敌人 |
-| 落点 | 地图外请求直接拒绝。保留地图内的请求点，按施法者当前位置和 `ClampToRange` 计算有效落点 |
+| 落点 | 地图外请求直接拒绝。意图保留地图内的原请求点。起手时按施法者当前位置和 `ClampToRange` 计算有效落点，[预警与命中](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1002/ArrowRainClamp.json)共用该点 |
 | 敌方或友方单体 | 按阵营校验，友方允许自己。超距时按 `Reject` 拒绝或按 `Chase` 保留目标 |
 | 两个敌人 | 保留选择顺序，两名不同的敌人都要在施法者射程内，任一失败则整体拒绝 |
 
@@ -885,7 +885,7 @@ dotnet run -c Release --project Server/MOBA/Moba.Battle.Tools -- bench 100 10
 
 ### JSON 场景和输入录像
 
-[用例目录](../Server/MOBA/Moba.Battle.Tests/Cases/)按功能组织，技能场景按技能 ID 命名。场景和契约通过顶层 `milestones` 数组保留里程碑筛选，技能场景由发现器按技能 ID 自动归类。每个 JSON 文件对应一个用例。保留 `intent`、`flow` 和 `expected` 说明意图、流程和预期。可参考[摇杆与追击切换](../Server/MOBA/Moba.Battle.Tests/Cases/Chase/TurnReleaseAndTakeOver.json)、[生命修正](../Server/MOBA/Moba.Battle.Tests/Cases/Attributes/AggregatesBaseAndPercentageAndClampsOnRemoval.json)和[蓄力技能](../Server/MOBA/Moba.Battle.Tests/Cases/Abilities/100703.json)。
+[用例目录](../Server/MOBA/Moba.Battle.Tests/Cases/)按功能组织。英雄专属场景放在 [Hero](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/) 下对应英雄 ID 的目录，技能输入用例以技能 ID 命名。每个 JSON 文件对应一个用例。保留 `intent`、`flow` 和 `expected` 说明意图、流程和预期。可参考[摇杆与追击切换](../Server/MOBA/Moba.Battle.Tests/Cases/Chase/TurnReleaseAndTakeOver.json)、[生命修正](../Server/MOBA/Moba.Battle.Tests/Cases/Attributes/AggregatesBaseAndPercentageAndClampsOnRemoval.json)和[蓄力技能](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1007/100703.json)。
 
 | 数据 | 约定 |
 | --- | --- |
@@ -932,7 +932,7 @@ dotnet run --project Server/MOBA/Moba.Battle.Tools -- play $case
 
 [JsonCases](../Server/MOBA/Moba.Battle.Tests/JsonCases.cs) 是统一的 xUnit 发现与执行入口。所有 MOBA 战斗用例均由 JSON 定义，每个文件保留意图、流程和预期结果。按测试对象选择目录。
 
-- [Cases](../Server/MOBA/Moba.Battle.Tests/Cases/) 是可以在游戏中播放的战斗场景。技能按 ID 分文件，其他场景按功能分目录并在 `milestones` 标记适用的测试阶段。
+- [Cases](../Server/MOBA/Moba.Battle.Tests/Cases/) 是可以在游戏中播放的战斗场景。[英雄场景](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/)按 `HeroId` 筛选。数字文件名同时提供 `AbilityId`，省略 `milestones` 时归入 M6-01、M6-04。其余场景显式声明 `milestones`。
 - [Contracts](../Server/MOBA/Moba.Battle.Tests/Contracts/) 用于直接检查接口、事件、时序和异常。文件声明 `"format": "contract"`、`milestones` 和可选的 `debugOnly`。这些操作可能需要同时启动多局、构造错误载荷或修改录像字段，仅用于 `verify` 和自动回归。
 
 专项用例的 `initial` 包含种子、时长（秒）、席位和可选的 `setup`。按顺序执行 `inputs`。用 `schedule.commands` 预排战斗时间轴，`start` 创建一局，`step`、`until` 和 `complete` 推进模拟。网络包帧号和录像索引用 `frame`，场景时间用 `at`。每个需要检查的操作用 `as` 引用 `checks` 中的同名条件。对象只检查列出的字段，数组逐项比较内容和顺序，文本支持 `contains` 和 `excludes`，预期异常用 `throws`。未执行的检查或未声明的异常都会使该用例失败。
@@ -945,15 +945,16 @@ dotnet run --project Server/MOBA/Moba.Battle.Tools -- verify $case
 dotnet run --project Server/MOBA/Moba.Battle.Tools -- verify "$case#1"
 ```
 
-筛选[霹雳炮](../Server/MOBA/Moba.Battle.Tests/Cases/Abilities/100703.json)可执行
+可按英雄筛选[太史慈全部专属场景](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1002/)，也可按技能筛选[霹雳炮输入](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1007/100703.json)。
 
 ```powershell
+dotnet test Server/MOBA/Moba.Battle.Tests --filter "HeroId=1002"
 dotnet test Server/MOBA/Moba.Battle.Tests --filter "AbilityId=100703"
 ```
 
 | 筛选值 | 用例入口 | 主要验证内容 |
 | --- | --- | --- |
-| M6-01 | [英雄装配](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/)、[30 个主动技能](../Server/MOBA/Moba.Battle.Tests/Cases/Abilities/) | 十席开局、本地定义、普攻与技能槽、配置校验和开局摘要 |
+| M6-01 | [英雄装配](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/)、[30 个主动技能](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/) | 十席开局、本地定义、普攻与技能槽、配置校验和开局摘要 |
 | M6-02 | [属性场景](../Server/MOBA/Moba.Battle.Tests/Cases/Attributes/)、[资源](../Server/MOBA/Moba.Battle.Tests/Contracts/Resources/) | 修正叠加、攻速与射程、最强减速与重伤、资源变化通知、死亡和停步变速 |
 | M6-03 | [修正归属](../Server/MOBA/Moba.Battle.Tests/Cases/Modifiers/)、[输入队列](../Server/MOBA/Moba.Battle.Tests/Contracts/Sync/)、[GM](../Server/MOBA/Moba.Battle.Tests/Contracts/Diagnostics/) | 跨英雄和跨局句柄、整组替换、失败原子性、整秒恢复与输入顺序、业务拒绝后的累计确认 |
 | M6-04 | [指令与意图](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/)、[冲突规则](../Server/MOBA/Moba.Battle.Tests/Contracts/Rules/)、[选敌](../Server/MOBA/Moba.Battle.Tests/Contracts/Targeting/)、[追击与快照](../Server/MOBA/Moba.Battle.Tests/Contracts/Chase/) | 编解码、按住与蓄力、阶段覆盖、阵营与距离、换路、控制权、双目标锁定和主控预测还原 |

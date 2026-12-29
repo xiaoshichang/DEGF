@@ -146,7 +146,7 @@ Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，�
 - `Start` 和 `Duration` 使用秒。已知结束时间的持续效果允许从结束倒推，如首批落箭的 `-0.3`。持续效果随宿主结束，正时长可使它提前停止。瞬时效果必须配置非负起点和正时长。
 - 联机和回放按播放时刻采样。技能提交和命中直接读[当步事件](Protocol/MobaBattleFrameSnapshot.md#当步事件)，中断、落地、移除等由相邻状态识别，快照缺口不会补造事件。录像跳转时补采样仍在播放窗口内的 `Executed` 和 `Removed` 视觉动作，跳过其声音、震屏和自定义行为，不重复派发飘字。滑步中本人使用预测时钟，落地以权威状态为准。
 
-可在 REPLAYS 打开[三技能连招](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/TaishiCiCombo.json)观察。张飞跑进箭雨后减速，太史慈接贯阵神箭，向后滑步 4 米再射出强化箭。
+可在 REPLAYS 打开[三技能连招](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1002/TaishiCiCombo.json)观察。张飞跑进箭雨后减速，太史慈接贯阵神箭，向后滑步 4 米再射出强化箭。
 
 | 动作 | 画面特征 |
 | --- | --- |

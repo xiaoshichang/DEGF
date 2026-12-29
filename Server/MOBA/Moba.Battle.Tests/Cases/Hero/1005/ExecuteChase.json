@@ -1,0 +1,19 @@
+{
+  "milestones": ["M6-04"],
+  "intent": "徐晃的斧下授首追击指定敌人。",
+  "flow": "近身有敌人时，指定 6 米外的另一名敌人。",
+  "expected": "保留原目标并向其追击，进入 3 米射程前不消耗法力。",
+  "duration": 0.1,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1005, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [6, 0]},
+    {"seat": 7, "heroId": 1002, "position": [-2, 0]}
+  ]},
+  "inputs": [
+    {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"unit": 6}}
+  ],
+  "checks": [
+    {"actor": 1, "command": 1, "result": "Accepted", "status": "RequiresChase", "resolved": {"unit": 6}},
+    {"at": 0.1, "actor": 1, "control": "Chase", "xSign": 1, "slot": "Skill3", "lock": {"unit": 6}, "fullMana": true}
+  ]
+}

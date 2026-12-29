@@ -1,0 +1,23 @@
+{
+  "milestones": ["M6-04"],
+  "intent": "貂蝉的连环计必须同时满足两个敌人的距离限制。",
+  "flow": "第一人位于 3 米处，第二人位于 9 米处。随后把第二人换为 8 米处的敌人。",
+  "expected": "第一次整组拒绝，第二次按选择顺序锁定两人。",
+  "duration": 0.1,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1009, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [3, 0]},
+    {"seat": 7, "heroId": 1002, "position": [9, 0]},
+    {"seat": 8, "heroId": 1003, "position": [-8, 0]}
+  ]},
+  "inputs": [
+    {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"unit": 6, "second": 7}},
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"unit": 6, "second": 8}}
+  ],
+  "checks": [
+    {"actor": 1, "command": 1, "result": "InvalidTarget", "status": "Invalid", "failure": "OutOfRange"},
+    {"at": 0.05, "actor": 1, "hasIntent": false, "lock": null},
+    {"actor": 1, "command": 2, "result": "Accepted", "status": "Ready", "resolved": {"unit": 6, "second": 8}},
+    {"at": 0.1, "actor": 1, "lock": {"unit": 6, "second": 8}}
+  ]
+}

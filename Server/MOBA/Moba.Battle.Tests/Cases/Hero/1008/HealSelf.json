@@ -1,0 +1,21 @@
+{
+  "milestones": ["M6-04"],
+  "intent": "华佗的青囊回春只能选择己方，也可以选自己。",
+  "flow": "先指定近处敌人，再指定华佗自己。",
+  "expected": "拒绝敌人，接受自身目标并保留友方技能意图。",
+  "duration": 0.1,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1008, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [2, 0]}
+  ]},
+  "inputs": [
+    {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"unit": 6}},
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"unit": 1}}
+  ],
+  "checks": [
+    {"actor": 1, "command": 1, "result": "InvalidTarget", "status": "Invalid", "failure": "InvalidTeam"},
+    {"at": 0.05, "actor": 1, "hasIntent": false, "lock": null},
+    {"actor": 1, "command": 2, "result": "Accepted", "status": "Ready", "resolved": {"unit": 1}},
+    {"at": 0.1, "actor": 1, "slot": "Skill1", "target": {"unit": 1}}
+  ]
+}

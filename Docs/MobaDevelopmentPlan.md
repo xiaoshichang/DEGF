@@ -367,7 +367,7 @@ M3 使用相邻本地逻辑帧插值。一次逻辑步可能没有新快照，�
   - [x] **M6-08A～D 技能图和施法流程**。动作系统计时，技能图提供初始化、前摇开始与结束、后摇开始与结束、中断六个入口。动作系统按技能配置分别在前摇开始或结束时扣蓝和起算冷却，前摇结束时统一提交。`AbilityGraphConfig` 统一声明数值、向量、目标变量及回调序列。编辑器支持连线、自定义节点摘要和反射参数面板，开局校验定义。接入法力、槽位冷却、主动作阶段和既有仲裁。
   - [x] **M6-08E～H 弹道与技能结算**。追踪弹和直线弹共用调度。贯阵神箭按移动圆相对扫掠、接触时间与实体 ID 排序，逐个执行发射节点的 `OnHit` 子流程，按原始来源结算。发射和销毁也可单独连线。
   - [x] **M6-08I～K 同步、表现与本人预演**。快照恢复冷却、动作和在途弹道，复用弓手攻击动画，预演起手与停步，提交与命中按权威事件交付。
-  - [x] **M6-08L 自动化验收**。[图配置契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/AbilityGraph.json)覆盖编辑器所用的保存、重载和校验入口。[施法中断](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/SkillCastLifecycle.json)和[重复施法](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/SkillRecast.json)检查扣费、冷却和上下文隔离。[弹道场景](../Server/MOBA/Moba.Battle.Tests/Cases/Projectiles/)覆盖走位、相对扫掠、穿墙、排序、三次穿透、护盾、死亡和射程边界。[同步与录像契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/LinearSkillRestore.json)核对延迟确认、远端恢复、事件去重、插值和录像重算。
+  - [x] **M6-08L 自动化验收**。[图配置契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/AbilityGraph.json)覆盖编辑器所用的保存、重载和校验入口。[施法中断](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1002/SkillCastLifecycle.json)和[重复施法](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1002/SkillRecast.json)检查扣费、冷却和上下文隔离。[弹道场景](../Server/MOBA/Moba.Battle.Tests/Cases/Projectiles/)覆盖走位、相对扫掠、穿墙、排序、三次穿透、护盾、死亡和射程边界。[同步与录像契约](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/LinearSkillRestore.json)核对延迟确认、远端恢复、事件去重、插值和录像重算。
   - [ ] **M6-08L 实机验收**。在 Unity 技能编辑器中拖线、保存并重新打开贯阵神箭，核对连线和参数。双客户端在正常及弱网下核对前摇停步、打断、冷却、飞行和命中反馈。
 - [ ] **M6-09 范围命中、Buff 与减速**。先实现持续效果的基本生命周期，再用太史慈二技能「北海箭雨」接入范围伤害与减速。净化与控制仲裁留到 M6-12，叠层与周期触发留到 M6-14。
   - [x] **M6-09A Buff 实例与来源**。为每个效果实例分配局内唯一 ID，记录施法者、目标、技能、生效时间、到期时间和层数。不同施法者对同一目标施加的减速独立计时。
@@ -375,11 +375,11 @@ M3 使用相邻本地逻辑帧插值。一次逻辑步可能没有新快照，�
   - [x] **M6-09C 属性修正与移速**。实例持有[属性修正句柄](MobaHeroAttributes.md#运行时读写)，由 `AddModifier` 添加修正，同一实例内的同名修正先移除再添加，实例移除时统一撤销。复用属性组件的最强减速规则，停步期间也更新有效移速。
   - [x] **M6-09D 状态同步、回放与调试**。全量和差异快照同步表现所需的效果状态与有效移速，修正句柄仅由权威端持有。支持用 GM 查询实例来源、层数和到期时间，核对录像重算与回放跳转后的效果和移速。
   - [x] **M6-09E 北海箭雨范围命中**。显示落点和范围预警，前摇结束时按本步移动后的位置做一次圆形查询。逐个处理命中的敌人，先结算伤害，再对仍可受影响的目标施加减速。前摇结束前离圈可躲避，命中后离圈仍减速。
-  - [x] **M6-09F 自动化验收**。[多来源减速](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/SlowLifecycle.json)对照[移速重算示例](MobaHeroAttributes.md#一次完整的移速重算)核对强减速先到期时弱减速接续，弱减速先到期时移速不变，全部结束后恢复。[箭雨场景](../Server/MOBA/Moba.Battle.Tests/Cases/Settlement/ArrowRain.json)覆盖提交帧进出圈、友军过滤和致死伤害。[同步与录像](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/RainDashRestore.json)逐帧对比有效移速与效果列表。
+  - [x] **M6-09F 自动化验收**。[多来源减速](../Server/MOBA/Moba.Battle.Tests/Contracts/Definitions/SlowLifecycle.json)对照[移速重算示例](MobaHeroAttributes.md#一次完整的移速重算)核对强减速先到期时弱减速接续，弱减速先到期时移速不变，全部结束后恢复。[箭雨场景](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1002/ArrowRain.json)覆盖提交帧进出圈、友军过滤和致死伤害。[同步与录像](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/RainDashRestore.json)逐帧对比有效移速与效果列表。
   - [ ] **M6-09F 实机验收**。双客户端核对落点预警、离圈、刷新、死亡复活和移动校正。
 - [ ] **M6-10 短位移与强化普攻**。用三技能接入沿途地形裁剪、落地回调、攻击重置和强化消费。完全受阻不提交，中断不发落地奖励。本人从权威位置、移动限制和剩余动作恢复预测，重放未确认输入不重复重置普攻或创建箭。太史慈可独立走 A、瞄准、连招、取消和击杀复活。
-  - [x] **M6-10 位移与落地**。[地形场景](../Server/MOBA/Moba.Battle.Tests/Cases/Navigation/DashTerrain.json)覆盖撞墙、完全受阻和中途打断。[前摇取消与再次出手](../Server/MOBA/Moba.Battle.Tests/Cases/AttackMovement/DashAttack.json)和[效果清理](../Server/MOBA/Moba.Battle.Tests/Cases/Settlement/SkillEffectCleanup.json)覆盖攻击间隔、一次性强化、失明、到期和复活。
-  - [x] **M6-10 自动化验收**。[同步与录像](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/RainDashRestore.json)覆盖减速中滑步、本人还原重放、全量与差异快照。[三技能连招](../Server/MOBA/Moba.Battle.Tests/Cases/Commands/TaishiCiCombo.json)覆盖箭雨、穿透箭、滑步、走 A 击杀和复活。
+  - [x] **M6-10 位移与落地**。[地形场景](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1002/DashTerrain.json)覆盖撞墙、完全受阻和中途打断。[前摇取消与再次出手](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1002/DashAttack.json)和[效果清理](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1002/SkillEffectCleanup.json)覆盖攻击间隔、一次性强化、失明、到期和复活。
+  - [x] **M6-10 自动化验收**。[同步与录像](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/RainDashRestore.json)覆盖减速中滑步、本人还原重放、全量与差异快照。[三技能连招](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1002/TaishiCiCombo.json)覆盖箭雨、穿透箭、滑步、走 A 击杀和复活。
   - [ ] **M6-10 实机验收**。双客户端在正常及弱网下核对滑步贴墙、持杆续走、中断、强化消费、走 A 连招和录像跳转。
 
 **第三步 · 处理组合效果和技能冲突（M6-11～15）**

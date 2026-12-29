@@ -147,7 +147,7 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 
 ### 战斗技能操作
 
-[按钮](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleAbilityButton.cs)按槽位读取本局技能配置。[本地控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAbilityInputController.cs) 保存手势和预览，确认后提交[标准战斗指令](Protocol/MobaBattleInput.md#客户端发送)。本机预览施法范围，提交后显示服务器锁定和追击状态。张飞和太史慈的三个主动技能均已接入[技能节点图](#技能节点图)，其他英雄的主动技能目前只提交请求。
+[按钮](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleAbilityButton.cs)按槽位读取本局技能配置。[本地控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAbilityInputController.cs) 保存手势和预览，确认后提交[标准战斗指令](Protocol/MobaBattleInput.md#客户端发送)。本机预览施法范围，提交后显示服务器锁定和追击状态。张飞、太史慈和张角的九个主动技能均已接入[技能节点图](#技能节点图)，其他英雄的主动技能目前只提交请求。
 
 | 按钮提示 | 操作 |
 | --- | --- |
@@ -445,14 +445,14 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 每次起手由 `AbilityInstance` 管理一个 [AbilityGraph](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/AbilityGraph.cs)
 及其 [AbilityContext](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/AbilityContext.cs)。
 局部变量按声明顺序分配在本次上下文中。重复选角、同一英雄再次施法均使用不同上下文。图仅在权威模拟与权威回放中执行。
-客户端可预演起手和暂停移动，正式扣蓝、发射和命中等待服务器结果。支持独占、普通冷却、单次释放和按住维持的技能。
+客户端可预演起手和暂停移动，正式扣蓝、发射和命中等待服务器结果。支持独占、普通冷却、单次释放、按住维持和持续引导的技能。
 
 | 入口 | 调用时机 |
 | --- | --- |
 | `AbilityInitSeq` | 实例创建后初始化局部数据 |
 | `AbilityWindupStartSeq` | 起手进入前摇，前摇计时开始 |
 | `AbilityWindupEndSeq` | 必填。前摇到期且动作系统提交成功后，执行出手效果 |
-| `AbilityRecoveryStartSeq` | 普通技能提交后进入后摇。`Dash` 先完成位移和落地回调，`Hold` 在维持结束后进入后摇 |
+| `AbilityRecoveryStartSeq` | 普通技能提交后进入后摇。`Dash` 先完成位移和落地回调，`Hold` 在维持结束后进入后摇，`Channel` 在最后一次周期回调和完成回调后进入后摇 |
 | `AbilityRecoveryEndSeq` | 后摇自然结束，随后清除主动作 |
 | `AbilityAbortSeq` | 初始化或提交前失败、动作被打断或失去控制权时触发一次。已经发射的箭继续飞行 |
 
@@ -486,8 +486,9 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `ReadPosition` | 读取 `Target` 变量所指单位的当前位置，写入 `Vector` 变量 |
 | `VectorLength` | 读取 `Vector` 变量的长度，写入 `Number` 变量，可继续参与定点表达式 |
 | `Set` | 将定点表达式写入数值变量，例如 `ATK1 + 10` 或 `Count + 1`。支持括号、加减乘除、比较、逻辑与或非及向量点积 `dot(A, B)`，除零和溢出返回失败 |
-| `CreateProjectile` | 在前摇结束入口创建弹道。节点独立设置 `speed`（米/秒）、输入和局部变量。`Linear` 另设 `range`、`width`（完整宽度）、`limit`（命中人数上限）。`Tracking` 仅用于远程普攻，追踪出手时的目标 |
-| `ForEachEnemyInCircle` | 从前摇结束入口登记一次范围查询。所有英雄移动后，`Point` 以施法落点为圆心，`Self` 以施法者当前位置为圆心。按 `shape.radius` 和英雄中心判定。逐个将敌人写入 `output` 并执行 `OnTarget`，同一次施法共用局部变量 |
+| `CreateProjectile` | 在前摇结束入口创建弹道。节点独立设置 `speed`（米/秒）、输入和局部变量。`Linear` 另设 `range`、`width`（完整宽度）、`limit`（命中人数上限）。`Tracking` 用于远程普攻与单体 `Enemy` 技能，首个目标为 `Target1`。技能可以同时设置 `bounceRadius` 和含首击的 `limit` 来弹射 |
+| `ForEachEnemyInCircle` | 从前摇结束入口或每次引导 `OnTick` 登记一次范围查询。所有英雄移动后，`Point` 以施法落点为圆心，`Self` 以施法者当前位置为圆心。按 `shape.radius` 和英雄中心判定。逐个将敌人写入 `output` 并执行 `OnTarget`，同一次施法共用局部变量 |
+| `Channel` | 带 `Ability.Skill.Channel` 标签的主动技能，扣蓝和冷却均在 `WindupEnd` 提交。作为该入口唯一节点，进入引导时执行 `OnStart`，每满 `tickInterval` 秒调用 `OnTick`，仅此回调提供从 1 开始的 `TickIndex`。达到 `tickCount` 次执行 `OnComplete`。引导被打断时执行 `OnInterrupt` 和技能中断入口，取消后续周期 |
 | `Dash` | 方向技能前摇结束入口的唯一节点。沿导航直线按 `speed` 移动，最远 `castRange`。开始执行 `OnStart`，连接 `OnHit` 时只对最先接触的敌方英雄触发并提供 `HitTarget`，同刻按实体 ID 排序。落地可执行 `OnLand`。要求位移标签，扣蓝和冷却均设为 `WindupEnd` |
 | `ResetAttack` | 将本人的 `NextAttackTime` 设为当前时间，允许下一击立即起手。普攻仍按原规则选择目标和完成前摇 |
 | `CreateBuff` | 从提交、弹道、冲锋或撞墙回调给存活的 `source` 添加 Buff。可配置 `duration`、`tickInterval`（秒）、输入、局部变量、状态标签 `tags`、控制类型 `control` 和回调。`bindToAction` 的实例随按住或冲锋结束移除 |
@@ -497,16 +498,16 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `AddBasicAttackOverride` | 在 `CreateBuff` 除 `OnRemove` 外的回调中，用 `abilityId` 添加一份普攻覆盖。当前实例已有覆盖时返回失败。Buff 移除时自动撤销仍持有的覆盖 |
 | `RemoveBasicAttackOverride` | 在 `CreateBuff` 除 `OnRemove` 外的回调中撤销当前实例授予的普攻覆盖。无需参数，未持有覆盖时返回失败。Buff 和其他效果继续生效 |
 | `RemoveSelf` | 在 `CreateBuff` 的回调中请求移除当前 Buff 实例。本次回调结束后以 `Consumed` 移除一次，随后触发 `OnRemove`。禁止在 `OnRemove` 中再次使用 |
-| `Damage` | 在前摇结束入口、弹道事件或 Buff 回调中向存活敌人发起物理、魔法或真实伤害请求，表达式给出原始伤害，穿透只对本次请求生效 |
+| `Damage` | 在前摇结束入口、引导周期、冲锋命中、弹道事件或 Buff 回调中向存活敌人发起物理、魔法或真实伤害请求，表达式给出原始伤害，穿透只对本次请求生效 |
 
 **弹道事件**　每枚箭保留发射节点和本次施法的上下文。即使动作已结束，箭仍沿原节点的连线执行。
-直线弹独立记录命中过的单位，三个事件均可选。追踪弹只命中原目标一次，必须连接 `OnHit`。事件子流程的返回值不决定弹道是否继续飞行。
+直线弹独立记录命中过的单位，三个事件均可选。追踪弹必须连接 `OnHit`。普通追踪弹只命中一次，弹射弹每次命中后从命中点选择范围内最近的未命中敌人，同距取实体 ID 较小者。保留弹道编号，下一步开始追踪新目标。事件子流程的返回值不决定弹道是否继续飞行。
 
 | 发射节点端口 | 触发时机 |
 | --- | --- |
 | `OnLaunch` | 弹道加入在途列表后触发一次 |
 | `OnHit` | 每次接触新目标时触发。仅此子流程可读取 `HitTarget`、首次接触时的弹心 `HitPosition`、从 0 开始的命中序号 `HitIndex` |
-| `OnDestroy` | 直线弹达到命中上限、飞完射程或飞出地图时触发一次。追踪弹命中或原目标失效时触发一次。最后一次命中先于销毁，对局卸载时直接清理 |
+| `OnDestroy` | 直线弹达到命中上限、飞完射程或飞出地图时触发一次。追踪弹达到上限、无后续目标或在途目标失效时触发一次。最后一次命中先于销毁，对局卸载时直接清理 |
 
 **[据水横盾](../Data/MOBA/Json/Ability/100101.json)**　按下锁定方向，允许移动。0.1 秒前摇结束后消耗 40 法力，进入 10 秒冷却。获得 `120 + 0.1 * MaxHP` 通用盾、25 护甲和 30% 韧性，最多维持 5 秒。松手、破盾、中断和到期时一起清理。
 近战来向从持盾者指向攻击者，远程取弹道命中前的反方向。两者均归一化。`dot(Input.ShieldDirection, IncomingDirection) >= 0.5` 包含前方 120° 的边界。只对非派生普攻反弹本盾实际吸收量的 25%，按魔法伤害单独结算。
@@ -515,6 +516,12 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 **[燕人破阵](../Data/MOBA/Json/Ability/100103.json)**　沿宽 2 米的路径以每秒 18 米冲锋，最远 9 米。冲锋期间由 `State.Immunity.Control` 拒绝新增控制，包括减速和致盲。既有状态继续计时，伤害照常结算。
 沿途按敌人碰撞半径扫掠，只命中首个敌方英雄，造成 `120 + AD` 物理伤害。若目标免控或死亡，张飞在接触点停下。推行时分别按双方寻路半径查询导航边界，任一方撞墙都停止，被推者触墙时额外眩晕 1 秒。正常落地或提前结束时移除冲锋免控和推行。
+
+**[连环落雷](../Data/MOBA/Json/Ability/100301.json)**　提交时记录 `100 + 0.65 * AP`，以 18 米/秒追踪首个目标。弹射半径 4 米，最多命中 4 人。各次魔法伤害为首击原始伤害的 100%、85%、70%、55%，命中时分别读取目标魔抗。施法者死亡或被沉默不撤销已发射的电弧。
+
+**[太平禁咒](../Data/MOBA/Json/Ability/100302.json)**　前摇结束后发射速度为 18 米/秒的单体追踪符箓。命中后对 `HitTarget` 分别施加 1.5 秒沉默和 3 秒减抗。免控和韧性只处理沉默。减抗通过 `MagicResist` 的 `AddBase` 修正扣 20 点，同一来源刷新，不同来源相加，各自到期撤销。
+
+**[黄天雷阵](../Data/MOBA/Json/Ability/100303.json)**　前摇结束时锁定落点和法强，开始 2.4 秒引导。每 0.4 秒在移动后重查半径 3 米内的敌人，每人受到 `60 + 0.25 * AP` 魔法伤害，共 6 次。移动起步、普攻和沉默可中断引导，已消耗的法力和冷却保留。客户端根据每次范围命中播放落雷。
 
 **贯阵神箭**　在初始化时设置 `DamageDecay = 0.25`。0.15 秒前摇到期并通过复核后，动作系统扣除 40 点法力，开始 6 秒冷却。
 `AbilityWindupEndSeq` 将施法者攻击力写入 ATK1，保存 RawDamage = ATK1 + 65 并发射直线弹。动作随后进入 0.15 秒后摇。
@@ -927,7 +934,7 @@ dotnet run -c Release --project Server/MOBA/Moba.Battle.Tools -- bench 100 10
 - 普攻检查用 `nextAttackTime`、`attackInterval`、`consumeOnRelease`、`movementBlocked`，主动作检查用 `actionSequence`、`actionSlot`、`phase`、`phaseStart`、`phaseDuration`、`actionCommand` 和 `actionTarget`。空闲时动作序号为 0，阶段、槽位、来源和目标为 null。
 - `stick` 检查保留的量化摇杆，`direction` 检查实际朝向。`animationAction` 和 `previousAnimationAction` 是当前与上一段动画关联的普攻或技能动作序号，非攻击动画为零。`events` 中 `BasicAttackReleased` 必须给出 `source`、`target` 和 `action`，与命中事件分开检查。
 - `releases` 逐项比较该英雄从开局到检查时刻的全部出手回调。每项记录出手秒数 `at`、动作序号 `action`、请求序号 `command` 和目标 ID `target`。当步取消后摇也能检查出手次数。示例见[同一步重复点按](../Server/MOBA/Moba.Battle.Tests/Cases/BasicAttack/DuplicateAttackAtRelease.json)。
-- `projectiles` 按发射顺序检查该英雄的全部在途弹，逐项比较编号 `id`、动作号 `action`、出手秒数 `at` 和当前位置 `position`。追踪弹另查原目标 `target`、原始伤害 `raw` 和弹速 `speed`。直线弹另查 `slot` 和下一步位移 `step`。空数组表示没有在途弹。`damageCount` 统计该英雄当步收到的伤害结果，`damageResult` 可检查 `abilityId`、`action`、`commitTime`、`hitTime` 和 `tags`。示例见[远程飞行与命中](../Server/MOBA/Moba.Battle.Tests/Cases/Projectiles/RangedTravelTime.json)。
+- `projectiles` 按发射顺序检查该英雄的全部在途弹，逐项比较编号 `id`、动作号 `action`、出手秒数 `at` 和当前位置 `position`。追踪弹另查当前目标 `target`、伤害字段 `raw` 和弹速 `speed`。普攻的 `raw` 是出手攻击力的整数部分，技能追踪弹填 0，实际伤害检查 `damageResult.raw`。直线弹另查 `slot` 和下一步位移 `step`。空数组表示没有在途弹。`damageCount` 统计该英雄当步收到的伤害结果，`damageResult` 可检查 `abilityId`、`action`、`commitTime`、`hitTime` 和 `tags`。示例见[远程飞行与命中](../Server/MOBA/Moba.Battle.Tests/Cases/Projectiles/RangedTravelTime.json)。
 - 状态检查支持 `tenacity`、`controlImmune`、`taunted`、`knockedBack`、`stunned`、`lifeState`、`respawnTime`、`killer`、`collisionEnabled`、`animation`、`shield` 总量及 `physicalShield`、`magicalShield`、`universalShield`。`colliderPresent` 通过碰撞世界查询英雄所在位置，验证碰撞体实际可命中。`animationSequence`、`animationStartTime` 和 `previousAnimation` 可验证同一动画再次进入的时间与序号。死亡、复活、免疫、格挡的事件量为 0，可省略。
 - `damageResult` 和 `healResult` 检查当步该目标的第 `index` 笔同类结果，默认从 0 开始。例如 `{"damageResult":{"effectiveResistance":50,"mitigatedDamage":103,"healthLost":103}}`。逐盾记录用 `absorptions` 数组，每项含 `handle`、`amount`、`broken`。治疗结果可检查 `adjusted`、`applied` 和 `overflow`。
 - [BattleCase](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleCase.cs)负责输入编译。[BattleCaseRunner](../Server/MOBA/Moba.Battle.Simulation/BattleCaseRunner.cs)负责检查条件。测试和播放都通过 [BattleReplaySimulation](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleReplaySimulation.cs) 运行独立的权威 `BattleInstance`，使用同一套整秒回蓝、指令、选敌和移动系统。检查条件不会影响战斗。失败场景可直接打开查看。
@@ -992,6 +999,7 @@ dotnet test Server/MOBA/Moba.Battle.Tests --filter "AbilityId=100703"
 | M6-10 | [地形与中断](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1002/DashTerrain.json)、[普攻重置](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1002/DashAttack.json)、[预测与录像](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/RainDashRestore.json) | 检查滑步裁剪、落地奖励、取消、消费、快照恢复和未确认输入重放 |
 | M6-11 | [张飞护盾场景](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1001/) | 近远程正面判定、分盾吸收、破盾反伤、松手和五秒到期 |
 | M6-12 | [张飞控制场景](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1001/) | 嘲讽范围和交接、韧性、单人推行、撞墙和冲锋免控 |
+| M6-12、M6-13 | [张角技能场景](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1003/)、[三技能连招](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1003/ZhangJiaoCombo.json) | 弹射顺序和衰减、沉默（`silenced`）与减抗分别到期、逐跳选敌和中断 |
 
 从 REPLAYS 打开 [DeathAndRespawnAnimation.json](../Server/MOBA/Moba.Battle.Tests/Cases/Animation/DeathAndRespawnAnimation.json) 可观察跑步、倒地与复活。路径追加 `#1` 可观察复活当步再次致死。用 [SettlementRoundTrip.json](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/SettlementRoundTrip.json) 检查录制后重算的状态与事件是否逐步匹配实际编码的快照。该文件属于契约测试，由测试驱动执行。
 

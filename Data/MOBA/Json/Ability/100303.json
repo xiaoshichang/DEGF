@@ -1,7 +1,7 @@
 {
   "id": 100303,
   "name": "黄天雷阵",
-  "description": "持续引导雷幕，周期性打击区域中的敌人。",
+  "description": "引导 2.4 秒，每 0.4 秒对雷阵内敌人造成 60 + 25% 法强的魔法伤害，共 6 次。移动或普攻会打断引导。",
   "targetType": "Point",
   "inputMode": "Aim",
   "indicatorType": "GroundCircle",
@@ -28,5 +28,69 @@
   },
   "tags": [
     "Ability.Skill.Channel"
-  ]
+  ],
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "presentation": {
+    "windup": "Cue.Ability.Thunderstorm.Windup",
+    "hit": "Cue.Ability.Thunderstorm.Hit"
+  },
+  "graph": {
+    "variables": [
+      {
+        "name": "AP",
+        "type": "Number"
+      },
+      {
+        "name": "Enemy",
+        "type": "Target"
+      }
+    ],
+    "abilityWindupEndSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "Channel",
+        "x": 304,
+        "y": 24,
+        "tickInterval": 0.4,
+        "tickCount": 6,
+        "onStart": 2,
+        "onTick": 3,
+        "presentation": {
+          "active": "Cue.Ability.Thunderstorm"
+        }
+      },
+      {
+        "id": 2,
+        "type": "ReadAttribute",
+        "x": 572,
+        "y": 24,
+        "source": "Caster",
+        "attribute": "AbilityPower",
+        "output": "AP"
+      },
+      {
+        "id": 3,
+        "type": "ForEachEnemyInCircle",
+        "x": 572,
+        "y": 200,
+        "output": "Enemy",
+        "children": [
+          4
+        ]
+      },
+      {
+        "id": 4,
+        "type": "Damage",
+        "x": 840,
+        "y": 200,
+        "source": "Enemy",
+        "damageType": "Magical",
+        "expression": "60 + 0.25 * AP"
+      }
+    ]
+  }
 }

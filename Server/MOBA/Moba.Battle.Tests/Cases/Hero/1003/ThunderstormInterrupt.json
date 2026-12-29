@@ -1,0 +1,41 @@
+{
+  "milestones": ["M6-13"],
+  "intent": "移动起步或普攻在周期到达的同一步打断雷阵。",
+  "flow": "主场景在第一跳起步移动。变体保留第一跳，在第二跳改为普攻。",
+  "expected": "打断当步不产生新的雷阵伤害。移动立即生效，普攻立即开始前摇，雷阵不退费。",
+  "duration": 2.9,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1003, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [4, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [4, 0]}},
+    {"at": 0.8, "actor": 1, "op": "Move", "stick": [-127, 0]},
+    {"at": 0.9, "actor": 1, "op": "Move", "stick": [0, 0]}
+  ],
+  "checks": [
+    {"at": 0.7666, "actor": 1, "phase": "Channeling", "movementBlocked": true},
+    {"at": 0.8, "actor": 1, "phase": null, "control": "Manual", "xSign": -1, "movementBlocked": false, "mana": 500, "skill3CooldownEnd": 30.4},
+    {"at": 0.8, "until": 2.9, "actor": 6, "damageCount": 0, "health": 1650}
+  ],
+  "variants": [
+    {
+      "duration": 1.4,
+      "initial": {"seed": 100, "heroes": [
+        {"seat": 1, "heroId": 1003, "position": [0, 0]},
+        {"seat": 6, "heroId": 1001, "position": [4, 0]}
+      ]},
+      "inputs": [
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [4, 0]}},
+        {"at": 1.2, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
+      ],
+      "checks": [
+        {"at": 0.8, "actor": 6, "damageResult": {"abilityId": 100303, "healthLost": 58}},
+        {"at": 1.1666, "actor": 1, "phase": "Channeling"},
+        {"at": 1.2, "actor": 1, "phase": "Windup", "actionSlot": "BasicAttack", "actionTarget": {"unit": 6}, "actionCommand": 2,
+          "actionSequence": 2, "mana": 508, "skill3CooldownEnd": 30.4},
+        {"at": 1.2, "until": 1.4, "actor": 6, "damageCount": 0, "health": 1592}
+      ]
+    }
+  ]
+}

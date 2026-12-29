@@ -1,0 +1,24 @@
+{
+  "milestones": ["M6-13"],
+  "intent": "弹射距离按命中点计算，来源死亡不撤销已出手的电弧。",
+  "flow": "电弧发射后张角阵亡。第二个敌人距离首个目标正好 4 米，第三个敌人再远 4.01 米。",
+  "expected": "命中前两人后停止，既不返回首个目标，也不跳向超距者。",
+  "duration": 1,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1003, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [1.8, 0]},
+    {"seat": 7, "heroId": 1001, "position": [5.8, 0]},
+    {"seat": 8, "heroId": 1001, "position": [9.81, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"unit": 6}},
+    {"at": 0.3333, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 1000}
+  ],
+  "checks": [
+    {"at": 0.4, "actor": 1, "lifeState": "Dead", "projectiles": [{"id": 1, "action": 1, "target": 7, "at": 0.3, "raw": 0, "speed": 18, "position": [1.8, 0]}]},
+    {"at": 0.4, "until": 1, "actor": 6, "health": 1537},
+    {"at": 0.6333, "actor": 7, "damageResult": {"source": 1, "abilityId": 100301, "raw": 140.25, "healthLost": 96}},
+    {"at": 0.6333, "until": 1, "actor": 1, "projectiles": []},
+    {"at": 1, "actor": 8, "health": 1650}
+  ]
+}

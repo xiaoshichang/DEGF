@@ -138,6 +138,11 @@ namespace Moba.Battle
                 {
                     return false;
                 }
+                if (action.Phase == AbilityPhase.Channeling &&
+                    (!ability.Graph.HasChannel || action.PhaseDuration != ability.Graph.Channel.Duration))
+                {
+                    return false;
+                }
                 if (action.Phase == AbilityPhase.Dashing)
                 {
                     // 贴墙裁剪时，导航在接触点的相邻刻度内选取可达点。
@@ -148,7 +153,7 @@ namespace Moba.Battle
                         return false;
                     }
                 }
-                else if (ability.TargetType == AbilityTargetType.Point && (action.Phase == AbilityPhase.Windup ||
+                else if (ability.TargetType == AbilityTargetType.Point && (action.Phase is AbilityPhase.Windup or AbilityPhase.Channeling ||
                     action.Phase == AbilityPhase.Recovery && ability.Graph.HasCircle))
                 {
                     if (!BattleMovementCodec.InMap(action.Point))
@@ -259,17 +264,17 @@ namespace Moba.Battle
                 {
                     return false;
                 }
-                if (shot.Slot == AbilitySlot.BasicAttack)
+                if (node.ProjectileType == ProjectileType.Tracking)
                 {
-                    if (node.ProjectileType != ProjectileType.Tracking || ability.AttackType != BasicAttackType.Ranged ||
-                        shot.Damage <= 0 || !Enemy(shot.TargetId) || shot.Step != FixedVector2.Zero)
+                    if (!Enemy(shot.TargetId) || shot.Step != FixedVector2.Zero ||
+                        (shot.Slot == AbilitySlot.BasicAttack ? ability.AttackType != BasicAttackType.Ranged || shot.Damage <= 0 : shot.Damage != 0))
                     {
                         return false;
                     }
                 }
                 else
                 {
-                    if (shot.TargetId != 0 || shot.Damage != 0)
+                    if (shot.Slot == AbilitySlot.BasicAttack || shot.TargetId != 0 || shot.Damage != 0)
                     {
                         return false;
                     }

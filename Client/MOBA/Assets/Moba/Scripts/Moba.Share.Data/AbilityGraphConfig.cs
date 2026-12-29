@@ -37,7 +37,7 @@ namespace Moba.Share.Data
             if (ability.InputMode is nameof(AbilityInputMode.Charge) or nameof(AbilityInputMode.Toggle)
                 || ability.Conflict?.Group == AbilityActivationGroup.Independent || ability.MaxCharges != 0)
             {
-                throw new InvalidDataException("节点图需要独占、普通冷却的单次或按住施法。");
+                throw new InvalidDataException("节点图需要独占、普通冷却的单次、引导或按住施法。");
             }
             var sequences = new int[(int)AbilityCallback.AbilityAbortSeq + 1][];
             for (int i = 0; i < sequences.Length; ++i)
@@ -45,8 +45,14 @@ namespace Moba.Share.Data
                 sequences[i] = Sequence((AbilityCallback)i);
             }
             var graph = new AbilityGraphDefinition(AbilityVariableConfig.Build(Variables), sequences,
-                AbilityNodeConfig.Build(Nodes), ability.TargetType == nameof(AbilityTargetType.Direction),
+                AbilityNodeConfig.Build(Nodes), Enum.Parse<AbilityTargetType>(ability.TargetType),
                 ability.IsBasicAttack ? Enum.Parse<BasicAttackType>(ability.AttackType) : null);
+            if (graph.HasChannel && (ability.ManaCostTiming != AbilityCastTiming.WindupEnd ||
+                ability.CooldownStartTiming != AbilityCastTiming.WindupEnd ||
+                !ability.ResolveTags().HasTag(BattleTags.Ability_Skill_Channel)))
+            {
+                throw new InvalidDataException("Channel 需要引导标签，扣蓝和冷却必须在前摇结束时提交。");
+            }
             if ((ability.InputMode == nameof(AbilityInputMode.Hold)) != (graph.HoldDuration > 0))
             {
                 throw new InvalidDataException("按住技能的提交入口必须是绑定本次动作的自身 CreateBuff。");
@@ -193,8 +199,16 @@ namespace Moba.Share.Data
         [DataMember(Name = "bindToAction", Order = 41, EmitDefaultValue = false)] public bool BindToAction;
         [NodeField("持有期间授予的状态标签", AbilityNodeKind.CreateBuff)]
         [DataMember(Name = "tags", Order = 42, EmitDefaultValue = false)] public string[] Tags;
-        [NodeField("OnStart", AbilityNodeKind.Dash, Port = true)]
+        [NodeField("OnStart", AbilityNodeKind.Dash, AbilityNodeKind.Channel, Port = true)]
         [DataMember(Name = "onStart", Order = 43, EmitDefaultValue = false)] public int OnStart;
+        [NodeField("弹射半径（米）", AbilityNodeKind.CreateProjectile)]
+        [DataMember(Name = "bounceRadius", Order = 44, EmitDefaultValue = false)] public double BounceRadius;
+        [NodeField("引导次数", AbilityNodeKind.Channel)]
+        [DataMember(Name = "tickCount", Order = 45, EmitDefaultValue = false)] public int TickCount;
+        [NodeField("OnComplete", AbilityNodeKind.Channel, Port = true)]
+        [DataMember(Name = "onComplete", Order = 46, EmitDefaultValue = false)] public int OnComplete;
+        [NodeField("OnInterrupt", AbilityNodeKind.Channel, Port = true)]
+        [DataMember(Name = "onInterrupt", Order = 47, EmitDefaultValue = false)] public int OnInterrupt;
         [NodeField("弹道类型", AbilityNodeKind.CreateProjectile, Choices = typeof(ProjectileType))]
         [DataMember(Name = "projectileType", Order = 17, EmitDefaultValue = false)] public string ProjectileType;
         [NodeField("射程（米）", AbilityNodeKind.CreateProjectile)]
@@ -221,7 +235,7 @@ namespace Moba.Share.Data
         [DataMember(Name = "refreshSameSource", Order = 29, EmitDefaultValue = false)] public bool RefreshSameSource;
         [NodeField("持续时间（秒）", AbilityNodeKind.CreateBuff)]
         [DataMember(Name = "duration", Order = 22, EmitDefaultValue = false)] public double Duration;
-        [NodeField("周期间隔（秒）", AbilityNodeKind.CreateBuff)]
+        [NodeField("周期间隔（秒）", AbilityNodeKind.CreateBuff, AbilityNodeKind.Channel)]
         [DataMember(Name = "tickInterval", Order = 23, EmitDefaultValue = false)] public double TickInterval;
         /// <summary>OnApply 的入口节点 ID。新实例生效时初始化局部变量或执行一次性效果。详见 <see cref="BuffGraph.Apply"/>。</summary>
         [NodeField("持有者在结算时仍存活，新实例才生效并触发一次。\n此时 StackCount 为 1，可用 Input 初始化局部变量，或用 AddBasicAttackOverride 覆盖普攻。\n" +
@@ -234,6 +248,7 @@ namespace Moba.Share.Data
         [NodeField("SetStacks 改变层数后触发。StackCount 是新的总层数。\n初始赋层和重复设置相同层数均不触发。改层不会自动续期。", AbilityNodeKind.CreateBuff, Port = true)]
         [DataMember(Name = "onStackChanged", Order = 26, EmitDefaultValue = false)] public int OnStackChanged;
         /// <summary>OnTick 的入口节点 ID。每个周期执行一次，仅此入口可读 TickIndex。详见 <see cref="BuffGraph.Tick"/>。</summary>
+        [NodeField("引导满一个间隔后首次触发，TickIndex 从 1 开始。最后一次触发后执行 OnComplete。", AbilityNodeKind.Channel, Port = true)]
         [NodeField("生效满一个 tickInterval 后首次触发，TickIndex 从 1 开始，仅在此回调可读。\n刷新保留周期进度。与到期同帧时只触发 OnRemove。", AbilityNodeKind.CreateBuff, Port = true)]
         [DataMember(Name = "onTick", Order = 27, EmitDefaultValue = false)] public int OnTick;
         /// <summary>OnRemove 的入口节点 ID。实例移除时收尾，仅此入口可读 RemoveReason。详见 <see cref="BuffGraph.Remove"/>。</summary>
@@ -247,7 +262,7 @@ namespace Moba.Share.Data
         [NodeField("每个 Buff 的局部变量", AbilityNodeKind.CreateBuff)]
         [NodeField("每枚弹道的局部变量", AbilityNodeKind.CreateProjectile)]
         [DataMember(Name = "variables", Order = 21, EmitDefaultValue = false)] public AbilityVariableConfig[] Variables;
-        [NodeField("表现绑定", AbilityNodeKind.CreateProjectile, AbilityNodeKind.CreateBuff, AbilityNodeKind.Dash)]
+        [NodeField("表现绑定", AbilityNodeKind.CreateProjectile, AbilityNodeKind.CreateBuff, AbilityNodeKind.Dash, AbilityNodeKind.Channel)]
         [DataMember(Name = "presentation", Order = 32, EmitDefaultValue = false)] public PresentationBindings Presentation;
         [NodeField("卡片摘要")]
         [DataMember(Name = "summary", Order = 16, EmitDefaultValue = false)] public string Summary;
@@ -262,9 +277,10 @@ namespace Moba.Share.Data
             for (int i = 0; i < result.Length; ++i)
             {
                 var n = nodes[i] ?? throw new InvalidDataException("节点不能为空。");
-                if (!AbilityConfig.ValidNumber(n.Speed) || !AbilityConfig.ValidNumber(n.Range) || !AbilityConfig.ValidNumber(n.Width))
+                if (!AbilityConfig.ValidNumber(n.Speed) || !AbilityConfig.ValidNumber(n.Range) || !AbilityConfig.ValidNumber(n.Width) ||
+                    !AbilityConfig.ValidNumber(n.BounceRadius))
                 {
-                    throw new InvalidDataException($"节点 {n.Id} 的速度、射程或宽度无效。");
+                    throw new InvalidDataException($"节点 {n.Id} 的速度、射程、宽度或弹射半径无效。");
                 }
                 if (!AbilityConfig.ValidNumber(n.Duration) || !AbilityConfig.ValidNumber(n.TickInterval))
                 {
@@ -279,7 +295,8 @@ namespace Moba.Share.Data
                     onBasicAttackRecoveryStart: n.OnBasicAttackRecoveryStart, refreshSameSource: n.RefreshSameSource,
                     abilityId: n.AbilityId, operation: n.Operation, key: n.Key,
                     shieldType: n.ShieldType, onAbsorb: n.OnAbsorb, onBreak: n.OnBreak, control: n.Control, onWallHit: n.OnWallHit,
-                    bindToAction: n.BindToAction, tags: n.Tags, onStart: n.OnStart);
+                    bindToAction: n.BindToAction, tags: n.Tags, onStart: n.OnStart,
+                    bounceRadius: (FixedPoint)n.BounceRadius, tickCount: n.TickCount, onComplete: n.OnComplete, onInterrupt: n.OnInterrupt);
             }
             return result;
         }

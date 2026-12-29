@@ -1,0 +1,24 @@
+{
+  "milestones": ["M6-13"],
+  "intent": "弹射途中当前目标死亡时终止电弧。",
+  "flow": "首击后电弧锁定较近的 7 号。7 号在电弧抵达前被击杀，8 号仍在弹射范围内。",
+  "expected": "7 号死亡当步移除追踪弹，8 号不受伤。",
+  "duration": 0.9,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1003, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [1.8, 0]},
+    {"seat": 7, "heroId": 1001, "position": [4.8, 0]},
+    {"seat": 8, "heroId": 1001, "position": [5.4, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"unit": 6}},
+    {"at": 0.5, "actor": 1, "op": "ApplyDamage", "target": {"unit": 7}, "type": "True", "amount": 2000}
+  ],
+  "checks": [
+    {"at": 0.4, "actor": 6, "health": 1537},
+    {"at": 0.4, "actor": 1, "projectiles": [{"id": 1, "action": 1, "target": 7, "at": 0.3, "raw": 0, "speed": 18, "position": [1.8, 0]}]},
+    {"at": 0.5, "actor": 7, "lifeState": "Dead"},
+    {"at": 0.5, "until": 0.9, "actor": 1, "projectiles": []},
+    {"at": 0.9, "actor": 8, "health": 1650}
+  ]
+}

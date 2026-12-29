@@ -2,7 +2,7 @@ using FixedNumerics;
 
 namespace Moba.Battle
 {
-    /// <summary>推进前摇、出手和后摇。技能动作结束后，已发射的弹道继续持有本次上下文。</summary>
+    /// <summary>推进前摇、出手、引导和后摇。技能动作结束后，已发射的弹道继续持有本次上下文。</summary>
     internal sealed class AbilityInstanceHandler
     {
         private readonly BattleTargetingSystem _targeting;
@@ -15,6 +15,11 @@ namespace Moba.Battle
             if (action.Instance is AbilityInstance active)
             {
                 var phase = action.Current;
+                if (phase.Phase == AbilityPhase.Channeling)
+                {
+                    active.Spec.Ability.Graph.Channel.Advance(active.Context, now);
+                    return null;
+                }
                 if (phase.Phase is AbilityPhase.Dashing or AbilityPhase.Holding)
                 {
                     return null;
@@ -69,20 +74,17 @@ namespace Moba.Battle
             {
                 action.End();
             }
-            if (attack)
+            if (!attack && spec.Ability.InputTrigger != AbilityInputTrigger.Hold)
+            {
+                hero.Battle.GetSystem<BattleIntentSystem>().OnAbilityActivated(hero, request.CommandSeq);
+            }
+            if (spec.Ability.TargetType == AbilityTargetType.Enemy)
             {
                 BasicAttackInstanceHandler.FaceTarget(hero, resolved.Target);
             }
-            else
+            else if (resolved.Target.Kind == BattleTargetKind.Direction)
             {
-                if (spec.Ability.InputTrigger != AbilityInputTrigger.Hold)
-                {
-                    hero.Battle.GetSystem<BattleIntentSystem>().OnAbilityActivated(hero, request.CommandSeq);
-                }
-                if (resolved.Target.Kind == BattleTargetKind.Direction)
-                {
-                    hero.Transform.Direction = resolved.Target.Vector;
-                }
+                hero.Transform.Direction = resolved.Target.Vector;
             }
             action.Begin(spec, request.CommandSeq, resolved.Target, now);
             var instance = action.Instance.Value;
@@ -142,7 +144,7 @@ namespace Moba.Battle
             {
                 action.ChangePhase(AbilityPhase.Holding, now, spec.Ability.Graph.HoldDuration);
             }
-            else if (action.Current.Phase != AbilityPhase.Dashing)
+            else if (action.Current.Phase is not (AbilityPhase.Dashing or AbilityPhase.Channeling))
             {
                 Recover(hero, instance, now);
             }
@@ -157,7 +159,7 @@ namespace Moba.Battle
                 hero.Battle.GetSystem<BattleBuffSystem>().OnBasicAttackRecoveryStart(instance.Context);
             }
             var recovery = instance.Spec.RecoverySeconds;
-            // 箭雨的落地余波以施法落点为中心，允许回放直接从后摇恢复。
+            // 圆形范围技能保留落点，允许回放直接从后摇恢复。
             var point = instance.Spec.Ability.Graph.HasCircle ? action.Current.Point : default;
             var previous = action.Current.Phase;
             action.ChangePhase(AbilityPhase.Recovery, now, recovery, point);

@@ -1,7 +1,7 @@
 {
   "id": 100301,
   "name": "连环落雷",
-  "description": "发射电弧，在尚未命中的敌人之间弹射。",
+  "description": "发射电弧，在 4 米内弹向最近的未命中敌人，最多命中 4 人。首击造成 100 + 65% 法强的魔法伤害，每跳减少首击伤害的 15%。",
   "targetType": "Enemy",
   "inputMode": "SelectTarget",
   "indicatorType": "TargetCircle",
@@ -12,5 +12,63 @@
   "castPointSeconds": 0.2,
   "recoverySeconds": 0.2,
   "maxCharges": 0,
-  "rechargeSeconds": 0
+  "rechargeSeconds": 0,
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "presentation": {
+    "commit": "Cue.Attack.ZhangJiao.Release"
+  },
+  "graph": {
+    "variables": [
+      {
+        "name": "AP",
+        "type": "Number"
+      }
+    ],
+    "abilityWindupEndSeq": [
+      1,
+      2
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "ReadAttribute",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "attribute": "AbilityPower",
+        "output": "AP"
+      },
+      {
+        "id": 2,
+        "type": "CreateProjectile",
+        "x": 572,
+        "y": 24,
+        "projectileType": "Tracking",
+        "speed": 18,
+        "bounceRadius": 4,
+        "limit": 4,
+        "inputs": [
+          {
+            "name": "BaseDamage",
+            "type": "Number",
+            "value": "100 + 0.65 * AP"
+          }
+        ],
+        "onHit": 3,
+        "presentation": {
+          "active": "Cue.Projectile.1003"
+        }
+      },
+      {
+        "id": 3,
+        "type": "Damage",
+        "x": 840,
+        "y": 165,
+        "source": "HitTarget",
+        "damageType": "Magical",
+        "expression": "Input.BaseDamage * (1 - HitIndex * 0.15)"
+      }
+    ]
+  }
 }

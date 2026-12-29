@@ -31,6 +31,7 @@ namespace Moba.Battle
         public FixedVector2 Position { get; protected set; }
         public FixedPoint Speed { get; }
         internal FixedPoint Remainder { get; private set; }
+        internal virtual IReadOnlyList<BattleEntityId> Hits => null;
         internal virtual BattleEntityId Target => default;
         internal virtual FixedPoint Damage => 0;
         internal AbilitySlot Slot => Context.OwnerAbility.Spec.Slot;
@@ -58,9 +59,11 @@ namespace Moba.Battle
             if (!active)
             {
                 OnDestroy();
+                return false;
             }
-            Remainder += Speed - (start == Position ? 0 : distance * BattleInstance.FrameRate);
-            return active;
+            // 弹射接触重叠目标也消耗本步，直线弹微小位移取整为零时仍需累积余量。
+            Remainder += Speed - (start == Position && !Target.IsValid ? 0 : distance * BattleInstance.FrameRate);
+            return true;
         }
 
         internal void OnDestroy() => Graph.Destroy();
@@ -69,10 +72,20 @@ namespace Moba.Battle
 
     internal sealed class TrackingProjectile : BattleProjectile
     {
-        internal override BattleEntityId Target => Context.OwnerAbility.Target.EntityId;
+        private BattleEntityId _target;
+        private readonly List<BattleEntityId> _hits;
+        internal override IReadOnlyList<BattleEntityId> Hits => _hits;
+        internal override BattleEntityId Target => _target;
         internal override FixedPoint Damage => Context.Cast.AttackDamage;
 
-        internal TrackingProjectile(ProjectileGraph graph) : base(graph) { }
+        internal TrackingProjectile(ProjectileGraph graph) : base(graph)
+        {
+            _target = Context.OwnerAbility.Target.EntityId;
+            if (graph.Node.Data.BounceRadius > 0)
+            {
+                _hits = new List<BattleEntityId>(graph.Node.Data.Limit);
+            }
+        }
 
         internal override bool Move(BattleInstance battle, BattleEntitySystem entities, FixedPoint distance)
         {
@@ -90,10 +103,19 @@ namespace Moba.Battle
             {
                 return true;
             }
+            int index = _hits?.Count ?? 0;
+            _hits?.Add(Target);
+            var next = default(BattleEntityId);
+            if (_hits != null && _hits.Count < Graph.Node.Data.Limit)
+            {
+                var query = new BattleTargetQuery(Origin.Instigator, Position, Graph.Node.Data.BounceRadius, BattleTargetRelation.Enemy);
+                battle.GetSystem<BattleTargetingSystem>().TryFindTarget(query, out next, _hits);
+            }
             battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, Target, 0, Origin.Instigator,
-                Origin.ActionSequence, Slot, Position, NodeId, Id, Origin.AbilityId));
-            Graph.Hit(Target, Position, 0);
-            return false;
+                Origin.ActionSequence, Slot, Position, NodeId, next.IsValid ? 0 : Id, Origin.AbilityId));
+            Graph.Hit(Target, Position, index);
+            _target = next;
+            return next.IsValid;
         }
     }
 

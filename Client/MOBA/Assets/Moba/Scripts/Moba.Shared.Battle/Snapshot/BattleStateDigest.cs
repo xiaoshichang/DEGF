@@ -65,6 +65,10 @@ namespace Moba.Battle
                 Vector("Cast.Direction", context.Target.Vector);
                 Add("Cast.Target1", context.Target.EntityId.Value);
                 Add("Cast.Target2", context.Target.SecondEntityId.Value);
+                if (context.Spec.Ability.Graph.HasChannel)
+                {
+                    Number("Cast.ChannelTicks", context.ChannelTicks);
+                }
                 if (context.Spec.Ability.Graph.HasDashHit)
                 {
                     Add("Cast.DashTarget", context.DashTarget.Value);
@@ -107,10 +111,13 @@ namespace Moba.Battle
                 {
                     Number("Remaining", linear.Remaining.Raw);
                     Number("Limit", linear.Limit);
-                    Number("Hits", linear.Hits.Count);
-                    for (int i = 0; i < linear.Hits.Count; ++i)
+                }
+                if (projectile.Hits is { } hits)
+                {
+                    Number("Hits", hits.Count);
+                    for (int i = 0; i < hits.Count; ++i)
                     {
-                        Add(fields == null ? "" : $"Hit[{i}]", linear.Hits[i].Value);
+                        Add(fields == null ? "" : $"Hit[{i}]", hits[i].Value);
                     }
                 }
             }

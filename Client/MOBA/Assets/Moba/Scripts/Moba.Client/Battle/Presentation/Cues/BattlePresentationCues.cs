@@ -18,7 +18,7 @@ namespace Moba.Client
         private readonly PresentationCueCatalog _catalog;
         private readonly Dictionary<string, GameplayCueConfig> _cues = new();
         private readonly IReadOnlyDictionary<int, AbilityConfig> _skills;
-        private readonly Dictionary<int, AbilityNodeConfig> _dashes = new();
+        private readonly Dictionary<int, AbilityNodeConfig> _phaseNodes = new();
         private readonly Dictionary<(int skill, int node), PresentationBindings> _bindings = new();
         private readonly Dictionary<(int skill, int node), (Sprite icon, int priority, PresentationBindings[] cues)> _buffs = new();
         private Dictionary<CueKey, GameplayCueInstance> _active = new(), _next = new();
@@ -50,9 +50,9 @@ namespace Moba.Client
                 }
                 foreach (var node in skill.Graph.Nodes)
                 {
-                    if (node.Type == nameof(AbilityNodeKind.Dash))
+                    if (node.Type is nameof(AbilityNodeKind.Dash) or nameof(AbilityNodeKind.Channel))
                     {
-                        _dashes.Add(skill.Id, node);
+                        _phaseNodes.Add(skill.Id, node);
                     }
                     if (node.Type == nameof(AbilityNodeKind.CreateBuff))
                     {
@@ -185,7 +185,7 @@ namespace Moba.Client
             {
                 AbilityPhase.Windup => binding?.Windup,
                 AbilityPhase.Recovery => binding?.Recovery,
-                AbilityPhase.Dashing => _dashes[id].Presentation?.Active,
+                AbilityPhase.Dashing or AbilityPhase.Channeling => _phaseNodes[id].Presentation?.Active,
                 _ => null
             });
         }
@@ -197,7 +197,7 @@ namespace Moba.Client
             var host = action.Slot == AbilitySlot.BasicAttack ? CueHost.Attack : dash ? CueHost.Dash : CueHost.Ability;
             return new GameplayCueParameters(host, slot, slot, pose,
                 BattlePresentationPose.ToWorld(action.Point), ability.Shape.Radius.ToFloat(), ability.Id, action.ActionSequence,
-                action.TargetId == 0 ? -1 : HeroSlot(action.TargetId), dash ? _dashes[ability.Id].Id : 0);
+                action.TargetId == 0 ? -1 : HeroSlot(action.TargetId), dash || action.Phase == AbilityPhase.Channeling ? _phaseNodes[ability.Id].Id : 0);
         }
 
         private GameplayCueParameters BuffSource(int slot, BattleBuffState buff, Pose pose)

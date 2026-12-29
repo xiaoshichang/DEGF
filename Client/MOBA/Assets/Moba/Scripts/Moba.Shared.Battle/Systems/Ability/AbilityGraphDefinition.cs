@@ -30,7 +30,7 @@ namespace Moba.Battle
     public enum GraphScope
     {
         Ability, WindupEnd, Projectile, ProjectileHit, Buff, BuffTick, BuffRemove, BuffBasicAttackRecoveryStart,
-        DashHit, BuffApply, ShieldAbsorb, WallHit
+        DashHit, BuffApply, ShieldAbsorb, WallHit, ChannelTick
     }
 
     // 编辑器和编译器使用同一份属性表。只有对应的入口提供命中、周期和移除信息。
@@ -54,7 +54,12 @@ namespace Moba.Battle
             {
                 case GraphScope.Ability:
                 case GraphScope.WindupEnd:
+                case GraphScope.ChannelTick:
                 case GraphScope.DashHit:
+                    if (scope == GraphScope.ChannelTick)
+                    {
+                        yield return new GraphProperty("TickIndex", AbilityVariableType.Number, c => new GraphValue((FixedPoint)c.Cast.ChannelTicks));
+                    }
                     if (scope == GraphScope.DashHit)
                     {
                         yield return new GraphProperty("HitTarget", AbilityVariableType.Target, c => new GraphValue(c.Cast.DashTarget));
@@ -210,7 +215,7 @@ namespace Moba.Battle
     {
         Sequence, Selector, Parallel, Branch, Loop, Condition,
         Set, GetTarget, ReadAttribute, ReadPosition, VectorLength, CreateProjectile, Damage, CreateBuff, ForEachEnemyInCircle,
-        Dash, ResetAttack, AddBasicAttackOverride, RemoveSelf, AddModifier, RemoveModifier, RemoveBasicAttackOverride, AddShield
+        Dash, ResetAttack, AddBasicAttackOverride, RemoveSelf, AddModifier, RemoveModifier, RemoveBasicAttackOverride, AddShield, Channel
     }
 
     public enum ProjectileType { Linear, Tracking }
@@ -221,7 +226,7 @@ namespace Moba.Battle
     {
         internal readonly int Id, Limit, Penetration, OnLaunch, OnHit, OnDestroy;
         internal readonly AbilityNodeKind Kind;
-        internal readonly FixedPoint Speed, Range, Width, Duration, TickInterval;
+        internal readonly FixedPoint Speed, Range, Width, Duration, TickInterval, BounceRadius;
         internal readonly int[] BuffPorts;
         internal readonly bool RefreshSameSource;
         internal readonly int AbilityId;
@@ -231,7 +236,7 @@ namespace Moba.Battle
         internal readonly string Output, Source, Attribute, Expression, DamageType;
         internal readonly string Operation, Key, ShieldType;
         internal readonly BattleStatusKind? Control;
-        internal readonly int OnAbsorb, OnBreak, OnStart;
+        internal readonly int OnAbsorb, OnBreak, OnStart, OnTick, TickCount, OnComplete, OnInterrupt;
         internal readonly bool BindToAction;
         internal readonly BattleTagContainer Tags;
         internal bool ScalesWithTenacity => Control is BattleStatusKind.Root or BattleStatusKind.Silence or BattleStatusKind.Disarm
@@ -255,12 +260,13 @@ namespace Moba.Battle
             bool refreshSameSource = false,
             int abilityId = 0, int onBasicAttackRecoveryStart = 0, string operation = null, string key = null,
             string shieldType = null, int onAbsorb = 0, int onBreak = 0, string control = null, int onWallHit = 0,
-            bool bindToAction = false, string[] tags = null, int onStart = 0)
+            bool bindToAction = false, string[] tags = null, int onStart = 0,
+            FixedPoint bounceRadius = default, int tickCount = 0, int onComplete = 0, int onInterrupt = 0)
         {
             Id = id;
             Kind = Parse<AbilityNodeKind>(type);
             if (Kind != AbilityNodeKind.AddShield && (shieldType != null || onAbsorb != 0 || onBreak != 0)
-                || Kind != AbilityNodeKind.Dash && onStart != 0
+                || Kind is not (AbilityNodeKind.Dash or AbilityNodeKind.Channel) && onStart != 0
                 || Kind != AbilityNodeKind.CreateBuff && (control != null || onWallHit != 0 || bindToAction || tags is { Length: > 0 })
                 || bindToAction && refreshSameSource)
             {
@@ -281,7 +287,15 @@ namespace Moba.Battle
             {
                 throw new InvalidDataException($"节点 {id} 只有 Knockback 可以配置 OnWallHit。");
             }
+            if (Kind != AbilityNodeKind.Channel && (tickCount != 0 || onComplete != 0 || onInterrupt != 0))
+            {
+                throw new InvalidDataException($"节点 {id} 不支持引导配置。");
+            }
             OnStart = onStart;
+            OnTick = onTick;
+            TickCount = tickCount;
+            OnComplete = onComplete;
+            OnInterrupt = onInterrupt;
             BindToAction = bindToAction;
             Tags = BattleTagContainer.Parse(tags, BattleTags.State);
             Children = children == null ? Array.Empty<int>() : (int[])children.Clone();
@@ -318,7 +332,8 @@ namespace Moba.Battle
             {
                 BuffPorts = new[] { onApply, onRefresh, onStackChanged, onTick, onRemove, onBasicAttackRecoveryStart, onWallHit };
             }
-            else if (onApply != 0 || onRefresh != 0 || onStackChanged != 0 || onTick != 0 || onRemove != 0 || duration != 0 || tickInterval != 0
+            else if (onApply != 0 || onRefresh != 0 || onStackChanged != 0 || onRemove != 0 || duration != 0
+                || Kind != AbilityNodeKind.Channel && (onTick != 0 || tickInterval != 0)
                 || onBasicAttackRecoveryStart != 0 || refreshSameSource)
             {
                 throw new InvalidDataException($"节点 {id} 不支持 Buff 配置。");
@@ -327,6 +342,11 @@ namespace Moba.Battle
             {
                 ProjectileType = Parse<ProjectileType>(projectileType);
             }
+            if (bounceRadius != 0 && (ProjectileType != ProjectileType.Tracking || bounceRadius < 0))
+            {
+                throw new InvalidDataException($"节点 {id} 只有追踪弹可以配置正数弹射半径。");
+            }
+            BounceRadius = bounceRadius;
             DamageType = damageType;
             Penetration = penetration;
             OnLaunch = onLaunch;
@@ -340,8 +360,8 @@ namespace Moba.Battle
     public sealed class AbilityGraphDefinition : GraphDefinition
     {
         public AbilityGraphDefinition(AbilityVariableDefinition[] variables, int[][] sequences, AbilityNodeDefinition[] nodes,
-            bool directional, BasicAttackType? attackType = null)
-            : base(variables, Array.Empty<AbilityVariableDefinition>(), sequences, nodes, directional, false, attackType) { }
+            AbilityTargetType targetType, BasicAttackType? attackType = null)
+            : base(variables, Array.Empty<AbilityVariableDefinition>(), sequences, nodes, targetType, false, attackType) { }
 
         public FixedPoint ProjectileSpeed(int nodeId) => FindNode(nodeId, AbilityNodeKind.CreateProjectile).Speed;
     }
@@ -369,7 +389,7 @@ namespace Moba.Battle
     {
         public BuffGraphDefinition(AbilityVariableDefinition[] variables, AbilityVariableDefinition[] inputs,
             int[][] sequences, AbilityNodeDefinition[] nodes)
-            : base(variables, inputs, sequences, nodes, false, true) { }
+            : base(variables, inputs, sequences, nodes, default, true) { }
     }
 
     public abstract class GraphDefinition
@@ -378,6 +398,8 @@ namespace Moba.Battle
         internal readonly AbilityVariableDefinition[] Variables, Inputs;
         private readonly AbilityNodeDefinition[] _nodes;
         internal DashNode Dash { get; }
+        internal ChannelNode Channel { get; }
+        public bool HasChannel => Channel != null;
         public bool HasCircle { get; private set; }
         public bool HasDash => Dash != null;
         public bool HasDashHit => Dash?.OnHit != null;
@@ -419,7 +441,7 @@ namespace Moba.Battle
         }
 
         internal GraphDefinition(AbilityVariableDefinition[] variables, AbilityVariableDefinition[] inputs,
-            int[][] sequences, AbilityNodeDefinition[] nodes, bool directional, bool buff, BasicAttackType? attackType = null)
+            int[][] sequences, AbilityNodeDefinition[] nodes, AbilityTargetType targetType, bool buff, BasicAttackType? attackType = null)
         {
             Variables = (AbilityVariableDefinition[])variables.Clone();
             Inputs = (AbilityVariableDefinition[])inputs.Clone();
@@ -436,9 +458,10 @@ namespace Moba.Battle
                 byId.Add(data.Id, data);
                 if (data.Kind == AbilityNodeKind.CreateProjectile && data.ProjectileType == ProjectileType.Tracking)
                 {
-                    if (attackType != BasicAttackType.Ranged)
+                    if (targetType != AbilityTargetType.Enemy ||
+                        attackType.HasValue && (attackType != BasicAttackType.Ranged || data.BounceRadius != 0))
                     {
-                        throw new InvalidDataException("Tracking 需要远程普攻的敌方目标。");
+                        throw new InvalidDataException("Tracking 需要远程普攻或 Enemy 单体技能，只有技能可弹射。");
                     }
                     tracking = true;
                 }
@@ -493,11 +516,19 @@ namespace Moba.Battle
                     throw new InvalidDataException("图超过 512 次访问或 32 层深度。");
                 }
                 GraphNode node;
-                try { node = GraphNode.Create(data, slots, directional); }
+                try { node = GraphNode.Create(data, slots, targetType == AbilityTargetType.Direction); }
                 catch (InvalidDataException ex) { throw new InvalidDataException($"节点 {id} ({data.Kind})：{ex.Message}", ex); }
                 if (node is CircleNode)
                 {
                     HasCircle = true;
+                }
+                if (node is ChannelNode channel)
+                {
+                    var lifecycle = slots.WithScope(GraphScope.Ability);
+                    channel.OnStart = data.OnStart == 0 ? null : Link(data.OnStart, lifecycle, multiplier);
+                    channel.OnTick = Link(data.OnTick, slots.WithScope(GraphScope.ChannelTick), multiplier);
+                    channel.OnComplete = data.OnComplete == 0 ? null : Link(data.OnComplete, lifecycle, multiplier);
+                    channel.OnInterrupt = data.OnInterrupt == 0 ? null : Link(data.OnInterrupt, lifecycle, multiplier);
                 }
                 if (node is DashNode charge)
                 {
@@ -580,6 +611,16 @@ namespace Moba.Battle
             }
             foreach (var data in _nodes)
             {
+                if (data.Kind == AbilityNodeKind.Channel)
+                {
+                    if (buff || attackType.HasValue || _sequences[(int)AbilityCallback.AbilityWindupEndSeq] is not { Length: 1 } entry ||
+                        entry[0] is not ChannelNode channel || channel.Data != data)
+                    {
+                        throw new InvalidDataException("Channel 必须是主动技能前摇结束入口的唯一节点。");
+                    }
+                    Channel = channel;
+                    continue;
+                }
                 if (data.Kind != AbilityNodeKind.Dash)
                 {
                     continue;
@@ -670,6 +711,18 @@ namespace Moba.Battle
                 add(n.OnHit);
                 add(n.OnDestroy);
                 add(n.OnStart);
+                if (n.Kind == AbilityNodeKind.Channel)
+                {
+                    add(n.TickInterval.Raw);
+                    add(n.TickCount);
+                    add(n.OnTick);
+                    add(n.OnComplete);
+                    add(n.OnInterrupt);
+                }
+                if (n.BounceRadius > 0)
+                {
+                    add(n.BounceRadius.Raw);
+                }
                 add(n.OnAbsorb);
                 add(n.OnBreak);
                 Text(n.ShieldType);

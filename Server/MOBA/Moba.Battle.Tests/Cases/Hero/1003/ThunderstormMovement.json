@@ -1,0 +1,30 @@
+{
+  "milestones": ["M6-13"],
+  "intent": "雷阵按每跳移动后的实际位置重新选敌，空跳后继续引导。",
+  "flow": "第一跳时 6 号从右进圈，7 号从左出圈。随后 6 号折返，第二跳无人。第三跳时 7 号重新进圈。",
+  "expected": "第一跳只命中 6 号，第二跳无命中，第三跳只命中 7 号。每次实际命中各发布一次 SkillHit。",
+  "duration": 1.7,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1003, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [8.1, 0]},
+    {"seat": 7, "heroId": 1001, "position": [2.1, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [5, 0]}},
+    {"at": 0.8, "actor": 6, "op": "Move", "stick": [-127, 0]},
+    {"at": 0.8, "actor": 7, "op": "Move", "stick": [-127, 0]},
+    {"at": 0.8333, "actor": 6, "op": "Move", "stick": [127, 0]},
+    {"at": 0.8333, "actor": 7, "op": "Move", "stick": [0, 0]},
+    {"at": 0.8666, "actor": 6, "op": "Move", "stick": [0, 0]},
+    {"at": 1.6, "actor": 7, "op": "Move", "stick": [127, 0]}
+  ],
+  "checks": [
+    {"at": 0.8, "events": [{"type": "SkillHit", "source": 1, "target": 6, "action": 1}, {"type": "HealthLost", "source": 1, "target": 6, "amount": 58}]},
+    {"at": 0.8, "until": 1.7, "actor": 6, "health": 1592},
+    {"at": 0.8, "until": 1.5666, "actor": 7, "health": 1650},
+    {"at": 1.2, "events": []},
+    {"at": 1.6, "events": [{"type": "SkillHit", "source": 1, "target": 7, "action": 1}, {"type": "HealthLost", "source": 1, "target": 7, "amount": 58}]},
+    {"at": 1.6, "actor": 7, "health": 1592},
+    {"at": 1.7, "actor": 1, "phase": "Channeling", "actionPoint": [5, 0], "projectiles": []}
+  ]
+}

@@ -27,7 +27,7 @@ namespace Moba.Client
             }
             var position = shot.Position;
             var direction = shot.Step;
-            if (shot.Slot == AbilitySlot.BasicAttack)
+            if (shot.TargetId != 0)
             {
                 ref readonly var end = ref frame.NextHeroes[HeroSlot(shot.TargetId)];
                 position = ProjectilePosition(shot, frame.NextHeroes[caster], end,

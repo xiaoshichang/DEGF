@@ -41,7 +41,7 @@ namespace Moba.Battle
         public readonly AbilitySlot Slot;
         public readonly FixedVector2 Point;
         public readonly int NodeId;
-        // 穿透途中命中不会销毁弹道。仅在命中导致弹道销毁时记录这一枚，供销毁表现使用接触点。
+        // 穿透和弹射的中间命中不会销毁弹道。仅在命中导致弹道销毁时记录这一枚，供销毁表现使用接触点。
         public readonly uint DestroyedProjectileId;
 
         internal BattleEvent(BattleEventType type, BattleEntityId target, int amount, BattleEntityId source = default,

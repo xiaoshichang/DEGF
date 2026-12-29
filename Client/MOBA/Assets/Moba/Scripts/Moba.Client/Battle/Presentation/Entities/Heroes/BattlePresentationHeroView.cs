@@ -14,6 +14,7 @@ namespace Moba.Client
         internal Sprite Icon { get; }
         internal Sprite StatusIcon { get; set; }
         internal float ManaFraction => (float)Attributes.Mana / Attributes.MaxMana;
+        internal float ChannelRemaining { get; private set; }
         internal int RespawnSeconds { get; private set; }
 
         internal BattlePresentationHeroView(Transform parent, BattleNavigationSystem navigation, in HeroInitData hero, GameObject prefab, Sprite icon,
@@ -76,6 +77,10 @@ namespace Moba.Client
         private void SampleAttributes(in BattleHeroState state, double seconds)
         {
             SampleVitals(state.Attributes, state.UniversalShield, state.PhysicalShield, state.MagicalShield);
+            var action = state.Action;
+            ChannelRemaining = action.Phase == AbilityPhase.Channeling && action.CommandSeq != 0
+                ? Mathf.Clamp01(1 - (float)((seconds - BattleAttackSampling.StepTime(action.PhaseStartTime)) / action.PhaseDuration.ToDouble()))
+                : 0;
             RespawnSeconds = state.LifeState == BattleLifeState.Dead
                 ? Mathf.Max(1, Mathf.CeilToInt((float)(state.RespawnTime.ToDouble() - seconds))) : 0;
         }

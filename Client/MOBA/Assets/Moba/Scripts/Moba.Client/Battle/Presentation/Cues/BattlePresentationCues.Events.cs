@@ -105,7 +105,7 @@ namespace Moba.Client
                                 || completed && after.Position == action.Point;
                             if (completed)
                             {
-                                Execute(_dashes[source.AbilityId].Presentation?.Land, source, now, restoring);
+                                Execute(_phaseNodes[source.AbilityId].Presentation?.Land, source, now, restoring);
                             }
                         }
                         if (!completed)

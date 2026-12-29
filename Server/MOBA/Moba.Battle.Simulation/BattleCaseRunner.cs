@@ -321,6 +321,7 @@ public static class BattleCaseRunner
                 "controlImmune" => hero.Controls.IsImmune,
                 "taunted" => hero.Controls.IsStatusActive(BattleStatusKind.Taunt),
                 "stunned" => hero.Controls.IsStatusActive(BattleStatusKind.Stun),
+                "silenced" => hero.Controls.IsStatusActive(BattleStatusKind.Silence),
                 "knockedBack" => hero.Controls.IsStatusActive(BattleStatusKind.Knockback),
                 "magicResist" => state.Attributes.MagicResist,
                 "moveSpeed" => state.Attributes.MoveSpeed,
@@ -330,7 +331,7 @@ public static class BattleCaseRunner
                 "actionAbilityId" => state.Action.AbilityId,
                 "projectileAbilities" => Enumerable.Range(0, state.ProjectileCount).Select(i => state.Projectile(i).AbilityId).ToArray(),
                 "projectileNodes" => Enumerable.Range(0, state.ProjectileCount).Select(i => state.Projectile(i).NodeId).ToArray(),
-                "projectiles" => Enumerable.Range(0, state.ProjectileCount).Select(state.Projectile).Select(x => x.Slot != AbilitySlot.BasicAttack
+                "projectiles" => Enumerable.Range(0, state.ProjectileCount).Select(state.Projectile).Select(x => x.TargetId == 0
                     ? (object)new
                     {
                         id = x.Id, action = x.ActionSequence, slot = x.Slot.ToString(), at = x.LaunchTime.ToDecimal(),

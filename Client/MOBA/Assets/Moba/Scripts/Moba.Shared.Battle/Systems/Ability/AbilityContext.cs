@@ -104,6 +104,7 @@ namespace Moba.Battle
         public FixedPoint AttackDamage { get; internal set; }
         internal FixedVector2 DashEnd { get; set; }
         internal BattleEntityId DashTarget;
+        internal int ChannelTicks;
         internal BuffInstance Push;
         public AbilitySpec Spec { get; }
         public BattleTarget Target { get; }

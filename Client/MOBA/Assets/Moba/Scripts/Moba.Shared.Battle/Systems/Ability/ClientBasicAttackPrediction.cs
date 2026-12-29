@@ -261,7 +261,7 @@ namespace Moba.Battle
             }
             _hero.Movement.PreviewPaused = _hero.Definition.ConflictRules[spec.Ability].TryGetAction(
                 AbilityPhase.Windup, out var rule) && rule.ExistingMovement == BattleExistingMovement.Suspend;
-            if (Current.Slot == AbilitySlot.BasicAttack)
+            if (spec.Ability.TargetType == AbilityTargetType.Enemy)
             {
                 BasicAttackInstanceHandler.FaceTarget(_hero, Current.Target);
             }

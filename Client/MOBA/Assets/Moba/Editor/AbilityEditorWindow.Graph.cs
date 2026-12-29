@@ -433,6 +433,11 @@ namespace Moba.Editor
             {
                 node.Limit = 8;
             }
+            if (kind == AbilityNodeKind.Channel)
+            {
+                node.TickInterval = 0.4;
+                node.TickCount = 6;
+            }
             if (kind == AbilityNodeKind.Dash)
             {
                 node.Speed = 20;
@@ -444,9 +449,9 @@ namespace Moba.Editor
             }
             if (kind == AbilityNodeKind.CreateProjectile)
             {
-                node.ProjectileType = _ability.IsBasicAttack ? nameof(ProjectileType.Tracking) : nameof(ProjectileType.Linear);
+                node.ProjectileType = _ability.TargetType == nameof(AbilityTargetType.Enemy) ? nameof(ProjectileType.Tracking) : nameof(ProjectileType.Linear);
                 node.Speed = _ability.IsBasicAttack ? 12 : 18;
-                if (!_ability.IsBasicAttack)
+                if (node.ProjectileType == nameof(ProjectileType.Linear))
                 {
                     node.Limit = 1;
                     node.Range = _ability.CastRange;
@@ -790,6 +795,8 @@ namespace Moba.Editor
                     AbilityNodeKind.AddShield => "{ShieldType} · {Expression}",
                     AbilityNodeKind.CreateBuff when !string.IsNullOrEmpty(node.Control) => "{Source} · {Control} · {Duration} s",
                     AbilityNodeKind.Dash => "{Speed} m/s",
+                    AbilityNodeKind.Channel => "{TickCount} 次 × {TickInterval} s",
+                    AbilityNodeKind.CreateProjectile when node.BounceRadius > 0 => "弹射 {BounceRadius} m · 最多 {Limit} 人",
                     AbilityNodeKind.ResetAttack => "Reset NextAttackTime",
                     AbilityNodeKind.ForEachEnemyInCircle => "CastVector → {Output}",
                     AbilityNodeKind.AddBasicAttackOverride => "BasicAttack → {AbilityId}",
@@ -891,6 +898,11 @@ namespace Moba.Editor
                 {
                     if (!ReachesNode((int)port.GetValue(node), id))
                     {
+                        continue;
+                    }
+                    if (Kind(node) == AbilityNodeKind.Channel)
+                    {
+                        yield return (null, port.Name == nameof(AbilityNodeConfig.OnTick) ? GraphScope.ChannelTick : GraphScope.Ability);
                         continue;
                     }
                     if (Kind(node) == AbilityNodeKind.Dash)
@@ -1062,6 +1074,10 @@ namespace Moba.Editor
             else if (field.Name == nameof(AbilityNodeConfig.ProjectileType))
             {
                 value = EnumName(label, typeof(ProjectileType), (string)value);
+                if ((string)value == nameof(ProjectileType.Linear) && n.ProjectileType != (string)value)
+                {
+                    n.BounceRadius = 0;
+                }
                 if ((string)value == nameof(ProjectileType.Tracking) && n.ProjectileType != (string)value)
                 {
                     n.Width = n.Range = 0;
@@ -1149,8 +1165,11 @@ namespace Moba.Editor
                     {
                         continue;
                     }
-                    if (Kind(n) == AbilityNodeKind.CreateProjectile && n.ProjectileType == nameof(ProjectileType.Tracking) &&
-                        field.Name is nameof(n.Limit) or nameof(n.Width) or nameof(n.Range))
+                    if (Kind(n) == AbilityNodeKind.CreateProjectile &&
+                        (n.ProjectileType == nameof(ProjectileType.Tracking)
+                            ? field.Name is nameof(n.Width) or nameof(n.Range)
+                                || _ability.IsBasicAttack && field.Name is (nameof(n.Limit) or nameof(n.BounceRadius))
+                            : field.Name == nameof(n.BounceRadius)))
                     {
                         continue;
                     }

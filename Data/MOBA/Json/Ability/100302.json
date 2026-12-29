@@ -1,7 +1,7 @@
 {
   "id": 100302,
   "name": "太平禁咒",
-  "description": "沉默目标并降低其魔法抗性，两种效果独立到期。",
+  "description": "向目标发射追踪符箓，命中后沉默目标 1.5 秒，并使其魔法抗性降低 20 点，持续 3 秒。",
   "targetType": "Enemy",
   "inputMode": "SelectTarget",
   "indicatorType": "TargetCircle",
@@ -12,5 +12,69 @@
   "castPointSeconds": 0.15,
   "recoverySeconds": 0.2,
   "maxCharges": 0,
-  "rechargeSeconds": 0
+  "rechargeSeconds": 0,
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "presentation": {
+    "commit": "Cue.Attack.ZhangJiao.Release"
+  },
+  "graph": {
+    "variables": [],
+    "abilityWindupEndSeq": [
+      4
+    ],
+    "nodes": [
+      {
+        "id": 4,
+        "type": "CreateProjectile",
+        "x": 304,
+        "y": 24,
+        "projectileType": "Tracking",
+        "speed": 18,
+        "onHit": 5,
+        "presentation": {
+          "active": "Cue.Projectile.PeaceCurse"
+        }
+      },
+      {
+        "id": 5,
+        "type": "Sequence",
+        "x": 584,
+        "y": 168,
+        "children": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": 1,
+        "type": "CreateBuff",
+        "x": 864,
+        "y": 168,
+        "source": "HitTarget",
+        "duration": 1.5,
+        "control": "Silence",
+        "refreshSameSource": true
+      },
+      {
+        "id": 2,
+        "type": "CreateBuff",
+        "x": 1132,
+        "y": 168,
+        "source": "HitTarget",
+        "duration": 3,
+        "refreshSameSource": true,
+        "onApply": 3
+      },
+      {
+        "id": 3,
+        "type": "AddModifier",
+        "x": 1400,
+        "y": 264,
+        "attribute": "MagicResist",
+        "operation": "AddBase",
+        "expression": "-20"
+      }
+    ]
+  }
 }

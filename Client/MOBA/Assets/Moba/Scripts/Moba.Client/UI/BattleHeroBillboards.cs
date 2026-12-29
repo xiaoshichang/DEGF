@@ -16,6 +16,7 @@ namespace Moba.Client
         private readonly TMP_Text[] _names = new TMP_Text[BattleSeat.Capacity];
         private readonly BattleHealthBar[] _healthBars = new BattleHealthBar[BattleSeat.Capacity];
         private readonly RectTransform[] _manaBars = new RectTransform[BattleSeat.Capacity];
+        private readonly RectTransform[] _channelBars = new RectTransform[BattleSeat.Capacity];
         private readonly TMP_Text[] _respawnLabels = new TMP_Text[BattleSeat.Capacity];
         private readonly BattleFloatingText _floatingText;
         private readonly RectTransform _body;
@@ -42,6 +43,7 @@ namespace Moba.Client
                 label.rectTransform.anchoredPosition = new Vector2(0, 8);
                 _healthBars[slot] = new BattleHealthBar(ResourceBar(plate, "Health", 12, 8, Color.white));
                 _manaBars[slot] = ResourceBar(plate, "Mana", 5, 4, BattleAttributePreview.ManaColor);
+                _channelBars[slot] = ResourceBar(plate, "Channel", -4, 5, gold);
                 var timer = layout.Label(plate, "", 17, gold);
                 timer.rectTransform.anchoredPosition = new Vector2(0, -11);
                 _respawnLabels[slot] = timer;
@@ -122,6 +124,12 @@ namespace Moba.Client
                     var label = _respawnLabels[slot];
                     label.gameObject.SetActive(seconds > 0);
                     bar.Track.SetActive(seconds == 0);
+                    var channel = _channelBars[slot];
+                    channel.parent.gameObject.SetActive(hero.ChannelRemaining > 0);
+                    if (channel.anchorMax.x != hero.ChannelRemaining)
+                    {
+                        channel.anchorMax = new(hero.ChannelRemaining, 1);
+                    }
                     var mana = _manaBars[slot];
                     mana.parent.gameObject.SetActive(seconds == 0);
                     if (seconds > 0)

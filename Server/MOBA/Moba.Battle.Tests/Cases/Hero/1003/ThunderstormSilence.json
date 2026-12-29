@@ -1,0 +1,25 @@
+{
+  "milestones": ["M6-12", "M6-13"],
+  "intent": "引导期间拒绝其他技能，太平禁咒可中断引导，沉默到期不会恢复雷阵。",
+  "flow": "张角在引导期间尝试连环落雷。第一跳后，敌方张角对他施加禁咒，沉默在原引导结束前到期。",
+  "expected": "连环落雷未扣蓝也未进入冷却。雷阵只结算第一跳，打断后保留原冷却和法力消耗。",
+  "duration": 3,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1003, "position": [0, 0]},
+    {"seat": 6, "heroId": 1003, "position": [3, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [4, 0]}},
+    {"at": 0.6, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"unit": 6}},
+    {"at": 0.8333, "actor": 6, "op": "Cast", "slot": "Skill2", "target": {"unit": 1}}
+  ],
+  "checks": [
+    {"actor": 1, "command": 2, "result": "ConflictRejected"},
+    {"at": 0.6, "until": 0.9666, "actor": 1, "phase": "Channeling", "mana": 500, "skill1CooldownEnd": 0, "projectiles": []},
+    {"at": 0.8, "actor": 6, "phase": null, "damageResult": {"abilityId": 100303, "raw": 85, "healthLost": 64}},
+    {"at": 1.1666, "actor": 1, "silenced": true, "mana": 508, "magicResist": 12},
+    {"at": 1.1666, "until": 3, "actor": 1, "phase": null, "movementBlocked": false, "skill3CooldownEnd": 30.4, "projectiles": []},
+    {"at": 2.6666, "actor": 1, "silenced": false, "magicResist": 12},
+    {"at": 0.8333, "until": 3, "actor": 6, "health": 876, "damageCount": 0}
+  ]
+}

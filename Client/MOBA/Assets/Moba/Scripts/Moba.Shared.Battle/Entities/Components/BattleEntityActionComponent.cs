@@ -111,6 +111,10 @@ namespace Moba.Battle
                 {
                     Owner.Battle.GetSystem<BattleIntentSystem>().OnAbilityActivated(caster, Current.CommandSeq);
                 }
+                if (Current.Phase == AbilityPhase.Channeling)
+                {
+                    graph.Context.Spec.Ability.Graph.Channel.OnInterrupt?.Execute(graph.Context);
+                }
                 if (Current.Phase is AbilityPhase.Holding or AbilityPhase.Dashing)
                 {
                     Owner.Battle.GetSystem<BattleBuffSystem>().EndAction(graph.Context);

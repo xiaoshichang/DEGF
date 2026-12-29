@@ -38,6 +38,7 @@ namespace Moba.Battle
             AbilityNodeKind.CreateProjectile => new CreateProjectileNode(data, slots, directional),
             AbilityNodeKind.CreateBuff => new CreateBuffNode(data, slots),
             AbilityNodeKind.ForEachEnemyInCircle => new CircleNode(data, slots),
+            AbilityNodeKind.Channel => new ChannelNode(data, slots),
             AbilityNodeKind.Dash => new DashNode(data, slots, directional),
             AbilityNodeKind.AddBasicAttackOverride => new AddBasicAttackOverrideNode(data, slots),
             AbilityNodeKind.RemoveBasicAttackOverride => new RemoveBasicAttackOverrideNode(data, slots),
@@ -57,7 +58,7 @@ namespace Moba.Battle
         {
             var contextType = slots.Scope switch
             {
-                GraphScope.Ability or GraphScope.WindupEnd or GraphScope.DashHit => typeof(AbilityContext),
+                GraphScope.Ability or GraphScope.WindupEnd or GraphScope.DashHit or GraphScope.ChannelTick => typeof(AbilityContext),
                 GraphScope.Projectile or GraphScope.ProjectileHit => typeof(ProjectileContext),
                 _ => typeof(BuffContext)
             };
@@ -370,9 +371,10 @@ namespace Moba.Battle
             }
             if (data.ProjectileType == ProjectileType.Tracking)
             {
-                if (data.Speed <= 0 || data.Range != 0 || data.Width != 0 || data.Limit != 0 || data.OnHit == 0)
+                if (data.Speed <= 0 || data.Range != 0 || data.Width != 0 || data.OnHit == 0 ||
+                    (data.BounceRadius > 0 ? data.Limit is < 2 or > BattleSeat.Capacity : data.Limit != 0))
                 {
-                    throw new InvalidDataException("Tracking 需要正弹速和 OnHit，射程、宽度和命中上限应为零。");
+                    throw new InvalidDataException("Tracking 需要正弹速和 OnHit，射程与宽度为零。弹射半径和命中上限须一起配置，上限含首个目标。");
                 }
             }
             else if (!directional || data.Speed <= 0 || data.Range <= 0 || data.Width.Raw < 2 || data.Limit is < 1 or > BattleSeat.Capacity)
@@ -394,9 +396,9 @@ namespace Moba.Battle
 
         internal CircleNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots, 1)
         {
-            if (slots.Scope != GraphScope.WindupEnd)
+            if (slots.Scope is not (GraphScope.WindupEnd or GraphScope.ChannelTick))
             {
-                throw new InvalidDataException("范围查询需要前摇结束入口。");
+                throw new InvalidDataException("范围查询需要前摇结束或引导 OnTick 入口。");
             }
             _output = slots.Output(data.Output, AbilityVariableType.Target);
         }
@@ -423,6 +425,50 @@ namespace Moba.Battle
                 context.Battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, hero.Id, 0,
                     context.Caster.Id, context.Instance.ActionSequence, context.Spec.Slot, hero.Transform.Position, abilityId: context.Spec.AbilityId));
                 Children[0].Execute(context);
+            }
+        }
+    }
+
+    internal sealed class ChannelNode : GraphNode<AbilityContext>
+    {
+        internal GraphNode OnStart, OnTick, OnComplete, OnInterrupt;
+        internal readonly FixedPoint Duration;
+
+        internal ChannelNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
+        {
+            if (slots.Scope != GraphScope.WindupEnd || data.TickCount <= 0 || data.OnTick == 0 ||
+                data.TickInterval < FixedPoint.FromRatio(1, BattleInstance.FrameRate))
+            {
+                throw new InvalidDataException("Channel 需要前摇结束入口、正数 tickCount、至少一帧的 tickInterval 和 OnTick。");
+            }
+            Duration = data.TickInterval * data.TickCount;
+            if (Duration.Raw > int.MaxValue)
+            {
+                throw new InvalidDataException("引导总时长超出阶段时间范围。");
+            }
+        }
+
+        protected override bool Execute(AbilityContext context)
+        {
+            var action = context.Caster.Action;
+            action.ChangePhase(AbilityPhase.Channeling, context.Battle.Time, Duration, action.Current.Point);
+            OnStart?.Execute(context);
+            return true;
+        }
+
+        internal void Advance(AbilityContext context, FixedPoint now)
+        {
+            // 从出手时刻计算每一跳的截止时间，避免逐次取整累积误差。
+            if (now < context.Origin.CommitTime + Data.TickInterval * (context.ChannelTicks + 1))
+            {
+                return;
+            }
+            ++context.ChannelTicks;
+            OnTick.Execute(context);
+            if (context.ChannelTicks == Data.TickCount)
+            {
+                OnComplete?.Execute(context);
+                AbilityInstanceHandler.Recover(context.Caster, context.Instance, now);
             }
         }
     }
@@ -638,7 +684,7 @@ namespace Moba.Battle
         {
             if (slots.Scope == GraphScope.Ability)
             {
-                throw new InvalidDataException("施法动作只允许在前摇结束入口提交伤害。");
+                throw new InvalidDataException("施法动作的伤害需要在提交、冲锋命中或引导 OnTick 中触发。");
             }
             _reflect = slots.Scope == GraphScope.ShieldAbsorb;
             _input = slots.Read(data.Source, AbilityVariableType.Target);

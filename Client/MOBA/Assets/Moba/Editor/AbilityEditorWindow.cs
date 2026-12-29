@@ -257,7 +257,7 @@ namespace Moba.Editor
                     {
                         foreach (var node in _ability.Graph.Nodes)
                         {
-                            if (Kind(node) is not (AbilityNodeKind.CreateProjectile or AbilityNodeKind.CreateBuff or AbilityNodeKind.Dash))
+                            if (Kind(node) is not (AbilityNodeKind.CreateProjectile or AbilityNodeKind.CreateBuff or AbilityNodeKind.Dash or AbilityNodeKind.Channel))
                             {
                                 continue;
                             }

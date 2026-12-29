@@ -1,0 +1,41 @@
+{
+  "milestones": ["M6-13"],
+  "intent": "黄天雷阵按限距后的落点引导 2.4 秒，每满 0.4 秒结算一次范围魔法伤害。",
+  "flow": "张角瞄准 15 米处。友军站在裁剪后的圆心，两名敌人分别在圈内和边界，第三人留在原落点。",
+  "expected": "0.4 秒提交，0.8 秒首跳，2.8 秒第六跳后进入后摇。每跳扣 58 点生命，友军和圈外敌人无伤，全程无逻辑弹道。",
+  "duration": 3.3,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1003, "position": [0, 0]},
+    {"seat": 2, "heroId": 1001, "position": [10, 0]},
+    {"seat": 6, "heroId": 1001, "position": [9, 0]},
+    {"seat": 7, "heroId": 1001, "position": [13, 0]},
+    {"seat": 8, "heroId": 1001, "position": [15, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [15, 0]}}
+  ],
+  "checks": [
+    {"actor": 1, "command": 1, "result": "Accepted", "status": "Ready", "resolved": {"point": [10, 0]}},
+    {"at": 0.1, "until": 0.3666, "actor": 1, "phase": "Windup", "actionPoint": [10, 0], "fullMana": true, "skill3CooldownEnd": 0},
+    {"at": 0.1, "until": 3.3, "actor": 1, "projectiles": []},
+    {"at": 0.4, "actor": 1, "mana": 500, "skill3CooldownEnd": 30.4},
+    {"at": 0.4, "until": 2.7666, "actor": 1, "phase": "Channeling", "actionSequence": 1, "actionPoint": [10, 0],
+      "phaseStart": 0.4, "phaseDuration": 2.4, "movementBlocked": true},
+    {"at": 0.4, "until": 0.7666, "actor": 6, "health": 1650, "damageCount": 0},
+    {"at": 0.8, "actor": 6, "health": 1592, "damageCount": 1,
+      "damageResult": {"source": 1, "abilityId": 100303, "action": 1, "commitTime": 0.4, "hitTime": 0.8,
+        "type": "Magical", "tags": ["Damage.Source.Ability"], "raw": 85, "resistance": 45, "healthLost": 58}},
+    {"at": 1.2, "actor": 6, "damageCount": 1, "health": 1534},
+    {"at": 1.6, "actor": 6, "damageCount": 1, "health": 1476},
+    {"at": 2, "actor": 6, "damageCount": 1, "health": 1418},
+    {"at": 2.4, "actor": 6, "damageCount": 1, "health": 1360},
+    {"at": 2.8, "actor": 6, "damageCount": 1, "health": 1302, "damageResult": {"commitTime": 0.4, "hitTime": 2.8}},
+    {"at": 2.8, "actor": 1, "phase": "Recovery", "phaseStart": 2.8, "actionPoint": [10, 0], "mana": 516},
+    {"at": 3.1, "until": 3.3, "actor": 1, "phase": null, "movementBlocked": false, "skill3CooldownEnd": 30.4,
+      "releases": [{"at": 0.4, "action": 1, "command": 1, "target": 0}]},
+    {"at": 3.3, "actor": 6, "health": 1302},
+    {"at": 3.3, "actor": 7, "health": 1302},
+    {"at": 3.3, "actor": 8, "health": 1650},
+    {"at": 3.3, "actor": 2, "health": 1650}
+  ]
+}

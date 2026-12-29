@@ -12,7 +12,7 @@ namespace Moba.Battle
         private readonly FixedPoint _radius;
         internal int Limit => Graph.Node.Data.Limit;
         internal FixedPoint Remaining { get; private set; }
-        internal IReadOnlyList<BattleEntityId> Hits => _hits;
+        internal override IReadOnlyList<BattleEntityId> Hits => _hits;
         internal override FixedVector2 Step => Context.Direction * FixedMath.Min(StepDistance, Remaining);
 
         internal LinearProjectile(ProjectileGraph graph)

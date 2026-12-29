@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using FixedNumerics;
 using static Moba.Battle.BattleTargetResult;
 
@@ -11,7 +12,7 @@ namespace Moba.Battle
         protected override void OnInit() => _entities = Battle.GetSystem<BattleEntitySystem>();
         protected override void OnUnInit() => _entities = null;
 
-        public bool TryFindTarget(in BattleTargetQuery query, out BattleEntityId targetId)
+        public bool TryFindTarget(in BattleTargetQuery query, out BattleEntityId targetId, ICollection<BattleEntityId> excluded = null)
         {
             targetId = default;
             if (!_entities.TryGetEntity(query.SourceId, out var entity) || entity is not BattleHero source
@@ -25,7 +26,7 @@ namespace Moba.Battle
             var entities = _entities.Entities;
             for (int i = 0; i < entities.Count; i++)
             {
-                if (entities[i] is not BattleHero candidate
+                if (entities[i] is not BattleHero candidate || excluded?.Contains(candidate.Id) == true
                     || !BattleTargetRules.TryGetCandidateDistance(source, candidate, query, out long distance))
                 {
                     continue;

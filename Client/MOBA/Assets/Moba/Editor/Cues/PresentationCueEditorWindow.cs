@@ -349,6 +349,7 @@ namespace Moba.Editor
         private static readonly string[] AbilityKeys = { "Windup", "Commit", "Recovery", "Abort", "Hit" };
         private static readonly string[] ProjectileKeys = { "Active", "Hit", "Destroy" };
         private static readonly string[] BuffKeys = { "Active", "Refresh", "Remove" };
+        private static readonly string[] ChannelKeys = { "Active" };
         private static readonly string[] DashKeys = { "Active", "Land" };
 
         private static string[] Keys(string type) => type switch
@@ -356,6 +357,7 @@ namespace Moba.Editor
             null => AbilityKeys,
             nameof(AbilityNodeKind.CreateProjectile) => ProjectileKeys,
             nameof(AbilityNodeKind.CreateBuff) => BuffKeys,
+            nameof(AbilityNodeKind.Channel) => ChannelKeys,
             nameof(AbilityNodeKind.Dash) => DashKeys,
             _ => Array.Empty<string>()
         };

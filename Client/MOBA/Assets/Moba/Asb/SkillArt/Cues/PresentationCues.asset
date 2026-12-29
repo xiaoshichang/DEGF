@@ -1007,3 +1007,115 @@ MonoBehaviour:
       Value: 0
     Executed: []
     Removed: []
+  - Id: Cue.Ability.Thunderstorm.Windup
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive:
+    - Type: 0
+      Anchor: 3
+      Socket:
+      Start: 0
+      Duration: 0
+      Speed: 1
+      Prefab: {fileID: 7828159885412410384, guid: 69a7da9af36c61245b5a38b305828330, type: 3}
+      EnemyPrefab: {fileID: 4145844617547359138, guid: c2331c9ec1cf6234f8e8a647ad29f924, type: 3}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 1
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Executed: []
+    Removed: []
+  - Id: Cue.Ability.Thunderstorm
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive:
+    - Type: 0
+      Anchor: 3
+      Socket:
+      Start: 0
+      Duration: 0
+      Speed: 1
+      Prefab: {fileID: 7135417637196278280, guid: f528d390d74beaf4cae347f01dac8da2, type: 3}
+      EnemyPrefab: {fileID: 3265117433679705536, guid: ecdc1d91a9db4174ca5a7857c1b07aa1, type: 3}
+      Offset: {x: 0, y: 0.067, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 1
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Executed: []
+    Removed: []
+  - Id: Cue.Ability.Thunderstorm.Hit
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive: []
+    Executed:
+    - Type: 0
+      Anchor: 0
+      Socket:
+      Start: 0
+      Duration: 0.27
+      Speed: 1
+      Prefab: {fileID: 7335586742059079414, guid: 1df1c516c983d0241a85ef6b3fcea653, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 0.08, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Removed: []
+  - Id: Cue.Projectile.PeaceCurse
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive:
+    - Type: 0
+      Anchor: 0
+      Socket:
+      Start: 0
+      Duration: 0
+      Speed: 1
+      Prefab: {fileID: 8828186333290757862, guid: 2054ab47b94c5784085e75cee433ded7, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 1.15, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 1
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Executed: []
+    Removed: []

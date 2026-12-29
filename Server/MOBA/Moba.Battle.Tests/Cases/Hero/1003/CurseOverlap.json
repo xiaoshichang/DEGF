@@ -1,0 +1,27 @@
+{
+  "milestones": ["M6-12"],
+  "intent": "不同张角施加的太平禁咒各自计时，减抗加算，沉默按剩余来源保留。",
+  "flow": "两名张角先后对同一名张飞施法，两枚符箓分别命中后生效。",
+  "expected": "魔抗依次为 45、25、5、25、45。第一份沉默结束后仍不能施法，第二份沉默结束时两份减抗仍在。",
+  "duration": 4.6,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1003, "position": [0, 0]},
+    {"seat": 2, "heroId": 1003, "position": [0, 2]},
+    {"seat": 6, "heroId": 1001, "position": [4, 0]}
+  ]},
+  "inputs": [
+    {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"unit": 6}},
+    {"at": 1.0333, "actor": 2, "op": "Cast", "slot": "Skill2", "target": {"unit": 6}},
+    {"at": 2, "actor": 6, "op": "Cast", "slot": "Skill2"}
+  ],
+  "checks": [
+    {"at": 0, "actor": 6, "magicResist": 45},
+    {"at": 0.4333, "until": 1.4333, "actor": 6, "buffCount": 2, "magicResist": 25, "silenced": true},
+    {"at": 1.4666, "until": 1.9, "actor": 6, "buffCount": 4, "magicResist": 5, "silenced": true},
+    {"at": 1.9333, "until": 2.9333, "actor": 6, "buffCount": 3, "magicResist": 5, "silenced": true},
+    {"actor": 6, "command": 1, "result": "ConflictRejected"},
+    {"at": 2.9666, "until": 3.4, "actor": 6, "buffCount": 2, "magicResist": 5, "silenced": false},
+    {"at": 3.4333, "until": 4.4333, "actor": 6, "buffCount": 1, "magicResist": 25},
+    {"at": 4.4666, "until": 4.6, "actor": 6, "buffCount": 0, "magicResist": 45}
+  ]
+}

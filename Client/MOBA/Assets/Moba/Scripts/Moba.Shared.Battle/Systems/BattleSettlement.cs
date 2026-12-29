@@ -35,10 +35,11 @@ namespace Moba.Battle
         public readonly FixedPoint Amount;
         public readonly int Penetration;
         public readonly BattleTagContainer Tags;
+        public readonly FixedVector2 IncomingDirection;
         public bool IsDerived => Tags.HasTag(BattleTags.Damage_Derived);
 
         public BattleDamageRequest(BattleEffectContext context, BattleEntityId target, BattleDamageType type,
-            FixedPoint amount, int penetration = 0, BattleTagContainer tags = default)
+            FixedPoint amount, int penetration = 0, BattleTagContainer tags = default, FixedVector2 incomingDirection = default)
         {
             Context = context;
             Target = target;
@@ -46,6 +47,7 @@ namespace Moba.Battle
             Amount = amount;
             Penetration = penetration;
             Tags = tags;
+            IncomingDirection = incomingDirection;
         }
     }
 

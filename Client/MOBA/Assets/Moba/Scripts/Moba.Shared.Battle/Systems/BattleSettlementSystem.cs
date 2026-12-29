@@ -56,6 +56,9 @@ namespace Moba.Battle
             });
         }
 
+        internal void FinishContact(AbilityContext cast) =>
+            _queue.Enqueue(_ => Battle.GetSystem<BattleMovementSystem>().ResolveContact(cast));
+
         public void Enqueue(BattleHealRequest request)
         {
             if (_derived)
@@ -109,7 +112,8 @@ namespace Moba.Battle
                 switch (input.Kind)
                 {
                     case BattleChangeKind.ApplyDamage:
-                        Damage(new BattleDamageRequest(context, target.Id, input.DamageType, input.Amount, input.Penetration, input.Tags), now);
+                        FixedVector2.TryNormalize(actor.Transform.Position - target.Transform.Position, out var incoming);
+                        Damage(new BattleDamageRequest(context, target.Id, input.DamageType, input.Amount, input.Penetration, input.Tags, incoming), now);
                         break;
                     case BattleChangeKind.ApplyHeal:
                         Heal(new BattleHealRequest(context, target.Id, input.Amount), now);
@@ -162,6 +166,10 @@ namespace Moba.Battle
                 target.Shield.Absorb(result);
                 result.HealthLost = Math.Min(result.HealthBefore, result.MitigatedDamage - result.ShieldAbsorbed);
                 target.Resources.LoseHealth(result.HealthLost, request.Context, result);
+                if (result.ShieldAbsorbed > 0)
+                {
+                    Battle.GetSystem<BattleBuffSystem>().Absorb(target, result);
+                }
             }
             else if (result.Outcome != BattleDamageOutcome.InvalidTarget)
             {
@@ -230,7 +238,7 @@ namespace Moba.Battle
                 hero.Life.ConfirmDeath(now);
                 Battle.GetSystem<BattleProjectileSystem>().InvalidateTarget(hero.Id);
                 hero.Action.End();
-                hero.Abilities.ClearStatuses();
+                hero.Controls.Clear();
                 hero.Intent.Clear();
                 hero.Movement.Stop();
                 hero.Movement.IsBlocked = false;

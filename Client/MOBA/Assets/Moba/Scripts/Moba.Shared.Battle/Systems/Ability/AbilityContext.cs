@@ -103,6 +103,8 @@ namespace Moba.Battle
         // 仅在普攻出手时采样一次，伤害公式由本次实际技能的节点图决定。
         public FixedPoint AttackDamage { get; internal set; }
         internal FixedVector2 DashEnd { get; set; }
+        internal BattleEntityId DashTarget;
+        internal BuffInstance Push;
         public AbilitySpec Spec { get; }
         public BattleTarget Target { get; }
         internal override AbilityContext Cast => this;
@@ -123,6 +125,7 @@ namespace Moba.Battle
         internal override AbilityContext Cast => OwnerAbility.Context;
         public uint ProjectileId { get; }
         public FixedVector2 Direction { get; }
+        internal FixedVector2 TravelDirection { get; set; }
         public BattleEntityId HitTarget { get; private set; }
         public FixedVector2 HitPosition { get; private set; }
         public int HitIndex { get; private set; }
@@ -135,6 +138,7 @@ namespace Moba.Battle
             ProjectileId = id;
             bool tracking = launch.Data.ProjectileType == ProjectileType.Tracking;
             Direction = tracking ? source.Caster.Transform.Direction : source.Target.Vector;
+            TravelDirection = Direction;
             SearchRange = tracking ? source.SearchRange : launch.Data.Range;
         }
 
@@ -164,6 +168,8 @@ namespace Moba.Battle
         public int TickIndex { get; internal set; }
         internal BuffInstance Instance { get; set; }
         internal bool RemoveRequested { get; set; }
+        internal BattleDamageRequest Incoming;
+        internal int AbsorbedDamage;
         internal (BattleEntityId Target, FixedPoint Damage, bool IsOverride) Attack { get; set; }
         public BuffRemoveReason RemoveReason { get; internal set; }
         internal override FixedPoint SearchRange { get; }

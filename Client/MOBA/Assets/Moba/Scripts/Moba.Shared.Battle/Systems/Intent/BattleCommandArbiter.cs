@@ -42,7 +42,7 @@ namespace Moba.Battle
         {
             hero.Movement.IsBlocked = hero.Action.Current.Phase == AbilityPhase.Dashing ||
                 CurrentRule(hero)?.ExistingMovement == BattleExistingMovement.Suspend ||
-                hero.Abilities.Restriction(BattleOperation.Move).HasValue;
+                hero.Controls.ActionRestriction(BattleOperation.Move).HasValue;
         }
 
         internal static BattleCommandResult Evaluate(BattleHero hero, BattleOperation operation, in BattleTarget target,
@@ -53,7 +53,7 @@ namespace Moba.Battle
             var row = current.HasValue ? rules[hero.Abilities[current.Value.Slot].Ability].Intent : rules.EmptyIntent;
             bool sameTarget = operation == BattleOperation.BasicAttack && current is BattleAbilityIntent attack
                 && attack.Slot == AbilitySlot.BasicAttack && attack.Target.EntityId == target.EntityId;
-            bool blocked = hero.Abilities.Restriction(operation, tags).HasValue;
+            bool blocked = hero.Controls.Restriction(operation, tags).HasValue;
             return Resolve(operation, row, CurrentRule(hero), blocked, out conflict, out action, sameTarget);
         }
     }

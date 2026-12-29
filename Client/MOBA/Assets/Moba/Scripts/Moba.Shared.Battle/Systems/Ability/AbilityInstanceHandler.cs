@@ -15,7 +15,7 @@ namespace Moba.Battle
             if (action.Instance is AbilityInstance active)
             {
                 var phase = action.Current;
-                if (phase.Phase == AbilityPhase.Dashing)
+                if (phase.Phase is AbilityPhase.Dashing or AbilityPhase.Holding)
                 {
                     return null;
                 }
@@ -53,8 +53,14 @@ namespace Moba.Battle
             var spec = hero.Abilities[request.Slot];
             bool attack = request.Slot == AbilitySlot.BasicAttack;
             var operation = attack ? BattleOperation.BasicAttack : BattleOperation.Skill;
-            if (spec.Ability.Graph == null || !spec.CanStart(now) || hero.Abilities.Restriction(operation, spec.Ability.Tags).HasValue ||
-                _targeting.ValidateTarget(hero, spec, request.Target).Status != BattleTargetStatus.Ready)
+            if (spec.Ability.Graph == null || !spec.CanStart(now) ||
+                hero.Controls.ActionRestriction(operation, spec.Ability.Tags).HasValue)
+            {
+                return null;
+            }
+            // 意图保留原始落点，预警与技能图共用起手时按当前位置复核的目标。
+            var resolved = _targeting.ValidateTarget(hero, spec, request.Target);
+            if (resolved.Status != BattleTargetStatus.Ready)
             {
                 return null;
             }
@@ -65,17 +71,20 @@ namespace Moba.Battle
             }
             if (attack)
             {
-                BasicAttackInstanceHandler.FaceTarget(hero, request.Target);
+                BasicAttackInstanceHandler.FaceTarget(hero, resolved.Target);
             }
             else
             {
-                hero.Battle.GetSystem<BattleIntentSystem>().OnAbilityActivated(hero, request.CommandSeq);
-                if (request.Target.Kind == BattleTargetKind.Direction)
+                if (spec.Ability.InputTrigger != AbilityInputTrigger.Hold)
                 {
-                    hero.Transform.Direction = request.Target.Vector;
+                    hero.Battle.GetSystem<BattleIntentSystem>().OnAbilityActivated(hero, request.CommandSeq);
+                }
+                if (resolved.Target.Kind == BattleTargetKind.Direction)
+                {
+                    hero.Transform.Direction = resolved.Target.Vector;
                 }
             }
-            action.Begin(spec, request, now);
+            action.Begin(spec, request.CommandSeq, resolved.Target, now);
             var instance = action.Instance.Value;
             if (!instance.Graph.AbilityInitSeq() || !attack && !spec.ApplyCastTiming(AbilityCastTiming.WindupStart, now) ||
                 !instance.Graph.AbilityWindupStartSeq())
@@ -110,7 +119,7 @@ namespace Moba.Battle
             }
             FixedVector2 endpoint = default;
             if (target.Status != BattleTargetStatus.Ready ||
-                !attack && (hero.Abilities.Restriction(BattleOperation.Skill, spec.Ability.Tags).HasValue ||
+                !attack && (hero.Controls.Restriction(BattleOperation.Skill, spec.Ability.Tags).HasValue ||
                     spec.Ability.Graph.HasDash && !DashNode.TryEndpoint(hero, instance.Target.Vector, spec.CastRange, out endpoint) ||
                     !spec.ApplyCastTiming(AbilityCastTiming.WindupEnd, now)))
             {
@@ -129,7 +138,11 @@ namespace Moba.Battle
             {
                 instance.Graph.AbilityWindupEndSeq();
             }
-            if (action.Current.Phase != AbilityPhase.Dashing)
+            if (spec.Ability.InputTrigger == AbilityInputTrigger.Hold)
+            {
+                action.ChangePhase(AbilityPhase.Holding, now, spec.Ability.Graph.HoldDuration);
+            }
+            else if (action.Current.Phase != AbilityPhase.Dashing)
             {
                 Recover(hero, instance, now);
             }
@@ -146,7 +159,16 @@ namespace Moba.Battle
             var recovery = instance.Spec.RecoverySeconds;
             // 箭雨的落地余波以施法落点为中心，允许回放直接从后摇恢复。
             var point = instance.Spec.Ability.Graph.HasCircle ? action.Current.Point : default;
+            var previous = action.Current.Phase;
             action.ChangePhase(AbilityPhase.Recovery, now, recovery, point);
+            if (previous is AbilityPhase.Holding or AbilityPhase.Dashing)
+            {
+                if (previous == AbilityPhase.Holding)
+                {
+                    hero.Battle.GetSystem<BattleIntentSystem>().OnAbilityActivated(hero, instance.CommandSeq);
+                }
+                hero.Battle.GetSystem<BattleBuffSystem>().EndAction(instance.Context);
+            }
             instance.Graph.AbilityRecoveryStartSeq();
             if (recovery == 0)
             {

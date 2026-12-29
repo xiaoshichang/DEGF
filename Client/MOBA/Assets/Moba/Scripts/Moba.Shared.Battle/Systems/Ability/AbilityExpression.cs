@@ -133,13 +133,38 @@ namespace Moba.Battle
                 var operand = Atom();
                 return x => operand(x) == 0 ? 1 : 0;
             }
+            string word = Name();
+            if (word == "dot" && Take("("))
+            {
+                var left = _slots.Read(Name(), AbilityVariableType.Vector);
+                if (!Take(","))
+                {
+                    throw Error();
+                }
+                var right = _slots.Read(Name(), AbilityVariableType.Vector);
+                if (!Take(")"))
+                {
+                    throw Error();
+                }
+                return context => FixedVector2.Dot(left(context).Vector, right(context).Vector);
+            }
+            return Scalar(word);
+        }
+
+        private string Name()
+        {
+            Skip();
             int start = _pos;
             while (_pos < _text.Length && (char.IsLetterOrDigit(_text[_pos]) || _text[_pos] is '_' or '.')) ++_pos;
             if (start == _pos)
             {
                 throw Error();
             }
-            string word = _text.Substring(start, _pos - start);
+            return _text.Substring(start, _pos - start);
+        }
+
+        private Value Scalar(string word)
+        {
             if (char.IsLetter(word[0]) || word[0] == '_')
             {
                 var read = _slots.Read(word, AbilityVariableType.Number);

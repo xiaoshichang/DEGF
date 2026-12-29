@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   Cues:
   - Id: Cue.Attack.ZhangFei.Release
+    InstancingPolicy: 0
     OnActive: []
     WhileActive: []
     Executed:
@@ -41,6 +42,7 @@ MonoBehaviour:
       Value: 0
     Removed: []
   - Id: Cue.Attack.TaishiCi.Release
+    InstancingPolicy: 0
     OnActive: []
     WhileActive: []
     Executed:
@@ -68,6 +70,7 @@ MonoBehaviour:
       Value: 0
     Removed: []
   - Id: Cue.Projectile.1002
+    InstancingPolicy: 0
     OnActive: []
     WhileActive:
     - Type: 0
@@ -95,6 +98,7 @@ MonoBehaviour:
     Executed: []
     Removed: []
   - Id: Cue.Attack.ZhangJiao.Release
+    InstancingPolicy: 0
     OnActive: []
     WhileActive: []
     Executed:
@@ -122,6 +126,7 @@ MonoBehaviour:
       Value: 0
     Removed: []
   - Id: Cue.Projectile.1003
+    InstancingPolicy: 0
     OnActive: []
     WhileActive:
     - Type: 0
@@ -149,6 +154,7 @@ MonoBehaviour:
     Executed: []
     Removed: []
   - Id: Cue.Attack.JiaXu.Release
+    InstancingPolicy: 0
     OnActive: []
     WhileActive: []
     Executed:
@@ -176,6 +182,7 @@ MonoBehaviour:
       Value: 0
     Removed: []
   - Id: Cue.Projectile.1004
+    InstancingPolicy: 0
     OnActive: []
     WhileActive:
     - Type: 0
@@ -203,6 +210,7 @@ MonoBehaviour:
     Executed: []
     Removed: []
   - Id: Cue.Attack.XuHuang.Release
+    InstancingPolicy: 0
     OnActive: []
     WhileActive: []
     Executed:
@@ -230,6 +238,7 @@ MonoBehaviour:
       Value: 0
     Removed: []
   - Id: Cue.Attack.ZuoCi.Release
+    InstancingPolicy: 0
     OnActive: []
     WhileActive: []
     Executed:
@@ -257,6 +266,7 @@ MonoBehaviour:
       Value: 0
     Removed: []
   - Id: Cue.Attack.ZhugeLiang.Release
+    InstancingPolicy: 0
     OnActive: []
     WhileActive: []
     Executed:
@@ -284,6 +294,7 @@ MonoBehaviour:
       Value: 0
     Removed: []
   - Id: Cue.Projectile.1007
+    InstancingPolicy: 0
     OnActive: []
     WhileActive:
     - Type: 0
@@ -311,6 +322,7 @@ MonoBehaviour:
     Executed: []
     Removed: []
   - Id: Cue.Attack.HuaTuo.Release
+    InstancingPolicy: 0
     OnActive: []
     WhileActive: []
     Executed:
@@ -338,6 +350,7 @@ MonoBehaviour:
       Value: 0
     Removed: []
   - Id: Cue.Projectile.1008
+    InstancingPolicy: 0
     OnActive: []
     WhileActive:
     - Type: 0
@@ -365,6 +378,7 @@ MonoBehaviour:
     Executed: []
     Removed: []
   - Id: Cue.Attack.DiaoChan.Release
+    InstancingPolicy: 0
     OnActive: []
     WhileActive: []
     Executed:
@@ -392,6 +406,7 @@ MonoBehaviour:
       Value: 0
     Removed: []
   - Id: Cue.Projectile.1009
+    InstancingPolicy: 0
     OnActive: []
     WhileActive:
     - Type: 0
@@ -419,6 +434,7 @@ MonoBehaviour:
     Executed: []
     Removed: []
   - Id: Cue.Attack.XuChu.Release
+    InstancingPolicy: 0
     OnActive: []
     WhileActive: []
     Executed:
@@ -446,6 +462,7 @@ MonoBehaviour:
       Value: 0
     Removed: []
   - Id: Cue.Projectile.PiercingArrow
+    InstancingPolicy: 0
     OnActive: []
     WhileActive:
     - Type: 0
@@ -495,6 +512,7 @@ MonoBehaviour:
     Executed: []
     Removed: []
   - Id: Cue.Projectile.100204
+    InstancingPolicy: 0
     OnActive: []
     WhileActive:
     - Type: 0
@@ -544,6 +562,7 @@ MonoBehaviour:
     Executed: []
     Removed: []
   - Id: Cue.Projectile.PiercingArrow.Hit
+    InstancingPolicy: 0
     OnActive: []
     WhileActive: []
     Executed:
@@ -599,6 +618,7 @@ MonoBehaviour:
     Executed: []
     Removed: []
   - Id: Cue.Buff.EmpoweredAttack
+    InstancingPolicy: 0
     OnActive: []
     WhileActive:
     - Type: 0
@@ -626,6 +646,7 @@ MonoBehaviour:
     Executed: []
     Removed: []
   - Id: Cue.Ability.Dash
+    InstancingPolicy: 0
     OnActive: []
     WhileActive:
     - Type: 0
@@ -653,6 +674,7 @@ MonoBehaviour:
     Executed: []
     Removed: []
   - Id: Cue.Ability.Dash.Land
+    InstancingPolicy: 0
     OnActive: []
     WhileActive: []
     Executed:
@@ -680,6 +702,7 @@ MonoBehaviour:
       Value: 0
     Removed: []
   - Id: Cue.Ability.ArrowRain.Windup
+    InstancingPolicy: 0
     OnActive: []
     WhileActive:
     - Type: 0
@@ -773,6 +796,7 @@ MonoBehaviour:
     Executed: []
     Removed: []
   - Id: Cue.Ability.ArrowRain.Impact
+    InstancingPolicy: 0
     OnActive: []
     WhileActive: []
     Executed:
@@ -822,6 +846,7 @@ MonoBehaviour:
       Value: 0
     Removed: []
   - Id: Cue.Attack.Release
+    InstancingPolicy: 0
     OnActive: []
     WhileActive: []
     Executed:
@@ -849,6 +874,7 @@ MonoBehaviour:
       Value: 0
     Removed: []
   - Id: Cue.Attack.100204.Release
+    InstancingPolicy: 0
     OnActive: []
     WhileActive: []
     Executed:
@@ -896,4 +922,88 @@ MonoBehaviour:
       Clip: {fileID: 0}
       Property: 
       Value: 0
+    Removed: []
+  - Id: Cue.Buff.Guard
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive:
+    - Type: 0
+      Anchor: 0
+      Socket:
+      Start: 0
+      Duration: 0
+      Speed: 1
+      Prefab: {fileID: 6518521373594727129, guid: f39d0a2cdbc096f48adc553cd3f401b8, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 1.05, z: 0.62}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1.6, y: 1.6, z: 1.6}
+      AlignRotation: 1
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Executed: []
+    Removed: []
+  - Id: Cue.Ability.Roar
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive: []
+    Executed:
+    - Type: 0
+      Anchor: 0
+      Socket:
+      Start: 0
+      Duration: 0.45
+      Speed: 1
+      Prefab: {fileID: 7723274200697982166, guid: d52111fc2ff8dc2479cad80b9c5618ec, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 0.1, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Removed: []
+  - Id: Cue.Ability.Roar.Windup
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive:
+    - Type: 0
+      Anchor: 1
+      Socket:
+      Start: 0
+      Duration: 0
+      Speed: 1
+      Prefab: {fileID: 7828159885412410384, guid: 69a7da9af36c61245b5a38b305828330, type: 3}
+      EnemyPrefab: {fileID: 4145844617547359138, guid: c2331c9ec1cf6234f8e8a647ad29f924, type: 3}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 1
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Executed: []
     Removed: []

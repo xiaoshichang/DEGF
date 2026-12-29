@@ -1,0 +1,22 @@
+{
+  "milestones": ["M6-12"],
+  "intent": "多个嘲讽按生效时间切换，来源死亡后回到剩余来源。",
+  "flow": "两名张飞先后怒喝，第二名张飞随后死亡。",
+  "expected": "被嘲讽者改为攻击第二人，第二人死亡后继续攻击第一人。",
+  "duration": 0.8,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1001, "position": [0, 0]},
+    {"seat": 2, "heroId": 1001, "position": [3, 0]},
+    {"seat": 6, "heroId": 1001, "position": [1.5, 0]}
+  ]},
+  "inputs": [
+    {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill2"},
+    {"at": 0.3, "actor": 2, "op": "Cast", "slot": "Skill2"},
+    {"at": 0.7, "actor": 6, "op": "ApplyDamage", "type": "True", "amount": 2000, "target": {"unit": 2}}
+  ],
+  "checks": [
+    {"at": 0.3, "actor": 6, "taunted": true, "target": {"unit": 1}},
+    {"at": 0.6, "actor": 6, "taunted": true, "target": {"unit": 2}},
+    {"at": 0.8, "actor": 6, "taunted": true, "target": {"unit": 1}, "buffCount": 1}
+  ]
+}

@@ -121,6 +121,18 @@
           "name": "Block",
           "displayName": "格挡",
           "description": "抵挡下一次符合来源条件的伤害。未命中条件和已免疫的伤害不消耗次数。"
+        },
+        {
+          "name": "Immunity",
+          "displayName": "免疫",
+          "description": "由当前生效的 Buff 提供。",
+          "children": [
+            {
+              "name": "Control",
+              "displayName": "控制免疫",
+              "description": "拒绝新增控制，包含减速、致盲和强制移动。已有控制继续计时。"
+            }
+          ]
         }
       ]
     }

@@ -1,7 +1,7 @@
 {
   "id": 100103,
   "name": "燕人破阵",
-  "description": "向前冲锋并推行敌人，撞墙时使其眩晕。",
+  "description": "向前冲锋 9 米，期间免疫控制。对首个敌人造成 120 + 1 倍攻击力的物理伤害并推行。敌人撞墙时双方停止，敌人眩晕 1 秒。",
   "targetType": "Direction",
   "inputMode": "Aim",
   "indicatorType": "Rectangle",
@@ -18,5 +18,107 @@
   },
   "tags": [
     "Ability.Skill.Displacement.Dash"
-  ]
+  ],
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "presentation": {
+    "commit": "Cue.Attack.Release",
+    "hit": "Cue.Ability.Dash.Land"
+  },
+  "graph": {
+    "variables": [
+      {
+        "name": "AD",
+        "type": "Number"
+      }
+    ],
+    "abilityWindupEndSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "Dash",
+        "x": 304,
+        "y": 24,
+        "speed": 18,
+        "onStart": 2,
+        "onHit": 5,
+        "presentation": {
+          "active": "Cue.Ability.Dash",
+          "land": "Cue.Ability.Dash.Land"
+        }
+      },
+      {
+        "id": 2,
+        "type": "Sequence",
+        "x": 584,
+        "y": 24,
+        "children": [
+          3,
+          4
+        ]
+      },
+      {
+        "id": 3,
+        "type": "ReadAttribute",
+        "x": 864,
+        "y": 24,
+        "source": "Caster",
+        "attribute": "AttackDamage",
+        "output": "AD"
+      },
+      {
+        "id": 4,
+        "type": "CreateBuff",
+        "x": 1144,
+        "y": 24,
+        "source": "Caster",
+        "duration": 1,
+        "bindToAction": true,
+        "tags": [
+          "State.Immunity.Control"
+        ]
+      },
+      {
+        "id": 5,
+        "type": "Sequence",
+        "x": 584,
+        "y": 269,
+        "children": [
+          6,
+          7
+        ]
+      },
+      {
+        "id": 6,
+        "type": "Damage",
+        "x": 864,
+        "y": 269,
+        "source": "HitTarget",
+        "damageType": "Physical",
+        "expression": "120 + AD"
+      },
+      {
+        "id": 7,
+        "type": "CreateBuff",
+        "x": 1144,
+        "y": 269,
+        "source": "HitTarget",
+        "duration": 1,
+        "bindToAction": true,
+        "control": "Knockback",
+        "onWallHit": 9
+      },
+      {
+        "id": 9,
+        "type": "CreateBuff",
+        "x": 1424,
+        "y": 269,
+        "source": "Owner",
+        "duration": 1,
+        "control": "Stun"
+      }
+    ]
+  }
 }

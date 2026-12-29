@@ -29,6 +29,7 @@ namespace Moba.Battle
                 {
                     continue;
                 }
+                hero.Controls.UpdateBehavior();
                 if (_handler.Advance(hero, now) is AbilityInstance released)
                 {
                     Released?.Invoke(hero, released);

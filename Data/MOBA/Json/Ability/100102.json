@@ -1,7 +1,7 @@
 {
   "id": 100102,
   "name": "当阳怒喝",
-  "description": "嘲讽周围敌人，迫使其追击并攻击自己。",
+  "description": "怒喝对周围 4 米内的敌人造成 60 + 0.6 倍攻击力的物理伤害，嘲讽 1.5 秒，迫使其追击并普攻自己。",
   "targetType": "Self",
   "inputMode": "Tap",
   "indicatorType": "SelfCircle",
@@ -15,5 +15,76 @@
   "rechargeSeconds": 0,
   "shape": {
     "radius": 4
+  },
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "presentation": {
+    "windup": "Cue.Ability.Roar.Windup",
+    "commit": "Cue.Ability.Roar"
+  },
+  "graph": {
+    "variables": [
+      {
+        "name": "AD",
+        "type": "Number"
+      },
+      {
+        "name": "Enemy",
+        "type": "Target"
+      }
+    ],
+    "abilityWindupEndSeq": [
+      1,
+      2
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "ReadAttribute",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "attribute": "AttackDamage",
+        "output": "AD"
+      },
+      {
+        "id": 2,
+        "type": "ForEachEnemyInCircle",
+        "x": 584,
+        "y": 24,
+        "output": "Enemy",
+        "children": [
+          3
+        ]
+      },
+      {
+        "id": 3,
+        "type": "Sequence",
+        "x": 864,
+        "y": 24,
+        "children": [
+          4,
+          5
+        ]
+      },
+      {
+        "id": 4,
+        "type": "Damage",
+        "x": 1144,
+        "y": 24,
+        "source": "Enemy",
+        "damageType": "Physical",
+        "expression": "60 + 0.6 * AD"
+      },
+      {
+        "id": 5,
+        "type": "CreateBuff",
+        "x": 1424,
+        "y": 24,
+        "source": "Enemy",
+        "duration": 1.5,
+        "control": "Taunt"
+      }
+    ]
   }
 }

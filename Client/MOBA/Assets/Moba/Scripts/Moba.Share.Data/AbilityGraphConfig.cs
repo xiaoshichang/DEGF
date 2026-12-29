@@ -34,10 +34,10 @@ namespace Moba.Share.Data
 
         internal AbilityGraphDefinition Build(AbilityConfig ability)
         {
-            if (ability.InputMode is nameof(AbilityInputMode.Hold) or nameof(AbilityInputMode.Charge) or nameof(AbilityInputMode.Toggle)
+            if (ability.InputMode is nameof(AbilityInputMode.Charge) or nameof(AbilityInputMode.Toggle)
                 || ability.Conflict?.Group == AbilityActivationGroup.Independent || ability.MaxCharges != 0)
             {
-                throw new InvalidDataException("首版节点图仅支持独占、普通冷却的单次施法。");
+                throw new InvalidDataException("节点图需要独占、普通冷却的单次或按住施法。");
             }
             var sequences = new int[(int)AbilityCallback.AbilityAbortSeq + 1][];
             for (int i = 0; i < sequences.Length; ++i)
@@ -47,9 +47,18 @@ namespace Moba.Share.Data
             var graph = new AbilityGraphDefinition(AbilityVariableConfig.Build(Variables), sequences,
                 AbilityNodeConfig.Build(Nodes), ability.TargetType == nameof(AbilityTargetType.Direction),
                 ability.IsBasicAttack ? Enum.Parse<BasicAttackType>(ability.AttackType) : null);
-            if (graph.HasCircle && (ability.TargetType != nameof(AbilityTargetType.Point) || ability.Shape.Radius <= 0))
+            if ((ability.InputMode == nameof(AbilityInputMode.Hold)) != (graph.HoldDuration > 0))
             {
-                throw new InvalidDataException("ForEachEnemyInCircle 需要 Point 目标和正数半径。");
+                throw new InvalidDataException("按住技能的提交入口必须是绑定本次动作的自身 CreateBuff。");
+            }
+            if (graph.HasDashHit && ability.Shape.Width <= 0)
+            {
+                throw new InvalidDataException("Dash 命中需要正数路径宽度。");
+            }
+            if (graph.HasCircle && (ability.TargetType is not (nameof(AbilityTargetType.Point) or nameof(AbilityTargetType.Self))
+                || ability.Shape.Radius <= 0))
+            {
+                throw new InvalidDataException("ForEachEnemyInCircle 需要 Point 或 Self 目标和正数半径。");
             }
             if (graph.HasDash && (ability.ManaCostTiming != AbilityCastTiming.WindupEnd ||
                 ability.CooldownStartTiming != AbilityCastTiming.WindupEnd ||
@@ -168,7 +177,24 @@ namespace Moba.Share.Data
         [DataMember(Name = "abilityId", Order = 32, EmitDefaultValue = false)] public int AbilityId;
         [NodeField("定点表达式", AbilityNodeKind.Set, AbilityNodeKind.Condition, AbilityNodeKind.Loop, AbilityNodeKind.Branch, AbilityNodeKind.Damage)]
         [NodeField("修正数值，每次执行时按当前 Buff 上下文计算", AbilityNodeKind.AddModifier)]
+        [NodeField("按 Buff 生效时的属性计算盾量", AbilityNodeKind.AddShield)]
         [DataMember(Name = "expression", Order = 8, EmitDefaultValue = false)] public string Expression;
+        [NodeField("护盾类型", AbilityNodeKind.AddShield, Choices = typeof(BattleShieldType))]
+        [DataMember(Name = "shieldType", Order = 36, EmitDefaultValue = false)] public string ShieldType;
+        [NodeField("OnAbsorb", AbilityNodeKind.AddShield, Port = true)]
+        [DataMember(Name = "onAbsorb", Order = 37, EmitDefaultValue = false)] public int OnAbsorb;
+        [NodeField("OnBreak", AbilityNodeKind.AddShield, Port = true)]
+        [DataMember(Name = "onBreak", Order = 38, EmitDefaultValue = false)] public int OnBreak;
+        [NodeField("控制类型，留空表示普通 Buff。控制免疫会拦截整份控制 Buff。", AbilityNodeKind.CreateBuff, Choices = typeof(BattleStatusKind))]
+        [DataMember(Name = "control", Order = 39, EmitDefaultValue = false)] public string Control;
+        [NodeField("被推者触墙时执行，仅适用于 Knockback。", AbilityNodeKind.CreateBuff, Port = true)]
+        [DataMember(Name = "onWallHit", Order = 40, EmitDefaultValue = false)] public int OnWallHit;
+        [NodeField("进入后摇或中断时撤掉本次施法创建的效果", AbilityNodeKind.CreateBuff)]
+        [DataMember(Name = "bindToAction", Order = 41, EmitDefaultValue = false)] public bool BindToAction;
+        [NodeField("持有期间授予的状态标签", AbilityNodeKind.CreateBuff)]
+        [DataMember(Name = "tags", Order = 42, EmitDefaultValue = false)] public string[] Tags;
+        [NodeField("OnStart", AbilityNodeKind.Dash, Port = true)]
+        [DataMember(Name = "onStart", Order = 43, EmitDefaultValue = false)] public int OnStart;
         [NodeField("弹道类型", AbilityNodeKind.CreateProjectile, Choices = typeof(ProjectileType))]
         [DataMember(Name = "projectileType", Order = 17, EmitDefaultValue = false)] public string ProjectileType;
         [NodeField("射程（米）", AbilityNodeKind.CreateProjectile)]
@@ -187,7 +213,7 @@ namespace Moba.Share.Data
         [DataMember(Name = "penetration", Order = 12, EmitDefaultValue = false)] public int Penetration;
         [NodeField("OnLaunch", AbilityNodeKind.CreateProjectile, Port = true)]
         [DataMember(Name = "onLaunch", Order = 13, EmitDefaultValue = false)] public int OnLaunch;
-        [NodeField("OnHit", AbilityNodeKind.CreateProjectile, Port = true)]
+        [NodeField("OnHit", AbilityNodeKind.CreateProjectile, AbilityNodeKind.Dash, Port = true)]
         [DataMember(Name = "onHit", Order = 14, EmitDefaultValue = false)] public int OnHit;
         [NodeField("OnDestroy", AbilityNodeKind.CreateProjectile, Port = true)]
         [DataMember(Name = "onDestroy", Order = 15, EmitDefaultValue = false)] public int OnDestroy;
@@ -202,7 +228,7 @@ namespace Moba.Share.Data
             "启用 RefreshSameSource 且找到同源实例时改触发 OnRefresh。", AbilityNodeKind.CreateBuff, Port = true)]
         [DataMember(Name = "onApply", Order = 24, EmitDefaultValue = false)] public int OnApply;
         /// <summary>OnRefresh 的入口节点 ID。已有实例续期后执行，保留原有层数和周期进度。详见 <see cref="BuffGraph.Refresh"/>。</summary>
-        [NodeField("按 ID 调用 Refresh 或同源续期后触发。到期时间更新为当前时间加 duration。\n保留输入、局部变量、层数和周期进度。不会重新触发 OnApply。", AbilityNodeKind.CreateBuff, Port = true)]
+        [NodeField("按 ID 调用 Refresh 或同源续期后触发。到期时间更新为当前时间加本次有效时长。\n保留输入、局部变量、层数和周期进度。不会重新触发 OnApply。", AbilityNodeKind.CreateBuff, Port = true)]
         [DataMember(Name = "onRefresh", Order = 25, EmitDefaultValue = false)] public int OnRefresh;
         /// <summary>OnStackChanged 的入口节点 ID。层数变化后按新的 StackCount 更新效果。详见 <see cref="BuffGraph.StackChanged"/>。</summary>
         [NodeField("SetStacks 改变层数后触发。StackCount 是新的总层数。\n初始赋层和重复设置相同层数均不触发。改层不会自动续期。", AbilityNodeKind.CreateBuff, Port = true)]
@@ -251,7 +277,9 @@ namespace Moba.Share.Data
                     duration: (FixedPoint)n.Duration, tickInterval: (FixedPoint)n.TickInterval,
                     onApply: n.OnApply, onRefresh: n.OnRefresh, onStackChanged: n.OnStackChanged, onTick: n.OnTick, onRemove: n.OnRemove,
                     onBasicAttackRecoveryStart: n.OnBasicAttackRecoveryStart, refreshSameSource: n.RefreshSameSource,
-                    abilityId: n.AbilityId, operation: n.Operation, key: n.Key);
+                    abilityId: n.AbilityId, operation: n.Operation, key: n.Key,
+                    shieldType: n.ShieldType, onAbsorb: n.OnAbsorb, onBreak: n.OnBreak, control: n.Control, onWallHit: n.OnWallHit,
+                    bindToAction: n.BindToAction, tags: n.Tags, onStart: n.OnStart);
             }
             return result;
         }

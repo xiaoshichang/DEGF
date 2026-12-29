@@ -11,12 +11,12 @@ namespace Moba.Battle
         public AbilityGraph Graph { get; }
         public AbilityContext Context => Graph.Context;
 
-        internal AbilityInstance(uint sequence, AbilitySpec spec, in BattleAbilityIntent request, BattleHero owner)
+        internal AbilityInstance(uint sequence, AbilitySpec spec, uint commandSeq, in BattleTarget target, BattleHero owner)
         {
             ActionSequence = sequence;
-            CommandSeq = request.CommandSeq;
+            CommandSeq = commandSeq;
             Spec = spec;
-            Target = request.Target;
+            Target = target;
             Graph = new AbilityGraph(owner, spec, Target);
             Graph.Context.Instance = this;
         }

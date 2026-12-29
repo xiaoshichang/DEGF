@@ -20,6 +20,7 @@ namespace Moba.Battle
         public BattleEntityResourceComponent Resources { get; } = new();
         public HeroDefinition Definition { get; }
         public BattleHeroAbilityComponent Abilities { get; }
+        public BattleControlArbiter Controls { get; } = new();
 
         public BattleHeroState CaptureState()
         {
@@ -58,6 +59,7 @@ namespace Moba.Battle
             AddComponent(Shield);
             AddComponent(Resources);
             AddComponent(Abilities);
+            AddComponent(Controls);
             AddComponent(Transform);
             AddComponent(Collision);
             AddComponent(Intent);

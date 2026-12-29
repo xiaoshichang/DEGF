@@ -1,0 +1,26 @@
+{
+  "milestones": ["M6-11"],
+  "intent": "据水横盾只反弹本盾实际吸收的正面普攻。",
+  "flow": "正背两人同时普攻，物理盾先吸收正面一击中的 10 点，随后松手。",
+  "expected": "正面剩余 27 点按四分之一反弹，背面只消耗护盾。松手撤销全部附加属性。",
+  "duration": 0.6,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1001, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [1.6, 0]},
+    {"seat": 7, "heroId": 1001, "position": [-1.6, 0]}
+  ]},
+  "inputs": [
+    {"at": 0, "actor": 1, "op": "Begin", "slot": "Skill1", "target": {"direction": [1, 0]}},
+    {"at": 0.1, "actor": 6, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 1}},
+    {"at": 0.1, "actor": 7, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 1}},
+    {"at": 0.2, "actor": 1, "op": "AddShield", "target": {"unit": 1}, "amount": 10, "type": "Physical", "duration": 2},
+    {"at": 0.6, "actor": 1, "op": "Release", "slot": "Skill1", "begin": 1}
+  ],
+  "checks": [
+    {"at": 0.2, "actor": 1, "phase": "Holding", "universalShield": 285, "physicalShield": 10, "armor": 85, "tenacity": 0.3, "mana": 360},
+    {"at": 0.4, "actor": 1, "shield": 221, "health": 1650},
+    {"at": 0.4, "actor": 6, "damageResult": {"source": 1, "abilityId": 100101, "raw": 6.75, "type": "Magical", "derived": true, "healthLost": 4}},
+    {"at": 0.4, "actor": 7, "health": 1650, "damageCount": 0},
+    {"at": 0.6, "actor": 1, "held": 0, "shield": 0, "armor": 60, "tenacity": 0, "buffCount": 0}
+  ]
+}

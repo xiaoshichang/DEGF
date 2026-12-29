@@ -136,7 +136,7 @@ Attack（3）的 ActionSequence 对应当前普攻或技能动作，其他动画
 解码完所有组件后检查方向输入、积分余数与位置。无论属性组件是否变化，均从 Movement.Speed 取得移速，并由开局基础间隔及攻速重建正的普攻间隔。
 `PathingRadius` 取自本地英雄定义，不占同步位。恢复快照时按 `CollisionRadius` 更新战斗碰撞体。客户端静默还原已结算值，保留监听者，生命和法力同时恢复基础值。修正来源集合和组件内的 C# 通知保留在本地，当步业务反馈单独编码。
 
-**主动作**　每名英雄独立分配 UInt32 序号。同一动作的阶段变化保留序号，重新开始时递增。序号为零表示空闲，其余字段必须为零。阶段和槽位沿用 Int32 枚举，两个时间均为非负定点秒。权威端在普攻或技能实际起手时创建动作。技能也保留来源 CommandSeq，方向技能的 TargetId 为零。Point 是二维定点坐标，地面技能前摇时为预警中心，圆形范围技能在后摇期间保留落点，Dashing 时为经过地形裁剪的终点，其他阶段为零。滑步中 IsBlocked 为真，本人从权威位置和剩余阶段时间继续移动，只有权威模拟执行落地回调。等待间隔和追击本身不会创建动作。普攻的 CommandSeq 和 TargetId 记录本击来源与目标。单次请求出手后可以先于动作结束而清空。出手后当步取消后摇时可能直接看到空闲，出手信号仍由事件区交付。
+**主动作**　每名英雄独立分配 UInt32 序号。同一动作的阶段变化保留序号，重新开始时递增。序号为零表示空闲，其余字段必须为零。阶段和槽位沿用 Int32 枚举，两个时间均为非负定点秒。权威端在普攻或技能实际起手时创建动作。技能也保留来源 CommandSeq，方向技能的 TargetId 为零。Point 是二维定点坐标，地面技能前摇时为预警中心，地面圆形范围技能在后摇期间保留落点。自身范围取施法者位置。Holding 的 PhaseDuration 是最长维持时间。Dashing 时 Point 为经地形裁剪的终点，命中后可调整阶段时长或提前进入后摇。其余情况 Point 为零。位移中 IsBlocked 为真，本人从权威位置和剩余阶段时间继续移动，只有权威模拟执行落地回调。等待间隔和追击本身不会创建动作。普攻的 CommandSeq 和 TargetId 记录本击来源与目标。单次请求出手后可以先于动作结束而清空。出手后当步取消后摇时可能直接看到空闲，出手信号仍由事件区交付。
 
 **冷却与弹道**　Cooldown1～3 和 NextAttackTime 为开局后的定点秒数。每名发射者的 Projectiles 按递增 ID 存放，最多 64 枚。
 每项按 AbilityId、ActionSequence、Damage、Id、LaunchTime、NodeId、Position、Slot、Step、TargetId 编码，共 48 字节。AbilityId 和 NodeId 均为 Int32，分别指向实际出手技能和该图中的 CreateProjectile。客户端可从任意飞行帧恢复表现。
@@ -144,7 +144,7 @@ Attack（3）的 ActionSequence 对应当前普攻或技能动作，其他动画
 发射者死亡不会撤箭。客户端只插值显示。技能图局部变量、每枚弹道的输入快照和局部变量、原施法共享变量、命中去重表、剩余射程和积分余数由权威端维护并纳入模拟摘要。Buff 的实例 ID、来源和持有者、创建节点、生效与到期时间、周期次数、层数、输入、局部变量和原施法上下文也计入模拟摘要。
 
 **持续效果**　持有者的 Buffs 列表按局内 ID 递增，最多 32 项。每项按 AbilityId、End、Id、NodeId、OverrideBasicAttackId、OverrideOrder、Slot、SourceId、Stacks、Start 编码，共 37 字节。
-AbilityId 定位施加技能，NodeId 指向 CreateBuff。Start、End 为生效和到期的逻辑秒数，区间左闭右开。刷新更新 End，保留 Id 和 Start。代理按列表还原表现，直接使用 Movement.Speed 中的有效移速。属性修正句柄和回调上下文只在权威模拟中维护。
+AbilityId 定位施加技能，NodeId 指向 CreateBuff。Start、End 为生效和到期的逻辑秒数，区间左闭右开。嘲讽与眩晕的 End 已按生效时的韧性缩短。刷新更新 End，保留 Id 和 Start。代理按列表还原表现，直接使用 Movement.Speed 中的有效移速。属性修正句柄和回调上下文只在权威模拟中维护。
 
 OverrideBasicAttackId 和 OverrideOrder 同为零表示该实例未提供普攻覆盖。OverrideOrder 为 Byte，按持有者当前各份覆盖的添加顺序从 1 连续编号，序号唯一。
 代理和预测实体按该序号恢复列表，序号最大的覆盖生效。撤销后再次添加的覆盖排在末尾。无覆盖时使用英雄默认普攻。
@@ -161,8 +161,8 @@ OverrideBasicAttackId 和 OverrideOrder 同为零表示该实例未提供普攻�
 | Amount 或 ActionSequence | 4 字节 | 类型 1～5 为正的实际变化量，类型 6～9 必须为零。类型 10～12 发送非零 UInt32 动作序号。技能提交时来源和目标都是施法者，普攻出手和技能命中时两者不同 |
 | AbilityId | Int32 | 仅类型 10～12，实际出手、提交或命中的技能 ID |
 | Slot | Byte | 类型 11 为主动技能槽，类型 12 也允许 BasicAttack |
-| Point | 2 × Int32 | 仅类型 11、12。采用移动坐标精度。提交使用目标点或施法者位置，近战、范围和追踪弹命中使用目标位置，直线弹命中使用扫掠接触点 |
-| NodeId | Int32 | 仅类型 12。近战和范围命中为零，弹道命中指向来源技能图中的 CreateProjectile |
+| Point | 2 × Int32 | 仅类型 11、12。采用移动坐标精度。提交使用目标点或施法者位置，近战、范围、冲锋和追踪弹命中使用目标位置，直线弹命中使用扫掠接触点 |
+| NodeId | Int32 | 仅类型 12。近战、范围和冲锋命中为零，弹道命中指向来源技能图中的 CreateProjectile |
 | DestroyedProjectileId | UInt32 | 仅类型 12 且 NodeId 非零。追踪弹命中或直线弹达到穿透上限时为销毁的弹道 ID，继续穿透时为零 |
 
 外层对局 ID、帧号和从零开始的列表下标唯一确定一次反馈。Full 和 Delta 读取同一份按产生顺序冻结的结果。事件不参与差异继承。没有变更席位也没有事件时仅允许空 Delta。数量越界、未知类型、非法实体、数值与类型不符、截断和冗余字节均拒绝整帧。

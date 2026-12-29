@@ -1,4 +1,5 @@
 {
+  "milestones": ["M6-01", "M6-04", "M6-11"],
   "intent": "验证张飞的「据水横盾」在第 1 技能槽的输入和目标解析，预期配置为扇形。",
   "flow": "按住时提交方向 (3, 4)，0.1 秒后松手。",
   "expected": "按下时锁定单位方向 (0.6, 0.8)，松手后清除按住序号和技能意图。",
@@ -62,6 +63,8 @@
       "lock": null,
       "independent": [],
       "fullMana": true,
+      "shield": 0,
+      "skill1CooldownEnd": 0,
       "intent": null
     }
   ]

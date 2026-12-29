@@ -133,6 +133,11 @@ namespace Moba.Battle
                 {
                     return false;
                 }
+                if (action.Phase == AbilityPhase.Holding && (ability.InputTrigger != AbilityInputTrigger.Hold ||
+                    action.PhaseDuration != ability.Graph.HoldDuration))
+                {
+                    return false;
+                }
                 if (action.Phase == AbilityPhase.Dashing)
                 {
                     // 贴墙裁剪时，导航在接触点的相邻刻度内选取可达点。
@@ -213,7 +218,7 @@ namespace Moba.Battle
                         node = caster.Definition.Resolve(buff.Slot, buff.AbilityId)?.Graph?.FindNode(buff.NodeId, AbilityNodeKind.CreateBuff);
                     }
                 }
-                if (node == null || buff.End < buff.Start + node.Duration || buff.End > now + node.Duration)
+                if (node == null || !node.ScalesWithTenacity && buff.End < buff.Start + node.Duration || buff.End > now + node.Duration)
                 {
                     return false;
                 }

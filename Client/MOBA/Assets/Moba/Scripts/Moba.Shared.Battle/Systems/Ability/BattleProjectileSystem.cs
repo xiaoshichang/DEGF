@@ -81,6 +81,10 @@ namespace Moba.Battle
             {
                 return false;
             }
+            if (FixedVector2.TryNormalize(target.Transform.Position - Position, out var direction))
+            {
+                Context.TravelDirection = direction;
+            }
             Position = FixedVector2.MoveTowards(Position, target.Transform.Position, distance);
             if (Position != target.Transform.Position)
             {

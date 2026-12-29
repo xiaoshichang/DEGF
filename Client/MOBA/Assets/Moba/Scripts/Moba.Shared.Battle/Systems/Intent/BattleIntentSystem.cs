@@ -145,6 +145,17 @@ namespace Moba.Battle
                     return BattleCommandResult.InvalidTarget;
                 }
                 hero.Intent.AbilityIntent = null;
+                if (hero.Action.Instance is AbilityInstance instance && instance.CommandSeq == pending.CommandSeq)
+                {
+                    if (hero.Action.Current.Phase == AbilityPhase.Holding)
+                    {
+                        AbilityInstanceHandler.Recover(hero, instance, Battle.Time);
+                    }
+                    else
+                    {
+                        hero.Action.End();
+                    }
+                }
                 return BattleCommandResult.Accepted;
             }
 

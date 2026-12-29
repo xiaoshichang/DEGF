@@ -66,7 +66,6 @@ namespace Moba.Battle
 
     public sealed partial class BattleHeroAbilityComponent : BattleEntityComponent
     {
-        private readonly List<BattleStatusRule> _limits = new();
         private readonly AbilitySpec _basicAttack;
         private readonly List<AbilitySpec> _basicAttackOverrides = new();
         private readonly AbilitySpec _skill1;
@@ -161,80 +160,6 @@ namespace Moba.Battle
             _basicAttackOverrides.Clear();
             base.OnUnInit();
         }
-
-        /// <summary>上层提交汇总后的状态开关。这里不管理来源、层数、持续时间或强制行为。</summary>
-        public void SetStatusActive(BattleStatusKind kind, bool active)
-        {
-            var hero = (BattleHero)Owner;
-            if (hero.SimulationMode != BattleEntitySimulationMode.Authority)
-            {
-                throw new InvalidOperationException("Only authority can change status restrictions.");
-            }
-            var rule = hero.Definition.ConflictRules[kind];
-            if (!active)
-            {
-                if (_limits.Remove(rule))
-                {
-                    BattleCommandArbiter.RefreshMovementBlock(hero);
-                }
-                return;
-            }
-            if (!hero.Life.IsAlive || _limits.Contains(rule))
-            {
-                return;
-            }
-            _limits.Add(rule);
-
-            // 状态自身的打断、清除立即生效，随后被拒绝的指令不回滚这些结果。
-            var current = hero.Action.Current;
-            if (current.ActionSequence != 0 && rule.Interrupts(this[current.Slot].Ability.Type, current.Phase))
-            {
-                hero.Action.End();
-            }
-            else if (rule.BlockMove)
-            {
-                BattleCommandArbiter.RefreshMovementBlock(hero);
-            }
-            if (rule.Policy != BlockedIntentPolicy.Clear)
-            {
-                return;
-            }
-            if (rule.BlockMove)
-            {
-                hero.Intent.SetMove(default);
-                hero.Movement.Stop();
-            }
-            if (hero.Intent.AbilityIntent is BattleAbilityIntent pending)
-            {
-                var ability = this[pending.Slot].Ability;
-                if (rule.Blocks(hero.Definition.ConflictRules.Operation(ability), ability.Tags))
-                {
-                    hero.Intent.AbilityIntent = null;
-                    if (hero.Movement.Control == BattleMovementControl.Chase)
-                    {
-                        hero.Movement.Stop();
-                    }
-                }
-            }
-        }
-
-        internal BlockedIntentPolicy? Restriction(BattleOperation operation, BattleTagContainer tags = default)
-        {
-            BlockedIntentPolicy? result = null;
-            foreach (var rule in _limits)
-            {
-                if (rule.Blocks(operation, tags) && (!result.HasValue || rule.Policy > result.Value))
-                {
-                    result = rule.Policy;
-                }
-            }
-            return result;
-        }
-
-        public bool IsStatusActive(BattleStatusKind kind) =>
-            _limits.Contains(((BattleHero)Owner).Definition.ConflictRules[kind]);
-
-        internal void ClearStatuses() => _limits.Clear();
 
         public AbilitySpec this[AbilitySlot slot] => slot switch
         {

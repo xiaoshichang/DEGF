@@ -24,7 +24,7 @@
       "move": "Keep",
       "attack": "Replace",
       "phases": {
-        "Windup": {"move": "Interrupt", "existing": "Suspend"},
+        "Windup": {"move": "Allow", "existing": "Continue"},
         "Holding": {"globalMove": "Reject", "move": "Allow", "independent": "Allow", "skill": "Reject", "existing": "Continue"},
         "Charging": null
       }

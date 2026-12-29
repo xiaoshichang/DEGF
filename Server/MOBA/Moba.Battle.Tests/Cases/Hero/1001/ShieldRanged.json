@@ -1,0 +1,22 @@
+{
+  "milestones": ["M6-11"],
+  "intent": "追踪弹按命中时的来向判定正面。",
+  "flow": "两名太史慈分别从正面和侧面普攻。",
+  "expected": "两发均被吸收，仅正面射手受到反伤。",
+  "duration": 0.6,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1001, "position": [0, 0]},
+    {"seat": 6, "heroId": 1002, "position": [1.6, 0]},
+    {"seat": 7, "heroId": 1002, "position": [0, 1.6]}
+  ]},
+  "inputs": [
+    {"at": 0, "actor": 1, "op": "Begin", "slot": "Skill1", "target": {"direction": [1, 0]}},
+    {"at": 0.1, "actor": 6, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 1}},
+    {"at": 0.1, "actor": 7, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 1}}
+  ],
+  "checks": [
+    {"at": 0.6, "actor": 1, "health": 1650, "shield": 189},
+    {"at": 0.6, "actor": 6, "health": 971},
+    {"at": 0.6, "actor": 7, "health": 980}
+  ]
+}

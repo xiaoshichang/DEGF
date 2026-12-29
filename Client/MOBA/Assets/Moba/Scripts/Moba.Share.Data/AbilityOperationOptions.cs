@@ -60,7 +60,7 @@ namespace Moba.Share.Data
             new(AbilityInputMode.Tap, "点击释放", "点击技能键立即提交一次施法。", Self),
             new(AbilityInputMode.Toggle, "点击开关", "点击开启，再次点击关闭，松手不关闭。", Self),
             new(AbilityInputMode.MoveTap, "移动定向点击", "点击时按移动摇杆方向释放，摇杆回中时沿角色当前朝向释放。", Direction),
-            new(AbilityInputMode.Hold, "按住维持", "按下时锁定角色当前朝向并生效，松手结束。技能可提前结束。", Direction),
+            new(AbilityInputMode.Hold, "按住维持", "按下时锁定角色当前朝向，前摇结束后生效，松手结束。技能可提前结束。", Direction),
             new(AbilityInputMode.Aim, "拖动瞄准", "拖动技能轮盘调整目标，松手确认。", Direction, Point, Enemy, Ally),
             new(AbilityInputMode.SelectTarget, "点选单体", "点击技能键后，点选一个单位或其头像确认目标。", Enemy, Ally),
             new(AbilityInputMode.SelectPair, "依次点选双目标", "点击技能键后，依次点选两名不同的敌人，选齐后确认。", EnemyPair),

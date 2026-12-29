@@ -40,7 +40,7 @@ namespace Moba.Battle
                 // 状态开关在输入仲裁前生效，伤害等请求仍在步末结算。
                 if (Combat.Status.HasValue)
                 {
-                    hero.Abilities.SetStatusActive(Combat.Status.Value, Kind == BattleChangeKind.ActivateStatus);
+                    hero.Controls.SetStatusActive(Combat.Status.Value, Kind == BattleChangeKind.ActivateStatus);
                 }
                 else
                 {

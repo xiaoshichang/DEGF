@@ -240,6 +240,8 @@ namespace Moba.Battle
                 Add(status.BlockSkill ? 1 : 0);
                 AddTags(status.BlockedTags);
                 Add((int)status.Policy);
+                Add((int)status.Behavior);
+                Add(status.Priority);
                 for (var type = AbilityType.BasicAttack; type <= AbilityType.Skill; type++)
                 {
                     for (var phase = AbilityPhase.Windup; phase <= AbilityPhase.Recovery; phase++)

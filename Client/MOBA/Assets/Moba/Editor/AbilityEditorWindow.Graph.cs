@@ -280,6 +280,10 @@ namespace Moba.Editor
                 }
                 foreach (var (field, hint) in schema.Ports)
                 {
+                    if (field.Name == nameof(AbilityNodeConfig.OnWallHit) && n.Control != nameof(BattleStatusKind.Knockback) && n.OnWallHit == 0)
+                    {
+                        continue;
+                    }
                     _outlets.Add(new Outlet { Owner = n, From = n, Event = field, Label = field.Name, Hint = hint, To = FindNode((int)field.GetValue(n)) });
                 }
             }
@@ -421,6 +425,10 @@ namespace Moba.Editor
             {
                 node.DamageType = nameof(BattleDamageType.Physical);
             }
+            if (kind == AbilityNodeKind.AddShield)
+            {
+                node.ShieldType = nameof(BattleShieldType.Universal);
+            }
             if (kind == AbilityNodeKind.Loop)
             {
                 node.Limit = 8;
@@ -475,7 +483,11 @@ namespace Moba.Editor
                     {
                         Connect(source, node);
                     }
-                    if (kind == AbilityNodeKind.CreateBuff &&
+                    if (kind == AbilityNodeKind.CreateBuff && source?.Event?.Name == nameof(AbilityNodeConfig.OnWallHit))
+                    {
+                        node.Source = nameof(BuffContext.Owner);
+                    }
+                    else if (kind == AbilityNodeKind.CreateBuff &&
                         Choices(node, AbilityVariableType.Target, false).Contains(nameof(ProjectileContext.HitTarget)))
                     {
                         node.Source = nameof(ProjectileContext.HitTarget);
@@ -775,6 +787,8 @@ namespace Moba.Editor
                     AbilityNodeKind.ReadPosition => "{Output} ← {Source}.Position",
                     AbilityNodeKind.VectorLength => "{Output} ← {Source}.Length",
                     AbilityNodeKind.Damage => "{Source} · {DamageType}\n{Expression}",
+                    AbilityNodeKind.AddShield => "{ShieldType} · {Expression}",
+                    AbilityNodeKind.CreateBuff when !string.IsNullOrEmpty(node.Control) => "{Source} · {Control} · {Duration} s",
                     AbilityNodeKind.Dash => "{Speed} m/s",
                     AbilityNodeKind.ResetAttack => "Reset NextAttackTime",
                     AbilityNodeKind.ForEachEnemyInCircle => "CastVector → {Output}",
@@ -850,9 +864,10 @@ namespace Moba.Editor
         // 对未保存、尚未连完的图也提供候选。复用子图只列出所有入口都可用的名称。
         private IEnumerable<(AbilityNodeConfig Creator, GraphScope Scope)> Scopes(int id)
         {
-            bool Reaches(int start, HashSet<int> visited)
+            bool ReachesNode(int start, int target) => Reaches(start, new(), target);
+            bool Reaches(int start, HashSet<int> visited, int target)
             {
-                if (start == id)
+                if (start == target)
                 {
                     return true;
                 }
@@ -860,12 +875,12 @@ namespace Moba.Editor
                 {
                     return false;
                 }
-                return Edges(node).Any(child => Reaches(child, visited));
+                return Edges(node).Any(child => Reaches(child, visited, target));
             }
 
             foreach (var callback in Callbacks)
             {
-                if (Graph.Sequence(callback)?.Any(start => Reaches(start, new())) == true)
+                if (Graph.Sequence(callback)?.Any(start => ReachesNode(start, id)) == true)
                 {
                     yield return (null, callback == AbilityCallback.AbilityWindupEndSeq ? GraphScope.WindupEnd : GraphScope.Ability);
                 }
@@ -874,14 +889,34 @@ namespace Moba.Editor
             {
                 foreach (var (port, _) in Schema(node).Ports)
                 {
-                    if (!Reaches((int)port.GetValue(node), new()))
+                    if (!ReachesNode((int)port.GetValue(node), id))
                     {
+                        continue;
+                    }
+                    if (Kind(node) == AbilityNodeKind.Dash)
+                    {
+                        yield return (null, port.Name == nameof(AbilityNodeConfig.OnHit) ? GraphScope.DashHit : GraphScope.WindupEnd);
+                        continue;
+                    }
+                    if (Kind(node) == AbilityNodeKind.AddShield)
+                    {
+                        var scope = port.Name switch
+                        {
+                            nameof(AbilityNodeConfig.OnAbsorb) => GraphScope.ShieldAbsorb,
+                            _ => GraphScope.Buff
+                        };
+                        foreach (var owner in Graph.Nodes.Where(n => Kind(n) == AbilityNodeKind.CreateBuff && ReachesNode(n.OnApply, node.Id)))
+                        {
+                            yield return (owner, scope);
+                        }
                         continue;
                     }
                     yield return (node, port.Name switch
                     {
                         nameof(AbilityNodeConfig.OnHit) => GraphScope.ProjectileHit,
                         nameof(AbilityNodeConfig.OnLaunch) or nameof(AbilityNodeConfig.OnDestroy) => GraphScope.Projectile,
+                        nameof(AbilityNodeConfig.OnApply) => GraphScope.BuffApply,
+                        nameof(AbilityNodeConfig.OnWallHit) => GraphScope.WallHit,
                         nameof(AbilityNodeConfig.OnTick) => GraphScope.BuffTick,
                         nameof(AbilityNodeConfig.OnBasicAttackRecoveryStart) => GraphScope.BuffBasicAttackRecoveryStart,
                         nameof(AbilityNodeConfig.OnRemove) => GraphScope.BuffRemove,
@@ -1005,6 +1040,16 @@ namespace Moba.Editor
             {
                 value = VariableChoice(label, (string)value,
                     Choices(n, options.Variable.Value, field.Name == nameof(AbilityNodeConfig.Output)));
+            }
+            else if (field.Name == nameof(AbilityNodeConfig.Control))
+            {
+                var controls = Enum.GetValues(typeof(BattleStatusKind)).Cast<BattleStatusKind>().Where(BattleStatusRule.SupportsBuff);
+                value = VariableChoice(label, (string)value, controls.Select(kind => kind.ToString()));
+            }
+            else if (field.Name == nameof(AbilityNodeConfig.Tags))
+            {
+                string text = EditorGUILayout.TextField(label, string.Join(", ", n.Tags ?? Array.Empty<string>()));
+                value = text.Split(',').Select(t => t.Trim()).Where(t => t.Length > 0).ToArray();
             }
             else if (field.Name == nameof(AbilityNodeConfig.Key))
             {

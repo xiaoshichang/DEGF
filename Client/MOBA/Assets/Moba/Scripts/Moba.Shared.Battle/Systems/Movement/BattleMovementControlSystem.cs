@@ -106,7 +106,7 @@ namespace Moba.Battle
                 {
                     var ability = hero.Abilities[intent.Slot].Ability;
                     var operation = hero.Definition.ConflictRules.Operation(ability);
-                    return hero.Abilities.Restriction(operation, ability.Tags) == BlockedIntentPolicy.Suspend ? null : intent;
+                    return hero.Controls.ActionRestriction(operation, ability.Tags) == BlockedIntentPolicy.Suspend ? null : intent;
                 }
                 if (result.Status == BattleTargetStatus.Ready)
                 {

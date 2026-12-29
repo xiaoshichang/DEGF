@@ -27,7 +27,7 @@ namespace Moba.Battle
 
             // 失明或攻击力为零也消耗本击和攻击间隔。结算队列只接收正伤害。
             instance.Context.AttackDamage = hero.Attributes.AttackDamage.CurrentValue;
-            return instance.Context.AttackDamage > 0 && !hero.Abilities.IsStatusActive(BattleStatusKind.Blind);
+            return instance.Context.AttackDamage > 0 && !hero.Controls.IsStatusActive(BattleStatusKind.Blind);
         }
     }
 }

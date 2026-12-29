@@ -35,11 +35,11 @@ namespace Moba.Battle
         // 实例只存在于权威端，阶段与时间以 Current 为唯一来源。调试探针只写可见阶段。
         public AbilityInstance? Instance { get; private set; }
 
-        internal void Begin(AbilitySpec spec, in BattleAbilityIntent request, FixedPoint now)
+        internal void Begin(AbilitySpec spec, uint commandSeq, in BattleTarget target, FixedPoint now)
         {
-            Begin(spec.Slot, AbilityPhase.Windup, now, spec.CastPointSeconds, request.CommandSeq, request.Target.EntityId.Value,
-                request.Target.Kind == BattleTargetKind.Point ? request.Target.Vector : default);
-            Instance = new AbilityInstance(Current.ActionSequence, spec, request, (BattleHero)Owner);
+            Begin(spec.Slot, AbilityPhase.Windup, now, spec.CastPointSeconds, commandSeq, target.EntityId.Value,
+                target.Kind == BattleTargetKind.Point ? target.Vector : default);
+            Instance = new AbilityInstance(Current.ActionSequence, spec, commandSeq, target, (BattleHero)Owner);
         }
 
         [BattleProperty(BattlePropertyFlag.Sync)]
@@ -104,6 +104,18 @@ namespace Moba.Battle
         {
             var graph = Instance?.Graph;
             Instance = null;
+            if (graph != null && interrupted)
+            {
+                var caster = graph.Context.Caster;
+                if (graph.Context.Spec.Ability.InputTrigger == AbilityInputTrigger.Hold)
+                {
+                    Owner.Battle.GetSystem<BattleIntentSystem>().OnAbilityActivated(caster, Current.CommandSeq);
+                }
+                if (Current.Phase is AbilityPhase.Holding or AbilityPhase.Dashing)
+                {
+                    Owner.Battle.GetSystem<BattleBuffSystem>().EndAction(graph.Context);
+                }
+            }
             if (interrupted)
             {
                 graph?.AbilityAbortSeq();

@@ -1,7 +1,8 @@
 {
+  "milestones": ["M6-01", "M6-04", "M6-12"],
   "intent": "验证张飞的「燕人破阵」在第 3 技能槽的输入和目标解析，预期配置为矩形路径。",
   "flow": "提交轮盘瞄准方向 (3, 4)。",
-  "expected": "施法意图保存单位方向 (0.6, 0.8)，不锁定单位。",
+  "expected": "前摇朝向单位方向 (0.6, 0.8)，不锁定单位。",
   "duration": 0.1,
   "initial": {
     "seed": 100,
@@ -53,10 +54,11 @@
       "lock": null,
       "independent": [],
       "fullMana": true,
-      "intent": "CastAbility",
-      "slot": "Skill3",
-      "target": { "direction": [0.6, 0.8] },
-      "sequence": 1
+      "intent": null,
+      "phase": "Windup",
+      "actionCommand": 1,
+      "actionSlot": "Skill3",
+      "direction": [0.6, 0.8]
     }
   ]
 }

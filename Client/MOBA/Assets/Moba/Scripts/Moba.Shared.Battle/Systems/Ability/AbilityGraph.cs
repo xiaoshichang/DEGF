@@ -120,11 +120,13 @@ namespace Moba.Battle
 
         /// <summary>OnRefresh 在已有实例续期时执行，用于处理每次续期的额外效果。</summary>
         /// <remarks>
-        /// <see cref="BattleBuffSystem.Refresh"/> 或同源重复施加先把到期时间设为当前时间加 duration，再调用此入口。
+        /// 按 ID 刷新或同源续期先按当前韧性计算有效时长并更新到期时间，再调用此入口。
         /// 输入快照、局部变量、层数和周期进度均保留。刷新不会再次执行 OnApply，也不会立即补一次 OnTick。
         /// 单独调用此方法只执行回调，计时由调用方维护。
         /// </remarks>
         public bool Refresh() => Invoke(BuffCallback.BuffRefreshSeq);
+
+        internal void OnWallHit() => Invoke(BuffCallback.BuffWallHitSeq);
 
         /// <summary>OnStackChanged 在层数增减后执行，适合按新层数重算效果强度。</summary>
         /// <remarks>
@@ -206,6 +208,28 @@ namespace Moba.Battle
 
         internal readonly BattleHero Owner;
         internal AbilitySpec AttackOverride { get; private set; }
+        internal ulong ShieldHandle;
+        internal AddShieldNode ShieldNode;
+        internal BattleStatusRule ControlRule => Data.Control is BattleStatusKind kind ? Owner.Definition.ConflictRules[kind] : null;
+
+        internal void Absorbed(BattleDamageRequest damage, BattleShieldAbsorption entry)
+        {
+            Context.Incoming = damage;
+            Context.AbsorbedDamage = entry.Amount;
+            ShieldNode.OnAbsorb?.Execute(Context);
+            Context.Incoming = default;
+            Context.AbsorbedDamage = 0;
+            if (entry.Broken)
+            {
+                ShieldHandle = 0;
+                ShieldNode.OnBreak?.Execute(Context);
+            }
+            if (Context.RemoveRequested)
+            {
+                Context.RemoveRequested = false;
+                Context.Battle.GetSystem<BattleBuffSystem>().Remove(Id, BuffRemoveReason.Consumed);
+            }
+        }
 
         internal bool AddBasicAttackOverride(int id)
         {
@@ -276,24 +300,32 @@ namespace Moba.Battle
             return true;
         }
 
-        internal BuffInstance(uint id, BattleHero owner, BuffGraph graph, FixedPoint now)
+        internal BuffInstance(uint id, BattleHero owner, BuffGraph graph, FixedPoint now, FixedPoint duration)
         {
             Owner = owner;
             Id = id;
             Graph = graph;
             Context.Instance = this;
             Start = now;
-            End = now + Data.Duration;
+            End = now + duration;
         }
 
-        internal void Refresh(FixedPoint now)
+        internal void Refresh(FixedPoint now, FixedPoint duration)
         {
-            End = now + Data.Duration;
+            End = now + duration;
             Graph.Refresh();
         }
 
         internal void Remove(BuffRemoveReason reason)
         {
+            if (ShieldHandle != 0)
+            {
+                Owner.Shield.Remove(ShieldHandle);
+            }
+            if (Data.Control.HasValue)
+            {
+                Owner.Controls.Remove(this);
+            }
             TryRemoveBasicAttackOverride();
             if (_modifiers is { Count: > 0 })
             {
@@ -326,8 +358,29 @@ namespace Moba.Battle
         public IReadOnlyList<BuffInstance> Active => _active;
         internal uint LastId { get; private set; }
 
+        // 先判免控和韧性，再创建或刷新整份 Buff。控制打断举盾等动作后，既定到期时间保持不变。
+        private static FixedPoint Duration(BattleHero owner, AbilityNodeDefinition data)
+        {
+            if (data.Control.HasValue && owner.Controls.IsImmune)
+            {
+                return 0;
+            }
+            return data.ScalesWithTenacity ? data.Duration * (1 - owner.Attributes.Tenacity.CurrentValue) : data.Duration;
+        }
+
         internal void Apply(BattleHero owner, BuffGraph graph, FixedPoint now)
         {
+            var cast = graph.Context.Cast;
+            if (graph.Node.Data.BindToAction && (cast.Caster.Action.Instance?.Context != cast ||
+                cast.Caster.Action.Current.Phase is not (AbilityPhase.Holding or AbilityPhase.Dashing)))
+            {
+                return;
+            }
+            var duration = Duration(owner, graph.Node.Data);
+            if (duration <= 0)
+            {
+                return;
+            }
             int count = 0;
             foreach (var active in _active)
             {
@@ -339,17 +392,64 @@ namespace Moba.Battle
                 if (graph.Node.Data.RefreshSameSource && active.Context.Caster == graph.Context.Caster &&
                     active.Context.Origin.AbilityId == graph.Context.Origin.AbilityId && active.Data.Id == graph.Node.Data.Id)
                 {
-                    active.Refresh(now);
+                    active.Refresh(now, duration);
                     return;
                 }
             }
             if (count >= MaxPerHero)
             {
+                if (graph.Node.Data.BindToAction && owner == cast.Caster)
+                {
+                    owner.Action.End();
+                }
                 return;
             }
-            var instance = new BuffInstance(checked(++LastId), owner, graph, now);
+            var instance = new BuffInstance(checked(++LastId), owner, graph, now, duration);
             _active.Add(instance);
+            if (instance.Data.Control.HasValue)
+            {
+                owner.Controls.Add(instance);
+            }
             graph.Apply();
+        }
+
+        internal bool HasTag(BattleHero owner, BattleTag tag)
+        {
+            foreach (var buff in _active)
+            {
+                if (buff.Owner == owner && buff.Data.Tags.HasTag(tag))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        internal void Absorb(BattleHero owner, BattleDamageResult result)
+        {
+            foreach (var entry in result.Absorptions)
+            {
+                foreach (var buff in _active)
+                {
+                    if (buff.Owner == owner && buff.ShieldHandle == entry.Shield.Handle)
+                    {
+                        buff.Absorbed(result.Request, entry);
+                        break;
+                    }
+                }
+            }
+        }
+
+        internal void EndAction(AbilityContext cast)
+        {
+            for (int i = _active.Count - 1; i >= 0; --i)
+            {
+                var buff = _active[i];
+                if (buff.Data.BindToAction && buff.Context.Cast == cast)
+                {
+                    RemoveAt(i, BuffRemoveReason.Cancelled);
+                }
+            }
         }
 
         public bool Refresh(uint id)
@@ -359,7 +459,12 @@ namespace Moba.Battle
             {
                 return false;
             }
-            buff.Refresh(Battle.Time);
+            var duration = Duration(buff.Owner, buff.Data);
+            if (duration <= 0)
+            {
+                return false;
+            }
+            buff.Refresh(Battle.Time, duration);
             return true;
         }
 
@@ -397,6 +502,12 @@ namespace Moba.Battle
             var buff = _active[index];
             _active.RemoveAt(index);
             buff.Remove(reason);
+            var cast = buff.Context.Cast;
+            if (buff.Data.BindToAction && buff.Owner.Action.Instance?.Context == cast &&
+                buff.Owner.Action.Current.Phase == AbilityPhase.Holding && buff.Owner.Life.IsAlive)
+            {
+                AbilityInstanceHandler.Recover(buff.Owner, cast.Instance, Battle.Time);
+            }
         }
 
         internal void OnBasicAttackRecoveryStart(AbilityContext attack)
@@ -435,7 +546,8 @@ namespace Moba.Battle
         {
             for (int i = 0; i < _active.Count;)
             {
-                if (_active[i].Context.Owner == owner)
+                if (_active[i].Context.Owner == owner ||
+                    _active[i].ControlRule?.RequiresSource == true && _active[i].Context.Caster.Id == owner)
                 {
                     RemoveAt(i, BuffRemoveReason.Death);
                 }

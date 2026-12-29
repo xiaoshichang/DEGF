@@ -1,0 +1,20 @@
+{
+  "milestones": ["M6-11"],
+  "intent": "据水横盾最多维持五秒。",
+  "flow": "向右举盾后短暂向左移动，随后持续按住不松手。",
+  "expected": "移动时仍朝向右方。从提交时起计时，超时撤销护盾、属性与按住序号。",
+  "duration": 5.2,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1001, "position": [0, 0]}
+  ]},
+  "inputs": [
+    {"at": 0, "actor": 1, "op": "Begin", "slot": "Skill1", "target": {"direction": [1, 0]}},
+    {"at": 0.2, "actor": 1, "op": "Move", "stick": [-127, 0]},
+    {"at": 0.4, "actor": 1, "op": "Move", "stick": [0, 0]}
+  ],
+  "checks": [
+    {"at": 0.3, "actor": 1, "phase": "Holding", "direction": [1, 0], "xSign": -1},
+    {"at": 5.1, "actor": 1, "phase": "Holding", "shield": 285, "held": 1},
+    {"at": 5.2, "actor": 1, "phase": "Recovery", "held": 0, "shield": 0, "armor": 60, "tenacity": 0, "buffCount": 0}
+  ]
+}

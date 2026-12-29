@@ -65,6 +65,11 @@ namespace Moba.Battle
                 Vector("Cast.Direction", context.Target.Vector);
                 Add("Cast.Target1", context.Target.EntityId.Value);
                 Add("Cast.Target2", context.Target.SecondEntityId.Value);
+                if (context.Spec.Ability.Graph.HasDashHit)
+                {
+                    Add("Cast.DashTarget", context.DashTarget.Value);
+                    Add("Cast.Push", context.Push?.Id ?? 0);
+                }
                 Values("Cast.Local", context.Variables);
             }
 
@@ -94,6 +99,7 @@ namespace Moba.Battle
                 Number("Remainder", projectile.Remainder.Raw);
                 Number("LaunchNode", projectile.NodeId);
                 Vector("LaunchDirection", projectile.Context.Direction);
+                Vector("TravelDirection", projectile.Context.TravelDirection);
                 Values("Input", projectile.Context.Input);
                 Values("Local", projectile.Context.Variables);
                 Context(projectile.Context.OwnerAbility.Context);
@@ -133,6 +139,8 @@ namespace Moba.Battle
                 Number("End", buff.End.Raw);
                 Number("Ticks", buff.Ticks);
                 Number("Stacks", context.StackCount);
+                Add("ShieldHandle", buff.ShieldHandle);
+                Number("Control", buff.Data.Control.HasValue ? (int)buff.Data.Control.Value : -1);
                 if (buff.Modifiers is { Count: > 0 } modifiers)
                 {
                     Number("Modifiers.Count", modifiers.Count);
@@ -243,9 +251,11 @@ namespace Moba.Battle
                 Add("Action.LastSequence", hero.Action.LastSequence);
                 Add("Action.CommandSeq", hero.Action.Instance?.CommandSeq ?? 0);
                 Add("Action.Target", hero.Action.Instance?.Target.EntityId.Value ?? 0);
+                Add("Control.Active", hero.Controls.Active?.Id ?? 0);
                 for (var kind = BattleStatusKind.Root; kind <= BattleStatusKind.Blind; ++kind)
                 {
-                    Number(fields == null ? "" : $"Status.{kind}", hero.Abilities.IsStatusActive(kind) ? 1 : 0);
+                    Number(fields == null ? "" : $"Status.{kind}", hero.Controls.IsStatusActive(kind) ? 1 : 0);
+                    Number(fields == null ? "" : $"Manual.{kind}", hero.Controls.IsManual(kind) ? 1 : 0);
                 }
                 Add("Intent.Begin", intent.BeginCommandSeq);
                 Add("Intent.Type", (byte)intent.Type);

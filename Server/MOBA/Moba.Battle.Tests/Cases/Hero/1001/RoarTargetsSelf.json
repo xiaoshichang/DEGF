@@ -1,0 +1,21 @@
+{
+  "milestones": ["M6-04"],
+  "intent": "张飞的当阳怒喝只能以自身为中心。",
+  "flow": "先指定敌人施放，再不带目标轻点。",
+  "expected": "第一次拒绝且不留锁定，第二次解析为张飞本人。",
+  "duration": 0.1,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1001, "position": [0, 0]},
+    {"seat": 6, "heroId": 1002, "position": [2, 0]}
+  ]},
+  "inputs": [
+    {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"unit": 6}},
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill2"}
+  ],
+  "checks": [
+    {"actor": 1, "command": 1, "result": "InvalidTarget", "status": "Invalid", "failure": "InvalidTargetType"},
+    {"at": 0.05, "actor": 1, "hasIntent": false, "lock": null},
+    {"actor": 1, "command": 2, "result": "Accepted", "status": "Ready", "resolved": {"unit": 1}},
+    {"at": 0.1, "actor": 1, "lock": null, "fullMana": true}
+  ]
+}

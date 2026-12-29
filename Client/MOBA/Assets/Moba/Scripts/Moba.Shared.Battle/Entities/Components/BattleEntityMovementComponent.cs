@@ -111,8 +111,15 @@ namespace Moba.Battle
 
         private void AdvanceDirection(BattleEntityTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius, FixedPoint distance)
         {
-            // 朝向只跟随输入。墙面限制实际位移，原地顶墙时仍允许转身。
-            transform.Direction = _state.UnitDirection;
+            // 按住技能锁定朝向，其余时候跟随输入，原地顶墙也允许转身。
+            var hero = (BattleHero)Owner;
+            var action = hero.Action.Current;
+            bool facingLocked = action.ActionSequence != 0 && action.Phase is AbilityPhase.Windup or AbilityPhase.Holding &&
+                hero.Abilities[action.Slot].Ability.InputTrigger == AbilityInputTrigger.Hold;
+            if (!facingLocked)
+            {
+                transform.Direction = _state.UnitDirection;
+            }
             var start = transform.Position;
             var end = navigation.MoveAndSlide(start, _state.UnitDirection * distance, radius);
             if (end != start)

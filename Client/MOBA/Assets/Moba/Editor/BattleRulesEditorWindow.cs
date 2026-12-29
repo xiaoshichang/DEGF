@@ -245,7 +245,7 @@ namespace Moba.Editor
                 }
                 EditorGUIUtility.labelWidth = width;
             }
-            EditorGUILayout.LabelField("勾选即禁止或打断。点击行名编辑该状态的其他设置。强制行为和净化仅供预览。", EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.LabelField("勾选即禁止或打断。点击行名编辑该状态的其他设置。强制行为按优先级仲裁，净化仅供预览。", EditorStyles.wordWrappedMiniLabel);
         }
     }
 }

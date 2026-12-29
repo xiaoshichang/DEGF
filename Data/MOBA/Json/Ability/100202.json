@@ -84,6 +84,7 @@
         "y": 90,
         "source": "Enemy",
         "duration": 2,
+        "control": "Slow",
         "refreshSameSource": true,
         "onApply": 6
       },

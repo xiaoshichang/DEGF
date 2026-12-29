@@ -8,9 +8,8 @@ using Moba.Battle;
 namespace Moba.Share.Data
 {
     public enum BattleBlock { Move, BasicAttack, Skill }
-    public enum ForcedBehavior { None, Taunt, Charm, Fear, Disable, ForcedMovement }
 
-    /// <summary>静态限制模板。加载时编译操作限制，强制行为与净化仍只供编辑器预览。</summary>
+    /// <summary>加载时编译操作限制、强制行为和优先级，净化仍只供编辑器预览。</summary>
     [Serializable, DataContract]
     public sealed class StatusRuleConfig
     {
@@ -39,7 +38,7 @@ namespace Moba.Share.Data
             {
                 var parts = key.Split('.');
                 return (Enum.Parse<AbilityType>(parts[0]), Enum.Parse<AbilityPhase>(parts[1]));
-            }));
+            }), Priority, Enum.Parse<ForcedBehavior>(Behavior));
 
         internal static void ValidateAll(StatusRuleConfig[] rows)
         {
@@ -54,6 +53,12 @@ namespace Moba.Share.Data
                 }
                 BattleRulesConfig.Parse<BlockedIntentPolicy>(row.BlockedIntent, $"{status}.blockedIntent");
                 var force = BattleRulesConfig.Parse<ForcedBehavior>(row.Behavior, $"{status}.forcedBehavior");
+                // 已接入的 Buff 只有 Knockback 提供位移轨迹，不能把其他状态配置成推行。
+                if (BattleStatusRule.SupportsBuff(status) && ((status == BattleStatusKind.Knockback) != (force == ForcedBehavior.ForcedMovement)
+                    || force is ForcedBehavior.Fear or ForcedBehavior.Charm))
+                {
+                    throw new InvalidDataException($"{status} 不支持强制行为 {force}。只有 Knockback 提供推行轨迹，恐惧和魅惑仍只支持预览。");
+                }
                 if (row.Priority < 0 || (row.Priority == 0) != (force == ForcedBehavior.None)
                     || (priorities.TryGetValue(force, out int priority) ? priority != row.Priority : priorities.ContainsValue(row.Priority)))
                 {

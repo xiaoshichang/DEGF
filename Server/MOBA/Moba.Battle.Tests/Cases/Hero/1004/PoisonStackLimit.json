@@ -1,0 +1,23 @@
+{
+  "milestones": ["M6-14"],
+  "intent": "满层鸩毒再次施加时只续期。",
+  "flow": "在第三次投毒后的第六跳后第四次投毒，等待新的七跳结束。",
+  "expected": "三层上限和受治疗倍率保持不变，末跳按第四次投毒前的周期延后至 23.3666 秒。",
+  "duration": 23.5,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1004, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [5, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"point": [5, 0]}},
+    {"at": 5.5, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"point": [5, 0]}},
+    {"at": 10.9, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"point": [5, 0]}},
+    {"at": 16.3, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"point": [5, 0]}}
+  ],
+  "checks": [
+    {"at": 16.3666, "actor": 6, "buffs": [{"buffId": 10040101, "source": 1, "stacks": 3}], "damageResult": {"source": 1, "abilityId": 100401, "type": "Magical", "raw": 66, "healthLost": 45, "derived": false}},
+    {"at": 16.5666, "actor": 6, "until": 23.3333, "buffs": [{"buffId": 10040101, "source": 1, "stacks": 3}], "healingReceivedMultiplier": 0.65},
+    {"at": 17.3666, "actor": 6, "damageResult": {"source": 1, "abilityId": 100401, "type": "Magical", "raw": 66, "healthLost": 45, "derived": false}},
+    {"at": 23.3666, "actor": 6, "buffCount": 0, "healingReceivedMultiplier": 1, "damageResult": {"source": 1, "abilityId": 100401, "type": "Magical", "raw": 66, "healthLost": 45, "derived": false}, "health": 840}
+  ]
+}

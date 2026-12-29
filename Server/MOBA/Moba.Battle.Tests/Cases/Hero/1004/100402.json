@@ -1,7 +1,8 @@
 {
+  "milestones": ["M6-01", "M6-04", "M6-17"],
   "intent": "验证贾诩的「疑兵迷烟」在第 2 技能槽的输入和目标解析，预期配置为地面圆形。",
   "flow": "提交轮盘选定的射程内落点 (2, 1)。",
-  "expected": "回执和施法意图都保留落点 (2, 1)，不锁定单位。",
+  "expected": "回执和前摇预警都保留落点 (2, 1)，不锁定单位。",
   "duration": 0.1,
   "initial": {
     "seed": 100,
@@ -53,10 +54,11 @@
       "lock": null,
       "independent": [],
       "fullMana": true,
-      "intent": "CastAbility",
-      "slot": "Skill2",
-      "target": { "point": [2, 1] },
-      "sequence": 1
+      "intent": null,
+      "phase": "Windup",
+      "actionCommand": 1,
+      "actionSlot": "Skill2",
+      "actionPoint": [2, 1]
     }
   ]
 }

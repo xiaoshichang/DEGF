@@ -1,0 +1,22 @@
+{
+  "milestones": ["M6-14"],
+  "intent": "毒发攻心可以对无毒目标使用。",
+  "flow": "直接对张飞引爆，旁边站着另一名敌人。",
+  "expected": "前摇结束扣费并进入冷却，只造成基础魔伤，无鸩毒传播。",
+  "duration": 1.4,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1004, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [5, 0]},
+    {"seat": 7, "heroId": 1002, "position": [6, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"unit": 6}}
+  ],
+  "checks": [
+    {"at": 0.2333, "actor": 1, "phase": "Windup", "fullMana": true, "skill3CooldownEnd": 0},
+    {"at": 0.2666, "actor": 1, "phase": "Recovery", "mana": 465, "skill3CooldownEnd": 18.2666},
+    {"at": 0.2666, "actor": 6, "damageCount": 1, "damageResult": {"source": 1, "abilityId": 100403, "type": "Magical", "raw": 112, "healthLost": 77, "derived": true}},
+    {"at": 0.2666, "actor": 6, "until": 1.4, "health": 1573, "buffCount": 0},
+    {"at": 0.2666, "actor": 7, "until": 1.4, "health": 980, "buffCount": 0}
+  ]
+}

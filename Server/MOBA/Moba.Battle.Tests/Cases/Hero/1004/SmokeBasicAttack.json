@@ -1,0 +1,24 @@
+{
+  "milestones": ["M6-17"],
+  "intent": "疑兵迷烟在普攻出手时判定致盲。",
+  "flow": "太史慈和张飞先开始普攻，贾诩在两人出手前放出烟幕。",
+  "expected": "远程普攻不发弹，近战普攻不扣血，两人都照常进入后摇并消耗攻击间隔。",
+  "duration": 1,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1004, "position": [0, 0]},
+    {"seat": 6, "heroId": 1002, "position": [5, 0]},
+    {"seat": 7, "heroId": 1001, "position": [1.5, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"point": [3, 0]}},
+    {"at": 0.2, "actor": 6, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 1}},
+    {"at": 0.2, "actor": 7, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 1}}
+  ],
+  "checks": [
+    {"at": 0.2, "actor": 6, "phase": "Windup", "actionSlot": "BasicAttack", "blinded": false},
+    {"at": 0.2, "actor": 7, "phase": "Windup", "actionSlot": "BasicAttack", "blinded": false},
+    {"at": 0.4, "actor": 6, "phase": "Recovery", "blinded": true, "projectiles": [], "nextAttackTime": 1.2},
+    {"at": 0.5, "actor": 7, "phase": "Recovery", "blinded": true, "nextAttackTime": 1.6},
+    {"at": 0.4, "actor": 1, "until": 1, "damageCount": 0, "health": 1080}
+  ]
+}

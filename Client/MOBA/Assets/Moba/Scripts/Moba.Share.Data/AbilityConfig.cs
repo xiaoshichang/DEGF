@@ -164,11 +164,13 @@ namespace Moba.Share.Data
             }
             Conflict?.Validate(this, tags);
             // 引用独立 Buff 的图需要等整套配置就绪，再按当前数据目录编译。
-            if (Graph?.Nodes != null && Array.Exists(Graph.Nodes, n => n?.Type == nameof(AbilityNodeKind.CreateBuff)))
+            static bool ReferencesBuff(AbilityNodeConfig n) =>
+                n?.Type is nameof(AbilityNodeKind.CreateBuff) or nameof(AbilityNodeKind.ReadBuff) or nameof(AbilityNodeKind.RemoveBuff);
+            if (Graph?.Nodes != null && Array.Exists(Graph.Nodes, ReferencesBuff))
             {
-                if (Array.Exists(Graph.Nodes, n => n?.Type == nameof(AbilityNodeKind.CreateBuff) && n.BuffId <= 0))
+                if (Array.Exists(Graph.Nodes, n => ReferencesBuff(n) && n.BuffId <= 0))
                 {
-                    throw new InvalidDataException("CreateBuff 必须指定独立配置的 buffId。");
+                    throw new InvalidDataException("创建、读取或移除 Buff 必须指定独立配置的 buffId。");
                 }
             }
             else if (Graph != null)

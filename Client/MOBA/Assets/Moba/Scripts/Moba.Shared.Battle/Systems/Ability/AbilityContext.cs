@@ -117,6 +117,8 @@ namespace Moba.Battle
         internal FixedVector2 DashEnd { get; set; }
         internal BattleEntityId DashTarget;
         internal int ChannelTicks;
+        internal BattleArea Area;
+        internal BattleEntityId AreaTarget;
         internal BuffInstance Push;
         public AbilitySpec Spec { get; }
         public BattleTarget Target { get; }

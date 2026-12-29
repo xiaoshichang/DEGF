@@ -84,13 +84,13 @@
       "commitCue": "Cue.Ability.ArrowRain.Impact",
       "nodeCues": [],
       "windupEnd": [1, 2],
-      "buffs": [{"buffId": 10020201, "bindToAction": false}]
+      "buffs": [{"buffId": 10020201, "lifetimeBinding": "None"}]
     },
     "dash": {
       "stable": true,
       "nodeCues": [{"type": "Dash", "active": "Cue.Ability.Dash", "hit": null, "land": "Cue.Ability.Dash.Land"}],
       "windupEnd": [1],
-      "buffs": [{"buffId": 10020301, "bindToAction": false}]
+      "buffs": [{"buffId": 10020301, "lifetimeBinding": "None"}]
     },
     "extra": false,
     "direction": false,

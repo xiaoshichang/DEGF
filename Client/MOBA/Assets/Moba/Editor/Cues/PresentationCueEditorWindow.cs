@@ -361,7 +361,7 @@ namespace Moba.Editor
             null => AbilityKeys,
             nameof(AbilityNodeKind.CreateProjectile) => ProjectileKeys,
             nameof(AbilityNodeKind.CreateBuff) => BuffKeys,
-            nameof(AbilityNodeKind.Channel) => ChannelKeys,
+            nameof(AbilityNodeKind.Channel) or nameof(AbilityNodeKind.CreateArea) => ChannelKeys,
             nameof(AbilityNodeKind.Dash) => DashKeys,
             _ => Array.Empty<string>()
         };

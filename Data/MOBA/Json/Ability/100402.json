@@ -1,7 +1,7 @@
 {
   "id": 100402,
   "name": "疑兵迷烟",
-  "description": "制造烟幕，限制敌人视野并造成致盲。",
+  "description": "在目标位置制造持续 4 秒的烟幕。范围内敌人被致盲，普攻落空，离开后解除。",
   "targetType": "Point",
   "inputMode": "Aim",
   "indicatorType": "GroundCircle",
@@ -15,5 +15,38 @@
   "rechargeSeconds": 0,
   "shape": {
     "radius": 3.5
+  },
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "presentation": {
+    "windup": "Cue.Ability.SmokeWindup"
+  },
+  "graph": {
+    "variables": [],
+    "abilityWindupEndSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "CreateArea",
+        "x": 304,
+        "y": 24,
+        "duration": 4,
+        "onEnter": 2,
+        "presentation": {
+          "active": "Cue.Area.Smoke"
+        }
+      },
+      {
+        "id": 2,
+        "type": "CreateBuff",
+        "x": 572,
+        "y": 24,
+        "source": "AreaTarget",
+        "buffId": 10040201,
+        "lifetimeBinding": "Area"
+      }
+    ]
   }
 }

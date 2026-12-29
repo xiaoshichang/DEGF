@@ -1,7 +1,7 @@
 {
   "id": 100403,
   "name": "毒发攻心",
-  "description": "引爆自己施加的毒素，消耗三层时额外传播一次。",
+  "description": "引爆自身施加的全部鸩毒，造成 80 + 0.4 × 法强的魔法伤害，每层额外造成 60 + 0.2 × 法强的魔法伤害。消耗 3 层时，向目标周围 3 米内的其他敌人施加 1 层鸩毒。",
   "targetType": "Enemy",
   "inputMode": "SelectTarget",
   "indicatorType": "TargetCircle",
@@ -12,5 +12,131 @@
   "castPointSeconds": 0.15,
   "recoverySeconds": 0.25,
   "maxCharges": 0,
-  "rechargeSeconds": 0
+  "rechargeSeconds": 0,
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "presentation": {
+    "commit": "Cue.Ability.VenomBurst",
+    "hit": "Cue.Ability.VenomSpread"
+  },
+  "graph": {
+    "variables": [
+      {
+        "name": "AP",
+        "type": "Number"
+      },
+      {
+        "name": "ExplosionPosition",
+        "type": "Vector"
+      },
+      {
+        "name": "PoisonStacks",
+        "type": "Number"
+      },
+      {
+        "name": "Enemy",
+        "type": "Target"
+      }
+    ],
+    "abilityWindupEndSeq": [
+      1,
+      2,
+      4
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "ReadAttribute",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "attribute": "AbilityPower",
+        "output": "AP"
+      },
+      {
+        "id": 2,
+        "type": "ReadPosition",
+        "x": 304,
+        "y": 158,
+        "source": "Target1",
+        "output": "ExplosionPosition"
+      },
+      {
+        "id": 4,
+        "type": "Sequence",
+        "x": 304,
+        "y": 292,
+        "children": [
+          3,
+          9,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "id": 3,
+        "type": "ReadBuff",
+        "x": 572,
+        "y": 24,
+        "source": "Target1",
+        "buffId": 10040101,
+        "attribute": "StackCount",
+        "output": "PoisonStacks"
+      },
+      {
+        "id": 9,
+        "type": "RemoveBuff",
+        "x": 572,
+        "y": 158,
+        "source": "Target1",
+        "buffId": 10040101
+      },
+      {
+        "id": 5,
+        "type": "Damage",
+        "x": 572,
+        "y": 292,
+        "source": "Target1",
+        "damageType": "Magical",
+        "damageKind": "Derived",
+        "expression": "80 + 0.4 * AP + PoisonStacks * (60 + 0.2 * AP)"
+      },
+      {
+        "id": 6,
+        "type": "Condition",
+        "x": 572,
+        "y": 426,
+        "expression": "PoisonStacks >= 3"
+      },
+      {
+        "id": 7,
+        "type": "ForEachEnemyInCircle",
+        "x": 572,
+        "y": 560,
+        "center": "ExplosionPosition",
+        "radius": 3,
+        "exclude": "Target1",
+        "output": "Enemy",
+        "children": [
+          8
+        ]
+      },
+      {
+        "id": 8,
+        "type": "CreateBuff",
+        "x": 840,
+        "y": 560,
+        "source": "Enemy",
+        "buffId": 10040101,
+        "inputs": [
+          {
+            "name": "TickDamage",
+            "type": "Number",
+            "value": "14 + 0.1 * AP"
+          }
+        ]
+      }
+    ]
+  }
 }

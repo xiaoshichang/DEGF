@@ -23,7 +23,9 @@ namespace Moba.Battle
 
         protected override void OnInit() => _entities = Battle.GetSystem<BattleEntitySystem>();
 
-        public void Enqueue(BattleDamageRequest request)
+        public void Enqueue(BattleDamageRequest request) => SubmitDamage(request, false);
+
+        internal void SubmitDamage(BattleDamageRequest request, bool inSettlement)
         {
             if (_derived)
             {
@@ -41,7 +43,14 @@ namespace Moba.Battle
                 }
             }
             ValidateSource(request.Context);
-            _queue.Enqueue(now => Damage(request, now));
+            if (inSettlement)
+            {
+                Damage(request, Battle.Time);
+            }
+            else
+            {
+                _queue.Enqueue(now => Damage(request, now));
+            }
         }
 
         // 创建时已捕获输入，到队首时检查之前的伤害是否已击杀持有者。
@@ -55,6 +64,10 @@ namespace Moba.Battle
                 }
             });
         }
+
+        // 保留前置请求的顺序。读写 Buff 的序列在同一队列位置执行，回调追加的请求仍排在队尾。
+        internal void Enqueue(GraphNode[] nodes, AbilityContext context, int start) =>
+            _queue.Enqueue(_ => GraphNode.Run(nodes, context, start, nodes.Length));
 
         internal void FinishContact(AbilityContext cast) =>
             _queue.Enqueue(_ => Battle.GetSystem<BattleMovementSystem>().ResolveContact(cast));

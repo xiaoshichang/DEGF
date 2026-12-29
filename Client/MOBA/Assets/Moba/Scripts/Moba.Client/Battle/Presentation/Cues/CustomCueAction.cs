@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Moba.Client
 {
-    public enum CueHost { Ability, Dash, Buff, Projectile, Attack }
+    public enum CueHost { Ability, Dash, Buff, Projectile, Attack, Area }
 
     /// <summary>触发时的值快照。席位下标从 0 开始，Target 为 -1 表示无目标。实例 ID 按宿主类型区分。</summary>
     public readonly struct GameplayCueParameters

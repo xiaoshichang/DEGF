@@ -1,20 +1,21 @@
 {
-  "milestones": ["M6-04"],
+  "milestones": ["M6-04", "M6-14", "M6-17"],
   "intent": "贾诩的鸩毒入骨与疑兵迷烟各自限制落点距离。",
-  "flow": "依次朝同一远处落点投毒和放烟。",
-  "expected": "回执和复核的 X 偏移为 9、8 米，意图保留原始落点。",
-  "duration": 0.1,
+  "flow": "两次都瞄准正前方 12 米，等投毒结束后再放烟。",
+  "expected": "回执与前摇落点分别限制在 9 米和 8 米，烟幕在第二次施法完成后生成。",
+  "duration": 1.2,
   "initial": {"seed": 100, "heroes": [
     {"seat": 1, "heroId": 1004, "position": [0, 0]}
   ]},
   "inputs": [
-    {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"point": [12, 0]}},
-    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"point": [12, 0]}}
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"point": [12, 0]}},
+    {"at": 1, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"point": [12, 0]}}
   ],
   "checks": [
     {"actor": 1, "command": 1, "result": "Accepted", "status": "Ready", "resolved": {"point": [9, 0]}},
-    {"at": 0.05, "actor": 1, "slot": "Skill1", "target": {"point": [12, 0]}, "revalidatedOffset": [9, 0], "lock": null},
+    {"at": 0.1, "actor": 1, "phase": "Windup", "actionSlot": "Skill1", "actionPoint": [9, 0], "lock": null},
     {"actor": 1, "command": 2, "result": "Accepted", "status": "Ready", "resolved": {"point": [8, 0]}},
-    {"at": 0.1, "actor": 1, "slot": "Skill2", "target": {"point": [12, 0]}, "revalidatedOffset": [8, 0], "lock": null}
+    {"at": 1, "actor": 1, "phase": "Windup", "actionSlot": "Skill2", "actionPoint": [8, 0], "lock": null, "areaCount": 0},
+    {"at": 1.2, "actor": 1, "phase": "Recovery", "areaCount": 1}
   ]
 }

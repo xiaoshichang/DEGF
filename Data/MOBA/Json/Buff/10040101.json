@@ -1,0 +1,51 @@
+{
+  "id": 10040101,
+  "name": "鸩毒",
+  "refreshSameSource": true,
+  "tickInterval": 1,
+  "graph": {
+    "inputs": [
+      {
+        "name": "TickDamage",
+        "type": "Number"
+      },
+      {
+        "name": "HealingMultiplier",
+        "type": "Number",
+        "defaultValue": "0.65"
+      }
+    ],
+    "buffApplySeq": [
+      1
+    ],
+    "buffTickSeq": [
+      2
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "AddModifier",
+        "x": 304,
+        "y": 24,
+        "attribute": "HealingReceivedMultiplier",
+        "operation": "MultiplyCompound",
+        "expression": "Input.HealingMultiplier"
+      },
+      {
+        "id": 2,
+        "type": "Damage",
+        "x": 304,
+        "y": 158,
+        "source": "Owner",
+        "damageType": "Magical",
+        "damageKind": "Periodic",
+        "expression": "Input.TickDamage * StackCount"
+      }
+    ]
+  },
+  "presentation": {
+    "active": "Cue.Buff.Venom"
+  },
+  "maxStacks": 3,
+  "tickCount": 7
+}

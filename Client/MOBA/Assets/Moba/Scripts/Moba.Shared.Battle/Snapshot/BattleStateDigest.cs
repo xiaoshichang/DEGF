@@ -82,6 +82,39 @@ namespace Moba.Battle
             var random = battle.GetSystem<BattleRandomSystem>().CaptureState();
             Add("Random.State", random.State);
             Add("Random.Increment", random.Increment);
+            var areas = battle.GetSystem<BattleAreaSystem>();
+            Add("Areas.LastId", areas.LastId);
+            Number("Areas.Count", areas.Active.Count);
+            foreach (var area in areas.Active)
+            {
+                if (fields != null)
+                {
+                    prefix = $"Area[{area.State.Id}].";
+                }
+                Add("Id", area.State.Id);
+                Add("Caster", area.Cast.Caster.Id.Value);
+                Add("Action", area.Cast.Origin.ActionSequence);
+                Number("Ability", area.State.AbilityId);
+                Number("Area.Node", area.State.NodeId);
+                Vector("Area.Center", area.State.Center);
+                Number("Area.Start", area.State.Start.Raw);
+                Number("Area.End", area.State.End.Raw);
+                Number("Area.Members", area.Members);
+                Context(area.Cast);
+                Number("Area.Pending", area.Pending.Count);
+                for (int i = 0; i < area.Pending.Count; ++i)
+                {
+                    var entry = area.Pending[i];
+                    if (fields != null)
+                    {
+                        prefix = $"Area[{area.State.Id}].Pending[{i}].";
+                    }
+                    Add("Area.Target", entry.Owner.Id.Value);
+                    Number("Area.Buff", entry.Graph.Definition.Id);
+                    Values("Area.Input", entry.Graph.Context.Input);
+                }
+            }
+            prefix = "";
             var projectiles = battle.GetSystem<BattleProjectileSystem>();
             Add("Projectiles.LastId", projectiles.LastId);
             Number("Projectiles.Count", projectiles.Active.Count);
@@ -142,7 +175,8 @@ namespace Moba.Battle
                 Number("Ability", context.Origin.AbilityId);
                 Number("CommitTime", context.Origin.CommitTime.Raw);
                 Number("BuffId", buff.Data.Id);
-                Number("BindToAction", buff.Graph.BindToAction ? 1 : 0);
+                Number("LifetimeBinding", (int)buff.Graph.Binding);
+                Add("Area", buff.Graph.Area?.State.Id ?? 0);
                 Number("Start", buff.Start.Raw);
                 Number("End", buff.End.Raw);
                 Number("Ticks", buff.Ticks);

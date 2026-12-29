@@ -139,6 +139,9 @@ namespace Moba.Battle
         [BattleProperty(BattlePropertyFlag.Sync)]
         internal FixedPoint Cooldown3 { get => _skill3.CooldownEnd; private set => _skill3.CooldownEnd = value; }
 
+        [BattleProperty(BattlePropertyFlag.Sync, MaxCount = BattleAreaSystem.MaxPerHero)]
+        internal List<BattleAreaState> Areas { get; } = new();
+
         [BattleProperty(BattlePropertyFlag.Sync, MaxCount = BattleProjectileSystem.MaxPerHero)]
         internal List<BattleProjectileState> Projectiles { get; } = new();
 

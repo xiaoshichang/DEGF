@@ -160,7 +160,7 @@ namespace Moba.Battle
             }
             var recovery = instance.Spec.RecoverySeconds;
             // 圆形范围技能保留落点，允许回放直接从后摇恢复。
-            var point = instance.Spec.Ability.Graph.HasCircle ? action.Current.Point : default;
+            var point = instance.Spec.Ability.TargetType == AbilityTargetType.Point && instance.Spec.Ability.Graph.HasCircle ? action.Current.Point : default;
             var previous = action.Current.Phase;
             action.ChangePhase(AbilityPhase.Recovery, now, recovery, point);
             if (previous is AbilityPhase.Holding or AbilityPhase.Dashing)

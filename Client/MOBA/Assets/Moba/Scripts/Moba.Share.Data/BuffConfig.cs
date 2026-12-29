@@ -14,20 +14,24 @@ namespace Moba.Share.Data
     {
         [DataMember(Name = "id", Order = 0, IsRequired = true)] public int Id;
         [DataMember(Name = "name", Order = 1, IsRequired = true)] public string Name;
-        [DataMember(Name = "duration", Order = 2, IsRequired = true)] public double Duration;
+        [DataMember(Name = "duration", Order = 2, EmitDefaultValue = false)] public double Duration;
         [DataMember(Name = "control", Order = 3, EmitDefaultValue = false)] public string Control;
         [DataMember(Name = "tags", Order = 4, EmitDefaultValue = false)] public string[] Tags;
         [DataMember(Name = "refreshSameSource", Order = 5, EmitDefaultValue = false)] public bool RefreshSameSource;
         [DataMember(Name = "tickInterval", Order = 6, EmitDefaultValue = false)] public double TickInterval;
         [DataMember(Name = "graph", Order = 7, EmitDefaultValue = false)] public BuffGraphConfig Graph;
         [DataMember(Name = "presentation", Order = 8, EmitDefaultValue = false)] public PresentationBindings Presentation;
+        [DataMember(Name = "maxStacks", Order = 9, EmitDefaultValue = false)] public int MaxStacks;
+        [DataMember(Name = "tickCount", Order = 10, EmitDefaultValue = false)] public int TickCount;
 
         partial void ValidateConfig()
         {
-            if (Id <= 0 || string.IsNullOrWhiteSpace(Name) || !AbilityConfig.ValidNumber(Duration) || Duration == 0 ||
+            if (Id <= 0 || string.IsNullOrWhiteSpace(Name) || !AbilityConfig.ValidNumber(Duration) ||
+                (TickCount > 0 ? Duration != 0 || TickInterval == 0 : Duration == 0) || TickCount < 0 ||
+                MaxStacks < 0 || MaxStacks > 1 && !RefreshSameSource ||
                 !AbilityConfig.ValidNumber(TickInterval))
             {
-                throw new InvalidDataException("Buff 需要正整数 ID、名称、正持续时间和非负周期间隔，时间最多四位小数。");
+                throw new InvalidDataException("Buff 需要正整数 ID、名称、持续时间或周期次数。叠层需要同源刷新，时间最多四位小数。");
             }
         }
 

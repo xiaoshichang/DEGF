@@ -245,9 +245,21 @@ namespace Moba.Editor
             if (_tab == 0)
             {
                 _buff.Name = EditorGUILayout.TextField("名称", _buff.Name);
-                _buff.Duration = EditorGUILayout.DoubleField("持续时间（秒）", _buff.Duration);
+                bool counted = EditorGUILayout.Toggle("按跳数结束", _buff.TickCount > 0);
+                if (counted)
+                {
+                    _buff.Duration = 0;
+                    _buff.TickCount = Mathf.Max(1, EditorGUILayout.IntField("周期次数", Mathf.Max(1, _buff.TickCount)));
+                }
+                else
+                {
+                    _buff.TickCount = 0;
+                    _buff.Duration = EditorGUILayout.DoubleField("持续时间（秒）", _buff.Duration);
+                }
                 _buff.TickInterval = EditorGUILayout.DoubleField("周期间隔（秒）", _buff.TickInterval);
                 _buff.RefreshSameSource = EditorGUILayout.Toggle("同一施加者刷新", _buff.RefreshSameSource);
+                int stacks = _buff.RefreshSameSource ? EditorGUILayout.IntField("最大层数", Math.Max(1, _buff.MaxStacks)) : 1;
+                _buff.MaxStacks = stacks > 1 ? stacks : 0;
                 var controls = Enum.GetValues(typeof(BattleStatusKind)).Cast<BattleStatusKind>().Where(BattleStatusRule.SupportsBuff);
                 _buff.Control = VariableChoice(new GUIContent("控制类型"), _buff.Control, controls.Select(kind => kind.ToString()));
                 BattleRuleFields.Tags("状态标签", ref _buff.Tags, BattleTags.State);

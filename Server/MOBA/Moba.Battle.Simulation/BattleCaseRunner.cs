@@ -318,9 +318,11 @@ public static class BattleCaseRunner
                 "attackDamage" => state.Attributes.AttackDamage,
                 "armor" => state.Attributes.Armor,
                 "tenacity" => state.Attributes.Tenacity,
+                "healingReceivedMultiplier" => state.Attributes.HealingReceivedMultiplier,
                 "controlImmune" => hero.Controls.IsImmune,
                 "taunted" => hero.Controls.IsStatusActive(BattleStatusKind.Taunt),
                 "stunned" => hero.Controls.IsStatusActive(BattleStatusKind.Stun),
+                "blinded" => hero.Controls.IsStatusActive(BattleStatusKind.Blind),
                 "silenced" => hero.Controls.IsStatusActive(BattleStatusKind.Silence),
                 "knockedBack" => hero.Controls.IsStatusActive(BattleStatusKind.Knockback),
                 "magicResist" => state.Attributes.MagicResist,
@@ -344,7 +346,10 @@ public static class BattleCaseRunner
                         speed = hero.Definition.Resolve(x.Slot, x.AbilityId).Graph.ProjectileSpeed(x.NodeId).ToDecimal(), position = new[] { x.Position.X.ToDecimal(), x.Position.Y.ToDecimal() }
                     }).ToArray(),
                 "damageCount" => hero.Battle.GetSystem<BattleSettlementSystem>().DamageResults.Count(x => x.Request.Target == hero.Id),
+                "areaCount" => state.AreaCount,
                 "buffCount" => state.BuffCount,
+                "buffs" => Enumerable.Range(0, state.BuffCount).Select(state.Buff).Select(x =>
+                    new { buffId = x.BuffId, source = x.SourceId, stacks = x.Stacks }).ToArray(),
                 "actionPoint" => state.Action.Point,
                 "skill2CooldownEnd" => state.CooldownEnd(AbilitySlot.Skill2),
                 "skill3CooldownEnd" => state.CooldownEnd(AbilitySlot.Skill3),

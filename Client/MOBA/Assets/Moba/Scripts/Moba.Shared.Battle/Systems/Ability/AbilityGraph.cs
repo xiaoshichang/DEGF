@@ -60,7 +60,8 @@ namespace Moba.Battle
     public sealed class BuffGraph
     {
         internal readonly BuffGraphDefinition Definition;
-        internal readonly bool BindToAction;
+        internal readonly BuffLifetimeBinding Binding;
+        internal readonly BattleArea Area;
         public BuffContext Context { get; }
 
         public BuffGraph(BuffGraphDefinition definition, BattleHero caster, BattleEntityId owner,
@@ -86,7 +87,8 @@ namespace Moba.Battle
         internal BuffGraph(CreateBuffNode node, AbilityContext cast, BattleEntityId owner, GraphValue[] inputs)
         {
             Definition = node.Data.Buff;
-            BindToAction = node.Data.BindToAction;
+            Binding = node.Data.Binding;
+            Area = Binding == BuffLifetimeBinding.Area ? cast.Area : null;
             Context = new BuffContext(Definition.Variables, Definition.Inputs, cast.Caster, owner, cast.Origin,
                 inputs, cast.SearchRange, cast.Instance);
         }
@@ -107,7 +109,7 @@ namespace Moba.Battle
         /// CreateBuff 排到结算队首时，持有者仍存活才会登记实例并调用一次 OnApply。
         /// 由 CreateBuff 创建的实例可在此通过 AddBasicAttackOverride 覆盖持有者的普攻，移除时自动撤销。
         /// 此时可以读取 Input 和初始 StackCount。初始赋层不会额外触发 OnStackChanged。
-        /// 默认重复创建独立实例。启用 RefreshSameSource 后，同一持有者、施加者和 Buff ID 只续期原实例。
+        /// 默认重复创建独立实例。启用 RefreshSameSource 后，同一持有者、施加者和 Buff ID 复用原实例，按配置叠层和续期。
         /// </remarks>
         /// <param name="stacks">初始层数。CreateBuff 创建的实例从 1 层开始。</param>
         public bool Apply(int stacks = 1)
@@ -141,7 +143,7 @@ namespace Moba.Battle
         /// <summary>OnTick 在每个周期到达时执行，适合持续伤害等重复效果。</summary>
         /// <remarks>
         /// CreateBuff 生效满一个 tickInterval 后触发第一次。周期从生效时刻计算，刷新保留原节奏。
-        /// 系统先判断到期，若同一帧到期则只执行 OnRemove。需要生效时立即结算的效果可接到 OnApply。
+        /// 按时间结束先判断到期，按次数结束则先执行末跳。需要生效时立即结算的效果可接到 OnApply。
         /// </remarks>
         /// <param name="index">本次周期序号。系统从 1 开始计数，TickIndex 仅在本次回调内可读。</param>
         public bool Tick(int index)
@@ -308,9 +310,18 @@ namespace Moba.Battle
             End = now + duration;
         }
 
-        internal void Refresh(FixedPoint now, FixedPoint duration)
+        internal void Refresh(FixedPoint now, FixedPoint duration, bool reapply = false)
         {
-            End = now + duration;
+            // 从原始周期时间轴推算末跳，续期不会推迟下一跳。
+            End = Data.TickCount > 0 ? Start + Data.TickInterval * Ticks + duration : now + duration;
+            if (reapply && Context.StackCount < Data.MaxStacks)
+            {
+                Graph.StackChanged(Context.StackCount + 1);
+                if (Context.Instance == null)
+                {
+                    return;
+                }
+            }
             Graph.Refresh();
         }
 
@@ -337,6 +348,7 @@ namespace Moba.Battle
                 _modifiers.Clear();
             }
             Graph.Remove(reason);
+            Context.Instance = null;
         }
 
         internal BattleBuffState Capture() => new()
@@ -369,7 +381,7 @@ namespace Moba.Battle
         internal void Apply(BattleHero owner, BuffGraph graph, FixedPoint now)
         {
             var cast = graph.Context.Cast;
-            if (graph.BindToAction && (cast.Caster.Action.Instance?.Context != cast ||
+            if (graph.Binding == BuffLifetimeBinding.Action && (cast.Caster.Action.Instance?.Context != cast ||
                 cast.Caster.Action.Current.Phase is not (AbilityPhase.Holding or AbilityPhase.Dashing)))
             {
                 return;
@@ -377,7 +389,15 @@ namespace Moba.Battle
             var duration = Duration(owner, graph.Definition);
             if (duration <= 0)
             {
+                if (owner.Controls.IsImmune)
+                {
+                    graph.Area?.Pending.Add((owner, graph));
+                }
                 return;
+            }
+            if (graph.Area != null && graph.Area.State.End < now + duration)
+            {
+                duration = graph.Area.State.End - now;
             }
             int count = 0;
             foreach (var active in _active)
@@ -390,13 +410,13 @@ namespace Moba.Battle
                 if (graph.Definition.RefreshSameSource && active.Context.Caster == graph.Context.Caster &&
                     active.Data.Id == graph.Definition.Id)
                 {
-                    active.Refresh(now, duration);
+                    active.Refresh(now, duration, reapply: true);
                     return;
                 }
             }
             if (count >= MaxPerHero)
             {
-                if (graph.BindToAction && owner == cast.Caster)
+                if (graph.Binding == BuffLifetimeBinding.Action && owner == cast.Caster)
                 {
                     owner.Action.End();
                 }
@@ -438,12 +458,23 @@ namespace Moba.Battle
             }
         }
 
+        internal void ExitArea(BattleArea area, BattleHero owner)
+        {
+            for (int i = _active.Count - 1; i >= 0; --i)
+            {
+                if (_active[i].Graph.Area == area && _active[i].Owner == owner)
+                {
+                    RemoveAt(i, BuffRemoveReason.Cancelled);
+                }
+            }
+        }
+
         internal void EndAction(AbilityContext cast)
         {
             for (int i = _active.Count - 1; i >= 0; --i)
             {
                 var buff = _active[i];
-                if (buff.Graph.BindToAction && buff.Context.Cast == cast)
+                if (buff.Graph.Binding == BuffLifetimeBinding.Action && buff.Context.Cast == cast)
                 {
                     RemoveAt(i, BuffRemoveReason.Cancelled);
                 }
@@ -477,11 +508,28 @@ namespace Moba.Battle
             {
                 return false;
             }
+            if (buff.Data.MaxStacks > 1 && stacks > buff.Data.MaxStacks)
+            {
+                return false;
+            }
             if (buff.Context.StackCount != stacks)
             {
                 buff.Graph.StackChanged(stacks);
             }
             return true;
+        }
+
+        // 独立实例也可以查询。按创建顺序取第一份，读取和移除使用同一匹配规则。
+        internal BuffInstance Find(BattleHero owner, BattleHero caster, int buffId)
+        {
+            foreach (var buff in _active)
+            {
+                if (buff.Owner == owner && buff.Context.Caster == caster && buff.Data.Id == buffId)
+                {
+                    return buff;
+                }
+            }
+            return null;
         }
 
         public bool Remove(uint id, BuffRemoveReason reason)
@@ -501,7 +549,7 @@ namespace Moba.Battle
             _active.RemoveAt(index);
             buff.Remove(reason);
             var cast = buff.Context.Cast;
-            if (buff.Graph.BindToAction && buff.Owner.Action.Instance?.Context == cast &&
+            if (buff.Graph.Binding == BuffLifetimeBinding.Action && buff.Owner.Action.Instance?.Context == cast &&
                 buff.Owner.Action.Current.Phase == AbilityPhase.Holding && buff.Owner.Life.IsAlive)
             {
                 AbilityInstanceHandler.Recover(buff.Owner, cast.Instance, Battle.Time);
@@ -562,7 +610,7 @@ namespace Moba.Battle
             for (int i = 0; i < _active.Count;)
             {
                 var buff = _active[i];
-                if (now >= buff.End)
+                if (buff.Data.TickCount == 0 && now >= buff.End)
                 {
                     RemoveAt(i, BuffRemoveReason.Expired);
                     continue;
@@ -571,6 +619,11 @@ namespace Moba.Battle
                 if (interval > 0 && now >= buff.Start + interval * (buff.Ticks + 1))
                 {
                     buff.Graph.Tick(++buff.Ticks);
+                    if (buff.Data.TickCount > 0 && now >= buff.End && i < _active.Count && _active[i] == buff)
+                    {
+                        RemoveAt(i, BuffRemoveReason.Expired);
+                        continue;
+                    }
                 }
                 if (i < _active.Count && _active[i] == buff)
                 {

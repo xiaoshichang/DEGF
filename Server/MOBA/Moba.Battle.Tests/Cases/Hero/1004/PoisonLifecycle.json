@@ -1,0 +1,35 @@
+{
+  "milestones": ["M6-14"],
+  "intent": "鸩毒入骨只命中半径 2.5 米内的敌人，重伤随末跳结束。",
+  "flow": "向张飞脚下投毒，友军站在圈内，两名敌人分别站在边界和边界外。",
+  "expected": "命中时不扣血，之后每秒结算一次魔伤。第七跳后受治疗倍率恢复，圈外和友军不受影响。",
+  "duration": 8.4,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1004, "position": [0, 0]},
+    {"seat": 2, "heroId": 1001, "position": [4, 0]},
+    {"seat": 6, "heroId": 1001, "position": [5, 0]},
+    {"seat": 7, "heroId": 1001, "position": [7.5, 0]},
+    {"seat": 8, "heroId": 1001, "position": [7.6, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"point": [5, 0]}}
+  ],
+  "checks": [
+    {"at": 0.3333, "actor": 1, "phase": "Windup", "fullMana": true, "skill1CooldownEnd": 0},
+    {"at": 0.3666, "actor": 1, "phase": "Recovery", "mana": 500, "skill1CooldownEnd": 5.3666},
+    {"at": 0.3333, "actor": 6, "buffCount": 0, "healingReceivedMultiplier": 1},
+    {"at": 0.3666, "actor": 6, "until": 1.3333, "health": 1650, "damageCount": 0},
+    {"at": 0.3666, "actor": 6, "until": 7.3333, "buffs": [{"buffId": 10040101, "source": 1, "stacks": 1}], "healingReceivedMultiplier": 0.65},
+    {"at": 0.3666, "actor": 2, "until": 8.4, "buffCount": 0, "health": 1650},
+    {"at": 0.3666, "actor": 8, "until": 8.4, "buffCount": 0, "health": 1650},
+    {"at": 1.3666, "actor": 7, "buffs": [{"buffId": 10040101, "source": 1, "stacks": 1}], "health": 1635},
+    {"at": 1.3666, "actor": 6, "health": 1635, "damageCount": 1, "damageResult": {"source": 1, "abilityId": 100401, "type": "Magical", "raw": 22, "healthLost": 15, "derived": false}},
+    {"at": 2.3666, "actor": 6, "health": 1620, "damageCount": 1, "damageResult": {"source": 1, "abilityId": 100401, "type": "Magical", "raw": 22, "healthLost": 15, "derived": false}},
+    {"at": 3.3666, "actor": 6, "health": 1605, "damageCount": 1, "damageResult": {"source": 1, "abilityId": 100401, "type": "Magical", "raw": 22, "healthLost": 15, "derived": false}},
+    {"at": 4.3666, "actor": 6, "health": 1590, "damageCount": 1, "damageResult": {"source": 1, "abilityId": 100401, "type": "Magical", "raw": 22, "healthLost": 15, "derived": false}},
+    {"at": 5.3666, "actor": 6, "health": 1575, "damageCount": 1, "damageResult": {"source": 1, "abilityId": 100401, "type": "Magical", "raw": 22, "healthLost": 15, "derived": false}},
+    {"at": 6.3666, "actor": 6, "health": 1560, "damageCount": 1, "damageResult": {"source": 1, "abilityId": 100401, "type": "Magical", "raw": 22, "healthLost": 15, "derived": false}},
+    {"at": 7.3666, "actor": 6, "health": 1545, "damageCount": 1, "damageResult": {"source": 1, "abilityId": 100401, "type": "Magical", "raw": 22, "healthLost": 15, "derived": false}},
+    {"at": 7.3666, "actor": 6, "until": 8.4, "buffCount": 0, "healingReceivedMultiplier": 1, "health": 1545}
+  ]
+}

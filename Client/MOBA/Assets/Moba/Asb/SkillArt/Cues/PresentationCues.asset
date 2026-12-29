@@ -1119,3 +1119,221 @@ MonoBehaviour:
       Value: 0
     Executed: []
     Removed: []
+  - Id: Cue.Ability.VenomFlask
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive:
+    - Type: 0
+      Anchor: 3
+      Socket:
+      Start: 0
+      Duration: 0
+      Speed: 1
+      Prefab: {fileID: 7828159885412410384, guid: 69a7da9af36c61245b5a38b305828330, type: 3}
+      EnemyPrefab: {fileID: 4145844617547359138, guid: c2331c9ec1cf6234f8e8a647ad29f924, type: 3}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 1
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    - Type: 5
+      Anchor: 0
+      Socket:
+      Start: 0
+      Duration: 0.25
+      Speed: 4
+      Prefab: {fileID: 7157963471793931678, guid: 0e0f3a03dc7cba344816fde398973f6d, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Executed: []
+    Removed: []
+  - Id: Cue.Ability.VenomSplash
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive: []
+    Executed:
+    - Type: 5
+      Anchor: 3
+      Socket:
+      Start: 0
+      Duration: 0.37
+      Speed: 2.7027028
+      Prefab: {fileID: 2393535027878968128, guid: cd7d502dad797d34cb8acdbbfe267efb, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 0.063, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 1
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Removed: []
+  - Id: Cue.Buff.Venom
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive:
+    - Type: 5
+      Anchor: 2
+      Socket:
+      Start: 0
+      Duration: 0
+      Speed: 1
+      Prefab: {fileID: 2845032894334729225, guid: 05201a6a9216775478840a70f2090a10, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Executed: []
+    Removed: []
+  - Id: Cue.Ability.SmokeWindup
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive:
+    - Type: 0
+      Anchor: 3
+      Socket:
+      Start: 0
+      Duration: 0
+      Speed: 1
+      Prefab: {fileID: 7828159885412410384, guid: 69a7da9af36c61245b5a38b305828330, type: 3}
+      EnemyPrefab: {fileID: 4145844617547359138, guid: c2331c9ec1cf6234f8e8a647ad29f924, type: 3}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 1
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Executed: []
+    Removed: []
+  - Id: Cue.Area.Smoke
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive:
+    - Type: 5
+      Anchor: 3
+      Socket:
+      Start: 0
+      Duration: 0
+      Speed: 1
+      Prefab: {fileID: 5534347883118110446, guid: fce3b19d82aecaf4badb103061d426c2, type: 3}
+      EnemyPrefab: {fileID: 8372961632465931284, guid: dddcac0e2a327264a94552a0eee7dd7d, type: 3}
+      Offset: {x: 0, y: 0.063, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 1
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Executed: []
+    Removed: []
+  - Id: Cue.Ability.VenomBurst
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive: []
+    Executed:
+    - Type: 5
+      Anchor: 4
+      Socket:
+      Start: 0
+      Duration: 0.5
+      Speed: 2
+      Prefab: {fileID: 5358372562887958104, guid: 1f49440bd21c09d4cae58aa173356bd8, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Removed: []
+  - Id: Cue.Ability.VenomSpread
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive: []
+    Executed:
+    - Type: 5
+      Anchor: 4
+      Socket:
+      Start: 0
+      Duration: 0.27
+      Speed: 3.7037036
+      Prefab: {fileID: 8321059459018448852, guid: 8873958776e79ff468d90efa6dfbc815, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Removed: []

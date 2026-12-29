@@ -22,6 +22,18 @@ namespace Moba.Battle
 
         internal abstract bool Execute(GraphContext context);
 
+        internal static bool Run(GraphNode[] nodes, GraphContext context, int start, int end)
+        {
+            for (int i = start; i < end; ++i)
+            {
+                if (!nodes[i].Execute(context))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         internal static GraphNode Create(AbilityNodeDefinition data, GraphSlots slots, bool directional) => data.Kind switch
         {
             AbilityNodeKind.Sequence => new SequenceNode(data),
@@ -37,6 +49,9 @@ namespace Moba.Battle
             AbilityNodeKind.VectorLength => new VectorLengthNode(data, slots),
             AbilityNodeKind.CreateProjectile => new CreateProjectileNode(data, slots, directional),
             AbilityNodeKind.CreateBuff => new CreateBuffNode(data, slots),
+            AbilityNodeKind.ReadBuff => new ReadBuffNode(data, slots),
+            AbilityNodeKind.RemoveBuff => new RemoveBuffNode(data, slots),
+            AbilityNodeKind.CreateArea => new CreateAreaNode(data, slots),
             AbilityNodeKind.ForEachEnemyInCircle => new CircleNode(data, slots),
             AbilityNodeKind.Channel => new ChannelNode(data, slots),
             AbilityNodeKind.Dash => new DashNode(data, slots, directional),
@@ -58,7 +73,8 @@ namespace Moba.Battle
         {
             var contextType = slots.Scope switch
             {
-                GraphScope.Ability or GraphScope.WindupEnd or GraphScope.DashHit or GraphScope.ChannelTick => typeof(AbilityContext),
+                GraphScope.Ability or GraphScope.WindupEnd or GraphScope.DashHit or GraphScope.ChannelTick
+                    or GraphScope.Settlement or GraphScope.AreaEnter or GraphScope.AreaExit or GraphScope.AreaDestroy => typeof(AbilityContext),
                 GraphScope.Projectile or GraphScope.ProjectileHit => typeof(ProjectileContext),
                 _ => typeof(BuffContext)
             };
@@ -74,17 +90,7 @@ namespace Moba.Battle
     internal sealed class SequenceNode : GraphNode
     {
         internal SequenceNode(AbilityNodeDefinition data) : base(data, 1, 128) { }
-        internal override bool Execute(GraphContext context)
-        {
-            foreach (var child in Children)
-            {
-                if (!child.Execute(context))
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
+        internal override bool Execute(GraphContext context) => Run(Children, context, 0, Children.Length);
     }
 
     internal sealed class SelectorNode : GraphNode
@@ -346,14 +352,20 @@ namespace Moba.Battle
         private readonly GraphInputs _inputs;
         private readonly Func<GraphContext, GraphValue> _owner;
 
+        private readonly bool _inSettlement;
+
         internal CreateBuffNode(AbilityNodeDefinition data, GraphSlots slots) : base(data)
         {
-            if (slots.Scope is not (GraphScope.WindupEnd or GraphScope.Projectile or GraphScope.ProjectileHit or GraphScope.DashHit or GraphScope.WallHit))
+            _inSettlement = slots.Scope == GraphScope.Settlement;
+            if (slots.Scope is not (GraphScope.WindupEnd or GraphScope.Projectile or GraphScope.ProjectileHit or GraphScope.DashHit or GraphScope.WallHit
+                or GraphScope.Settlement or GraphScope.AreaEnter)
+                || data.Binding == BuffLifetimeBinding.Area && (slots.Scope != GraphScope.AreaEnter || data.Source != "AreaTarget")
+                || data.Binding == BuffLifetimeBinding.Action && slots.Scope is not (GraphScope.WindupEnd or GraphScope.DashHit))
             {
-                throw new InvalidDataException("请在提交、弹道、冲锋命中或撞墙事件中创建 Buff。");
+                throw new InvalidDataException("创建 Buff 的入口或绑定无效。区域绑定需要 OnEnter 的 AreaTarget。");
             }
             if (data.Buff.Control == BattleStatusKind.Knockback &&
-                (slots.Scope != GraphScope.DashHit || !data.BindToAction || data.Source != "HitTarget"))
+                (slots.Scope != GraphScope.DashHit || data.Binding != BuffLifetimeBinding.Action || data.Source != "HitTarget"))
             {
                 throw new InvalidDataException("Knockback 需要由 Dash.OnHit 给 HitTarget 创建绑定冲锋的 Buff。");
             }
@@ -369,7 +381,14 @@ namespace Moba.Battle
                 return false;
             }
             var graph = new BuffGraph(this, context.Cast, owner.Id, inputs);
-            context.Battle.GetSystem<BattleSettlementSystem>().Enqueue(owner, graph);
+            if (_inSettlement)
+            {
+                context.Battle.GetSystem<BattleBuffSystem>().Apply(owner, graph, context.Battle.Time);
+            }
+            else
+            {
+                context.Battle.GetSystem<BattleSettlementSystem>().Enqueue(owner, graph);
+            }
             return true;
         }
     }
@@ -405,41 +424,128 @@ namespace Moba.Battle
             context.Battle.GetSystem<BattleProjectileSystem>().CreateProjectile(context, this, inputs);
     }
 
-    // 施法时保留落点和本次上下文，所有单位完成移动后才按中心距离选敌。
+    internal abstract class BuffLookupNode : GraphNode<AbilityContext>
+    {
+        private readonly Func<GraphContext, GraphValue> _owner, _caster;
+
+        protected BuffLookupNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
+        {
+            if (slots.Scope != GraphScope.Settlement)
+            {
+                throw new InvalidDataException($"{data.Kind} 需要主动技能的前摇结束入口。");
+            }
+            _owner = slots.Read(data.Source, AbilityVariableType.Target);
+            _caster = slots.Read(data.Caster ?? "Caster", AbilityVariableType.Target);
+        }
+
+        protected sealed override bool Execute(AbilityContext context)
+        {
+            if (!context.Resolve(_owner(context).Target, out var owner) || !owner.Life.IsAlive ||
+                !context.Resolve(_caster(context).Target, out var caster))
+            {
+                return false;
+            }
+            var buffs = context.Battle.GetSystem<BattleBuffSystem>();
+            return Apply(context, buffs.Find(owner, caster, Data.LookupBuffId));
+        }
+
+        protected abstract bool Apply(AbilityContext context, BuffInstance buff);
+    }
+
+    internal sealed class ReadBuffNode : BuffLookupNode
+    {
+        private readonly Action<GraphContext, GraphValue> _output;
+
+        internal ReadBuffNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
+        {
+            if (data.Attribute != nameof(BuffAttribute.StackCount))
+            {
+                throw new InvalidDataException("ReadBuff 目前仅支持 StackCount。");
+            }
+            _output = slots.Output(data.Output, AbilityVariableType.Number);
+        }
+
+        protected override bool Apply(AbilityContext context, BuffInstance buff)
+        {
+            _output(context, new GraphValue((FixedPoint)(buff?.Context.StackCount ?? 0)));
+            return true;
+        }
+    }
+
+    internal sealed class RemoveBuffNode : BuffLookupNode
+    {
+        internal RemoveBuffNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots) { }
+
+        protected override bool Apply(AbilityContext context, BuffInstance buff) =>
+            buff == null || context.Battle.GetSystem<BattleBuffSystem>().Remove(buff.Id, BuffRemoveReason.Consumed);
+    }
+
+    internal sealed class CreateAreaNode : GraphNode<AbilityContext>
+    {
+        internal GraphNode OnEnter, OnExit, OnDestroy;
+
+        internal CreateAreaNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
+        {
+            if (slots.Scope != GraphScope.WindupEnd || data.Duration <= 0)
+            {
+                throw new InvalidDataException("CreateArea 需要前摇结束入口和正持续时间。");
+            }
+        }
+
+        protected override bool Execute(AbilityContext context) => context.Battle.GetSystem<BattleAreaSystem>().Create(this, context);
+    }
+
     internal sealed class CircleNode : GraphNode<AbilityContext>
     {
         private readonly Action<GraphContext, GraphValue> _output;
 
+        private readonly Func<GraphContext, GraphValue> _center, _exclude;
+        private readonly bool _inSettlement;
+
         internal CircleNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots, 1)
         {
-            if (slots.Scope is not (GraphScope.WindupEnd or GraphScope.ChannelTick))
+            _inSettlement = slots.Scope == GraphScope.Settlement;
+            if (!_inSettlement && slots.Scope is not (GraphScope.WindupEnd or GraphScope.ChannelTick))
             {
-                throw new InvalidDataException("范围查询需要前摇结束或引导 OnTick 入口。");
+                throw new InvalidDataException("范围查询需要前摇结束或引导周期入口。");
             }
+            _center = data.Center == null ? null : slots.Read(data.Center, AbilityVariableType.Vector);
+            _exclude = data.Exclude == null ? null : slots.Read(data.Exclude, AbilityVariableType.Target);
             _output = slots.Output(data.Output, AbilityVariableType.Target);
         }
 
         protected override bool Execute(AbilityContext context)
         {
-            context.Battle.GetSystem<BattleAreaSystem>().Enqueue(this, context);
+            // 结算序列已在本帧移动和区域扫描之后，立即查询，避免延迟到下一帧。
+            if (_inSettlement)
+            {
+                Resolve(context);
+            }
+            else
+            {
+                context.Battle.GetSystem<BattleAreaSystem>().Enqueue(this, context);
+            }
             return true;
         }
 
         internal void Resolve(AbilityContext context)
         {
-            var center = context.Spec.Ability.TargetType == AbilityTargetType.Self ? context.Caster.Transform.Position : context.Target.Vector;
-            var query = new BattleTargetQuery(context.Caster.Id, center,
-                context.Spec.Ability.Shape.Radius, BattleTargetRelation.Enemy);
+            var center = _center != null ? _center(context).Vector :
+                context.Spec.Ability.TargetType == AbilityTargetType.Self ? context.Caster.Transform.Position : context.Target.Vector;
+            var exclude = _exclude != null ? _exclude(context).Target : default;
+            var radius = Data.Radius > 0 ? Data.Radius : context.Spec.Ability.Shape.Radius;
+            var query = new BattleTargetQuery(context.Caster.Id, center, radius, BattleTargetRelation.Enemy);
             foreach (var entity in context.Battle.GetSystem<BattleEntitySystem>().Entities)
             {
-                if (entity is not BattleHero hero ||
+                if (entity is not BattleHero hero || hero.Id == exclude ||
                     !BattleTargetRules.TryGetCandidateDistance(context.Caster, hero, query, out _))
                 {
                     continue;
                 }
                 _output(context, new GraphValue(hero.Id));
                 context.Battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, hero.Id, 0,
-                    context.Caster.Id, context.Instance.ActionSequence, context.Spec.Slot, hero.Transform.Position, abilityId: context.Spec.AbilityId));
+                    context.Caster.Id, context.Instance.ActionSequence, context.Spec.Slot, _center == null ? hero.Transform.Position : center,
+                    abilityId: context.Spec.AbilityId));
                 Children[0].Execute(context);
             }
         }
@@ -690,7 +796,9 @@ namespace Moba.Battle
     internal sealed class DamageNode : ExpressionNode
     {
         private static readonly BattleTagContainer ReflectTags = new(BattleTags.Damage_Derived_Reflect);
-        private readonly bool _reflect;
+        private readonly bool _reflect, _inSettlement;
+        private static readonly BattleTagContainer PeriodicTags = new(BattleTags.Damage_Source_Ability, BattleTags.Damage_Periodic);
+        private static readonly BattleTagContainer DerivedTags = new(BattleTags.Damage_Source_Ability, BattleTags.Damage_Derived);
         private static readonly BattleTagContainer SkillTags = new(BattleTags.Damage_Source_Ability);
         private static readonly BattleTagContainer AttackTags = new(BattleTags.Damage_Source_BasicAttack);
         private readonly Func<GraphContext, GraphValue> _input;
@@ -703,6 +811,7 @@ namespace Moba.Battle
                 throw new InvalidDataException("施法动作的伤害需要在提交、冲锋命中或引导 OnTick 中触发。");
             }
             _reflect = slots.Scope == GraphScope.ShieldAbsorb;
+            _inSettlement = slots.Scope == GraphScope.Settlement;
             _input = slots.Read(data.Source, AbilityVariableType.Target);
             _type = AbilityNodeDefinition.Parse<BattleDamageType>(data.DamageType);
             if (data.Penetration < 0)
@@ -724,7 +833,12 @@ namespace Moba.Battle
                     attack.Instance.ActionSequence, attack.Spec.Slot, target.Transform.Position, abilityId: attack.Spec.AbilityId));
             }
             bool basic = context is not BuffContext && context.Cast.Spec.Slot == AbilitySlot.BasicAttack;
-            var tags = _reflect ? ReflectTags : basic ? AttackTags : SkillTags;
+            var tags = _reflect ? ReflectTags : basic ? AttackTags : Data.DamageKind switch
+            {
+                DamageKind.Periodic => PeriodicTags,
+                DamageKind.Derived => DerivedTags,
+                _ => SkillTags
+            };
             FixedVector2 incoming = default;
             if (context is ProjectileContext shot)
             {
@@ -735,7 +849,7 @@ namespace Moba.Battle
                 FixedVector2.TryNormalize(context.Caster.Transform.Position - target.Transform.Position, out incoming);
             }
             var request = new BattleDamageRequest(context.Origin, target.Id, _type, amount, Data.Penetration, tags, incoming);
-            context.Battle.GetSystem<BattleSettlementSystem>().Enqueue(request);
+            context.Battle.GetSystem<BattleSettlementSystem>().SubmitDamage(request, _inSettlement);
             return true;
         }
     }

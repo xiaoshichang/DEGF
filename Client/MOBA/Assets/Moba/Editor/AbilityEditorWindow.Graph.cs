@@ -67,7 +67,7 @@ namespace Moba.Editor
         protected static string EnumName(GUIContent label, Type type, string current, params GUILayoutOption[] options)
         {
             string[] names = Enum.GetNames(type);
-            int index = Array.IndexOf(names, current);
+            int index = current == null ? 0 : Array.IndexOf(names, current);
             int next = label == null ? EditorGUILayout.Popup(index, names, options)
                 : EditorGUILayout.Popup(label, index, names.Select(name => new GUIContent(name)).ToArray(), options);
             return names[next];
@@ -139,6 +139,9 @@ namespace Moba.Editor
 
         private AbilityNodeConfig FindNode(int id) => Nodes.FirstOrDefault(n => n.Id == id);
         protected static AbilityNodeKind Kind(AbilityNodeConfig n) => Enum.Parse<AbilityNodeKind>(n.Type);
+        private static bool ReferencesBuff(AbilityNodeConfig node) =>
+            Kind(node) is AbilityNodeKind.CreateBuff or AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff;
+
         private static int[] Edges(AbilityNodeConfig n) => n.Children ?? Array.Empty<int>();
         protected static string NodeTitle(AbilityNodeConfig n) => $"#{n.Id:D2} [{n.Type}]";
         private static string EdgeText(int[] ids) => string.Join("  ", ids.Select(id => $"→ #{id:D2}"));
@@ -278,7 +281,8 @@ namespace Moba.Editor
             bool known = Buffs.TryGetValue(node.BuffId, out var buff);
             if (GUI.Button(rect, known ? $"{buff.Id} · {buff.Name}" : "选择 Buff"))
             {
-                AbilityPicker.Show(rect, Buffs.Values.Where(b => b.Id != Buff?.Id), node.BuffId, id =>
+                var choices = Buffs.Values.Where(b => b.Id != Buff?.Id);
+                AbilityPicker.Show(rect, choices, node.BuffId, id =>
                 {
                     if (id != node.BuffId)
                     {
@@ -581,6 +585,18 @@ namespace Moba.Editor
             {
                 node.Limit = 8;
             }
+            if (kind == AbilityNodeKind.CreateArea)
+            {
+                node.Duration = 4;
+            }
+            if (kind is AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff)
+            {
+                node.Source = "Target1";
+                if (kind == AbilityNodeKind.ReadBuff)
+                {
+                    node.Attribute = nameof(BuffAttribute.StackCount);
+                }
+            }
             if (kind == AbilityNodeKind.Channel)
             {
                 node.TickInterval = 0.4;
@@ -628,7 +644,8 @@ namespace Moba.Editor
             foreach (AbilityNodeKind kind in Enum.GetValues(typeof(AbilityNodeKind)))
             {
                 if (Buff != null && kind is AbilityNodeKind.Channel or AbilityNodeKind.Dash or AbilityNodeKind.CreateProjectile
-                    or AbilityNodeKind.ForEachEnemyInCircle or AbilityNodeKind.ResetAttack)
+                    or AbilityNodeKind.ForEachEnemyInCircle or AbilityNodeKind.ResetAttack or AbilityNodeKind.CreateArea
+                    or AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff)
                 {
                     continue;
                 }
@@ -649,6 +666,11 @@ namespace Moba.Editor
                         Choices(node, AbilityVariableType.Target, false).Contains(nameof(ProjectileContext.HitTarget)))
                     {
                         node.Source = nameof(ProjectileContext.HitTarget);
+                    }
+                    if (kind == AbilityNodeKind.CreateBuff && Choices(node, AbilityVariableType.Target, false).Contains("AreaTarget"))
+                    {
+                        node.Source = "AreaTarget";
+                        node.LifetimeBinding = nameof(BuffLifetimeBinding.Area);
                     }
                     SelectNode(node.Id);
                     GraphChanged();
@@ -798,8 +820,8 @@ namespace Moba.Editor
                 GUI.FocusControl(null);
                 BuildPorts();
                 var node = Nodes.LastOrDefault(n => Box(n).Contains(mouse));
-                if (ev.button == 0 && node != null && Kind(node) == AbilityNodeKind.CreateBuff && Buffs.ContainsKey(node.BuffId)
-                    && (ev.clickCount == 2 || EditBuffRect(Box(node)).Contains(mouse)))
+                if (ev.button == 0 && node != null && ReferencesBuff(node)
+                    && Buffs.ContainsKey(node.BuffId) && (ev.clickCount == 2 || EditBuffRect(Box(node)).Contains(mouse)))
                 {
                     ev.Use();
                     BuffEditorWindow.Open(node.BuffId);
@@ -954,11 +976,15 @@ namespace Moba.Editor
                     AbilityNodeKind.Damage => "{Source} · {DamageType}\n{Expression}",
                     AbilityNodeKind.AddShield => "{ShieldType} · {Expression}",
                     AbilityNodeKind.CreateBuff when Buffs.TryGetValue(node.BuffId, out var buff) =>
-                        $"{buff.Name} · {buff.Duration} s\n{{Source}} → {buff.Id}",
+                        $"{buff.Name} · {(buff.TickCount > 0 ? buff.TickCount + " 跳" : buff.Duration + " s")}\n{{Source}} → {buff.Id}",
+                    AbilityNodeKind.ReadBuff => "{Source} · {BuffId}\n{Attribute} → {Output}",
+                    AbilityNodeKind.RemoveBuff => "{Source} · {BuffId}",
+                    AbilityNodeKind.CreateArea => "CastVector · {Duration} s",
                     AbilityNodeKind.Dash => "{Speed} m/s",
                     AbilityNodeKind.Channel => "{TickCount} 次 × {TickInterval} s",
                     AbilityNodeKind.CreateProjectile when node.BounceRadius > 0 => "弹射 {BounceRadius} m · 最多 {Limit} 人",
                     AbilityNodeKind.ResetAttack => "Reset NextAttackTime",
+                    AbilityNodeKind.ForEachEnemyInCircle when node.Center != null => "{Center} → {Output}",
                     AbilityNodeKind.ForEachEnemyInCircle => "CastVector → {Output}",
                     AbilityNodeKind.AddBasicAttackOverride => "BasicAttack → {AbilityId}",
                     AbilityNodeKind.RemoveBasicAttackOverride => "撤销当前 Buff 的普攻覆盖",
@@ -994,9 +1020,9 @@ namespace Moba.Editor
         {
             var r = Box(n);
             var tint = Kind(n) <= AbilityNodeKind.Condition ? new Color(.48f, .42f, .86f) : new Color(.19f, .53f, .77f);
-            bool createsBuff = Kind(n) == AbilityNodeKind.CreateBuff;
-            var style = DrawHeader(r, NodeTitle(n), tint, _selectedNode == n.Id || _dragPort?.From == n, createsBuff ? 71 * _graphZoom : 0);
-            if (createsBuff)
+            bool referencesBuff = ReferencesBuff(n);
+            var style = DrawHeader(r, NodeTitle(n), tint, _selectedNode == n.Id || _dragPort?.From == n, referencesBuff ? 71 * _graphZoom : 0);
+            if (referencesBuff)
             {
                 var button = EditBuffRect(r);
                 bool known = Buffs.TryGetValue(n.BuffId, out var buff);
@@ -1074,6 +1100,16 @@ namespace Moba.Editor
                 {
                     if (!ReachesNode((int)port.GetValue(node), id))
                     {
+                        continue;
+                    }
+                    if (Kind(node) == AbilityNodeKind.CreateArea)
+                    {
+                        yield return (null, port.Name switch
+                        {
+                            nameof(AbilityNodeConfig.OnEnter) => GraphScope.AreaEnter,
+                            nameof(AbilityNodeConfig.OnExit) => GraphScope.AreaExit,
+                            _ => GraphScope.AreaDestroy
+                        });
                         continue;
                     }
                     if (Kind(node) == AbilityNodeKind.Channel)
@@ -1238,7 +1274,8 @@ namespace Moba.Editor
             EditorGUI.BeginChangeCheck();
             if (options.Variable.HasValue)
             {
-                value = VariableChoice(label, (string)value,
+                string current = (string)value ?? (field.Name == nameof(AbilityNodeConfig.Caster) ? "Caster" : null);
+                value = VariableChoice(label, current,
                     Choices(n, options.Variable.Value, field.Name == nameof(AbilityNodeConfig.Output)));
             }
             else if (field.Name == nameof(AbilityNodeConfig.Key))

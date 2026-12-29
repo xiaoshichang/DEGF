@@ -61,10 +61,9 @@ namespace Moba.Share.Data
             {
                 throw new InvalidDataException("Dash 命中需要正数路径宽度。");
             }
-            if (graph.HasCircle && (ability.TargetType is not (nameof(AbilityTargetType.Point) or nameof(AbilityTargetType.Self))
-                || ability.Shape.Radius <= 0))
+            if (graph.NeedsRadius && ability.Shape.Radius <= 0)
             {
-                throw new InvalidDataException("ForEachEnemyInCircle 需要 Point 或 Self 目标和正数半径。");
+                throw new InvalidDataException("范围节点需要正数半径。");
             }
             if (graph.HasDash && (ability.ManaCostTiming != AbilityCastTiming.WindupEnd ||
                 ability.CooldownStartTiming != AbilityCastTiming.WindupEnd ||
@@ -121,7 +120,7 @@ namespace Moba.Share.Data
             var nodes = Nodes is { Length: 0 } ? Array.Empty<AbilityNodeDefinition>() : AbilityNodeConfig.Build(Nodes, resolve);
             return new BuffGraphDefinition(AbilityVariableConfig.Build(Variables), AbilityVariableConfig.Build(Inputs), sequences, nodes,
                 buff.Id, (FixedPoint)buff.Duration, (FixedPoint)buff.TickInterval,
-                buff.RefreshSameSource, buff.Control, buff.Tags);
+                buff.RefreshSameSource, buff.Control, buff.Tags, Math.Max(1, buff.MaxStacks), buff.TickCount);
         }
     }
 
@@ -197,14 +196,18 @@ namespace Moba.Share.Data
         [NodeField("子节点", AbilityNodeKind.Sequence, AbilityNodeKind.Selector, AbilityNodeKind.Parallel, AbilityNodeKind.Branch, AbilityNodeKind.Loop, AbilityNodeKind.ForEachEnemyInCircle, AbilityNodeKind.Dash)]
         [DataMember(Name = "children", Order = 4, EmitDefaultValue = false)] public int[] Children;
         [NodeField("写入目标", AbilityVariableType.Target, AbilityNodeKind.GetTarget, AbilityNodeKind.ForEachEnemyInCircle)]
-        [NodeField("写入数值", AbilityVariableType.Number, AbilityNodeKind.Set, AbilityNodeKind.ReadAttribute, AbilityNodeKind.VectorLength)]
+        [NodeField("写入数值", AbilityVariableType.Number, AbilityNodeKind.Set, AbilityNodeKind.ReadAttribute,
+            AbilityNodeKind.VectorLength, AbilityNodeKind.ReadBuff)]
         [NodeField("写入向量", AbilityVariableType.Vector, AbilityNodeKind.ReadPosition)]
         [DataMember(Name = "output", Order = 5, EmitDefaultValue = false)] public string Output;
         [NodeField("目标来源", AbilityVariableType.Target, AbilityNodeKind.GetTarget)]
         [NodeField("读取目标", AbilityVariableType.Target, AbilityNodeKind.ReadAttribute, AbilityNodeKind.ReadPosition, AbilityNodeKind.Damage)]
-        [NodeField("Buff 持有者", AbilityVariableType.Target, AbilityNodeKind.CreateBuff)]
+        [NodeField("Buff 持有者", AbilityVariableType.Target, AbilityNodeKind.CreateBuff, AbilityNodeKind.ReadBuff, AbilityNodeKind.RemoveBuff)]
         [NodeField("读取向量", AbilityVariableType.Vector, AbilityNodeKind.VectorLength)]
         [DataMember(Name = "source", Order = 6, EmitDefaultValue = false)] public string Source;
+        [NodeField("施加者，留空使用 Caster", AbilityVariableType.Target, AbilityNodeKind.ReadBuff, AbilityNodeKind.RemoveBuff)]
+        [DataMember(Name = "caster", Order = 55, EmitDefaultValue = false)] public string Caster;
+        [NodeField("Buff 属性", AbilityNodeKind.ReadBuff, Choices = typeof(BuffAttribute))]
         [NodeField("目标属性", AbilityNodeKind.ReadAttribute, AbilityNodeKind.AddModifier, Choices = typeof(BattleAttributeId))]
         [DataMember(Name = "attribute", Order = 7, EmitDefaultValue = false)] public string Attribute;
         [NodeField("修正运算", AbilityNodeKind.AddModifier, Choices = typeof(BattleModifierOp))]
@@ -224,10 +227,24 @@ namespace Moba.Share.Data
         [DataMember(Name = "onAbsorb", Order = 37, EmitDefaultValue = false)] public int OnAbsorb;
         [NodeField("OnBreak", AbilityNodeKind.AddShield, Port = true)]
         [DataMember(Name = "onBreak", Order = 38, EmitDefaultValue = false)] public int OnBreak;
-        [NodeField("独立 Buff 配置", AbilityNodeKind.CreateBuff)]
+        [NodeField("独立 Buff 配置", AbilityNodeKind.CreateBuff, AbilityNodeKind.ReadBuff, AbilityNodeKind.RemoveBuff)]
         [DataMember(Name = "buffId", Order = 39, EmitDefaultValue = false)] public int BuffId;
-        [NodeField("进入后摇或中断时撤掉本次施法创建的效果", AbilityNodeKind.CreateBuff)]
-        [DataMember(Name = "bindToAction", Order = 41, EmitDefaultValue = false)] public bool BindToAction;
+        [NodeField("跟随动作或所在区域移除", AbilityNodeKind.CreateBuff, Choices = typeof(BuffLifetimeBinding))]
+        [DataMember(Name = "lifetimeBinding", Order = 41, EmitDefaultValue = false)] public string LifetimeBinding;
+        [NodeField("圆心，留空使用落点或自身", AbilityVariableType.Vector, AbilityNodeKind.ForEachEnemyInCircle)]
+        [DataMember(Name = "center", Order = 48, EmitDefaultValue = false)] public string Center;
+        [NodeField("排除目标", AbilityVariableType.Target, AbilityNodeKind.ForEachEnemyInCircle)]
+        [DataMember(Name = "exclude", Order = 49, EmitDefaultValue = false)] public string Exclude;
+        [NodeField("半径（米），0 使用技能半径", AbilityNodeKind.ForEachEnemyInCircle)]
+        [DataMember(Name = "radius", Order = 50, EmitDefaultValue = false)] public double Radius;
+        [NodeField("持续时间（秒）", AbilityNodeKind.CreateArea)]
+        [DataMember(Name = "duration", Order = 51, EmitDefaultValue = false)] public double Duration;
+        [NodeField("OnEnter", AbilityNodeKind.CreateArea, Port = true)]
+        [DataMember(Name = "onEnter", Order = 52, EmitDefaultValue = false)] public int OnEnter;
+        [NodeField("OnExit", AbilityNodeKind.CreateArea, Port = true)]
+        [DataMember(Name = "onExit", Order = 53, EmitDefaultValue = false)] public int OnExit;
+        [NodeField("伤害标签", AbilityNodeKind.Damage, Choices = typeof(DamageKind))]
+        [DataMember(Name = "damageKind", Order = 54, EmitDefaultValue = false)] public string DamageKind;
         [NodeField("OnStart", AbilityNodeKind.Dash, AbilityNodeKind.Channel, Port = true)]
         [DataMember(Name = "onStart", Order = 43, EmitDefaultValue = false)] public int OnStart;
         [NodeField("弹射半径（米）", AbilityNodeKind.CreateProjectile)]
@@ -258,7 +275,7 @@ namespace Moba.Share.Data
         [DataMember(Name = "onLaunch", Order = 13, EmitDefaultValue = false)] public int OnLaunch;
         [NodeField("OnHit", AbilityNodeKind.CreateProjectile, AbilityNodeKind.Dash, Port = true)]
         [DataMember(Name = "onHit", Order = 14, EmitDefaultValue = false)] public int OnHit;
-        [NodeField("OnDestroy", AbilityNodeKind.CreateProjectile, Port = true)]
+        [NodeField("OnDestroy", AbilityNodeKind.CreateProjectile, AbilityNodeKind.CreateArea, Port = true)]
         [DataMember(Name = "onDestroy", Order = 15, EmitDefaultValue = false)] public int OnDestroy;
         [NodeField("周期间隔（秒）", AbilityNodeKind.Channel)]
         [DataMember(Name = "tickInterval", Order = 23, EmitDefaultValue = false)] public double TickInterval;
@@ -268,7 +285,7 @@ namespace Moba.Share.Data
         [DataMember(Name = "inputs", Order = 20, EmitDefaultValue = false)] public GraphInputConfig[] Inputs;
         [NodeField("每枚弹道的局部变量", AbilityNodeKind.CreateProjectile)]
         [DataMember(Name = "variables", Order = 21, EmitDefaultValue = false)] public AbilityVariableConfig[] Variables;
-        [NodeField("表现绑定", AbilityNodeKind.CreateProjectile, AbilityNodeKind.Dash, AbilityNodeKind.Channel)]
+        [NodeField("表现绑定", AbilityNodeKind.CreateProjectile, AbilityNodeKind.Dash, AbilityNodeKind.Channel, AbilityNodeKind.CreateArea)]
         [DataMember(Name = "presentation", Order = 32, EmitDefaultValue = false)] public PresentationBindings Presentation;
         [NodeField("卡片摘要")]
         [DataMember(Name = "summary", Order = 16, EmitDefaultValue = false)] public string Summary;
@@ -288,23 +305,29 @@ namespace Moba.Share.Data
                 {
                     throw new InvalidDataException($"节点 {n.Id} 的速度、射程、宽度或弹射半径无效。");
                 }
-                if (!AbilityConfig.ValidNumber(n.TickInterval))
+                if (!AbilityConfig.ValidNumber(n.TickInterval) || !AbilityConfig.ValidNumber(n.Duration) || !AbilityConfig.ValidNumber(n.Radius))
                 {
-                    throw new InvalidDataException($"节点 {n.Id} 的周期间隔无效。");
+                    throw new InvalidDataException($"节点 {n.Id} 的周期间隔、持续时间或查询半径无效。");
                 }
                 bool createsBuff = n.Type == nameof(AbilityNodeKind.CreateBuff);
-                if (createsBuff ? n.BuffId <= 0 || n.Presentation != null || n.Variables != null : n.BuffId != 0)
+                bool lookup = n.Type is nameof(AbilityNodeKind.ReadBuff) or nameof(AbilityNodeKind.RemoveBuff);
+                if ((createsBuff || lookup) ? n.BuffId <= 0 || n.Presentation != null || n.Variables != null : n.BuffId != 0)
                 {
                     throw new InvalidDataException($"节点 {n.Id} 的 Buff 引用无效，局部变量和表现请在独立 Buff 中配置。");
                 }
+                var buff = createsBuff || lookup ? resolve(n.BuffId) : null;
                 result[i] = new AbilityNodeDefinition(n.Id, n.Type, n.Children, n.Output, n.Source, n.Attribute, n.Expression,
                     n.Limit, (FixedPoint)n.Speed, n.DamageType, n.Penetration, n.OnLaunch, n.OnHit, n.OnDestroy,
                     AbilityVariableConfig.Build(n.Inputs), AbilityVariableConfig.Build(n.Variables),
                     n.ProjectileType, (FixedPoint)n.Range, (FixedPoint)n.Width,
-                    buff: createsBuff ? resolve(n.BuffId) : null, tickInterval: (FixedPoint)n.TickInterval, onTick: n.OnTick,
+                    buff: createsBuff ? buff : null, tickInterval: (FixedPoint)n.TickInterval, onTick: n.OnTick,
                     abilityId: n.AbilityId, operation: n.Operation, key: n.Key,
                     shieldType: n.ShieldType, onAbsorb: n.OnAbsorb, onBreak: n.OnBreak,
-                    bindToAction: n.BindToAction, onStart: n.OnStart,
+                    binding: n.LifetimeBinding == null ? default : BattleRulesConfig.Parse<BuffLifetimeBinding>(n.LifetimeBinding, "lifetimeBinding"),
+                    damageKind: n.DamageKind == null ? default : BattleRulesConfig.Parse<DamageKind>(n.DamageKind, "damageKind"),
+                    lookupBuffId: lookup ? buff.Id : 0, caster: n.Caster,
+                    center: n.Center, exclude: n.Exclude, radius: (FixedPoint)n.Radius,
+                    duration: (FixedPoint)n.Duration, onEnter: n.OnEnter, onExit: n.OnExit, onStart: n.OnStart,
                     bounceRadius: (FixedPoint)n.BounceRadius, tickCount: n.TickCount, onComplete: n.OnComplete, onInterrupt: n.OnInterrupt);
             }
             return result;

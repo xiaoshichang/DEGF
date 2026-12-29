@@ -74,7 +74,7 @@
         "x": 1144,
         "y": 24,
         "source": "Caster",
-        "bindToAction": true,
+        "lifetimeBinding": "Action",
         "buffId": 10010301
       },
       {
@@ -102,7 +102,7 @@
         "x": 1144,
         "y": 269,
         "source": "HitTarget",
-        "bindToAction": true,
+        "lifetimeBinding": "Action",
         "buffId": 10010302
       }
     ]

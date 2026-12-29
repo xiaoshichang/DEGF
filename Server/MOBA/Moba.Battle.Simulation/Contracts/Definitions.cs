@@ -47,7 +47,7 @@ internal sealed partial class ContractRun
                         abort = loaded.Graph.AbilityAbortSeq, windupEnd = loaded.Graph.AbilityWindupEndSeq,
                         onHit = loaded.Graph.Nodes.FirstOrDefault(n => n.Type == nameof(AbilityNodeKind.CreateProjectile))?.OnHit,
                         buffs = loaded.Graph.Nodes.Where(n => n.Type == nameof(AbilityNodeKind.CreateBuff)).Select(n =>
-                            new { buffId = n.BuffId, bindToAction = n.BindToAction }),
+                            new { buffId = n.BuffId, lifetimeBinding = n.LifetimeBinding ?? "None" }),
                         manaCostTiming = loaded.ManaCostTiming.ToString(), cooldownStartTiming = loaded.CooldownStartTiming.ToString()
                     };
                 }

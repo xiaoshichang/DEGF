@@ -58,6 +58,8 @@ namespace Moba.Battle
             AbilitySlot.Skill3 => SyncAbilities.Cooldown3,
             _ => throw new System.ArgumentOutOfRangeException(nameof(slot))
         };
+        public int AreaCount => SyncAbilities.Areas.Count;
+        public BattleAreaState Area(int index) => SyncAbilities.Areas[index];
         public int BuffCount => SyncAbilities.Buffs.Count;
         public BattleBuffState Buff(int index) => SyncAbilities.Buffs[index];
         public int ProjectileCount => SyncAbilities.Projectiles.Count;
@@ -205,6 +207,22 @@ namespace Moba.Battle
 
             uint last = 0;
             var now = FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate);
+            for (int i = 0; i < AreaCount; ++i)
+            {
+                var area = Area(i);
+                if (area.Id <= last || area.Slot is < AbilitySlot.Skill1 or > AbilitySlot.Skill3 ||
+                    area.Start < 0 || area.Start > now || area.End <= now || !BattleMovementCodec.InMap(area.Center))
+                {
+                    return false;
+                }
+                var node = source.Definition.Resolve(area.Slot, area.AbilityId)?.Graph?.FindNode(area.NodeId, AbilityNodeKind.CreateArea);
+                if (node == null || area.End != area.Start + node.Duration)
+                {
+                    return false;
+                }
+                last = area.Id;
+            }
+            last = 0;
             int overrideCount = 0;
             ulong overrideOrders = 0;
             for (int i = 0; i < BuffCount; ++i)
@@ -215,7 +233,7 @@ namespace Moba.Battle
                 {
                     return false;
                 }
-                BuffGraphDefinition node = null;
+                AbilityNodeDefinition node = null;
                 foreach (var caster in init.Heroes)
                 {
                     if (caster.EntityId.Value == buff.SourceId)
@@ -223,7 +241,9 @@ namespace Moba.Battle
                         node = caster.Definition.Resolve(buff.Slot, buff.AbilityId)?.Graph?.FindBuff(buff.BuffId);
                     }
                 }
-                if (node == null || !node.ScalesWithTenacity && buff.End < buff.Start + node.Duration || buff.End > now + node.Duration)
+                if (node == null || buff.End > now + node.Buff.Duration ||
+                    node.Binding != BuffLifetimeBinding.Area && !node.Buff.ScalesWithTenacity && buff.End < buff.Start + node.Buff.Duration ||
+                    node.Buff.MaxStacks > 1 && buff.Stacks > node.Buff.MaxStacks)
                 {
                     return false;
                 }

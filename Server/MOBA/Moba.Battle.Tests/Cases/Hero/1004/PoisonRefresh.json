@@ -1,0 +1,24 @@
+{
+  "milestones": ["M6-14"],
+  "intent": "同源鸩毒续期保留下次跳点。",
+  "flow": "第五跳后重新投毒，观察续期后的七跳和原定到期时刻。",
+  "expected": "同一来源只保留一个两层鸩毒，重伤不重复叠加。下一跳仍在 6.3666 秒，末跳在 12.3666 秒。",
+  "duration": 13.4,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1004, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [5, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"point": [5, 0]}},
+    {"at": 5.5, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"point": [5, 0]}}
+  ],
+  "checks": [
+    {"at": 5.3666, "actor": 6, "health": 1575, "damageResult": {"source": 1, "abilityId": 100401, "type": "Magical", "raw": 22, "healthLost": 15, "derived": false}},
+    {"at": 5.7666, "actor": 6, "until": 12.3333, "buffs": [{"buffId": 10040101, "source": 1, "stacks": 2}], "healingReceivedMultiplier": 0.65},
+    {"at": 5.7666, "actor": 6, "until": 6.3333, "damageCount": 0, "health": 1575},
+    {"at": 6.3666, "actor": 6, "health": 1545, "damageResult": {"source": 1, "abilityId": 100401, "type": "Magical", "raw": 44, "healthLost": 30, "derived": false}},
+    {"at": 7.3666, "actor": 6, "health": 1515, "damageResult": {"source": 1, "abilityId": 100401, "type": "Magical", "raw": 44, "healthLost": 30, "derived": false}},
+    {"at": 12.3666, "actor": 6, "damageResult": {"source": 1, "abilityId": 100401, "type": "Magical", "raw": 44, "healthLost": 30, "derived": false}},
+    {"at": 12.3666, "actor": 6, "until": 13.4, "health": 1365, "buffCount": 0, "healingReceivedMultiplier": 1}
+  ]
+}

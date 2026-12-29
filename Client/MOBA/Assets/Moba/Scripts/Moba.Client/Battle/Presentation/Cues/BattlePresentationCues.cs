@@ -20,7 +20,7 @@ namespace Moba.Client
         private readonly IReadOnlyDictionary<int, AbilityConfig> _skills;
         private readonly Dictionary<int, AbilityNodeConfig> _phaseNodes = new();
         private readonly Dictionary<(int skill, int node), PresentationBindings> _bindings = new();
-        private readonly Dictionary<int, (Sprite icon, int priority, PresentationBindings[] cues)> _buffs = new();
+        private readonly Dictionary<int, (Sprite icon, int priority, bool stacked, PresentationBindings[] cues)> _buffs = new();
         private Dictionary<CueKey, GameplayCueInstance> _active = new(), _next = new();
         // 同一持有者的连续激活区间保留首次实例和起点。当前来源、剩余时间每帧取自快照。
         private readonly Dictionary<(int slot, GameplayCueConfig cue), (uint id, double start)> _ownerOrigins = new();
@@ -69,7 +69,7 @@ namespace Moba.Client
                     icon = scene.Load<Sprite>(rule.IconPath);
                     icons.Add(rule.IconPath, icon);
                 }
-                _buffs.Add(buff.Id, (icon, rule?.Priority ?? 0, BuffBindings(rule?.Presentation, buff.Presentation)));
+                _buffs.Add(buff.Id, (icon, rule?.Priority ?? 0, buff.MaxStacks > 1, BuffBindings(rule?.Presentation, buff.Presentation)));
             }
         }
 
@@ -130,6 +130,15 @@ namespace Moba.Client
                     }
                 }
                 SampleBuffs(i, state, frame.RenderSeconds);
+                for (int j = 0; j < state.AreaCount; ++j)
+                {
+                    var area = state.Area(j);
+                    var cue = Find(Binding(area.AbilityId, area.NodeId)?.Active);
+                    if (cue != null)
+                    {
+                        Sustain(cue, AreaSource(i, area), frame.RenderSeconds, StepTime(area.Start), StepTime(area.End));
+                    }
+                }
                 for (int j = 0; j < state.ProjectileCount; ++j)
                 {
                     Projectile(frame, i, state, state.Projectile(j));
@@ -200,6 +209,13 @@ namespace Moba.Client
                 action.TargetId == 0 ? -1 : HeroSlot(action.TargetId), dash || action.Phase == AbilityPhase.Channeling ? _phaseNodes[ability.Id].Id : 0);
         }
 
+        private GameplayCueParameters AreaSource(int slot, BattleAreaState area)
+        {
+            var center = BattlePresentationPose.ToWorld(area.Center);
+            return new GameplayCueParameters(CueHost.Area, slot, slot, new Pose(center, Quaternion.identity), center,
+                (float)_skills[area.AbilityId].Shape.Radius, area.AbilityId, 0, nodeId: area.NodeId, instanceId: area.Id);
+        }
+
         private GameplayCueParameters BuffSource(int slot, BattleBuffState buff, Pose pose)
         {
             var caster = _entities.GetHero(new BattleEntityId(buff.SourceId));
@@ -212,6 +228,7 @@ namespace Moba.Client
         {
             var hero = _entities.HeroAt(slot);
             hero.StatusIcon = null;
+            hero.MarkStacks = 0;
             if (state.BuffCount == 0)
             {
                 return;
@@ -224,6 +241,15 @@ namespace Moba.Client
             {
                 var buff = state.Buff(i);
                 var binding = _buffs[buff.BuffId];
+                if (binding.stacked)
+                {
+                    // 同英雄对局只显示本人可引爆的层数。其他观察者显示最强的一份，不跨来源求和。
+                    var caster = _entities.GetHero(new BattleEntityId(buff.SourceId));
+                    if (caster == _entities.LocalHero || caster.Definition.Id != _entities.LocalHero.Definition.Id)
+                    {
+                        hero.MarkStacks = Math.Max(hero.MarkStacks, buff.Stacks);
+                    }
+                }
                 // 同优先级取较晚生效者。快照按 ID 递增，同帧保留较小 ID。图标互斥不影响场景表现。
                 if (binding.icon != null && (binding.priority > priority ||
                     binding.priority == priority && buff.Start > latestStart))

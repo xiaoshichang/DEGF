@@ -13,6 +13,7 @@ namespace Moba.Client
     {
         internal readonly RectTransform[] Plates = new RectTransform[BattleSeat.Capacity];
         private readonly Image[] _statusIcons = new Image[BattleSeat.Capacity];
+        private readonly TMP_Text[] _stacks = new TMP_Text[BattleSeat.Capacity];
         private readonly TMP_Text[] _names = new TMP_Text[BattleSeat.Capacity];
         private readonly BattleHealthBar[] _healthBars = new BattleHealthBar[BattleSeat.Capacity];
         private readonly RectTransform[] _manaBars = new RectTransform[BattleSeat.Capacity];
@@ -37,6 +38,14 @@ namespace Moba.Client
                 var bubble = Create(plate, "Control", new(.5f, 1), new(0, 22), new(48, 42));
                 _statusIcons[slot] = Fill(bubble, Color.white);
                 _statusIcons[slot].enabled = false;
+                var mark = Create(plate, "Stacks", new(1, 0), new(17, 13), new(23, 23));
+                var lime = new Color32(185, 255, 97, 255);
+                Fill(Create(mark, "Rim", center, new(0, 15), new(12, 4)), lime);
+                Fill(Create(mark, "Neck", center, new(0, 11), new(8, 5)), new Color32(92, 148, 51, 255));
+                Fill(mark, new Color32(22, 46, 35, 240));
+                Fill(Create(mark, "Base", center, new(0, -10), new(21, 2)), lime);
+                _stacks[slot] = layout.Label(mark, "", 18, lime);
+                mark.gameObject.SetActive(false);
                 var label = layout.Label(plate, "", 18, Color.white);
                 ConfigureName(label);
                 _names[slot] = label;
@@ -119,6 +128,12 @@ namespace Moba.Client
                     var icon = _statusIcons[slot];
                     icon.sprite = hero.StatusIcon;
                     icon.enabled = icon.sprite != null;
+                    var stacks = _stacks[slot];
+                    stacks.transform.parent.gameObject.SetActive(hero.MarkStacks > 0);
+                    if (hero.MarkStacks > 0)
+                    {
+                        stacks.SetText("{0}", hero.MarkStacks);
+                    }
                     var bar = _healthBars[slot];
                     int seconds = hero.RespawnSeconds;
                     var label = _respawnLabels[slot];

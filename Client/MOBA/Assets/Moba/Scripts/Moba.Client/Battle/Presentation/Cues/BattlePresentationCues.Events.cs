@@ -120,6 +120,32 @@ namespace Moba.Client
                             BattlePresentationPose.ToPose(after.Position, after.Direction)), now, restoring);
                     }
                 }
+                int oldArea = 0, newArea = 0;
+                while (oldArea < before.AreaCount || newArea < after.AreaCount)
+                {
+                    var left = oldArea < before.AreaCount ? before.Area(oldArea) : default;
+                    var right = newArea < after.AreaCount ? after.Area(newArea) : default;
+                    if (left.Id != right.Id)
+                    {
+                        bool added = left.Id == 0 || right.Id != 0 && right.Id < left.Id;
+                        var area = added ? right : left;
+                        Pulse(Find(Binding(area.AbilityId, area.NodeId)?.Active),
+                            added ? GameplayCueEvent.OnActive : GameplayCueEvent.Removed, AreaSource(i, area), now, restoring);
+                        if (added)
+                        {
+                            ++newArea;
+                        }
+                        else
+                        {
+                            ++oldArea;
+                        }
+                    }
+                    else
+                    {
+                        ++oldArea;
+                        ++newArea;
+                    }
+                }
                 ObserveBuffs(i, before, after, now, restoring);
                 ObserveProjectiles(i, before, after, frame, now, restoring);
             }

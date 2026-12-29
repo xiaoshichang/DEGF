@@ -1,7 +1,7 @@
 {
   "id": 100401,
   "name": "鸩毒入骨",
-  "description": "投出毒瓶，对区域内的敌人叠加毒素并降低其受治疗量。",
+  "description": "向区域投掷毒瓶。每秒每层造成 14 + 0.1 × 法强的魔法伤害，并降低 35% 受治疗量。最多叠加 3 层，重施后再生效 7 跳。",
   "targetType": "Point",
   "inputMode": "Aim",
   "indicatorType": "GroundCircle",
@@ -15,5 +15,63 @@
   "rechargeSeconds": 0,
   "shape": {
     "radius": 2.5
+  },
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "presentation": {
+    "windup": "Cue.Ability.VenomFlask",
+    "commit": "Cue.Ability.VenomSplash"
+  },
+  "graph": {
+    "variables": [
+      {
+        "name": "AP",
+        "type": "Number"
+      },
+      {
+        "name": "Enemy",
+        "type": "Target"
+      }
+    ],
+    "abilityWindupEndSeq": [
+      1,
+      2
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "ReadAttribute",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "attribute": "AbilityPower",
+        "output": "AP"
+      },
+      {
+        "id": 2,
+        "type": "ForEachEnemyInCircle",
+        "x": 304,
+        "y": 158,
+        "output": "Enemy",
+        "children": [
+          3
+        ]
+      },
+      {
+        "id": 3,
+        "type": "CreateBuff",
+        "x": 572,
+        "y": 158,
+        "source": "Enemy",
+        "buffId": 10040101,
+        "inputs": [
+          {
+            "name": "TickDamage",
+            "type": "Number",
+            "value": "14 + 0.1 * AP"
+          }
+        ]
+      }
+    ]
   }
 }

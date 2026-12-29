@@ -55,7 +55,7 @@
         "x": 304,
         "y": 24,
         "source": "Caster",
-        "bindToAction": true,
+        "lifetimeBinding": "Action",
         "inputs": [
           {
             "name": "ShieldDirection",

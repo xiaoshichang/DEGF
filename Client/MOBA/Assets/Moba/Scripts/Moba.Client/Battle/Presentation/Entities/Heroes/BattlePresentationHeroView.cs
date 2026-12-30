@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Moba.Battle;
 using UnityEngine;
 
@@ -12,9 +13,7 @@ namespace Moba.Client
         internal HeroDefinition Definition { get; }
         internal Animator Animator { get; }
         internal Sprite Icon { get; }
-        internal Sprite StatusIcon { get; set; }
-        internal int MarkStacks { get; set; }
-        internal int BleedStacks { get; set; }
+        internal readonly List<(string kind, Sprite icon, int stacks)> StatusIcons = new();
         internal float ManaFraction => (float)Attributes.Mana / Attributes.MaxMana;
         internal float ChannelRemaining { get; private set; }
         internal int RespawnSeconds { get; private set; }
@@ -38,6 +37,24 @@ namespace Moba.Client
             {
                 _highlight = Ring(localRing, .73f, .08f).transform;
             }
+        }
+
+        // 快照按实例创建顺序遍历。同类状态保留最早仍生效的位置，层数取单一来源的最高值。
+        internal void AddStatusIcon(string kind, Sprite icon, int stacks = 0)
+        {
+            for (int i = 0; i < StatusIcons.Count; ++i)
+            {
+                var current = StatusIcons[i];
+                if (current.kind == kind)
+                {
+                    if (stacks > current.stacks)
+                    {
+                        StatusIcons[i] = (kind, icon, stacks);
+                    }
+                    return;
+                }
+            }
+            StatusIcons.Add((kind, icon, stacks));
         }
 
         internal void SetPredicted(bool active)

@@ -12,9 +12,8 @@ namespace Moba.Client
     internal sealed class BattleHeroBillboards
     {
         internal readonly RectTransform[] Plates = new RectTransform[BattleSeat.Capacity];
-        private readonly Image[] _statusIcons = new Image[BattleSeat.Capacity];
-        private readonly TMP_Text[] _bleed = new TMP_Text[BattleSeat.Capacity];
-        private readonly TMP_Text[] _stacks = new TMP_Text[BattleSeat.Capacity];
+        private const float BarWidth = 90;
+        private readonly StatusRow[] _statuses = new StatusRow[BattleSeat.Capacity];
         private readonly TMP_Text[] _names = new TMP_Text[BattleSeat.Capacity];
         private readonly BattleHealthBar[] _healthBars = new BattleHealthBar[BattleSeat.Capacity];
         private readonly RectTransform[] _manaBars = new RectTransform[BattleSeat.Capacity];
@@ -36,23 +35,7 @@ namespace Moba.Client
                 var plate = Create(billboards, $"Hero {slot + 1}", center, Vector2.zero, new(172, 40));
                 plate.pivot = new(.5f, 0);
                 Fill(plate, navy);
-                var bubble = Create(plate, "Control", new(.5f, 1), new(0, 22), new(48, 42));
-                _statusIcons[slot] = Fill(bubble, Color.white);
-                _statusIcons[slot].enabled = false;
-                var mark = Create(plate, "Stacks", new(1, 0), new(17, 13), new(23, 23));
-                var lime = new Color32(185, 255, 97, 255);
-                Fill(Create(mark, "Rim", center, new(0, 15), new(12, 4)), lime);
-                Fill(Create(mark, "Neck", center, new(0, 11), new(8, 5)), new Color32(92, 148, 51, 255));
-                Fill(mark, new Color32(22, 46, 35, 240));
-                Fill(Create(mark, "Base", center, new(0, -10), new(21, 2)), lime);
-                _stacks[slot] = layout.Label(mark, "", 18, lime);
-                mark.gameObject.SetActive(false);
-                var bleed = Create(plate, "Bleed", new(0, 0), new(-17, 13), new(23, 23));
-                Fill(bleed, new Color32(78, 16, 25, 240));
-                Fill(Create(bleed, "Tip", center, new(0, 10), new(10, 10)), new Color32(235, 64, 49, 255));
-                bleed.GetChild(0).localRotation = Quaternion.Euler(0, 0, 45);
-                _bleed[slot] = layout.Label(bleed, "", 18, new Color32(255, 183, 151, 255));
-                bleed.gameObject.SetActive(false);
+                _statuses[slot] = new StatusRow(layout, plate);
                 var label = layout.Label(plate, "", 18, Color.white);
                 ConfigureName(label);
                 _names[slot] = label;
@@ -72,7 +55,7 @@ namespace Moba.Client
 
         private static RectTransform ResourceBar(RectTransform plate, string name, float y, float height, Color color)
         {
-            var track = Create(plate, name, new(.5f, 0), new(0, y), new(90, height));
+            var track = Create(plate, name, new(.5f, 0), new(0, y), new(BarWidth, height));
             Fill(track, new Color32(3, 11, 20, 255));
             var bar = Create(track, "Current", Vector2.zero, Vector2.zero, Vector2.zero);
             Fill(bar, color);
@@ -106,12 +89,89 @@ namespace Moba.Client
             label.overflowMode = TextOverflowModes.Ellipsis;
         }
 
-        // 锁定、追击、选敌提示跟在状态气泡上方，保留原有的血条点选区域。
-        internal float Height(int slot)
+        // 锁定、追击、选敌提示跟在图标行上方，保留原有的血条点选区域。
+        internal float Height(int slot) => Plates[slot].rect.height + _statuses[slot].Height;
+
+        private sealed class StatusRow
         {
-            var icon = _statusIcons[slot];
-            var rect = icon.rectTransform;
-            return Plates[slot].rect.height + (icon.enabled ? rect.anchoredPosition.y + rect.rect.yMax : 0);
+            private const float Size = 28, Gap = 3;
+            private readonly RectTransform _row;
+            private readonly List<Image> _controls = new();
+            private readonly TMP_Text _venom, _bleed;
+            internal float Height => _row.gameObject.activeSelf ? Size + Gap : 0;
+
+            internal StatusRow(PanelLayout layout, RectTransform plate)
+            {
+                var center = new Vector2(.5f, .5f);
+                _row = Create(plate, "Statuses", new(.5f, 1), new(0, Gap + Size / 2), new(BarWidth, Size));
+                var venom = Create(_row, "Venom", center, Vector2.zero, new(Size, Size));
+                var bottle = Create(venom, "Bottle", center, new(0, -3), new(26, 20));
+                var lime = new Color32(185, 255, 97, 255);
+                Fill(bottle, new Color32(22, 46, 35, 240));
+                Fill(Create(bottle, "Rim", center, new(0, 15), new(12, 4)), lime);
+                Fill(Create(bottle, "Neck", center, new(0, 11), new(8, 5)), new Color32(92, 148, 51, 255));
+                Fill(Create(bottle, "Base", center, new(0, -9), new(24, 2)), lime);
+                _venom = layout.Label(venom, "", 18, lime);
+                _venom.rectTransform.anchoredPosition = new(0, -2);
+
+                var bleed = Create(_row, "Bleed", center, Vector2.zero, new(Size, Size));
+                var drop = Create(bleed, "Drop", center, new(0, -3), new(26, 20));
+                Fill(drop, new Color32(78, 16, 25, 240));
+                var tip = Create(drop, "Tip", center, new(0, 10), new(10, 10));
+                Fill(tip, new Color32(235, 64, 49, 255));
+                tip.localRotation = Quaternion.Euler(0, 0, 45);
+                _bleed = layout.Label(bleed, "", 18, new Color32(255, 183, 151, 255));
+                _bleed.rectTransform.anchoredPosition = new(0, -2);
+                _row.gameObject.SetActive(false);
+            }
+
+            internal void Refresh(BattlePresentationHeroView hero)
+            {
+                var icons = hero.StatusIcons;
+                _row.gameObject.SetActive(icons.Count > 0);
+                if (icons.Count == 0)
+                {
+                    return;
+                }
+                // 从血条左端排起，超出血条宽度时整行居中展开。
+                float x = (Size - Mathf.Max(BarWidth, icons.Count * (Size + Gap) - Gap)) / 2;
+                int used = 0;
+                bool venom = false, bleed = false;
+                foreach (var (kind, icon, stacks) in icons)
+                {
+                    RectTransform rect;
+                    if (icon != null)
+                    {
+                        if (used == _controls.Count)
+                        {
+                            var bubble = Create(_row, "Control", new(.5f, .5f), Vector2.zero, new(Size, Size));
+                            var image = Fill(bubble, Color.white);
+                            image.preserveAspect = true;
+                            _controls.Add(image);
+                        }
+                        var control = _controls[used++];
+                        control.sprite = icon;
+                        control.enabled = true;
+                        rect = control.rectTransform;
+                    }
+                    else
+                    {
+                        venom |= kind == BattlePresentationCues.Venom;
+                        bleed |= kind == BattlePresentationCues.Bleed;
+                        var label = kind == BattlePresentationCues.Venom ? _venom : _bleed;
+                        label.SetText("{0}", stacks);
+                        rect = (RectTransform)label.transform.parent;
+                    }
+                    rect.anchoredPosition = new(x, 0);
+                    x += Size + Gap;
+                }
+                _venom.transform.parent.gameObject.SetActive(venom);
+                _bleed.transform.parent.gameObject.SetActive(bleed);
+                for (int i = used; i < _controls.Count; ++i)
+                {
+                    _controls[i].enabled = false;
+                }
+            }
         }
 
         internal void Refresh(Camera camera, BattlePresentation presentation)
@@ -132,21 +192,7 @@ namespace Moba.Client
                 {
                     RectTransformUtility.ScreenPointToLocalPointInRectangle(_body, screen, null, out var point);
                     plate.anchoredPosition = point;
-                    var icon = _statusIcons[slot];
-                    icon.sprite = hero.StatusIcon;
-                    icon.enabled = icon.sprite != null;
-                    var bleed = _bleed[slot];
-                    bleed.transform.parent.gameObject.SetActive(hero.BleedStacks > 0);
-                    if (hero.BleedStacks > 0)
-                    {
-                        bleed.SetText("{0}", hero.BleedStacks);
-                    }
-                    var stacks = _stacks[slot];
-                    stacks.transform.parent.gameObject.SetActive(hero.MarkStacks > 0);
-                    if (hero.MarkStacks > 0)
-                    {
-                        stacks.SetText("{0}", hero.MarkStacks);
-                    }
+                    _statuses[slot].Refresh(hero);
                     var bar = _healthBars[slot];
                     int seconds = hero.RespawnSeconds;
                     var label = _respawnLabels[slot];

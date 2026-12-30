@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using Assets.Scripts.DE.Client.Framework;
-using FixedNumerics;
 using Moba.Battle;
 using Moba.Share.Data;
 using UnityEngine;
@@ -20,7 +19,8 @@ namespace Moba.Client
         private readonly IReadOnlyDictionary<int, AbilityConfig> _skills;
         private readonly Dictionary<int, AbilityNodeConfig> _phaseNodes = new();
         private readonly Dictionary<(int skill, int node), PresentationBindings> _bindings = new();
-        private readonly Dictionary<int, (Sprite icon, int priority, bool stacked, bool bleed, PresentationBindings[] cues)> _buffs = new();
+        internal const string Venom = "Cue.Buff.Venom", Bleed = "Cue.Buff.Bleed";
+        private readonly Dictionary<int, (string control, Sprite icon, string mark, PresentationBindings[] cues)> _buffs = new();
         private Dictionary<CueKey, GameplayCueInstance> _active = new(), _next = new();
         // 同一持有者的连续激活区间保留首次实例和起点。当前来源、剩余时间每帧取自快照。
         private readonly Dictionary<(int slot, GameplayCueConfig cue), (uint id, double start)> _ownerOrigins = new();
@@ -69,8 +69,8 @@ namespace Moba.Client
                     icon = scene.Load<Sprite>(rule.IconPath);
                     icons.Add(rule.IconPath, icon);
                 }
-                _buffs.Add(buff.Id, (icon, rule?.Priority ?? 0, buff.MaxStacks > 1,
-                    buff.Presentation?.Active == "Cue.Buff.Bleed", BuffBindings(rule?.Presentation, buff.Presentation)));
+                var active = buff.Presentation?.Active;
+                _buffs.Add(buff.Id, (buff.Control, icon, active is Venom or Bleed ? active : null, BuffBindings(rule?.Presentation, buff.Presentation)));
             }
         }
 
@@ -228,44 +228,29 @@ namespace Moba.Client
         private void SampleBuffs(int slot, in BattleHeroState state, double seconds)
         {
             var hero = _entities.HeroAt(slot);
-            hero.StatusIcon = null;
-            hero.MarkStacks = 0;
-            hero.BleedStacks = 0;
+            hero.StatusIcons.Clear();
             if (state.BuffCount == 0)
             {
                 return;
             }
             var pose = Actor(slot);
-            int priority = -1;
-            FixedPoint latestStart = default;
             _ownerBuffs.Clear();
             for (int i = 0; i < state.BuffCount; ++i)
             {
                 var buff = state.Buff(i);
                 var binding = _buffs[buff.BuffId];
-                if (binding.stacked)
+                if (binding.mark != null)
                 {
-                    // 同英雄对局只显示本人施加的层数。其他观察者取单一来源的最高层数。
+                    // 同英雄对局只显示本人施加的层数。
                     var caster = _entities.GetHero(new BattleEntityId(buff.SourceId));
                     if (caster == _entities.LocalHero || caster.Definition.Id != _entities.LocalHero.Definition.Id)
                     {
-                        if (binding.bleed)
-                        {
-                            hero.BleedStacks = Math.Max(hero.BleedStacks, buff.Stacks);
-                        }
-                        else
-                        {
-                            hero.MarkStacks = Math.Max(hero.MarkStacks, buff.Stacks);
-                        }
+                        hero.AddStatusIcon(binding.mark, null, buff.Stacks);
                     }
                 }
-                // 同优先级取较晚生效者。快照按 ID 递增，同帧保留较小 ID。图标互斥不影响场景表现。
-                if (binding.icon != null && (binding.priority > priority ||
-                    binding.priority == priority && buff.Start > latestStart))
+                if (binding.icon != null)
                 {
-                    hero.StatusIcon = binding.icon;
-                    priority = binding.priority;
-                    latestStart = buff.Start;
+                    hero.AddStatusIcon(binding.control, binding.icon);
                 }
                 foreach (var layer in binding.cues)
                 {

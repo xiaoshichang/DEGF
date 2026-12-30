@@ -237,7 +237,7 @@ namespace Moba.Editor
                 float width = EditorGUIUtility.labelWidth;
                 EditorGUIUtility.labelWidth = 96;
                 var icon = string.IsNullOrEmpty(row.IconPath) ? null : AssetDatabase.LoadAssetAtPath<Sprite>("Assets/" + row.IconPath);
-                var selectedIcon = (Sprite)EditorGUILayout.ObjectField("头顶图标", icon, typeof(Sprite), false);
+                var selectedIcon = (Sprite)EditorGUILayout.ObjectField("血条图标", icon, typeof(Sprite), false);
                 if (selectedIcon != icon)
                 {
                     var path = AssetDatabase.GetAssetPath(selectedIcon);
@@ -261,7 +261,7 @@ namespace Moba.Editor
                 EditorGUIUtility.labelWidth = width;
                 EditorGUILayout.LabelField("状态表现（与技能节点的表现叠加）", EditorStyles.boldLabel);
                 PresentationCueEditorWindow.DrawBindings(ref row.Presentation, nameof(AbilityNodeKind.CreateBuff));
-                EditorGUILayout.LabelField("头顶只显示最高优先级的图标。同优先级显示较晚生效的状态。", EditorStyles.wordWrappedMiniLabel);
+                EditorGUILayout.LabelField("血条上方按状态出现顺序从左到右排列图标，同一状态只显示一次。", EditorStyles.wordWrappedMiniLabel);
             }
             EditorGUILayout.LabelField("勾选即禁止或打断。点击行名编辑该状态的其他设置。强制行为按优先级仲裁，净化仅供预览。", EditorStyles.wordWrappedMiniLabel);
         }

@@ -61,6 +61,12 @@ namespace Moba.Client
             {
                 var action = instance.Actions[index];
                 var source = instance.Source;
+                if (slot >= 0 && _entities.HeroAt(slot).Hidden ||
+                    source.Host == CueHost.Buff && _entities.HeroAt(source.Owner).Hidden)
+                {
+                    instance.Stop(index);
+                    continue;
+                }
                 var pose = source.Pose;
                 if (slot >= 0)
                 {

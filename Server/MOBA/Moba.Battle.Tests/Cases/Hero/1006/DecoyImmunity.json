@@ -1,0 +1,24 @@
+{
+  "milestones": ["M6-12", "M6-17"],
+  "intent": "替身爆炸只判定一次，冲锋中的张飞免疫恐惧。",
+  "flow": "张飞沿替身北侧冲锋，爆炸时正处于半径内。另一名张飞留在南侧。",
+  "expected": "冲锋者不受恐惧，冲锋结束后也不补发。南侧目标按时受到恐惧。",
+  "duration": 2.7,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1006, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [-4, 2]},
+    {"seat": 7, "heroId": 1001, "position": [0, -2]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill2"},
+    {"at": 1.2, "actor": 6, "op": "Cast", "slot": "Skill3", "target": {"direction": [1, 0]}}
+  ],
+  "checks": [
+    {"at": 1.6, "actor": 1, "areaCount": 0},
+    {"at": 1.6, "actor": 6, "phase": "Dashing", "controlImmune": true},
+    {"at": 1.6, "actor": 7, "buffs": [{"buffId": 10060202, "source": 1, "stacks": 1}]},
+    {"at": 2.1, "actor": 6, "position": [5, 2], "controlImmune": false, "buffs": []},
+    {"at": 2.2, "actor": 7, "buffs": [{"buffId": 10060202, "source": 1, "stacks": 1}]},
+    {"at": 2.6, "actor": 7, "buffs": []}
+  ]
+}

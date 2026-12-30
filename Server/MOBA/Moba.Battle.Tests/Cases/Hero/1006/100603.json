@@ -1,15 +1,16 @@
 {
+  "milestones": ["M6-01", "M6-04", "M6-16"],
   "intent": "验证左慈的「缩地成寸」在第 3 技能槽的输入和目标解析，预期配置为位移落点。",
   "flow": "提交轮盘选定的射程内落点 (2, 1)。",
-  "expected": "回执和施法意图都保留落点 (2, 1)，不锁定单位。",
+  "expected": "闪现到指定位置，获得短暂不可选中。首段后摇保留原技能 ID，三技能槽切换为点击返回。",
   "duration": 0.1,
   "initial": {
     "seed": 100,
     "heroes": [
-      { "seat": 1, "heroId": 1006, "position": [0, 0] },
-      { "seat": 2, "heroId": 1001, "position": [-2, 0] },
-      { "seat": 6, "heroId": 1002, "position": [2, 0] },
-      { "seat": 7, "heroId": 1003, "position": [4, 0] }
+      {"seat": 1, "heroId": 1006, "position": [0, 0]},
+      {"seat": 2, "heroId": 1001, "position": [-2, 0]},
+      {"seat": 6, "heroId": 1002, "position": [2, 0]},
+      {"seat": 7, "heroId": 1003, "position": [4, 0]}
     ]
   },
   "inputs": [
@@ -18,7 +19,7 @@
       "actor": 1,
       "op": "Cast",
       "slot": "Skill3",
-      "target": { "point": [2, 1] }
+      "target": {"point": [2, 1]}
     }
   ],
   "checks": [
@@ -39,7 +40,7 @@
       "command": 1,
       "result": "Accepted",
       "status": "Ready",
-      "resolved": { "point": [2, 1] }
+      "resolved": {"point": [2, 1]}
     },
     {
       "at": 0.01,
@@ -52,11 +53,29 @@
       "held": 0,
       "lock": null,
       "independent": [],
-      "fullMana": true,
-      "intent": "CastAbility",
-      "slot": "Skill3",
-      "target": { "point": [2, 1] },
-      "sequence": 1
+      "intent": null,
+      "actionCommand": 1,
+      "actionAbilityId": 100603,
+      "actionSlot": "Skill3",
+      "phase": "Recovery",
+      "position": [2, 1],
+      "mana": 290,
+      "skill3CooldownEnd": 22.0333,
+      "buffs": [
+        {"buffId": 10060301, "source": 1, "stacks": 1},
+        {"buffId": 10060302, "source": 1, "stacks": 1}
+      ],
+      "abilityOverrides": [
+        {"slot": "Skill3", "abilityId": 100604}
+      ],
+      "spec": {
+        "slot": "Skill3",
+        "id": 100604,
+        "inputMode": "Tap",
+        "targetType": "Self",
+        "indicator": "None",
+        "rangePolicy": "Reject"
+      }
     }
   ]
 }

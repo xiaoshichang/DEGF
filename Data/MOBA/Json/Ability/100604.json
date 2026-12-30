@@ -1,0 +1,39 @@
+{
+  "id": 100604,
+  "name": "缩地成寸·返回",
+  "description": "闪回缩地成寸的起点，遇墙停下。",
+  "targetType": "Self",
+  "inputMode": "Tap",
+  "indicatorType": "None",
+  "outOfRangePolicy": "Reject",
+  "castRange": 0,
+  "manaCost": 0,
+  "cooldownSeconds": 0,
+  "castPointSeconds": 0,
+  "recoverySeconds": 0.1,
+  "maxCharges": 0,
+  "rechargeSeconds": 0,
+  "tags": [
+    "Ability.Skill.Displacement.Blink"
+  ],
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "presentation": {
+    "commit": "Cue.Ability.Dash.Land"
+  },
+  "graph": {
+    "variables": [],
+    "abilityWindupEndSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "Blink",
+        "x": 304,
+        "y": 24,
+        "source": "OverrideBuff.Input.Origin"
+      }
+    ]
+  }
+}

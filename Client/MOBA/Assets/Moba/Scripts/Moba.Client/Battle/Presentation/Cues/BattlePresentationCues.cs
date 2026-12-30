@@ -19,12 +19,14 @@ namespace Moba.Client
         private readonly IReadOnlyDictionary<int, AbilityConfig> _skills;
         private readonly Dictionary<int, AbilityNodeConfig> _phaseNodes = new();
         private readonly Dictionary<(int skill, int node), PresentationBindings> _bindings = new();
-        internal const string Venom = "Cue.Buff.Venom", Bleed = "Cue.Buff.Bleed";
+        internal const string Venom = "Cue.Buff.Venom", Bleed = "Cue.Buff.Bleed", BladeMark = "Cue.Buff.BladeMark";
+        private readonly HashSet<int> _stealth = new();
         private readonly Dictionary<int, (string control, Sprite icon, string mark, PresentationBindings[] cues)> _buffs = new();
         private Dictionary<CueKey, GameplayCueInstance> _active = new(), _next = new();
         // 同一持有者的连续激活区间保留首次实例和起点。当前来源、剩余时间每帧取自快照。
         private readonly Dictionary<(int slot, GameplayCueConfig cue), (uint id, double start)> _ownerOrigins = new();
         private readonly Dictionary<GameplayCueConfig, BattleBuffState> _ownerBuffs = new();
+        private readonly Dictionary<uint, Pose> _areaOrigins = new();
 
         internal BattlePresentationCues(BattlePresentationSceneView scene, BattlePresentationEntityViews entities)
         {
@@ -70,7 +72,12 @@ namespace Moba.Client
                     icons.Add(rule.IconPath, icon);
                 }
                 var active = buff.Presentation?.Active;
-                _buffs.Add(buff.Id, (buff.Control, icon, active is Venom or Bleed ? active : null, BuffBindings(rule?.Presentation, buff.Presentation)));
+                if (Array.IndexOf(buff.Tags ?? Array.Empty<string>(), "State.Stealth") >= 0)
+                {
+                    _stealth.Add(buff.Id);
+                }
+                var mark = active is Venom or Bleed or BladeMark ? active : null;
+                _buffs.Add(buff.Id, (buff.Control, icon, mark, BuffBindings(rule?.Presentation, buff.Presentation)));
             }
         }
 
@@ -137,7 +144,7 @@ namespace Moba.Client
                     var cue = Find(Binding(area.AbilityId, area.NodeId)?.Active);
                     if (cue != null)
                     {
-                        Sustain(cue, AreaSource(i, area), frame.RenderSeconds, StepTime(area.Start), StepTime(area.End));
+                        Sustain(cue, AreaSource(i, area, state), frame.RenderSeconds, StepTime(area.Start), StepTime(area.End));
                     }
                 }
                 for (int j = 0; j < state.ProjectileCount; ++j)
@@ -210,10 +217,15 @@ namespace Moba.Client
                 action.TargetId == 0 ? -1 : HeroSlot(action.TargetId), dash || action.Phase == AbilityPhase.Channeling ? _phaseNodes[ability.Id].Id : 0);
         }
 
-        private GameplayCueParameters AreaSource(int slot, BattleAreaState area)
+        private GameplayCueParameters AreaSource(int slot, BattleAreaState area, in BattleHeroState caster)
         {
-            var center = BattlePresentationPose.ToWorld(area.Center);
-            return new GameplayCueParameters(CueHost.Area, slot, slot, new Pose(center, Quaternion.identity), center,
+            // 区域锁定创建帧朝向。中途接入没有创建帧时，取第一次看到该区域的权威朝向。
+            if (!_areaOrigins.TryGetValue(area.Id, out var origin))
+            {
+                origin = BattlePresentationPose.ToPose(area.Center, caster.Direction);
+                _areaOrigins.Add(area.Id, origin);
+            }
+            return new GameplayCueParameters(CueHost.Area, slot, slot, origin, origin.position,
                 (float)_skills[area.AbilityId].Shape.Radius, area.AbilityId, 0, nodeId: area.NodeId, instanceId: area.Id);
         }
 
@@ -228,6 +240,12 @@ namespace Moba.Client
         private void SampleBuffs(int slot, in BattleHeroState state, double seconds)
         {
             var hero = _entities.HeroAt(slot);
+            bool stealth = false;
+            for (int i = 0; i < state.BuffCount && !stealth; ++i)
+            {
+                stealth = _stealth.Contains(state.Buff(i).BuffId);
+            }
+            hero.SetStealth(stealth, _entities.LocalHero.TeamId);
             hero.StatusIcons.Clear();
             if (state.BuffCount == 0)
             {

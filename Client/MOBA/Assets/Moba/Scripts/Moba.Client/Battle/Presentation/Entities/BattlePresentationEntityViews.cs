@@ -84,6 +84,13 @@ namespace Moba.Client
         {
             _animations?.Dispose();
             _animations = null;
+            if (_heroes != null)
+            {
+                foreach (var hero in _heroes)
+                {
+                    hero?.RestoreMaterials();
+                }
+            }
             LocalHero = null;
             _entities.Clear();
             _heroes = null;

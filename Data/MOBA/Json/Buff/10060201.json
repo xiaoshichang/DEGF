@@ -1,0 +1,56 @@
+{
+  "id": 10060201,
+  "name": "幻身遁影",
+  "duration": 2,
+  "tags": [
+    "State.Stealth"
+  ],
+  "graph": {
+    "buffCreateSeq": [
+      1
+    ],
+    "buffBasicAttackRecoveryStartSeq": [
+      2
+    ],
+    "buffAbilityCommitSeq": [
+      2
+    ],
+    "buffDamageTakenSeq": [
+      3
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "AddModifier",
+        "x": 304,
+        "y": 24,
+        "attribute": "MoveSpeed",
+        "operation": "MultiplyAdditive",
+        "expression": "0.3"
+      },
+      {
+        "id": 2,
+        "type": "RemoveSelf",
+        "x": 864,
+        "y": 324
+      },
+      {
+        "id": 3,
+        "type": "Sequence",
+        "x": 304,
+        "y": 474,
+        "children": [
+          4,
+          2
+        ]
+      },
+      {
+        "id": 4,
+        "type": "Condition",
+        "x": 584,
+        "y": 474,
+        "expression": "IsDirect && HealthLost > 0"
+      }
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "milestones": ["M6-16"],
+  "intent": "飞刃穿过中路低墙，在最大射程折返。",
+  "flow": "左慈从 (17, 0) 朝正东出手。敌人在墙后的 (25, 0)，另一名敌人站在两段扫掠范围外。",
+  "expected": "飞刃穿墙后命中并继续飞到 (27, 0)，回程再次命中墙后目标，最终回到左慈处消失。",
+  "duration": 1.5,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1006, "position": [17, 0]},
+    {"seat": 6, "heroId": 1001, "position": [25, 0]},
+    {"seat": 7, "heroId": 1001, "position": [29, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}}
+  ],
+  "checks": [
+    {"at": 0.6, "actor": 6, "health": 1650},
+    {"at": 0.7, "actor": 6, "health": 1587, "buffs": [{"buffId": 10060101, "source": 1, "stacks": 1}]},
+    {"at": 0.8333, "actor": 1, "projectiles": [{"id": 1, "action": 1, "slot": "Skill1", "at": 0.2666, "step": [-0.6, 0], "position": [27, 0]}]},
+    {"at": 1, "actor": 6, "health": 1477, "buffs": []},
+    {"at": 1.4, "actor": 1, "projectiles": []},
+    {"at": 0.1, "actor": 7, "until": 1.5, "health": 1650, "buffs": []}
+  ]
+}

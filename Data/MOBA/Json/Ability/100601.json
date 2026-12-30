@@ -1,7 +1,7 @@
 {
   "id": 100601,
   "name": "回风仙刃",
-  "description": "飞刃去程施加刃印，回程追随施法者并再次命中敌人。",
+  "description": "掷出飞刃后追踪自身返回，每段对同一敌人造成一次 50 + 0.6 × 攻击力的物理伤害。去程施加 3 秒刃印，回程消耗自己的刃印，额外造成 40 + 0.4 × 攻击力的物理伤害。",
   "targetType": "Direction",
   "inputMode": "Aim",
   "indicatorType": "ReturnArrow",
@@ -15,5 +15,131 @@
   "rechargeSeconds": 0,
   "shape": {
     "width": 1.2
+  },
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "presentation": {
+    "commit": "Cue.Attack.ZuoCi.Release"
+  },
+  "graph": {
+    "variables": [
+      {
+        "name": "AD",
+        "type": "Number"
+      }
+    ],
+    "abilityWindupEndSeq": [
+      1,
+      2
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "ReadAttribute",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "attribute": "AttackDamage",
+        "output": "AD"
+      },
+      {
+        "id": 2,
+        "type": "CreateProjectile",
+        "x": 584,
+        "y": 24,
+        "projectileType": "Returning",
+        "speed": 18,
+        "range": 10,
+        "width": 1.2,
+        "limit": 10,
+        "onHit": 3,
+        "variables": [
+          {
+            "name": "Mark",
+            "type": "Number"
+          }
+        ],
+        "presentation": {
+          "active": "Cue.Projectile.ReturnBlade",
+          "hit": "Cue.Projectile.PiercingArrow.Hit"
+        }
+      },
+      {
+        "id": 3,
+        "type": "Branch",
+        "x": 864,
+        "y": 24,
+        "expression": "IsReturning",
+        "children": [
+          4,
+          8
+        ]
+      },
+      {
+        "id": 4,
+        "type": "Sequence",
+        "x": 1144,
+        "y": 24,
+        "children": [
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "id": 5,
+        "type": "ReadBuff",
+        "x": 1424,
+        "y": 24,
+        "source": "HitTarget",
+        "buffId": 10060101,
+        "attribute": "StackCount",
+        "output": "Mark"
+      },
+      {
+        "id": 6,
+        "type": "RemoveBuff",
+        "x": 1424,
+        "y": 174,
+        "source": "HitTarget",
+        "buffId": 10060101
+      },
+      {
+        "id": 7,
+        "type": "Damage",
+        "x": 1424,
+        "y": 324,
+        "source": "HitTarget",
+        "damageType": "Physical",
+        "expression": "50 + 0.6 * OwnerAbility.AD + Mark * (40 + 0.4 * OwnerAbility.AD)"
+      },
+      {
+        "id": 8,
+        "type": "Sequence",
+        "x": 1144,
+        "y": 474,
+        "children": [
+          9,
+          10
+        ]
+      },
+      {
+        "id": 9,
+        "type": "Damage",
+        "x": 1424,
+        "y": 474,
+        "source": "HitTarget",
+        "damageType": "Physical",
+        "expression": "50 + 0.6 * OwnerAbility.AD"
+      },
+      {
+        "id": 10,
+        "type": "CreateBuff",
+        "x": 1424,
+        "y": 624,
+        "source": "HitTarget",
+        "buffId": 10060101
+      }
+    ]
   }
 }

@@ -99,7 +99,9 @@ namespace Moba.Client
         {
             for (int slot = 0; slot < _heroes.Length; ++slot)
             {
-                _heroes[slot].anchoredPosition = LocalPoint(views.HeroAt(slot).Pose.Position);
+                var hero = views.HeroAt(slot);
+                _heroes[slot].gameObject.SetActive(!hero.Hidden);
+                _heroes[slot].anchoredPosition = LocalPoint(hero.Pose.Position);
             }
             // 透视镜头的四角投影为梯形。交给 RectMask2D 裁边，避免逐点限幅改变边线斜率。
             var bottomLeft = Corner(0, 0);

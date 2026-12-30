@@ -1,15 +1,16 @@
 {
+  "milestones": ["M6-01", "M6-04", "M6-17"],
   "intent": "验证左慈的「幻身遁影」在第 2 技能槽的输入和目标解析，预期配置为自身圆形。",
   "flow": "轻点技能，提交无目标的施法指令。",
-  "expected": "解析为施法者自身，保留施法意图且不显示单位锁定。",
+  "expected": "解析为自身，提交后立即进入隐身、获得加速并留下独立替身，不锁定单位。",
   "duration": 0.1,
   "initial": {
     "seed": 100,
     "heroes": [
-      { "seat": 1, "heroId": 1006, "position": [0, 0] },
-      { "seat": 2, "heroId": 1001, "position": [-2, 0] },
-      { "seat": 6, "heroId": 1002, "position": [2, 0] },
-      { "seat": 7, "heroId": 1003, "position": [4, 0] }
+      {"seat": 1, "heroId": 1006, "position": [0, 0]},
+      {"seat": 2, "heroId": 1001, "position": [-2, 0]},
+      {"seat": 6, "heroId": 1002, "position": [2, 0]},
+      {"seat": 7, "heroId": 1003, "position": [4, 0]}
     ]
   },
   "inputs": [
@@ -38,7 +39,7 @@
       "command": 1,
       "result": "Accepted",
       "status": "Ready",
-      "resolved": { "unit": 1 }
+      "resolved": {"unit": 1}
     },
     {
       "at": 0.01,
@@ -51,11 +52,18 @@
       "held": 0,
       "lock": null,
       "independent": [],
-      "fullMana": true,
-      "intent": "CastAbility",
-      "slot": "Skill2",
-      "target": { "unit": 1 },
-      "sequence": 1
+      "intent": null,
+      "actionCommand": 1,
+      "actionAbilityId": 100602,
+      "actionSlot": "Skill2",
+      "phase": "Recovery",
+      "mana": 310,
+      "moveSpeed": 9.88,
+      "skill2CooldownEnd": 14.0333,
+      "buffs": [
+        {"buffId": 10060201, "source": 1, "stacks": 1}
+      ],
+      "areaCount": 1
     }
   ]
 }

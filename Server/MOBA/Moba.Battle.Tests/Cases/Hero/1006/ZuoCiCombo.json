@@ -1,0 +1,44 @@
+{
+  "milestones": ["M6-16", "M6-17"],
+  "intent": "左慈闪现进场，留下替身后隐身后撤，停步投刃破隐，最后闪回起点。",
+  "flow": "0.8 秒向东闪现 6 米，1.6 秒留下替身。1.8 秒向西走，2.1 秒停下，2.3 秒向东掷刃。6 号位走近替身，7 号位中刃后向北避开回程。3.1 秒替身爆炸，回程飞刃击中正逃离的 6 号位。3.7 秒左慈闪回起点。",
+  "expected": "左慈与替身相隔约 3 米，飞刃从真身位置出手。两人都中去程，只有 6 号位被恐惧并被回程飞刃消耗刃印。7 号位的刃印自然到期。返回后左慈恢复原技能槽，三项冷却各自继续。",
+  "duration": 6.2,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1006, "position": [-2, 0]},
+    {"seat": 6, "heroId": 1001, "position": [7.5, 0]},
+    {"seat": 7, "heroId": 1001, "position": [8, 0.5]}
+  ]},
+  "inputs": [
+    {"at": 0.8, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [4, 0]}},
+    {"at": 1.6, "actor": 1, "op": "Cast", "slot": "Skill2"},
+    {"at": 1.8, "actor": 1, "op": "Move", "stick": [-127, 0]},
+    {"at": 2.1, "actor": 1, "op": "Move", "stick": [0, 0]},
+    {"at": 2.3, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+    {"at": 2.5, "actor": 6, "op": "Move", "stick": [-127, 0]},
+    {"at": 2.7, "actor": 6, "op": "Move", "stick": [0, 0]},
+    {"at": 2.9, "actor": 7, "op": "Move", "stick": [0, 127]},
+    {"at": 3.3, "actor": 7, "op": "Move", "stick": [0, 0]},
+    {"at": 3.7, "actor": 1, "op": "Cast", "slot": "Skill3", "overrideBuffInstanceId": 2}
+  ],
+  "checks": [
+    {"at": 0.8, "actor": 1, "position": [4, 0], "buffs": [{"buffId": 10060301, "source": 1, "stacks": 1}, {"buffId": 10060302, "source": 1, "stacks": 1}], "abilityOverrides": [{"slot": "Skill3", "abilityId": 100604}], "mana": 290},
+    {"at": 1.6, "actor": 1, "buffs": [{"buffId": 10060302, "source": 1, "stacks": 1}, {"buffId": 10060201, "source": 1, "stacks": 1}], "areaCount": 1, "moveSpeed": 9.88, "mana": 248},
+    {"at": 2.1, "actor": 1, "position": [1.036, 0], "buffs": [{"buffId": 10060302, "source": 1, "stacks": 1}, {"buffId": 10060201, "source": 1, "stacks": 1}], "areaCount": 1, "moveSpeed": 9.88},
+    {"at": 2.4, "actor": 1, "phase": "Windup", "buffs": [{"buffId": 10060302, "source": 1, "stacks": 1}, {"buffId": 10060201, "source": 1, "stacks": 1}], "abilityOverrides": [{"slot": "Skill3", "abilityId": 100604}], "position": [1.036, 0]},
+    {"at": 2.4666, "actor": 1, "phase": "Recovery", "projectileAbilities": [100601], "buffs": [{"buffId": 10060302, "source": 1, "stacks": 1}], "areaCount": 1, "moveSpeed": 7.6, "mana": 221, "position": [1.036, 0]},
+    {"at": 2.7, "actor": 6, "position": [6.2, 0], "health": 1587, "buffs": [{"buffId": 10060101, "source": 1, "stacks": 1}]},
+    {"at": 2.8333, "actor": 7, "health": 1587, "buffs": [{"buffId": 10060101, "source": 1, "stacks": 1}]},
+    {"at": 3.1, "actor": 1, "areaCount": 0, "buffs": [{"buffId": 10060302, "source": 1, "stacks": 1}]},
+    {"at": 3.1, "actor": 6, "buffs": [{"buffId": 10060101, "source": 1, "stacks": 1}, {"buffId": 10060202, "source": 1, "stacks": 1}], "health": 1587},
+    {"at": 3.1, "actor": 7, "health": 1587, "buffs": [{"buffId": 10060101, "source": 1, "stacks": 1}]},
+    {"at": 3.2333, "actor": 6, "health": 1477, "buffs": [{"buffId": 10060202, "source": 1, "stacks": 1}], "damageResult": {"abilityId": 100601, "source": 1, "type": "Physical", "raw": 176, "healthLost": 110}},
+    {"at": 3.3, "actor": 7, "until": 5.7, "health": 1587, "buffs": [{"buffId": 10060101, "source": 1, "stacks": 1}], "position": [8, 3.1]},
+    {"at": 3.3, "actor": 6, "position": [7.5, 0], "direction": [1, 0]},
+    {"actor": 1, "command": 6, "result": "Accepted", "status": "Ready", "resolved": {"unit": 1}},
+    {"at": 3.7, "actor": 1, "position": [-2, 0], "actionAbilityId": 100604, "actionCommand": 6, "abilityOverrides": [], "buffs": [], "projectiles": [], "mana": 229, "skill1CooldownEnd": 9.4666, "skill2CooldownEnd": 15.6, "skill3CooldownEnd": 22.8},
+    {"at": 4.1, "actor": 6, "health": 1477, "buffs": []},
+    {"at": 5.9, "actor": 7, "health": 1587, "buffs": []},
+    {"at": 6.2, "actor": 1, "position": [-2, 0], "spec": {"slot": "Skill3", "id": 100603, "inputMode": "Aim", "targetType": "Point", "indicator": "DashPoint", "rangePolicy": "ClampToRange"}}
+  ]
+}

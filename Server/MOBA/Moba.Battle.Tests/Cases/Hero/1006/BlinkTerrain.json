@@ -1,0 +1,23 @@
+{
+  "milestones": ["M6-16"],
+  "intent": "闪现遇墙按寻路半径截停，贴墙施放仍能成功。",
+  "flow": "两名左慈分别从墙前和贴墙位置向东闪现。目的地均越过墙面。",
+  "expected": "两次均成功提交，落点都在可行走边界。原地闪现也消耗法力、进入冷却并获得返回窗口。",
+  "duration": 0.5,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1006, "position": [17, 0]},
+    {"seat": 2, "heroId": 1006, "position": [19.4978, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [25, 0]}},
+    {"at": 0.1, "actor": 2, "op": "Cast", "slot": "Skill3", "target": {"point": [25, 0]}}
+  ],
+  "checks": [
+    {"actor": 1, "command": 1, "result": "Accepted", "status": "Ready", "resolved": {"point": [19.4978, 0]}},
+    {"actor": 2, "command": 1, "result": "Accepted", "status": "Ready", "resolved": {"point": [19.4978, 0]}},
+    {"at": 0.1, "actor": 1, "position": [19.4978, 0], "mana": 290, "skill3CooldownEnd": 22.1, "buffs": [{"buffId": 10060301, "source": 1, "stacks": 1}, {"buffId": 10060302, "source": 1, "stacks": 1}], "abilityOverrides": [{"slot": "Skill3", "abilityId": 100604}]},
+    {"at": 0.1, "actor": 2, "position": [19.4978, 0], "mana": 290, "skill3CooldownEnd": 22.1, "buffs": [{"buffId": 10060301, "source": 2, "stacks": 1}, {"buffId": 10060302, "source": 2, "stacks": 1}], "abilityOverrides": [{"slot": "Skill3", "abilityId": 100604}]},
+    {"at": 0.4, "actor": 1, "position": [19.4978, 0], "buffs": [{"buffId": 10060302, "source": 1, "stacks": 1}]},
+    {"at": 0.4, "actor": 2, "position": [19.4978, 0], "buffs": [{"buffId": 10060302, "source": 2, "stacks": 1}]}
+  ]
+}

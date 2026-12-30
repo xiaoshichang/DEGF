@@ -15,7 +15,7 @@
       "size": true,
       "seed": true,
       "heroes": 10,
-      "abilities": 41,
+      "abilities": 42,
       "bindings": true,
       "seats": [
         {

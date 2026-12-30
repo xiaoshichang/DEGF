@@ -77,7 +77,7 @@ namespace Moba.Client
                 live.Sample(Source, _phase, pose, scale, time, playbackRate);
             }
 
-            private void Stop(int index)
+            internal void Stop(int index)
             {
                 _live[index]?.Stop();
                 _live[index] = null;

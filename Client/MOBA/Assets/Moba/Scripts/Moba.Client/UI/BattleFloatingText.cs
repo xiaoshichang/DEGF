@@ -32,6 +32,10 @@ namespace Moba.Client
             {
                 var feedback = items[i];
                 int slot = feedback.Slot;
+                if (presentation.Entities.HeroAt(slot).Hidden)
+                {
+                    continue;
+                }
                 var origin = _origins[slot];
                 if (_used[slot] == 0)
                 {

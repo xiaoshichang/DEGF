@@ -1,7 +1,7 @@
 {
   "id": 100602,
   "name": "幻身遁影",
-  "description": "留下替身并隐身加速，利用替身恐惧敌人。",
+  "description": "原地留下替身，隐身 2 秒并提高 30% 移速。普攻出手、施放其他技能或受到直接伤害扣血时解除。替身 1.5 秒后爆开，恐惧半径 3 米内的敌人 1 秒。",
   "targetType": "Self",
   "inputMode": "Tap",
   "indicatorType": "SelfCircle",
@@ -15,5 +15,66 @@
   "rechargeSeconds": 0,
   "shape": {
     "radius": 3
+  },
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "graph": {
+    "variables": [
+      {
+        "name": "Enemy",
+        "type": "Target"
+      }
+    ],
+    "abilityWindupEndSeq": [
+      1,
+      2
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "CreateBuff",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "buffId": 10060201
+      },
+      {
+        "id": 2,
+        "type": "CreateArea",
+        "x": 584,
+        "y": 24,
+        "duration": 1.5,
+        "onDestroy": 3,
+        "presentation": {
+          "active": "Cue.Area.Decoy"
+        }
+      },
+      {
+        "id": 3,
+        "type": "ForEachEnemyInCircle",
+        "x": 864,
+        "y": 174,
+        "center": "AreaCenter",
+        "output": "Enemy",
+        "children": [
+          4
+        ]
+      },
+      {
+        "id": 4,
+        "type": "CreateBuff",
+        "x": 1144,
+        "y": 174,
+        "source": "Enemy",
+        "buffId": 10060202,
+        "inputs": [
+          {
+            "name": "Origin",
+            "type": "Vector",
+            "value": "AreaCenter"
+          }
+        ]
+      }
+    ]
   }
 }

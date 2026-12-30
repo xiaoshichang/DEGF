@@ -9,6 +9,8 @@ namespace Moba.Client
     {
         private Transform _highlight;
         internal BattlePresentationHeroPrediction Prediction { get; private set; }
+        private readonly List<(Renderer renderer, Material normal, Material faded)> _stealth = new();
+        internal bool Hidden => !Root.gameObject.activeSelf;
         internal int Slot { get; }
         internal HeroDefinition Definition { get; }
         internal Animator Animator { get; }
@@ -57,6 +59,53 @@ namespace Moba.Client
             StatusIcons.Add((kind, icon, stacks));
         }
 
+        // 敌方隐藏整个单位，替身和已发射的弹道由独立的场景 Cue 继续显示。
+        internal void SetStealth(bool active, int viewerTeam)
+        {
+            bool hide = active && TeamId != viewerTeam;
+            if (Hidden != hide)
+            {
+                Root.gameObject.SetActive(!hide);
+            }
+            if (!active || hide)
+            {
+                if (_stealth.Count > 0)
+                {
+                    RestoreMaterials();
+                }
+                return;
+            }
+            if (_stealth.Count != 0)
+            {
+                return;
+            }
+            foreach (var renderer in Model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var normal = renderer.sharedMaterial;
+                var faded = new Material(normal);
+                faded.SetFloat("_Surface", 1);
+                faded.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                faded.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                faded.SetFloat("_ZWrite", 0);
+                faded.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                faded.SetShaderPassEnabled("ShadowCaster", false);
+                faded.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                faded.SetColor("_BaseColor", new Color(.58f, 1, .95f, .42f));
+                _stealth.Add((renderer, normal, faded));
+                renderer.sharedMaterial = faded;
+            }
+        }
+
+        internal void RestoreMaterials()
+        {
+            foreach (var (renderer, normal, faded) in _stealth)
+            {
+                renderer.sharedMaterial = normal;
+                Object.Destroy(faded);
+            }
+            _stealth.Clear();
+        }
+
         internal void SetPredicted(bool active)
         {
             Prediction = active ? new BattlePresentationHeroPrediction(this) : null;
@@ -77,11 +126,12 @@ namespace Moba.Client
             SamplePose(frame.Heroes[Slot], frame.NextHeroes[Slot], frame.RenderAlpha, frame.RenderAlpha);
 
         internal Vector3 SamplePosition(in BattleHeroState from, in BattleHeroState to, float alpha) =>
-            Pose.SamplePosition(from.Position, to.Position, from.PathingRadius, alpha);
+            from.LastBlink != to.LastBlink && alpha < 1 ? BattlePresentationPose.ToWorld(from.Position)
+                : Pose.SamplePosition(from.Position, to.Position, from.PathingRadius, alpha);
 
         internal Pose SamplePose(in BattleHeroState from, in BattleHeroState to, float alpha, float rotationAlpha)
         {
-            if (from.LifeState == BattleLifeState.Dead && alpha < 1)
+            if ((from.LifeState == BattleLifeState.Dead || from.LastBlink != to.LastBlink) && alpha < 1)
             {
                 return BattlePresentationPose.ToPose(from.Position, from.Direction);
             }

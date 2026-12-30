@@ -1,0 +1,40 @@
+{
+  "milestones": ["M6-17"],
+  "intent": "替身按爆炸瞬间的距离筛选敌人，恐惧从替身位置向外驱赶。",
+  "flow": "左慈隐身后向北离开原点。两名敌人位于原点两侧，其中一人在半径边界，另一人拥有 50% 韧性。范围内有友军，另有一名敌人站在范围外。",
+  "expected": "爆炸时只恐惧两名圈内敌人，两人向相反方向逃离。韧性使第二人的恐惧提前半秒结束。左慈的隐身独立到期。",
+  "duration": 2.8,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1006, "position": [0, 0]},
+    {"seat": 2, "heroId": 1001, "position": [0, -2]},
+    {"seat": 6, "heroId": 1001, "position": [3, 0]},
+    {"seat": 7, "heroId": 1001, "position": [-2, 0]},
+    {"seat": 8, "heroId": 1001, "position": [0, -3.1]}
+  ], "setup": [
+    {"actor": 7, "op": "Add", "attribute": "Tenacity", "modifier": "AddBase", "magnitude": 0.5}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill2"},
+    {"at": 0.4, "actor": 1, "op": "Move", "stick": [0, 127]},
+    {"at": 0.9, "actor": 1, "op": "Move", "stick": [0, 0]},
+    {"at": 1.8, "actor": 6, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 2}}
+  ],
+  "checks": [
+    {"at": 0.2, "actor": 1, "areaCount": 1, "moveSpeed": 9.88, "buffs": [{"buffId": 10060201, "source": 1, "stacks": 1}]},
+    {"at": 1.5, "actor": 1, "position": [0, 4.94], "areaCount": 1},
+    {"at": 1.5666, "actor": 6, "buffs": [], "position": [3, 0]},
+    {"at": 1.6, "actor": 1, "areaCount": 0, "buffs": [{"buffId": 10060201, "source": 1, "stacks": 1}]},
+    {"at": 1.6, "actor": 6, "buffs": [{"buffId": 10060202, "source": 1, "stacks": 1}]},
+    {"at": 1.6, "actor": 7, "buffs": [{"buffId": 10060202, "source": 1, "stacks": 1}], "tenacity": 0.5},
+    {"actor": 6, "command": 1, "result": "ConflictRejected"},
+    {"at": 1.8, "actor": 6, "direction": [1, 0], "position": [4.3, 0], "intent": null},
+    {"at": 1.8, "actor": 7, "direction": [-1, 0], "position": [-3.3, 0]},
+    {"at": 2.0666, "actor": 7, "buffs": [{"buffId": 10060202, "source": 1, "stacks": 1}]},
+    {"at": 2.1, "actor": 7, "buffs": []},
+    {"at": 2.1, "actor": 1, "buffs": [], "moveSpeed": 7.6},
+    {"at": 2.5666, "actor": 6, "buffs": [{"buffId": 10060202, "source": 1, "stacks": 1}]},
+    {"at": 2.6, "actor": 6, "buffs": []},
+    {"at": 1.6, "actor": 2, "until": 2.8, "buffs": [], "position": [0, -2]},
+    {"at": 1.6, "actor": 8, "until": 2.8, "buffs": [], "position": [0, -3.1]}
+  ]
+}

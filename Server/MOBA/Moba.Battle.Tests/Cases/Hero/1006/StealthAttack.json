@@ -1,0 +1,28 @@
+{
+  "milestones": ["M6-17"],
+  "intent": "普攻在正式出手时解除隐身，原地替身继续计时。",
+  "flow": "左慈近身开隐，敌人尝试锁定。左慈普攻起手，出手后向西撤离。敌人仍在替身爆炸半径内。",
+  "expected": "敌人无法锁定隐身中的左慈。普攻前摇保留加速，出手解除隐身并造成伤害。替身到期仍恐惧敌人。",
+  "duration": 2.7,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1006, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [1.5, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill2"},
+    {"at": 0.3, "actor": 6, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 1}},
+    {"at": 0.4, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+    {"at": 0.7, "actor": 1, "op": "Move", "stick": [-127, 0]},
+    {"at": 1.2, "actor": 1, "op": "Move", "stick": [0, 0]}
+  ],
+  "checks": [
+    {"actor": 6, "command": 1, "result": "InvalidTarget", "failure": "TargetNotVisible"},
+    {"at": 0.4, "actor": 1, "phase": "Windup", "buffs": [{"buffId": 10060201, "source": 1, "stacks": 1}], "moveSpeed": 9.88},
+    {"at": 0.5333, "actor": 1, "buffs": [{"buffId": 10060201, "source": 1, "stacks": 1}], "areaCount": 1},
+    {"at": 0.6, "actor": 1, "buffs": [], "moveSpeed": 7.6, "areaCount": 1},
+    {"at": 0.6, "actor": 6, "health": 1597},
+    {"at": 1.6, "actor": 1, "areaCount": 0},
+    {"at": 1.6, "actor": 6, "buffs": [{"buffId": 10060202, "source": 1, "stacks": 1}]},
+    {"at": 2.6, "actor": 6, "buffs": []}
+  ]
+}

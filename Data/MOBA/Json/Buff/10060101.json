@@ -1,0 +1,7 @@
+{
+  "id": 10060101,
+  "name": "刃印",
+  "duration": 3,
+  "mergeSameSource": true,
+  "presentation": { "active": "Cue.Buff.BladeMark" }
+}

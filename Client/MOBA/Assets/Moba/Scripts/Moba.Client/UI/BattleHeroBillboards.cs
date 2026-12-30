@@ -98,6 +98,7 @@ namespace Moba.Client
             private readonly RectTransform _row;
             private readonly List<Image> _controls = new();
             private readonly TMP_Text _venom, _bleed;
+            private readonly RectTransform _mark;
             internal float Height => _row.gameObject.activeSelf ? Size + Gap : 0;
 
             internal StatusRow(PanelLayout layout, RectTransform plate)
@@ -122,6 +123,12 @@ namespace Moba.Client
                 tip.localRotation = Quaternion.Euler(0, 0, 45);
                 _bleed = layout.Label(bleed, "", 18, new Color32(255, 183, 151, 255));
                 _bleed.rectTransform.anchoredPosition = new(0, -2);
+                _mark = Create(_row, "BladeMark", center, Vector2.zero, new(Size, Size));
+                var seal = Create(_mark, "Seal", center, Vector2.zero, new(19, 19));
+                seal.localRotation = Quaternion.Euler(0, 0, 45);
+                Fill(seal, new Color32(8, 62, 64, 245));
+                Fill(Create(seal, "Edge", center, new(0, 0), new(4, 19)), new Color32(86, 245, 207, 255));
+                Fill(Create(seal, "Glint", center, new(0, 1), new(14, 3)), Color.white);
                 _row.gameObject.SetActive(false);
             }
 
@@ -136,7 +143,7 @@ namespace Moba.Client
                 // 从血条左端排起，超出血条宽度时整行居中展开。
                 float x = (Size - Mathf.Max(BarWidth, icons.Count * (Size + Gap) - Gap)) / 2;
                 int used = 0;
-                bool venom = false, bleed = false;
+                bool venom = false, bleed = false, mark = false;
                 foreach (var (kind, icon, stacks) in icons)
                 {
                     RectTransform rect;
@@ -154,6 +161,11 @@ namespace Moba.Client
                         control.enabled = true;
                         rect = control.rectTransform;
                     }
+                    else if (kind == BattlePresentationCues.BladeMark)
+                    {
+                        mark = true;
+                        rect = _mark;
+                    }
                     else
                     {
                         venom |= kind == BattlePresentationCues.Venom;
@@ -165,6 +177,7 @@ namespace Moba.Client
                     rect.anchoredPosition = new(x, 0);
                     x += Size + Gap;
                 }
+                _mark.gameObject.SetActive(mark);
                 _venom.transform.parent.gameObject.SetActive(venom);
                 _bleed.transform.parent.gameObject.SetActive(bleed);
                 for (int i = used; i < _controls.Count; ++i)
@@ -183,7 +196,7 @@ namespace Moba.Client
                 var plate = Plates[slot];
                 var hero = views.HeroAt(slot);
                 var screen = camera.WorldToScreenPoint(hero.Pose.Anchor(2.6f));
-                bool visible = screen.z > 0 && viewport.Contains(screen);
+                bool visible = !hero.Hidden && screen.z > 0 && viewport.Contains(screen);
                 if (plate.gameObject.activeSelf != visible)
                 {
                     plate.gameObject.SetActive(visible);

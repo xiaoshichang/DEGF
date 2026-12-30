@@ -130,13 +130,14 @@ namespace Moba.Client
                         bool added = left.Id == 0 || right.Id != 0 && right.Id < left.Id;
                         var area = added ? right : left;
                         Pulse(Find(Binding(area.AbilityId, area.NodeId)?.Active),
-                            added ? GameplayCueEvent.OnActive : GameplayCueEvent.Removed, AreaSource(i, area), now, restoring);
+                            added ? GameplayCueEvent.OnActive : GameplayCueEvent.Removed, AreaSource(i, area, after), now, restoring);
                         if (added)
                         {
                             ++newArea;
                         }
                         else
                         {
+                            _areaOrigins.Remove(area.Id);
                             ++oldArea;
                         }
                     }
@@ -316,6 +317,7 @@ namespace Moba.Client
             }
             _instant.Clear();
             _ownerOrigins.Clear();
+            _areaOrigins.Clear();
         }
 
         // 跳转只补采样仍可见的视觉动作。过往声音、自定义回调和震屏不重发。
@@ -339,11 +341,22 @@ namespace Moba.Client
                 Observe(replay.ReadState((ulong)i), replay.ReadState((ulong)(i - 1)), true);
             }
 
-            // 共享 Cue 可能比当前所有来源都早。沿各来源生效前一帧回溯，无需重放沿途事件。
             var heroes = replay.ReadState((ulong)step).Heroes;
             for (int slot = 0; slot < heroes.Length; ++slot)
             {
                 ref readonly var state = ref heroes[slot];
+                // 区域的创建可能早于瞬时动作回溯窗口，直接读取创建帧恢复朝向。
+                for (int i = 0; i < state.AreaCount; ++i)
+                {
+                    var area = state.Area(i);
+                    if (!_areaOrigins.ContainsKey(area.Id))
+                    {
+                        ulong start = (ulong)FixedMath.Ceil(area.Start * BattleInstance.FrameRate).ToLong();
+                        var direction = replay.ReadState(start).Heroes[slot].Direction;
+                        _areaOrigins.Add(area.Id, BattlePresentationPose.ToPose(area.Center, direction));
+                    }
+                }
+                // 共享 Cue 可能比当前所有来源都早。沿各来源生效前一帧回溯，无需重放沿途事件。
                 for (int i = 0; i < state.BuffCount; ++i)
                 {
                     var current = state.Buff(i);

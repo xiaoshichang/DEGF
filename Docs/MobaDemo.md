@@ -147,7 +147,7 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 
 ### 战斗技能操作
 
-[按钮](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleAbilityButton.cs)按槽位读取本局技能配置。[本地控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAbilityInputController.cs) 保存手势和预览，确认后提交[标准战斗指令](Protocol/MobaBattleInput.md#客户端发送)。本机预览施法范围，提交后显示服务器锁定和追击状态。张飞、太史慈、张角、贾诩和徐晃的十五个主动技能均已接入[技能节点图](#技能节点图)，其他英雄的主动技能目前只提交请求。
+[按钮](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleAbilityButton.cs)按槽位读取本局技能配置。[本地控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAbilityInputController.cs) 保存手势和预览，确认后提交[标准战斗指令](Protocol/MobaBattleInput.md#客户端发送)。本机预览施法范围，提交后显示服务器锁定和追击状态。张飞、太史慈、张角、贾诩、徐晃和左慈的十八个主动技能均已接入[技能节点图](#技能节点图)，其他英雄的主动技能目前只提交请求。
 
 | 按钮提示 | 操作 |
 | --- | --- |
@@ -556,6 +556,14 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 **[浴血长驱](../Data/MOBA/Json/Ability/100502.json)**　独立开关在前摇结束入口给自己创建一份 `lifetimeBinding = Toggle` 的[强化 Buff](../Data/MOBA/Json/Buff/10050201.json)。开启扣 20 法力，加 25 攻击和 30% 攻速。Buff 的 `duration` 为续费间隔，`End` 表示下次续费时间。每满 1 秒先回蓝再尝试扣 20，成功只延长有效期。主动关闭免费，续费不足保留余额，关闭或死亡时撤销加成并开始 3 秒冷却。开启期间 `OnBasicAttackHit` 按 `HealthLost * 0.25` 治疗自身。流血和技能伤害不触发吸血。
 
 **[斧下授首](../Data/MOBA/Json/Ability/100503.json)**　追击至 3 米内，前摇结束时锁定攻击力。主动技能在提交序列中读取 `Target1` 的 `MaxHealth` 或 `Health` 时，从该节点起进入结算队列。劈砍按本笔结算前的已损生命造成 `130 + 0.8 * AD + 0.15 * (MaxHP - HP)` 真实伤害。直接击杀时重置 30 秒冷却，10 秒内至多成功一次。
+
+**左慈的[回风仙刃](../Data/MOBA/Json/Ability/100601.json)**　出手时记录攻击力。飞刃直飞 10 米后追踪左慈返回，施法者死亡时消失。去程和回程对每个敌人各造成一次 `50 + 0.6 * AD` 物理伤害。去程施加 3 秒[刃印](../Data/MOBA/Json/Buff/10060101.json)，回程读取并移除本人施加的刃印，有印时额外造成 `40 + 0.4 * AD` 物理伤害。
+
+**[幻身遁影](../Data/MOBA/Json/Ability/100602.json)**　[隐身](../Data/MOBA/Json/Buff/10060201.json) 2 秒并提高 30% 移速。敌方无法新锁定，已发射的追踪弹仍可命中。普攻出手、提交其他技能或直接伤害造成实际扣血时破隐。原地替身是独立区域，不能被选中或攻击，破隐后仍保留。1.5 秒后对半径 3 米内的敌人施加 1 秒[恐惧](../Data/MOBA/Json/Buff/10060202.json)，强制远离爆心，受控制免疫和韧性影响。
+
+**[缩地成寸](../Data/MOBA/Json/Ability/100603.json)**　首段记录起点，向瞄准位置闪现最多 6 米，[不可选中](../Data/MOBA/Json/Buff/10060301.json) 0.2 秒。锁定弹失效，方向与范围伤害仍可命中。3 秒内再次点击可免费返回起点，返回距离不受首段射程限制。两段均遇墙截停，受位移权限限制。仅首段扣蓝、开始冷却并获得不可选中。
+
+首段把闪现前的位置传给[缩地返回 Buff](../Data/MOBA/Json/Buff/10060302.json) 的 `Origin`。Buff 在 `OnCreate` 将 `Skill3` 覆盖为[缩地成寸·返回 100604](../Data/MOBA/Json/Ability/100604.json)。返回使用独立的 `Tap` 技能图，提交成功时 Buff 在 `OnAbilityCommit` 检查 `IsOverride` 并执行 `RemoveSelf`，随后 `Blink` 读取 `OverrideBuff.Input.Origin`。返回请求被控制拒绝时，窗口继续计时。
 
 ### 独立 Buff 配置
 

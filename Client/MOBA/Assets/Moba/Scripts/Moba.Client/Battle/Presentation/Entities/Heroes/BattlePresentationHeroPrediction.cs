@@ -29,7 +29,7 @@ namespace Moba.Client
             in BattleHeroState previous, in BattleHeroState current, float alpha)
         {
             // 追击播放权威轨迹，收到新位置是正常前进。切换时间轴时在 Render 按实际显示位置衔接。
-            if (oldCurrent.LifeState != current.LifeState || current.LifeState == BattleLifeState.Dead)
+            if (oldCurrent.LastBlink != current.LastBlink || oldCurrent.LifeState != current.LifeState || current.LifeState == BattleLifeState.Dead)
             {
                 ResetCorrection();
                 return 0;

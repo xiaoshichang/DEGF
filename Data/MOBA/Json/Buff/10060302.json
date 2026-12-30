@@ -1,0 +1,53 @@
+{
+  "id": 10060302,
+  "name": "缩地返回",
+  "duration": 3,
+  "mergeSameSource": true,
+  "graph": {
+    "buffCreateSeq": [
+      5
+    ],
+    "nodes": [
+      {
+        "id": 5,
+        "type": "AddAbilityOverride",
+        "x": 304,
+        "y": 24,
+        "abilityId": 100604,
+        "slot": "Skill3"
+      },
+      {
+        "id": 6,
+        "type": "Sequence",
+        "x": 304,
+        "y": 219,
+        "children": [
+          7,
+          8
+        ]
+      },
+      {
+        "id": 7,
+        "type": "Condition",
+        "x": 572,
+        "y": 219,
+        "expression": "IsOverride"
+      },
+      {
+        "id": 8,
+        "type": "RemoveSelf",
+        "x": 840,
+        "y": 219
+      }
+    ],
+    "inputs": [
+      {
+        "name": "Origin",
+        "type": "Vector"
+      }
+    ],
+    "buffAbilityCommitSeq": [
+      6
+    ]
+  }
+}

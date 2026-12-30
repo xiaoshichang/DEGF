@@ -1,0 +1,23 @@
+{
+  "milestones": ["M6-16"],
+  "intent": "左慈阵亡时销毁在途飞刃。",
+  "flow": "去程命中近处目标后左慈阵亡，远处目标仍在原弹道上。",
+  "expected": "飞刃立即消失，近处目标不再受到回程伤害，远处目标全程无伤。",
+  "duration": 1.5,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1006, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [4, 0]},
+    {"seat": 7, "heroId": 1001, "position": [8, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+    {"at": 0.5, "actor": 6, "op": "Kill", "target": {"unit": 1}}
+  ],
+  "checks": [
+    {"at": 0.4333, "actor": 6, "buffs": [{"buffId": 10060101, "source": 1, "stacks": 1}], "health": 1587},
+    {"at": 0.4333, "actor": 1, "projectileAbilities": [100601]},
+    {"at": 0.5, "actor": 1, "lifeState": "Dead", "projectiles": []},
+    {"at": 0.5, "actor": 6, "until": 1.5, "health": 1587},
+    {"at": 0.5, "actor": 7, "until": 1.5, "health": 1650, "buffs": []}
+  ]
+}

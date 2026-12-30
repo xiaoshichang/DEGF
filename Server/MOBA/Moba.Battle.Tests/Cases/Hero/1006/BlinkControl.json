@@ -1,0 +1,30 @@
+{
+  "milestones": ["M6-16"],
+  "intent": "受控时返回被拒绝，解控后仍能在原窗口内返回一次。",
+  "flow": "首段落地后依次定身和沉默，分别尝试返回。解除控制后再按两次返回。",
+  "expected": "两次被控均保留覆盖和原点，第一次有效返回立即消费覆盖。重复指令失效。",
+  "duration": 0.95,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1006, "position": [0, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [4, 0]}},
+    {"at": 0.3, "actor": 1, "op": "ActivateStatus", "type": "Root"},
+    {"at": 0.4, "actor": 1, "op": "Cast", "slot": "Skill3", "overrideBuffInstanceId": 2},
+    {"at": 0.5, "actor": 1, "op": "DeactivateStatus", "type": "Root"},
+    {"at": 0.5, "actor": 1, "op": "ActivateStatus", "type": "Silence"},
+    {"at": 0.6, "actor": 1, "op": "Cast", "slot": "Skill3", "overrideBuffInstanceId": 2},
+    {"at": 0.7, "actor": 1, "op": "DeactivateStatus", "type": "Silence"},
+    {"at": 0.8, "actor": 1, "op": "Cast", "slot": "Skill3", "overrideBuffInstanceId": 2},
+    {"at": 0.9, "actor": 1, "op": "Cast", "slot": "Skill3", "overrideBuffInstanceId": 2}
+  ],
+  "checks": [
+    {"actor": 1, "command": 2, "result": "ConflictRejected"},
+    {"actor": 1, "command": 3, "result": "ConflictRejected"},
+    {"at": 0.4, "actor": 1, "until": 0.7, "position": [4, 0], "abilityOverrides": [{"slot": "Skill3", "abilityId": 100604}], "buffs": [{"buffId": 10060302, "source": 1, "stacks": 1}], "mana": 290},
+    {"actor": 1, "command": 4, "result": "Accepted", "status": "Ready", "resolved": {"unit": 1}},
+    {"at": 0.8, "actor": 1, "actionAbilityId": 100604, "position": [0, 0], "abilityOverrides": [], "buffs": [], "mana": 290},
+    {"actor": 1, "command": 5, "result": "StaleOperation"},
+    {"at": 0.9, "actor": 1, "position": [0, 0], "skill3CooldownEnd": 22.1}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": 10060202,
+  "name": "替身惊惧",
+  "duration": 1,
+  "control": "Fear",
+  "graph": {
+    "inputs": [
+      {
+        "name": "Origin",
+        "type": "Vector"
+      }
+    ],
+    "nodes": []
+  }
+}

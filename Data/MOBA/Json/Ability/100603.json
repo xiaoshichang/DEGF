@@ -1,7 +1,7 @@
 {
   "id": 100603,
   "name": "缩地成寸",
-  "description": "闪现至指定位置并短暂不可选中，限时内可返回原点。",
+  "description": "向指定落点闪现最多 6 米，遇墙停下。首段不可选中 0.2 秒。3 秒内可再次点击免费返回原点，返回途中也会被墙阻挡。",
   "targetType": "Point",
   "inputMode": "Aim",
   "indicatorType": "DashPoint",
@@ -15,5 +15,64 @@
   "rechargeSeconds": 0,
   "tags": [
     "Ability.Skill.Displacement.Blink"
-  ]
+  ],
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "presentation": {
+    "commit": "Cue.Ability.Dash.Land"
+  },
+  "graph": {
+    "variables": [
+      {
+        "name": "Origin",
+        "type": "Vector"
+      }
+    ],
+    "abilityWindupEndSeq": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "ReadPosition",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "output": "Origin"
+      },
+      {
+        "id": 2,
+        "type": "Blink",
+        "x": 584,
+        "y": 24,
+        "source": "CastVector"
+      },
+      {
+        "id": 3,
+        "type": "CreateBuff",
+        "x": 864,
+        "y": 24,
+        "source": "Caster",
+        "buffId": 10060301
+      },
+      {
+        "id": 4,
+        "type": "CreateBuff",
+        "x": 1144,
+        "y": 24,
+        "source": "Caster",
+        "buffId": 10060302,
+        "inputs": [
+          {
+            "name": "Origin",
+            "type": "Vector",
+            "value": "Origin"
+          }
+        ]
+      }
+    ]
+  }
 }

@@ -1,0 +1,25 @@
+{
+  "milestones": ["M6-16"],
+  "intent": "左慈移动后飞刃追踪当前位置，单程命中按有无本人刃印结算。",
+  "flow": "去程命中 6 号位后向北闪现 6 米。7 号位站在折返方向的中点，只有回程能命中。",
+  "expected": "6 号位仅吃去程伤害，刃印到期消失。7 号位没有刃印，只受到一次基础伤害。",
+  "duration": 3.6,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1006, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [4, 0]},
+    {"seat": 7, "heroId": 1001, "position": [5, 3]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+    {"at": 0.6, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [0, 6]}}
+  ],
+  "checks": [
+    {"at": 0.5, "actor": 6, "health": 1587, "buffs": [{"buffId": 10060101, "source": 1, "stacks": 1}]},
+    {"at": 0.6, "actor": 1, "position": [0, 6]},
+    {"at": 0.8333, "actor": 7, "health": 1650, "buffCount": 0},
+    {"at": 1.6, "actor": 7, "health": 1587, "buffs": []},
+    {"at": 1.6, "actor": 1, "projectiles": []},
+    {"at": 3.4, "actor": 6, "health": 1587, "buffs": [{"buffId": 10060101, "source": 1, "stacks": 1}]},
+    {"at": 3.4333, "actor": 6, "health": 1587, "buffs": []}
+  ]
+}

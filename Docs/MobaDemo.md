@@ -147,7 +147,7 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 
 ### 战斗技能操作
 
-[按钮](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleAbilityButton.cs)按槽位读取本局技能配置。[本地控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAbilityInputController.cs) 保存手势和预览，确认后提交[标准战斗指令](Protocol/MobaBattleInput.md#客户端发送)。本机预览施法范围，提交后显示服务器锁定和追击状态。张飞、太史慈、张角和贾诩的十二个主动技能均已接入[技能节点图](#技能节点图)，其他英雄的主动技能目前只提交请求。
+[按钮](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleAbilityButton.cs)按槽位读取本局技能配置。[本地控制器](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/BattleAbilityInputController.cs) 保存手势和预览，确认后提交[标准战斗指令](Protocol/MobaBattleInput.md#客户端发送)。本机预览施法范围，提交后显示服务器锁定和追击状态。张飞、太史慈、张角、贾诩和徐晃的十五个主动技能均已接入[技能节点图](#技能节点图)，其他英雄的主动技能目前只提交请求。
 
 | 按钮提示 | 操作 |
 | --- | --- |
@@ -549,6 +549,12 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 **[疑兵迷烟](../Data/MOBA/Json/Ability/100402.json)**　距离 8 米，半径 3.5 米，持续 4 秒。敌人进入时受到[致盲](../Data/MOBA/Json/Buff/10040201.json)，离开立即解除。重叠区域各自计时。被免控拒绝的致盲会在免控结束且目标仍在圈内时重新尝试。施法结束后区域独立存在，不影响视野和选敌。
 
 **[毒发攻心](../Data/MOBA/Json/Ability/100403.json)**　距离 8 米。`ReadBuff` 将本人施加的鸩毒层数写入 `PoisonStacks`，`RemoveBuff` 移除该实例，然后造成 `80 + 0.4 * AP + PoisonStacks * (60 + 0.2 * AP)` 派生魔法伤害。无毒时只造成基础伤害。满 3 层以提交时目标位置为中心，向 3 米内的其他敌人各施加一层同一 Buff，不递归传播。
+
+**徐晃的[普攻](../Data/MOBA/Json/Ability/100500.json)与[开山横斩](../Data/MOBA/Json/Ability/100501.json)**　普攻天然附带[流血](../Data/MOBA/Json/Buff/10050101.json)。横斩攻击前方 120°、4 米内的敌人。距离小于 2.5 米造成 `60 + 0.6 * AD` 物理伤害，其余造成 `100 + AD` 物理伤害并附带同一种流血。两者都在 `Damage.OnApplied` 施加，同一徐晃对同一目标的普攻和横斩共用一份流血，最多 3 层。流血在每次 `OnApply` 时通过 `ReadAttribute` 节点，将施加者当前攻击力写入局部变量 `AD`。每秒造成 `AD * 0.15 * StackCount` 物理伤害。再次施加时更新所有层的攻击力，保留下次跳伤时间并重置为 4 跳，满层也会刷新。仅开关浴血长驱不会改变现有流血伤害。
+
+**[浴血长驱](../Data/MOBA/Json/Ability/100502.json)**　独立开关在前摇结束入口给自己创建一份 `lifetimeBinding = Toggle` 的[强化 Buff](../Data/MOBA/Json/Buff/10050201.json)。开启扣 20 法力，加 25 攻击和 30% 攻速。Buff 的 `duration` 为续费间隔，`End` 表示下次续费时间。每满 1 秒先回蓝再尝试扣 20，成功只延长有效期。主动关闭免费，续费不足保留余额，关闭或死亡时撤销加成并开始 3 秒冷却。开启期间 `OnBasicAttackHit` 按 `HealthLost * 0.25` 治疗自身。流血和技能伤害不触发吸血。
+
+**[斧下授首](../Data/MOBA/Json/Ability/100503.json)**　追击至 3 米内，前摇结束时锁定攻击力。主动技能在提交序列中读取 `Target1` 的 `MaxHealth` 或 `Health` 时，从该节点起进入结算队列。劈砍按本笔结算前的已损生命造成 `130 + 0.8 * AD + 0.15 * (MaxHP - HP)` 真实伤害。直接击杀时重置 30 秒冷却，10 秒内至多成功一次。
 
 ### 独立 Buff 配置
 
@@ -1038,6 +1044,7 @@ dotnet test Server/MOBA/Moba.Battle.Tests --filter "AbilityId=100703"
 | M6-11 | [张飞护盾场景](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1001/) | 近远程正面判定、分盾吸收、破盾反伤、松手和五秒到期 |
 | M6-12 | [张飞控制场景](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1001/) | 嘲讽范围和交接、韧性、单人推行、撞墙和冲锋免控 |
 | M6-12、M6-13 | [张角技能场景](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1003/)、[三技能连招](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1003/ZhangJiaoCombo.json) | 弹射顺序和衰减、沉默（`silenced`）与减抗分别到期、逐跳选敌和中断 |
+| M6-14、M6-15 | [徐晃技能场景](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1005/)、[双目标连招](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1005/XuHuangCombo.json) | 横斩分区、流血叠层与刷新、开关续费、普攻吸血、追击、直接击杀归属和 10 秒刷新间隔 |
 
 从 REPLAYS 打开 [DeathAndRespawnAnimation.json](../Server/MOBA/Moba.Battle.Tests/Cases/Animation/DeathAndRespawnAnimation.json) 可观察跑步、倒地与复活。路径追加 `#1` 可观察复活当步再次致死。用 [SettlementRoundTrip.json](../Server/MOBA/Moba.Battle.Tests/Contracts/Replay/SettlementRoundTrip.json) 检查录制后重算的状态与事件是否逐步匹配实际编码的快照。该文件属于契约测试，由测试驱动执行。
 

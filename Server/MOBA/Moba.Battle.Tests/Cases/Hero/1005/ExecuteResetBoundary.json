@@ -1,0 +1,30 @@
+{
+  "milestones": ["M6-15"],
+  "intent": "斧下授首在两次直接击杀正好相隔 10 秒时再次重置。",
+  "flow": "第一次击杀后等待 9.7 秒，再对第二名残血敌人起手，前摇结束时距上次击杀恰好 10 秒。",
+  "expected": "按正式击杀时刻计算间隔。第二击起手时仍在限制期内，命中时已能重置，第三次施放成功。",
+  "duration": 11.3,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1005, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [2, 0]},
+    {"seat": 7, "heroId": 1001, "position": [-2, 0]},
+    {"seat": 8, "heroId": 1001, "position": [0, 2]}
+  ], "setup": [
+    {"actor": 6, "op": "Damage", "amount": 1500},
+    {"actor": 7, "op": "Damage", "amount": 1500}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"unit": 6}},
+    {"at": 10.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"unit": 7}},
+    {"at": 10.8, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"unit": 8}}
+  ],
+  "checks": [
+    {"at": 0.4, "actor": 6, "lifeState": "Dead", "killer": 1, "damageResult": {"source": 1, "abilityId": 100503, "type": "True", "raw": 431.8, "healthLost": 150, "lethal": true, "overkill": 281}},
+    {"at": 0.4, "actor": 1, "mana": 320, "skill3CooldownEnd": 0.4},
+    {"at": 10.1, "actor": 1, "phase": "Windup", "actionTarget": {"unit": 7}},
+    {"at": 10.4, "actor": 7, "lifeState": "Dead", "killer": 1, "damageResult": {"source": 1, "abilityId": 100503, "type": "True", "raw": 431.8, "healthLost": 150, "lethal": true}},
+    {"at": 10.4, "actor": 1, "mana": 320, "skill3CooldownEnd": 10.4},
+    {"at": 11.1, "actor": 8, "health": 1444, "damageResult": {"source": 1, "abilityId": 100503, "type": "True", "raw": 206.8, "healthLost": 206, "lethal": false}},
+    {"at": 11.1, "actor": 1, "skill3CooldownEnd": 41.1}
+  ]
+}

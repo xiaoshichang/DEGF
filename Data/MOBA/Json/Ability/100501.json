@@ -1,7 +1,7 @@
 {
   "id": 100501,
   "name": "开山横斩",
-  "description": "沿移动方向挥斧攻击扇形区域，外圈斧刃使敌人流血。",
+  "description": "朝移动方向挥斧，攻击前方 120° 扇形。内圈造成 60 + 0.6 × 攻击力的物理伤害，2.5 至 4 米的外圈造成 100 + 攻击力的物理伤害并附加一层流血。流血与普攻共享，最多 3 层。每秒每层造成攻击力 15% 的物理伤害。每次施加时，所有层按当前攻击力重新计算并刷新为 4 跳，满层也可刷新。",
   "targetType": "Direction",
   "inputMode": "MoveTap",
   "indicatorType": "Sector",
@@ -16,5 +16,89 @@
   "shape": {
     "angleDegrees": 120,
     "innerRadius": 2.5
+  },
+  "presentation": {
+    "windup": "Cue.Ability.CleaveWindup",
+    "commit": "Cue.Ability.Cleave"
+  },
+  "graph": {
+    "variables": [
+      {
+        "name": "AD",
+        "type": "Number"
+      },
+      {
+        "name": "Enemy",
+        "type": "Target"
+      },
+      {
+        "name": "Distance",
+        "type": "Number"
+      }
+    ],
+    "abilityWindupEndSeq": [
+      1,
+      2
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "ReadAttribute",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "attribute": "AttackDamage",
+        "output": "AD"
+      },
+      {
+        "id": 2,
+        "type": "ForEachEnemyInSector",
+        "x": 304,
+        "y": 176,
+        "output": "Enemy",
+        "distanceOutput": "Distance",
+        "children": [
+          3
+        ]
+      },
+      {
+        "id": 3,
+        "type": "Branch",
+        "x": 584,
+        "y": 176,
+        "expression": "Distance >= InnerRadius",
+        "children": [
+          4,
+          6
+        ]
+      },
+      {
+        "id": 4,
+        "type": "Damage",
+        "x": 864,
+        "y": 176,
+        "source": "Enemy",
+        "damageType": "Physical",
+        "expression": "100 + AD",
+        "onApplied": 5
+      },
+      {
+        "id": 5,
+        "type": "CreateBuff",
+        "x": 1144,
+        "y": 176,
+        "source": "HitTarget",
+        "buffId": 10050101
+      },
+      {
+        "id": 6,
+        "type": "Damage",
+        "x": 864,
+        "y": 328,
+        "source": "Enemy",
+        "damageType": "Physical",
+        "expression": "60 + 0.6 * AD"
+      }
+    ]
   }
 }

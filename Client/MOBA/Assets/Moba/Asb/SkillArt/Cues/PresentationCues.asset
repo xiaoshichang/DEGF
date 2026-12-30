@@ -1337,3 +1337,171 @@ MonoBehaviour:
       Property:
       Value: 0
     Removed: []
+  - Id: Cue.Ability.CleaveWindup
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive:
+    - Type: 0
+      Anchor: 0
+      Socket:
+      Start: 0
+      Duration: 0
+      Speed: 1
+      Prefab: {fileID: 559299025364331048, guid: b6ebf6f085d3a594ea0ebf2bf6026d0d, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 0.06, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 1
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Executed: []
+    Removed: []
+  - Id: Cue.Ability.Cleave
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive: []
+    Executed:
+    - Type: 5
+      Anchor: 0
+      Socket:
+      Start: 0
+      Duration: 0.32
+      Speed: 3.125
+      Prefab: {fileID: 5042832028299236674, guid: 35c0482b80f48fd4baa35fa160183023, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 1
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Removed: []
+  - Id: Cue.Buff.Bleed
+    InstancingPolicy: 1
+    OnActive: []
+    WhileActive:
+    - Type: 5
+      Anchor: 2
+      Socket:
+      Start: 0
+      Duration: 0
+      Speed: 1
+      Prefab: {fileID: 4845531873426175234, guid: 28cf3ab0836b7174792d0144b5c2be64, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Executed: []
+    Removed: []
+  - Id: Cue.Buff.BloodRush
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive:
+    - Type: 5
+      Anchor: 2
+      Socket: SM_Wep_Axe_08
+      Start: 0
+      Duration: 0
+      Speed: 1
+      Prefab: {fileID: 4542684815300037279, guid: 2e17278ac764cbe44b2e03051e4d6b5c, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 1
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Executed: []
+    Removed: []
+  - Id: Cue.Ability.Execute
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive: []
+    Executed:
+    - Type: 5
+      Anchor: 4
+      Socket:
+      Start: 0
+      Duration: 0.43
+      Speed: 2.3255813
+      Prefab: {fileID: 649044782037751928, guid: 596304bf7e4d1284b9c28a9f714b234a, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Removed: []
+  - Id: Cue.Ability.Drain
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive: []
+    Executed:
+    - Type: 5
+      Anchor: 2
+      Socket:
+      Start: 0
+      Duration: 0.34
+      Speed: 2.9411764
+      Prefab: {fileID: 4037968790350397164, guid: 3fe0adfb37f3d8e499718a9157cbd235, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Removed: []

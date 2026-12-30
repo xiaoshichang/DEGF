@@ -1,7 +1,8 @@
 {
+  "milestones": ["M6-01", "M6-04", "M6-14"],
   "intent": "验证徐晃的「浴血长驱」在第 2 技能槽的输入和目标解析，预期配置为无范围指示器。",
   "flow": "提交一次无目标的开关指令，监听独立技能请求。",
-  "expected": "目标为自身，只交付一次独立请求且不占用待施法槽。",
+  "expected": "目标为自身，只交付一次独立请求，不占主动作。立即扣掉 20 法力并获得攻击和攻速加成。",
   "duration": 0.1,
   "initial": {
     "seed": 100,
@@ -53,7 +54,12 @@
       "independent": [
         "Skill2"
       ],
-      "fullMana": true,
+      "mana": 380,
+      "attackDamage": 121,
+      "attackInterval": 0.8205,
+      "buffs": [{ "buffId": 10050201, "source": 1, "stacks": 1 }],
+      "skill2CooldownEnd": 0,
+      "phase": null,
       "intent": null
     }
   ]

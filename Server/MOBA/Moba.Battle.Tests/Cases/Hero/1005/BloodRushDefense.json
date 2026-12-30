@@ -1,0 +1,38 @@
+{
+  "milestones": ["M6-14"],
+  "intent": "护盾全吸收、格挡和免疫对普攻流血与吸血的影响。",
+  "flow": "三名受伤的徐晃各自开启浴血长驱，分别普攻带盾、格挡和免疫的敌人。",
+  "expected": "全吸收仍造成一层流血。格挡和免疫都不施加流血，三人均没有实际扣血可供吸血。",
+  "duration": 0.8,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1005, "position": [0, 0]},
+    {"seat": 2, "heroId": 1005, "position": [0, 3]},
+    {"seat": 3, "heroId": 1005, "position": [0, -3]},
+    {"seat": 6, "heroId": 1001, "position": [2, 0]},
+    {"seat": 7, "heroId": 1001, "position": [2, 3]},
+    {"seat": 8, "heroId": 1001, "position": [2, -3]}
+  ], "setup": [
+    {"actor": 1, "op": "Damage", "amount": 100},
+    {"actor": 2, "op": "Damage", "amount": 100},
+    {"actor": 3, "op": "Damage", "amount": 100},
+    {"actor": 6, "op": "AddShield", "target": {"unit": 6}, "amount": 100, "type": "Universal", "duration": 5},
+    {"actor": 7, "op": "AddDefense", "target": {"unit": 7}, "type": "State.Block", "duration": 2},
+    {"actor": 8, "op": "AddDefense", "target": {"unit": 8}, "type": "State.DamageImmune", "duration": 2}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill2"},
+    {"at": 0.1, "actor": 2, "op": "Cast", "slot": "Skill2"},
+    {"at": 0.1, "actor": 3, "op": "Cast", "slot": "Skill2"},
+    {"at": 0.2, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+    {"at": 0.2, "actor": 2, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 7}},
+    {"at": 0.2, "actor": 3, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 8}}
+  ],
+  "checks": [
+    {"at": 0.5333, "actor": 6, "health": 1650, "shield": 25, "buffs": [{"buffId": 10050101, "source": 1, "stacks": 1}], "damageResult": {"source": 1, "abilityId": 100500, "type": "Physical", "raw": 121, "healthLost": 0, "outcome": "Applied", "shieldAbsorbed": 75}},
+    {"at": 0.5333, "actor": 7, "health": 1650, "buffCount": 0, "damageResult": {"source": 2, "abilityId": 100500, "type": "Physical", "raw": 121, "healthLost": 0, "outcome": "Blocked"}},
+    {"at": 0.5333, "actor": 8, "health": 1650, "buffCount": 0, "damageResult": {"source": 3, "abilityId": 100500, "type": "Physical", "raw": 121, "healthLost": 0, "outcome": "Immune"}},
+    {"at": 0.5333, "actor": 1, "until": 0.8, "health": 1330, "buffs": [{"buffId": 10050201, "source": 1, "stacks": 1}]},
+    {"at": 0.5333, "actor": 2, "until": 0.8, "health": 1330, "buffs": [{"buffId": 10050201, "source": 2, "stacks": 1}]},
+    {"at": 0.5333, "actor": 3, "until": 0.8, "health": 1330, "buffs": [{"buffId": 10050201, "source": 3, "stacks": 1}]}
+  ]
+}

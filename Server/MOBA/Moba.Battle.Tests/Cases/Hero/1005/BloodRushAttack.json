@@ -1,0 +1,31 @@
+{
+  "milestones": ["M6-14"],
+  "intent": "浴血长驱在普攻前摇中开启、后摇中关闭。",
+  "flow": "受伤的徐晃先起手，开启后命中有 35 点盾的张飞。随后关闭并移开，等待流血结束。",
+  "expected": "主动作保持原序号。普攻减免后 75 点，实际扣血 40 点，只回 10 点生命。关闭不重算已登记的攻击间隔，流血保留 121 攻击力且不吸血。",
+  "duration": 4.6,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1005, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [2, 0]}
+  ], "setup": [
+    {"actor": 1, "op": "Damage", "amount": 100},
+    {"actor": 6, "op": "AddShield", "target": {"unit": 6}, "amount": 35, "type": "Universal", "duration": 5}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+    {"at": 0.2, "actor": 1, "op": "Cast", "slot": "Skill2"},
+    {"at": 0.5, "actor": 1, "op": "Cast", "slot": "Skill2"},
+    {"at": 0.6, "actor": 1, "op": "Move", "stick": [-127, 0]},
+    {"at": 0.8, "actor": 1, "op": "Move", "stick": [0, 0]}
+  ],
+  "checks": [
+    {"at": 0.1, "actor": 1, "attackDamage": 96, "attackInterval": 1.0667, "phase": "Windup", "actionSequence": 1},
+    {"at": 0.2, "actor": 1, "attackDamage": 121, "attackInterval": 0.8205, "phase": "Windup", "actionSequence": 1, "actionSlot": "BasicAttack", "independentSequences": [2]},
+    {"at": 0.4333, "actor": 6, "shield": 0, "health": 1610, "buffs": [{"buffId": 10050101, "source": 1, "stacks": 1}], "damageResult": {"source": 1, "abilityId": 100500, "type": "Physical", "raw": 121, "healthLost": 40, "shieldAbsorbed": 35, "mitigatedDamage": 75}},
+    {"at": 0.4333, "actor": 1, "health": 1340, "healResult": {"source": 1, "raw": 10, "applied": 10, "overflow": 0}, "nextAttackTime": 1.2538},
+    {"at": 0.5, "actor": 1, "phase": "Recovery", "actionSequence": 1, "independentSequences": [2, 3], "mana": 380, "buffCount": 0, "attackDamage": 96, "attackInterval": 1.0667, "nextAttackTime": 1.2538, "skill2CooldownEnd": 3.5},
+    {"at": 1.4333, "actor": 6, "health": 1599, "damageResult": {"source": 1, "abilityId": 100500, "type": "Physical", "raw": 18.15, "healthLost": 11}},
+    {"at": 4.4333, "actor": 6, "health": 1566, "buffCount": 0, "damageResult": {"source": 1, "abilityId": 100500, "type": "Physical", "raw": 18.15, "healthLost": 11}},
+    {"at": 0.5, "actor": 1, "until": 4.6, "health": 1340}
+  ]
+}

@@ -13,6 +13,7 @@ namespace Moba.Client
     {
         internal readonly RectTransform[] Plates = new RectTransform[BattleSeat.Capacity];
         private readonly Image[] _statusIcons = new Image[BattleSeat.Capacity];
+        private readonly TMP_Text[] _bleed = new TMP_Text[BattleSeat.Capacity];
         private readonly TMP_Text[] _stacks = new TMP_Text[BattleSeat.Capacity];
         private readonly TMP_Text[] _names = new TMP_Text[BattleSeat.Capacity];
         private readonly BattleHealthBar[] _healthBars = new BattleHealthBar[BattleSeat.Capacity];
@@ -46,6 +47,12 @@ namespace Moba.Client
                 Fill(Create(mark, "Base", center, new(0, -10), new(21, 2)), lime);
                 _stacks[slot] = layout.Label(mark, "", 18, lime);
                 mark.gameObject.SetActive(false);
+                var bleed = Create(plate, "Bleed", new(0, 0), new(-17, 13), new(23, 23));
+                Fill(bleed, new Color32(78, 16, 25, 240));
+                Fill(Create(bleed, "Tip", center, new(0, 10), new(10, 10)), new Color32(235, 64, 49, 255));
+                bleed.GetChild(0).localRotation = Quaternion.Euler(0, 0, 45);
+                _bleed[slot] = layout.Label(bleed, "", 18, new Color32(255, 183, 151, 255));
+                bleed.gameObject.SetActive(false);
                 var label = layout.Label(plate, "", 18, Color.white);
                 ConfigureName(label);
                 _names[slot] = label;
@@ -128,6 +135,12 @@ namespace Moba.Client
                     var icon = _statusIcons[slot];
                     icon.sprite = hero.StatusIcon;
                     icon.enabled = icon.sprite != null;
+                    var bleed = _bleed[slot];
+                    bleed.transform.parent.gameObject.SetActive(hero.BleedStacks > 0);
+                    if (hero.BleedStacks > 0)
+                    {
+                        bleed.SetText("{0}", hero.BleedStacks);
+                    }
                     var stacks = _stacks[slot];
                     stacks.transform.parent.gameObject.SetActive(hero.MarkStacks > 0);
                     if (hero.MarkStacks > 0)

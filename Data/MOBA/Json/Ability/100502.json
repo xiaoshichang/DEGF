@@ -1,7 +1,7 @@
 {
   "id": 100502,
   "name": "浴血长驱",
-  "description": "点击开启，持续消耗法力，提升攻击力与攻速并获得吸血。再次点击免费关闭。",
+  "description": "开启时和之后每秒消耗 20 法力，获得 25 攻击力、30% 攻速和 25% 普攻吸血。再次点击免费关闭，法力不足时自动关闭。关闭后冷却 3 秒。",
   "targetType": "Self",
   "inputMode": "Toggle",
   "indicatorType": "None",
@@ -18,5 +18,25 @@
   },
   "tags": [
     "Ability.Skill.Toggle"
-  ]
+  ],
+  "presentation": {
+    "hit": "Cue.Ability.Drain"
+  },
+  "graph": {
+    "variables": [],
+    "abilityWindupEndSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "CreateBuff",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "buffId": 10050201,
+        "lifetimeBinding": "Toggle"
+      }
+    ]
+  }
 }

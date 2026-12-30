@@ -1,0 +1,36 @@
+{
+  "milestones": ["M6-14"],
+  "intent": "浴血长驱在整秒先回蓝再续费，余额不足自动关闭。",
+  "flow": "两名徐晃在第 1 秒同时开启，第 2 秒回蓝后分别有 19 和 20 法力。第二人续费后主动关闭，冷却中尝试重开。",
+  "expected": "余额 19 时原额保留，余额 20 时续费成功且只保留一份加成。零法力也能关闭，冷却期拒绝重开。",
+  "duration": 5.2,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1005, "position": [0, 0]},
+    {"seat": 2, "heroId": 1005, "position": [3, 0]}
+  ], "setup": [
+    {"actor": 1, "op": "SpendMana", "amount": 377},
+    {"actor": 2, "op": "SpendMana", "amount": 376}
+  ]},
+  "inputs": [
+    {"at": 1, "actor": 1, "op": "Cast", "slot": "Skill2"},
+    {"at": 1, "actor": 2, "op": "Cast", "slot": "Skill2"},
+    {"at": 2.1, "actor": 2, "op": "Cast", "slot": "Skill2"},
+    {"at": 4.9, "actor": 1, "op": "Cast", "slot": "Skill2"},
+    {"at": 5, "actor": 2, "op": "Cast", "slot": "Skill2"},
+    {"at": 5, "actor": 1, "op": "Cast", "slot": "Skill2"},
+    {"at": 5.1, "actor": 2, "op": "Cast", "slot": "Skill2"}
+  ],
+  "checks": [
+    {"at": 1, "actor": 1, "mana": 11, "buffs": [{"buffId": 10050201, "source": 1, "stacks": 1}], "attackDamage": 121},
+    {"at": 1, "actor": 2, "mana": 12, "buffs": [{"buffId": 10050201, "source": 2, "stacks": 1}], "attackDamage": 121},
+    {"at": 2, "actor": 1, "mana": 19, "buffCount": 0, "attackDamage": 96, "attackInterval": 1.0667, "skill2CooldownEnd": 5},
+    {"at": 2, "actor": 2, "mana": 0, "buffs": [{"buffId": 10050201, "source": 2, "stacks": 1}], "attackDamage": 121, "attackInterval": 0.8205, "skill2CooldownEnd": 0},
+    {"at": 2.1, "actor": 2, "mana": 0, "buffCount": 0, "attackDamage": 96, "attackInterval": 1.0667, "skill2CooldownEnd": 5.1},
+    {"actor": 1, "command": 2, "result": "InvalidAbility"},
+    {"actor": 2, "command": 3, "result": "InvalidAbility"},
+    {"at": 4.9, "actor": 1, "mana": 35, "buffCount": 0},
+    {"at": 5, "actor": 1, "mana": 23, "buffs": [{"buffId": 10050201, "source": 1, "stacks": 1}]},
+    {"at": 5, "actor": 2, "mana": 24, "buffCount": 0},
+    {"at": 5.1, "actor": 2, "mana": 4, "buffs": [{"buffId": 10050201, "source": 2, "stacks": 1}]}
+  ]
+}

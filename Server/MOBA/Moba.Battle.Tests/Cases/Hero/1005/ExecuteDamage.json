@@ -1,0 +1,29 @@
+{
+  "milestones": ["M6-15"],
+  "intent": "斧下授首读取同帧前一笔伤害结算后的已损生命，真实伤害仍被通用盾吸收。",
+  "flow": "张飞预先损失 800 生命。在下劈提交帧，先由友军扣掉 200 生命，再加 56 点通用盾。",
+  "expected": "下劈按已损 1000 计算原始伤害 356.8，忽略护甲，取整后扣盾并扣血 300。未击杀时保留 30 秒冷却。",
+  "duration": 0.9,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1005, "position": [0, 0]},
+    {"seat": 2, "heroId": 1002, "position": [-2, 0]},
+    {"seat": 6, "heroId": 1001, "position": [2, 0]}
+  ], "setup": [
+    {"actor": 6, "op": "Damage", "amount": 800}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"unit": 6}},
+    {"at": 0.4, "actor": 2, "op": "ApplyDamage", "target": {"unit": 6}, "type": "True", "amount": 200},
+    {"at": 0.4, "actor": 6, "op": "AddShield", "target": {"unit": 6}, "amount": 56, "type": "Universal", "duration": 5},
+    {"at": 0.8, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"unit": 6}}
+  ],
+  "checks": [
+    {"at": 0.3666, "actor": 1, "phase": "Windup", "fullMana": true, "skill3CooldownEnd": 0},
+    {"at": 0.3666, "actor": 6, "health": 850},
+    {"at": 0.4, "actor": 6, "damageCount": 2, "damageResult": {"index": 0, "source": 2, "healthLost": 200}},
+    {"at": 0.4, "actor": 6, "health": 350, "shield": 0, "damageResult": {"source": 1, "abilityId": 100503, "type": "True", "raw": 356.8, "healthLost": 300, "index": 1, "resistance": 0, "mitigatedDamage": 356, "shieldAbsorbed": 56, "lethal": false}},
+    {"at": 0.4, "actor": 1, "phase": "Recovery", "mana": 320, "skill3CooldownEnd": 30.4},
+    {"actor": 1, "command": 2, "result": "InvalidAbility"},
+    {"at": 0.9, "actor": 1, "mana": 320, "skill3CooldownEnd": 30.4}
+  ]
+}

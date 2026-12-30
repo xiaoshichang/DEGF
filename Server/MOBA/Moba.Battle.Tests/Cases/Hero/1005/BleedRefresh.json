@@ -1,0 +1,39 @@
+{
+  "milestones": ["M6-14"],
+  "intent": "普攻和开山横斩共用三层流血，满层重施也刷新剩余跳数。",
+  "flow": "先以 96 攻击力横斩，再开启浴血长驱，以 121 攻击力普攻两次叠满三层。关闭开关，等待一次跳伤后再以 96 攻击力普攻续期。",
+  "expected": "两层和三层分别按 121 攻击力造成 36.3 和 54.45 原始伤害。关闭开关不立即改伤害，满层续击后改为 43.2。最后一跳仍在 6.4666 秒。",
+  "duration": 7.5,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1005, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [3.3, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+    {"at": 0.5, "actor": 6, "op": "Move", "stick": [-127, 0]},
+    {"at": 0.7, "actor": 6, "op": "Move", "stick": [0, 0]},
+    {"at": 0.8, "actor": 1, "op": "Cast", "slot": "Skill2"},
+    {"at": 0.9, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+    {"at": 2.4, "actor": 1, "op": "Cast", "slot": "Skill2"},
+    {"at": 3.1, "actor": 1, "op": "Move", "stick": [-127, 0]},
+    {"at": 3.3, "actor": 1, "op": "Move", "stick": [0, 0]}
+  ],
+  "checks": [
+    {"at": 0.4666, "actor": 6, "buffs": [{"buffId": 10050101, "source": 1, "stacks": 1}], "health": 1528},
+    {"at": 0.7, "actor": 6, "position": [2, 0]},
+    {"at": 0.9, "actor": 1, "attackDamage": 121},
+    {"at": 1.2333, "actor": 6, "health": 1453, "buffs": [{"buffId": 10050101, "source": 1, "stacks": 2}], "damageResult": {"source": 1, "abilityId": 100500, "type": "Physical", "raw": 121, "healthLost": 75}},
+    {"at": 1.4666, "actor": 6, "health": 1431, "damageCount": 1, "damageResult": {"source": 1, "abilityId": 100501, "type": "Physical", "raw": 36.3, "healthLost": 22}},
+    {"at": 2.3, "actor": 6, "health": 1356, "buffs": [{"buffId": 10050101, "source": 1, "stacks": 3}]},
+    {"at": 2.4, "actor": 1, "attackDamage": 96, "buffCount": 0},
+    {"at": 2.4666, "actor": 6, "health": 1322, "damageCount": 1, "damageResult": {"source": 1, "abilityId": 100501, "type": "Physical", "raw": 54.45, "healthLost": 34}},
+    {"at": 2.6, "actor": 6, "until": 3.0666, "eventually": true, "damageResult": {"source": 1, "abilityId": 100500, "type": "Physical", "raw": 96, "healthLost": 60}},
+    {"at": 3.1, "actor": 6, "health": 1262, "buffs": [{"buffId": 10050101, "source": 1, "stacks": 3}]},
+    {"at": 3.4, "actor": 6, "until": 6.4333, "buffs": [{"buffId": 10050101, "source": 1, "stacks": 3}]},
+    {"at": 3.4666, "actor": 6, "health": 1235, "damageCount": 1, "damageResult": {"source": 1, "abilityId": 100501, "type": "Physical", "raw": 43.2, "healthLost": 27}},
+    {"at": 4.4666, "actor": 6, "health": 1208, "damageCount": 1, "damageResult": {"source": 1, "abilityId": 100501, "type": "Physical", "raw": 43.2, "healthLost": 27}},
+    {"at": 5.4666, "actor": 6, "health": 1181, "damageCount": 1, "damageResult": {"source": 1, "abilityId": 100501, "type": "Physical", "raw": 43.2, "healthLost": 27}},
+    {"at": 6.4666, "actor": 6, "health": 1154, "damageCount": 1, "damageResult": {"source": 1, "abilityId": 100501, "type": "Physical", "raw": 43.2, "healthLost": 27}},
+    {"at": 6.4666, "actor": 6, "until": 7.5, "health": 1154, "buffCount": 0}
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "milestones": ["M6-14"],
+  "intent": "开山横斩按敌人中心区分内外圈，检查扇形的角度和距离。",
+  "flow": "朝正东挥斧。敌人分别站在 2 米、2.5 米、4 米、4.1 米和半角外，友军在扇形内。",
+  "expected": "2 米只受内圈伤害，2.5 米和 4 米受外圈伤害并流血。圈外、角度外和友军全程不受影响。",
+  "duration": 4.6,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1005, "position": [0, 0]},
+    {"seat": 2, "heroId": 1001, "position": [2, -1]},
+    {"seat": 6, "heroId": 1001, "position": [2, 0]},
+    {"seat": 7, "heroId": 1001, "position": [2.5, 0]},
+    {"seat": 8, "heroId": 1001, "position": [4, 0]},
+    {"seat": 9, "heroId": 1001, "position": [4.1, 0]},
+    {"seat": 10, "heroId": 1001, "position": [1, 2]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}}
+  ],
+  "checks": [
+    {"at": 0.4333, "actor": 1, "phase": "Windup", "fullMana": true, "skill1CooldownEnd": 0},
+    {"at": 0.4666, "actor": 1, "phase": "Recovery", "mana": 365, "skill1CooldownEnd": 6.4666},
+    {"at": 0.4666, "actor": 6, "damageCount": 1, "damageResult": {"source": 1, "abilityId": 100501, "type": "Physical", "raw": 117.6, "healthLost": 73}},
+    {"at": 0.4666, "actor": 6, "until": 4.6, "health": 1577, "buffCount": 0},
+    {"at": 0.4666, "actor": 2, "until": 4.6, "health": 1650, "buffCount": 0, "damageCount": 0},
+    {"at": 0.4666, "actor": 9, "until": 4.6, "health": 1650, "buffCount": 0, "damageCount": 0},
+    {"at": 0.4666, "actor": 10, "until": 4.6, "health": 1650, "buffCount": 0, "damageCount": 0},
+    {"at": 0.4666, "actor": 7, "health": 1528, "damageCount": 1, "damageResult": {"source": 1, "abilityId": 100501, "type": "Physical", "raw": 196, "healthLost": 122}, "buffs": [{"buffId": 10050101, "source": 1, "stacks": 1}]},
+    {"at": 0.4666, "actor": 8, "health": 1528, "damageCount": 1, "damageResult": {"source": 1, "abilityId": 100501, "type": "Physical", "raw": 196, "healthLost": 122}, "buffs": [{"buffId": 10050101, "source": 1, "stacks": 1}]},
+    {"at": 0.5, "actor": 7, "until": 1.4333, "health": 1528, "damageCount": 0},
+    {"at": 1.4666, "actor": 7, "health": 1519, "damageResult": {"source": 1, "abilityId": 100501, "type": "Physical", "raw": 14.4, "healthLost": 9}},
+    {"at": 4.4333, "actor": 7, "health": 1501, "buffs": [{"buffId": 10050101, "source": 1, "stacks": 1}]},
+    {"at": 4.4666, "actor": 7, "health": 1492, "buffCount": 0, "damageResult": {"source": 1, "abilityId": 100501, "type": "Physical", "raw": 14.4, "healthLost": 9}},
+    {"at": 4.6, "actor": 8, "health": 1492, "buffCount": 0}
+  ]
+}

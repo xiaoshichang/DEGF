@@ -1,7 +1,8 @@
 {
+  "milestones": ["M6-01", "M6-04", "M6-14"],
   "intent": "验证徐晃的「开山横斩」在第 1 技能槽的输入和目标解析，预期配置为扇形。",
   "flow": "提交移动定向操作产生的方向 (3, 4)。",
-  "expected": "施法意图保存单位方向 (0.6, 0.8)，不锁定单位。",
+  "expected": "回执将方向归一化为 (0.6, 0.8)，起手时消费意图，前摇期间不锁定单位。",
   "duration": 0.1,
   "initial": {
     "seed": 100,
@@ -53,10 +54,11 @@
       "lock": null,
       "independent": [],
       "fullMana": true,
-      "intent": "CastAbility",
-      "slot": "Skill1",
-      "target": { "direction": [0.6, 0.8] },
-      "sequence": 1
+      "intent": null,
+      "phase": "Windup",
+      "actionCommand": 1,
+      "actionSlot": "Skill1",
+      "direction": [0.6, 0.8]
     }
   ]
 }

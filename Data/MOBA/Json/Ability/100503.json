@@ -1,7 +1,7 @@
 {
   "id": 100503,
   "name": "斧下授首",
-  "description": "根据目标已损生命造成真实伤害，直接击杀可刷新冷却。",
+  "description": "追击并劈砍敌人，造成 130 + 0.8 × 攻击力 + 目标已损生命值 15% 的真实伤害。直接击杀时重置本技能冷却，每 10 秒至多重置一次。",
   "targetType": "Enemy",
   "inputMode": "SelectTarget",
   "indicatorType": "TargetCircle",
@@ -12,5 +12,76 @@
   "castPointSeconds": 0.3,
   "recoverySeconds": 0.3,
   "maxCharges": 0,
-  "rechargeSeconds": 0
+  "rechargeSeconds": 0,
+  "presentation": {
+    "commit": "Cue.Ability.Execute"
+  },
+  "graph": {
+    "variables": [
+      {
+        "name": "AD",
+        "type": "Number"
+      },
+      {
+        "name": "MaxHP",
+        "type": "Number"
+      },
+      {
+        "name": "HP",
+        "type": "Number"
+      }
+    ],
+    "abilityWindupEndSeq": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "ReadAttribute",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "attribute": "AttackDamage",
+        "output": "AD"
+      },
+      {
+        "id": 2,
+        "type": "ReadAttribute",
+        "x": 304,
+        "y": 176,
+        "source": "Target1",
+        "attribute": "MaxHealth",
+        "output": "MaxHP"
+      },
+      {
+        "id": 3,
+        "type": "ReadAttribute",
+        "x": 304,
+        "y": 328,
+        "source": "Target1",
+        "attribute": "Health",
+        "output": "HP"
+      },
+      {
+        "id": 4,
+        "type": "Damage",
+        "x": 304,
+        "y": 480,
+        "source": "Target1",
+        "damageType": "True",
+        "expression": "130 + 0.8 * AD + 0.15 * (MaxHP - HP)",
+        "onKill": 5
+      },
+      {
+        "id": 5,
+        "type": "ResetCooldown",
+        "x": 584,
+        "y": 480,
+        "minInterval": 10
+      }
+    ]
+  }
 }

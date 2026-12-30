@@ -1,0 +1,31 @@
+{
+  "milestones": ["M6-15"],
+  "intent": "斧下授首连续直接击杀时，10 秒内只重置一次。",
+  "flow": "徐晃直接劈死 6 号位，随后立即对 7 号位施放，再尝试对 8 号位下劈。",
+  "expected": "首次击杀后可以立即再施放，第二次击杀保留 30 秒冷却，第三次请求失败。",
+  "duration": 1.7,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1005, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [2, 0]},
+    {"seat": 7, "heroId": 1001, "position": [-2, 0]},
+    {"seat": 8, "heroId": 1001, "position": [0, 2]}
+  ], "setup": [
+    {"actor": 6, "op": "Damage", "amount": 1500},
+    {"actor": 7, "op": "Damage", "amount": 1500}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"unit": 6}},
+    {"at": 0.8, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"unit": 7}},
+    {"at": 1.5, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"unit": 8}}
+  ],
+  "checks": [
+    {"at": 0.4, "actor": 6, "lifeState": "Dead", "killer": 1, "damageResult": {"source": 1, "abilityId": 100503, "type": "True", "raw": 431.8, "healthLost": 150, "lethal": true, "overkill": 281}},
+    {"at": 0.4, "actor": 1, "mana": 320, "skill3CooldownEnd": 0.4},
+    {"at": 0.8, "actor": 1, "phase": "Windup", "actionTarget": {"unit": 7}},
+    {"at": 1.1, "actor": 7, "lifeState": "Dead", "killer": 1, "damageResult": {"source": 1, "abilityId": 100503, "type": "True", "raw": 431.8, "healthLost": 150, "lethal": true}},
+    {"at": 1.1, "actor": 1, "mana": 248, "skill3CooldownEnd": 31.1},
+    {"actor": 1, "command": 3, "result": "InvalidAbility"},
+    {"at": 1.7, "actor": 1, "skill3CooldownEnd": 31.1, "mana": 248},
+    {"at": 1.7, "actor": 8, "health": 1650}
+  ]
+}

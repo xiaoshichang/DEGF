@@ -1,0 +1,45 @@
+{
+  "id": 10050201,
+  "name": "浴血长驱",
+  "duration": 1,
+  "graph": {
+    "buffCreateSeq": [
+      1,
+      2
+    ],
+    "buffBasicAttackHitSeq": [
+      3
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "AddModifier",
+        "x": 304,
+        "y": 24,
+        "attribute": "AttackDamage",
+        "operation": "AddBase",
+        "expression": "25"
+      },
+      {
+        "id": 2,
+        "type": "AddModifier",
+        "x": 304,
+        "y": 176,
+        "attribute": "AttackSpeedBonus",
+        "operation": "AddBase",
+        "expression": "0.3"
+      },
+      {
+        "id": 3,
+        "type": "Heal",
+        "x": 304,
+        "y": 328,
+        "source": "Owner",
+        "expression": "HealthLost * 0.25"
+      }
+    ]
+  },
+  "presentation": {
+    "active": "Cue.Buff.BloodRush"
+  }
+}

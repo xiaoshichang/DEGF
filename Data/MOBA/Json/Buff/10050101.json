@@ -1,0 +1,46 @@
+{
+  "id": 10050101,
+  "name": "流血",
+  "mergeSameSource": true,
+  "tickInterval": 1,
+  "graph": {
+    "variables": [
+      {
+        "name": "AD",
+        "type": "Number"
+      }
+    ],
+    "buffApplySeq": [
+      2
+    ],
+    "buffTickSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 2,
+        "type": "ReadAttribute",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "attribute": "AttackDamage",
+        "output": "AD"
+      },
+      {
+        "id": 1,
+        "type": "Damage",
+        "x": 304,
+        "y": 176,
+        "source": "Owner",
+        "damageType": "Physical",
+        "damageKind": "Periodic",
+        "expression": "AD * 0.15 * StackCount"
+      }
+    ]
+  },
+  "presentation": {
+    "active": "Cue.Buff.Bleed"
+  },
+  "maxStacks": 3,
+  "tickCount": 4
+}

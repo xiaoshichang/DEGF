@@ -1,7 +1,7 @@
 {
   "id": 100500,
   "name": "徐晃·普攻",
-  "description": "出手时对选中的敌人造成物理伤害。",
+  "description": "近战普攻造成物理伤害，命中附加一层流血，与开山横斩共享，最多 3 层。每次命中都会按当前攻击力刷新所有层的伤害。即使护盾完全吸收也会施加流血。",
   "attackType": "Melee",
   "targetType": "Enemy",
   "inputMode": "SelectTarget",
@@ -26,11 +26,20 @@
       {
         "id": 1,
         "type": "Damage",
-        "x": 286,
-        "y": 176,
+        "x": 304,
+        "y": 24,
         "source": "Target1",
         "damageType": "Physical",
-        "expression": "AttackDamage"
+        "expression": "AttackDamage",
+        "onApplied": 2
+      },
+      {
+        "id": 2,
+        "type": "CreateBuff",
+        "x": 584,
+        "y": 24,
+        "source": "HitTarget",
+        "buffId": 10050101
       }
     ]
   }

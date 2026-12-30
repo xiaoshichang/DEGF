@@ -1,8 +1,8 @@
 {
   "milestones": ["M6-07", "M6-07B", "M6-07C"],
-  "intent": "C06 独立技能在前摇和后摇中按序交付。",
-  "flow": "徐晃起手后同一步两次请求浴血长驱，后摇内再请求一次。另测沉默期间提交独立技能。",
-  "expected": "合法请求分别交付且不替换普攻。沉默拒绝的请求不交付也不打断。",
+  "intent": "C06 独立开关按序交付，冷却和沉默期间的请求不影响普攻。",
+  "flow": "徐晃在普攻前摇同一步开启并关闭浴血长驱，后摇内尝试重开。另测沉默期间提交独立技能。",
+  "expected": "合法请求分别交付且不替换普攻。冷却和沉默拒绝的请求不交付也不打断。",
   "duration": 0.6,
   "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1005, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [2, 0]}]},
   "inputs": [
@@ -12,6 +12,7 @@
     {"at": 0.5, "actor": 1, "op": "Cast", "slot": "Skill2"}
   ],
   "checks": [
+    {"actor": 1, "command": 4, "result": "InvalidAbility"},
     {
       "at": 0.2,
       "actor": 1,
@@ -33,8 +34,11 @@
       "actionTarget": {"unit": 6},
       "slot": "BasicAttack",
       "sequence": 1,
-      "independentSequences": [2, 3, 4],
-      "fullMana": true,
+      "independentSequences": [2, 3],
+      "mana": 380,
+      "skill2CooldownEnd": 3.2,
+      "attackDamage": 96,
+      "buffCount": 0,
       "releases": [
         {"at": 0.4333, "action": 1, "command": 1, "target": 6}
       ]

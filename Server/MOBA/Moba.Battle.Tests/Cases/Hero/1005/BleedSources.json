@@ -1,0 +1,25 @@
+{
+  "milestones": ["M6-14"],
+  "intent": "两名徐晃在同一目标上分别施加流血。",
+  "flow": "两人相向横斩，第二人先开启浴血长驱，晚半秒命中。",
+  "expected": "两份流血各自保持一层，按不同的攻击力和时间结算。第一份到期时第二份继续生效。",
+  "duration": 5.1,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1005, "position": [0, 0]},
+    {"seat": 2, "heroId": 1005, "position": [6, 0]},
+    {"seat": 6, "heroId": 1001, "position": [3, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+    {"at": 0.2, "actor": 2, "op": "Cast", "slot": "Skill2"},
+    {"at": 0.6, "actor": 2, "op": "Cast", "slot": "Skill1", "target": {"direction": [-1, 0]}}
+  ],
+  "checks": [
+    {"at": 0.4666, "actor": 6, "buffs": [{"buffId": 10050101, "source": 1, "stacks": 1}]},
+    {"at": 0.9666, "actor": 6, "buffs": [{"buffId": 10050101, "source": 1, "stacks": 1}, {"buffId": 10050101, "source": 2, "stacks": 1}], "damageResult": {"source": 2, "abilityId": 100501, "type": "Physical", "raw": 221, "healthLost": 138}},
+    {"at": 1.4666, "actor": 6, "damageCount": 1, "damageResult": {"source": 1, "abilityId": 100501, "type": "Physical", "raw": 14.4, "healthLost": 9}},
+    {"at": 1.9666, "actor": 6, "damageCount": 1, "damageResult": {"source": 2, "abilityId": 100501, "type": "Physical", "raw": 18.15, "healthLost": 11}},
+    {"at": 4.4666, "actor": 6, "damageResult": {"source": 1, "abilityId": 100501, "type": "Physical", "raw": 14.4, "healthLost": 9}, "buffs": [{"buffId": 10050101, "source": 2, "stacks": 1}]},
+    {"at": 4.9666, "actor": 6, "damageResult": {"source": 2, "abilityId": 100501, "type": "Physical", "raw": 18.15, "healthLost": 11}, "health": 1310, "buffCount": 0}
+  ]
+}

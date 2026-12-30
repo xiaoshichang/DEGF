@@ -14,6 +14,7 @@ namespace Moba.Client
         internal Sprite Icon { get; }
         internal Sprite StatusIcon { get; set; }
         internal int MarkStacks { get; set; }
+        internal int BleedStacks { get; set; }
         internal float ManaFraction => (float)Attributes.Mana / Attributes.MaxMana;
         internal float ChannelRemaining { get; private set; }
         internal int RespawnSeconds { get; private set; }

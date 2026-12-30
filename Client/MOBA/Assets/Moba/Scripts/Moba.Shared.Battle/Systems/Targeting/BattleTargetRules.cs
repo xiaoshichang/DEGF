@@ -9,9 +9,27 @@ namespace Moba.Battle
         public static bool IsAlly(BattleHero source, BattleHero target) => source.Seat.TeamId == target.Seat.TeamId;
         public static bool IsEnemy(BattleHero source, BattleHero target) => !IsAlly(source, target);
 
-        // 当前英雄互见，尚无禁止锁定的技能状态。接入时保留观察者与被观察者的区别。
-        public static bool IsVisible(BattleHero source, BattleHero target) => true;
-        public static bool IsSelectable(BattleHero target) => IsAlive(target);
+        public static bool IsVisible(BattleHero source, BattleHero target) =>
+            IsAlly(source, target) || !HasState(target, BattleTags.State_Stealth);
+        public static bool IsSelectable(BattleHero target) => IsAlive(target) && !HasState(target, BattleTags.State_Untargetable);
+
+        private static bool HasState(BattleHero target, BattleTag tag)
+        {
+            if (target.SimulationMode == BattleEntitySimulationMode.Authority)
+            {
+                return target.Battle.GetSystem<BattleBuffSystem>().HasTag(target, tag);
+            }
+            foreach (var buff in target.Abilities.Buffs)
+            {
+                var source = (BattleHero)target.Battle.GetSystem<BattleEntitySystem>().GetEntity(new BattleEntityId(buff.SourceId));
+                var graph = source.Definition.Resolve(buff.Slot, buff.AbilityId).Graph;
+                if (graph.FindBuff(buff.BuffId).Buff.Tags.HasTag(tag))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         internal static BattleTargetFailure CheckUnit(BattleHero source, BattleHero target, BattleTargetRelation relation, bool includeSelf)
         {
@@ -32,6 +50,13 @@ namespace Moba.Battle
                 return BattleTargetFailure.TargetNotVisible;
             }
             return BattleTargetFailure.None;
+        }
+
+        internal static FixedVector2 DisplacementEnd(BattleHero hero, FixedVector2 end)
+        {
+            var start = hero.Transform.Position;
+            var query = hero.Battle.GetSystem<BattleNavigationSystem>().Query(hero.Definition.PathingRadius);
+            return end == start || query.TraceSegment(new NavPoint(start), new NavPoint(end), out var hit) ? end : hit.Position.Position;
         }
 
         public static bool IsWithinRange(FixedVector2 center, FixedVector2 position, FixedPoint range) =>

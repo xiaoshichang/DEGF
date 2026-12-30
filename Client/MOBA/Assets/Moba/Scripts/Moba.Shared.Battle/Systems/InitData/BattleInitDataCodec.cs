@@ -212,16 +212,16 @@ namespace Moba.Battle
                 {
                     return;
                 }
-                foreach (int id in skill.Graph.OverrideIds())
+                foreach (var key in skill.Graph.OverrideKeys())
                 {
-                    if (!referenced.Add(id))
+                    if (!referenced.Add(key.AbilityId))
                     {
                         continue;
                     }
-                    var attack = definition.OverrideAttacks[id];
-                    AddAbility(attack);
-                    AddRules(definition.ConflictRules[attack]);
-                    AddOverrides(definition, attack);
+                    var replacement = definition.OverrideAbilities[key];
+                    AddAbility(replacement);
+                    AddRules(definition.ConflictRules[replacement]);
+                    AddOverrides(definition, replacement);
                 }
             }
             foreach (var hero in heroes)

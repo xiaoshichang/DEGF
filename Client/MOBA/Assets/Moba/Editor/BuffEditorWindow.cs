@@ -157,11 +157,7 @@ namespace Moba.Editor
                 buffs[_buff.Id] = _buff;
                 var definitions = BuffConfig.CompileAll(buffs);
                 var skills = AbilityConfigLoader.LoadAll(DataRoot);
-                BattleConfig.ResolveOverrides(skills, buffs);
-                foreach (var skill in skills.Values)
-                {
-                    skill.CreateAbility(definitions);
-                }
+                BattleConfig.CompileAbilities(skills, buffs, definitions, out _);
                 PresentationCueEditorWindow.ValidateBindings(_buff, PresentationCueEditorWindow.Catalog);
                 BuffConfigLoader.Save(_buff, DataRoot);
                 _writeTime = File.GetLastWriteTimeUtc(FilePath).Ticks;

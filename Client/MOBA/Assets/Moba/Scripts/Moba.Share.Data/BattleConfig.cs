@@ -30,8 +30,7 @@ namespace Moba.Share.Data
             StatusRules = config.StatusRules.ToDictionary(row => row.Status);
             Heroes = HeroConfigLoader.LoadAll(dataRoot);
             var definitions = new SortedList<int, HeroDefinition>();
-            var abilities = Abilities.Values.ToDictionary(config => config.Id, config => config.CreateAbility(buffDefinitions));
-            var overrides = ResolveOverrides(Abilities, Buffs).ToDictionary(id => id, id => abilities[id]);
+            var abilities = CompileAbilities(Abilities, Buffs, buffDefinitions, out var overrides);
             foreach (var hero in Heroes.Values)
             {
                 string error = hero.ValidateAbilityReferences(Abilities);
@@ -43,16 +42,25 @@ namespace Moba.Share.Data
                 var a = hero.Attributes;
                 var attributes = BattleEntityAttributeValues.FromConfig(a.MaxHealth, a.MaxMana, a.AttackDamage, a.AbilityPower, a.Armor, a.MagicResist,
                     a.MoveSpeed, a.AttackRange, a.AttackIntervalSeconds, a.AttackWindupSeconds, a.CollisionRadius);
-                Ability Resolve(AbilitySlot slot) => abilities[hero.Abilities.Single(binding => binding.Slot == slot.ToString()).AbilityId];
+                Ability Resolve(AbilitySlot slot)
+                {
+                    var ability = abilities[hero.Abilities.Single(binding => binding.Slot == slot.ToString()).AbilityId];
+                    ability.Graph?.ValidateOverrideInputs(null);
+                    return ability;
+                }
                 definitions.Add(hero.Id, new HeroDefinition(hero.Id, attributes, (FixedPoint)a.PathingRadius, Resolve(AbilitySlot.BasicAttack),
                     Resolve(AbilitySlot.Skill1), Resolve(AbilitySlot.Skill2), Resolve(AbilitySlot.Skill3), rules, overrides));
             }
             Definitions = definitions;
         }
 
-        public static HashSet<int> ResolveOverrides(IReadOnlyDictionary<int, AbilityConfig> abilities, IReadOnlyDictionary<int, BuffConfig> buffs)
+        // 编辑器保存与双端加载走同一套槽位和来源输入校验。
+        public static Dictionary<int, Ability> CompileAbilities(IReadOnlyDictionary<int, AbilityConfig> configs,
+            IReadOnlyDictionary<int, BuffConfig> buffs, IReadOnlyDictionary<int, BuffGraphDefinition> definitions,
+            out Dictionary<(AbilitySlot Slot, int AbilityId), Ability> overrides)
         {
-            var result = new HashSet<int>();
+            var abilities = configs.Values.ToDictionary(config => config.Id, config => config.CreateAbility(definitions));
+            overrides = new Dictionary<(AbilitySlot, int), Ability>();
             foreach (var buff in buffs.Values)
             {
                 if (buff.Graph == null)
@@ -61,18 +69,21 @@ namespace Moba.Share.Data
                 }
                 foreach (var node in buff.Graph.Nodes)
                 {
-                    if (node.Type != nameof(AbilityNodeKind.AddBasicAttackOverride))
+                    if (node.Type != nameof(AbilityNodeKind.AddAbilityOverride))
                     {
                         continue;
                     }
-                    if (!abilities.TryGetValue(node.AbilityId, out var attack) || !attack.IsBasicAttack)
+                    if (!abilities.TryGetValue(node.AbilityId, out var ability) || ability.Graph == null ||
+                        !Enum.TryParse<AbilitySlot>(node.Slot, out var slot) || !Enum.IsDefined(typeof(AbilitySlot), slot) ||
+                        (ability.Type == AbilityType.BasicAttack) != (slot == AbilitySlot.BasicAttack))
                     {
-                        throw new InvalidDataException($"Buff {buff.Id} 节点 {node.Id} 需要有效的普攻技能，当前为 {node.AbilityId}。");
+                        throw new InvalidDataException($"Buff {buff.Id} 节点 {node.Id} 需要适用于 {node.Slot} 的技能，当前为 {node.AbilityId}。");
                     }
-                    result.Add(attack.Id);
+                    ability.Graph.ValidateOverrideInputs(definitions[buff.Id]);
+                    overrides[(slot, ability.Id)] = ability;
                 }
             }
-            return result;
+            return abilities;
         }
     }
 }

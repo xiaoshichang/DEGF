@@ -329,7 +329,8 @@ public static class BattleCaseRunner
                 "moveSpeed" => state.Attributes.MoveSpeed,
                 "attackInterval" => state.Attributes.AttackIntervalSeconds,
                 "basicAttackId" => hero.Abilities[AbilitySlot.BasicAttack].AbilityId,
-                "overrideBasicAttackId" => hero.Abilities.OverrideBasicAttackState?.AbilityId,
+                "abilityOverrides" => Enumerable.Range(0, state.OverrideCount).Select(state.Override)
+                    .Select(p => new { slot = p.Slot.ToString(), abilityId = p.AbilityId }).ToArray(),
                 "actionAbilityId" => state.Action.AbilityId,
                 "projectileAbilities" => Enumerable.Range(0, state.ProjectileCount).Select(i => state.Projectile(i).AbilityId).ToArray(),
                 "projectileNodes" => Enumerable.Range(0, state.ProjectileCount).Select(i => state.Projectile(i).NodeId).ToArray(),

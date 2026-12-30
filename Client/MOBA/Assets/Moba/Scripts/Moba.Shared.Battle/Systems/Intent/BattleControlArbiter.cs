@@ -142,7 +142,8 @@ namespace Moba.Battle
             {
                 var rule = source.ControlRule;
                 if (rule.Behavior == ForcedBehavior.None ||
-                    rule.RequiresSource && !BattleTargetRules.IsSelectable(source.Context.Caster))
+                    rule.RequiresSource && (!BattleTargetRules.IsSelectable(source.Context.Caster) ||
+                    !BattleTargetRules.IsVisible(Hero, source.Context.Caster)))
                 {
                     continue;
                 }
@@ -190,6 +191,20 @@ namespace Moba.Battle
                 var target = BattleTarget.FromEntity(Active.Context.Caster.Id);
                 Hero.Intent.AbilityIntent = new BattleAbilityIntent(Active.Id, BattleCommand.CastAbility(AbilitySlot.BasicAttack, target), target);
             }
+        }
+
+        internal bool Fleeing => Active?.ControlRule.Behavior == ForcedBehavior.Fear && !IsStatusActive(BattleStatusKind.Root);
+
+        internal bool TryFear(out FixedNumerics.FixedVector2 origin)
+        {
+            if (Fleeing)
+            {
+                var input = Active.Context.Input;
+                origin = input[input.Index("Origin")].Vector;
+                return true;
+            }
+            origin = default;
+            return false;
         }
 
         private void ExitBehavior()

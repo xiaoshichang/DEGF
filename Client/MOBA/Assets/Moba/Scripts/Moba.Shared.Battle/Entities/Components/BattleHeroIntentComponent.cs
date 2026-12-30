@@ -23,17 +23,20 @@ namespace Moba.Battle
         public AbilitySlot Slot { get; }
         public BattleTarget Target { get; }
         public uint BeginCommandSeq { get; }
+        internal uint OverrideBuffInstanceId { get; }
 
         // 只在新普攻请求被接受时决定，转向、回中和同目标连点不改变它。
         public bool ConsumeOnRelease { get; }
 
-        internal BattleAbilityIntent(uint sequence, in BattleCommand command, BattleTarget resolved, bool consumeOnRelease = false)
+        internal BattleAbilityIntent(uint sequence, in BattleCommand command, BattleTarget resolved, bool consumeOnRelease = false,
+            uint releasedOverride = 0)
         {
             CommandSeq = sequence;
             ConsumeOnRelease = consumeOnRelease;
             Type = command.Type;
             Slot = command.Slot;
             Target = command.Target.Kind == BattleTargetKind.Point ? command.Target : resolved;
+            OverrideBuffInstanceId = command.Type == BattleCommandType.ReleaseAbility ? releasedOverride : command.OverrideBuffInstanceId;
             BeginCommandSeq = command.Type == BattleCommandType.BeginAbility ? sequence : command.BeginCommandSeq;
         }
     }

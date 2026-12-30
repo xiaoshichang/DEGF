@@ -92,15 +92,20 @@ namespace Moba.Battle
                     {
                         return Invalid(BattleTargetFailure.InvalidPosition);
                     }
-                    if (BattleTargetRules.IsWithinRange(position, target.Vector, ability.CastRange))
+                    var point = target.Vector;
+                    if (!BattleTargetRules.IsWithinRange(position, point, ability.CastRange))
                     {
-                        return Ready(target);
+                        if (policy != AbilityOutOfRangePolicy.ClampToRange)
+                        {
+                            return Invalid(BattleTargetFailure.OutOfRange);
+                        }
+                        point = FixedVector2.MoveTowards(position, point, ability.CastRange);
                     }
-                    if (policy != AbilityOutOfRangePolicy.ClampToRange)
+                    if (ability.Ability.Graph?.HasBlink == true)
                     {
-                        return Invalid(BattleTargetFailure.OutOfRange);
+                        point = BattleTargetRules.DisplacementEnd(source, point);
                     }
-                    return Ready(BattleTarget.FromPoint(FixedVector2.MoveTowards(position, target.Vector, ability.CastRange)));
+                    return Ready(BattleTarget.FromPoint(point));
 
                 case AbilityTargetType.Enemy when target.Kind == BattleTargetKind.Entity:
                 case AbilityTargetType.Ally when target.Kind == BattleTargetKind.Entity:

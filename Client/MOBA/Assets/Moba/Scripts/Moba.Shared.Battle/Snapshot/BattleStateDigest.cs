@@ -74,6 +74,11 @@ namespace Moba.Battle
                     Add("Cast.DashTarget", context.DashTarget.Value);
                     Add("Cast.Push", context.Push?.Id ?? 0);
                 }
+                if (context.Spec.OverrideBuffInstanceId != 0)
+                {
+                    Add("Cast.OverrideBuff", context.Spec.OverrideBuffInstanceId);
+                    Values("Cast.OverrideInput", context.OverrideInputs);
+                }
                 Values("Cast.Local", context.Variables);
             }
 
@@ -254,9 +259,19 @@ namespace Moba.Battle
                 }
                 prefix = heroPrefix;
                 Number("Mana", hero.Resources.CurrentMana);
-                Number("NextReset1", hero.Abilities[AbilitySlot.Skill1].NextResetTime.Raw);
-                Number("NextReset2", hero.Abilities[AbilitySlot.Skill2].NextResetTime.Raw);
-                Number("NextReset3", hero.Abilities[AbilitySlot.Skill3].NextResetTime.Raw);
+                Add("LastBlink", hero.Abilities.LastBlink);
+                Number("Overrides.Count", hero.Abilities.GrantedAbilities.Count);
+                foreach (var spec in hero.Abilities.GrantedAbilities)
+                {
+                    Number("Override.Slot", (int)spec.Slot);
+                    Add("Override.Buff", spec.OverrideBuffInstanceId);
+                    Number("Override.Ability", spec.AbilityId);
+                    Number("Override.Cooldown", spec.CooldownEnd.Raw);
+                    Number("Override.NextReset", spec.NextResetTime.Raw);
+                }
+                Number("NextReset1", hero.Abilities.BaseAbility(AbilitySlot.Skill1).NextResetTime.Raw);
+                Number("NextReset2", hero.Abilities.BaseAbility(AbilitySlot.Skill2).NextResetTime.Raw);
+                Number("NextReset3", hero.Abilities.BaseAbility(AbilitySlot.Skill3).NextResetTime.Raw);
                 Number("MaxHealth", attributes.MaxHealth.CurrentValue);
                 Number("AttackDamage", attributes.AttackDamage.CurrentValue);
                 Number("Armor", attributes.Armor.CurrentValue);
@@ -303,6 +318,7 @@ namespace Moba.Battle
                     Number(fields == null ? "" : $"Manual.{kind}", hero.Controls.IsManual(kind) ? 1 : 0);
                 }
                 Add("Intent.Begin", intent.BeginCommandSeq);
+                Add("Intent.OverrideBuff", intent.OverrideBuffInstanceId);
                 Add("Intent.Type", (byte)intent.Type);
                 Add("Intent.Slot", (byte)intent.Slot);
                 Add("Target.Kind", (byte)intent.Target.Kind);

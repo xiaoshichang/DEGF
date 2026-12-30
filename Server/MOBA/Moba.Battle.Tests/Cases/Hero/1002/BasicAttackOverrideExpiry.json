@@ -14,7 +14,7 @@
     {"at": 0, "actor": 2, "op": "Cast", "slot": "Skill3", "target": {"direction": [1, 0]}},
     {"at": 0.5, "actor": 6, "op": "Kill", "target": {"unit": 2}},
     {"at": 0.6, "actor": 6, "op": "Respawn", "target": {"unit": 2}},
-    {"at": 5.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
+    {"at": 5.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "overrideBuffInstanceId": 1, "target": {"unit": 6}}
   ],
   "checks": [
     {"at": 0.4, "actor": 2, "basicAttackId": 100204, "buffCount": 1},

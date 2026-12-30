@@ -26,11 +26,11 @@ namespace Moba.Battle
                 }
                 if (phase.Phase == AbilityPhase.Windup)
                 {
-                    if (active.Spec.Slot != AbilitySlot.BasicAttack || active.Spec == hero.Abilities[AbilitySlot.BasicAttack])
+                    if (active.Spec == hero.Abilities[active.Spec.Slot])
                     {
                         return AdvanceWindup(hero, active, now);
                     }
-                    // 前摇中覆盖失效或切换，终止旧图，保留意图并按当前技能重新起手。
+                    // 前摇中覆盖变更时中止旧前摇，普攻意图可用当前技能重新起手。
                     action.End();
                 }
                 else if (now >= phase.PhaseStartTime + phase.PhaseDuration)
@@ -56,6 +56,11 @@ namespace Moba.Battle
                 return null;
             }
             var spec = hero.Abilities[request.Slot];
+            if (request.Slot != AbilitySlot.BasicAttack && request.OverrideBuffInstanceId != spec.OverrideBuffInstanceId)
+            {
+                hero.Intent.AbilityIntent = null;
+                return null;
+            }
             bool attack = request.Slot == AbilitySlot.BasicAttack;
             var operation = attack ? BattleOperation.BasicAttack : BattleOperation.Skill;
             if (spec.Ability.Graph == null || !spec.CanStart(now) ||
@@ -133,6 +138,7 @@ namespace Moba.Battle
             instance.Context.DashEnd = endpoint;
             if (!attack)
             {
+                hero.Battle.GetSystem<BattleBuffSystem>().OnAbilityCommit(hero, spec);
                 hero.Battle.Events.Add(new BattleEvent(BattleEventType.SkillCommitted, hero.Id, 0, hero.Id, instance.ActionSequence,
                     spec.Slot, instance.Target.Kind == BattleTargetKind.Point ? instance.Target.Vector : hero.Transform.Position, abilityId: spec.AbilityId));
             }

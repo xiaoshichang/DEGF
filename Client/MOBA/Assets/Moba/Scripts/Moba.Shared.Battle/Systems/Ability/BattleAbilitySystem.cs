@@ -73,7 +73,8 @@ namespace Moba.Battle
             State = new BattleAreaState
             {
                 Id = id, NodeId = node.Data.Id, Slot = cast.Spec.Slot, AbilityId = cast.Spec.AbilityId,
-                Center = cast.Target.Vector, Start = cast.Battle.Time, End = cast.Battle.Time + node.Data.Duration
+                Center = cast.Spec.Ability.TargetType == AbilityTargetType.Self ? cast.Caster.Transform.Position : cast.Target.Vector,
+                Start = cast.Battle.Time, End = cast.Battle.Time + node.Data.Duration
             };
         }
 
@@ -81,6 +82,20 @@ namespace Moba.Battle
         {
             bool expired = Cast.Battle.Time >= State.End;
             Cast.Area = this;
+            if (_node.OnEnter != null || _node.OnExit != null)
+            {
+                UpdateMembers(expired);
+            }
+            if (expired)
+            {
+                _node.OnDestroy?.Execute(Cast);
+            }
+            Cast.Area = null;
+            return !expired;
+        }
+
+        private void UpdateMembers(bool expired)
+        {
             foreach (var entity in Cast.Battle.GetSystem<BattleEntitySystem>().Entities)
             {
                 if (entity is not BattleHero hero || !BattleTargetRules.IsEnemy(Cast.Caster, hero))
@@ -98,7 +113,7 @@ namespace Moba.Battle
                 Members ^= bit;
                 if (inside)
                 {
-                    _node.OnEnter.Execute(Cast);
+                    _node.OnEnter?.Execute(Cast);
                 }
                 else
                 {
@@ -120,12 +135,6 @@ namespace Moba.Battle
                 }
                 Pending.RemoveAt(i);
             }
-            if (expired)
-            {
-                _node.OnDestroy?.Execute(Cast);
-            }
-            Cast.Area = null;
-            return !expired;
         }
     }
 

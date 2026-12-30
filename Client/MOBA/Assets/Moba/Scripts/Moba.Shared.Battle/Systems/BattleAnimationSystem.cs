@@ -32,7 +32,8 @@ namespace Moba.Battle
                         continue;
                     }
                     // 顶墙时仍有主动移动，移速为零、禁止移动或追击结束时回到待机。
-                    var type = hero.Movement.State.CanAdvance ? BattleAnimationType.Run : BattleAnimationType.Idle;
+                    bool running = hero.Movement.State.CanAdvance || hero.Controls.Fleeing && hero.Movement.State.Speed > 0;
+                    var type = running ? BattleAnimationType.Run : BattleAnimationType.Idle;
                     bool transition = hero.Animation.Current.Type is BattleAnimationType.Death or BattleAnimationType.Attack;
                     hero.Animation.Update(type, transition ? Battle.Time : startTime);
                 }

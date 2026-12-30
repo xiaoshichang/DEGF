@@ -157,7 +157,7 @@ namespace Moba.Battle
             var graph = new ProjectileGraph(checked(++LastId), source, node, inputs);
             _active.Add(node.Data.ProjectileType switch
             {
-                ProjectileType.Linear => new LinearProjectile(graph),
+                ProjectileType.Linear or ProjectileType.Returning => new LinearProjectile(graph),
                 ProjectileType.Tracking => new TrackingProjectile(graph),
                 _ => throw new System.ArgumentOutOfRangeException(nameof(node))
             });
@@ -172,7 +172,7 @@ namespace Moba.Battle
             for (int i = 0; i < _active.Count; ++i)
             {
                 var shot = _active[i];
-                if (shot.Target == id)
+                if (shot.Target == id || shot.Origin.Instigator == id && shot.Graph.Node.Data.ProjectileType == ProjectileType.Returning)
                 {
                     shot.OnDestroy();
                 }

@@ -43,8 +43,8 @@
 | 类型字节 | 指令 | 依次编码的参数 |
 | --- | --- | --- |
 | 3 | MoveDirection | X、Y 两个 SByte |
-| 4 | CastAbility | Slot、Target |
-| 5 | BeginAbility | Slot、Target |
+| 4 | CastAbility | Slot、OverrideBuffInstanceId、Target |
+| 5 | BeginAbility | Slot、OverrideBuffInstanceId、Target |
 | 6 | ReleaseAbility | Slot、BeginCommandSeq、Target |
 | 7 | CancelAbility | Slot、BeginCommandSeq |
 
@@ -62,10 +62,12 @@
 
 `BattleIntentSystem` 校验执行者和操作阶段，对新能力请求先[解析实际目标](../MobaDemo.md#目标选择)，再由 [BattleCommandArbiter](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Intent/BattleCommandArbiter.cs) 查询[冲突矩阵](../MobaDemo.md#战斗冲突规则)。目标失败返回 `InvalidTarget`，冲突拒绝返回 `ConflictRejected`，均保留原意图。接受后一次提交。移动与能力各保留一个持久意图。
 
-- Instant 使用 CastAbility。普攻的 None 只出现在输入中，接受后保存实际局内实体 ID。通过仲裁的同目标普攻保留旧请求和序号，其他独占请求替换待处理请求。
+- `OverrideBuffInstanceId` 使用 VarUInt32。基础技能填 0，覆盖技能填按下时授予该技能的 Buff 局内实例 ID。服务器在接受新指令前校验，不匹配时返回 StaleOperation。已接受的持续普攻按每次起手时的有效技能出手。
+- 缩地返回和其他 Instant 技能都使用 CastAbility。返回请求使用 Skill3、缩地返回 Buff 实例 ID 和空目标 None。过期的请求不会触发新一轮首段。按住和蓄力仍通过 BeginCommandSeq 匹配释放和取消。
+- 普攻的 None 只出现在输入中，接受后保存实际局内实体 ID。通过仲裁的同目标普攻保留旧请求和序号，其他独占请求替换待处理请求。
 - 独立能力仍使用 CastAbility。接受时通过 `IndependentRequested` 按输入顺序交付，不进入能力槽，不跨帧缓存。当前没有技能执行订阅者。
 - Hold 开始时携带方向，松手时不带目标并清除请求。Charge 开始时不带目标，匹配的松手才解析目标，成功后保留来源开始序号。已通过报文校验且匹配的蓄力松手即使目标解析失败也结束按住。取消清除对应的开始请求。同帧开始和松手按 FIFO 顺序处理。
-- 摇杆从零变为非零时仲裁，默认清除待处理能力意图，技能可覆盖为保留或拒绝。连续转向只更新方向，回中只结束方向移动。匹配的释放和取消直接收尾，不走新技能列。
+- 摇杆从零变为非零时仲裁，默认清除待处理能力意图，技能可覆盖为保留或拒绝。连续转向只更新方向，回中只结束方向移动。按住技能匹配的释放和取消直接收尾，不走新技能列。
 - 所有输入处理完后，[手动移动优先于追击](../MobaDemo.md#追击与移动控制)。从静止起步再普攻保留请求，普攻后再起步默认取消请求。追击不产生新指令，也不占用输入序号。
 - 新操作须同时通过目标校验、意图行、当前动作阶段和状态限制。任何一层拒绝时，不替换旧意图、不打断原动作。通过后才提交变化。全部输入先于本步的普攻出手判定。
 - 普攻沿用 Repeat。接受新请求时若已存在非零手动方向，记录 `ConsumeOnRelease`，在该序号首次成功出手后消费。回中、转向和重复点按同一目标不改变这一标记。普通技能仍按 Once 由执行方通过 `OnAbilityActivated` 消费匹配序号的意图。

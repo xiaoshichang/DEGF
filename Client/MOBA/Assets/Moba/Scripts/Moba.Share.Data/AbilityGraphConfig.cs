@@ -40,7 +40,7 @@ namespace Moba.Share.Data
             {
                 throw new InvalidDataException("开关技能需要 Independent，其他技能图需要独占激活且不支持充能。");
             }
-            var sequences = new int[(int)AbilityCallback.AbilityAbortSeq + 1][];
+            var sequences = new int[Enum.GetValues(typeof(AbilityCallback)).Length][];
             for (int i = 0; i < sequences.Length; ++i)
             {
                 sequences[i] = Sequence((AbilityCallback)i);
@@ -74,6 +74,10 @@ namespace Moba.Share.Data
             {
                 throw new InvalidDataException("范围节点需要正数半径。");
             }
+            if (graph.HasBlink && !ability.ResolveTags().HasTag(BattleTags.Ability_Skill_Displacement_Blink))
+            {
+                throw new InvalidDataException("Blink 需要闪现标签。");
+            }
             if (graph.HasDash && (ability.ManaCostTiming != AbilityCastTiming.WindupEnd ||
                 ability.CooldownStartTiming != AbilityCastTiming.WindupEnd ||
                 !ability.ResolveTags().HasTag(BattleTags.Ability_Skill_Displacement)))
@@ -89,7 +93,7 @@ namespace Moba.Share.Data
     {
         [DataMember(Name = "inputs", Order = 0, EmitDefaultValue = false)] public BuffInputConfig[] Inputs;
         [DataMember(Name = "variables", Order = 1, EmitDefaultValue = false)] public AbilityVariableConfig[] Variables;
-        /// <summary>新实例登记后执行一次，适合添加属性修正、护盾或普攻覆盖。</summary>
+        /// <summary>新实例登记后执行一次，适合添加属性修正、护盾或技能槽覆盖。</summary>
         [DataMember(Name = "buffCreateSeq", Order = 2, EmitDefaultValue = false)] public int[] BuffCreateSeq;
         /// <summary>每次施加时执行，包含首次生效及满层重施。可读取本次施加后的层数。</summary>
         [DataMember(Name = "buffApplySeq", Order = 3, EmitDefaultValue = false)] public int[] BuffApplySeq;
@@ -102,6 +106,8 @@ namespace Moba.Share.Data
         /// <summary>普攻出手逻辑执行完、进入后摇前的节点序列。详见 <see cref="BuffGraph.OnBasicAttackRecoveryStart"/>。</summary>
         [DataMember(Name = "buffBasicAttackRecoveryStartSeq", Order = 8, EmitDefaultValue = false)] public int[] BuffBasicAttackRecoveryStartSeq;
         [DataMember(Name = "buffWallHitSeq", Order = 9, EmitDefaultValue = false)] public int[] BuffWallHitSeq;
+        [DataMember(Name = "buffAbilityCommitSeq", Order = 11, EmitDefaultValue = false)] public int[] BuffAbilityCommitSeq;
+        [DataMember(Name = "buffDamageTakenSeq", Order = 12, EmitDefaultValue = false)] public int[] BuffDamageTakenSeq;
         [DataMember(Name = "buffBasicAttackHitSeq", Order = 10, EmitDefaultValue = false)] public int[] BuffBasicAttackHitSeq;
         [DataMember(Name = "nodes", Order = 7, IsRequired = true)] public AbilityNodeConfig[] Nodes = Array.Empty<AbilityNodeConfig>();
 
@@ -115,6 +121,8 @@ namespace Moba.Share.Data
                 case BuffCallback.BuffTickSeq: return ref BuffTickSeq;
                 case BuffCallback.BuffRemoveSeq: return ref BuffRemoveSeq;
                 case BuffCallback.BuffBasicAttackRecoveryStartSeq: return ref BuffBasicAttackRecoveryStartSeq;
+                case BuffCallback.BuffAbilityCommitSeq: return ref BuffAbilityCommitSeq;
+                case BuffCallback.BuffDamageTakenSeq: return ref BuffDamageTakenSeq;
                 case BuffCallback.BuffBasicAttackHitSeq: return ref BuffBasicAttackHitSeq;
                 case BuffCallback.BuffWallHitSeq: return ref BuffWallHitSeq;
                 default: throw new ArgumentOutOfRangeException(nameof(callback));
@@ -214,7 +222,7 @@ namespace Moba.Share.Data
         [NodeField("目标来源", AbilityVariableType.Target, AbilityNodeKind.GetTarget)]
         [NodeField("读取目标", AbilityVariableType.Target, AbilityNodeKind.ReadAttribute, AbilityNodeKind.ReadPosition, AbilityNodeKind.Damage, AbilityNodeKind.Heal)]
         [NodeField("Buff 持有者", AbilityVariableType.Target, AbilityNodeKind.CreateBuff, AbilityNodeKind.ReadBuff, AbilityNodeKind.RemoveBuff)]
-        [NodeField("读取向量", AbilityVariableType.Vector, AbilityNodeKind.VectorLength)]
+        [NodeField("读取向量", AbilityVariableType.Vector, AbilityNodeKind.VectorLength, AbilityNodeKind.Blink)]
         [DataMember(Name = "source", Order = 6, EmitDefaultValue = false)] public string Source;
         [NodeField("施加者，留空使用 Caster", AbilityVariableType.Target, AbilityNodeKind.ReadBuff, AbilityNodeKind.RemoveBuff)]
         [DataMember(Name = "caster", Order = 55, EmitDefaultValue = false)] public string Caster;
@@ -226,7 +234,9 @@ namespace Moba.Share.Data
         [NodeField("可选，同一 Buff 实例内区分大小写", AbilityNodeKind.AddModifier)]
         [NodeField("必填，与当前 Buff 内 AddModifier 的 key 一致，区分大小写", AbilityNodeKind.RemoveModifier)]
         [DataMember(Name = "key", Order = 34, EmitDefaultValue = false)] public string Key;
-        [NodeField("覆盖持有者普攻的技能 ID，可在 Buff 图除 OnRemove 外的回调中使用。", AbilityNodeKind.AddBasicAttackOverride)]
+        [NodeField("要覆盖或撤销覆盖的槽位", AbilityNodeKind.AddAbilityOverride, AbilityNodeKind.RemoveAbilityOverride)]
+        [DataMember(Name = "slot", Order = 60, EmitDefaultValue = false)] public string Slot;
+        [NodeField("覆盖持有者槽位的技能 ID，可在 Buff 图除 OnRemove 外的回调中使用。", AbilityNodeKind.AddAbilityOverride)]
         [DataMember(Name = "abilityId", Order = 32, EmitDefaultValue = false)] public int AbilityId;
         [NodeField("定点表达式", AbilityNodeKind.Set, AbilityNodeKind.Condition, AbilityNodeKind.Loop, AbilityNodeKind.Branch, AbilityNodeKind.Damage, AbilityNodeKind.Heal)]
         [NodeField("修正数值，每次执行时按当前 Buff 上下文计算", AbilityNodeKind.AddModifier)]
@@ -340,7 +350,7 @@ namespace Moba.Share.Data
                     AbilityVariableConfig.Build(n.Inputs), AbilityVariableConfig.Build(n.Variables),
                     n.ProjectileType, (FixedPoint)n.Range, (FixedPoint)n.Width,
                     buff: createsBuff ? buff : null, tickInterval: (FixedPoint)n.TickInterval, onTick: n.OnTick,
-                    abilityId: n.AbilityId, operation: n.Operation, key: n.Key,
+                    abilityId: n.AbilityId, slot: n.Slot, operation: n.Operation, key: n.Key,
                     shieldType: n.ShieldType, onAbsorb: n.OnAbsorb, onBreak: n.OnBreak,
                     binding: n.LifetimeBinding == null ? default : BattleRulesConfig.Parse<BuffLifetimeBinding>(n.LifetimeBinding, "lifetimeBinding"),
                     distanceOutput: n.DistanceOutput, onApplied: n.OnApplied, onKill: n.OnKill, minInterval: (FixedPoint)n.MinInterval,

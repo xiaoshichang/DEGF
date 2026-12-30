@@ -43,7 +43,11 @@ namespace Moba.Battle
         internal void Launch() => Node.OnLaunch?.Execute(Context);
         internal void Hit(BattleEntityId target, FixedVector2 position, int index)
         {
-            if (Node.OnHit != null)
+            if (Node.SettleHit)
+            {
+                Context.Battle.GetSystem<BattleSettlementSystem>().EnqueueHit(this, target, position, index);
+            }
+            else if (Node.OnHit != null)
             {
                 Context.Hit(Node.OnHit, target, position, index);
             }
@@ -171,19 +175,22 @@ namespace Moba.Battle
         /// <param name="index">本次周期序号。系统从 1 开始计数，TickIndex 仅在本次回调内可读。</param>
         public bool Tick(int index) => Invoke(BuffCallback.BuffTickSeq, new BuffTick(index));
 
+        internal void OnAbilityCommit(AbilitySpec spec) => Invoke(BuffCallback.BuffAbilityCommitSeq,
+            new BuffAbilityCommit(spec.AbilityId, Context.Instance != null && Context.Instance == spec.OverrideBuff));
+        internal void OnDamageTaken(BattleDamageResult result) => Invoke(BuffCallback.BuffDamageTakenSeq, new BuffDamageTaken(result));
         internal void OnBasicAttackHit(BattleDamageResult result) => Invoke(BuffCallback.BuffBasicAttackHitSeq, new BuffAttackHit(result));
 
         /// <summary>OnBasicAttackRecoveryStart 在持有者的普攻出手逻辑完成后、后摇开始前触发一次。</summary>
         /// <remarks>
         /// 取消前摇或复核失败不触发。失明或攻击力为零时仍触发。远程普攻不等待弹道命中。
-        /// AttackTarget 和 AttackDamage 来自出手上下文。若本击使用当前 Buff 安装的覆盖，IsAttackOverride 为 1。
+        /// AttackTarget 和 AttackDamage 来自出手上下文。若本击使用当前 Buff 安装的覆盖，IsOverride 为 1。
         /// 回调可通过 RemoveSelf 消耗当前实例。已发射的弹道仍持有原普攻的上下文。
         /// </remarks>
         public bool OnBasicAttackRecoveryStart(AbilityContext attack)
         {
             // 回调中可以主动撤销覆盖，本击是否由该 Buff 授予在出手时就已确定。
             return Invoke(BuffCallback.BuffBasicAttackRecoveryStartSeq,
-                new BuffAttackRelease(attack, Context.Instance?.AttackOverride == attack.Spec));
+                new BuffAttackRelease(attack, Context.Instance != null && Context.Instance == attack.Spec.OverrideBuff));
         }
 
         /// <summary>OnRemove 在实例移除时执行，用于收尾，或按移除原因决定是否触发最终效果。</summary>
@@ -201,8 +208,6 @@ namespace Moba.Battle
         [BattleProperty] public uint Id;
         [BattleProperty] public uint SourceId;
         [BattleProperty] public int AbilityId;
-        [BattleProperty] public int OverrideBasicAttackId;
-        [BattleProperty] public byte OverrideOrder;
         [BattleProperty] public AbilitySlot Slot;
         [BattleProperty] public int BuffId;
         [BattleProperty] public FixedPoint Start;
@@ -221,7 +226,6 @@ namespace Moba.Battle
         internal BuffGraphDefinition Data => Graph.Definition;
 
         internal readonly BattleHero Owner;
-        internal AbilitySpec AttackOverride { get; private set; }
         internal ulong ShieldHandle;
         internal AddShieldNode ShieldNode;
         internal BattleStatusRule ControlRule => Data.Control is BattleStatusKind kind ? Owner.Definition.ConflictRules[kind] : null;
@@ -242,27 +246,6 @@ namespace Moba.Battle
                 Context.RemoveRequested = false;
                 Context.Battle.GetSystem<BattleBuffSystem>().Remove(Id, BuffRemoveReason.Consumed);
             }
-        }
-
-        internal bool AddBasicAttackOverride(int id)
-        {
-            if (AttackOverride != null)
-            {
-                return false;
-            }
-            AttackOverride = Owner.Abilities.AddBasicAttackOverride(id);
-            return true;
-        }
-
-        internal bool TryRemoveBasicAttackOverride()
-        {
-            if (AttackOverride == null)
-            {
-                return false;
-            }
-            Owner.Abilities.RemoveBasicAttackOverride(AttackOverride);
-            AttackOverride = null;
-            return true;
         }
 
         // 匿名修正独立叠加，具名修正只在当前 Buff 实例内查找。
@@ -339,7 +322,7 @@ namespace Moba.Battle
             {
                 Owner.Controls.Remove(this);
             }
-            TryRemoveBasicAttackOverride();
+            Owner.Abilities.RemoveAbilityOverride(this);
             if (_modifiers is { Count: > 0 })
             {
                 // 一次撤销，避免逐项移除时中间的生命上限裁掉当前生命。
@@ -358,8 +341,7 @@ namespace Moba.Battle
         internal BattleBuffState Capture() => new()
         {
             Id = Id, SourceId = Context.Caster.Id.Value, Slot = Context.Cast.Spec.Slot, BuffId = Data.Id,
-            AbilityId = Context.Origin.AbilityId, OverrideBasicAttackId = AttackOverride?.AbilityId ?? 0,
-            OverrideOrder = Owner.Abilities.BasicAttackOverrideOrder(AttackOverride),
+            AbilityId = Context.Origin.AbilityId,
             Start = Start, End = End, Stacks = Context.StackCount
         };
     }
@@ -569,14 +551,20 @@ namespace Moba.Battle
         }
 
         internal void OnBasicAttackHit(BattleDamageResult result) =>
-            DispatchAttack(result.Request.Context.Instigator, BuffCallback.BuffBasicAttackHitSeq, result,
+            Dispatch(result.Request.Context.Instigator, BuffCallback.BuffBasicAttackHitSeq, result,
                 static (graph, hit) => graph.OnBasicAttackHit(hit));
 
         internal void OnBasicAttackRecoveryStart(AbilityContext attack) =>
-            DispatchAttack(attack.Caster.Id, BuffCallback.BuffBasicAttackRecoveryStartSeq, attack,
+            Dispatch(attack.Caster.Id, BuffCallback.BuffBasicAttackRecoveryStartSeq, attack,
                 static (graph, release) => graph.OnBasicAttackRecoveryStart(release));
 
-        private void DispatchAttack<T>(BattleEntityId owner, BuffCallback entry, T data, Action<BuffGraph, T> dispatch)
+        internal void OnAbilityCommit(BattleHero owner, AbilitySpec spec) =>
+            Dispatch(owner.Id, BuffCallback.BuffAbilityCommitSeq, spec, static (graph, ability) => graph.OnAbilityCommit(ability));
+
+        internal void OnDamageTaken(BattleDamageResult result) =>
+            Dispatch(result.Request.Target, BuffCallback.BuffDamageTakenSeq, result, static (graph, taken) => graph.OnDamageTaken(taken));
+
+        private void Dispatch<T>(BattleEntityId owner, BuffCallback entry, T data, Action<BuffGraph, T> dispatch)
         {
             for (int i = 0; i < _active.Count;)
             {
@@ -600,6 +588,7 @@ namespace Moba.Battle
                 if (entity is BattleHero hero)
                 {
                     hero.Abilities.Buffs.Clear();
+                    hero.Abilities.CaptureOverrides();
                 }
             }
             foreach (var buff in _active)

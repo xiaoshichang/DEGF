@@ -58,6 +58,9 @@ namespace Moba.Battle
             AbilitySlot.Skill3 => SyncAbilities.Cooldown3,
             _ => throw new System.ArgumentOutOfRangeException(nameof(slot))
         };
+        public uint LastBlink => SyncAbilities.LastBlink;
+        public int OverrideCount => SyncAbilities.Overrides.Count;
+        public BattleAbilityOverrideState Override(int index) => SyncAbilities.Overrides[index];
         public int AreaCount => SyncAbilities.Areas.Count;
         public BattleAreaState Area(int index) => SyncAbilities.Areas[index];
         public int BuffCount => SyncAbilities.Buffs.Count;
@@ -195,6 +198,7 @@ namespace Moba.Battle
             {
                 return false;
             }
+            var now = FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate);
             for (var ability = AbilitySlot.Skill1; ability <= AbilitySlot.Skill3; ++ability)
             {
                 var end = CooldownEnd(ability);
@@ -206,7 +210,6 @@ namespace Moba.Battle
             }
 
             uint last = 0;
-            var now = FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate);
             for (int i = 0; i < AreaCount; ++i)
             {
                 var area = Area(i);
@@ -223,8 +226,7 @@ namespace Moba.Battle
                 last = area.Id;
             }
             last = 0;
-            int overrideCount = 0;
-            ulong overrideOrders = 0;
+            int grants = 0;
             for (int i = 0; i < BuffCount; ++i)
             {
                 var buff = Buff(i);
@@ -262,24 +264,26 @@ namespace Moba.Battle
                         }
                     }
                 }
-                if (buff.OverrideBasicAttackId != 0)
+                for (int j = 0; j < SyncAbilities.Overrides.Count; ++j)
                 {
-                    if (buff.OverrideOrder == 0 || buff.OverrideOrder > BuffCount ||
-                        !source.Definition.OverrideAttacks.ContainsKey(buff.OverrideBasicAttackId))
+                    var grant = SyncAbilities.Overrides[j];
+                    if (grant.BuffInstanceId != buff.Id)
+                    {
+                        continue;
+                    }
+                    if (grant.Slot < AbilitySlot.BasicAttack || grant.Slot > AbilitySlot.Skill3 ||
+                        j > 0 && SyncAbilities.Overrides[j - 1].Slot >= grant.Slot ||
+                        !node.Buff.Grants(grant.Slot, grant.AbilityId) ||
+                        !source.Definition.OverrideAbilities.TryGetValue((grant.Slot, grant.AbilityId), out var skill) ||
+                        grant.CooldownEnd < 0 || grant.CooldownEnd > now + skill.CooldownSeconds)
                     {
                         return false;
                     }
-                    overrideOrders |= 1UL << (buff.OverrideOrder - 1);
-                    ++overrideCount;
-                }
-                else if (buff.OverrideOrder != 0)
-                {
-                    return false;
+                    ++grants;
                 }
                 last = buff.Id;
             }
-            // 每份覆盖占一位，序号必须恰好为 1 到 overrideCount，不能重复或跳号。
-            if (overrideOrders != (1UL << overrideCount) - 1)
+            if (grants != SyncAbilities.Overrides.Count)
             {
                 return false;
             }

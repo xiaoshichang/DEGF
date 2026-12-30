@@ -19,10 +19,10 @@ internal sealed partial class ContractRun
                 var draft = SkillConfig(id);
                 var buffs = BuffConfigLoader.LoadAll(Root);
                 var buffId = draft.Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.CreateBuff)).BuffId;
-                buffs[buffId].Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.AddBasicAttackOverride)).AbilityId = d.Int("replacement");
+                buffs[buffId].Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.AddAbilityOverride)).AbilityId = d.Int("replacement");
                 try
                 {
-                    BattleConfig.ResolveOverrides(assets.Config.Abilities, buffs);
+                    BattleConfig.CompileAbilities(assets.Config.Abilities, buffs, BuffConfig.CompileAll(buffs), out _);
                     return true;
                 }
                 catch (InvalidDataException) { return false; }
@@ -150,12 +150,12 @@ internal sealed partial class ContractRun
             rules = config.Compile(assets.Config.Abilities.Values);
         }
         var buffDefinitions = BuffConfig.CompileAll(assets.Config.Buffs);
-        var overrides = new Dictionary<int, Ability>(h.OverrideAttacks);
+        var overrides = new Dictionary<(AbilitySlot, int), Ability>(h.OverrideAbilities);
         if (d.TryGetProperty("overrideSpeed", out var overrideSpeed))
         {
             var replacement = SkillConfig(d.Int("overrideId"));
             replacement.Graph.Nodes.First(n => n.Type == nameof(AbilityNodeKind.CreateProjectile)).Speed = overrideSpeed.GetDouble();
-            overrides[replacement.Id] = replacement.CreateAbility(buffDefinitions);
+            overrides[(AbilitySlot.BasicAttack, replacement.Id)] = replacement.CreateAbility(buffDefinitions);
         }
         var attack = SkillConfig(h.BasicAttack.Id);
         if (d.TryGetProperty("recoverySeconds", out var recovery))
@@ -220,7 +220,7 @@ internal sealed partial class ContractRun
         }
         return new { decoded = true, size = payload.Length == BattleInitDataCodec.MessageBytes, seed = init.RandomSeed == decoded.RandomSeed,
             heroes = client.Heroes.Count, abilities = client.Abilities.Count,
-            bindings = skills.Concat(BattleConfig.ResolveOverrides(client.Abilities, client.Buffs)).Distinct().Order()
+            bindings = skills.Concat(client.Definitions.Values.First().OverrideAbilities.Keys.Select(key => key.AbilityId)).Distinct().Order()
                 .SequenceEqual(client.Abilities.Keys.Order()), seats };
     }
 

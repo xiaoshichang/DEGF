@@ -13,7 +13,7 @@
       "op": "schedule",
       "commands": [
         {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
-        {"at": 0.5, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
+        {"at": 0.5, "actor": 1, "op": "Cast", "slot": "BasicAttack", "overrideBuffInstanceId": 1, "target": {"unit": 6}}
       ]
     },
     {
@@ -32,13 +32,13 @@
           "id": 90000001,
           "name": "BasicAttackOverrideLifecycle 1",
           "duration": 2,
-          "graph": {"buffCreateSeq": [3], "nodes": [{"id": 3, "type": "AddBasicAttackOverride", "abilityId": 100204}]}
+          "graph": {"buffCreateSeq": [3], "nodes": [{"id": 3, "type": "AddAbilityOverride", "slot": "BasicAttack", "abilityId": 100204}]}
         },
         {
           "id": 90000002,
           "name": "BasicAttackOverrideLifecycle 2",
           "duration": 2,
-          "graph": {"buffCreateSeq": [4], "nodes": [{"id": 4, "type": "AddBasicAttackOverride", "abilityId": 100300}]}
+          "graph": {"buffCreateSeq": [4], "nodes": [{"id": 4, "type": "AddAbilityOverride", "slot": "BasicAttack", "abilityId": 100300}]}
         }
       ]
     },

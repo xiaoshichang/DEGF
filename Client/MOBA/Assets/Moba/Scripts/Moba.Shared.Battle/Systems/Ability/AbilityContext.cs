@@ -120,6 +120,7 @@ namespace Moba.Battle
         internal BattleArea Area;
         internal BattleEntityId AreaTarget;
         internal BuffInstance Push;
+        internal readonly GraphVariables OverrideInputs;
         public AbilitySpec Spec { get; }
         public BattleTarget Target { get; }
         internal override AbilityContext Cast => this;
@@ -130,6 +131,8 @@ namespace Moba.Battle
         {
             Spec = spec;
             Target = target;
+            // 提交回调可能消费来源 Buff，施法保留起手时的只读输入。
+            OverrideInputs = spec.OverrideBuff?.Context.Input ?? default;
         }
     }
 
@@ -139,6 +142,7 @@ namespace Moba.Battle
         public AbilityInstance OwnerAbility { get; }
         internal override AbilityContext Cast => OwnerAbility.Context;
         public uint ProjectileId { get; }
+        public bool IsReturning { get; internal set; }
         public FixedVector2 Direction { get; }
         internal FixedVector2 TravelDirection { get; set; }
         public BattleEntityId HitTarget { get; private set; }
@@ -207,6 +211,19 @@ namespace Moba.Battle
             Damage = attack.AttackDamage;
             IsOverride = isOverride;
         }
+    }
+
+    internal readonly struct BuffAbilityCommit : IBuffEvent
+    {
+        internal readonly int AbilityId;
+        internal readonly bool IsOverride;
+        internal BuffAbilityCommit(int id, bool isOverride) => (AbilityId, IsOverride) = (id, isOverride);
+    }
+
+    internal readonly struct BuffDamageTaken : IBuffEvent
+    {
+        internal readonly BattleDamageResult Result;
+        internal BuffDamageTaken(BattleDamageResult result) => Result = result;
     }
 
     internal readonly struct BuffAttackHit : IBuffEvent

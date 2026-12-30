@@ -12,12 +12,12 @@
     {"op": "schedule", "commands": [
       {"at": 0, "actor": 6, "op": "Cast", "slot": "Skill2", "target": {"point": [1, 0]}},
       {"at": 0.5, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"direction": [1, 0]}},
-      {"at": 0.8333, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
+      {"at": 0.8333, "actor": 1, "op": "Cast", "slot": "BasicAttack", "overrideBuffInstanceId": 2, "target": {"unit": 6}}
     ]},
     {"op": "start", "record": true},
     {"op": "network", "action": "capture", "full": [6, 12, 15, 17, 21, 25, 31, 55, 72]},
     {"op": "network", "action": "proxy", "predict": true, "preview": true, "local": [
-      {"sequence": 2, "frame": 25, "command": {"op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}}
+      {"sequence": 2, "frame": 25, "command": {"op": "Cast", "slot": "BasicAttack", "overrideBuffInstanceId": 2, "target": {"unit": 6}}}
     ]},
     {"op": "network", "action": "restore", "frame": 6},
     {"op": "network", "action": "client", "actor": 6, "as": "warning"},
@@ -57,7 +57,7 @@
     "mid": {"phase": "Dashing", "actionPoint": [4, 0], "movementBlocked": true, "speed": 4.68, "buffCount": 1, "skill3CooldownEnd": 14.5},
     "predicted": {"phase": null, "position": [4, 0], "movementBlocked": false, "buffCount": 1, "nextAttackTime": 0, "projectiles": []},
     "repeated": {"position": [4, 0], "buffCount": 1, "nextAttackTime": 0, "projectiles": []},
-    "landed": {"basicAttackId": 100204, "overrideBasicAttackId": 100204, "phase": "Recovery", "position": [4, 0], "nextAttackTime": 0.7, "buffs": [
+    "landed": {"basicAttackId": 100204, "abilityOverrides": [{"slot": "BasicAttack", "abilityId": 100204}], "phase": "Recovery", "position": [4, 0], "nextAttackTime": 0.7, "buffs": [
       {"id": 1, "source": 6, "buffId": 10020201, "start": 0.4, "end": 2.4, "stacks": 1},
       {"id": 2, "source": 1, "buffId": 10020301, "start": 0.7, "end": 5.7, "stacks": 1}
     ]},

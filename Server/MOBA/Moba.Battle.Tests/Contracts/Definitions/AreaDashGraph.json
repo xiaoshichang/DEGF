@@ -63,7 +63,7 @@
           "id": 90000001,
           "name": "AreaDashGraph 1",
           "duration": 2,
-          "graph": {"buffBasicAttackRecoveryStartSeq": [2], "nodes": [{"id": 2, "type": "AddBasicAttackOverride", "abilityId": 100204}]}
+          "graph": {"buffBasicAttackRecoveryStartSeq": [2], "nodes": [{"id": 2, "type": "AddAbilityOverride", "slot": "BasicAttack", "abilityId": 100204}]}
         }
       ]
     }

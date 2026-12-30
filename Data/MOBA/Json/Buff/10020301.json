@@ -13,10 +13,11 @@
     "nodes": [
       {
         "id": 5,
-        "type": "AddBasicAttackOverride",
+        "type": "AddAbilityOverride",
         "x": 304,
         "y": 24,
-        "abilityId": 100204
+        "abilityId": 100204,
+        "slot": "BasicAttack"
       },
       {
         "id": 6,
@@ -33,7 +34,7 @@
         "type": "Condition",
         "x": 572,
         "y": 219,
-        "expression": "IsAttackOverride"
+        "expression": "IsOverride"
       },
       {
         "id": 8,

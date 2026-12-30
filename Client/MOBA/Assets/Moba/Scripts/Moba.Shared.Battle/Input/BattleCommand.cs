@@ -23,25 +23,27 @@ namespace Moba.Battle
         public AbilitySlot Slot { get; }
         public BattleTarget Target { get; }
         public uint BeginCommandSeq { get; }
+        public uint OverrideBuffInstanceId { get; }
 
         private BattleCommand(BattleCommandType type, AbilitySlot slot = default, BattleTarget target = default,
-            uint beginCommandSeq = 0, BattleMoveIntent movement = default)
+            uint beginCommandSeq = 0, BattleMoveIntent movement = default, uint overrideBuffInstanceId = 0)
         {
             Type = type;
             Slot = slot;
             Target = target;
             BeginCommandSeq = beginCommandSeq;
             Movement = movement;
+            OverrideBuffInstanceId = overrideBuffInstanceId;
         }
 
         public static BattleCommand MoveDirection(sbyte x, sbyte y) =>
             new(BattleCommandType.MoveDirection, movement: new BattleMoveIntent(x, y));
 
-        public static BattleCommand CastAbility(AbilitySlot slot, BattleTarget target = default) =>
-            new(BattleCommandType.CastAbility, slot, target);
+        public static BattleCommand CastAbility(AbilitySlot slot, BattleTarget target = default, uint overrideBuffInstanceId = 0) =>
+            new(BattleCommandType.CastAbility, slot, target, overrideBuffInstanceId: overrideBuffInstanceId);
 
-        public static BattleCommand BeginAbility(AbilitySlot slot, BattleTarget target = default) =>
-            new(BattleCommandType.BeginAbility, slot, target);
+        public static BattleCommand BeginAbility(AbilitySlot slot, BattleTarget target = default, uint overrideBuffInstanceId = 0) =>
+            new(BattleCommandType.BeginAbility, slot, target, overrideBuffInstanceId: overrideBuffInstanceId);
 
         public static BattleCommand ReleaseAbility(AbilitySlot slot, uint beginCommandSeq, BattleTarget target = default) =>
             new(BattleCommandType.ReleaseAbility, slot, target, beginCommandSeq);

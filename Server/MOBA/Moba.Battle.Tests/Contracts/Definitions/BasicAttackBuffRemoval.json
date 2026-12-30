@@ -13,7 +13,7 @@
       "op": "schedule",
       "commands": [
         {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
-        {"at": 0.5, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
+        {"at": 0.5, "actor": 1, "op": "Cast", "slot": "BasicAttack", "overrideBuffInstanceId": 3, "target": {"unit": 6}}
       ]
     },
     {
@@ -42,9 +42,9 @@
             "buffCreateSeq": [3],
             "buffBasicAttackRecoveryStartSeq": [4],
             "nodes": [
-              {"id": 3, "type": "AddBasicAttackOverride", "abilityId": 100204},
+              {"id": 3, "type": "AddAbilityOverride", "slot": "BasicAttack", "abilityId": 100204},
               {"id": 4, "type": "Sequence", "children": [5, 6]},
-              {"id": 5, "type": "Condition", "expression": "IsAttackOverride"},
+              {"id": 5, "type": "Condition", "expression": "IsOverride"},
               {"id": 6, "type": "RemoveSelf"}
             ]
           }

@@ -49,6 +49,23 @@ namespace Moba.Battle
             }
         }
 
+        public uint OverrideBuffInstanceId { get; internal set; }
+        internal BuffInstance OverrideBuff { get; set; }
+        public FixedPoint OverrideEnd
+        {
+            get
+            {
+                foreach (var buff in _owner.Abilities.Buffs)
+                {
+                    if (buff.Id == OverrideBuffInstanceId)
+                    {
+                        return buff.End;
+                    }
+                }
+                return default;
+            }
+        }
+
         internal FixedPoint NextResetTime { get; set; }
 
         internal bool CanStart(FixedPoint now) => Slot == AbilitySlot.BasicAttack
@@ -66,6 +83,10 @@ namespace Moba.Battle
             cast.Context.Origin = new BattleEffectContext(_owner.Id, _owner.Battle.Time,
                 abilityId: AbilityId, actionSequence: cast.ActionSequence);
             cast.Graph.AbilityWindupEndSeq();
+            if (ActiveToggle != null)
+            {
+                _owner.Battle.GetSystem<BattleBuffSystem>().OnAbilityCommit(_owner, this);
+            }
             return ActiveToggle != null;
         }
 
@@ -99,10 +120,18 @@ namespace Moba.Battle
         }
     }
 
+    public struct BattleAbilityOverrideState
+    {
+        [BattleProperty] public uint BuffInstanceId;
+        [BattleProperty] public AbilitySlot Slot;
+        [BattleProperty] public int AbilityId;
+        [BattleProperty] public FixedPoint CooldownEnd;
+    }
+
     public sealed partial class BattleHeroAbilityComponent : BattleEntityComponent
     {
         private readonly AbilitySpec _basicAttack;
-        private readonly List<AbilitySpec> _basicAttackOverrides = new();
+        private readonly List<AbilitySpec> _overrides = new();
         private readonly AbilitySpec _skill1;
         private readonly AbilitySpec _skill2;
         private readonly AbilitySpec _skill3;
@@ -110,60 +139,97 @@ namespace Moba.Battle
         [BattleProperty(BattlePropertyFlag.Sync)]
         internal FixedPoint NextAttackTime { get; set; }
 
-        /// <summary>最后添加且仍生效的普攻覆盖。移除任意一项不改变其他覆盖的优先级。</summary>
-        public AbilitySpec OverrideBasicAttackState => _basicAttackOverrides.Count == 0 ? null : _basicAttackOverrides[^1];
-
-        private AbilitySpec CreateOverride(int id) =>
-            new((BattleHero)Owner, AbilitySlot.BasicAttack, ((BattleHero)Owner).Definition.OverrideAttacks[id]);
-
-        // 每次授予都返回独立的 Spec。即使技能 ID 相同，也能按引用撤销并判断本击的来源。
-        internal AbilitySpec AddBasicAttackOverride(int id)
+        // 同一槽位最后授予的覆盖优先。每个 Buff 可为多个槽位各授予一次。
+        public AbilitySpec GetOverride(AbilitySlot slot)
         {
-            var spec = CreateOverride(id);
-            _basicAttackOverrides.Add(spec);
-            return spec;
-        }
-
-        internal void RemoveBasicAttackOverride(AbilitySpec spec)
-        {
-            if (!_basicAttackOverrides.Remove(spec))
+            for (int i = _overrides.Count - 1; i >= 0; --i)
             {
-                throw new InvalidOperationException("普攻覆盖已移除或不属于当前英雄。");
+                if (_overrides[i].Slot == slot)
+                {
+                    return _overrides[i];
+                }
             }
+            return null;
         }
 
-        // Buff 的创建顺序与授予普攻覆盖的顺序可以不同。0 表示没有覆盖，其余从 1 开始。
-        internal byte BasicAttackOverrideOrder(AbilitySpec spec) =>
-            spec == null ? (byte)0 : (byte)(_basicAttackOverrides.IndexOf(spec) + 1);
-
-        // 代理和预测实体按实际授予顺序恢复，快照入口已校验序号连续且唯一。
-        internal void RestoreBasicAttack()
+        internal bool AddAbilityOverride(BuffInstance buff, AbilitySlot slot, int id)
         {
-            Span<int> ids = stackalloc int[Buffs.Count];
-            int count = 0;
-            foreach (var buff in Buffs)
+            foreach (var entry in _overrides)
             {
-                if (buff.OverrideOrder == 0)
+                if (entry.Slot == slot && entry.OverrideBuff == buff)
+                {
+                    return false;
+                }
+            }
+            var hero = (BattleHero)Owner;
+            _overrides.Add(new AbilitySpec(hero, slot, hero.Definition.OverrideAbilities[(slot, id)])
+            {
+                OverrideBuffInstanceId = buff.Id, OverrideBuff = buff
+            });
+            return true;
+        }
+
+        internal bool RemoveAbilityOverride(BuffInstance buff, AbilitySlot? slot = null)
+        {
+            bool removed = false;
+            for (int i = _overrides.Count - 1; i >= 0; --i)
+            {
+                var entry = _overrides[i];
+                if (entry.OverrideBuff == buff && (!slot.HasValue || entry.Slot == slot))
+                {
+                    _overrides.RemoveAt(i);
+                    removed = true;
+                }
+            }
+            return removed;
+        }
+
+        [BattleProperty(BattlePropertyFlag.Sync, MaxCount = 4)]
+        internal List<BattleAbilityOverrideState> Overrides { get; } = new();
+
+        internal IReadOnlyList<AbilitySpec> GrantedAbilities => _overrides;
+
+        internal void CaptureOverrides()
+        {
+            Overrides.Clear();
+            // 代理仅需当前有效技能，隐藏的覆盖仍由权威模拟按授予顺序保存。
+            for (var slot = AbilitySlot.BasicAttack; slot <= AbilitySlot.Skill3; ++slot)
+            {
+                var spec = GetOverride(slot);
+                if (spec == null)
                 {
                     continue;
                 }
-                ids[buff.OverrideOrder - 1] = buff.OverrideBasicAttackId;
-                ++count;
-            }
-            for (int i = 0; i < count; ++i)
-            {
-                if (i == _basicAttackOverrides.Count)
+                Overrides.Add(new BattleAbilityOverrideState
                 {
-                    AddBasicAttackOverride(ids[i]);
-                }
-                else if (_basicAttackOverrides[i].AbilityId != ids[i])
-                {
-                    _basicAttackOverrides[i] = CreateOverride(ids[i]);
-                }
+                    BuffInstanceId = spec.OverrideBuffInstanceId, Slot = spec.Slot, AbilityId = spec.AbilityId, CooldownEnd = spec.CooldownEnd
+                });
             }
-            if (count < _basicAttackOverrides.Count)
+        }
+
+        internal void RestoreOverrides()
+        {
+            var hero = (BattleHero)Owner;
+            for (int i = 0; i < Overrides.Count; ++i)
             {
-                _basicAttackOverrides.RemoveRange(count, _basicAttackOverrides.Count - count);
+                var state = Overrides[i];
+                if (i == _overrides.Count)
+                {
+                    _overrides.Add(null);
+                }
+                var spec = _overrides[i];
+                if (spec == null || spec.Slot != state.Slot || spec.OverrideBuffInstanceId != state.BuffInstanceId || spec.AbilityId != state.AbilityId)
+                {
+                    _overrides[i] = new AbilitySpec(hero, state.Slot, hero.Definition.OverrideAbilities[(state.Slot, state.AbilityId)])
+                    {
+                        OverrideBuffInstanceId = state.BuffInstanceId
+                    };
+                }
+                _overrides[i].CooldownEnd = state.CooldownEnd;
+            }
+            if (_overrides.Count > Overrides.Count)
+            {
+                _overrides.RemoveRange(Overrides.Count, _overrides.Count - Overrides.Count);
             }
         }
 
@@ -173,6 +239,9 @@ namespace Moba.Battle
         internal FixedPoint Cooldown2 { get => _skill2.CooldownEnd; private set => _skill2.CooldownEnd = value; }
         [BattleProperty(BattlePropertyFlag.Sync)]
         internal FixedPoint Cooldown3 { get => _skill3.CooldownEnd; private set => _skill3.CooldownEnd = value; }
+
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        internal uint LastBlink { get; set; }
 
         [BattleProperty(BattlePropertyFlag.Sync, MaxCount = BattleAreaSystem.MaxPerHero)]
         internal List<BattleAreaState> Areas { get; } = new();
@@ -195,14 +264,16 @@ namespace Moba.Battle
         /// <summary>整局卸载时 Buff 不再逐个移除，由技能组件释放全部覆盖。</summary>
         protected override void OnUnInit()
         {
-            _basicAttackOverrides.Clear();
+            _overrides.Clear();
             _skill1.ActiveToggle = _skill2.ActiveToggle = _skill3.ActiveToggle = null;
             base.OnUnInit();
         }
 
-        public AbilitySpec this[AbilitySlot slot] => slot switch
+        public AbilitySpec this[AbilitySlot slot] => GetOverride(slot) ?? BaseAbility(slot);
+
+        internal AbilitySpec BaseAbility(AbilitySlot slot) => slot switch
         {
-            AbilitySlot.BasicAttack => OverrideBasicAttackState ?? _basicAttack,
+            AbilitySlot.BasicAttack => _basicAttack,
             AbilitySlot.Skill1 => _skill1,
             AbilitySlot.Skill2 => _skill2,
             AbilitySlot.Skill3 => _skill3,

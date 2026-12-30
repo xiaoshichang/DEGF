@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Moba.Battle;
 using Moba.Share.Data;
 using UnityEngine;
@@ -22,7 +23,7 @@ namespace Moba.Client
         internal Vector2 Offset;
         internal BattleTarget PreviewTarget;
         internal BattleEntityId FirstTarget;
-        internal uint BeginCommandSeq;
+        internal uint BeginCommandSeq, OverrideBuffInstanceId;
         internal bool IsCancelling;
         internal bool Selecting => Phase is BattleAbilityInputPhase.SelectingTarget or BattleAbilityInputPhase.SelectingPoint;
         internal bool Aiming => Phase is BattleAbilityInputPhase.Aiming or BattleAbilityInputPhase.Charging;
@@ -53,7 +54,7 @@ namespace Moba.Client
         private readonly ClientBattle _battle;
         private readonly BattleHero _hero;
         private readonly BattleAbilityTargetPicker _picker;
-        private readonly (AbilityInputMode Mode, AbilityIndicatorType Indicator)[] _slots = new (AbilityInputMode, AbilityIndicatorType)[4];
+        private readonly Dictionary<int, (AbilityInputMode Mode, AbilityIndicatorType Indicator)> _bindings = new();
         private BattleAbilityInputState _state;
         private string _notice;
         private float _noticeUntil;
@@ -79,15 +80,15 @@ namespace Moba.Client
             var views = battle.Presentation.Entities;
             _hero = (BattleHero)battle.Battle.GetSystem<BattleEntitySystem>().GetEntity(views.LocalHero.EntityId);
             _picker = new BattleAbilityTargetPicker(_hero, views, plates);
-            _slots[0] = (AbilityInputMode.Tap, AbilityIndicatorType.None);
-            for (int i = 1; i < _slots.Length; ++i)
+            foreach (var ability in config.Abilities.Values)
             {
-                var ability = config.Abilities[_hero.Abilities[(AbilitySlot)i].AbilityId];
-                _slots[i] = (Enum.Parse<AbilityInputMode>(ability.InputMode), Enum.Parse<AbilityIndicatorType>(ability.IndicatorType));
+                _bindings.Add(ability.Id, ability.IsBasicAttack
+                    ? (AbilityInputMode.Tap, AbilityIndicatorType.None)
+                    : (Enum.Parse<AbilityInputMode>(ability.InputMode), Enum.Parse<AbilityIndicatorType>(ability.IndicatorType)));
             }
         }
 
-        internal string ButtonHint(AbilitySlot slot) => _slots[(int)slot].Mode switch
+        internal string ButtonHint(AbilitySlot slot) => _bindings[_hero.Abilities[slot].AbilityId].Mode switch
         {
             AbilityInputMode.MoveTap => "MOVE",
             AbilityInputMode.Toggle => "TOGGLE",
@@ -148,7 +149,8 @@ namespace Moba.Client
             }
             _battle.Controls.BeginGesture();
             _noticeUntil = 0;
-            var binding = _slots[(int)slot];
+            var spec = _hero.Abilities[slot];
+            var binding = _bindings[spec.AbilityId];
             _state = new BattleAbilityInputState
             {
                 Phase = binding.Mode switch
@@ -159,6 +161,7 @@ namespace Moba.Client
                     _ => BattleAbilityInputPhase.Pressing
                 },
                 Slot = slot,
+                OverrideBuffInstanceId = spec.OverrideBuffInstanceId,
                 InputMode = binding.Mode,
                 IndicatorType = binding.Indicator,
                 PointerId = pointer,
@@ -176,7 +179,7 @@ namespace Moba.Client
             {
                 _state.PreviewTarget = BattleTarget.FromDirection(_hero.Transform.Direction);
             }
-            if (!_battle.Input.SendCommand(BattleCommand.BeginAbility(slot, _state.PreviewTarget), out _state.BeginCommandSeq))
+            if (!_battle.Input.SendCommand(BattleCommand.BeginAbility(slot, _state.PreviewTarget, _state.OverrideBuffInstanceId), out _state.BeginCommandSeq))
             {
                 _state = default;
                 Notice("Input unavailable");
@@ -337,7 +340,7 @@ namespace Moba.Client
             {
                 return;
             }
-            if (!CanInput)
+            if (!CanInput || _state.OverrideBuffInstanceId != Spec.OverrideBuffInstanceId)
             {
                 Cancel();
             }
@@ -366,7 +369,8 @@ namespace Moba.Client
         private void Cast(BattleTarget target)
         {
             _noticeUntil = 0;
-            if (!_battle.Input.SendCommand(BattleCommand.CastAbility(_state.Slot, target), out uint sequence))
+            var command = BattleCommand.CastAbility(_state.Slot, target, _state.OverrideBuffInstanceId);
+            if (!_battle.Input.SendCommand(command, out uint sequence))
             {
                 Notice("Input unavailable");
             }

@@ -79,6 +79,7 @@ namespace Moba.Battle
             [DataMember(Name = "slot", EmitDefaultValue = false)] public string Slot;
             [DataMember(Name = "target", EmitDefaultValue = false)] public Target Target;
             [DataMember(Name = "begin", EmitDefaultValue = false)] public uint? Begin;
+            [DataMember(Name = "overrideBuffInstanceId", EmitDefaultValue = false)] public uint OverrideBuffInstanceId;
             [DataMember(Name = "amount", EmitDefaultValue = false)] public decimal? Amount;
             [DataMember(Name = "type", EmitDefaultValue = false)] public string Type;
             [DataMember(Name = "tags", EmitDefaultValue = false)] public string[] Tags;
@@ -111,6 +112,10 @@ namespace Moba.Battle
             internal ReplayOperation Compile(int step, ref uint sequence, ref ulong lastHandle)
             {
                 var actor = Id(Actor);
+                if (OverrideBuffInstanceId != 0 && Op is not ("Cast" or "Begin"))
+                {
+                    throw new InvalidDataException($"Unexpected override for {Op}.");
+                }
                 bool change = Enum.TryParse<BattleChangeKind>(Op, out var kind)
                     && Enum.IsDefined(typeof(BattleChangeKind), kind) && kind.ToString() == Op;
                 if (change && kind >= BattleChangeKind.ApplyDamage)
@@ -148,8 +153,8 @@ namespace Moba.Battle
                 var command = Op switch
                 {
                     "Move" when Stick.Length == 2 => BattleCommand.MoveDirection(Stick[0], Stick[1]),
-                    "Cast" => BattleCommand.CastAbility(slot, target),
-                    "Begin" => BattleCommand.BeginAbility(slot, target),
+                    "Cast" => BattleCommand.CastAbility(slot, target, OverrideBuffInstanceId),
+                    "Begin" => BattleCommand.BeginAbility(slot, target, OverrideBuffInstanceId),
                     "Release" => BattleCommand.ReleaseAbility(slot, Begin.Value, target),
                     "Cancel" => BattleCommand.CancelAbility(slot, Begin.Value),
                     _ => throw new InvalidDataException($"Invalid operation {Op}.")

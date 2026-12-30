@@ -69,6 +69,13 @@ namespace Moba.Battle
         internal void Enqueue(GraphNode[] nodes, AbilityContext context, int start) =>
             _queue.Enqueue(_ => GraphNode.Run(nodes, context, start, nodes.Length));
 
+        internal void EnqueueHit(ProjectileGraph graph, BattleEntityId target, FixedVector2 position, int index)
+        {
+            var shot = graph.Context;
+            // 同一逻辑步可能穿过多人。各次接触独立捕获目标和命中点，弹道阶段在下一步才切换。
+            _queue.Enqueue(_ => shot.Hit(graph.Node.OnHit, target, position, index));
+        }
+
         internal void FinishContact(AbilityContext cast) =>
             _queue.Enqueue(_ => Battle.GetSystem<BattleMovementSystem>().ResolveContact(cast));
 
@@ -185,6 +192,7 @@ namespace Moba.Battle
                 {
                     Battle.GetSystem<BattleBuffSystem>().Absorb(target, result);
                 }
+                Battle.GetSystem<BattleBuffSystem>().OnDamageTaken(result);
                 applied?.Invoke(result);
                 if (!request.IsDerived && request.Tags.HasTag(BattleTags.Damage_Source_BasicAttack))
                 {

@@ -90,7 +90,9 @@ namespace Moba.Battle
         internal void Advance(BattleEntityTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius)
         {
             StepStart = transform.Position;
-            if (PreviewPaused || !_state.CanAdvance)
+            var hero = (BattleHero)Owner;
+            bool fleeing = hero.Controls.TryFear(out var origin);
+            if (PreviewPaused || !_state.CanAdvance && !fleeing)
             {
                 return;
             }
@@ -99,7 +101,16 @@ namespace Moba.Battle
             var distance = total / BattleInstance.FrameRate;
             _state.Remainder = total - distance * BattleInstance.FrameRate;
 
-            if (_state.Mode == BattleMovementMode.Direction)
+            if (fleeing)
+            {
+                if (!FixedVector2.TryNormalize(StepStart - origin, out var away))
+                {
+                    away = transform.Direction;
+                }
+                transform.Direction = away;
+                transform.SetPosition(navigation.MoveAndSlide(StepStart, away * distance, radius));
+            }
+            else if (_state.Mode == BattleMovementMode.Direction)
             {
                 AdvanceDirection(transform, navigation, radius, distance);
             }

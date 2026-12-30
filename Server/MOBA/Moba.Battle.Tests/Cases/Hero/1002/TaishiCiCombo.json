@@ -19,7 +19,7 @@
     {"at": 1.5, "actor": 1, "op": "Move", "stick": [-127, 0]},
     {"at": 1.5, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"direction": [-1, 0]}},
     {"at": 1.6, "actor": 6, "op": "Move", "stick": [0, 0]},
-    {"at": 1.73, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+    {"at": 1.73, "actor": 1, "op": "Cast", "slot": "BasicAttack", "overrideBuffInstanceId": 2, "target": {"unit": 6}},
     {"at": 2.1, "actor": 1, "op": "Move", "stick": [0, 0]},
     {"at": 3, "actor": 1, "op": "Respawn", "target": {"unit": 6}}
   ],

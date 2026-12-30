@@ -375,7 +375,7 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 - [张飞的近战普攻 100100](../Data/MOBA/Json/Ability/100100.json) 用 `Damage` 对 `Target1` 结算 `AttackDamage`，当步入队。同一步出手可以互杀。
 - [太史慈的远程普攻 100200](../Data/MOBA/Json/Ability/100200.json) 仅用 #03 `CreateProjectile` 发射追踪弹，将 `AttackDamage` 复制到 `Input.BaseDamage`，命中时 #04 `Damage` 对 `HitTarget` 造成伤害。
 
-[驰步连珠 100203](../Data/MOBA/Json/Ability/100203.json) 滑步落地后重置攻击时钟，#04 `CreateBuff` 引用[强化普攻 Buff](../Data/MOBA/Json/Buff/10020301.json)。效果持续 5 秒，Buff 图的 `OnCreate` 连接 #05 `AddBasicAttackOverride`，将普攻覆盖为[驰步强化普攻 100204](../Data/MOBA/Json/Ability/100204.json)。`OnBasicAttackRecoveryStart` 连接 #06 `Sequence`，由 #07 `Condition` 检查 `IsAttackOverride`，通过后执行 #08 `RemoveSelf`。强化普攻由自己的 #01 发射追踪箭，#02 命中时按 `Input.BaseDamage * 1.5` 结算物理伤害。普通攻击图无需判断强化状态。
+[驰步连珠 100203](../Data/MOBA/Json/Ability/100203.json) 滑步落地后重置攻击时钟，#04 `CreateBuff` 引用[强化普攻 Buff](../Data/MOBA/Json/Buff/10020301.json)。效果持续 5 秒，Buff 图的 `OnCreate` 连接 #05 `AddAbilityOverride`，将普攻覆盖为[驰步强化普攻 100204](../Data/MOBA/Json/Ability/100204.json)。`OnBasicAttackRecoveryStart` 连接 #06 `Sequence`，由 #07 `Condition` 检查 `IsOverride`，通过后执行 #08 `RemoveSelf`。强化普攻由自己的 #01 发射追踪箭，#02 命中时按 `Input.BaseDamage * 1.5` 结算物理伤害。普通攻击图无需判断强化状态。
 
 两种普攻都以 `SkillHit` 通知接触，并给伤害请求附加 `Damage.Source.BasicAttack`。接触后可能被免疫、格挡或护盾吸收，实际扣血看 `HealthLost`。
 
@@ -486,13 +486,14 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `ReadPosition` | 读取 `Target` 变量所指单位的当前位置，写入 `Vector` 变量 |
 | `VectorLength` | 读取 `Vector` 变量的长度，写入 `Number` 变量，可继续参与定点表达式 |
 | `Set` | 将定点表达式写入数值变量，例如 `ATK1 + 10` 或 `Count + 1`。支持括号、加减乘除、比较、逻辑与或非及向量点积 `dot(A, B)`，除零和溢出返回失败 |
-| `CreateProjectile` | 在前摇结束入口创建弹道。节点独立设置 `speed`（米/秒）、输入和局部变量。`Linear` 另设 `range`、`width`（完整宽度）、`limit`（命中人数上限）。`Tracking` 用于远程普攻与单体 `Enemy` 技能，首个目标为 `Target1`。技能可以同时设置 `bounceRadius` 和含首击的 `limit` 来弹射 |
+| `CreateProjectile` | 在前摇结束入口创建弹道。节点独立设置 `speed`（米/秒）、输入和局部变量。`Linear` 另设 `range`、`width`（完整宽度）、`limit`（命中人数上限）。`Tracking` 用于远程普攻与单体 `Enemy` 技能，首个目标为 `Target1`。技能可以同时设置 `bounceRadius` 和含首击的 `limit` 来弹射。`Returning` 去程直飞，回程追踪施法者当前位置，两段独立去重，命中时可读 `IsReturning` |
 | `ForEachEnemyInSector` | 沿 `CastVector` 查询扇形。默认以自身为圆心，使用技能射程和 `shape.angleDegrees`。`OnTarget` 逐个写入目标 `output` 和可选的距离 `distanceOutput`。前摇结束入口可读取 `InnerRadius` 做分区 |
-| `ForEachEnemyInCircle` | 默认在移动后以落点或自身及 `shape.radius` 查询，支持指定向量 `center`、正数 `radius` 和排除目标 `exclude`。逐个写入 `output` 并执行 `OnTarget`。可从前摇结束或引导周期调用，结算中触发的查询在当步直接执行 |
-| `CreateArea` | 在前摇结束时以 Point 落点和技能半径创建持续 `duration` 秒的独立区域。移动后按英雄中心判定，进入和离开时 `OnEnter`、`OnExit` 可读 `AreaTarget`。区域结束时先清理成员再执行 `OnDestroy` |
+| `ForEachEnemyInCircle` | 默认在移动后以落点或自身及 `shape.radius` 查询，支持指定向量 `center`、正数 `radius` 和排除目标 `exclude`。逐个写入 `output` 并执行 `OnTarget`。可从前摇结束、引导周期或区域销毁回调调用，结算中触发的查询在当步直接执行 |
+| `CreateArea` | 在前摇结束时以 Point 落点或 Self 施法位置为固定中心，按技能半径创建持续 `duration` 秒的独立区域。移动后按英雄中心判定，进入和离开时 `OnEnter`、`OnExit` 可读 `AreaTarget`。区域结束时先清理成员再执行 `OnDestroy`。可只配置销毁回调，通过 `AreaCenter` 读取中心 |
 | `ReadBuff` | 按持有者 `source`、施加者 `caster`（默认 `Caster`）和 `buffId` 读取独立 Buff。`attribute` 支持 `StackCount`，层数写入 Number 变量 `output`，无实例时写入 0 |
 | `RemoveBuff` | 按相同条件移除一份 Buff，撤销实例持有的修正和控制并以 `Consumed` 触发 `OnRemove`。无实例时继续执行。Buff 图中移除自身仍使用 `RemoveSelf` |
 | `Channel` | 带 `Ability.Skill.Channel` 标签的主动技能，扣蓝和冷却均在 `WindupEnd` 提交。作为该入口唯一节点，进入引导时执行 `OnStart`，每满 `tickInterval` 秒调用 `OnTick`，仅此回调提供从 1 开始的 `TickIndex`。达到 `tickCount` 次执行 `OnComplete`。引导被打断时执行 `OnInterrupt` 和技能中断入口，取消后续周期 |
+| `Blink` | 瞬移到 `source` 指向的位置。沿直线按寻路半径检测墙体，遇墙停在可达位置。贴墙时允许原地完成施法 |
 | `Dash` | 方向技能前摇结束入口的唯一节点。沿导航直线按 `speed` 移动，最远 `castRange`。开始执行 `OnStart`，连接 `OnHit` 时只对最先接触的敌方英雄触发并提供 `HitTarget`，同刻按实体 ID 排序。落地可执行 `OnLand`。要求位移标签，扣蓝和冷却均设为 `WindupEnd` |
 | `ResetAttack` | 将本人的 `NextAttackTime` 设为当前时间，允许下一击立即起手。普攻仍按原规则选择目标和完成前摇 |
 | `CreateBuff` | 给存活的 `source` 施加 `buffId` 指定的效果，`inputs` 传入参数。`lifetimeBinding` 选 None、Action、Area 或 Toggle。Toggle 绑定独立开关，按 Buff 时长续费。Action 随按住或冲锋结束移除。Area 在 `OnEnter` 绑定 `AreaTarget`，离开或区域结束时仅移除该区域创建的实例 |
@@ -500,14 +501,14 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `AddShield` | 在 `OnCreate` 中按 `shieldType` 和表达式加盾。`OnAbsorb` 可读 `Attacker`、`IncomingDirection`、`AbsorbedDamage`、`IsBasicAttack` 和 `IsDerived`。本盾耗尽后再执行 `OnBreak` |
 | `AddModifier` | 在 Buff 图除 `OnRemove` 外的回调中修正持有者属性。选择 `attribute`、`operation`，用 `expression` 计算数值，`key` 可留空 |
 | `RemoveModifier` | 在 Buff 图除 `OnRemove` 外的回调中，按非空 `key` 撤销当前实例的一项修正。找不到时返回失败，匿名修正不受影响 |
-| `AddBasicAttackOverride` | 在 Buff 图除 `OnRemove` 外的回调中，用 `abilityId` 添加一份普攻覆盖。当前实例已有覆盖时返回失败。Buff 移除时自动撤销仍持有的覆盖 |
-| `RemoveBasicAttackOverride` | 在 Buff 图除 `OnRemove` 外的回调中撤销当前实例授予的普攻覆盖。无需参数，未持有覆盖时返回失败。Buff 和其他效果继续生效 |
+| `AddAbilityOverride` | 在 Buff 图除 `OnRemove` 外的回调中，用 `slot` 和 `abilityId` 覆盖持有者的指定槽位。当前实例已覆盖该槽位时返回失败。Buff 移除时自动撤销其全部覆盖 |
+| `RemoveAbilityOverride` | 在 Buff 图除 `OnRemove` 外的回调中按 `slot` 撤销当前实例授予的指定槽位覆盖。未持有该覆盖时返回失败。Buff 和其他效果继续生效 |
 | `RemoveSelf` | 在 Buff 图的回调中请求移除当前 Buff 实例。本次回调结束后以 `Consumed` 移除一次，随后触发 `OnRemove`。禁止在 `OnRemove` 中再次使用 |
 | `Heal` | 以 `source` 为友方治疗目标，按 `expression` 提交治疗。结算时计算受治疗倍率和实际回复量 |
 | `ResetCooldown` | 仅接在 `Damage.OnKill`，重置本技能冷却。`minInterval` 从上次成功重置开始计时，单位为秒 |
 | `Damage` | 在前摇结束入口、引导周期、冲锋命中、弹道事件或 Buff 回调中向存活敌人发起物理、魔法或真实伤害请求，表达式给出原始伤害，穿透只对本次请求生效。施法提交时的直接伤害支持 `OnApplied` 和 `OnKill`，均用 `HitTarget` 读取本笔命中者。前者在伤害被接受后触发，包含护盾全吸收。后者仅在该笔伤害的击杀被正式确认后触发 |
 
-**Buff 读取与移除**　两个节点都用于主动技能的前摇结束流程。同一持有者、施加者和 Buff ID 有多份独立实例时，按创建顺序选取第一份。持有者已死亡或目标引用无效时节点失败。读取只保存数值，后续移除或重新创建都不会改变已读出的变量。
+**Buff 读取与移除**　两个节点可在主动技能前摇结束或弹道命中时使用。同一持有者、施加者和 Buff ID 有多份独立实例时，按创建顺序选取第一份。持有者已死亡或目标引用无效时节点失败。读取只保存数值，后续移除或重新创建都不会改变已读出的变量。
 
 前摇结束入口中，从首个包含 `ReadBuff` 或 `RemoveBuff` 的顶层节点开始，剩余流程整体按序进入结算队列。此前的节点仍在提交时执行，适合锁定施法属性和位置。队列内的 `Sequence` 按连线顺序执行，`RemoveBuff → CreateBuff → ReadBuff` 会读到重建后的实例。此时范围查询直接使用本步移动后的目标位置。需要在移动前启动的弹道或区域应放在结算段之前。
 
@@ -597,12 +598,11 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 若要在 Buff 结束前撤销这项加成，可执行 `RemoveModifier` 并填写 `key = power`。Buff 继续生效，之后可以用同一个键重新添加。
 属性和运算须符合[属性修正规则](MobaHeroAttributes.md#运行时读写)。表达式失败或数值越界时节点返回失败，原修正保持不变。
 
-每个 Buff 实例最多提供一份普攻覆盖。[英雄技能组件](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleHeroAbilityComponent.cs) 按添加顺序保存覆盖列表。
-`OverrideBasicAttackState` 只读列表末项，列表为空时普攻槽使用默认普攻。Buff 保存添加时返回的 `AbilitySpec`，移除时按引用撤销自己的那一项。
-即使多份覆盖使用同一技能 ID，也能独立撤销。同源合并保留原覆盖和优先级。需要每次施加时更换覆盖，可在 `OnApply` 中显式撤销再添加。
-例如在 `OnStackChanged` 达到阈值时添加覆盖，层数降回阈值以下时移除，再次达到阈值时可重新添加。最后添加的覆盖优先，与 Buff 的创建顺序无关。
-当前实例要更换覆盖时，依次执行 `RemoveBasicAttackOverride` 和 `AddBasicAttackOverride`。
-在 `OnBasicAttackRecoveryStart` 中执行 `RemoveBasicAttackOverride` 后，`IsAttackOverride` 仍表示本次出手是否使用了该覆盖。
+**技能槽位覆盖**　[英雄技能组件](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleHeroAbilityComponent.cs) 维护基础技能和由 Buff 授予的覆盖。每个 Buff 实例可以同时覆盖多个槽位，每个槽位最多授予一次。可选槽位为 `BasicAttack`、`Skill1`、`Skill2`、`Skill3`。普攻槽只能装配普攻，其他槽只能装配主动技能。
+
+同一槽位最后授予的覆盖生效。撤销后恢复上一份仍生效的覆盖，没有覆盖时恢复基础技能。同源合并保留授予顺序。需要换成另一技能时，先执行 `RemoveAbilityOverride` 再执行 `AddAbilityOverride`。每份主动技能独立计算冷却，基础技能在被覆盖期间继续冷却。普攻共用攻击时钟。
+
+覆盖技能起手时保留授予它的 Buff 输入，通过 `OverrideBuff.Input.参数名` 只读访问。技能编辑器按来源 Buff 列出参数，加载时校验每个来源的名称和类型。`OnAbilityCommit` 与 `OnBasicAttackRecoveryStart` 的 `IsOverride` 表示当前 Buff 实例是否授予了本次实际使用的技能，撤销覆盖不会改变事件内的判断结果。
 
 普攻出手逻辑执行完后，`Recover` 按创建顺序通知持有者的 Buff，再进入后摇并执行技能图的 `AbilityRecoveryStartSeq`。需要持续覆盖时，保留 `OnCreate` 的覆盖节点即可。
 
@@ -614,7 +614,9 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `OnApply` | 每次成功施加后执行，包括首次施加、同源叠层和满层重施。可读本次施加后的 `StackCount`。手动改层或单纯重置时长不会触发 |
 | `OnStackChanged` | 同源合并增加层数或 `SetStacks` 改变层数时触发，`PreviousStackCount` 为旧层数，`StackCount` 为新的总层数。重复设置相同层数不会触发。手动改层不会自动续期 |
 | `OnTick` | 从生效时间起每隔 `tickInterval` 秒执行，`TickIndex` 从 1 开始。连接此端口时至少间隔一帧，未连接时设为 0 |
-| `OnBasicAttackRecoveryStart` | 普攻出手后、进入后摇前执行一次，不等待弹道命中。取消前摇、目标失效或超距不触发，失明仍触发。可读取 `AttackTarget`、`AttackDamage` 和 `IsAttackOverride`。只有本击使用当前实例授予的普攻时，`IsAttackOverride` 才为 1。`OwnerAbility` 仍指向施加 Buff 的技能 |
+| `OnBasicAttackRecoveryStart` | 普攻出手后、进入后摇前执行一次，不等待弹道命中。取消前摇、目标失效或超距不触发，失明仍触发。可读取 `AttackTarget`、`AttackDamage` 和 `IsOverride`。只有本击使用当前实例授予的普攻时，`IsOverride` 才为 1。`OwnerAbility` 仍指向施加 Buff 的技能 |
+| `OnAbilityCommit` | 持有者提交技能后、执行该段效果前触发，`AbilityId` 为本次提交的技能，`IsOverride` 表示本次技能是否由该 Buff 实例授予 |
+| `OnDamageTaken` | 持有者受伤时可读伤害来源 `Attacker`、实际扣血 `HealthLost` 和 `IsDirect`。周期伤害或派生伤害的 `IsDirect` 为 0 |
 | `OnBasicAttackHit` | 持有者的普攻伤害结算成功后触发。`HitTarget` 为命中者，`RawDamage` 为原始伤害，`ShieldAbsorbed` 为实际吸收量，`HealthLost` 为实际扣血。护盾全吸收仍触发，格挡、免疫或落空不触发 |
 | `OnWallHit` | 仅限 `control = Knockback`。在 `Dash.OnHit` 给 `HitTarget` 创建 `lifetimeBinding = Action` 的推行 Buff。被推者撞墙时触发，`Owner` 指向被推者，可给它另加眩晕 Buff |
 | `OnRemove` | 到期、持有者死亡、执行 `RemoveSelf`（`Consumed`）或按 ID 主动移除时触发一次，`RemoveReason` 为 `BuffRemoveReason` 的数值。到期和周期同帧时优先移除。对局卸载直接清理 |
@@ -654,7 +656,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 |---|---|---|
 | 意图冲突 | 按待处理意图选行，按新操作选列。新移动或独立能力可保留、清除或拒绝，普攻或普通技能可替换或拒绝 | 已接入[指令仲裁](Protocol/MobaBattleInput.md#战斗指令与操作意图) |
 | 动作冲突 | 按能力类型和阶段选择行。新操作可允许、打断或拒绝。已有移动单独选择继续、暂停或清除 | 已接入普攻前摇与后摇 |
-| 状态限制 | 分别配置禁止项、旧意图处理、打断阶段、强制行为、优先级、能否净化和[控制状态图标与表现](MobaPresentation.md#控制状态图标与表现) | 已接入禁止项、旧意图处理、打断、嘲讽追击与推行，净化仅供预览 |
+| 状态限制 | 分别配置禁止项、旧意图处理、打断阶段、强制行为、优先级、能否净化和[控制状态图标与表现](MobaPresentation.md#控制状态图标与表现) | 已接入禁止项、旧意图处理、打断、嘲讽追击、恐惧逃离与推行，净化仅供预览 |
 | 规则预览 | 组合待处理意图、当前动作及阶段、新操作和多项状态，查看规则来源。连续普攻可选同目标。读取窗口中的全局草稿和已保存技能 | 不修改配置或对局 |
 
 **MOBA → 技能编辑器 → 冲突规则** 始终显示 `activationGroup`，默认值为 `Exclusive`。独立组 `Independent` 仅用于自身点击或开关，要求无前后摇、无位移和引导、超距策略为拒绝。[浴血长驱](../Data/MOBA/Json/Ability/100502.json) 使用独立组，默认保留正在等待的普攻。激活组与表示单次或重复激活的 `ActivationPolicy` 分开。

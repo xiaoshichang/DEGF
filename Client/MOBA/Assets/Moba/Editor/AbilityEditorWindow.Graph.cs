@@ -585,6 +585,14 @@ namespace Moba.Editor
             {
                 node.Limit = 8;
             }
+            if (kind == AbilityNodeKind.Blink)
+            {
+                node.Source = "CastVector";
+            }
+            if (kind is AbilityNodeKind.AddAbilityOverride or AbilityNodeKind.RemoveAbilityOverride)
+            {
+                node.Slot = nameof(AbilitySlot.BasicAttack);
+            }
             if (kind == AbilityNodeKind.CreateArea)
             {
                 node.Duration = 4;
@@ -645,12 +653,12 @@ namespace Moba.Editor
             {
                 if (Buff != null && kind is AbilityNodeKind.Channel or AbilityNodeKind.Dash or AbilityNodeKind.CreateProjectile
                     or AbilityNodeKind.ForEachEnemyInCircle or AbilityNodeKind.ForEachEnemyInSector or AbilityNodeKind.ResetCooldown or AbilityNodeKind.ResetAttack or AbilityNodeKind.CreateArea
-                    or AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff)
+                    or AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff or AbilityNodeKind.Blink)
                 {
                     continue;
                 }
                 if (Buff == null && kind is AbilityNodeKind.AddModifier or AbilityNodeKind.RemoveModifier or AbilityNodeKind.AddShield
-                    or AbilityNodeKind.AddBasicAttackOverride or AbilityNodeKind.RemoveBasicAttackOverride or AbilityNodeKind.RemoveSelf)
+                    or AbilityNodeKind.AddAbilityOverride or AbilityNodeKind.RemoveAbilityOverride or AbilityNodeKind.RemoveSelf)
                 {
                     continue;
                 }
@@ -982,15 +990,16 @@ namespace Moba.Editor
                         $"{buff.Name} · {(buff.TickCount > 0 ? buff.TickCount + " 跳" : buff.Duration + " s")}\n{{Source}} → {buff.Id}",
                     AbilityNodeKind.ReadBuff => "{Source} · {BuffId}\n{Attribute} → {Output}",
                     AbilityNodeKind.RemoveBuff => "{Source} · {BuffId}",
-                    AbilityNodeKind.CreateArea => "CastVector · {Duration} s",
+                    AbilityNodeKind.CreateArea => "Area · {Duration} s",
+                    AbilityNodeKind.Blink => "→ {Source}",
                     AbilityNodeKind.Dash => "{Speed} m/s",
                     AbilityNodeKind.Channel => "{TickCount} 次 × {TickInterval} s",
                     AbilityNodeKind.CreateProjectile when node.BounceRadius > 0 => "弹射 {BounceRadius} m · 最多 {Limit} 人",
                     AbilityNodeKind.ResetAttack => "Reset NextAttackTime",
                     AbilityNodeKind.ForEachEnemyInCircle when node.Center != null => "{Center} → {Output}",
                     AbilityNodeKind.ForEachEnemyInCircle => "CastVector → {Output}",
-                    AbilityNodeKind.AddBasicAttackOverride => "BasicAttack → {AbilityId}",
-                    AbilityNodeKind.RemoveBasicAttackOverride => "撤销当前 Buff 的普攻覆盖",
+                    AbilityNodeKind.AddAbilityOverride => "{Slot} → {AbilityId}",
+                    AbilityNodeKind.RemoveAbilityOverride => "撤销 {Slot} 覆盖",
                     AbilityNodeKind.AddModifier => (string.IsNullOrWhiteSpace(node.Key) ? "" : "{Key}\n") + "{Attribute} · {Operation}\n{Expression}",
                     AbilityNodeKind.RemoveModifier => "移除修正 · {Key}",
                     AbilityNodeKind.RemoveSelf => "移除当前 Buff",
@@ -1094,7 +1103,11 @@ namespace Moba.Editor
                 if (Sequence(callback)?.Any(start => ReachesNode(start, id)) == true)
                 {
                     yield return (null, Buff != null ? GraphDefinition.BuffScope((BuffCallback)callback) :
-                        (AbilityCallback)callback == AbilityCallback.AbilityWindupEndSeq ? GraphScope.WindupEnd : GraphScope.Ability);
+                        (AbilityCallback)callback switch
+                        {
+                            AbilityCallback.AbilityWindupEndSeq => GraphScope.WindupEnd,
+                            _ => GraphScope.Ability
+                        });
                 }
             }
             foreach (var node in Nodes)
@@ -1194,6 +1207,21 @@ namespace Moba.Editor
                     }
                 }
             }
+            if (Skill != null && creator == null && scope is GraphScope.Ability or GraphScope.WindupEnd)
+            {
+                var sources = Buffs.Values.Where(b => b.Graph?.Nodes?.Any(node =>
+                    node.Type == nameof(AbilityNodeKind.AddAbilityOverride) && node.AbilityId == Skill.Id) == true);
+                foreach (var grant in sources)
+                {
+                    foreach (var p in grant.Graph.Inputs ?? Array.Empty<BuffInputConfig>())
+                    {
+                        if (p.Type == type)
+                        {
+                            yield return "OverrideBuff.Input." + p.Name;
+                        }
+                    }
+                }
+            }
             foreach (var property in GraphProperty.For(scope, Skill?.IsBasicAttack == true))
             {
                 if (property.Type == type)
@@ -1245,9 +1273,10 @@ namespace Moba.Editor
             {
                 var rect = EditorGUILayout.GetControlRect();
                 rect = EditorGUI.PrefixLabel(rect, label);
-                if (GUI.Button(rect, n.AbilityId == 0 ? "选择普攻" : $"{n.AbilityId} · 选择普攻"))
+                if (GUI.Button(rect, n.AbilityId == 0 ? "选择技能" : $"{n.AbilityId} · 选择技能"))
                 {
-                    var choices = AbilityConfigLoader.LoadAll(DataRoot).Values.Where(skill => skill.IsBasicAttack);
+                    var choices = AbilityConfigLoader.LoadAll(DataRoot).Values.Where(skill =>
+                        skill.Graph != null && skill.IsBasicAttack == (n.Slot == nameof(AbilitySlot.BasicAttack)));
                     AbilityPicker.Show(rect, choices, n.AbilityId, id =>
                     {
                         n.AbilityId = id;
@@ -1294,10 +1323,18 @@ namespace Moba.Editor
                     ? "填写当前 Buff 内要移除的 key，区分大小写。找不到对应修正时节点返回失败。"
                     : "留空时每次独立添加。同一 Buff 内遇到相同的 key 时，先移除旧修正再添加新修正。Buff 移除时一并撤销。", MessageType.None);
             }
+            else if (field.Name == nameof(AbilityNodeConfig.Slot))
+            {
+                value = EnumName(label, typeof(AbilitySlot), (string)value);
+                if ((string)value != n.Slot)
+                {
+                    n.AbilityId = 0;
+                }
+            }
             else if (field.Name == nameof(AbilityNodeConfig.ProjectileType))
             {
                 value = EnumName(label, typeof(ProjectileType), (string)value);
-                if ((string)value == nameof(ProjectileType.Linear) && n.ProjectileType != (string)value)
+                if ((string)value != nameof(ProjectileType.Tracking) && n.ProjectileType != (string)value)
                 {
                     n.BounceRadius = 0;
                 }
@@ -1370,13 +1407,13 @@ namespace Moba.Editor
         private void InspectNode(AbilityNodeConfig n)
         {
             EditorGUILayout.LabelField(NodeTitle(n), EditorStyles.boldLabel);
-            if (Kind(n) == AbilityNodeKind.AddBasicAttackOverride)
+            if (Kind(n) == AbilityNodeKind.AddAbilityOverride)
             {
-                EditorGUILayout.HelpBox("Buff 生效期间可随时添加覆盖。当前实例已有覆盖时，先用 RemoveBasicAttackOverride 撤销再添加。", MessageType.None);
+                EditorGUILayout.HelpBox("Buff 生效期间可随时添加覆盖。同一实例在该槽位已有覆盖时，先用 RemoveAbilityOverride 撤销再添加。", MessageType.None);
             }
-            else if (Kind(n) == AbilityNodeKind.RemoveBasicAttackOverride)
+            else if (Kind(n) == AbilityNodeKind.RemoveAbilityOverride)
             {
-                EditorGUILayout.HelpBox("仅撤销当前 Buff 授予的普攻覆盖，保留 Buff 和其他效果。没有覆盖时返回失败。", MessageType.None);
+                EditorGUILayout.HelpBox("仅撤销当前 Buff 授予的指定槽位覆盖，保留 Buff 和其他效果。没有覆盖时返回失败。", MessageType.None);
             }
             float old = EditorGUIUtility.labelWidth;
             EditorGUIUtility.labelWidth = 130;

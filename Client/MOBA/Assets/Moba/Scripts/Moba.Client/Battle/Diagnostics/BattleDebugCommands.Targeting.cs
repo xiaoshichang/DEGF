@@ -140,7 +140,18 @@ namespace Moba.Client
             {
                 return "Expected slot 0 (attack) or 1-3 (skill).";
             }
-            return battle.Input.SendCommand(command, out uint sequence)
+            var request = command;
+            if (battle.Controls?.Abilities is { } abilities)
+            {
+                var grant = abilities.Hero.Abilities[command.Slot].OverrideBuffInstanceId;
+                request = command.Type switch
+                {
+                    BattleCommandType.CastAbility => BattleCommand.CastAbility(command.Slot, command.Target, grant),
+                    BattleCommandType.BeginAbility => BattleCommand.BeginAbility(command.Slot, command.Target, grant),
+                    _ => command
+                };
+            }
+            return battle.Input.SendCommand(request, out uint sequence)
                 ? $"Submitted {command.Type} Slot={command.Slot} CommandSeq={sequence}."
                 : "Invalid target parameters, stale begin sequence or input queue unavailable.";
         }

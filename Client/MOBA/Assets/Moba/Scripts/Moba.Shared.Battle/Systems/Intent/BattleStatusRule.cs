@@ -12,7 +12,7 @@ namespace Moba.Battle
         // 只开放已具备完整执行逻辑的控制。编辑器与技能图校验共用这份范围。
         public static bool SupportsBuff(BattleStatusKind kind) => kind is BattleStatusKind.Root or BattleStatusKind.Silence
             or BattleStatusKind.Disarm or BattleStatusKind.Stun or BattleStatusKind.Taunt or BattleStatusKind.Knockback
-            or BattleStatusKind.Slow or BattleStatusKind.Blind;
+            or BattleStatusKind.Slow or BattleStatusKind.Blind or BattleStatusKind.Fear;
 
         public ForcedBehavior Behavior { get; }
         internal bool RequiresSource => Behavior == ForcedBehavior.Taunt;

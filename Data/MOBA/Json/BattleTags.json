@@ -113,6 +113,16 @@
       "description": "标识当前生效的状态。持续时间和来源由持有该状态的组件维护。",
       "children": [
         {
+          "name": "Stealth",
+          "displayName": "隐身",
+          "description": "敌方不能看见或新锁定该单位。已发射的追踪弹、方向技和范围技仍能命中。"
+        },
+        {
+          "name": "Untargetable",
+          "displayName": "不可选中",
+          "description": "禁止单位锁定并使在途锁定弹失效，仍能受到范围伤害。"
+        },
+        {
           "name": "DamageImmune",
           "displayName": "伤害免疫",
           "description": "持续期间免疫符合来源条件的伤害，先于格挡判断，不消耗护盾。"

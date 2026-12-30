@@ -233,11 +233,12 @@ internal sealed partial class ContractRun(BattleAssets assets) : IDisposable
         var target = c.TryGetProperty("target", out var t) ? BattleCaseRunner.Target(t) : BattleTarget.None;
         var slot = c.TryGetProperty("slot", out _) ? c.EnumValue<AbilitySlot>("slot") : default;
         var stick = c.Field("stick");
+        uint grant = c.TryGetProperty("overrideBuffInstanceId", out var source) ? source.GetUInt32() : 0;
         return c.Text("op") switch
         {
             "Move" => BattleCommand.MoveDirection(stick[0].GetSByte(), stick[1].GetSByte()),
-            "Cast" => BattleCommand.CastAbility(slot, target),
-            "Begin" => BattleCommand.BeginAbility(slot, target),
+            "Cast" => BattleCommand.CastAbility(slot, target, grant),
+            "Begin" => BattleCommand.BeginAbility(slot, target, grant),
             "Release" => BattleCommand.ReleaseAbility(slot, (uint)c.Int("begin"), target),
             "Cancel" => BattleCommand.CancelAbility(slot, (uint)c.Int("begin")),
             _ => throw new InvalidDataException($"Unknown command {c}.")

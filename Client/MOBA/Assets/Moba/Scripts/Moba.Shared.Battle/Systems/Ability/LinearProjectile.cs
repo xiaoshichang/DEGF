@@ -13,7 +13,9 @@ namespace Moba.Battle
         internal int Limit => Graph.Node.Data.Limit;
         internal FixedPoint Remaining { get; private set; }
         internal override IReadOnlyList<BattleEntityId> Hits => _hits;
-        internal override FixedVector2 Step => Context.Direction * FixedMath.Min(StepDistance, Remaining);
+        internal override FixedVector2 Step => Remaining == 0
+            ? FixedVector2.MoveTowards(Position, Context.Caster.Transform.Position, StepDistance) - Position
+            : Context.Direction * FixedMath.Min(StepDistance, Remaining);
 
         internal LinearProjectile(ProjectileGraph graph)
             : base(graph)
@@ -26,7 +28,19 @@ namespace Moba.Battle
         {
             _contacts.Clear();
             var circle = new Circle2D(Position, _radius);
-            var motion = Context.Direction * distance;
+            Context.IsReturning = Remaining == 0;
+            var remaining = Remaining;
+            if (Context.IsReturning)
+            {
+                var home = Context.Caster.Transform.Position;
+                remaining = FixedVector2.Distance(Position, home);
+                if (!FixedVector2.TryNormalize(home - Position, out var direction))
+                {
+                    return false;
+                }
+                Context.TravelDirection = direction;
+            }
+            var motion = Context.TravelDirection * distance;
             foreach (var entity in entities.Entities)
             {
                 if (entity is not BattleHero hero || !hero.Life.IsAlive || !BattleTargetRules.IsEnemy(Context.Caster, hero)
@@ -44,7 +58,7 @@ namespace Moba.Battle
                     continue;
                 }
                 // 最后一步可能只飞行一部分时间。保持双方完整速度，只接收飞行结束前的接触。
-                if (distance > Remaining && sweep.Time.SignAt(Remaining, -distance) < 0)
+                if (distance > remaining && sweep.Time.SignAt(remaining, -distance) < 0)
                 {
                     continue;
                 }
@@ -67,12 +81,19 @@ namespace Moba.Battle
                     return false;
                 }
             }
-            if (distance >= Remaining)
+            if (distance >= remaining)
             {
-                return false;
+                if (Graph.Node.Data.ProjectileType != ProjectileType.Returning || Context.IsReturning)
+                {
+                    return false;
+                }
+                Position += Context.Direction * Remaining;
+                _hits.Clear();
+                Remaining = 0;
+                return BattleMovementCodec.InMap(Position);
             }
             Position += motion;
-            if (motion != FixedVector2.Zero)
+            if (!Context.IsReturning && motion != FixedVector2.Zero)
             {
                 Remaining -= distance;
             }

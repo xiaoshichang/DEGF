@@ -66,6 +66,11 @@ namespace Moba.Battle
                 return FinishAbilityInput(hero, spec, sequence, command, out target);
             }
 
+            // 新指令必须匹配按下时的授予实例，已接受的连续普攻在每次起手时重新选取技能。
+            if (command.OverrideBuffInstanceId != spec.OverrideBuffInstanceId)
+            {
+                return BattleCommandResult.StaleOperation;
+            }
             var trigger = spec.Ability.InputTrigger;
             var expected = trigger == AbilityInputTrigger.Instant ? BattleCommandType.CastAbility : BattleCommandType.BeginAbility;
             if (command.Type != expected)
@@ -137,7 +142,8 @@ namespace Moba.Battle
         {
             target = null;
             if (hero.Intent.AbilityIntent is not BattleAbilityIntent pending || pending.Type != BattleCommandType.BeginAbility
-                || pending.Slot != command.Slot || pending.CommandSeq != command.BeginCommandSeq)
+                || pending.Slot != command.Slot || pending.CommandSeq != command.BeginCommandSeq ||
+                pending.OverrideBuffInstanceId != spec.OverrideBuffInstanceId)
             {
                 return BattleCommandResult.StaleOperation;
             }
@@ -167,7 +173,9 @@ namespace Moba.Battle
             var final = _targeting.ResolveTarget(hero, spec, command.Target);
             target = final;
             bool valid = final.Status != BattleTargetStatus.Invalid;
-            hero.Intent.AbilityIntent = valid ? new BattleAbilityIntent(sequence, command, final.Target) : null;
+            hero.Intent.AbilityIntent = valid
+                ? new BattleAbilityIntent(sequence, command, final.Target, releasedOverride: pending.OverrideBuffInstanceId)
+                : null;
             return valid ? BattleCommandResult.Accepted : BattleCommandResult.InvalidTarget;
         }
 

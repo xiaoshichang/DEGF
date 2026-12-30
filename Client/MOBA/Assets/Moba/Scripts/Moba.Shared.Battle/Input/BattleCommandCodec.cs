@@ -7,7 +7,7 @@ namespace Moba.Battle
     /// <summary>业务参数紧随 BattleInput 公共头，只有当前指令和目标需要的字段进入报文。</summary>
     public static class BattleCommandCodec
     {
-        // Slot + BeginCommandSeq + Kind + 两个 UInt32 或定点坐标。
+        // Slot + (OverrideBuffInstanceId 或 BeginCommandSeq) + Kind + 两个 UInt32 或定点坐标。
         private const int MaxPayloadBytes = 1 + 5 + 1 + 8;
 
         public static bool TryEncode(uint commandSeq, ulong targetFrameID, in BattleCommand command,
@@ -33,6 +33,10 @@ namespace Moba.Battle
                 if (command.Type is BattleCommandType.ReleaseAbility or BattleCommandType.CancelAbility)
                 {
                     writer.WriteVarUInt32(command.BeginCommandSeq);
+                }
+                else
+                {
+                    writer.WriteVarUInt32(command.OverrideBuffInstanceId);
                 }
                 if (command.Type != BattleCommandType.CancelAbility)
                 {
@@ -61,10 +65,11 @@ namespace Moba.Battle
                     switch (type)
                     {
                         case BattleCommandType.CastAbility:
-                            decoded = BattleCommand.CastAbility(slot, ReadTarget(ref reader));
-                            break;
                         case BattleCommandType.BeginAbility:
-                            decoded = BattleCommand.BeginAbility(slot, ReadTarget(ref reader));
+                            uint grant = reader.ReadVarUInt32();
+                            var target = ReadTarget(ref reader);
+                            decoded = type == BattleCommandType.CastAbility
+                                ? BattleCommand.CastAbility(slot, target, grant) : BattleCommand.BeginAbility(slot, target, grant);
                             break;
                         case BattleCommandType.ReleaseAbility:
                             uint begin = reader.ReadVarUInt32();

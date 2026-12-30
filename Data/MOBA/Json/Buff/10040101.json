@@ -1,7 +1,7 @@
 {
   "id": 10040101,
   "name": "鸩毒",
-  "refreshSameSource": true,
+  "mergeSameSource": true,
   "tickInterval": 1,
   "graph": {
     "inputs": [
@@ -15,7 +15,7 @@
         "defaultValue": "0.65"
       }
     ],
-    "buffApplySeq": [
+    "buffCreateSeq": [
       1
     ],
     "buffTickSeq": [

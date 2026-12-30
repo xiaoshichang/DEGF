@@ -254,6 +254,9 @@ namespace Moba.Battle
                 }
                 prefix = heroPrefix;
                 Number("Mana", hero.Resources.CurrentMana);
+                Number("NextReset1", hero.Abilities[AbilitySlot.Skill1].NextResetTime.Raw);
+                Number("NextReset2", hero.Abilities[AbilitySlot.Skill2].NextResetTime.Raw);
+                Number("NextReset3", hero.Abilities[AbilitySlot.Skill3].NextResetTime.Raw);
                 Number("MaxHealth", attributes.MaxHealth.CurrentValue);
                 Number("AttackDamage", attributes.AttackDamage.CurrentValue);
                 Number("Armor", attributes.Armor.CurrentValue);

@@ -50,7 +50,7 @@
           "duration": 1,
           "graph": {
             "inputs": [{"name": "Base", "type": "Number"}],
-            "buffApplySeq": [2],
+            "buffCreateSeq": [2],
             "nodes": [{"id": 2, "type": "Set", "output": "Input.Base", "expression": "2"}]
           }
         }
@@ -75,7 +75,7 @@
           "id": 90000002,
           "name": "CreateBuffValidation 2",
           "duration": 1,
-          "graph": {"buffApplySeq": [3], "nodes": [{"id": 3, "type": "Damage", "source": "HitTarget", "damageType": "True", "expression": "1"}]}
+          "graph": {"buffCreateSeq": [3], "nodes": [{"id": 3, "type": "Damage", "source": "HitTarget", "damageType": "True", "expression": "1"}]}
         }
       ]
     },
@@ -90,7 +90,7 @@
           "id": 90000001,
           "name": "CreateBuffValidation 1",
           "duration": 1,
-          "graph": {"buffRefreshSeq": [2], "nodes": [{"id": 2, "type": "Condition", "expression": "TickIndex"}]}
+          "graph": {"buffApplySeq": [2], "nodes": [{"id": 2, "type": "Condition", "expression": "TickIndex"}]}
         }
       ]
     },
@@ -115,7 +115,7 @@
       "action": "apply",
       "owner": 6, "id": 100201, "values": [],
       "as": "noOwnerAbility",
-      "buffDefinitions": [{"id": 90000001, "name": "BuffContext", "duration": 1, "graph": {"variables": [{"name": "N", "type": "Number"}], "buffApplySeq": [1], "nodes": [{"id": 1, "type": "Condition", "expression": "OwnerAbility.N"}]}}]
+      "buffDefinitions": [{"id": 90000001, "name": "BuffContext", "duration": 1, "graph": {"variables": [{"name": "N", "type": "Number"}], "buffCreateSeq": [1], "nodes": [{"id": 1, "type": "Condition", "expression": "OwnerAbility.N"}]}}]
     }
   ],
   "checks": {

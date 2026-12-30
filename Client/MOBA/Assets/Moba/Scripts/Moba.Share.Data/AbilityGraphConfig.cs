@@ -34,10 +34,11 @@ namespace Moba.Share.Data
 
         internal AbilityGraphDefinition Build(AbilityConfig ability, Func<int, BuffGraphDefinition> resolve)
         {
-            if (ability.InputMode is nameof(AbilityInputMode.Charge) or nameof(AbilityInputMode.Toggle)
-                || ability.Conflict?.Group == AbilityActivationGroup.Independent || ability.MaxCharges != 0)
+            bool toggle = ability.InputMode == nameof(AbilityInputMode.Toggle);
+            if (ability.InputMode == nameof(AbilityInputMode.Charge) || ability.MaxCharges != 0 ||
+                toggle != (ability.Conflict?.Group == AbilityActivationGroup.Independent))
             {
-                throw new InvalidDataException("节点图需要独占、普通冷却的单次、引导或按住施法。");
+                throw new InvalidDataException("开关技能需要 Independent，其他技能图需要独占激活且不支持充能。");
             }
             var sequences = new int[(int)AbilityCallback.AbilityAbortSeq + 1][];
             for (int i = 0; i < sequences.Length; ++i)
@@ -47,6 +48,10 @@ namespace Moba.Share.Data
             var graph = new AbilityGraphDefinition(AbilityVariableConfig.Build(Variables), sequences,
                 AbilityNodeConfig.Build(Nodes, resolve), Enum.Parse<AbilityTargetType>(ability.TargetType),
                 ability.IsBasicAttack ? Enum.Parse<BasicAttackType>(ability.AttackType) : null);
+            if (toggle != (graph.ToggleBuffId != 0))
+            {
+                throw new InvalidDataException("Toggle 输入与开关绑定必须一起配置。");
+            }
             if (graph.HasChannel && (ability.ManaCostTiming != AbilityCastTiming.WindupEnd ||
                 ability.CooldownStartTiming != AbilityCastTiming.WindupEnd ||
                 !ability.ResolveTags().HasTag(BattleTags.Ability_Skill_Channel)))
@@ -60,6 +65,10 @@ namespace Moba.Share.Data
             if (graph.HasDashHit && ability.Shape.Width <= 0)
             {
                 throw new InvalidDataException("Dash 命中需要正数路径宽度。");
+            }
+            if (graph.HasSector && ability.Shape.AngleDegrees <= 0)
+            {
+                throw new InvalidDataException("扇形查询需要技能配置扇形夹角。");
             }
             if (graph.NeedsRadius && ability.Shape.Radius <= 0)
             {
@@ -80,10 +89,10 @@ namespace Moba.Share.Data
     {
         [DataMember(Name = "inputs", Order = 0, EmitDefaultValue = false)] public BuffInputConfig[] Inputs;
         [DataMember(Name = "variables", Order = 1, EmitDefaultValue = false)] public AbilityVariableConfig[] Variables;
-        /// <summary>OnApply 的节点序列。新实例生效时初始化局部变量或执行一次性效果。详见 <see cref="BuffGraph.Apply"/>。</summary>
-        [DataMember(Name = "buffApplySeq", Order = 2, EmitDefaultValue = false)] public int[] BuffApplySeq;
-        /// <summary>OnRefresh 的节点序列。已有实例续期后执行，保留原有层数和周期进度。详见 <see cref="BuffGraph.Refresh"/>。</summary>
-        [DataMember(Name = "buffRefreshSeq", Order = 3, EmitDefaultValue = false)] public int[] BuffRefreshSeq;
+        /// <summary>新实例登记后执行一次，适合添加属性修正、护盾或普攻覆盖。</summary>
+        [DataMember(Name = "buffCreateSeq", Order = 2, EmitDefaultValue = false)] public int[] BuffCreateSeq;
+        /// <summary>每次施加时执行，包含首次生效及满层重施。可读取本次施加后的层数。</summary>
+        [DataMember(Name = "buffApplySeq", Order = 3, EmitDefaultValue = false)] public int[] BuffApplySeq;
         /// <summary>OnStackChanged 的节点序列。层数变化后按新的 StackCount 更新效果。详见 <see cref="BuffGraph.StackChanged"/>。</summary>
         [DataMember(Name = "buffStackChangedSeq", Order = 4, EmitDefaultValue = false)] public int[] BuffStackChangedSeq;
         /// <summary>OnTick 的节点序列。每个周期执行一次，仅此入口可读 TickIndex。详见 <see cref="BuffGraph.Tick"/>。</summary>
@@ -93,18 +102,20 @@ namespace Moba.Share.Data
         /// <summary>普攻出手逻辑执行完、进入后摇前的节点序列。详见 <see cref="BuffGraph.OnBasicAttackRecoveryStart"/>。</summary>
         [DataMember(Name = "buffBasicAttackRecoveryStartSeq", Order = 8, EmitDefaultValue = false)] public int[] BuffBasicAttackRecoveryStartSeq;
         [DataMember(Name = "buffWallHitSeq", Order = 9, EmitDefaultValue = false)] public int[] BuffWallHitSeq;
+        [DataMember(Name = "buffBasicAttackHitSeq", Order = 10, EmitDefaultValue = false)] public int[] BuffBasicAttackHitSeq;
         [DataMember(Name = "nodes", Order = 7, IsRequired = true)] public AbilityNodeConfig[] Nodes = Array.Empty<AbilityNodeConfig>();
 
         public ref int[] Sequence(BuffCallback callback)
         {
             switch (callback)
             {
+                case BuffCallback.BuffCreateSeq: return ref BuffCreateSeq;
                 case BuffCallback.BuffApplySeq: return ref BuffApplySeq;
-                case BuffCallback.BuffRefreshSeq: return ref BuffRefreshSeq;
                 case BuffCallback.BuffStackChangedSeq: return ref BuffStackChangedSeq;
                 case BuffCallback.BuffTickSeq: return ref BuffTickSeq;
                 case BuffCallback.BuffRemoveSeq: return ref BuffRemoveSeq;
                 case BuffCallback.BuffBasicAttackRecoveryStartSeq: return ref BuffBasicAttackRecoveryStartSeq;
+                case BuffCallback.BuffBasicAttackHitSeq: return ref BuffBasicAttackHitSeq;
                 case BuffCallback.BuffWallHitSeq: return ref BuffWallHitSeq;
                 default: throw new ArgumentOutOfRangeException(nameof(callback));
             }
@@ -112,7 +123,7 @@ namespace Moba.Share.Data
 
         internal BuffGraphDefinition Build(BuffConfig buff, Func<int, BuffGraphDefinition> resolve)
         {
-            var sequences = new int[(int)BuffCallback.BuffWallHitSeq + 1][];
+            var sequences = new int[Enum.GetValues(typeof(BuffCallback)).Length][];
             for (int i = 0; i < sequences.Length; ++i)
             {
                 sequences[i] = Sequence((BuffCallback)i);
@@ -120,7 +131,7 @@ namespace Moba.Share.Data
             var nodes = Nodes is { Length: 0 } ? Array.Empty<AbilityNodeDefinition>() : AbilityNodeConfig.Build(Nodes, resolve);
             return new BuffGraphDefinition(AbilityVariableConfig.Build(Variables), AbilityVariableConfig.Build(Inputs), sequences, nodes,
                 buff.Id, (FixedPoint)buff.Duration, (FixedPoint)buff.TickInterval,
-                buff.RefreshSameSource, buff.Control, buff.Tags, Math.Max(1, buff.MaxStacks), buff.TickCount);
+                buff.MergeSameSource, buff.Control, buff.Tags, Math.Max(1, buff.MaxStacks), buff.TickCount);
         }
     }
 
@@ -193,15 +204,15 @@ namespace Moba.Share.Data
         [DataMember(Name = "type", Order = 1, IsRequired = true)] public string Type;
         [DataMember(Name = "x", Order = 2)] public int X;
         [DataMember(Name = "y", Order = 3)] public int Y;
-        [NodeField("子节点", AbilityNodeKind.Sequence, AbilityNodeKind.Selector, AbilityNodeKind.Parallel, AbilityNodeKind.Branch, AbilityNodeKind.Loop, AbilityNodeKind.ForEachEnemyInCircle, AbilityNodeKind.Dash)]
+        [NodeField("子节点", AbilityNodeKind.Sequence, AbilityNodeKind.Selector, AbilityNodeKind.Parallel, AbilityNodeKind.Branch, AbilityNodeKind.Loop, AbilityNodeKind.ForEachEnemyInCircle, AbilityNodeKind.ForEachEnemyInSector, AbilityNodeKind.Dash)]
         [DataMember(Name = "children", Order = 4, EmitDefaultValue = false)] public int[] Children;
-        [NodeField("写入目标", AbilityVariableType.Target, AbilityNodeKind.GetTarget, AbilityNodeKind.ForEachEnemyInCircle)]
+        [NodeField("写入目标", AbilityVariableType.Target, AbilityNodeKind.GetTarget, AbilityNodeKind.ForEachEnemyInCircle, AbilityNodeKind.ForEachEnemyInSector)]
         [NodeField("写入数值", AbilityVariableType.Number, AbilityNodeKind.Set, AbilityNodeKind.ReadAttribute,
             AbilityNodeKind.VectorLength, AbilityNodeKind.ReadBuff)]
         [NodeField("写入向量", AbilityVariableType.Vector, AbilityNodeKind.ReadPosition)]
         [DataMember(Name = "output", Order = 5, EmitDefaultValue = false)] public string Output;
         [NodeField("目标来源", AbilityVariableType.Target, AbilityNodeKind.GetTarget)]
-        [NodeField("读取目标", AbilityVariableType.Target, AbilityNodeKind.ReadAttribute, AbilityNodeKind.ReadPosition, AbilityNodeKind.Damage)]
+        [NodeField("读取目标", AbilityVariableType.Target, AbilityNodeKind.ReadAttribute, AbilityNodeKind.ReadPosition, AbilityNodeKind.Damage, AbilityNodeKind.Heal)]
         [NodeField("Buff 持有者", AbilityVariableType.Target, AbilityNodeKind.CreateBuff, AbilityNodeKind.ReadBuff, AbilityNodeKind.RemoveBuff)]
         [NodeField("读取向量", AbilityVariableType.Vector, AbilityNodeKind.VectorLength)]
         [DataMember(Name = "source", Order = 6, EmitDefaultValue = false)] public string Source;
@@ -217,7 +228,7 @@ namespace Moba.Share.Data
         [DataMember(Name = "key", Order = 34, EmitDefaultValue = false)] public string Key;
         [NodeField("覆盖持有者普攻的技能 ID，可在 Buff 图除 OnRemove 外的回调中使用。", AbilityNodeKind.AddBasicAttackOverride)]
         [DataMember(Name = "abilityId", Order = 32, EmitDefaultValue = false)] public int AbilityId;
-        [NodeField("定点表达式", AbilityNodeKind.Set, AbilityNodeKind.Condition, AbilityNodeKind.Loop, AbilityNodeKind.Branch, AbilityNodeKind.Damage)]
+        [NodeField("定点表达式", AbilityNodeKind.Set, AbilityNodeKind.Condition, AbilityNodeKind.Loop, AbilityNodeKind.Branch, AbilityNodeKind.Damage, AbilityNodeKind.Heal)]
         [NodeField("修正数值，每次执行时按当前 Buff 上下文计算", AbilityNodeKind.AddModifier)]
         [NodeField("按 Buff 生效时的属性计算盾量", AbilityNodeKind.AddShield)]
         [DataMember(Name = "expression", Order = 8, EmitDefaultValue = false)] public string Expression;
@@ -229,13 +240,21 @@ namespace Moba.Share.Data
         [DataMember(Name = "onBreak", Order = 38, EmitDefaultValue = false)] public int OnBreak;
         [NodeField("独立 Buff 配置", AbilityNodeKind.CreateBuff, AbilityNodeKind.ReadBuff, AbilityNodeKind.RemoveBuff)]
         [DataMember(Name = "buffId", Order = 39, EmitDefaultValue = false)] public int BuffId;
-        [NodeField("跟随动作或所在区域移除", AbilityNodeKind.CreateBuff, Choices = typeof(BuffLifetimeBinding))]
+        [NodeField("生命周期绑定（Toggle 按 Buff 时长续费）", AbilityNodeKind.CreateBuff, Choices = typeof(BuffLifetimeBinding))]
         [DataMember(Name = "lifetimeBinding", Order = 41, EmitDefaultValue = false)] public string LifetimeBinding;
-        [NodeField("圆心，留空使用落点或自身", AbilityVariableType.Vector, AbilityNodeKind.ForEachEnemyInCircle)]
+        [NodeField("写入距离", AbilityVariableType.Number, AbilityNodeKind.ForEachEnemyInSector)]
+        [DataMember(Name = "distanceOutput", Order = 59, EmitDefaultValue = false)] public string DistanceOutput;
+        [NodeField("OnApplied", AbilityNodeKind.Damage, Port = true)]
+        [DataMember(Name = "onApplied", Order = 56, EmitDefaultValue = false)] public int OnApplied;
+        [NodeField("OnKill", AbilityNodeKind.Damage, Port = true)]
+        [DataMember(Name = "onKill", Order = 57, EmitDefaultValue = false)] public int OnKill;
+        [NodeField("最短刷新间隔（秒）", AbilityNodeKind.ResetCooldown)]
+        [DataMember(Name = "minInterval", Order = 58, EmitDefaultValue = false)] public double MinInterval;
+        [NodeField("圆心，默认落点或自身", AbilityVariableType.Vector, AbilityNodeKind.ForEachEnemyInCircle, AbilityNodeKind.ForEachEnemyInSector)]
         [DataMember(Name = "center", Order = 48, EmitDefaultValue = false)] public string Center;
-        [NodeField("排除目标", AbilityVariableType.Target, AbilityNodeKind.ForEachEnemyInCircle)]
+        [NodeField("排除目标", AbilityVariableType.Target, AbilityNodeKind.ForEachEnemyInCircle, AbilityNodeKind.ForEachEnemyInSector)]
         [DataMember(Name = "exclude", Order = 49, EmitDefaultValue = false)] public string Exclude;
-        [NodeField("半径（米），0 使用技能半径", AbilityNodeKind.ForEachEnemyInCircle)]
+        [NodeField("半径（米），0 使用技能半径或扇形射程", AbilityNodeKind.ForEachEnemyInCircle, AbilityNodeKind.ForEachEnemyInSector)]
         [DataMember(Name = "radius", Order = 50, EmitDefaultValue = false)] public double Radius;
         [NodeField("持续时间（秒）", AbilityNodeKind.CreateArea)]
         [DataMember(Name = "duration", Order = 51, EmitDefaultValue = false)] public double Duration;
@@ -305,7 +324,7 @@ namespace Moba.Share.Data
                 {
                     throw new InvalidDataException($"节点 {n.Id} 的速度、射程、宽度或弹射半径无效。");
                 }
-                if (!AbilityConfig.ValidNumber(n.TickInterval) || !AbilityConfig.ValidNumber(n.Duration) || !AbilityConfig.ValidNumber(n.Radius))
+                if (!AbilityConfig.ValidNumber(n.TickInterval) || !AbilityConfig.ValidNumber(n.Duration) || !AbilityConfig.ValidNumber(n.Radius) || !AbilityConfig.ValidNumber(n.MinInterval))
                 {
                     throw new InvalidDataException($"节点 {n.Id} 的周期间隔、持续时间或查询半径无效。");
                 }
@@ -324,6 +343,7 @@ namespace Moba.Share.Data
                     abilityId: n.AbilityId, operation: n.Operation, key: n.Key,
                     shieldType: n.ShieldType, onAbsorb: n.OnAbsorb, onBreak: n.OnBreak,
                     binding: n.LifetimeBinding == null ? default : BattleRulesConfig.Parse<BuffLifetimeBinding>(n.LifetimeBinding, "lifetimeBinding"),
+                    distanceOutput: n.DistanceOutput, onApplied: n.OnApplied, onKill: n.OnKill, minInterval: (FixedPoint)n.MinInterval,
                     damageKind: n.DamageKind == null ? default : BattleRulesConfig.Parse<DamageKind>(n.DamageKind, "damageKind"),
                     lookupBuffId: lookup ? buff.Id : 0, caster: n.Caster,
                     center: n.Center, exclude: n.Exclude, radius: (FixedPoint)n.Radius,

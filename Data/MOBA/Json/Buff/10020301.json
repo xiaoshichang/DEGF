@@ -2,9 +2,9 @@
   "id": 10020301,
   "name": "驰步连珠·强化普攻",
   "duration": 5,
-  "refreshSameSource": true,
+  "mergeSameSource": true,
   "graph": {
-    "buffApplySeq": [
+    "buffCreateSeq": [
       5
     ],
     "buffBasicAttackRecoveryStartSeq": [

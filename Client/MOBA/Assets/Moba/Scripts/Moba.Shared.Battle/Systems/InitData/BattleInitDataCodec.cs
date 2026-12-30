@@ -127,6 +127,7 @@ namespace Moba.Battle
                 Add(ability.Shape.InnerRadius.Raw);
                 Add(ability.Shape.Width.Raw);
                 Add(ability.Shape.AngleDegrees.Raw);
+                Add(ability.Shape.HalfAngleCos.Raw);
                 Add(ability.Shape.Distance.Raw);
                 Add(ability.ManaCost);
                 Add(ability.CooldownSeconds.Raw);

@@ -123,6 +123,10 @@ namespace Moba.Battle
             }
             if (operation == BattleOperation.Independent)
             {
+                if (spec.Ability.Graph?.ToggleBuffId > 0 && !spec.TryToggle(sequence, resolved))
+                {
+                    return BattleCommandResult.InvalidAbility;
+                }
                 IndependentRequested?.Invoke(hero, new BattleAbilityIntent(sequence, command, resolved));
             }
             return BattleCommandResult.Accepted;

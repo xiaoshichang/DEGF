@@ -25,7 +25,7 @@ namespace Moba.Battle
 
         public void Enqueue(BattleDamageRequest request) => SubmitDamage(request, false);
 
-        internal void SubmitDamage(BattleDamageRequest request, bool inSettlement)
+        internal void SubmitDamage(BattleDamageRequest request, bool inSettlement, Action<BattleDamageResult> applied = null)
         {
             if (_derived)
             {
@@ -45,11 +45,11 @@ namespace Moba.Battle
             ValidateSource(request.Context);
             if (inSettlement)
             {
-                Damage(request, Battle.Time);
+                Damage(request, Battle.Time, applied);
             }
             else
             {
-                _queue.Enqueue(now => Damage(request, now));
+                _queue.Enqueue(now => Damage(request, now, applied));
             }
         }
 
@@ -72,7 +72,9 @@ namespace Moba.Battle
         internal void FinishContact(AbilityContext cast) =>
             _queue.Enqueue(_ => Battle.GetSystem<BattleMovementSystem>().ResolveContact(cast));
 
-        public void Enqueue(BattleHealRequest request)
+        public void Enqueue(BattleHealRequest request) => Enqueue(request, null);
+
+        internal void Enqueue(BattleHealRequest request, BattleEvent? hit)
         {
             if (_derived)
             {
@@ -83,7 +85,7 @@ namespace Moba.Battle
                 throw new ArgumentException("Invalid healing.");
             }
             ValidateSource(request.Context);
-            _queue.Enqueue(now => Heal(request, now));
+            _queue.Enqueue(now => Heal(request, now, hit));
         }
 
         private void ValidateSource(BattleEffectContext context)
@@ -150,14 +152,14 @@ namespace Moba.Battle
             });
         }
 
-        private void Damage(BattleDamageRequest request, FixedPoint now)
+        private void Damage(BattleDamageRequest request, FixedPoint now, Action<BattleDamageResult> applied = null)
         {
             _derived = request.IsDerived;
-            try { ResolveDamage(request, now); }
+            try { ResolveDamage(request, now, applied); }
             finally { _derived = false; }
         }
 
-        private void ResolveDamage(BattleDamageRequest request, FixedPoint now)
+        private void ResolveDamage(BattleDamageRequest request, FixedPoint now, Action<BattleDamageResult> applied)
         {
             _entities.TryGetEntity(request.Target, out var entity);
             var target = entity as BattleHero;
@@ -183,6 +185,11 @@ namespace Moba.Battle
                 {
                     Battle.GetSystem<BattleBuffSystem>().Absorb(target, result);
                 }
+                applied?.Invoke(result);
+                if (!request.IsDerived && request.Tags.HasTag(BattleTags.Damage_Source_BasicAttack))
+                {
+                    Battle.GetSystem<BattleBuffSystem>().OnBasicAttackHit(result);
+                }
             }
             else if (result.Outcome != BattleDamageOutcome.InvalidTarget)
             {
@@ -198,7 +205,7 @@ namespace Moba.Battle
             DamageResolved?.Invoke(result);
         }
 
-        private void Heal(BattleHealRequest request, FixedPoint now)
+        private void Heal(BattleHealRequest request, FixedPoint now, BattleEvent? hit = null)
         {
             _entities.TryGetEntity(request.Target, out var entity);
             var target = entity as BattleHero;
@@ -214,6 +221,10 @@ namespace Moba.Battle
             if (target != null)
             {
                 target.Life.LastHeal = result;
+            }
+            if (result.Applied > 0 && hit.HasValue)
+            {
+                Battle.Events.Add(hit.Value);
             }
             _healing.Add(result);
             HealResolved?.Invoke(result);
@@ -249,6 +260,12 @@ namespace Moba.Battle
             foreach (var hero in _pendingDeaths)
             {
                 hero.Life.ConfirmDeath(now);
+                var killingBlow = hero.Life.LastDeath.Value.Damage;
+                if (killingBlow?.ConfirmedKill != null)
+                {
+                    killingBlow.ConfirmedKill();
+                    killingBlow.ConfirmedKill = null;
+                }
                 Battle.GetSystem<BattleProjectileSystem>().InvalidateTarget(hero.Id);
                 hero.Action.End();
                 hero.Controls.Clear();

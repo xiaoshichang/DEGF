@@ -31,7 +31,7 @@
           "duration": 0.5,
           "graph": {
             "variables": [{"name": "NextEnemy", "type": "Target"}],
-            "buffApplySeq": [4],
+            "buffCreateSeq": [4],
             "buffRemoveSeq": [5],
             "nodes": [
               {"id": 4, "type": "Set", "output": "OwnerAbility.Count", "expression": "OwnerAbility.Count + 1"},

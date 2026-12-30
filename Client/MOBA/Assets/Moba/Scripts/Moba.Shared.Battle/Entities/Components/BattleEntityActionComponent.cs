@@ -35,6 +35,8 @@ namespace Moba.Battle
         // 实例只存在于权威端，阶段与时间以 Current 为唯一来源。调试探针只写可见阶段。
         public AbilityInstance? Instance { get; private set; }
 
+        internal uint NextSequence() => checked(++LastSequence);
+
         internal void Begin(AbilitySpec spec, uint commandSeq, in BattleTarget target, FixedPoint now)
         {
             Begin(spec.Slot, AbilityPhase.Windup, now, spec.CastPointSeconds, commandSeq, target.EntityId.Value,
@@ -52,7 +54,7 @@ namespace Moba.Battle
             {
                 throw new InvalidOperationException("The hero already has an action.");
             }
-            Set(checked(++LastSequence), slot, phase, start, duration, commandSeq, targetId, point);
+            Set(NextSequence(), slot, phase, start, duration, commandSeq, targetId, point);
         }
 
         internal void ChangePhase(AbilityPhase phase, FixedPoint start, FixedPoint duration, FixedVector2 point = default)

@@ -2,9 +2,9 @@
   "id": 10030202,
   "name": "太平禁咒·魔抗削减",
   "duration": 3,
-  "refreshSameSource": true,
+  "mergeSameSource": true,
   "graph": {
-    "buffApplySeq": [
+    "buffCreateSeq": [
       3
     ],
     "inputs": [

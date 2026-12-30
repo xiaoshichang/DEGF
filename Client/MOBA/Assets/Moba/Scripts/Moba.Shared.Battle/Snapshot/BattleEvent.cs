@@ -216,7 +216,7 @@ namespace Moba.Battle
                         }
                         if (type == BattleEventType.SkillHit)
                         {
-                            if (nodeId == 0 && !graph.HasCircle && !graph.HasDashHit && ability.AttackType != BasicAttackType.Melee)
+                            if (nodeId == 0 && !graph.HasCircle && !graph.HasSector && !graph.HasAttackHeal && !graph.HasDashHit && ability.AttackType != BasicAttackType.Melee)
                             {
                                 throw new InvalidDataException("Invalid direct hit origin.");
                             }

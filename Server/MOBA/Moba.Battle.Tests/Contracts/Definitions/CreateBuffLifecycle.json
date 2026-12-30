@@ -1,9 +1,9 @@
 {
   "format": "contract",
   "milestones": ["GraphContext"],
-  "intent": "按实例刷新、改层和移除 Buff，死亡清理产生的伤害在同一帧内结算。",
-  "flow": "同一技能给自己施加两个 Buff，随后修改施法变量。刷新第一个并改层，驱散第二个，再让持有者死亡。",
-  "expected": "两个实例都用创建时的输入 10。驱散造成 11 点伤害。首个实例越过原到期时间，死亡时造成 35 点伤害，移除回调只执行一次。",
+  "intent": "按实例重置时长、改层和移除 Buff，死亡清理产生的伤害在同一帧内结算。",
+  "flow": "同一技能给自己施加两个 Buff，随后修改施法变量。单独重置第一个的时长并改层，驱散第二个，再让持有者死亡。",
+  "expected": "两个实例都用创建时的输入 10，首次施加各加 1。驱散造成 12 点伤害。重置时长不触发施加回调。首个实例越过原到期时间，死亡时造成 35 点伤害，移除回调只执行一次。",
   "initial": {"seed": 100, "duration": 1, "heroes": [
     {"seat": 1, "heroId": 1002, "position": [0, 0]},
     {"seat": 6, "heroId": 1001, "position": [6, 0]}
@@ -38,8 +38,8 @@
           "graph": {
             "inputs": [{"name": "Base", "type": "Number"}],
             "variables": [{"name": "N", "type": "Number"}],
-            "buffApplySeq": [5],
-            "buffRefreshSeq": [6],
+            "buffCreateSeq": [5],
+            "buffApplySeq": [6],
             "buffStackChangedSeq": [7],
             "buffRemoveSeq": [8],
             "nodes": [
@@ -53,7 +53,7 @@
       ]
     },
     {"op": "until", "at": 0.4},
-    {"op": "graph", "action": "refreshBuff", "id": 1, "as": "refreshed"},
+    {"op": "graph", "action": "resetBuffDuration", "id": 1, "as": "durationReset"},
     {"op": "graph", "action": "stackBuff", "id": 1, "count": 3},
     {"op": "graph", "action": "removeBuff", "id": 2, "reason": "Dispelled", "as": "removed"},
     {"op": "graph", "action": "removeBuff", "id": 2, "reason": "Dispelled", "as": "duplicate"},
@@ -67,8 +67,8 @@
     {"op": "complete"}
   ],
   "checks": {
-    "refreshed": true, "removed": true, "duplicate": false,
-    "dispel": [{"target": 6, "action": 1, "raw": 11}],
+    "durationReset": true, "removed": true, "duplicate": false,
+    "dispel": [{"target": 6, "action": 1, "raw": 12}],
     "active": [{"id": 1, "owner": 1, "action": 1, "stacks": 3, "ticks": 0}],
     "death": [{"target": 1, "action": 0, "raw": 2000}, {"target": 6, "action": 1, "raw": 35}],
     "afterDeath": []

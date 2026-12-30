@@ -14,6 +14,7 @@ namespace Moba.Client
         private RectTransform _body;
         private RectTransform _cancel;
         private BattleControlGraphic _graphic;
+        private bool _refreshed;
         internal BattleAbilityInputController Input { get; set; }
 
         internal void Init(AbilitySlot slot, RectTransform cancel)
@@ -31,6 +32,9 @@ namespace Moba.Client
             {
                 return;
             }
+            var action = Input.Hero.Action.Current;
+            _refreshed = action.Slot == _slot && action.Phase == AbilityPhase.Recovery &&
+                spec.CooldownEnd == action.PhaseStartTime && spec.Ability.CooldownSeconds > 0;
             float remaining = (spec.CooldownEnd - now).ToFloat();
             _graphic.SetCooldown(remaining > 0 ? remaining / spec.Ability.CooldownSeconds.ToFloat() : 0);
             if (remaining > 0)
@@ -39,7 +43,7 @@ namespace Moba.Client
             }
             else
             {
-                hint.text = Input.Hero.Resources.CurrentMana < spec.Ability.ManaCost ? "NO MP" : Input.ButtonHint(_slot);
+                hint.text = spec.IsToggleActive ? "ON" : Input.Hero.Resources.CurrentMana < spec.Ability.ManaCost ? "NO MP" : Input.ButtonHint(_slot);
             }
         }
 
@@ -49,7 +53,8 @@ namespace Moba.Client
             {
                 _graphic.SetCooldown(0);
             }
-            _graphic.Highlight = state.Phase != BattleAbilityInputPhase.Idle && state.Slot == _slot;
+            _graphic.Highlight = state.Phase != BattleAbilityInputPhase.Idle && state.Slot == _slot ||
+                Input != null && (Input.Hero.Abilities[_slot].IsToggleActive || _refreshed);
         }
 
         internal static bool Cancelled(PointerEventData e) =>

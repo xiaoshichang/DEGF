@@ -418,7 +418,7 @@ namespace Moba.Editor
                     int count = kind switch
                     {
                         AbilityNodeKind.Branch => 2,
-                        AbilityNodeKind.Loop or AbilityNodeKind.ForEachEnemyInCircle or AbilityNodeKind.Dash => 1,
+                        AbilityNodeKind.Loop or AbilityNodeKind.ForEachEnemyInCircle or AbilityNodeKind.ForEachEnemyInSector or AbilityNodeKind.Dash => 1,
                         _ => Math.Min(ids.Length + 1, 128)
                     };
                     for (int i = 0; i < count; ++i)
@@ -427,7 +427,7 @@ namespace Moba.Editor
                         {
                             AbilityNodeKind.Branch => i == 0 ? "true" : "false",
                             AbilityNodeKind.Loop => nameof(AbilityNodeKind.Loop),
-                            AbilityNodeKind.ForEachEnemyInCircle => "OnTarget",
+                            AbilityNodeKind.ForEachEnemyInCircle or AbilityNodeKind.ForEachEnemyInSector => "OnTarget",
                             AbilityNodeKind.Dash => "OnLand",
                             _ => i == ids.Length ? "+" : (i + 1).ToString()
                         };
@@ -644,7 +644,7 @@ namespace Moba.Editor
             foreach (AbilityNodeKind kind in Enum.GetValues(typeof(AbilityNodeKind)))
             {
                 if (Buff != null && kind is AbilityNodeKind.Channel or AbilityNodeKind.Dash or AbilityNodeKind.CreateProjectile
-                    or AbilityNodeKind.ForEachEnemyInCircle or AbilityNodeKind.ResetAttack or AbilityNodeKind.CreateArea
+                    or AbilityNodeKind.ForEachEnemyInCircle or AbilityNodeKind.ForEachEnemyInSector or AbilityNodeKind.ResetCooldown or AbilityNodeKind.ResetAttack or AbilityNodeKind.CreateArea
                     or AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff)
                 {
                     continue;
@@ -973,6 +973,9 @@ namespace Moba.Editor
                     AbilityNodeKind.ReadAttribute => "{Output} ← {Source}.{Attribute}",
                     AbilityNodeKind.ReadPosition => "{Output} ← {Source}.Position",
                     AbilityNodeKind.VectorLength => "{Output} ← {Source}.Length",
+                    AbilityNodeKind.ForEachEnemyInSector => "CastVector → {Output} · {DistanceOutput}",
+                    AbilityNodeKind.ResetCooldown => "自身 · 间隔 {MinInterval} s",
+                    AbilityNodeKind.Heal => "{Source} · 治疗\n{Expression}",
                     AbilityNodeKind.Damage => "{Source} · {DamageType}\n{Expression}",
                     AbilityNodeKind.AddShield => "{ShieldType} · {Expression}",
                     AbilityNodeKind.CreateBuff when Buffs.TryGetValue(node.BuffId, out var buff) =>
@@ -1100,6 +1103,11 @@ namespace Moba.Editor
                 {
                     if (!ReachesNode((int)port.GetValue(node), id))
                     {
+                        continue;
+                    }
+                    if (Kind(node) == AbilityNodeKind.Damage)
+                    {
+                        yield return (null, port.Name == nameof(AbilityNodeConfig.OnKill) ? GraphScope.KillConfirmed : GraphScope.DamageApplied);
                         continue;
                     }
                     if (Kind(node) == AbilityNodeKind.CreateArea)
@@ -1276,7 +1284,7 @@ namespace Moba.Editor
             {
                 string current = (string)value ?? (field.Name == nameof(AbilityNodeConfig.Caster) ? "Caster" : null);
                 value = VariableChoice(label, current,
-                    Choices(n, options.Variable.Value, field.Name == nameof(AbilityNodeConfig.Output)));
+                    Choices(n, options.Variable.Value, field.Name is nameof(AbilityNodeConfig.Output) or nameof(AbilityNodeConfig.DistanceOutput)));
             }
             else if (field.Name == nameof(AbilityNodeConfig.Key))
             {

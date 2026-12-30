@@ -52,7 +52,9 @@ namespace Moba.Battle
             AbilityNodeKind.ReadBuff => new ReadBuffNode(data, slots),
             AbilityNodeKind.RemoveBuff => new RemoveBuffNode(data, slots),
             AbilityNodeKind.CreateArea => new CreateAreaNode(data, slots),
-            AbilityNodeKind.ForEachEnemyInCircle => new CircleNode(data, slots),
+            AbilityNodeKind.Heal => new HealNode(data, slots),
+            AbilityNodeKind.ResetCooldown => new ResetCooldownNode(data, slots),
+            AbilityNodeKind.ForEachEnemyInSector or AbilityNodeKind.ForEachEnemyInCircle => new CircleNode(data, slots),
             AbilityNodeKind.Channel => new ChannelNode(data, slots),
             AbilityNodeKind.Dash => new DashNode(data, slots, directional),
             AbilityNodeKind.AddBasicAttackOverride => new AddBasicAttackOverrideNode(data, slots),
@@ -74,7 +76,7 @@ namespace Moba.Battle
             var contextType = slots.Scope switch
             {
                 GraphScope.Ability or GraphScope.WindupEnd or GraphScope.DashHit or GraphScope.ChannelTick
-                    or GraphScope.Settlement or GraphScope.AreaEnter or GraphScope.AreaExit or GraphScope.AreaDestroy => typeof(AbilityContext),
+                    or GraphScope.DamageApplied or GraphScope.KillConfirmed or GraphScope.Settlement or GraphScope.AreaEnter or GraphScope.AreaExit or GraphScope.AreaDestroy => typeof(AbilityContext),
                 GraphScope.Projectile or GraphScope.ProjectileHit => typeof(ProjectileContext),
                 _ => typeof(BuffContext)
             };
@@ -358,7 +360,7 @@ namespace Moba.Battle
         {
             _inSettlement = slots.Scope == GraphScope.Settlement;
             if (slots.Scope is not (GraphScope.WindupEnd or GraphScope.Projectile or GraphScope.ProjectileHit or GraphScope.DashHit or GraphScope.WallHit
-                or GraphScope.Settlement or GraphScope.AreaEnter)
+                or GraphScope.Settlement or GraphScope.DamageApplied or GraphScope.AreaEnter)
                 || data.Binding == BuffLifetimeBinding.Area && (slots.Scope != GraphScope.AreaEnter || data.Source != "AreaTarget")
                 || data.Binding == BuffLifetimeBinding.Action && slots.Scope is not (GraphScope.WindupEnd or GraphScope.DashHit))
             {
@@ -381,7 +383,7 @@ namespace Moba.Battle
                 return false;
             }
             var graph = new BuffGraph(this, context.Cast, owner.Id, inputs);
-            if (_inSettlement)
+            if (_inSettlement || Data.Binding == BuffLifetimeBinding.Toggle)
             {
                 context.Battle.GetSystem<BattleBuffSystem>().Apply(owner, graph, context.Battle.Time);
             }
@@ -500,6 +502,7 @@ namespace Moba.Battle
         private readonly Action<GraphContext, GraphValue> _output;
 
         private readonly Func<GraphContext, GraphValue> _center, _exclude;
+        private readonly Action<GraphContext, GraphValue> _distance;
         private readonly bool _inSettlement;
 
         internal CircleNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots, 1)
@@ -508,6 +511,10 @@ namespace Moba.Battle
             if (!_inSettlement && slots.Scope is not (GraphScope.WindupEnd or GraphScope.ChannelTick))
             {
                 throw new InvalidDataException("范围查询需要前摇结束或引导周期入口。");
+            }
+            if (data.DistanceOutput != null)
+            {
+                _distance = slots.Output(data.DistanceOutput, AbilityVariableType.Number);
             }
             _center = data.Center == null ? null : slots.Read(data.Center, AbilityVariableType.Vector);
             _exclude = data.Exclude == null ? null : slots.Read(data.Exclude, AbilityVariableType.Target);
@@ -530,10 +537,11 @@ namespace Moba.Battle
 
         internal void Resolve(AbilityContext context)
         {
-            var center = _center != null ? _center(context).Vector :
+            bool sector = Data.Kind == AbilityNodeKind.ForEachEnemyInSector;
+            var center = _center != null ? _center(context).Vector : sector ? context.Caster.Transform.Position :
                 context.Spec.Ability.TargetType == AbilityTargetType.Self ? context.Caster.Transform.Position : context.Target.Vector;
             var exclude = _exclude != null ? _exclude(context).Target : default;
-            var radius = Data.Radius > 0 ? Data.Radius : context.Spec.Ability.Shape.Radius;
+            var radius = Data.Radius > 0 ? Data.Radius : sector ? context.Spec.CastRange : context.Spec.Ability.Shape.Radius;
             var query = new BattleTargetQuery(context.Caster.Id, center, radius, BattleTargetRelation.Enemy);
             foreach (var entity in context.Battle.GetSystem<BattleEntitySystem>().Entities)
             {
@@ -541,6 +549,16 @@ namespace Moba.Battle
                     !BattleTargetRules.TryGetCandidateDistance(context.Caster, hero, query, out _))
                 {
                     continue;
+                }
+                if (sector)
+                {
+                    var delta = hero.Transform.Position - center;
+                    var distance = delta.Length;
+                    if (FixedVector2.Dot(delta, context.Target.Vector) < distance * context.Spec.Ability.Shape.HalfAngleCos)
+                    {
+                        continue;
+                    }
+                    _distance?.Invoke(context, new GraphValue(distance));
                 }
                 _output(context, new GraphValue(hero.Id));
                 context.Battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, hero.Id, 0,
@@ -772,9 +790,9 @@ namespace Moba.Battle
 
         internal AddShieldNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
-            if (slots.Scope != GraphScope.BuffApply)
+            if (slots.Scope != GraphScope.BuffCreate)
             {
-                throw new InvalidDataException("AddShield 需要 Buff 图的 OnApply 入口。");
+                throw new InvalidDataException("AddShield 需要 Buff 图的 OnCreate 入口。");
             }
             _type = AbilityNodeDefinition.Parse<BattleShieldType>(data.ShieldType);
             _amount = new GraphExpression(data.Expression, slots);
@@ -793,8 +811,65 @@ namespace Moba.Battle
         }
     }
 
+    internal sealed class HealNode : ExpressionNode
+    {
+        private readonly Func<GraphContext, GraphValue> _target;
+
+        internal HealNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
+        {
+            _target = slots.Read(data.Source, AbilityVariableType.Target);
+        }
+
+        internal override bool Execute(GraphContext context)
+        {
+            if (!Expression.TryEvaluate(context, out var amount) || amount < 0 || amount > int.MaxValue ||
+                !context.Resolve(_target(context).Target, out var target) || !target.Life.IsAlive ||
+                !BattleTargetRules.IsAlly(context.Caster, target))
+            {
+                return false;
+            }
+            if (amount > 0)
+            {
+                BattleEvent? hit = null;
+                if (context is BuffContext buff && buff.EventData is BuffAttackHit attack && buff.Cast != null &&
+                    context.Resolve(attack.Result.Request.Target, out var enemy))
+                {
+                    hit = new BattleEvent(BattleEventType.SkillHit, enemy.Id, 0, context.Caster.Id, context.Origin.ActionSequence,
+                        buff.Cast.Spec.Slot, enemy.Transform.Position, abilityId: context.Origin.AbilityId);
+                }
+                context.Battle.GetSystem<BattleSettlementSystem>().Enqueue(new BattleHealRequest(context.Origin, target.Id, amount), hit);
+            }
+            return true;
+        }
+    }
+
+    internal sealed class ResetCooldownNode : GraphNode<AbilityContext>
+    {
+        internal ResetCooldownNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
+        {
+            if (slots.Scope != GraphScope.KillConfirmed)
+            {
+                throw new InvalidDataException("重置自身冷却需要连接到 Damage.OnKill。");
+            }
+        }
+
+        protected override bool Execute(AbilityContext context)
+        {
+            var spec = context.Spec;
+            var now = context.Battle.Time;
+            if (now < spec.NextResetTime || spec.CooldownEnd <= now)
+            {
+                return false;
+            }
+            spec.CooldownEnd = now;
+            spec.NextResetTime = now + Data.MinInterval;
+            return true;
+        }
+    }
+
     internal sealed class DamageNode : ExpressionNode
     {
+        internal GraphNode OnApplied, OnKill;
         private static readonly BattleTagContainer ReflectTags = new(BattleTags.Damage_Derived_Reflect);
         private readonly bool _reflect, _inSettlement;
         private static readonly BattleTagContainer PeriodicTags = new(BattleTags.Damage_Source_Ability, BattleTags.Damage_Periodic);
@@ -803,6 +878,26 @@ namespace Moba.Battle
         private static readonly BattleTagContainer AttackTags = new(BattleTags.Damage_Source_BasicAttack);
         private readonly Func<GraphContext, GraphValue> _input;
         private readonly BattleDamageType _type;
+
+        private void Applied(AbilityContext cast, BattleDamageResult result)
+        {
+            // 同一范围查询共用变量槽。按本笔结果取命中者，不能读取遍历结束时的最后一个目标。
+            void Dispatch(GraphNode child)
+            {
+                var previous = cast.DamageTarget;
+                cast.DamageTarget = result.Request.Target;
+                try { child.Execute(cast); }
+                finally { cast.DamageTarget = previous; }
+            }
+            if (OnApplied != null)
+            {
+                Dispatch(OnApplied);
+            }
+            if (result.Lethal && OnKill != null)
+            {
+                result.ConfirmedKill = () => Dispatch(OnKill);
+            }
+        }
 
         internal DamageNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
@@ -849,7 +944,8 @@ namespace Moba.Battle
                 FixedVector2.TryNormalize(context.Caster.Transform.Position - target.Transform.Position, out incoming);
             }
             var request = new BattleDamageRequest(context.Origin, target.Id, _type, amount, Data.Penetration, tags, incoming);
-            context.Battle.GetSystem<BattleSettlementSystem>().SubmitDamage(request, _inSettlement);
+            context.Battle.GetSystem<BattleSettlementSystem>().SubmitDamage(request, _inSettlement,
+                OnApplied == null && OnKill == null ? null : result => Applied(context.Cast, result));
             return true;
         }
     }

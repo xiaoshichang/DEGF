@@ -115,7 +115,7 @@ namespace Moba.Battle
         // 仅在普攻出手时采样一次，伤害公式由本次实际技能的节点图决定。
         public FixedPoint AttackDamage { get; internal set; }
         internal FixedVector2 DashEnd { get; set; }
-        internal BattleEntityId DashTarget;
+        internal BattleEntityId DashTarget, DamageTarget;
         internal int ChannelTicks;
         internal BattleArea Area;
         internal BattleEntityId AreaTarget;
@@ -174,19 +174,88 @@ namespace Moba.Battle
 
     public enum BuffRemoveReason { Expired, Dispelled, Death, Replaced, Consumed, Cancelled, SourceLost }
 
+    // 每种时机只携带本次事件的数据。共用输入、层数和局部变量留在 BuffContext。
+    internal interface IBuffEvent { }
+
+    internal readonly struct BuffTick : IBuffEvent
+    {
+        internal readonly int Index;
+        internal BuffTick(int index) => Index = index;
+    }
+
+    internal readonly struct BuffRemoved : IBuffEvent
+    {
+        internal readonly BuffRemoveReason Reason;
+        internal BuffRemoved(BuffRemoveReason reason) => Reason = reason;
+    }
+
+    internal readonly struct BuffStackChange : IBuffEvent
+    {
+        internal readonly int Previous;
+        internal BuffStackChange(int previous) => Previous = previous;
+    }
+
+    internal readonly struct BuffAttackRelease : IBuffEvent
+    {
+        internal readonly BattleEntityId Target;
+        internal readonly FixedPoint Damage;
+        internal readonly bool IsOverride;
+
+        internal BuffAttackRelease(AbilityContext attack, bool isOverride)
+        {
+            Target = attack.Target.EntityId;
+            Damage = attack.AttackDamage;
+            IsOverride = isOverride;
+        }
+    }
+
+    internal readonly struct BuffAttackHit : IBuffEvent
+    {
+        internal readonly BattleDamageResult Result;
+        internal BuffAttackHit(BattleDamageResult result) => Result = result;
+    }
+
+    internal readonly struct BuffShieldAbsorb : IBuffEvent
+    {
+        internal readonly BattleDamageRequest Incoming;
+        internal readonly int AbsorbedDamage;
+        internal BuffShieldAbsorb(BattleDamageRequest incoming, int amount)
+        {
+            Incoming = incoming;
+            AbsorbedDamage = amount;
+        }
+    }
+
     public sealed class BuffContext : GraphContext
     {
         public AbilityInstance? OwnerAbility { get; }
         internal override AbilityContext Cast => OwnerAbility?.Context;
         public BattleEntityId Owner { get; }
         public int StackCount { get; internal set; }
-        public int TickIndex { get; internal set; }
         internal BuffInstance Instance { get; set; }
         internal bool RemoveRequested { get; set; }
-        internal BattleDamageRequest Incoming;
-        internal int AbsorbedDamage;
-        internal (BattleEntityId Target, FixedPoint Damage, bool IsOverride) Attack { get; set; }
-        public BuffRemoveReason RemoveReason { get; internal set; }
+
+        // 单次回调的数据由 BuffGraph 压入，退出时恢复。图的变量、输入和层数独立保留。
+        internal IBuffEvent EventData { get; private set; }
+        internal T Event<T>() where T : struct, IBuffEvent => (T)EventData;
+        public int TickIndex => EventData is BuffTick tick ? tick.Index : 0;
+        public BuffRemoveReason RemoveReason => EventData is BuffRemoved removed ? removed.Reason : default;
+
+        internal readonly struct EventScope : System.IDisposable
+        {
+            private readonly BuffContext _owner;
+            private readonly IBuffEvent _previous;
+
+            internal EventScope(BuffContext owner, IBuffEvent data)
+            {
+                _owner = owner;
+                _previous = owner.EventData;
+                owner.EventData = data;
+            }
+
+            public void Dispose() => _owner.EventData = _previous;
+        }
+
         internal override FixedPoint SearchRange { get; }
 
         internal BuffContext(AbilityVariableDefinition[] variables, AbilityVariableDefinition[] declarations,

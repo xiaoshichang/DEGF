@@ -93,6 +93,7 @@ namespace Moba.Battle
         public int HealthLost { get; internal set; }
         public int HealthAfter => HealthBefore - HealthLost;
         public int Overkill => MitigatedDamage - ShieldAbsorbed - HealthLost;
+        internal System.Action ConfirmedKill;
         public bool Lethal => HealthLost > 0 && HealthAfter == 0;
     }
 

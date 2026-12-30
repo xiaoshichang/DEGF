@@ -40,7 +40,7 @@
           "id": 90000001,
           "name": "AreaDashGraph 1",
           "duration": 2,
-          "graph": {"buffApplySeq": [2], "nodes": [{"id": 2, "type": "AddModifier", "attribute": "MoveSpeed", "operation": "AddBase", "expression": "1"}]}
+          "graph": {"buffCreateSeq": [2], "nodes": [{"id": 2, "type": "AddModifier", "attribute": "MoveSpeed", "operation": "AddBase", "expression": "1"}]}
         }
       ]
     },

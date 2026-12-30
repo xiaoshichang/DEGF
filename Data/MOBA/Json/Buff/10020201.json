@@ -3,9 +3,9 @@
   "name": "北海箭雨·减速",
   "duration": 2,
   "control": "Slow",
-  "refreshSameSource": true,
+  "mergeSameSource": true,
   "graph": {
-    "buffApplySeq": [
+    "buffCreateSeq": [
       6
     ],
     "inputs": [

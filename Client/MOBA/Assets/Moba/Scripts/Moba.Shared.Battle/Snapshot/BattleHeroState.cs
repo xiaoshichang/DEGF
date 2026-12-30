@@ -247,6 +247,21 @@ namespace Moba.Battle
                 {
                     return false;
                 }
+                if (node.Binding == BuffLifetimeBinding.Toggle)
+                {
+                    if (buff.SourceId != source.EntityId.Value)
+                    {
+                        return false;
+                    }
+                    for (int j = 0; j < i; ++j)
+                    {
+                        var other = Buff(j);
+                        if (other.SourceId == buff.SourceId && other.BuffId == buff.BuffId && other.Slot == buff.Slot)
+                        {
+                            return false;
+                        }
+                    }
+                }
                 if (buff.OverrideBasicAttackId != 0)
                 {
                     if (buff.OverrideOrder == 0 || buff.OverrideOrder > BuffCount ||

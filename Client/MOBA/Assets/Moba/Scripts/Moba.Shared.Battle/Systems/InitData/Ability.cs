@@ -23,6 +23,7 @@ namespace Moba.Battle
     public readonly struct AbilityShape
     {
         public readonly FixedPoint Radius, InnerRadius, Width, AngleDegrees, Distance;
+        internal readonly FixedPoint HalfAngleCos;
 
         public AbilityShape(FixedPoint radius, FixedPoint innerRadius, FixedPoint width, FixedPoint angleDegrees, FixedPoint distance)
         {
@@ -30,6 +31,7 @@ namespace Moba.Battle
             InnerRadius = innerRadius;
             Width = width;
             AngleDegrees = angleDegrees;
+            HalfAngleCos = (FixedPoint)System.Math.Round(System.Math.Cos((double)angleDegrees.ToDecimal() * System.Math.PI / 360), 4);
             Distance = distance;
         }
     }

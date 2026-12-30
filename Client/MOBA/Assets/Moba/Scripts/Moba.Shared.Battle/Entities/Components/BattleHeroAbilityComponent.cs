@@ -29,10 +29,45 @@ namespace Moba.Battle
         public FixedPoint NextAttackTime => Slot == AbilitySlot.BasicAttack ? _owner.Abilities.NextAttackTime : default;
 
         public FixedPoint CooldownEnd { get; internal set; }
+        internal BuffInstance ActiveToggle { get; set; }
+        public bool IsToggleActive
+        {
+            get
+            {
+                if (Ability.Graph?.ToggleBuffId is not > 0)
+                {
+                    return false;
+                }
+                foreach (var buff in _owner.Abilities.Buffs)
+                {
+                    if (buff.Slot == Slot && buff.SourceId == _owner.Id.Value && buff.BuffId == Ability.Graph.ToggleBuffId)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
+
+        internal FixedPoint NextResetTime { get; set; }
 
         internal bool CanStart(FixedPoint now) => Slot == AbilitySlot.BasicAttack
             ? now + CastPointSeconds >= NextAttackTime
-            : now >= CooldownEnd && _owner.Resources.CurrentMana >= Ability.ManaCost;
+            : ActiveToggle != null || now >= CooldownEnd && _owner.Resources.CurrentMana >= Ability.ManaCost;
+
+        // 独立技能不占主动作。绑定 Buff 即时生效，同帧的下一条指令能看到本次切换。
+        internal bool TryToggle(uint command, BattleTarget target)
+        {
+            if (ActiveToggle != null)
+            {
+                return _owner.Battle.GetSystem<BattleBuffSystem>().Remove(ActiveToggle.Id, BuffRemoveReason.Cancelled);
+            }
+            var cast = new AbilityInstance(_owner.Action.NextSequence(), this, command, target, _owner);
+            cast.Context.Origin = new BattleEffectContext(_owner.Id, _owner.Battle.Time,
+                abilityId: AbilityId, actionSequence: cast.ActionSequence);
+            cast.Graph.AbilityWindupEndSeq();
+            return ActiveToggle != null;
+        }
 
         // 每个时机只由动作流程调用一次。同一时机先扣蓝，失败时不登记冷却。
         internal bool ApplyCastTiming(AbilityCastTiming timing, FixedPoint now)
@@ -161,6 +196,7 @@ namespace Moba.Battle
         protected override void OnUnInit()
         {
             _basicAttackOverrides.Clear();
+            _skill1.ActiveToggle = _skill2.ActiveToggle = _skill3.ActiveToggle = null;
             base.OnUnInit();
         }
 

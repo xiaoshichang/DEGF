@@ -59,7 +59,7 @@
           "name": "CreateBuffContexts 1",
           "duration": 0.6,
           "graph": {
-            "buffApplySeq": [3],
+            "buffCreateSeq": [3],
             "buffRemoveSeq": [3],
             "nodes": [{"id": 3, "type": "Set", "output": "OwnerAbility.Count", "expression": "OwnerAbility.Count + 1"}]
           }
@@ -72,7 +72,7 @@
           "graph": {
             "inputs": [{"name": "Index", "type": "Number"}, {"name": "Victim", "type": "Target"}, {"name": "Aim", "type": "Vector"}],
             "variables": [{"name": "Count", "type": "Number"}, {"name": "Length", "type": "Number"}],
-            "buffApplySeq": [3],
+            "buffCreateSeq": [3],
             "buffTickSeq": [8],
             "buffRemoveSeq": [11],
             "nodes": [

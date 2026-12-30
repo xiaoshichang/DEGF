@@ -2,41 +2,48 @@
   "format": "contract",
   "milestones": ["GraphContext"],
   "intent": "Buff 图复用技能节点和表达式，生命周期入口保留局部数据并限制内置属性的可见范围。",
-  "flow": "传入伤害后清空调用方数组，再刷新、改层、指定跳点、移除。尝试在错误入口读取 TickIndex。",
-  "expected": "伤害按输入快照、层数和跳数求值。Owner 指向受影响者，局部变量跨回调保留，非法图在编译阶段拒绝。",
+  "flow": "传入伤害后清空调用方数组，再重复施加到满层、满层重施、手动改层、指定跳点、移除。尝试在错误入口读取 TickIndex。",
+  "expected": "创建只初始化一次，施加时读取新层数，再按旧层数和新层数更新局部变量。满层重施只执行 OnApply，手动改层只执行 OnStackChanged。Owner 指向受影响者，局部变量跨回调保留，非法图在编译阶段拒绝。",
   "initial": {"seed": 100, "duration": 0.2, "heroes": [
     {"seat": 1, "heroId": 1002, "position": [0, 0]},
     {"seat": 6, "heroId": 1001, "position": [6, 0]}
   ]},
   "inputs": [
     {"op": "start"},
-    {"op": "graph", "action": "apply", "owner": 6, "id": 100202, "values": [20], "as": "applied", "buffDefinitions": [{"id": 90000001, "name": "BuffContext", "duration": 1, "tickInterval": 0.1, "graph": {
+    {"op": "graph", "action": "apply", "owner": 6, "id": 100202, "values": [20], "as": "applied", "buffDefinitions": [{"id": 90000001, "name": "BuffContext", "duration": 1, "mergeSameSource": true, "maxStacks": 2, "tickInterval": 0.1, "graph": {
       "inputs": [{"name": "Base", "type": "Number"}],
       "variables": [{"name": "N", "type": "Number"}],
-      "buffApplySeq": [1], "buffRefreshSeq": [2], "buffStackChangedSeq": [3], "buffTickSeq": [4], "buffRemoveSeq": [5],
+      "buffCreateSeq": [1], "buffApplySeq": [2], "buffStackChangedSeq": [3], "buffTickSeq": [4], "buffRemoveSeq": [5],
       "nodes": [
         {"id": 1, "type": "Set", "expression": "Input.Base", "output": "N"},
-        {"id": 2, "type": "Set", "expression": "N + 1", "output": "N"},
-        {"id": 3, "type": "Set", "expression": "N * StackCount", "output": "N"},
+        {"id": 2, "type": "Set", "expression": "N + StackCount", "output": "N"},
+        {"id": 3, "type": "Set", "expression": "N * StackCount + PreviousStackCount", "output": "N"},
         {"id": 4, "type": "Damage", "source": "Owner", "damageType": "Physical", "expression": "N + TickIndex"},
         {"id": 5, "type": "Set", "expression": "N + RemoveReason", "output": "N"}
       ]
     }}]},
-    {"op": "graph", "action": "refresh"},
-    {"op": "graph", "action": "stack", "count": 2},
+    {"op": "graph", "action": "locals", "as": "created"},
+    {"op": "graph", "action": "reapply"},
+    {"op": "graph", "action": "locals", "as": "stacked"},
+    {"op": "graph", "action": "reapply"},
+    {"op": "graph", "action": "locals", "as": "atLimit"},
+    {"op": "graph", "action": "stack", "count": 1},
     {"op": "graph", "action": "tick", "index": 3},
     {"op": "step"},
     {"op": "graph", "action": "damage", "as": "damage"},
     {"op": "graph", "action": "remove", "reason": "Dispelled"},
     {"op": "graph", "action": "locals", "as": "removed"},
     {"op": "graph", "action": "apply", "owner": 6, "id": 100202, "values": [], "as": "invalid", "buffDefinitions": [{"id": 90000001, "name": "BuffContext", "duration": 1, "graph": {
-      "buffApplySeq": [1], "nodes": [{"id": 1, "type": "Condition", "expression": "TickIndex"}]
+      "buffCreateSeq": [1], "nodes": [{"id": 1, "type": "Condition", "expression": "TickIndex"}]
     }}]}
   ],
   "checks": {
     "applied": true,
-    "damage": [{"target": 6, "action": 0, "raw": 45}],
-    "removed": {"N": 43},
+    "created": {"N": 21},
+    "stacked": {"N": 47},
+    "atLimit": {"N": 49},
+    "damage": [{"target": 6, "action": 0, "raw": 54}],
+    "removed": {"N": 52},
     "invalid": {"throws": "InvalidDataException", "contains": ["TickIndex"]}
   }
 }

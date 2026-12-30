@@ -17,7 +17,7 @@ namespace Moba.Share.Data
         [DataMember(Name = "duration", Order = 2, EmitDefaultValue = false)] public double Duration;
         [DataMember(Name = "control", Order = 3, EmitDefaultValue = false)] public string Control;
         [DataMember(Name = "tags", Order = 4, EmitDefaultValue = false)] public string[] Tags;
-        [DataMember(Name = "refreshSameSource", Order = 5, EmitDefaultValue = false)] public bool RefreshSameSource;
+        [DataMember(Name = "mergeSameSource", Order = 5, EmitDefaultValue = false)] public bool MergeSameSource;
         [DataMember(Name = "tickInterval", Order = 6, EmitDefaultValue = false)] public double TickInterval;
         [DataMember(Name = "graph", Order = 7, EmitDefaultValue = false)] public BuffGraphConfig Graph;
         [DataMember(Name = "presentation", Order = 8, EmitDefaultValue = false)] public PresentationBindings Presentation;
@@ -28,10 +28,10 @@ namespace Moba.Share.Data
         {
             if (Id <= 0 || string.IsNullOrWhiteSpace(Name) || !AbilityConfig.ValidNumber(Duration) ||
                 (TickCount > 0 ? Duration != 0 || TickInterval == 0 : Duration == 0) || TickCount < 0 ||
-                MaxStacks < 0 || MaxStacks > 1 && !RefreshSameSource ||
+                MaxStacks < 0 || MaxStacks > 1 && !MergeSameSource ||
                 !AbilityConfig.ValidNumber(TickInterval))
             {
-                throw new InvalidDataException("Buff 需要正整数 ID、名称、持续时间或周期次数。叠层需要同源刷新，时间最多四位小数。");
+                throw new InvalidDataException("Buff 需要正整数 ID、名称、持续时间或周期次数。叠层需要同源合并，时间最多四位小数。");
             }
         }
 

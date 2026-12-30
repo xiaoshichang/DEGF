@@ -322,13 +322,24 @@ namespace Moba.Editor
             }
             EditorGUILayout.LabelField("施法", EditorStyles.boldLabel);
             _ability.ManaCost = EditorGUILayout.IntField("manaCost", _ability.ManaCost);
-            _ability.ManaCostTiming = EnumField("manaCostTiming", _ability.ManaCostTiming);
+            bool toggle = _ability.InputMode == nameof(AbilityInputMode.Toggle);
+            if (toggle)
+            {
+                EditorGUILayout.HelpBox("开关开启及每次续费消耗 manaCost，绑定 Buff 的持续时间为续费间隔，关闭时开始冷却。", MessageType.Info);
+            }
+            else
+            {
+                _ability.ManaCostTiming = EnumField("manaCostTiming", _ability.ManaCostTiming);
+            }
             _ability.CastPointSeconds = EditorGUILayout.DoubleField("castPointSeconds", _ability.CastPointSeconds);
             _ability.RecoverySeconds = EditorGUILayout.DoubleField("recoverySeconds", _ability.RecoverySeconds);
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("冷却与充能", EditorStyles.boldLabel);
             _ability.CooldownSeconds = EditorGUILayout.DoubleField("cooldownSeconds", _ability.CooldownSeconds);
-            _ability.CooldownStartTiming = EnumField("cooldownStartTiming", _ability.CooldownStartTiming);
+            if (!toggle)
+            {
+                _ability.CooldownStartTiming = EnumField("cooldownStartTiming", _ability.CooldownStartTiming);
+            }
             if (_ability.ManaCostTiming == AbilityCastTiming.WindupStart || _ability.CooldownStartTiming == AbilityCastTiming.WindupStart)
             {
                 EditorGUILayout.HelpBox("WindupStart 时已扣除的法力或已登记的冷却，在施法被打断时保留。", MessageType.Info);

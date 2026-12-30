@@ -257,8 +257,8 @@ namespace Moba.Editor
                     _buff.Duration = EditorGUILayout.DoubleField("持续时间（秒）", _buff.Duration);
                 }
                 _buff.TickInterval = EditorGUILayout.DoubleField("周期间隔（秒）", _buff.TickInterval);
-                _buff.RefreshSameSource = EditorGUILayout.Toggle("同一施加者刷新", _buff.RefreshSameSource);
-                int stacks = _buff.RefreshSameSource ? EditorGUILayout.IntField("最大层数", Math.Max(1, _buff.MaxStacks)) : 1;
+                _buff.MergeSameSource = EditorGUILayout.Toggle("合并同一施加者的效果", _buff.MergeSameSource);
+                int stacks = _buff.MergeSameSource ? EditorGUILayout.IntField("最大层数", Math.Max(1, _buff.MaxStacks)) : 1;
                 _buff.MaxStacks = stacks > 1 ? stacks : 0;
                 var controls = Enum.GetValues(typeof(BattleStatusKind)).Cast<BattleStatusKind>().Where(BattleStatusRule.SupportsBuff);
                 _buff.Control = VariableChoice(new GUIContent("控制类型"), _buff.Control, controls.Select(kind => kind.ToString()));

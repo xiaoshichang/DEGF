@@ -176,7 +176,7 @@ namespace Moba.Battle
                 return;
             }
             var spec = _hero.Abilities[command.Slot];
-            if (spec.Ability.Graph == null)
+            if (spec.Ability.Graph == null || spec.Ability.Graph.ToggleBuffId != 0)
             {
                 if (Interrupts(_hero.Definition.ConflictRules.Operation(spec.Ability)))
                 {

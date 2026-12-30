@@ -93,9 +93,13 @@ namespace Moba.Battle
                 inputs, cast.SearchRange, cast.Instance);
         }
 
-        private bool Invoke(BuffCallback entry)
+        private bool Invoke(BuffCallback entry, IBuffEvent data = null)
         {
-            bool success = Definition.Invoke((int)entry, Context);
+            bool success;
+            using (new BuffContext.EventScope(Context, data))
+            {
+                success = Definition.Invoke((int)entry, Context);
+            }
             if (Context.RemoveRequested)
             {
                 Context.RemoveRequested = false;
@@ -104,54 +108,70 @@ namespace Moba.Battle
             return success;
         }
 
-        /// <summary>OnApply 在新实例生效时执行，用于初始化计数器或执行一次性效果。</summary>
-        /// <remarks>
-        /// CreateBuff 排到结算队首时，持有者仍存活才会登记实例并调用一次 OnApply。
-        /// 由 CreateBuff 创建的实例可在此通过 AddBasicAttackOverride 覆盖持有者的普攻，移除时自动撤销。
-        /// 此时可以读取 Input 和初始 StackCount。初始赋层不会额外触发 OnStackChanged。
-        /// 默认重复创建独立实例。启用 RefreshSameSource 后，同一持有者、施加者和 Buff ID 复用原实例，按配置叠层和续期。
-        /// </remarks>
-        /// <param name="stacks">初始层数。CreateBuff 创建的实例从 1 层开始。</param>
-        public bool Apply(int stacks = 1)
+        /// <summary>首次施加先执行 OnCreate。每次施加都执行 OnApply，随后才通知已有实例的层数变化。</summary>
+        /// <remarks>调用方先登记实例或更新到期时间。输入和局部变量随实例保留，初始赋层不触发 OnStackChanged。</remarks>
+        public bool Apply()
         {
-            Context.StackCount = stacks;
-            return Invoke(BuffCallback.BuffApplySeq);
-        }
+            int previous = Context.StackCount;
+            if (previous < Definition.MaxStacks)
+            {
+                Context.StackCount = previous + 1;
+            }
 
-        /// <summary>OnRefresh 在已有实例续期时执行，用于处理每次续期的额外效果。</summary>
-        /// <remarks>
-        /// 按 ID 刷新或同源续期先按当前韧性计算有效时长并更新到期时间，再调用此入口。
-        /// 输入快照、局部变量、层数和周期进度均保留。刷新不会再次执行 OnApply，也不会立即补一次 OnTick。
-        /// 单独调用此方法只执行回调，计时由调用方维护。
-        /// </remarks>
-        public bool Refresh() => Invoke(BuffCallback.BuffRefreshSeq);
+            // 独立驱动的图没有 Instance。运行中的实例若在回调里移除自身，后续入口就不再执行。
+            var instance = Context.Instance;
+            bool success = true;
+            if (previous == 0)
+            {
+                success = Invoke(BuffCallback.BuffCreateSeq);
+                if (Context.Instance != instance)
+                {
+                    return success;
+                }
+            }
+            success &= Invoke(BuffCallback.BuffApplySeq);
+            if (previous > 0 && previous != Context.StackCount && Context.Instance == instance)
+            {
+                success &= NotifyStackChanged(previous);
+            }
+            return success;
+        }
 
         internal void OnWallHit() => Invoke(BuffCallback.BuffWallHitSeq);
 
         /// <summary>OnStackChanged 在层数增减后执行，适合按新层数重算效果强度。</summary>
         /// <remarks>
-        /// <see cref="BattleBuffSystem.SetStacks"/> 只在层数实际变化时调用此入口，且不会自动续期。
-        /// 需要比较前后层数时，可在 OnApply 中保存初始层数，在本回调处理完后更新该局部变量。
+        /// <see cref="BattleBuffSystem.SetStacks"/> 只在层数实际变化时触发回调，且不会自动续期。
+        /// PreviousStackCount 只在本次回调内可读。
         /// </remarks>
         /// <param name="stacks">新的总层数。进入子流程前已写入 StackCount。</param>
         public bool StackChanged(int stacks)
         {
+            if (stacks < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(stacks));
+            }
+            int previous = Context.StackCount;
+            if (stacks == previous)
+            {
+                return true;
+            }
             Context.StackCount = stacks;
-            return Invoke(BuffCallback.BuffStackChangedSeq);
+            return NotifyStackChanged(previous);
         }
+
+        private bool NotifyStackChanged(int previous) =>
+            Invoke(BuffCallback.BuffStackChangedSeq, new BuffStackChange(previous));
 
         /// <summary>OnTick 在每个周期到达时执行，适合持续伤害等重复效果。</summary>
         /// <remarks>
-        /// CreateBuff 生效满一个 tickInterval 后触发第一次。周期从生效时刻计算，刷新保留原节奏。
-        /// 按时间结束先判断到期，按次数结束则先执行末跳。需要生效时立即结算的效果可接到 OnApply。
+        /// CreateBuff 生效满一个 tickInterval 后触发第一次。周期从生效时刻计算，同源合并和单纯续期均保留原节奏。
+        /// 按时间结束先判断到期，按次数结束则先执行末跳。仅在首次生效时结算的效果接到 OnCreate。
         /// </remarks>
         /// <param name="index">本次周期序号。系统从 1 开始计数，TickIndex 仅在本次回调内可读。</param>
-        public bool Tick(int index)
-        {
-            Context.TickIndex = index;
-            try { return Invoke(BuffCallback.BuffTickSeq); }
-            finally { Context.TickIndex = 0; }
-        }
+        public bool Tick(int index) => Invoke(BuffCallback.BuffTickSeq, new BuffTick(index));
+
+        internal void OnBasicAttackHit(BattleDamageResult result) => Invoke(BuffCallback.BuffBasicAttackHitSeq, new BuffAttackHit(result));
 
         /// <summary>OnBasicAttackRecoveryStart 在持有者的普攻出手逻辑完成后、后摇开始前触发一次。</summary>
         /// <remarks>
@@ -162,9 +182,8 @@ namespace Moba.Battle
         public bool OnBasicAttackRecoveryStart(AbilityContext attack)
         {
             // 回调中可以主动撤销覆盖，本击是否由该 Buff 授予在出手时就已确定。
-            Context.Attack = (attack.Target.EntityId, attack.AttackDamage, Context.Instance?.AttackOverride == attack.Spec);
-            try { return Invoke(BuffCallback.BuffBasicAttackRecoveryStartSeq); }
-            finally { Context.Attack = default; }
+            return Invoke(BuffCallback.BuffBasicAttackRecoveryStartSeq,
+                new BuffAttackRelease(attack, Context.Instance?.AttackOverride == attack.Spec));
         }
 
         /// <summary>OnRemove 在实例移除时执行，用于收尾，或按移除原因决定是否触发最终效果。</summary>
@@ -173,12 +192,7 @@ namespace Moba.Battle
         /// 持有者死亡时，回调在死亡确认前执行，可以提交新的结算。整局卸载时直接清空实例，跳过此回调。
         /// </remarks>
         /// <param name="reason">到期为 Expired，持有者死亡为 Death，执行 RemoveSelf 为 Consumed，主动移除由调用方指定。RemoveReason 仅在此回调内可读。</param>
-        public bool Remove(BuffRemoveReason reason)
-        {
-            Context.RemoveReason = reason;
-            try { return Invoke(BuffCallback.BuffRemoveSeq); }
-            finally { Context.RemoveReason = default; }
-        }
+        public bool Remove(BuffRemoveReason reason) => Invoke(BuffCallback.BuffRemoveSeq, new BuffRemoved(reason));
     }
 
     /// <summary>随持有者同步的效果信息。修正句柄与节点上下文仅在权威端保存。</summary>
@@ -214,15 +228,14 @@ namespace Moba.Battle
 
         internal void Absorbed(BattleDamageRequest damage, BattleShieldAbsorption entry)
         {
-            Context.Incoming = damage;
-            Context.AbsorbedDamage = entry.Amount;
-            ShieldNode.OnAbsorb?.Execute(Context);
-            Context.Incoming = default;
-            Context.AbsorbedDamage = 0;
-            if (entry.Broken)
+            using (new BuffContext.EventScope(Context, new BuffShieldAbsorb(damage, entry.Amount)))
             {
-                ShieldHandle = 0;
-                ShieldNode.OnBreak?.Execute(Context);
+                ShieldNode.OnAbsorb?.Execute(Context);
+                if (entry.Broken)
+                {
+                    ShieldHandle = 0;
+                    ShieldNode.OnBreak?.Execute(Context);
+                }
             }
             if (Context.RemoveRequested)
             {
@@ -310,19 +323,10 @@ namespace Moba.Battle
             End = now + duration;
         }
 
-        internal void Refresh(FixedPoint now, FixedPoint duration, bool reapply = false)
+        internal void ResetDuration(FixedPoint now, FixedPoint duration)
         {
-            // 从原始周期时间轴推算末跳，续期不会推迟下一跳。
+            // 按跳数计时的效果从原定下一跳开始重新计数。
             End = Data.TickCount > 0 ? Start + Data.TickInterval * Ticks + duration : now + duration;
-            if (reapply && Context.StackCount < Data.MaxStacks)
-            {
-                Graph.StackChanged(Context.StackCount + 1);
-                if (Context.Instance == null)
-                {
-                    return;
-                }
-            }
-            Graph.Refresh();
         }
 
         internal void Remove(BuffRemoveReason reason)
@@ -360,7 +364,7 @@ namespace Moba.Battle
         };
     }
 
-    /// <summary>按创建顺序推进。仅显式指定刷新时合并同一来源、节点、持有者的效果。</summary>
+    /// <summary>按创建顺序推进。启用同源合并时按施加者、持有者和 Buff ID 匹配。</summary>
     public sealed class BattleBuffSystem : BattleSystem
     {
         internal const int MaxPerHero = 32;
@@ -407,10 +411,11 @@ namespace Moba.Battle
                     continue;
                 }
                 ++count;
-                if (graph.Definition.RefreshSameSource && active.Context.Caster == graph.Context.Caster &&
+                if (graph.Definition.MergeSameSource && active.Context.Caster == graph.Context.Caster &&
                     active.Data.Id == graph.Definition.Id)
                 {
-                    active.Refresh(now, duration, reapply: true);
+                    active.ResetDuration(now, duration);
+                    active.Graph.Apply();
                     return;
                 }
             }
@@ -422,7 +427,15 @@ namespace Moba.Battle
                 }
                 return;
             }
+            if (graph.Binding == BuffLifetimeBinding.Toggle && !owner.Resources.TrySpendMana(cast.Spec.Ability.ManaCost))
+            {
+                return;
+            }
             var instance = new BuffInstance(checked(++LastId), owner, graph, now, duration);
+            if (graph.Binding == BuffLifetimeBinding.Toggle)
+            {
+                cast.Spec.ActiveToggle = instance;
+            }
             _active.Add(instance);
             if (instance.Data.Control.HasValue)
             {
@@ -481,7 +494,8 @@ namespace Moba.Battle
             }
         }
 
-        public bool Refresh(uint id)
+        /// <summary>仅按当前有效时长重置到期时间，不叠层、不触发施加回调。</summary>
+        public bool ResetDuration(uint id)
         {
             var buff = _active.Find(b => b.Id == id);
             if (buff == null)
@@ -493,16 +507,12 @@ namespace Moba.Battle
             {
                 return false;
             }
-            buff.Refresh(Battle.Time, duration);
+            buff.ResetDuration(Battle.Time, duration);
             return true;
         }
 
         public bool SetStacks(uint id, int stacks)
         {
-            if (stacks < 1)
-            {
-                throw new ArgumentOutOfRangeException(nameof(stacks));
-            }
             var buff = _active.Find(b => b.Id == id);
             if (buff == null)
             {
@@ -512,10 +522,7 @@ namespace Moba.Battle
             {
                 return false;
             }
-            if (buff.Context.StackCount != stacks)
-            {
-                buff.Graph.StackChanged(stacks);
-            }
+            buff.Graph.StackChanged(stacks);
             return true;
         }
 
@@ -547,8 +554,13 @@ namespace Moba.Battle
         {
             var buff = _active[index];
             _active.RemoveAt(index);
-            buff.Remove(reason);
             var cast = buff.Context.Cast;
+            if (buff.Graph.Binding == BuffLifetimeBinding.Toggle)
+            {
+                cast.Spec.ActiveToggle = null;
+                cast.Spec.CooldownEnd = Battle.Time + cast.Spec.Ability.CooldownSeconds;
+            }
+            buff.Remove(reason);
             if (buff.Graph.Binding == BuffLifetimeBinding.Action && buff.Owner.Action.Instance?.Context == cast &&
                 buff.Owner.Action.Current.Phase == AbilityPhase.Holding && buff.Owner.Life.IsAlive)
             {
@@ -556,14 +568,22 @@ namespace Moba.Battle
             }
         }
 
-        internal void OnBasicAttackRecoveryStart(AbilityContext attack)
+        internal void OnBasicAttackHit(BattleDamageResult result) =>
+            DispatchAttack(result.Request.Context.Instigator, BuffCallback.BuffBasicAttackHitSeq, result,
+                static (graph, hit) => graph.OnBasicAttackHit(hit));
+
+        internal void OnBasicAttackRecoveryStart(AbilityContext attack) =>
+            DispatchAttack(attack.Caster.Id, BuffCallback.BuffBasicAttackRecoveryStartSeq, attack,
+                static (graph, release) => graph.OnBasicAttackRecoveryStart(release));
+
+        private void DispatchAttack<T>(BattleEntityId owner, BuffCallback entry, T data, Action<BuffGraph, T> dispatch)
         {
             for (int i = 0; i < _active.Count;)
             {
                 var buff = _active[i];
-                if (buff.Owner == attack.Caster && buff.Data.HasCallback(BuffCallback.BuffBasicAttackRecoveryStartSeq))
+                if (buff.Owner.Id == owner && buff.Data.HasCallback(entry))
                 {
-                    buff.Graph.OnBasicAttackRecoveryStart(attack);
+                    dispatch(buff.Graph, data);
                 }
                 // RemoveSelf 会让下一份 Buff 前移到当前下标。
                 if (i < _active.Count && _active[i] == buff)
@@ -612,6 +632,14 @@ namespace Moba.Battle
                 var buff = _active[i];
                 if (buff.Data.TickCount == 0 && now >= buff.End)
                 {
+                    // 开关的 End 既是下次续费时刻，也是客户端快照中的有效期。
+                    if (buff.Graph.Binding == BuffLifetimeBinding.Toggle &&
+                        buff.Owner.Resources.TrySpendMana(buff.Context.Cast.Spec.Ability.ManaCost))
+                    {
+                        buff.End += buff.Data.Duration;
+                        ++i;
+                        continue;
+                    }
                     RemoveAt(i, BuffRemoveReason.Expired);
                     continue;
                 }

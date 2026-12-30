@@ -63,7 +63,7 @@ internal sealed partial class ContractRun
                     id = b.Id, owner = b.Context.Owner.Value, action = b.Context.OwnerAbility?.ActionSequence,
                     stacks = b.Context.StackCount, ticks = b.Ticks
                 }).ToArray();
-            case "refreshBuff": return Battle.GetSystem<BattleBuffSystem>().Refresh((uint)input.Int("id"));
+            case "resetBuffDuration": return Battle.GetSystem<BattleBuffSystem>().ResetDuration((uint)input.Int("id"));
             case "stackBuff": return Battle.GetSystem<BattleBuffSystem>().SetStacks((uint)input.Int("id"), input.Int("count"));
             case "removeBuff": return Battle.GetSystem<BattleBuffSystem>().Remove((uint)input.Int("id"), input.EnumValue<BuffRemoveReason>("reason"));
             case "damage":
@@ -80,7 +80,7 @@ internal sealed partial class ContractRun
                     new BattleEffectContext(caster.Id, Battle.Time, abilityId: input.Int("id")), args);
                 Array.Clear(args);
                 return _buff.Apply();
-            case "refresh": return _buff!.Refresh();
+            case "reapply": return _buff!.Apply();
             case "stack": return _buff!.StackChanged(input.Int("count"));
             case "tick": return _buff!.Tick(input.Int("index"));
             case "remove": return _buff!.Remove(input.EnumValue<BuffRemoveReason>("reason"));

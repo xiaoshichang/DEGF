@@ -39,7 +39,7 @@
           "name": "BasicAttackBuffRemoval 2",
           "duration": 4,
           "graph": {
-            "buffApplySeq": [3],
+            "buffCreateSeq": [3],
             "buffBasicAttackRecoveryStartSeq": [4],
             "nodes": [
               {"id": 3, "type": "AddBasicAttackOverride", "abilityId": 100204},

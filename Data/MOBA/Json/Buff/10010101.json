@@ -20,7 +20,7 @@
         "type": "Number"
       }
     ],
-    "buffApplySeq": [
+    "buffCreateSeq": [
       2
     ],
     "nodes": [

@@ -26,19 +26,21 @@ namespace Moba.Editor
 
         protected SortedList<int, BuffConfig> Buffs { get; private set; } = new();
         protected Dictionary<int, BuffGraphDefinition> BuffDefinitions { get; private set; }
-        protected string BuffError { get; private set; }
+        protected SkillObjectDefinitions Objects { get; private set; }
+        protected string ReferenceError { get; private set; }
 
-        protected void ReadBuffs()
+        protected void ReadGraphReferences()
         {
             try
             {
                 Buffs = BuffConfigLoader.LoadAll(DataRoot);
                 BuffDefinitions = BuffConfig.CompileAll(Buffs);
-                BuffError = null;
+                Objects = SkillObjectDefinitions.Load(DataRoot);
+                ReferenceError = null;
             }
             catch (Exception ex)
             {
-                BuffError = ex.Message;
+                ReferenceError = ex.Message;
             }
         }
 
@@ -593,9 +595,12 @@ namespace Moba.Editor
             {
                 node.Slot = nameof(AbilitySlot.BasicAttack);
             }
-            if (kind == AbilityNodeKind.CreateArea)
+            if (kind == AbilityNodeKind.SpawnUnit)
             {
-                node.Duration = 4;
+                node.Position = "CastVector";
+                node.Duration = 15;
+                node.MaxCount = 1;
+                node.RemoveOnOwnerDeath = true;
             }
             if (kind is AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff)
             {
@@ -617,17 +622,6 @@ namespace Moba.Editor
             if (kind == AbilityNodeKind.CreateBuff)
             {
                 node.Source = Buff == null ? nameof(GraphContext.Caster) : nameof(BuffContext.Owner);
-            }
-            if (kind == AbilityNodeKind.CreateProjectile)
-            {
-                node.ProjectileType = Skill.TargetType == nameof(AbilityTargetType.Enemy) ? nameof(ProjectileType.Tracking) : nameof(ProjectileType.Linear);
-                node.Speed = Skill.IsBasicAttack ? 12 : 18;
-                if (node.ProjectileType == nameof(ProjectileType.Linear))
-                {
-                    node.Limit = 1;
-                    node.Range = Skill.CastRange;
-                    node.Width = Skill.Shape.Width;
-                }
             }
             ArrayUtility.Add(ref Nodes, node);
             return node;
@@ -990,11 +984,10 @@ namespace Moba.Editor
                         $"{buff.Name} · {(buff.TickCount > 0 ? buff.TickCount + " 跳" : buff.Duration + " s")}\n{{Source}} → {buff.Id}",
                     AbilityNodeKind.ReadBuff => "{Source} · {BuffId}\n{Attribute} → {Output}",
                     AbilityNodeKind.RemoveBuff => "{Source} · {BuffId}",
-                    AbilityNodeKind.CreateArea => "Area · {Duration} s",
+                    AbilityNodeKind.CreateArea => "区域 · {AreaId}",
                     AbilityNodeKind.Blink => "→ {Source}",
                     AbilityNodeKind.Dash => "{Speed} m/s",
                     AbilityNodeKind.Channel => "{TickCount} 次 × {TickInterval} s",
-                    AbilityNodeKind.CreateProjectile when node.BounceRadius > 0 => "弹射 {BounceRadius} m · 最多 {Limit} 人",
                     AbilityNodeKind.ResetAttack => "Reset NextAttackTime",
                     AbilityNodeKind.ForEachEnemyInCircle when node.Center != null => "{Center} → {Output}",
                     AbilityNodeKind.ForEachEnemyInCircle => "CastVector → {Output}",
@@ -1004,8 +997,7 @@ namespace Moba.Editor
                     AbilityNodeKind.RemoveModifier => "移除修正 · {Key}",
                     AbilityNodeKind.RemoveSelf => "移除当前 Buff",
                     AbilityNodeKind.CreateBuff => "{Source} → Buff {BuffId}",
-                    AbilityNodeKind.CreateProjectile when node.ProjectileType == nameof(ProjectileType.Tracking) => "{ProjectileType} · {Speed} m/s",
-                    AbilityNodeKind.CreateProjectile => "{ProjectileType} · {Speed} m/s\n{Range} m · 最多 {Limit} 人",
+                    AbilityNodeKind.CreateProjectile => "弹道 · {ProjectileId}",
                     AbilityNodeKind.Loop => "{Expression} · 最多 {Limit} 次",
                     AbilityNodeKind.Branch or AbilityNodeKind.Condition => "{Expression}",
                     _ => "{Children}"
@@ -1264,6 +1256,61 @@ namespace Moba.Editor
 
         private void InspectField(AbilityNodeConfig n, FieldInfo field, NodeFieldAttribute options, GUIContent label)
         {
+            if (field.Name is nameof(AbilityNodeConfig.SummonId) or nameof(AbilityNodeConfig.ProjectileId) or nameof(AbilityNodeConfig.AreaId))
+            {
+                using var row = new EditorGUILayout.HorizontalScope();
+                int id = (int)field.GetValue(n);
+                if (GUILayout.Button(id == 0 ? $"选择{label.text}" : $"{label.text} {id}"))
+                {
+                    var menu = new GenericMenu();
+                    IEnumerable<(int Id, string Name)> choices = field.Name switch
+                    {
+                        nameof(n.ProjectileId) => ProjectileConfigLoader.LoadAll(DataRoot).Values.Select(v => (v.Id, v.Name)),
+                        nameof(n.AreaId) => AreaConfigLoader.LoadAll(DataRoot).Values.Select(v => (v.Id, v.Name)),
+                        _ => SummonConfigLoader.LoadAll(DataRoot).Values.Select(v => (v.Id, v.Name))
+                    };
+                    foreach (var item in choices)
+                    {
+                        menu.AddItem(new GUIContent($"{item.Id} · {item.Name}"), id == item.Id, () =>
+                        {
+                            field.SetValue(n, item.Id);
+                            GraphChanged();
+                        });
+                    }
+                    menu.ShowAsContext();
+                }
+                using var disabled = new EditorGUI.DisabledScope(id == 0);
+                if (GUILayout.Button("编辑", GUILayout.Width(48)))
+                {
+                    if (field.Name == nameof(n.ProjectileId)) ProjectileEditorWindow.Open(id);
+                    else if (field.Name == nameof(n.AreaId)) AreaEditorWindow.Open(id);
+                    else SummonEditorWindow.Open(id);
+                }
+                return;
+            }
+            if (field.Name == nameof(AbilityNodeConfig.AttributeOverrides))
+            {
+                EditorGUILayout.LabelField(label, EditorStyles.boldLabel);
+                var items = n.AttributeOverrides ?? Array.Empty<SpawnAttributeConfig>();
+                foreach (var item in items)
+                {
+                    using var row = new EditorGUILayout.HorizontalScope();
+                    item.Attribute = EnumName(GUIContent.none, typeof(SpawnAttribute), item.Attribute);
+                    item.Expression = EditorGUILayout.TextField(item.Expression);
+                    if (GUILayout.Button("−", GUILayout.Width(24)))
+                    {
+                        n.AttributeOverrides = items.Length == 1 ? null : items.Where(x => x != item).ToArray();
+                    }
+                }
+                if (GUILayout.Button("添加属性覆盖"))
+                {
+                    n.AttributeOverrides = items.Append(new SpawnAttributeConfig
+                    {
+                        Attribute = nameof(SpawnAttribute.AttackDamage), Expression = "0"
+                    }).ToArray();
+                }
+                return;
+            }
             if (field.Name == nameof(AbilityNodeConfig.BuffId))
             {
                 InspectBuffReference(n);
@@ -1329,19 +1376,6 @@ namespace Moba.Editor
                 if ((string)value != n.Slot)
                 {
                     n.AbilityId = 0;
-                }
-            }
-            else if (field.Name == nameof(AbilityNodeConfig.ProjectileType))
-            {
-                value = EnumName(label, typeof(ProjectileType), (string)value);
-                if ((string)value != nameof(ProjectileType.Tracking) && n.ProjectileType != (string)value)
-                {
-                    n.BounceRadius = 0;
-                }
-                if ((string)value == nameof(ProjectileType.Tracking) && n.ProjectileType != (string)value)
-                {
-                    n.Width = n.Range = 0;
-                    n.Limit = 0;
                 }
             }
             else if (options.Choices != null)
@@ -1422,14 +1456,6 @@ namespace Moba.Editor
                 foreach (var (field, options, label) in Schema(n).Fields)
                 {
                     if (options.Port || field.FieldType == typeof(int[]))
-                    {
-                        continue;
-                    }
-                    if (Kind(n) == AbilityNodeKind.CreateProjectile &&
-                        (n.ProjectileType == nameof(ProjectileType.Tracking)
-                            ? field.Name is nameof(n.Width) or nameof(n.Range)
-                                || Skill.IsBasicAttack && field.Name is (nameof(n.Limit) or nameof(n.BounceRadius))
-                            : field.Name == nameof(n.BounceRadius)))
                     {
                         continue;
                     }

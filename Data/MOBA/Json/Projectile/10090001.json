@@ -1,0 +1,9 @@
+{
+  "id": 10090001,
+  "name": "貂蝉·普攻",
+  "type": "Tracking",
+  "speed": 12,
+  "presentation": {
+    "active": "Cue.Projectile.1009"
+  }
+}

@@ -58,7 +58,7 @@ namespace Moba.Editor
         {
             minSize = new Vector2(790, 470);
             wantsMouseMove = true;
-            ReadBuffs();
+            ReadGraphReferences();
             if (_dirty)
             {
                 SetDirty(true);
@@ -69,7 +69,7 @@ namespace Moba.Editor
             }
         }
 
-        private void OnFocus() => ReadBuffs();
+        private void OnFocus() => ReadGraphReferences();
 
         protected override void SetDirty(bool dirty)
         {
@@ -96,7 +96,7 @@ namespace Moba.Editor
         {
             if (_selected != id && CanSwitch())
             {
-                ReadBuffs();
+                ReadGraphReferences();
                 Load(id);
             }
         }
@@ -157,13 +157,13 @@ namespace Moba.Editor
                 buffs[_buff.Id] = _buff;
                 var definitions = BuffConfig.CompileAll(buffs);
                 var skills = AbilityConfigLoader.LoadAll(DataRoot);
-                BattleConfig.CompileAbilities(skills, buffs, definitions, out _);
+                BattleConfig.CompileAbilities(skills, buffs, definitions, Objects, out _);
                 PresentationCueEditorWindow.ValidateBindings(_buff, PresentationCueEditorWindow.Catalog);
                 BuffConfigLoader.Save(_buff, DataRoot);
                 _writeTime = File.GetLastWriteTimeUtc(FilePath).Ticks;
                 SetDirty(false);
                 base.SaveChanges();
-                ReadBuffs();
+                ReadGraphReferences();
                 ShowNotification(new GUIContent($"已保存 {_buff.Id}.json"));
             }
             catch (Exception ex)
@@ -205,7 +205,7 @@ namespace Moba.Editor
                 }
                 if (GUILayout.Button("重新加载", EditorStyles.toolbarButton) && CanSwitch())
                 {
-                    ReadBuffs();
+                    ReadGraphReferences();
                     if (Buffs.Count > 0)
                     {
                         Load(Buffs.ContainsKey(_selected) ? _selected : Buffs.Keys[0]);
@@ -220,9 +220,9 @@ namespace Moba.Editor
                     }
                 }
             }
-            if (BuffError != null)
+            if (ReferenceError != null)
             {
-                EditorGUILayout.HelpBox(BuffError, MessageType.Error);
+                EditorGUILayout.HelpBox(ReferenceError, MessageType.Error);
             }
             if (_buff == null)
             {

@@ -110,8 +110,9 @@ namespace Moba.Client
             }
             if (type == AbilityIndicatorType.Knockback && requested.Kind == BattleTargetKind.Entity && !preview.Invalid)
             {
-                var target = (BattleHero)source.Battle.GetSystem<BattleEntitySystem>().GetEntity(requested.EntityId);
-                var start = _entities.Get(target.Id).Pose.Position;
+                if (!_entities.TryView(requested.EntityId, out var view)) return;
+                var target = (BattleUnit)source.Battle.GetSystem<BattleEntitySystem>().GetEntity(requested.EntityId);
+                var start = view.Pose.Position;
                 var d = BattlePresentationPose.ToWorld(target.Transform.Position - source.Transform.Position).normalized;
                 if (d != Vector3.zero)
                 {

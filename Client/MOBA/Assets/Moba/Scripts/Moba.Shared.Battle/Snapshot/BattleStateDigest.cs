@@ -83,7 +83,7 @@ namespace Moba.Battle
             }
 
             Add("Step", battle.CurrentFrameID);
-            Add("LastEntityId", lastEntityId);
+            Add("LastEntityId", Math.Max(lastEntityId, battle.GetSystem<BattleEntitySystem>().Ids.LastId));
             var random = battle.GetSystem<BattleRandomSystem>().CaptureState();
             Add("Random.State", random.State);
             Add("Random.Increment", random.Increment);
@@ -100,8 +100,9 @@ namespace Moba.Battle
                 Add("Caster", area.Cast.Caster.Id.Value);
                 Add("Action", area.Cast.Origin.ActionSequence);
                 Number("Ability", area.State.AbilityId);
-                Number("Area.Node", area.State.NodeId);
+                Number("Area.Definition", area.State.AreaDefId);
                 Vector("Area.Center", area.State.Center);
+                Vector("Area.Direction", area.State.Direction);
                 Number("Area.Start", area.State.Start.Raw);
                 Number("Area.End", area.State.End.Raw);
                 Number("Area.Members", area.Members.Count);
@@ -143,7 +144,7 @@ namespace Moba.Battle
                 Vector("Position", projectile.Position);
                 Number("Speed", projectile.Speed.Raw);
                 Number("Remainder", projectile.Remainder.Raw);
-                Number("LaunchNode", projectile.NodeId);
+                Number("Projectile.Definition", projectile.Definition.Id);
                 Vector("LaunchDirection", projectile.Context.Direction);
                 Vector("TravelDirection", projectile.Context.TravelDirection);
                 Values("Input", projectile.Context.Input);

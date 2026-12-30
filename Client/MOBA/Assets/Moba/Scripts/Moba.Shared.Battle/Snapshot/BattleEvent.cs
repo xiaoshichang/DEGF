@@ -40,13 +40,14 @@ namespace Moba.Battle
         public readonly int AbilityId;
         public readonly AbilitySlot Slot;
         public readonly FixedVector2 Point;
-        public readonly int NodeId;
-        // 穿透和弹射的中间命中不会销毁弹道。仅在命中导致弹道销毁时记录这一枚，供销毁表现使用接触点。
-        public readonly uint DestroyedProjectileId;
+        public readonly int ProjectileDefId;
+        // 每次命中均标识同一枚弹道，穿透和弹射的中间命中不会销毁它。
+        public readonly bool ProjectileDestroyed;
+        public readonly uint ProjectileId;
 
         internal BattleEvent(BattleEventType type, BattleEntityId target, int amount, BattleEntityId source = default,
-            uint actionSequence = 0, AbilitySlot slot = default, FixedVector2 point = default, int nodeId = 0,
-            uint destroyedProjectileId = 0, int abilityId = 0)
+            uint actionSequence = 0, AbilitySlot slot = default, FixedVector2 point = default, int projectileDefId = 0,
+            uint projectileId = 0, int abilityId = 0, bool projectileDestroyed = false)
         {
             Type = type;
             Target = target;
@@ -56,14 +57,15 @@ namespace Moba.Battle
             AbilityId = abilityId;
             Slot = slot;
             Point = point;
-            NodeId = nodeId;
-            DestroyedProjectileId = destroyedProjectileId;
+            ProjectileDefId = projectileDefId;
+            ProjectileId = projectileId;
+            ProjectileDestroyed = projectileDestroyed;
         }
 
         public bool Equals(BattleEvent other) =>
             Type == other.Type && Source == other.Source && Target == other.Target && Amount == other.Amount
-            && ActionSequence == other.ActionSequence && AbilityId == other.AbilityId && Slot == other.Slot && Point == other.Point && NodeId == other.NodeId
-            && DestroyedProjectileId == other.DestroyedProjectileId;
+            && ActionSequence == other.ActionSequence && AbilityId == other.AbilityId && Slot == other.Slot && Point == other.Point && ProjectileDefId == other.ProjectileDefId
+            && ProjectileId == other.ProjectileId && ProjectileDestroyed == other.ProjectileDestroyed;
     }
 
     /// <summary>两步之间的外部变更属于下一步。帧末冻结一次，后续编码和回放只读。</summary>
@@ -140,17 +142,18 @@ namespace Moba.Battle
                     writer.WriteVector2Int32(item.Point, BattleMovementCodec.Precision);
                     if (item.Type == BattleEventType.SkillHit)
                     {
-                        writer.WriteInt32(item.NodeId);
-                        if (item.NodeId != 0)
+                        writer.WriteInt32(item.ProjectileDefId);
+                        if (item.ProjectileDefId != 0)
                         {
-                            writer.WriteUInt32(item.DestroyedProjectileId);
+                            writer.WriteUInt32(item.ProjectileId);
+                            writer.WriteBool(item.ProjectileDestroyed);
                         }
                     }
                 }
             }
         }
 
-        internal static BattleEvent[] Read(ref BattleReader reader, BattleInitData init)
+        internal static BattleEvent[] Read(ref BattleReader reader, BattleInitData init, BattleWorldState world = default)
         {
             int count = reader.ReadByte();
             if (count == 0)
@@ -174,14 +177,15 @@ namespace Moba.Battle
                 if (type < BattleEventType.HealthLost || type > BattleEventType.SkillHit
                     || (release && (action == 0 || !source.IsValid || (source == target) != (type == BattleEventType.SkillCommitted)))
                     || (type <= BattleEventType.ShieldAbsorbed ? amount <= 0 : amount != 0)
-                    || !IsHero(init, target) || (source.IsValid && !IsHero(init, source)))
+                    || world.Seat(init, target.Value) < 0 || (source.IsValid && world.Seat(init, source.Value) < 0))
                 {
                     throw new InvalidDataException($"Invalid battle event at index {i}.");
                 }
                 AbilitySlot slot = default;
                 FixedVector2 point = default;
-                int nodeId = 0;
-                uint destroyedProjectileId = 0;
+                int projectileDefId = 0;
+                uint projectileId = 0;
+                bool projectileDestroyed = false;
                 if (type is BattleEventType.SkillCommitted or BattleEventType.SkillHit)
                 {
                     slot = (AbilitySlot)reader.ReadByte();
@@ -193,57 +197,42 @@ namespace Moba.Battle
                     }
                     if (type == BattleEventType.SkillHit)
                     {
-                        nodeId = reader.ReadInt32();
-                        if (nodeId != 0)
+                        projectileDefId = reader.ReadInt32();
+                        if (projectileDefId != 0)
                         {
-                            destroyedProjectileId = reader.ReadUInt32();
+                            projectileId = reader.ReadUInt32();
+                            projectileDestroyed = reader.ReadBool();
                         }
                     }
                 }
                 if (release)
                 {
-                    foreach (var hero in init.Heroes)
+                    var ability = world.Definition(init, source.Value)?.Resolve(slot, abilityId);
+                    var graph = ability?.Graph;
+                    if (graph == null)
                     {
-                        if (hero.EntityId != source)
+                        throw new InvalidDataException("Invalid skill event origin.");
+                    }
+                    if (type == BattleEventType.SkillHit)
+                    {
+                        if (projectileDefId == 0 && !graph.HasCircle && !graph.HasSector && !graph.HasAttackHeal && !graph.HasDashHit && ability.AttackType != BasicAttackType.Melee)
                         {
-                            continue;
+                            throw new InvalidDataException("Invalid direct hit origin.");
                         }
-                        var ability = hero.Definition.Resolve(slot, abilityId);
-                        var graph = ability?.Graph;
-                        if (graph == null)
+                        if (projectileDefId != 0)
                         {
-                            throw new InvalidDataException("Invalid skill event origin.");
-                        }
-                        if (type == BattleEventType.SkillHit)
-                        {
-                            if (nodeId == 0 && !graph.HasCircle && !graph.HasSector && !graph.HasAttackHeal && !graph.HasDashHit && ability.AttackType != BasicAttackType.Melee)
-                            {
-                                throw new InvalidDataException("Invalid direct hit origin.");
-                            }
-                            if (nodeId != 0 && (graph.FindNode(nodeId, AbilityNodeKind.CreateProjectile) == null ||
-                                ability.AttackType == BasicAttackType.Ranged && destroyedProjectileId == 0))
+                            var projectile = graph.GetProjectile(projectileDefId);
+                            if (projectileId == 0 || projectile == null ||
+                                !projectileDestroyed && projectile.Type == ProjectileType.Tracking && projectile.BounceRadius == 0)
                             {
                                 throw new InvalidDataException("Invalid projectile hit origin.");
                             }
                         }
-                        break;
                     }
                 }
-                events[i] = new BattleEvent(type, target, amount, source, action, slot, point, nodeId, destroyedProjectileId, abilityId);
+                events[i] = new BattleEvent(type, target, amount, source, action, slot, point, projectileDefId, projectileId, abilityId, projectileDestroyed);
             }
             return events;
-        }
-
-        private static bool IsHero(BattleInitData init, BattleEntityId id)
-        {
-            for (int i = 0; i < init.Heroes.Count; i++)
-            {
-                if (init.Heroes[i].EntityId == id)
-                {
-                    return true;
-                }
-            }
-            return false;
         }
     }
 }

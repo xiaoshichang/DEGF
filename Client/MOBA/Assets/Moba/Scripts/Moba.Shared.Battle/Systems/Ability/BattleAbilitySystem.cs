@@ -48,11 +48,14 @@ namespace Moba.Battle
 
     public struct BattleAreaState
     {
-        [BattleProperty] public uint Id;
-        [BattleProperty] public int NodeId;
-        [BattleProperty] public AbilitySlot Slot;
+        public uint Id;
+        [BattleProperty] public uint SourceId;
+        [BattleProperty] public int AreaDefId;
+        [BattleProperty] internal byte SlotIndex;
+        public AbilitySlot Slot { get => (AbilitySlot)SlotIndex; set => SlotIndex = (byte)value; }
         [BattleProperty] public int AbilityId;
         [BattleProperty] public FixedVector2 Center;
+        [BattleProperty] public FixedVector2 Direction;
         [BattleProperty] public FixedPoint Start;
         [BattleProperty] public FixedPoint End;
     }
@@ -62,6 +65,7 @@ namespace Moba.Battle
         internal readonly BattleAreaState State;
         internal readonly AbilityContext Cast;
         private readonly CreateAreaNode _node;
+        internal AreaDefinition Definition => _node.Data.Area;
         internal readonly List<BattleEntityId> Members = new();
         // 免控只拒绝本次施加。留在圈内时只重试被拒绝的绑定，不重复执行 OnEnter。
         internal readonly List<(BattleUnit Owner, BuffGraph Graph)> Pending = new();
@@ -72,9 +76,10 @@ namespace Moba.Battle
             _node = node;
             State = new BattleAreaState
             {
-                Id = id, NodeId = node.Data.Id, Slot = cast.Spec.Slot, AbilityId = cast.Spec.AbilityId,
+                Id = id, SourceId = cast.Caster.Id.Value, Direction = cast.Caster.Transform.Direction,
+                AreaDefId = node.Data.Area.Id, Slot = cast.Spec.Slot, AbilityId = cast.Spec.AbilityId,
                 Center = cast.Spec.Ability.TargetType == AbilityTargetType.Self ? cast.Caster.Transform.Position : cast.Target.Vector,
-                Start = cast.Battle.Time, End = cast.Battle.Time + node.Data.Duration
+                Start = cast.Battle.Time, End = cast.Battle.Time + node.Data.Area.Duration
             };
         }
 
@@ -103,7 +108,7 @@ namespace Moba.Battle
                     continue;
                 }
                 bool inside = !expired && unit.Life.IsAlive &&
-                    BattleTargetRules.IsWithinRange(State.Center, unit.Transform.Position, Cast.Spec.Ability.Shape.Radius);
+                    BattleTargetRules.IsWithinRange(State.Center, unit.Transform.Position, Definition.Radius);
                 if (inside == Members.Contains(unit.Id))
                 {
                     continue;
@@ -143,21 +148,36 @@ namespace Moba.Battle
     {
         private readonly List<(CircleNode Node, AbilityContext Context)> _circles = new();
 
+        internal const int Capacity = 48;
         internal const int MaxPerUnit = 8;
         internal readonly List<BattleArea> Active = new();
         internal uint LastId { get; private set; }
 
         internal bool Create(CreateAreaNode node, AbilityContext cast)
         {
-            var areas = cast.Caster.Abilities.Areas;
-            if (areas.Count >= MaxPerUnit)
+            if (Active.Count >= Capacity) return false;
+            int count = 0;
+            foreach (var area in Active)
             {
-                return false;
+                if (area.State.SourceId == cast.Caster.Id.Value && ++count == MaxPerUnit) return false;
             }
-            var area = new BattleArea(checked(++LastId), node, cast);
-            areas.Add(area.State);
-            Active.Add(area);
+            Active.Add(new BattleArea(checked(++LastId), node, cast));
             return true;
+        }
+
+        internal void Publish(Dictionary<uint, BattleAreaState> areas)
+        {
+            areas.Clear();
+            foreach (var area in Active) areas.Add(area.State.Id, area.State);
+        }
+
+        internal void ForgetMember(BattleEntityId id)
+        {
+            foreach (var area in Active)
+            {
+                area.Members.Remove(id);
+                area.Pending.RemoveAll(entry => entry.Owner.Id == id);
+            }
         }
 
         internal void Enqueue(CircleNode node, AbilityContext context) => _circles.Add((node, context));
@@ -177,7 +197,6 @@ namespace Moba.Battle
                     ++i;
                     continue;
                 }
-                area.Cast.Caster.Abilities.Areas.RemoveAll(state => state.Id == area.State.Id);
                 Active.RemoveAt(i);
             }
         }

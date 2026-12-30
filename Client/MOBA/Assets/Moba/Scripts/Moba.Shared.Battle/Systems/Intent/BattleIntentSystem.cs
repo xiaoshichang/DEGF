@@ -47,7 +47,11 @@ namespace Moba.Battle
             }
             result = Apply(executor, commandSeq, command, out _);
             // 录像保留控制器实际提交的指令，按原有输入阶段回放，不需要重新构造 AI。
-            Battle.Recorder?.Command(executor, commandSeq, command);
+            // 召唤物行为在重演时由同一配置重新决策，只记录外部指令。
+            if (Battle.Recorder != null && _entities.TryGetEntity(executor, out var actor) && actor is BattleHero)
+            {
+                Battle.Recorder.Command(executor, commandSeq, command);
+            }
             return result;
         }
 

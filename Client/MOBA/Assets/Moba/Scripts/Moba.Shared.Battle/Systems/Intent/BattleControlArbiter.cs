@@ -15,7 +15,9 @@ namespace Moba.Battle
         internal BuffInstance Active { get; private set; }
         internal bool HasForcedBehavior => _limits.Exists(rule => rule.Behavior != ForcedBehavior.None);
         public bool IsImmune => Unit.Buffs.HasTag(BattleTags.State_Immunity_Control);
-        public bool IsStatusActive(BattleStatusKind kind) => _limits.Contains(Rules[kind]);
+        public bool IsStatusActive(BattleStatusKind kind) =>
+            Owner is BattleSummon summon && Owner.SimulationMode == BattleEntitySimulationMode.Proxy
+                ? (summon.ProxyFlags & (1u << (int)kind)) != 0 : _limits.Contains(Rules[kind]);
         internal bool IsManual(BattleStatusKind kind) => _manual.Contains(kind);
 
         internal void Add(BuffInstance buff)

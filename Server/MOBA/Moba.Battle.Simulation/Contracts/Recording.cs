@@ -81,9 +81,20 @@ internal sealed partial class ContractRun
                     var position = shot.Position;
                     if (shot.Slot == AbilitySlot.BasicAttack)
                     {
-                        var target = file.Init.Heroes.First(x => x.EntityId.Value == shot.TargetId);
-                        position = BattleAttackSampling.ProjectilePosition(shot, next.Heroes[seat - 1],
-                            next.Heroes[target.Seat.SeatId - 1], definition.Definition.Resolve(shot.Slot, shot.AbilityId).Graph.ProjectileSpeed(shot.NodeId), alpha);
+                        var target = shot.Position;
+                        if (next.World.TrySummon(shot.TargetId, out var summon))
+                        {
+                            target = summon.Position;
+                        }
+                        else
+                        {
+                            foreach (var candidate in file.Init.Heroes)
+                            {
+                                if (candidate.EntityId.Value == shot.TargetId) target = next.Heroes[candidate.Seat.SeatId - 1].Position;
+                            }
+                        }
+                        position = BattleAttackSampling.ProjectilePosition(shot, next.World, target,
+                            definition.Definition.Resolve(shot.Slot, shot.AbilityId).Graph.GetProjectile(shot.ProjectileDefId).Speed, alpha);
                     }
                     else if (alpha < 1)
                     {

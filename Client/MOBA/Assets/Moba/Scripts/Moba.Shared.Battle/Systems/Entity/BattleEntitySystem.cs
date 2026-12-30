@@ -9,6 +9,7 @@ namespace Moba.Battle
         private readonly List<BattleEntity> _ordered = new();
         private readonly BattleEntitySimulationMode _initialMode;
 
+        public BattleEntityIdAllocator Ids { get; } = new();
         public IReadOnlyList<BattleEntity> Entities { get; }
 
         internal BattleEntitySystem(BattleEntitySimulationMode initialMode)
@@ -31,6 +32,7 @@ namespace Moba.Battle
         internal void AddUnit(BattleUnit unit)
         {
             // 先登记，组件初始化失败时也能通过 DestroyAll 回收。
+            Ids.ReserveThrough(unit.Id.Value);
             _entities.Add(unit.Id, unit);
             _ordered.Add(unit);
             unit.Init(Battle, _initialMode);

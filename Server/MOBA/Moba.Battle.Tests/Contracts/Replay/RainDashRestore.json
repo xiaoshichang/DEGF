@@ -49,10 +49,10 @@
     {"op": "recording", "action": "compareSnapshots"}
   ],
   "checks": {
-    "events31": [{"type": "BasicAttackReleased", "ability": 100204, "node": 0}],
-    "events36": [{"type": "SkillHit", "ability": 100204, "node": 1}],
-    "events55": [{"type": "BasicAttackReleased", "ability": 100200, "node": 0}],
-    "events60": [{"type": "SkillHit", "ability": 100200, "node": 3}],
+    "events31": [{"type": "BasicAttackReleased", "ability": 100204, "projectileDefId": 0}],
+    "events36": [{"type": "SkillHit", "ability": 100204, "projectileDefId": 10020401}],
+    "events55": [{"type": "BasicAttackReleased", "ability": 100200, "projectileDefId": 0}],
+    "events60": [{"type": "SkillHit", "ability": 100200, "projectileDefId": 10020001}],
     "warning": {"phase": "Windup", "actionPoint": [1, 0]},
     "mid": {"phase": "Dashing", "actionPoint": [4, 0], "movementBlocked": true, "speed": 4.68, "buffCount": 1, "skill3CooldownEnd": 14.5},
     "predicted": {"phase": null, "position": [4, 0], "movementBlocked": false, "buffCount": 1, "nextAttackTime": 0, "projectiles": []},
@@ -62,8 +62,8 @@
       {"id": 2, "source": 1, "buffId": 10020301, "start": 0.7, "end": 5.7, "stacks": 1}
     ]},
     "impact": {"phase": "Recovery", "actionPoint": [1, 0]},
-    "enhanced": {"buffCount": 1, "projectileNodes": [1], "projectileAbilities": [100204], "actionAbilityId": 100204, "basicAttackId": 100200},
-    "normal": {"projectileNodes": [3], "projectileAbilities": [100200], "projectiles": [{"id": 2, "action": 3, "target": 6, "position": [4, 0], "damage": 90}]},
+    "enhanced": {"buffCount": 1, "projectileDefinitions": [10020401], "projectileAbilities": [100204], "actionAbilityId": 100204, "basicAttackId": 100200},
+    "normal": {"projectileDefinitions": [10020001], "projectileAbilities": [100200], "projectiles": [{"id": 2, "action": 3, "target": 6, "position": [4, 0], "damage": 90}]},
     "expired": {"speed": 7.2, "buffCount": 0}
   }
 }

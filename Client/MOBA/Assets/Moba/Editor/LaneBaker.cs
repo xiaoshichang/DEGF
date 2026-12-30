@@ -54,14 +54,18 @@ namespace Moba.Editor
                     Physics.SyncTransforms();
                     contours = LaneContour.Collect(regions.transform);
                     report.Detail("scene.jsonl", contours.Select(c => JsonUtility.ToJson(c)));
-                    var heroes = new BattleConfig(HeroEditorWindow.DataRoot).Definitions.OrderBy(pair => pair.Key)
+                    var definitions = new BattleConfig(HeroEditorWindow.DataRoot).Definitions;
+                    var heroes = definitions.OrderBy(pair => pair.Key)
                         .Select(h => (h.Key, Radius: (int)(h.Value.PathingRadius.ToDecimal() * NavPoint.Scale))).ToArray();
-                    radii = heroes.Select(h => h.Radius).Distinct().OrderBy(r => r).ToArray();
+                    var summons = definitions.Values.First().Summons.Values
+                        .Select(s => (s.Id, Radius: (int)(s.PathingRadius.ToDecimal() * NavPoint.Scale))).ToArray();
+                    radii = heroes.Select(h => h.Radius).Concat(summons.Select(s => s.Radius)).Distinct().OrderBy(r => r).ToArray();
+                    report.Detail("summons.txt", summons.Select(s => $"summon={s.Id} radiusTicks={s.Radius}"));
                     report.SetRadii(radii);
                     report.Detail("heroes.txt", heroes.Select(h => $"hero={h.Key} radiusTicks={h.Radius}"));
                     report.Detail("seats.txt", Enumerable.Range(1, BattleSeat.Capacity)
                         .Select(seat => $"seat={seat} position={new NavPoint(HeroInitData.SpawnAt(seat))}"));
-                }, scene.path, "Data/MOBA/Json/Hero", "HeroInitData.SpawnAt");
+                }, scene.path, "Data/MOBA/Json/Hero", "Data/MOBA/Json/Summon", "HeroInitData.SpawnAt");
                 var polygons = new LanePolygons();
                 report.Run(2, () => polygons.Quantize(contours, report), "scene.jsonl");
                 polygons.Merge(report);

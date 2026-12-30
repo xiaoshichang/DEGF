@@ -3,6 +3,7 @@ namespace Moba.Battle
     /// <summary>真人与 AI 共用同一种英雄。真人主控关系由双端驱动维护。</summary>
     public sealed class BattleHero : BattleUnit
     {
+        public new HeroDefinition Definition => (HeroDefinition)base.Definition;
         public override BattleEntityType EntityType => BattleEntityType.Hero;
 
         [BattleProperty(BattlePropertyFlag.Initial)]
@@ -12,6 +13,7 @@ namespace Moba.Battle
         {
             var state = new BattleHeroState();
             state.CaptureState(this);
+            state.BindWorld(Id.Value, Battle.GetSystem<BattleWorldSnapshotSystem>().World);
             return state;
         }
 

@@ -47,6 +47,8 @@ namespace Moba.Battle
         [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleActionState Current { get; private set; }
 
+        internal void RestoreSummon(BattleActionState state) => Current = state;
+
         internal void Begin(AbilitySlot slot, AbilityPhase phase, FixedPoint start, FixedPoint duration,
             uint commandSeq = 0, uint targetId = 0, FixedVector2 point = default)
         {

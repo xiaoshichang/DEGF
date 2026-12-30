@@ -1,0 +1,9 @@
+{
+  "id": 10070001,
+  "name": "诸葛亮·普攻",
+  "type": "Tracking",
+  "speed": 12,
+  "presentation": {
+    "active": "Cue.Projectile.1007"
+  }
+}

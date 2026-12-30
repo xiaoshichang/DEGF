@@ -29,20 +29,12 @@ namespace Moba.Battle
         public static FixedVector2 LinearProjectilePosition(in BattleProjectileState shot, float alpha) =>
             shot.Position + shot.Step * (FixedPoint)alpha;
 
-        // 两端列表的索引可能不同。新弹在发射步才出现，消失前的最后一段插值到命中点。
-        public static FixedVector2 ProjectilePosition(in BattleProjectileState shot, in BattleHeroState next,
-            in BattleHeroState target, FixedPoint speed, float alpha)
+        // 用全局 ID 关联相邻帧。目标可能已被别的攻击击杀，最后一步至多前进一个步长。
+        public static FixedVector2 ProjectilePosition(in BattleProjectileState shot, in BattleWorldState next,
+            FixedVector2 target, FixedPoint speed, float alpha)
         {
-            for (int i = 0; i < next.ProjectileCount; ++i)
-            {
-                var end = next.Projectile(i);
-                if (end.Id == shot.Id)
-                {
-                    return FixedVector2.Lerp(shot.Position, end.Position, (FixedPoint)alpha);
-                }
-            }
-            // 目标可能被别的攻击击杀。最后一步只前进一个步长，避免远处的箭瞬移到尸体。
-            var destination = FixedVector2.MoveTowards(shot.Position, target.Position, speed / BattleInstance.FrameRate);
+            var destination = next.TryProjectile(shot.Id, out var end) ? end.Position :
+                FixedVector2.MoveTowards(shot.Position, target, speed / BattleInstance.FrameRate);
             return FixedVector2.Lerp(shot.Position, destination, (FixedPoint)alpha);
         }
     }

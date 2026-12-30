@@ -47,11 +47,6 @@
         "type": "CreateProjectile",
         "x": 584,
         "y": 24,
-        "projectileType": "Returning",
-        "speed": 18,
-        "range": 10,
-        "width": 1.2,
-        "limit": 10,
         "onHit": 3,
         "variables": [
           {
@@ -59,10 +54,7 @@
             "type": "Number"
           }
         ],
-        "presentation": {
-          "active": "Cue.Projectile.ReturnBlade",
-          "hit": "Cue.Projectile.PiercingArrow.Hit"
-        }
+        "projectileId": 10060101
       },
       {
         "id": 3,

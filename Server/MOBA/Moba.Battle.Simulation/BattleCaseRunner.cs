@@ -333,7 +333,7 @@ public static class BattleCaseRunner
                     .Select(p => new { slot = p.Slot.ToString(), abilityId = p.AbilityId }).ToArray(),
                 "actionAbilityId" => state.Action.AbilityId,
                 "projectileAbilities" => Enumerable.Range(0, state.ProjectileCount).Select(i => state.Projectile(i).AbilityId).ToArray(),
-                "projectileNodes" => Enumerable.Range(0, state.ProjectileCount).Select(i => state.Projectile(i).NodeId).ToArray(),
+                "projectileDefinitions" => Enumerable.Range(0, state.ProjectileCount).Select(i => state.Projectile(i).ProjectileDefId).ToArray(),
                 "projectiles" => Enumerable.Range(0, state.ProjectileCount).Select(state.Projectile).Select(x => x.TargetId == 0
                     ? (object)new
                     {
@@ -344,10 +344,11 @@ public static class BattleCaseRunner
                     {
                         id = x.Id, action = x.ActionSequence, target = x.TargetId,
                         at = x.LaunchTime.ToDecimal(), raw = x.Damage,
-                        speed = hero.Definition.Resolve(x.Slot, x.AbilityId).Graph.ProjectileSpeed(x.NodeId).ToDecimal(), position = new[] { x.Position.X.ToDecimal(), x.Position.Y.ToDecimal() }
+                        speed = hero.Definition.Resolve(x.Slot, x.AbilityId).Graph.GetProjectile(x.ProjectileDefId).Speed.ToDecimal(), position = new[] { x.Position.X.ToDecimal(), x.Position.Y.ToDecimal() }
                     }).ToArray(),
                 "damageCount" => hero.Battle.GetSystem<BattleSettlementSystem>().DamageResults.Count(x => x.Request.Target == hero.Id),
-                "areaCount" => state.AreaCount,
+                "areaCount" => Enumerable.Range(0, frame.State.World.AreaCount)
+                    .Count(i => frame.State.World.AreaAt(i).SourceId == hero.Id.Value),
                 "buffCount" => state.BuffCount,
                 "buffs" => Enumerable.Range(0, state.BuffCount).Select(state.Buff).Select(x =>
                     new { buffId = x.BuffId, source = x.SourceId, stacks = x.Stacks }).ToArray(),

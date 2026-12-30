@@ -319,7 +319,22 @@ namespace Moba.Editor
             _hero.Role = EditorGUILayout.TextField("职业", _hero.Role);
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("基础信息", EditorStyles.boldLabel);
-            var a = _hero.Attributes;
+            DrawAttributes(_hero.Attributes);
+            if (EditorGUI.EndChangeCheck())
+            {
+                SetDirty(true);
+            }
+            EditorGUILayout.Space();
+            DrawAbilities();
+            string error = ValidationError();
+            if (error != null)
+            {
+                EditorGUILayout.HelpBox(error, MessageType.Error);
+            }
+        }
+
+        internal static void DrawAttributes(UnitAttributeConfig a)
+        {
             a.MaxHealth = EditorGUILayout.IntField("最大生命", a.MaxHealth);
             a.MaxMana = EditorGUILayout.IntField("最大法力", a.MaxMana);
             a.AttackDamage = EditorGUILayout.IntField("攻击力", a.AttackDamage);
@@ -336,17 +351,6 @@ namespace Moba.Editor
             a.AttackRange = EditorGUILayout.DoubleField("普攻射程（米）", a.AttackRange);
             a.AttackIntervalSeconds = EditorGUILayout.DoubleField("普攻间隔（秒）", a.AttackIntervalSeconds);
             a.AttackWindupSeconds = EditorGUILayout.DoubleField("普攻前摇（秒）", a.AttackWindupSeconds);
-            if (EditorGUI.EndChangeCheck())
-            {
-                SetDirty(true);
-            }
-            EditorGUILayout.Space();
-            DrawAbilities();
-            string error = ValidationError();
-            if (error != null)
-            {
-                EditorGUILayout.HelpBox(error, MessageType.Error);
-            }
         }
 
         private void DrawPresentation()

@@ -23,7 +23,13 @@ namespace Moba.Battle
             {
                 _paths.Add(FixedPoint.FromRaw(mesh.RadiusTicks), new NavMeshPathfinder(mesh));
             }
-            foreach (var hero in Battle.GetSystem<BattleInitDataSystem>().Heroes)
+            var heroes = Battle.GetSystem<BattleInitDataSystem>().Heroes;
+            if (heroes.Count == 0) return;
+            foreach (var summon in heroes[0].Definition.Summons.Values)
+            {
+                Map.Surface(summon.PathingRadius);
+            }
+            foreach (var hero in heroes)
             {
                 var mesh = Map.Surface(hero.PathingRadius);
                 if (mesh.FindTriangle(new NavPoint(hero.SpawnPosition)) < 0)

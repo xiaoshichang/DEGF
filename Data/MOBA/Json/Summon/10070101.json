@@ -1,0 +1,32 @@
+{
+  "id": 10070101,
+  "name": "元戎连弩",
+  "movementMode": "Stationary",
+  "attributes": {
+    "maxHealth": 500,
+    "maxMana": 0,
+    "attackDamage": 40,
+    "abilityPower": 0,
+    "armor": 30,
+    "magicResist": 30,
+    "moveSpeed": 0,
+    "attackRange": 6,
+    "attackIntervalSeconds": 1,
+    "attackWindupSeconds": 0.2,
+    "collisionRadius": 0.4,
+    "pathingRadius": 0.5
+  },
+  "abilities": [
+    {
+      "slot": "BasicAttack",
+      "abilityId": 100704
+    }
+  ],
+  "behavior": {
+    "type": "AutoAttack"
+  },
+  "presentation": {
+    "prefabPath": "Moba/Asb/SkillArt/Props/SM_Wep_Ballista_Mounted_01.prefab",
+    "modelScale": 0.55
+  }
+}

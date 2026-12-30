@@ -7,6 +7,8 @@ namespace Moba.Client
     internal ref struct BattlePresentationRenderParams
     {
         internal ulong FrameID;
+        internal BattleWorldState World;
+        internal BattleWorldState NextWorld;
         internal ReadOnlySpan<BattleHeroState> Heroes;
         internal ReadOnlySpan<BattleHeroState> NextHeroes;
         internal float RenderAlpha;
@@ -27,6 +29,9 @@ namespace Moba.Client
     {
         internal readonly ReadOnlySpan<BattleHeroState> Heroes;
         internal readonly ReadOnlySpan<BattleHeroState> NextHeroes;
+        internal readonly BattleWorldState World;
+        internal readonly BattleWorldState NextWorld;
+        internal BattleWorldState VisibleWorld => RenderAlpha >= 1 ? NextWorld : World;
         internal readonly float RenderAlpha;
         internal readonly double RenderSeconds;
         internal readonly int PredictedSlot;
@@ -39,6 +44,8 @@ namespace Moba.Client
 
         internal BattlePresentationFrame(in BattlePresentationRenderParams args)
         {
+            World = args.World;
+            NextWorld = args.NextHeroes.IsEmpty ? World : args.NextWorld;
             Heroes = args.Heroes;
             NextHeroes = args.NextHeroes.IsEmpty ? Heroes : args.NextHeroes;
             RenderAlpha = args.NextHeroes.IsEmpty ? 0 : args.RenderAlpha;

@@ -17,16 +17,17 @@ namespace Moba.Client
         private readonly PresentationCueCatalog _catalog;
         private readonly Dictionary<string, GameplayCueConfig> _cues = new();
         private readonly IReadOnlyDictionary<int, AbilityConfig> _skills;
-        private readonly Dictionary<int, AbilityNodeConfig> _phaseNodes = new();
-        private readonly Dictionary<(int skill, int node), PresentationBindings> _bindings = new();
+        private readonly Dictionary<int, PresentationBindings> _phaseBindings = new();
+        private readonly IReadOnlyDictionary<int, ProjectileConfig> _projectiles;
+        private readonly IReadOnlyDictionary<int, AreaConfig> _areas;
         internal const string Venom = "Cue.Buff.Venom", Bleed = "Cue.Buff.Bleed", BladeMark = "Cue.Buff.BladeMark";
         private readonly HashSet<int> _stealth = new();
         private readonly Dictionary<int, (string control, Sprite icon, string mark, PresentationBindings[] cues)> _buffs = new();
+        private readonly Dictionary<BattleStatusKind, (string name, Sprite icon)> _controls = new();
         private Dictionary<CueKey, GameplayCueInstance> _active = new(), _next = new();
         // 同一持有者的连续激活区间保留首次实例和起点。当前来源、剩余时间每帧取自快照。
         private readonly Dictionary<(int slot, GameplayCueConfig cue), (uint id, double start)> _ownerOrigins = new();
         private readonly Dictionary<GameplayCueConfig, BattleBuffState> _ownerBuffs = new();
-        private readonly Dictionary<uint, Pose> _areaOrigins = new();
 
         internal BattlePresentationCues(BattlePresentationSceneView scene, BattlePresentationEntityViews entities)
         {
@@ -43,6 +44,8 @@ namespace Moba.Client
             }
             var config = ((MobaGameInstance)GameInstance.Instance).Config;
             _skills = config.Abilities;
+            _projectiles = config.Projectiles;
+            _areas = config.Areas;
             var icons = new Dictionary<string, Sprite>();
             foreach (var skill in _skills.Values)
             {
@@ -54,11 +57,7 @@ namespace Moba.Client
                 {
                     if (node.Type is nameof(AbilityNodeKind.Dash) or nameof(AbilityNodeKind.Channel))
                     {
-                        _phaseNodes.Add(skill.Id, node);
-                    }
-                    if (node.Presentation != null)
-                    {
-                        _bindings.Add((skill.Id, node.Id), node.Presentation);
+                        _phaseBindings.Add(skill.Id, node.Presentation);
                     }
                 }
             }
@@ -71,6 +70,7 @@ namespace Moba.Client
                     icon = scene.Load<Sprite>(rule.IconPath);
                     icons.Add(rule.IconPath, icon);
                 }
+                if (icon != null) _controls[Enum.Parse<BattleStatusKind>(buff.Control)] = (buff.Control, icon);
                 var active = buff.Presentation?.Active;
                 if (Array.IndexOf(buff.Tags ?? Array.Empty<string>(), "State.Stealth") >= 0)
                 {
@@ -99,9 +99,6 @@ namespace Moba.Client
             return new[] { status, skill };
         }
 
-        private PresentationBindings Binding(int ability, int node) =>
-            _bindings.TryGetValue((ability, node), out var binding) ? binding : null;
-
         private GameplayCueConfig Find(string id)
         {
             if (string.IsNullOrEmpty(id))
@@ -121,6 +118,7 @@ namespace Moba.Client
         internal void Render(in BattlePresentationFrame frame, int predictedSlot, float playbackRate)
         {
             BeginFrame();
+            var world = frame.VisibleWorld;
             var states = frame.RenderAlpha >= 1 ? frame.NextHeroes : frame.Heroes;
             for (int i = 0; i < states.Length; ++i)
             {
@@ -137,20 +135,29 @@ namespace Moba.Client
                         SamplePhase(i, local, frame.PredictedSeconds);
                     }
                 }
-                SampleBuffs(i, state, frame.RenderSeconds);
-                for (int j = 0; j < state.AreaCount; ++j)
+                SampleBuffs(i, state, world, frame.RenderSeconds);
+            }
+            for (int i = 0; i < world.AreaCount; ++i)
+            {
+                var area = world.AreaAt(i);
+                var cue = Find(_areas[area.AreaDefId].Presentation?.Active);
+                if (cue != null)
                 {
-                    var area = state.Area(j);
-                    var cue = Find(Binding(area.AbilityId, area.NodeId)?.Active);
-                    if (cue != null)
-                    {
-                        Sustain(cue, AreaSource(i, area, state), frame.RenderSeconds, StepTime(area.Start), StepTime(area.End));
-                    }
+                    Sustain(cue, AreaSource(world, area), frame.RenderSeconds, StepTime(area.Start), StepTime(area.End));
                 }
-                for (int j = 0; j < state.ProjectileCount; ++j)
+            }
+            foreach (var summon in _entities.Summons)
+            {
+                world.TrySummon(summon.EntityId.Value, out var state);
+                summon.StatusIcons.Clear();
+                foreach (var control in _controls)
                 {
-                    Projectile(frame, i, state, state.Projectile(j));
+                    if (state.HasStatus(control.Key)) summon.AddStatusIcon(control.Value.name, control.Value.icon);
                 }
+            }
+            for (int i = 0; i < world.ProjectileCount; ++i)
+            {
+                Projectile(frame, world.ProjectileAt(i));
             }
             // 本帧仍可见的宿主已移至 _next。结束旧实例后才挂接新动作，特效可当帧复用。
             foreach (var instance in _active.Values)
@@ -182,7 +189,7 @@ namespace Moba.Client
             ApplyActions(playbackRate);
         }
 
-        private int HeroSlot(uint id) => _entities.GetHero(new BattleEntityId(id)).Slot;
+        private int HeroSlot(uint id) => _entities.HeroSlot(id);
 
         private Pose Actor(int slot)
         {
@@ -202,7 +209,7 @@ namespace Moba.Client
             {
                 AbilityPhase.Windup => binding?.Windup,
                 AbilityPhase.Recovery => binding?.Recovery,
-                AbilityPhase.Dashing or AbilityPhase.Channeling => _phaseNodes[id].Presentation?.Active,
+                AbilityPhase.Dashing or AbilityPhase.Channeling => _phaseBindings[id]?.Active,
                 _ => null
             });
         }
@@ -214,30 +221,37 @@ namespace Moba.Client
             var host = action.Slot == AbilitySlot.BasicAttack ? CueHost.Attack : dash ? CueHost.Dash : CueHost.Ability;
             return new GameplayCueParameters(host, slot, slot, pose,
                 BattlePresentationPose.ToWorld(action.Point), ability.Shape.Radius.ToFloat(), ability.Id, action.ActionSequence,
-                action.TargetId == 0 ? -1 : HeroSlot(action.TargetId), dash || action.Phase == AbilityPhase.Channeling ? _phaseNodes[ability.Id].Id : 0);
+                action.TargetId == 0 ? -1 : HeroSlot(action.TargetId));
         }
 
-        private GameplayCueParameters AreaSource(int slot, BattleAreaState area, in BattleHeroState caster)
+        // 阵营和英雄专属表现按主人席位解析，技能、发射点和飞行轨迹仍归实际来源。
+        private Ability ResolveSource(in BattleWorldState world, uint source, AbilitySlot slot, int abilityId, out int seat)
         {
-            // 区域锁定创建帧朝向。中途接入没有创建帧时，取第一次看到该区域的权威朝向。
-            if (!_areaOrigins.TryGetValue(area.Id, out var origin))
+            if (world.TryOrigin(source, out var origin))
             {
-                origin = BattlePresentationPose.ToPose(area.Center, caster.Direction);
-                _areaOrigins.Add(area.Id, origin);
+                seat = HeroSlot(origin.OwnerId);
+                return _entities.HeroAt(seat).Definition.Summons[origin.DefinitionId].Resolve(slot, abilityId);
             }
-            return new GameplayCueParameters(CueHost.Area, slot, slot, origin, origin.position,
-                (float)_skills[area.AbilityId].Shape.Radius, area.AbilityId, 0, nodeId: area.NodeId, instanceId: area.Id);
+            seat = HeroSlot(source);
+            return _entities.HeroAt(seat).Definition.Resolve(slot, abilityId);
         }
 
-        private GameplayCueParameters BuffSource(int slot, BattleBuffState buff, Pose pose)
+        private GameplayCueParameters AreaSource(in BattleWorldState world, in BattleAreaState area)
         {
-            var caster = _entities.GetHero(new BattleEntityId(buff.SourceId));
-            var ability = caster.Definition.Resolve(buff.Slot, buff.AbilityId);
-            return new GameplayCueParameters(CueHost.Buff, caster.Slot, slot, pose, pose.position, ability.Shape.Radius.ToFloat(),
+            ResolveSource(world, area.SourceId, area.Slot, area.AbilityId, out int seat);
+            var origin = BattlePresentationPose.ToPose(area.Center, area.Direction);
+            return new GameplayCueParameters(CueHost.Area, seat, seat, origin, origin.position,
+                (float)_areas[area.AreaDefId].Radius, area.AbilityId, 0, definitionId: area.AreaDefId, instanceId: area.Id);
+        }
+
+        private GameplayCueParameters BuffSource(in BattleWorldState world, int slot, BattleBuffState buff, Pose pose)
+        {
+            var ability = ResolveSource(world, buff.SourceId, buff.Slot, buff.AbilityId, out int seat);
+            return new GameplayCueParameters(CueHost.Buff, seat, slot, pose, pose.position, ability.Shape.Radius.ToFloat(),
                 ability.Id, 0, slot, buff.BuffId, buff.Id, buff.Stacks);
         }
 
-        private void SampleBuffs(int slot, in BattleHeroState state, double seconds)
+        private void SampleBuffs(int slot, in BattleHeroState state, in BattleWorldState world, double seconds)
         {
             var hero = _entities.HeroAt(slot);
             bool stealth = false;
@@ -260,7 +274,8 @@ namespace Moba.Client
                 if (binding.mark != null)
                 {
                     // 同英雄对局只显示本人施加的层数。
-                    var caster = _entities.GetHero(new BattleEntityId(buff.SourceId));
+                    uint owner = world.TryOrigin(buff.SourceId, out var origin) ? origin.OwnerId : buff.SourceId;
+                    var caster = _entities.GetHero(new BattleEntityId(owner));
                     if (caster == _entities.LocalHero || caster.Definition.Id != _entities.LocalHero.Definition.Id)
                     {
                         hero.AddStatusIcon(binding.mark, null, buff.Stacks);
@@ -279,7 +294,7 @@ namespace Moba.Client
                     }
                     if (cue.InstancingPolicy == CueInstancingPolicy.PerInstance)
                     {
-                        Sustain(cue, BuffSource(slot, buff, pose), seconds, StepTime(buff.Start), StepTime(buff.End));
+                        Sustain(cue, BuffSource(world, slot, buff, pose), seconds, StepTime(buff.Start), StepTime(buff.End));
                         continue;
                     }
                     // 快照按 ID 排序，最早仍存活的来源提供参数，负 Start 按最晚到期时间倒推。
@@ -302,7 +317,7 @@ namespace Moba.Client
                     origin = (buff.Id, StepTime(buff.Start));
                     _ownerOrigins.Add((slot, cue), origin);
                 }
-                Sustain(cue, BuffSource(slot, buff, pose), seconds, origin.start, StepTime(buff.End), ownerInstance: origin.id);
+                Sustain(cue, BuffSource(world, slot, buff, pose), seconds, origin.start, StepTime(buff.End), ownerInstance: origin.id);
             }
         }
 

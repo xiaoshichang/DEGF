@@ -9,6 +9,14 @@ namespace Moba.Client
     internal sealed class BattlePresentationEntityViews
     {
         private readonly Dictionary<BattleEntityId, BattlePresentationEntityView> _entities = new();
+        private readonly Dictionary<int, (GameObject prefab, float scale)> _prefabs = new();
+        private readonly List<BattlePresentationSummonView> _summons = new();
+        private BattlePresentationSceneView _scene;
+        private BattleNavigationSystem _navigation;
+        private Material _blue, _red;
+        internal IReadOnlyList<BattlePresentationSummonView> Summons => _summons;
+        internal bool TryView(BattleEntityId id, out BattlePresentationEntityView view) => _entities.TryGetValue(id, out view);
+        internal int HeroSlot(uint id) => TryView(new BattleEntityId(id), out var view) && view is BattlePresentationHeroView hero ? hero.Slot : -1;
         private BattlePresentationHeroView[] _heroes;
         private BattleAnimationSampler _animations;
 
@@ -20,9 +28,11 @@ namespace Moba.Client
         internal void Init(BattlePresentationSceneView scene, IReadOnlyList<HeroInitData> heroes, BattleEntityId localId,
             BattleNavigationSystem navigation)
         {
+            _scene = scene;
+            _navigation = navigation;
             _heroes = new BattlePresentationHeroView[heroes.Count];
-            var blue = scene.Load<Material>(BattlePresentationSceneView.MapFolder + "Dawn.mat");
-            var red = scene.Load<Material>(BattlePresentationSceneView.MapFolder + "Dusk.mat");
+            _blue = scene.Load<Material>(BattlePresentationSceneView.MapFolder + "Dawn.mat");
+            _red = scene.Load<Material>(BattlePresentationSceneView.MapFolder + "Dusk.mat");
             var gold = scene.Load<Material>(BattlePresentationSceneView.MapFolder + "Brass.mat");
             var shadow = Application.platform == RuntimePlatform.Android
                 ? scene.Load<Material>(BattlePresentationSceneView.MapFolder + "HeroShadow.mat") : null;
@@ -40,7 +50,7 @@ namespace Moba.Client
                 }
                 bool local = hero.EntityId == localId;
                 var view = new BattlePresentationHeroView(scene.Root, navigation, hero, heroAssets.Prefab, heroAssets.Icon,
-                    hero.Seat.TeamId == 1 ? blue : red, local ? gold : null, quad, shadow);
+                    hero.Seat.TeamId == 1 ? _blue : _red, local ? gold : null, quad, shadow);
                 _entities.Add(view.EntityId, view);
                 _heroes[view.Slot] = view;
                 if (local)
@@ -68,6 +78,40 @@ namespace Moba.Client
                     predictedSlot = i;
                 }
             }
+            var world = frame.VisibleWorld;
+            for (int i = _summons.Count - 1; i >= 0; --i)
+            {
+                var view = _summons[i];
+                if (world.TrySummon(view.EntityId.Value, out _)) continue;
+                _entities.Remove(view.EntityId);
+                _summons.RemoveAt(i);
+                view.Root.gameObject.SetActive(false);
+                Object.Destroy(view.Root.gameObject);
+            }
+            for (int i = 0; i < world.SummonCount; ++i)
+            {
+                var unit = world.SummonAt(i);
+                if (!TryView(new BattleEntityId(unit.EntityId), out var existing))
+                {
+                    var owner = GetHero(new BattleEntityId(unit.OwnerId));
+                    if (!_prefabs.TryGetValue(unit.DefinitionId, out var asset))
+                    {
+                        var config = ((MobaGameInstance)GameInstance.Instance).Config.Summons[unit.DefinitionId];
+                        float scale = (float)config.Presentation.ModelScale;
+                        asset = (_scene.Load<GameObject>(config.Presentation.PrefabPath), scale > 0 ? scale : 1);
+                        _prefabs.Add(unit.DefinitionId, asset);
+                    }
+                    var view = new BattlePresentationSummonView(_scene.Root, _navigation, asset.prefab, asset.scale, owner, unit,
+                        owner.TeamId == 1 ? _blue : _red);
+                    _entities.Add(view.EntityId, view);
+                    _summons.Add(view);
+                    existing = view;
+                }
+                var summon = (BattlePresentationSummonView)existing;
+                summon.DisplayIndex = i;
+                summon.Root.gameObject.SetActive(!unit.HiddenFromEnemies || summon.TeamId == LocalHero.TeamId);
+                summon.Sample(unit, frame, deltaSeconds);
+            }
             return predictedSlot;
         }
 
@@ -92,6 +136,10 @@ namespace Moba.Client
                 }
             }
             LocalHero = null;
+            _summons.Clear();
+            _prefabs.Clear();
+            _scene = null;
+            _navigation = null;
             _entities.Clear();
             _heroes = null;
         }

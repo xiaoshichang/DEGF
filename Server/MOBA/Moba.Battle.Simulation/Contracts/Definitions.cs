@@ -22,7 +22,7 @@ internal sealed partial class ContractRun
                 buffs[buffId].Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.AddAbilityOverride)).AbilityId = d.Int("replacement");
                 try
                 {
-                    BattleConfig.CompileAbilities(assets.Config.Abilities, buffs, BuffConfig.CompileAll(buffs), out _);
+                    BattleConfig.CompileAbilities(assets.Config.Abilities, buffs, BuffConfig.CompileAll(buffs), assets.Config.Objects, out _);
                     return true;
                 }
                 catch (InvalidDataException) { return false; }
@@ -40,9 +40,14 @@ internal sealed partial class ContractRun
                     {
                         stable = AbilityConfigLoader.Serialize(edited) == AbilityConfigLoader.Serialize(loaded),
                         windupCue = loaded.Presentation?.Windup, commitCue = loaded.Presentation?.Commit,
-                        nodeCues = loaded.Graph.Nodes.Where(n => n.Presentation != null).Select(n => new
+                        bindings = loaded.Graph.Nodes.Select(n => new
                         {
-                            type = n.Type, active = n.Presentation.Active, hit = n.Presentation.Hit, land = n.Presentation.Land
+                            n.Type,
+                            Cue = n.ProjectileId != 0 ? assets.Config.Projectiles[n.ProjectileId].Presentation :
+                                n.AreaId != 0 ? assets.Config.Areas[n.AreaId].Presentation : n.Presentation
+                        }).Where(n => n.Cue != null).Select(n => new
+                        {
+                            type = n.Type, active = n.Cue.Active, hit = n.Cue.Hit, land = n.Cue.Land
                         }),
                         abort = loaded.Graph.AbilityAbortSeq, windupEnd = loaded.Graph.AbilityWindupEndSeq,
                         onHit = loaded.Graph.Nodes.FirstOrDefault(n => n.Type == nameof(AbilityNodeKind.CreateProjectile))?.OnHit,
@@ -54,6 +59,7 @@ internal sealed partial class ContractRun
                 finally { folder.Delete(recursive: true); }
             case "ability":
                 var skill = SkillConfig(id);
+                var projectiles = ProjectileConfigLoader.LoadAll(Root);
                 foreach (var p in d.GetProperty("set").EnumerateObject())
                 {
                     switch (p.Name)
@@ -68,7 +74,7 @@ internal sealed partial class ContractRun
                         case "damageExpression": skill.Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.Damage)).Expression = p.Value.GetString(); break;
                         case "attackType": skill.AttackType = p.Value.GetString(); break;
                         case "recoverySeconds": skill.RecoverySeconds = p.Value.GetDouble(); break;
-                        case "projectileSpeed": skill.Graph.Nodes.First(n => n.Type == nameof(AbilityNodeKind.CreateProjectile)).Speed = p.Value.GetDouble(); break;
+                        case "projectileSpeed": projectiles[skill.Graph.Nodes.First(n => n.Type == nameof(AbilityNodeKind.CreateProjectile)).ProjectileId].Speed = p.Value.GetDouble(); break;
                         case "castPointSeconds": skill.CastPointSeconds = p.Value.GetDouble(); break;
                         case "maxCharges": skill.MaxCharges = p.Value.GetInt32(); break;
                         case "rechargeSeconds": skill.RechargeSeconds = p.Value.GetDouble(); break;
@@ -90,7 +96,11 @@ internal sealed partial class ContractRun
                     {
                         definitions[buff.Id] = buff;
                     }
-                    skill.CreateAbility(BuffConfig.CompileAll(definitions));
+                    foreach (var projectile in ProjectileDefinitions(d))
+                    {
+                        projectiles[projectile.Id] = projectile;
+                    }
+                    skill.CreateAbility(BuffConfig.CompileAll(definitions), new SkillObjectDefinitions(projectiles.Values, assets.Config.Areas.Values));
                     return true;
                 }
                 catch (InvalidDataException) { return false; }
@@ -150,12 +160,14 @@ internal sealed partial class ContractRun
             rules = config.Compile(assets.Config.Abilities.Values);
         }
         var buffDefinitions = BuffConfig.CompileAll(assets.Config.Buffs);
+        var projectiles = ProjectileConfigLoader.LoadAll(Root);
+        SkillObjectDefinitions Objects() => new(projectiles.Values, assets.Config.Areas.Values);
         var overrides = new Dictionary<(AbilitySlot, int), Ability>(h.OverrideAbilities);
         if (d.TryGetProperty("overrideSpeed", out var overrideSpeed))
         {
             var replacement = SkillConfig(d.Int("overrideId"));
-            replacement.Graph.Nodes.First(n => n.Type == nameof(AbilityNodeKind.CreateProjectile)).Speed = overrideSpeed.GetDouble();
-            overrides[(AbilitySlot.BasicAttack, replacement.Id)] = replacement.CreateAbility(buffDefinitions);
+            projectiles[replacement.Graph.Nodes.First(n => n.Type == nameof(AbilityNodeKind.CreateProjectile)).ProjectileId].Speed = overrideSpeed.GetDouble();
+            overrides[(AbilitySlot.BasicAttack, replacement.Id)] = replacement.CreateAbility(buffDefinitions, Objects());
         }
         var attack = SkillConfig(h.BasicAttack.Id);
         if (d.TryGetProperty("recoverySeconds", out var recovery))
@@ -164,9 +176,9 @@ internal sealed partial class ContractRun
         }
         if (d.TryGetProperty("projectileSpeed", out var speed))
         {
-            attack.Graph.Nodes.First(n => n.Type == nameof(AbilityNodeKind.CreateProjectile)).Speed = speed.GetDouble();
+            projectiles[attack.Graph.Nodes.First(n => n.Type == nameof(AbilityNodeKind.CreateProjectile)).ProjectileId].Speed = speed.GetDouble();
         }
-        local[id] = new HeroDefinition(id, h.Attributes, h.PathingRadius, attack.CreateAbility(buffDefinitions),
+        local[id] = new HeroDefinition(id, h.Attributes, h.PathingRadius, attack.CreateAbility(buffDefinitions, Objects()),
             first, h.Skill2, h.Skill3, rules, overrides);
         if (d.Flag("remove"))
         {
@@ -213,7 +225,7 @@ internal sealed partial class ContractRun
                 activation = attack.Ability.ActivationPolicy.ToString(), policy = attack.Ability.OutOfRangePolicy.ToString(),
                 recoverySeconds = attack.RecoverySeconds.ToDecimal(), projectileSpeed = client.Abilities[attack.AbilityId].Graph.Nodes
                     .Where(n => n.Type == nameof(AbilityNodeKind.CreateProjectile))
-                    .Select(n => attack.Ability.Graph.ProjectileSpeed(n.Id).ToDecimal()).FirstOrDefault(),
+                    .Select(n => attack.Ability.Graph.GetProjectile(n.ProjectileId).Speed.ToDecimal()).FirstOrDefault(),
                 timing = (FixedPoint)basis.AttackRange == attack.CastRange && Seconds(basis.AttackWindupSeconds) == attack.CastPointSeconds
                     && Seconds(basis.AttackIntervalSeconds) == attack.AttackIntervalSeconds
             });

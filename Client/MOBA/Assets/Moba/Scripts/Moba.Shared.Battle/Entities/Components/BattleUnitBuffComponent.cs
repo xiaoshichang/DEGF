@@ -17,10 +17,16 @@ namespace Moba.Battle
             {
                 return Owner.Battle.GetSystem<BattleBuffSystem>().HasTag((BattleUnit)Owner, tag);
             }
+            if (Owner is BattleSummon summon)
+            {
+                return tag.Equals(BattleTags.State_Stealth) && (summon.ProxyFlags & BattleSummonState.Stealth) != 0 ||
+                    tag.Equals(BattleTags.State_Untargetable) && (summon.ProxyFlags & BattleSummonState.Untargetable) != 0;
+            }
             foreach (var buff in States)
             {
-                var source = (BattleUnit)Owner.Battle.GetSystem<BattleEntitySystem>().GetEntity(new BattleEntityId(buff.SourceId));
-                var graph = source.Definition.Resolve(buff.Slot, buff.AbilityId).Graph;
+                var world = Owner.Battle.GetSystem<BattleWorldSnapshotSystem>().World;
+                var source = world.Definition(Owner.Battle.GetSystem<BattleInitDataSystem>().Data, buff.SourceId);
+                var graph = source.Resolve(buff.Slot, buff.AbilityId).Graph;
                 if (graph.FindBuff(buff.BuffId).Buff.Tags.HasTag(tag))
                 {
                     return true;

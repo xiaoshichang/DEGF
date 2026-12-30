@@ -30,7 +30,7 @@
       "actionCommand": 1,
       "actionTarget": {"unit": 6},
       "nextAttackTime": 1.1,
-      "projectileNodes": [3],
+      "projectileDefinitions": [10020001],
       "fullMana": true,
       "releases": [
         {"at": 0.3, "action": 1, "command": 1, "target": 6}

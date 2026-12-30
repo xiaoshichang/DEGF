@@ -304,11 +304,9 @@ namespace Moba.Editor
         private static void CheckHeights(Renderer[] scenery, LaneBakeReport report)
         {
             var catalog = Asset<PresentationCueCatalog>("Assets/" + PresentationCueCatalog.AssetPath);
-            var flights = AbilityConfigLoader.LoadAll(HeroEditorWindow.DataRoot).Values
-                .Where(skill => skill.Graph != null)
-                .SelectMany(skill => skill.Graph.Nodes)
-                .Where(node => node.Type == nameof(AbilityNodeKind.CreateProjectile) && node.ProjectileType == nameof(ProjectileType.Tracking))
-                .Select(node => node.Presentation?.Active).Where(id => !string.IsNullOrEmpty(id)).Distinct();
+            var flights = ProjectileConfigLoader.LoadAll(HeroEditorWindow.DataRoot).Values
+                .Where(shot => shot.Type == nameof(ProjectileType.Tracking))
+                .Select(shot => shot.Presentation?.Active).Where(id => !string.IsNullOrEmpty(id)).Distinct();
             float bottom = float.PositiveInfinity;
             foreach (var id in flights)
             {

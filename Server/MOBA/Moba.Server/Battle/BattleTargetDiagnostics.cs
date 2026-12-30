@@ -13,7 +13,7 @@ internal static class BattleTargetDiagnostics
         var candidates = new List<(long Squared, uint Id, FixedPoint Distance)>();
         foreach (var entity in hero.Battle.GetSystem<BattleEntitySystem>().Entities)
         {
-            if (entity is BattleHero target && BattleTargetRules.TryGetCandidateDistance(hero, target, query, out long squared))
+            if (entity is BattleUnit target && BattleTargetRules.TryGetCandidateDistance(hero, target, query, out long squared))
             {
                 candidates.Add((squared, target.Id.Value, FixedVector2.Distance(query.Center, target.Transform.Position)));
             }
@@ -65,8 +65,8 @@ internal static class BattleTargetDiagnostics
         }
         if (intent.Target.Kind == BattleTargetKind.Entity && result.Status != BattleTargetStatus.Invalid)
         {
-            var entity = (BattleHero)hero.Battle.GetSystem<BattleEntitySystem>().GetEntity(intent.Target.EntityId);
-            header += $" TargetHero={entity.Definition.Id} Distance={FixedVector2.Distance(hero.Transform.Position, entity.Transform.Position)}";
+            var entity = (BattleUnit)hero.Battle.GetSystem<BattleEntitySystem>().GetEntity(intent.Target.EntityId);
+            header += $" Target{entity.EntityType}={entity.Definition.Id} Distance={FixedVector2.Distance(hero.Transform.Position, entity.Transform.Position)}";
         }
         return header + " " + Describe(result);
     }

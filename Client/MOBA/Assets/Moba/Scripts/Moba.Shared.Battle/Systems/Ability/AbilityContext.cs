@@ -49,15 +49,16 @@ namespace Moba.Battle
     {
         private readonly GraphValue[] _locals;
         public BattleUnit Caster { get; }
-        public BattleInstance Battle => Caster.Battle;
+        public BattleInstance Battle { get; }
         public BattleEffectContext Origin { get; internal set; }
         public GraphVariables Input { get; }
         public GraphVariables Variables { get; }
 
-        internal GraphContext(BattleUnit caster, BattleEffectContext origin, AbilityVariableDefinition[] variables,
+        internal GraphContext(BattleInstance battle, BattleUnit caster, BattleEffectContext origin, AbilityVariableDefinition[] variables,
             AbilityVariableDefinition[] inputs, GraphValue[] values)
         {
             Caster = caster;
+            Battle = battle;
             Origin = origin;
             Input = new GraphVariables(inputs, values);
             _locals = variables.Length == 0 ? Array.Empty<GraphValue>() : new GraphValue[variables.Length];
@@ -127,7 +128,7 @@ namespace Moba.Battle
         internal override FixedPoint SearchRange => Spec.CastRange;
 
         internal AbilityContext(BattleUnit caster, AbilitySpec spec, BattleTarget target)
-            : base(caster, default, spec.Ability.Graph.Variables, spec.Ability.Graph.Inputs, Array.Empty<GraphValue>())
+            : base(caster.Battle, caster, default, spec.Ability.Graph.Variables, spec.Ability.Graph.Inputs, Array.Empty<GraphValue>())
         {
             Spec = spec;
             Target = target;
@@ -151,14 +152,14 @@ namespace Moba.Battle
         internal override FixedPoint SearchRange { get; }
 
         internal ProjectileContext(uint id, AbilityContext source, CreateProjectileNode launch, GraphValue[] inputs)
-            : base(source.Caster, source.Origin, launch.Data.Variables, launch.Data.Inputs, inputs)
+            : base(source.Battle, source.Caster, source.Origin, launch.Data.Variables, launch.Data.Inputs, inputs)
         {
             OwnerAbility = source.Instance;
             ProjectileId = id;
-            bool tracking = launch.Data.ProjectileType == ProjectileType.Tracking;
+            bool tracking = launch.Data.Projectile.Type == ProjectileType.Tracking;
             Direction = tracking ? source.Caster.Transform.Direction : source.Target.Vector;
             TravelDirection = Direction;
-            SearchRange = tracking ? source.SearchRange : launch.Data.Range;
+            SearchRange = tracking ? source.SearchRange : launch.Data.Projectile.Range;
         }
 
         internal void Hit(GraphNode node, BattleEntityId target, FixedVector2 position, int index)
@@ -278,7 +279,7 @@ namespace Moba.Battle
         internal BuffContext(AbilityVariableDefinition[] variables, AbilityVariableDefinition[] declarations,
             BattleUnit caster, BattleEntityId owner, BattleEffectContext origin, GraphValue[] inputs,
             FixedPoint searchRange, AbilityInstance? ownerAbility = null)
-            : base(caster, origin, variables, declarations, inputs)
+            : base(ownerAbility.HasValue ? ownerAbility.Value.Context.Battle : caster.Battle, caster, origin, variables, declarations, inputs)
         {
             OwnerAbility = ownerAbility;
             Owner = owner;

@@ -1,0 +1,48 @@
+using System.Collections.Generic;
+using System.Linq;
+using Moba.Battle;
+using Moba.Share.Data;
+using UnityEditor;
+using static Moba.Editor.HeroEditorWindow;
+
+namespace Moba.Editor
+{
+    public sealed class AreaEditorWindow : SkillObjectEditorWindow
+    {
+        private AreaConfig _item;
+        protected override string FilePath => AreaConfigLoader.GetFilePath(Id, DataRoot);
+
+        [MenuItem("MOBA/区域编辑器")]
+        private static void ShowEditor() => GetWindow<AreaEditorWindow>("区域编辑器");
+
+        internal static void Open(int id) => GetWindow<AreaEditorWindow>("区域编辑器").SelectItem(id);
+
+        protected override IEnumerable<(int Id, string Name)> Items() =>
+            AreaConfigLoader.LoadAll(DataRoot).Values.Select(v => (v.Id, v.Name));
+
+        protected override void LoadDraft(bool create)
+        {
+            _item = create ? new AreaConfig { Radius = 3, Duration = 4 } : AreaConfigLoader.Load(Id, DataRoot);
+            Name = _item.Name;
+            if (!create) ReadReferences(n => n.AreaId == Id);
+        }
+
+        protected override void DrawDraft()
+        {
+            _item.Radius = EditorGUILayout.DoubleField("半径（米）", _item.Radius);
+            _item.Duration = EditorGUILayout.DoubleField("持续时间（秒）", _item.Duration);
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("表现绑定", EditorStyles.boldLabel);
+            PresentationCueEditorWindow.DrawBindings(ref _item.Presentation, nameof(AbilityNodeKind.CreateArea));
+        }
+
+        protected override void SaveDraft()
+        {
+            _item.Id = Id;
+            _item.Name = Name;
+            _ = new BattleConfig(DataRoot, areaDraft: _item);
+            PresentationCueEditorWindow.ValidateBindings(_item, PresentationCueEditorWindow.Catalog);
+            AreaConfigLoader.Save(_item, DataRoot);
+        }
+    }
+}

@@ -1,0 +1,11 @@
+{
+  "id": 10030101,
+  "name": "连环落雷",
+  "type": "Tracking",
+  "speed": 18,
+  "bounceRadius": 4,
+  "limit": 4,
+  "presentation": {
+    "active": "Cue.Projectile.1003"
+  }
+}

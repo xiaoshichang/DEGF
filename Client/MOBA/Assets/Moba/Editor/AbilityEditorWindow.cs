@@ -41,7 +41,7 @@ namespace Moba.Editor
             wantsMouseMove = true;
             BattleRulesEditorWindow.Saved += LoadGlobal;
             LoadGlobal();
-            ReadBuffs();
+            ReadGraphReferences();
             if (_dirty)
             {
                 SetDirty(true);
@@ -112,7 +112,7 @@ namespace Moba.Editor
         {
             try
             {
-                ReadBuffs();
+                ReadGraphReferences();
                 string error = ValidateDraft();
                 if (error != null)
                 {
@@ -123,20 +123,8 @@ namespace Moba.Editor
                     throw new IOException("技能配置已在外部修改，请重新加载，避免覆盖外部改动。");
                 }
 
-                // 技能可能被多个英雄共用。写入前对磁盘上的英雄检查修改后的消耗。
-                var abilities = AbilityConfigLoader.LoadAll(DataRoot);
-                abilities[_ability.Id] = _ability;
-                BattleConfig.CompileAbilities(abilities, Buffs, BuffDefinitions, out _);
-                foreach (var hero in HeroConfigLoader.LoadAll(DataRoot).Values)
-                {
-                    error = hero.ValidateAbilityReferences(abilities);
-                    if (error != null)
-                    {
-                        throw new InvalidDataException(error);
-                    }
-                }
-
-                BattleRulesConfigLoader.Load(DataRoot).CompileSkill(_ability);
+                // 校验所有使用这项技能的英雄、召唤物及节点引用。
+                _ = new BattleConfig(DataRoot, abilityDraft: _ability);
                 PresentationCueEditorWindow.ValidateBindings(_ability, PresentationCueEditorWindow.Catalog);
                 AbilityConfigLoader.Save(_ability, DataRoot);
                 _writeTime = File.GetLastWriteTimeUtc(FilePath).Ticks;
@@ -180,7 +168,7 @@ namespace Moba.Editor
                 if (GUILayout.Button("重新加载", EditorStyles.toolbarButton)
                     && (!_dirty || EditorUtility.DisplayDialog("重新加载", "放弃当前技能的修改并从磁盘读取？", "重新加载", "取消")))
                 {
-                    ReadBuffs();
+                    ReadGraphReferences();
                     Load(_ability?.Id);
                     LoadGlobal();
                     GUIUtility.ExitGUI();
@@ -282,18 +270,18 @@ namespace Moba.Editor
             }
         }
 
-        private void OnFocus() => ReadBuffs();
+        private void OnFocus() => ReadGraphReferences();
 
         protected override string ValidateDraft()
         {
             string error = AbilityConfigLoader.Validate(_ability);
-            if (error != null || BuffError != null)
+            if (error != null || ReferenceError != null)
             {
-                return error ?? BuffError;
+                return error ?? ReferenceError;
             }
             try
             {
-                _ability.CreateAbility(BuffDefinitions);
+                _ability.CreateAbility(BuffDefinitions, Objects);
                 return null;
             }
             catch (Exception ex)

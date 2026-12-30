@@ -1,0 +1,9 @@
+{
+  "id": 10040001,
+  "name": "贾诩·普攻",
+  "type": "Tracking",
+  "speed": 12,
+  "presentation": {
+    "active": "Cue.Projectile.1004"
+  }
+}

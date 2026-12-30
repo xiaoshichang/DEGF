@@ -5,14 +5,14 @@ using UnityEngine;
 
 namespace Moba.Client
 {
-    /// <summary>每个席位有一个跟随英雄胸口的局部画布原点。文字只在这个原点附近运动，始终朝向镜头。</summary>
+    /// <summary>每个可见单位有一个跟随模型的局部画布原点。文字只在这个原点附近运动，始终朝向镜头。</summary>
     internal sealed class BattleFloatingText
     {
         private readonly PanelLayout _layout;
-        private readonly RectTransform[] _origins = new RectTransform[BattleSeat.Capacity];
-        private readonly List<(TMP_Text Text, BattleEvent Event)>[] _labels = new List<(TMP_Text, BattleEvent)>[BattleSeat.Capacity];
-        private readonly int[] _visible = new int[BattleSeat.Capacity];
-        private readonly int[] _used = new int[BattleSeat.Capacity];
+        private readonly RectTransform[] _origins = new RectTransform[BattleSeat.Capacity + BattleSummonSystem.Capacity];
+        private readonly List<(TMP_Text Text, BattleEvent Event)>[] _labels = new List<(TMP_Text, BattleEvent)>[BattleSeat.Capacity + BattleSummonSystem.Capacity];
+        private readonly int[] _visible = new int[BattleSeat.Capacity + BattleSummonSystem.Capacity];
+        private readonly int[] _used = new int[BattleSeat.Capacity + BattleSummonSystem.Capacity];
         private Material _outlinedFont;
 
         internal BattleFloatingText(PanelLayout layout, RectTransform billboards)
@@ -31,16 +31,16 @@ namespace Moba.Client
             for (int i = 0; i < items.Count; ++i)
             {
                 var feedback = items[i];
-                int slot = feedback.Slot;
-                if (presentation.Entities.HeroAt(slot).Hidden)
+                if (!presentation.Entities.TryView(feedback.Event.Target, out var view) || !view.Root.gameObject.activeSelf)
                 {
                     continue;
                 }
+                int slot = view is BattlePresentationHeroView hero ? hero.Slot : ((BattlePresentationSummonView)view).DisplayIndex + BattleSeat.Capacity;
                 var origin = _origins[slot];
                 if (_used[slot] == 0)
                 {
                     // 使用本帧最终显示位置，包含本人预测、位置校正、远端插值和模型缩放。
-                    var screen = camera.WorldToScreenPoint(presentation.Entities.HeroAt(slot).Pose.Anchor(1.1f));
+                    var screen = camera.WorldToScreenPoint(view.Pose.Anchor(1.1f));
                     if (screen.z <= 0 || !camera.pixelRect.Contains(screen))
                     {
                         continue;

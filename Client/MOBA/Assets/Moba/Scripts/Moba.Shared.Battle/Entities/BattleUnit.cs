@@ -21,12 +21,13 @@ namespace Moba.Battle
         public BattleUnitBuffComponent Buffs { get; } = new();
         public BattleControlArbiter Controls { get; } = new();
 
-        protected BattleUnit(BattleEntityId id, int teamId, BattleUnitDefinition definition, FixedVector2 position, FixedVector2 direction)
+        protected BattleUnit(BattleEntityId id, int teamId, BattleUnitDefinition definition, FixedVector2 position, FixedVector2 direction,
+            BattleEntityAttributeValues? initial = null)
             : base(id)
         {
             TeamId = teamId;
             Definition = definition;
-            Attributes = new BattleEntityAttributeComponent(definition.Attributes, Movement, Resources);
+            Attributes = new BattleEntityAttributeComponent(initial ?? definition.Attributes, Movement, Resources);
             Abilities = new BattleUnitAbilityComponent(this);
             Transform = new BattleEntityTransformComponent(position, direction);
             Collision = new BattleEntityCollisionComponent(definition.Attributes.CollisionRadius);

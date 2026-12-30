@@ -105,6 +105,15 @@ namespace Moba.Battle
                     {
                         point = BattleTargetRules.DisplacementEnd(source, point);
                     }
+                    if (ability.Ability.Graph?.PlacementSummonIds is { } placements)
+                    {
+                        var navigation = Battle.GetSystem<BattleNavigationSystem>();
+                        foreach (int template in placements)
+                        {
+                            if (source is not BattleHero owner || !navigation.CanStand(point, owner.Definition.Summons[template].PathingRadius))
+                                return Invalid(BattleTargetFailure.InvalidPosition);
+                        }
+                    }
                     return Ready(BattleTarget.FromPoint(point));
 
                 case AbilityTargetType.Enemy when target.Kind == BattleTargetKind.Entity:

@@ -11,15 +11,16 @@ namespace Moba.Battle
     /// <summary>出手时锁定归属。直接载体可消失，结算不要求施加者仍然存活。</summary>
     public readonly struct BattleEffectContext
     {
-        public readonly BattleEntityId Instigator, Causer;
+        public readonly BattleEntityId Instigator, Causer, OwnerId;
         public readonly int AbilityId;
         public readonly uint ActionSequence;
         public readonly FixedPoint CommitTime;
 
         public BattleEffectContext(BattleEntityId instigator, FixedPoint commitTime, BattleEntityId causer = default,
-            int abilityId = 0, uint actionSequence = 0)
+            int abilityId = 0, uint actionSequence = 0, BattleEntityId ownerId = default)
         {
             Instigator = instigator;
+            OwnerId = ownerId.IsValid ? ownerId : instigator;
             Causer = causer.IsValid ? causer : instigator;
             AbilityId = abilityId;
             ActionSequence = actionSequence;

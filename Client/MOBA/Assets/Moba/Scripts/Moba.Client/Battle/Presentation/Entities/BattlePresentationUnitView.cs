@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Moba.Battle;
 using UnityEngine;
 
@@ -6,6 +7,7 @@ namespace Moba.Client
     /// <summary>单位的阵营标记、碰撞半径缩放和权威血条。</summary>
     internal abstract class BattlePresentationUnitView : BattlePresentationEntityView
     {
+        internal readonly List<(string kind, Sprite icon, int stacks)> StatusIcons = new();
         private readonly float _baseRadius;
         internal int TeamId { get; }
         internal BattleEntityAttributeValues Attributes { get; private set; }
@@ -30,6 +32,24 @@ namespace Moba.Client
             long magical = physical + magicalShield;
             float scale = Mathf.Max(attributes.MaxHealth, magical);
             HealthBarEnds = (attributes.Health / scale, universal / scale, physical / scale, magical / scale);
+        }
+
+        // 快照按实例创建顺序遍历。同类状态保留最早仍生效的位置，层数取单一来源的最高值。
+        internal void AddStatusIcon(string kind, Sprite icon, int stacks = 0)
+        {
+            for (int i = 0; i < StatusIcons.Count; ++i)
+            {
+                var current = StatusIcons[i];
+                if (current.kind == kind)
+                {
+                    if (stacks > current.stacks)
+                    {
+                        StatusIcons[i] = (kind, icon, stacks);
+                    }
+                    return;
+                }
+            }
+            StatusIcons.Add((kind, icon, stacks));
         }
 
         protected float ModelScale => Attributes.CollisionRadius.ToFloat() / _baseRadius;

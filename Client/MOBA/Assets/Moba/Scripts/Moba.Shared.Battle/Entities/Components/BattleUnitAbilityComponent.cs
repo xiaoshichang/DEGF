@@ -81,7 +81,8 @@ namespace Moba.Battle
             }
             var cast = new AbilityInstance(_owner.Action.NextSequence(), this, command, target, _owner);
             cast.Context.Origin = new BattleEffectContext(_owner.Id, _owner.Battle.Time,
-                abilityId: AbilityId, actionSequence: cast.ActionSequence);
+                abilityId: AbilityId, actionSequence: cast.ActionSequence,
+                ownerId: _owner is BattleSummon summon ? summon.OwnerId : _owner.Id);
             cast.Graph.AbilityWindupEndSeq();
             if (ActiveToggle != null)
             {
@@ -257,12 +258,6 @@ namespace Moba.Battle
 
         [BattleProperty(BattlePropertyFlag.Sync)]
         internal uint LastBlink { get; set; }
-
-        [BattleProperty(BattlePropertyFlag.Sync, MaxCount = BattleAreaSystem.MaxPerUnit)]
-        internal List<BattleAreaState> Areas { get; } = new();
-
-        [BattleProperty(BattlePropertyFlag.Sync, MaxCount = BattleProjectileSystem.MaxPerUnit)]
-        internal List<BattleProjectileState> Projectiles { get; } = new();
 
         internal BattleUnitAbilityComponent(BattleUnit owner)
         {

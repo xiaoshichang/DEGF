@@ -110,6 +110,10 @@ namespace Moba.Battle
                         throw new InvalidDataException($"step={step} entity={item.Entity.Value} command #{item.Input.CommandSeq} diverged.");
                     }
                 }
+                if (actual.State.World.Compare(expected.State.World).Any)
+                {
+                    throw new InvalidDataException($"step={step} world state diverged.");
+                }
                 if (!actual.State.Events.SequenceEqual(expected.State.Events))
                 {
                     throw new InvalidDataException($"step={step} battle events diverged.");

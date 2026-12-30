@@ -161,7 +161,7 @@ public partial class ServerMOBASpace : ServerSpace
             throw new InvalidOperationException("An idle initialized room is required.");
         }
         var battle = new ServerBattle();
-        battle.Init(this, BuildInitData(battle.EntityIds), onFixedTick, EndBattle);
+        battle.Init(this, BuildInitData(new BattleEntityIdAllocator()), onFixedTick, EndBattle);
         CurrentBattle = battle;
         BattleId = battle.BattleId;
         foreach (var member in AvatarManageCmpt.Avatars.Values)

@@ -61,12 +61,33 @@ namespace Moba.Battle
         public uint LastBlink => SyncAbilities.LastBlink;
         public int OverrideCount => SyncAbilities.Overrides.Count;
         public BattleAbilityOverrideState Override(int index) => SyncAbilities.Overrides[index];
-        public int AreaCount => SyncAbilities.Areas.Count;
-        public BattleAreaState Area(int index) => SyncAbilities.Areas[index];
         public int BuffCount => SyncBuffs.States.Count;
         public BattleBuffState Buff(int index) => SyncBuffs.States[index];
-        public int ProjectileCount => SyncAbilities.Projectiles.Count;
-        public BattleProjectileState Projectile(int index) => SyncAbilities.Projectiles[index];
+        // 英雄视角只投影全局弹道，历史帧共享不可变集合。
+        private BattleWorldState _world;
+        private uint _sourceId;
+        internal void BindWorld(uint sourceId, BattleWorldState world) => (_sourceId, _world) = (sourceId, world);
+        public int ProjectileCount
+        {
+            get
+            {
+                int count = 0;
+                for (int i = 0; i < _world.ProjectileCount; ++i)
+                {
+                    if (_world.ProjectileAt(i).SourceId == _sourceId) ++count;
+                }
+                return count;
+            }
+        }
+        public BattleProjectileState Projectile(int index)
+        {
+            for (int i = 0; i < _world.ProjectileCount; ++i)
+            {
+                var shot = _world.ProjectileAt(i);
+                if (shot.SourceId == _sourceId && index-- == 0) return shot;
+            }
+            throw new System.ArgumentOutOfRangeException(nameof(index));
+        }
         public BattleEntityMovementValues Movement => SyncMovement;
         public BattleMoveIntent MoveIntent => new(SyncIntent.DirectionX, SyncIntent.DirectionY);
 
@@ -107,16 +128,11 @@ namespace Moba.Battle
         internal bool ValidateAttack(BattleInitData init, int slot, ulong frameID)
         {
             var source = init.Heroes[slot];
+            var world = _world;
             bool Enemy(uint id)
             {
-                for (int i = 0; i < init.Heroes.Count; ++i)
-                {
-                    if (init.Heroes[i].EntityId.Value == id)
-                    {
-                        return init.Heroes[i].Seat.TeamId != source.Seat.TeamId;
-                    }
-                }
-                return false;
+                int index = world.Seat(init, id);
+                return index >= 0 && init.Heroes[index].Seat.TeamId != source.Seat.TeamId;
             }
 
             bool ValidActionTarget(BattleActionState action, FixedVector2 position, bool blocked)
@@ -178,14 +194,8 @@ namespace Moba.Battle
                     case AbilityTargetType.Self:
                         return action.TargetId == source.EntityId.Value;
                     case AbilityTargetType.Ally:
-                        for (int i = 0; i < init.Heroes.Count; ++i)
-                        {
-                            if (init.Heroes[i].EntityId.Value == action.TargetId)
-                            {
-                                return init.Heroes[i].Seat.TeamId == source.Seat.TeamId;
-                            }
-                        }
-                        return false;
+                        int ally = world.Seat(init, action.TargetId);
+                        return ally >= 0 && init.Heroes[ally].Seat.TeamId == source.Seat.TeamId;
                     default:
                         return action.TargetId == 0;
                 }
@@ -210,22 +220,6 @@ namespace Moba.Battle
             }
 
             uint last = 0;
-            for (int i = 0; i < AreaCount; ++i)
-            {
-                var area = Area(i);
-                if (area.Id <= last || area.Slot is < AbilitySlot.Skill1 or > AbilitySlot.Skill3 ||
-                    area.Start < 0 || area.Start > now || area.End <= now || !BattleMovementCodec.InMap(area.Center))
-                {
-                    return false;
-                }
-                var node = source.Definition.Resolve(area.Slot, area.AbilityId)?.Graph?.FindNode(area.NodeId, AbilityNodeKind.CreateArea);
-                if (node == null || area.End != area.Start + node.Duration)
-                {
-                    return false;
-                }
-                last = area.Id;
-            }
-            last = 0;
             int grants = 0;
             for (int i = 0; i < BuffCount; ++i)
             {
@@ -235,14 +229,7 @@ namespace Moba.Battle
                 {
                     return false;
                 }
-                AbilityNodeDefinition node = null;
-                foreach (var caster in init.Heroes)
-                {
-                    if (caster.EntityId.Value == buff.SourceId)
-                    {
-                        node = caster.Definition.Resolve(buff.Slot, buff.AbilityId)?.Graph?.FindBuff(buff.BuffId);
-                    }
-                }
+                var node = world.Definition(init, buff.SourceId)?.Resolve(buff.Slot, buff.AbilityId)?.Graph?.FindBuff(buff.BuffId);
                 if (node == null || buff.End > now + node.Buff.Duration ||
                     node.Binding != BuffLifetimeBinding.Area && !node.Buff.ScalesWithTenacity && buff.End < buff.Start + node.Buff.Duration ||
                     node.Buff.MaxStacks > 1 && buff.Stacks > node.Buff.MaxStacks)
@@ -286,44 +273,6 @@ namespace Moba.Battle
             if (grants != SyncAbilities.Overrides.Count)
             {
                 return false;
-            }
-            last = 0;
-            for (int i = 0; i < ProjectileCount; ++i)
-            {
-                var shot = Projectile(i);
-                if (shot.Id <= last || shot.ActionSequence == 0 ||
-                    shot.LaunchTime < 0 || shot.LaunchTime > FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate) ||
-                    !BattleMovementCodec.InMap(shot.Position))
-                {
-                    return false;
-                }
-                var ability = source.Definition.Resolve(shot.Slot, shot.AbilityId);
-                var node = ability?.Graph?.FindNode(shot.NodeId, AbilityNodeKind.CreateProjectile);
-                if (node == null)
-                {
-                    return false;
-                }
-                if (node.ProjectileType == ProjectileType.Tracking)
-                {
-                    if (!Enemy(shot.TargetId) || shot.Step != FixedVector2.Zero ||
-                        (shot.Slot == AbilitySlot.BasicAttack ? ability.AttackType != BasicAttackType.Ranged || shot.Damage <= 0 : shot.Damage != 0))
-                    {
-                        return false;
-                    }
-                }
-                else
-                {
-                    if (shot.Slot == AbilitySlot.BasicAttack || shot.TargetId != 0 || shot.Damage != 0)
-                    {
-                        return false;
-                    }
-                    var bound = node.Speed / BattleInstance.FrameRate + FixedPoint.FromRaw(2);
-                    if (FixedMath.Abs(shot.Step.X) > bound || FixedMath.Abs(shot.Step.Y) > bound)
-                    {
-                        return false;
-                    }
-                }
-                last = shot.Id;
             }
             return true;
         }

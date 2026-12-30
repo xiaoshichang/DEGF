@@ -21,6 +21,7 @@
       "action": "start",
       "id": 100201,
       "cooldown": 0,
+      "projectileDefinitions": [{"id": 91000001, "name": "Linear", "type": "Linear", "speed": 18, "range": 14, "width": 0.36, "limit": 1}],
       "graph": {
         "variables": [{"name": "Count", "type": "Number"}],
         "abilityWindupEndSeq": [1, 2],
@@ -29,11 +30,7 @@
           {
             "id": 2,
             "type": "CreateProjectile",
-            "projectileType": "Linear",
-            "speed": 18,
-            "range": 14,
-            "width": 0.36,
-            "limit": 1,
+            "projectileId": 91000001,
             "variables": [{"name": "Count", "type": "Number"}],
             "onHit": 4
           },

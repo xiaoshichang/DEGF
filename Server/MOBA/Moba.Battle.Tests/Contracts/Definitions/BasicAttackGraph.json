@@ -20,6 +20,6 @@
     "missingTracking": false,
     "unexpectedTracking": false,
     "reload": {"stable": true, "windupEnd": [3], "commitCue": "Cue.Attack.TaishiCi.Release",
-      "nodeCues": [{"type": "CreateProjectile", "active": "Cue.Projectile.1002", "hit": null, "land": null}]}
+      "bindings": [{"type": "CreateProjectile", "active": "Cue.Projectile.1002", "hit": null, "land": null}]}
   }
 }

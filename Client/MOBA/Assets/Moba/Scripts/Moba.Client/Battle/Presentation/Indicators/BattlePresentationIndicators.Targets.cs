@@ -49,7 +49,7 @@ namespace Moba.Client
             var targeting = source.Battle.GetSystem<BattleTargetingSystem>();
             for (int i = 0; i < entities.Count; i++)
             {
-                if (entities[i] is not BattleHero hero || Contains(candidate, hero.Id) || Contains(pending, hero.Id)
+                if (entities[i] is not BattleUnit hero || !_entities.TryView(hero.Id, out _) || Contains(candidate, hero.Id) || Contains(pending, hero.Id)
                     || Contains(locked, hero.Id))
                 {
                     continue;
@@ -78,7 +78,9 @@ namespace Moba.Client
             // 距离和控制权取同一权威帧，绘制时才取插值后的模型位置。
             var spec = source.Abilities[source.Intent.LockedSlot];
             ref readonly var local = ref frame.Heroes[_entities.LocalHero.Slot];
-            var destination = frame.Heroes[target.Seat.SeatId - 1].Position;
+            var destination = target.Transform.Position;
+            if (target is BattleHero hero) destination = frame.Heroes[hero.Seat.SeatId - 1].Position;
+            else if (frame.World.TrySummon(target.Id.Value, out var unit)) destination = unit.Position;
             bool outside = spec.Ability.OutOfRangePolicy == AbilityOutOfRangePolicy.Chase
                 && !BattleTargetRules.IsWithinRange(local.Position, destination, spec.CastRange);
             var color = outside ? Chase : Team(source, target);
@@ -186,10 +188,10 @@ namespace Moba.Client
         }
 
         private static bool Contains(in BattleTarget t, BattleEntityId id) => t.EntityId == id || t.SecondEntityId == id;
-        private static Color Team(BattleHero source, BattleHero target) => BattleTargetRules.IsAlly(source, target) ? Ally : Enemy;
-        private Vector3 Position(BattleHero hero) => _entities.Get(hero.Id).Pose.Position;
+        private static Color Team(BattleHero source, BattleUnit target) => BattleTargetRules.IsAlly(source, target) ? Ally : Enemy;
+        private Vector3 Position(BattleUnit hero) => _entities.Get(hero.Id).Pose.Position;
 
-        private static bool TryResolve(BattleHero source, in BattleTarget t, out BattleHero first, out BattleHero second)
+        private bool TryResolve(BattleHero source, in BattleTarget t, out BattleUnit first, out BattleUnit second)
         {
             first = second = null;
             if (!t.EntityId.IsValid)
@@ -197,10 +199,10 @@ namespace Moba.Client
                 return false;
             }
             var entities = source.Battle.GetSystem<BattleEntitySystem>();
-            bool Find(BattleEntityId id, out BattleHero hero)
+            bool Find(BattleEntityId id, out BattleUnit hero)
             {
-                hero = entities.TryGetEntity(id, out var entity) ? entity as BattleHero : null;
-                return hero != null && BattleTargetRules.IsVisible(source, hero) && BattleTargetRules.IsSelectable(hero);
+                hero = entities.TryGetEntity(id, out var entity) ? entity as BattleUnit : null;
+                return hero != null && _entities.TryView(id, out _) && BattleTargetRules.IsVisible(source, hero) && BattleTargetRules.IsSelectable(hero);
             }
             return Find(t.EntityId, out first) && (!t.SecondEntityId.IsValid || Find(t.SecondEntityId, out second));
         }

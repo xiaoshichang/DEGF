@@ -12,6 +12,8 @@ namespace Moba.Client
     internal sealed class BattleHeroBillboards
     {
         internal readonly RectTransform[] Plates = new RectTransform[BattleSeat.Capacity];
+        private readonly List<(RectTransform plate, BattleHealthBar bar, StatusRow statuses)> _summons = new();
+        private readonly PanelLayout _layout;
         private const float BarWidth = 90;
         private readonly StatusRow[] _statuses = new StatusRow[BattleSeat.Capacity];
         private readonly TMP_Text[] _names = new TMP_Text[BattleSeat.Capacity];
@@ -25,6 +27,7 @@ namespace Moba.Client
 
         internal BattleHeroBillboards(PanelLayout layout, Color32 navy, Color32 gold)
         {
+            _layout = layout;
             _body = layout.Body;
             _gold = gold;
             var center = new Vector2(.5f, .5f);
@@ -132,7 +135,7 @@ namespace Moba.Client
                 _row.gameObject.SetActive(false);
             }
 
-            internal void Refresh(BattlePresentationHeroView hero)
+            internal void Refresh(BattlePresentationUnitView hero)
             {
                 var icons = hero.StatusIcons;
                 _row.gameObject.SetActive(icons.Count > 0);
@@ -232,6 +235,27 @@ namespace Moba.Client
                     }
                 }
             }
+            int count = 0;
+            foreach (var unit in views.Summons)
+            {
+                if (count == _summons.Count)
+                {
+                    var rect = Create(Plates[0].parent, "Summon", new(.5f, .5f), Vector2.zero, new(BarWidth, 10));
+                    _summons.Add((rect, new BattleHealthBar(ResourceBar(rect, "Health", 5, 6, Color.white)), new StatusRow(_layout, rect)));
+                }
+                var (plate, bar, statuses) = _summons[count++];
+                unit.Plate = plate;
+                var screen = camera.WorldToScreenPoint(unit.Pose.Anchor(1.65f));
+                bool visible = unit.Root.gameObject.activeSelf && screen.z > 0 && viewport.Contains(screen);
+                plate.gameObject.SetActive(visible);
+                if (!visible) continue;
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(_body, screen, null, out var point);
+                plate.anchoredPosition = point;
+                bar.Health.color = _healthBars[unit.Owner.Slot].Health.color;
+                bar.Refresh(unit);
+                statuses.Refresh(unit);
+            }
+            for (int i = count; i < _summons.Count; ++i) _summons[i].plate.gameObject.SetActive(false);
             _floatingText.Refresh(camera, presentation);
         }
 

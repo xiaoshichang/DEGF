@@ -5,7 +5,8 @@ namespace Moba.Battle
 {
     public enum BattleEntityType
     {
-        Hero
+        Hero,
+        Summon
     }
 
     public enum BattleEntitySimulationMode

@@ -396,7 +396,13 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 ### 技能表现
 
-**MOBA → 技能编辑器 → 技能表现** 设置技能、弹道、位移与引导的表现。Buff 表现在 **MOBA → Buff 编辑器 → 表现** 中设置。也可以在技能图里选中节点，直接编辑右侧的 `presentation`。下拉框选择已保存的 Cue，点击“编辑”打开对应资源。比如[贯阵神箭](../Data/MOBA/Json/Ability/100201.json)的 #08 CreateProjectile 用 `active` 指定飞行模型和拖尾，用 `hit` 指定每次穿透时的接触特效。
+**MOBA → 技能编辑器 → 技能表现** 设置技能、位移与引导的表现。Buff 表现在 **MOBA → Buff 编辑器** 中设置。各编辑器通过下拉框选择已保存的 Cue，点击“编辑”打开对应资源。
+
+**弹道与区域配置**　**MOBA → 弹道编辑器** 管理 [Projectile](../Data/MOBA/Json/Projectile) 的飞行参数和表现。**MOBA → 区域编辑器** 管理 [Area](../Data/MOBA/Json/Area) 的半径、持续时间和表现。在技能图中选中 `CreateProjectile` 或 `CreateArea`，选择配置后可点击“编辑”直接打开。保存会校验关联技能与 Cue。
+
+- [贯阵神箭](../Data/MOBA/Json/Ability/100201.json) 通过 [弹道 10020101](../Data/MOBA/Json/Projectile/10020101.json) 设置飞行速度、宽度、穿透上限、飞行与命中特效。诸葛亮和弩机共用 [弹道 10070001](../Data/MOBA/Json/Projectile/10070001.json)，各自的技能图决定命中结算。
+- [幻身遁影](../Data/MOBA/Json/Ability/100602.json) 通过 [区域 10060201](../Data/MOBA/Json/Area/10060201.json) 定义替身。区域回调内的圆形查询省略半径时取当前区域半径。技能的 `shape` 仍用于施法指示器。
+- 技能图节点编号只供编辑和编译时解析连线、定位错误。运行时用配置 ID 找到定义，用局内实例 ID 区分多次创建。旧的内联弹道和区域配置需要迁移。
 
 **MOBA → 表现 Cue 编辑器** 维护共用的[特效目录](../Client/MOBA/Assets/Moba/Asb/SkillArt/Cues/PresentationCues.asset)。新增 Cue 后按需在 `OnActive`、`WhileActive`、`Executed`、`Removed` 中添加和排列动作。飞行拖尾用 `WhileActive → PlayEffect`，命中火花用 `Executed → PlayEffect`。选择 Prefab 并保存目录，再回技能编辑器绑定并保存技能。删除或改名时，先在引用它的技能、Buff 和状态规则中解除绑定。各触发时机、挂点和播放时钟见[技能特效](MobaPresentation.md#技能特效)。
 
@@ -486,10 +492,11 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `ReadPosition` | 读取 `Target` 变量所指单位的当前位置，写入 `Vector` 变量 |
 | `VectorLength` | 读取 `Vector` 变量的长度，写入 `Number` 变量，可继续参与定点表达式 |
 | `Set` | 将定点表达式写入数值变量，例如 `ATK1 + 10` 或 `Count + 1`。支持括号、加减乘除、比较、逻辑与或非及向量点积 `dot(A, B)`，除零和溢出返回失败 |
-| `CreateProjectile` | 在前摇结束入口创建弹道。节点独立设置 `speed`（米/秒）、输入和局部变量。`Linear` 另设 `range`、`width`（完整宽度）、`limit`（命中人数上限）。`Tracking` 用于远程普攻与单体 `Enemy` 技能，首个目标为 `Target1`。技能可以同时设置 `bounceRadius` 和含首击的 `limit` 来弹射。`Returning` 去程直飞，回程追踪施法者当前位置，两段独立去重，命中时可读 `IsReturning` |
+| `SpawnUnit` | 前摇结束时读取 `position` 和 `attributeOverrides`，按 `summonId` 创建单位。`duration` 为存续秒数，`maxCount` 限制同一主人、同一模板的在场数量，`removeOnOwnerDeath` 决定主人死亡时是否撤销。详见[召唤物](#召唤物) |
+| `CreateProjectile` | 在前摇结束入口创建弹道。节点以 `projectileId` 引用独立弹道，配置本次发射的输入、局部变量与回调。弹道配置定义 `type` 和 `speed`（米/秒）。`Linear` 另设 `range`、`width`（完整宽度）、`limit`（命中人数上限）。`Tracking` 用于远程普攻与单体 `Enemy` 技能，首个目标为 `Target1`。技能的追踪弹可以同时设置 `bounceRadius` 和含首击的 `limit` 来弹射。`Returning` 去程直飞，回程追踪施法者当前位置，两段独立去重，命中时可读 `IsReturning` |
 | `ForEachEnemyInSector` | 沿 `CastVector` 查询扇形。默认以自身为圆心，使用技能射程和 `shape.angleDegrees`。`OnTarget` 逐个写入目标 `output` 和可选的距离 `distanceOutput`。前摇结束入口可读取 `InnerRadius` 做分区 |
 | `ForEachEnemyInCircle` | 默认在移动后以落点或自身及 `shape.radius` 查询，支持指定向量 `center`、正数 `radius` 和排除目标 `exclude`。逐个写入 `output` 并执行 `OnTarget`。可从前摇结束、引导周期或区域销毁回调调用，结算中触发的查询在当步直接执行 |
-| `CreateArea` | 在前摇结束时以 Point 落点或 Self 施法位置为固定中心，按技能半径创建持续 `duration` 秒的独立区域。移动后按英雄中心判定，进入和离开时 `OnEnter`、`OnExit` 可读 `AreaTarget`。区域结束时先清理成员再执行 `OnDestroy`。可只配置销毁回调，通过 `AreaCenter` 读取中心 |
+| `CreateArea` | 在前摇结束时以 Point 落点或 Self 施法位置为固定中心，通过 `areaId` 引用独立区域，半径和持续时间取自该配置的 `radius` 和 `duration`。移动后按敌方单位中心判定，进入和离开时 `OnEnter`、`OnExit` 可读 `AreaTarget`。区域结束时先清理成员再执行 `OnDestroy`。可只配置销毁回调，通过 `AreaCenter` 读取中心 |
 | `ReadBuff` | 按持有者 `source`、施加者 `caster`（默认 `Caster`）和 `buffId` 读取独立 Buff。`attribute` 支持 `StackCount`，层数写入 Number 变量 `output`，无实例时写入 0 |
 | `RemoveBuff` | 按相同条件移除一份 Buff，撤销实例持有的修正和控制并以 `Consumed` 触发 `OnRemove`。无实例时继续执行。Buff 图中移除自身仍使用 `RemoveSelf` |
 | `Channel` | 带 `Ability.Skill.Channel` 标签的主动技能，扣蓝和冷却均在 `WindupEnd` 提交。作为该入口唯一节点，进入引导时执行 `OnStart`，每满 `tickInterval` 秒调用 `OnTick`，仅此回调提供从 1 开始的 `TickIndex`。达到 `tickCount` 次执行 `OnComplete`。引导被打断时执行 `OnInterrupt` 和技能中断入口，取消后续周期 |
@@ -512,7 +519,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 前摇结束入口中，从首个包含 `ReadBuff` 或 `RemoveBuff` 的顶层节点开始，剩余流程整体按序进入结算队列。此前的节点仍在提交时执行，适合锁定施法属性和位置。队列内的 `Sequence` 按连线顺序执行，`RemoveBuff → CreateBuff → ReadBuff` 会读到重建后的实例。此时范围查询直接使用本步移动后的目标位置。需要在移动前启动的弹道或区域应放在结算段之前。
 
-**弹道事件**　每枚箭保留发射节点和本次施法的上下文。即使动作已结束，箭仍沿原节点的连线执行。
+**弹道事件**　每枚箭保留编译好的回调和本次施法的上下文。动作结束后，箭仍可调用原技能的回调。
 直线弹独立记录命中过的单位，三个事件均可选。追踪弹必须连接 `OnHit`。普通追踪弹只命中一次，弹射弹每次命中后从命中点选择范围内最近的未命中敌人，同距取实体 ID 较小者。保留弹道编号，下一步开始追踪新目标。事件子流程的返回值不决定弹道是否继续飞行。
 
 | 发射节点端口 | 触发时机 |
@@ -773,16 +780,18 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 7 | `BattleHeroRespawnSystem` | 权威端移除到期防御和护盾，复活到时的英雄 |
 | 8 | `BattleManaSystem` | 权威端在每个整秒为存活单位回复 8 点法力，上限封顶 |
 | 9 | `BattleBuffSystem` | 权威端处理到期、周期回调和状态变化 |
-| 10 | `ServerBattleInput` 或 `ClientBattleInput` | 服务端按玩家维护输入队列，客户端在预测与重放时消费本人输入，离线模拟按记录提交输入 |
-| 11 | `BattleIntentSystem` | 解析目标并仲裁，按序更新移动与能力意图 |
-| 12 | `BattleControllerSystem` | 权威端按单位编号升序调用已绑定的控制器 |
-| 13 | `BattleAbilitySystem` | 权威端复核目标，推进普攻和节点图技能的起手、提交和后摇，登记攻击间隔或技能冷却 |
-| 14 | `BattleMovementControlSystem` | 权威端复核锁定、选择手动方向或追击路径，预测端仅接管摇杆 |
-| 15 | `BattleMovementSystem` | 根据方向或路径推进参与模拟的单位，预测端跳过追击 |
-| 16 | `BattleAreaSystem` | 权威端按单位 ID 维护区域成员，处理进出与到期 |
-| 17 | `BattleProjectileSystem` | 按发射顺序推进追踪弹和直线弹，触发命中并移除失效弹道 |
-| 18 | `BattleSettlementSystem` | 权威端按序处理伤害、治疗和调试输入，最后确认死亡 |
-| 19 | `BattleAnimationSystem` | 根据生命和移动条件切换死亡、待机和跑步，预测追击保留权威动画 |
+| 10 | `BattleSummonSystem` | 处理召唤物到期，结算后统一提交增删 |
+| 11 | `BattleWorldSnapshotSystem` | 帧末采集世界快照，客户端应用世界状态并同步召唤物代理 |
+| 12 | `ServerBattleInput` 或 `ClientBattleInput` | 服务端按玩家维护输入队列，客户端在预测与重放时消费本人输入，离线模拟按记录提交输入 |
+| 13 | `BattleIntentSystem` | 解析目标并仲裁，按序更新移动与能力意图 |
+| 14 | `BattleControllerSystem` | 权威端按单位编号升序调用已绑定的控制器 |
+| 15 | `BattleAbilitySystem` | 权威端复核目标，推进普攻和节点图技能的起手、提交和后摇，登记攻击间隔或技能冷却 |
+| 16 | `BattleMovementControlSystem` | 权威端复核锁定、选择手动方向或追击路径，预测端仅接管摇杆 |
+| 17 | `BattleMovementSystem` | 根据方向或路径推进参与模拟的单位，预测端跳过追击 |
+| 18 | `BattleAreaSystem` | 权威端按单位 ID 维护区域成员，处理进出与到期 |
+| 19 | `BattleProjectileSystem` | 按发射顺序推进追踪弹和直线弹，触发命中并移除失效弹道 |
+| 20 | `BattleSettlementSystem` | 权威端按序处理伤害、治疗和调试输入，最后确认死亡 |
+| 21 | `BattleAnimationSystem` | 根据生命和移动条件切换死亡、待机和跑步，预测追击保留权威动画 |
 
 `RegisterSystems` 按初始模拟模式决定是否注册权威系统。服务端和离线录像重算都使用 `Authority`，联机客户端从快照恢复资源、生命阶段和护盾。输入系统由各端注入。
 系统通过 `Battle.GetSystem<T>()` 获取。初始化和逐帧更新共用同一个系统列表，销毁时逆序清理。
@@ -795,6 +804,14 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 [BattleHero](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleHero.cs)，阵营与英雄配置来自冻结的 `Seat`。
 [BattleUnit](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleUnit.cs) 统一装配属性、生命、护盾、资源、技能、Buff、控制、姿态、碰撞、意图、动作、移动和动画。英雄另有席位、复活和按席位同步的快照。单位定义允许空技能槽，固定单位不接收方向移动、冲刺或闪现，也不追击超距目标。
 
+**动态对象同步**　[BattleWorldSnapshotSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/BattleWorldSnapshotSystem.cs) 在帧末统一采集召唤物、弹道和区域。区域由 `BattleAreaSystem` 按创建顺序推进，最多同时存在 48 个，同一来源最多 8 个。施法者离场后区域继续生效。区域、弹道、Buff、动作和事件都不再引用来源时，快照移除离场身份。客户端从 `BattleFrameState.World` 获取区域中心和创建时的朝向。
+
+**召唤物**<a id="召唤物"></a>　[BattleSummon](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleSummon.cs) 与英雄共用 BattleUnit。召唤物有独立实体 ID、技能和控制，不占房间席位，不绑定玩家，也不参与英雄复活。
+
+- **MOBA → 召唤物编辑器** 读写 [Json/Summon](../Data/MOBA/Json/Summon)。模板包含移动模式、基础属性、可选技能槽、行为与模型。技能编辑器选中 `SpawnUnit` 后可选择模板并直接打开编辑。寻路半径需要有对应的地图导航面。
+- 结算末尾统一提交增删，新单位下一步开始决策。每位主人最多保留一台，持续 15 秒，替换、到期和主人死亡都直接撤机，被击毁则正常产生死亡事件。离场清理锁定、碰撞、Buff 和控制器，已发射的追踪弹保留实际来源和主人 ID。
+- 联机代理、插值和回放跳转按[世界快照](Protocol/MobaBattleFrameSnapshot.md#世界快照)增删单位。录像重演时由行为重新产生召唤物指令。席位英雄的外部输入仍按原流程记录。
+
 **控制器与行为**　[BattleControllerSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Controller/BattleControllerSystem.cs) 在权威端维护单位和控制器的一对一绑定。没有控制器的单位仍参与战斗结算。解绑清理当前操作，销毁单位先撤销绑定。遍历中解绑立即生效，新绑定在下次遍历时生效。
 
 - [PlayerController](../Server/MOBA/Moba.Server/Battle/PlayerController.cs) 消费会话队列，死亡期间也处理指令并推进确认。补位英雄保持待机。
@@ -802,7 +819,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 - `PriorityBehavior` 按声明顺序调用子行为。`Pass` 继续尝试，`Keep` 保留当前操作并结束本次决策，`Command` 提交一条指令后结束。指令被拒绝时等下一步重新决策。
 - `AutoAttackBehavior` 保留有效锁定，不打断当前动作和移动。首次选敌按实际普攻射程取最近的可见、可选敌人，等距取较小的实体 ID。普攻间隔、追击、技能覆盖与控制限制沿用单位规则。
 
-需要自动攻击的单位在注册后显式绑定。例如在权威模拟中调用以下代码。
+召唤物按模板指定的行为自动绑定控制器。其他单位需要自动攻击时可在权威端注册后显式绑定。
 
 ```csharp
 battle.GetSystem<BattleControllerSystem>().Bind(unit.Id, new AIController(new AutoAttackBehavior()));

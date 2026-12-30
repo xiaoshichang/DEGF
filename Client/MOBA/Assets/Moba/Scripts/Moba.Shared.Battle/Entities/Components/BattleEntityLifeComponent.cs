@@ -113,6 +113,8 @@ namespace Moba.Battle
             Owner.Battle.Events.ConfirmDeath(new BattleEvent(BattleEventType.Death, Owner.Id, 0, LastDeath.Value.Context.Instigator));
         }
 
+        internal void Retire() => State = BattleLifeState.Dead;
+
         internal void Revive()
         {
             State = BattleLifeState.Alive;

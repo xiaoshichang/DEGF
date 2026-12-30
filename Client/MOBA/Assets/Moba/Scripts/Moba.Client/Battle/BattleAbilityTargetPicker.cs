@@ -69,24 +69,24 @@ namespace Moba.Client
             bool onPlate = false;
             for (int i = 0; i < entities.Count; ++i)
             {
-                if (entities[i] is not BattleHero candidate || !BattleTargetRules.IsSelectable(candidate)
+                if (entities[i] is not BattleUnit candidate || !BattleTargetRules.IsSelectable(candidate)
                     || !BattleTargetRules.IsVisible(_source, candidate)
                     || BattleTargetRules.IsAlly(_source, candidate) != (type == AbilityTargetType.Ally))
                 {
                     continue;
                 }
 
-                int slot = candidate.Seat.SeatId - 1;
-                var plate = _plates[slot];
-                var pose = _views.Get(candidate.Id).Pose;
+                if (!_views.TryView(candidate.Id, out var view)) continue;
+                var plate = candidate is BattleHero hero ? _plates[hero.Seat.SeatId - 1] : ((BattlePresentationSummonView)view).Plate;
+                var pose = view.Pose;
                 var position = pose.Position;
-                var height = Vector3.up * (2.3f * pose.Scale);
+                var height = Vector3.up * ((candidate is BattleHero ? 2.3f : 1.45f) * pose.Scale);
                 var center = camera.WorldToScreenPoint(position + height * .5f);
                 if (center.z <= 0)
                 {
                     continue;
                 }
-                bool hit = plate.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(plate, screen);
+                bool hit = plate != null && plate.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(plate, screen);
                 float distance = (screen - (Vector2)(hit ? plate.position : center)).sqrMagnitude;
                 if (!hit)
                 {
@@ -96,7 +96,7 @@ namespace Moba.Client
                     float along = Mathf.Clamp01(Vector2.Dot(screen - feet, axis) / Mathf.Max(axis.sqrMagnitude, 1f));
                     distance = (screen - feet - axis * along).sqrMagnitude;
                 }
-                float radius = 55 * plate.lossyScale.x;
+                float radius = (candidate is BattleHero ? 55 : 38) * _plates[0].lossyScale.x;
                 if (!hit && (onPlate || distance > radius * radius))
                 {
                     continue;
@@ -132,7 +132,7 @@ namespace Moba.Client
             {
                 BattleTargetFailure.OutOfRange => "Out of range",
                 BattleTargetFailure.DuplicateTarget => "Choose a different enemy",
-                BattleTargetFailure.InvalidPosition => "Outside the map",
+                BattleTargetFailure.InvalidPosition => "Invalid placement",
                 _ => "Invalid target"
             };
         }

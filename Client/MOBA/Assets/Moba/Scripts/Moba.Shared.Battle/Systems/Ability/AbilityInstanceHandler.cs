@@ -134,7 +134,8 @@ namespace Moba.Battle
                 return null;
             }
 
-            instance.Context.Origin = new BattleEffectContext(unit.Id, now, abilityId: spec.AbilityId, actionSequence: instance.ActionSequence);
+            instance.Context.Origin = new BattleEffectContext(unit.Id, now, abilityId: spec.AbilityId,
+                actionSequence: instance.ActionSequence, ownerId: unit is BattleSummon summon ? summon.OwnerId : unit.Id);
             instance.Context.DashEnd = endpoint;
             if (!attack)
             {

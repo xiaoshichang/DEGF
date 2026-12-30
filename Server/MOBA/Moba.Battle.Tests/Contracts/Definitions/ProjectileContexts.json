@@ -14,12 +14,13 @@
       {"at": 0, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
       {"at": 0.4, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [-1, 0]}}
     ]},
-    {"op": "graph", "action": "start", "id": 100201, "cooldown": 0, "graph": {
+    {"op": "graph", "action": "start", "id": 100201, "cooldown": 0, "projectileDefinitions": [{"id": 91000002, "name": "Linear", "type": "Linear", "speed": 18, "range": 14, "width": 0.36, "limit": 2}],
+      "graph": {
       "variables": [{"name": "Count", "type": "Number"}],
       "abilityWindupEndSeq": [1],
       "nodes": [
         {"id": 1, "type": "Loop", "limit": 2, "expression": "1", "children": [2]},
-        {"id": 2, "type": "CreateProjectile", "projectileType": "Linear", "speed": 18, "range": 14, "width": 0.36, "limit": 2,
+        {"id": 2, "type": "CreateProjectile", "projectileId": 91000002,
           "inputs": [{"name": "Index", "type": "Number", "value": "Count"}, {"name": "Aim", "type": "Vector", "value": "CastVector"},
                      {"name": "Hero", "type": "Target", "value": "Caster"}],
           "variables": [{"name": "Count", "type": "Number"}, {"name": "Length", "type": "Number"}, {"name": "AD", "type": "Number"}],

@@ -26,7 +26,6 @@ namespace Moba.Client
             _scene = new BattlePresentationSceneView();
             _scene.Init();
             Entities.Init(_scene, heroes, localId, navigation);
-            Events.Init(Entities);
             Cues = new BattlePresentationCues(_scene, Entities);
             Indicators = new BattlePresentationIndicators(_scene, Entities);
             Camera = new BattlePresentationCamera();

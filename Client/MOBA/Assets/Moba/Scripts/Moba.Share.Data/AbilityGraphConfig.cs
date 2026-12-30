@@ -32,7 +32,7 @@ namespace Moba.Share.Data
             }
         }
 
-        internal AbilityGraphDefinition Build(AbilityConfig ability, Func<int, BuffGraphDefinition> resolve)
+        internal AbilityGraphDefinition Build(AbilityConfig ability, Func<int, BuffGraphDefinition> resolve, SkillObjectDefinitions objects)
         {
             bool toggle = ability.InputMode == nameof(AbilityInputMode.Toggle);
             if (ability.InputMode == nameof(AbilityInputMode.Charge) || ability.MaxCharges != 0 ||
@@ -46,7 +46,7 @@ namespace Moba.Share.Data
                 sequences[i] = Sequence((AbilityCallback)i);
             }
             var graph = new AbilityGraphDefinition(AbilityVariableConfig.Build(Variables), sequences,
-                AbilityNodeConfig.Build(Nodes, resolve), Enum.Parse<AbilityTargetType>(ability.TargetType),
+                AbilityNodeConfig.Build(Nodes, resolve, objects), Enum.Parse<AbilityTargetType>(ability.TargetType),
                 ability.IsBasicAttack ? Enum.Parse<BasicAttackType>(ability.AttackType) : null);
             if (toggle != (graph.ToggleBuffId != 0))
             {
@@ -266,7 +266,17 @@ namespace Moba.Share.Data
         [DataMember(Name = "exclude", Order = 49, EmitDefaultValue = false)] public string Exclude;
         [NodeField("半径（米），0 使用技能半径或扇形射程", AbilityNodeKind.ForEachEnemyInCircle, AbilityNodeKind.ForEachEnemyInSector)]
         [DataMember(Name = "radius", Order = 50, EmitDefaultValue = false)] public double Radius;
-        [NodeField("持续时间（秒）", AbilityNodeKind.CreateArea)]
+        [NodeField("召唤物", AbilityNodeKind.SpawnUnit)]
+        [DataMember(Name = "summonId", Order = 80, EmitDefaultValue = false)] public int SummonId;
+        [NodeField("创建位置", AbilityVariableType.Vector, AbilityNodeKind.SpawnUnit)]
+        [DataMember(Name = "position", Order = 81, EmitDefaultValue = false)] public string Position;
+        [NodeField("主人同类上限", AbilityNodeKind.SpawnUnit)]
+        [DataMember(Name = "maxCount", Order = 82, EmitDefaultValue = false)] public int MaxCount;
+        [NodeField("主人死亡时撤销", AbilityNodeKind.SpawnUnit)]
+        [DataMember(Name = "removeOnOwnerDeath", Order = 83, EmitDefaultValue = false)] public bool RemoveOnOwnerDeath;
+        [NodeField("出生属性覆盖", AbilityNodeKind.SpawnUnit)]
+        [DataMember(Name = "attributeOverrides", Order = 84, EmitDefaultValue = false)] public SpawnAttributeConfig[] AttributeOverrides;
+        [NodeField("持续时间（秒）", AbilityNodeKind.SpawnUnit)]
         [DataMember(Name = "duration", Order = 51, EmitDefaultValue = false)] public double Duration;
         [NodeField("OnEnter", AbilityNodeKind.CreateArea, Port = true)]
         [DataMember(Name = "onEnter", Order = 52, EmitDefaultValue = false)] public int OnEnter;
@@ -276,25 +286,19 @@ namespace Moba.Share.Data
         [DataMember(Name = "damageKind", Order = 54, EmitDefaultValue = false)] public string DamageKind;
         [NodeField("OnStart", AbilityNodeKind.Dash, AbilityNodeKind.Channel, Port = true)]
         [DataMember(Name = "onStart", Order = 43, EmitDefaultValue = false)] public int OnStart;
-        [NodeField("弹射半径（米）", AbilityNodeKind.CreateProjectile)]
-        [DataMember(Name = "bounceRadius", Order = 44, EmitDefaultValue = false)] public double BounceRadius;
         [NodeField("引导次数", AbilityNodeKind.Channel)]
         [DataMember(Name = "tickCount", Order = 45, EmitDefaultValue = false)] public int TickCount;
         [NodeField("OnComplete", AbilityNodeKind.Channel, Port = true)]
         [DataMember(Name = "onComplete", Order = 46, EmitDefaultValue = false)] public int OnComplete;
         [NodeField("OnInterrupt", AbilityNodeKind.Channel, Port = true)]
         [DataMember(Name = "onInterrupt", Order = 47, EmitDefaultValue = false)] public int OnInterrupt;
-        [NodeField("弹道类型", AbilityNodeKind.CreateProjectile, Choices = typeof(ProjectileType))]
-        [DataMember(Name = "projectileType", Order = 17, EmitDefaultValue = false)] public string ProjectileType;
-        [NodeField("射程（米）", AbilityNodeKind.CreateProjectile)]
-        [DataMember(Name = "range", Order = 18, EmitDefaultValue = false)] public double Range;
-        [NodeField("完整宽度（米）", AbilityNodeKind.CreateProjectile)]
-        [DataMember(Name = "width", Order = 19, EmitDefaultValue = false)] public double Width;
+        [NodeField("弹道", AbilityNodeKind.CreateProjectile)]
+        [DataMember(Name = "projectileId", Order = 17, EmitDefaultValue = false)] public int ProjectileId;
+        [NodeField("区域", AbilityNodeKind.CreateArea)]
+        [DataMember(Name = "areaId", Order = 18, EmitDefaultValue = false)] public int AreaId;
         [NodeField("循环上限", AbilityNodeKind.Loop)]
-        [NodeField("命中上限", AbilityNodeKind.CreateProjectile)]
         [DataMember(Name = "limit", Order = 9, EmitDefaultValue = false)] public int Limit;
         [NodeField("位移速度 m/s", AbilityNodeKind.Dash)]
-        [NodeField("弹速 m/s", AbilityNodeKind.CreateProjectile)]
         [DataMember(Name = "speed", Order = 10, EmitDefaultValue = false)] public double Speed;
         [NodeField("伤害类型", AbilityNodeKind.Damage, Choices = typeof(BattleDamageType))]
         [DataMember(Name = "damageType", Order = 11, EmitDefaultValue = false)] public string DamageType;
@@ -314,12 +318,12 @@ namespace Moba.Share.Data
         [DataMember(Name = "inputs", Order = 20, EmitDefaultValue = false)] public GraphInputConfig[] Inputs;
         [NodeField("每枚弹道的局部变量", AbilityNodeKind.CreateProjectile)]
         [DataMember(Name = "variables", Order = 21, EmitDefaultValue = false)] public AbilityVariableConfig[] Variables;
-        [NodeField("表现绑定", AbilityNodeKind.CreateProjectile, AbilityNodeKind.Dash, AbilityNodeKind.Channel, AbilityNodeKind.CreateArea)]
+        [NodeField("表现绑定", AbilityNodeKind.Dash, AbilityNodeKind.Channel)]
         [DataMember(Name = "presentation", Order = 32, EmitDefaultValue = false)] public PresentationBindings Presentation;
         [NodeField("卡片摘要")]
         [DataMember(Name = "summary", Order = 16, EmitDefaultValue = false)] public string Summary;
 
-        internal static AbilityNodeDefinition[] Build(AbilityNodeConfig[] nodes, Func<int, BuffGraphDefinition> resolve)
+        internal static AbilityNodeDefinition[] Build(AbilityNodeConfig[] nodes, Func<int, BuffGraphDefinition> resolve, SkillObjectDefinitions objects = null)
         {
             if (nodes == null || nodes.Length is 0 or > 128)
             {
@@ -329,10 +333,25 @@ namespace Moba.Share.Data
             for (int i = 0; i < result.Length; ++i)
             {
                 var n = nodes[i] ?? throw new InvalidDataException("节点不能为空。");
-                if (!AbilityConfig.ValidNumber(n.Speed) || !AbilityConfig.ValidNumber(n.Range) || !AbilityConfig.ValidNumber(n.Width) ||
-                    !AbilityConfig.ValidNumber(n.BounceRadius))
+                bool createsProjectile = n.Type == nameof(AbilityNodeKind.CreateProjectile);
+                bool createsArea = n.Type == nameof(AbilityNodeKind.CreateArea);
+                ProjectileDefinition projectile = null;
+                AreaDefinition area = null;
+                if (createsProjectile ? objects == null || !objects.Projectiles.TryGetValue(n.ProjectileId, out projectile) : n.ProjectileId != 0)
                 {
-                    throw new InvalidDataException($"节点 {n.Id} 的速度、射程、宽度或弹射半径无效。");
+                    throw new InvalidDataException($"节点 {n.Id} 的弹道引用 {n.ProjectileId} 无效。");
+                }
+                if (createsArea ? objects == null || !objects.Areas.TryGetValue(n.AreaId, out area) : n.AreaId != 0)
+                {
+                    throw new InvalidDataException($"节点 {n.Id} 的区域引用 {n.AreaId} 无效。");
+                }
+                if ((createsProjectile || createsArea) && n.Presentation != null)
+                {
+                    throw new InvalidDataException($"节点 {n.Id} 的表现必须在独立配置中定义。");
+                }
+                if (!AbilityConfig.ValidNumber(n.Speed))
+                {
+                    throw new InvalidDataException($"节点 {n.Id} 的速度无效。");
                 }
                 if (!AbilityConfig.ValidNumber(n.TickInterval) || !AbilityConfig.ValidNumber(n.Duration) || !AbilityConfig.ValidNumber(n.Radius) || !AbilityConfig.ValidNumber(n.MinInterval))
                 {
@@ -348,7 +367,7 @@ namespace Moba.Share.Data
                 result[i] = new AbilityNodeDefinition(n.Id, n.Type, n.Children, n.Output, n.Source, n.Attribute, n.Expression,
                     n.Limit, (FixedPoint)n.Speed, n.DamageType, n.Penetration, n.OnLaunch, n.OnHit, n.OnDestroy,
                     AbilityVariableConfig.Build(n.Inputs), AbilityVariableConfig.Build(n.Variables),
-                    n.ProjectileType, (FixedPoint)n.Range, (FixedPoint)n.Width,
+                    projectile, area,
                     buff: createsBuff ? buff : null, tickInterval: (FixedPoint)n.TickInterval, onTick: n.OnTick,
                     abilityId: n.AbilityId, slot: n.Slot, operation: n.Operation, key: n.Key,
                     shieldType: n.ShieldType, onAbsorb: n.OnAbsorb, onBreak: n.OnBreak,
@@ -357,8 +376,11 @@ namespace Moba.Share.Data
                     damageKind: n.DamageKind == null ? default : BattleRulesConfig.Parse<DamageKind>(n.DamageKind, "damageKind"),
                     lookupBuffId: lookup ? buff.Id : 0, caster: n.Caster,
                     center: n.Center, exclude: n.Exclude, radius: (FixedPoint)n.Radius,
+                    summonId: n.SummonId, position: n.Position, maxCount: n.MaxCount, removeOnOwnerDeath: n.RemoveOnOwnerDeath,
+                    attributeOverrides: n.AttributeOverrides == null ? null : Array.ConvertAll(n.AttributeOverrides, item =>
+                        new AbilityVariableDefinition(item?.Attribute, AbilityVariableType.Number, item?.Expression)),
                     duration: (FixedPoint)n.Duration, onEnter: n.OnEnter, onExit: n.OnExit, onStart: n.OnStart,
-                    bounceRadius: (FixedPoint)n.BounceRadius, tickCount: n.TickCount, onComplete: n.OnComplete, onInterrupt: n.OnInterrupt);
+                    tickCount: n.TickCount, onComplete: n.OnComplete, onInterrupt: n.OnInterrupt);
             }
             return result;
         }

@@ -1,0 +1,9 @@
+{
+  "id": 10040201,
+  "name": "疑兵迷烟",
+  "radius": 3.5,
+  "duration": 4,
+  "presentation": {
+    "active": "Cue.Area.Smoke"
+  }
+}

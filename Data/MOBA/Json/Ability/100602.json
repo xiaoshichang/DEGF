@@ -43,11 +43,8 @@
         "type": "CreateArea",
         "x": 584,
         "y": 24,
-        "duration": 1.5,
         "onDestroy": 3,
-        "presentation": {
-          "active": "Cue.Area.Decoy"
-        }
+        "areaId": 10060201
       },
       {
         "id": 3,

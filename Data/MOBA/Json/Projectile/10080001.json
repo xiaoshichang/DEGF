@@ -1,0 +1,9 @@
+{
+  "id": 10080001,
+  "name": "华佗·普攻",
+  "type": "Tracking",
+  "speed": 12,
+  "presentation": {
+    "active": "Cue.Projectile.1008"
+  }
+}

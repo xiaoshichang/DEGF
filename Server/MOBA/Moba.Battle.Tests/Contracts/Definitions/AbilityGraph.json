@@ -22,7 +22,7 @@
   ],
   "checks": {
     "reload": {"stable": true,
-      "nodeCues": [{"type": "CreateProjectile", "active": "Cue.Projectile.PiercingArrow", "hit": "Cue.Projectile.PiercingArrow.Hit", "land": null}],
+      "bindings": [{"type": "CreateProjectile", "active": "Cue.Projectile.PiercingArrow", "hit": "Cue.Projectile.PiercingArrow.Hit", "land": null}],
       "abort": [2], "windupEnd": [5, 6, 7, 8], "onHit": 10,
       "manaCostTiming": "WindupStart", "cooldownStartTiming": "WindupEnd"},
     "empty": false, "cycle": false, "missing": false, "undefined": false, "wrongType": false, "valid": true,

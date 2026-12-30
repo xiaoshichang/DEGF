@@ -231,6 +231,37 @@ namespace Moba.Battle
                     AddOverrides(hero.Definition, hero.Definition[slot]);
                 }
             }
+            foreach (var summon in heroes[0].Definition.Summons.Values)
+            {
+                Add(summon.Id);
+                Add((int)summon.MovementMode);
+                var a = summon.Attributes;
+                Add(a.MaxHealth);
+                Add(a.MaxMana);
+                Add(a.AttackDamage);
+                Add(a.AbilityPower);
+                Add(a.Armor);
+                Add(a.MagicResist);
+                Add(a.MoveSpeed.Raw);
+                Add(a.AttackRange.Raw);
+                Add(a.AttackIntervalSeconds.Raw);
+                Add(a.AttackWindupSeconds.Raw);
+                Add(a.CollisionRadius.Raw);
+                Add(summon.PathingRadius.Raw);
+                Add(summon.Behavior == null ? 0 : 1);
+                summon.Behavior?.Hash(Add);
+                for (var slot = AbilitySlot.BasicAttack; slot <= AbilitySlot.Skill3; ++slot)
+                {
+                    var skill = summon[slot];
+                    Add(skill?.Id ?? 0);
+                    if (skill != null)
+                    {
+                        AddAbility(skill);
+                        AddRules(summon.ConflictRules[skill]);
+                        AddOverrides(heroes[0].Definition, skill);
+                    }
+                }
+            }
             var global = heroes[0].Definition.ConflictRules;
             foreach (BattleStatusKind kind in Enum.GetValues(typeof(BattleStatusKind)))
             {

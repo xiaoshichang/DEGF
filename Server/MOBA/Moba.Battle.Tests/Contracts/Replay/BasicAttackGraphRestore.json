@@ -26,8 +26,8 @@
     {"op": "recording", "action": "compareSnapshots"}
   ],
   "checks": {
-    "flight": {"projectileNodes": [3]},
-    "impact": [{"type": "SkillHit", "slot": "BasicAttack", "node": 3, "point": [6, 0], "destroyed": 1}],
+    "flight": {"projectileDefinitions": [10020001]},
+    "impact": [{"type": "SkillHit", "slot": "BasicAttack", "projectileDefId": 10020001, "point": [6, 0], "projectileId": 1, "destroyed": true}],
     "victim": {"health": 1594}
   }
 }

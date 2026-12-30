@@ -76,19 +76,19 @@
       "stable": true,
       "commitCue": "Cue.Attack.100204.Release",
       "onHit": 2,
-      "nodeCues": [{"type": "CreateProjectile", "active": "Cue.Projectile.100204", "hit": null, "land": null}]
+      "bindings": [{"type": "CreateProjectile", "active": "Cue.Projectile.100204", "hit": null, "land": null}]
     },
     "rain": {
       "stable": true,
       "windupCue": "Cue.Ability.ArrowRain.Windup",
       "commitCue": "Cue.Ability.ArrowRain.Impact",
-      "nodeCues": [],
+      "bindings": [],
       "windupEnd": [1, 2],
       "buffs": [{"buffId": 10020201, "lifetimeBinding": "None"}]
     },
     "dash": {
       "stable": true,
-      "nodeCues": [{"type": "Dash", "active": "Cue.Ability.Dash", "hit": null, "land": "Cue.Ability.Dash.Land"}],
+      "bindings": [{"type": "Dash", "active": "Cue.Ability.Dash", "hit": null, "land": "Cue.Ability.Dash.Land"}],
       "windupEnd": [1],
       "buffs": [{"buffId": 10020301, "lifetimeBinding": "None"}]
     },

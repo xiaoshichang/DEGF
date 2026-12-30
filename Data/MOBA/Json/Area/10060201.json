@@ -1,0 +1,9 @@
+{
+  "id": 10060201,
+  "name": "幻身遁影",
+  "radius": 3,
+  "duration": 1.5,
+  "presentation": {
+    "active": "Cue.Area.Decoy"
+  }
+}

@@ -73,6 +73,8 @@ namespace Moba.Client
             var args = new BattlePresentationRenderParams
             {
                 FrameID = current.FrameID,
+                World = current.World,
+                NextWorld = next.World,
                 Heroes = current.Heroes,
                 NextHeroes = next.Heroes,
                 RenderAlpha = Alpha,

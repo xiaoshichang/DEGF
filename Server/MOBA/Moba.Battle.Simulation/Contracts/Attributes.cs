@@ -137,7 +137,7 @@ internal sealed partial class ContractRun
                 .Select(p => new { slot = p.Slot.ToString(), abilityId = p.AbilityId }),
             actionAbilityId = state.Action.AbilityId,
             projectileAbilities = Enumerable.Range(0, state.ProjectileCount).Select(i => state.Projectile(i).AbilityId),
-            projectileNodes = Enumerable.Range(0, state.ProjectileCount).Select(i => state.Projectile(i).NodeId),
+            projectileDefinitions = Enumerable.Range(0, state.ProjectileCount).Select(i => state.Projectile(i).ProjectileDefId),
             projectiles = Enumerable.Range(0, state.ProjectileCount).Select(state.Projectile).Select(p => new
                 { id = p.Id, action = p.ActionSequence, target = p.TargetId, position = Position(p.Position), damage = p.Damage }),
             castPoint = (decimal)attack.CastPointSeconds, speed = (decimal)h.Movement.State.Speed,

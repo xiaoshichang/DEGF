@@ -26,6 +26,9 @@ namespace Moba.Battle
     public sealed partial class BattleEntityShieldComponent : BattleEntityComponent
     {
         private readonly List<BattleShield> _shields = new();
+        internal void RestoreSummon(int physical, int magical, int universal) =>
+            (Physical, Magical, Universal) = (physical, magical, universal);
+
         internal ulong LastHandle { get; private set; }
         public IReadOnlyList<BattleShield> Shields => _shields;
 

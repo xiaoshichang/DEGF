@@ -61,11 +61,12 @@
       "action": "ability",
       "id": 100201,
       "as": "expiredHit",
+      "projectileDefinitions": [{"id": 91000001, "name": "Linear", "type": "Linear", "speed": 18, "range": 14, "width": 0.36, "limit": 1}],
       "set": {
         "graph": {
           "abilityWindupEndSeq": [1],
           "nodes": [
-            {"id": 1, "type": "CreateProjectile", "projectileType": "Linear", "speed": 18, "range": 14, "width": 0.36, "limit": 1, "onHit": 2},
+            {"id": 1, "type": "CreateProjectile", "projectileId": 91000001, "onHit": 2},
             {"id": 2, "type": "CreateBuff", "source": "HitTarget", "buffId": 90000002}
           ]
         }

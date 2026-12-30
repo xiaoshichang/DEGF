@@ -1,0 +1,13 @@
+{
+  "id": 10060101,
+  "name": "回风仙刃",
+  "type": "Returning",
+  "speed": 18,
+  "range": 10,
+  "width": 1.2,
+  "limit": 10,
+  "presentation": {
+    "active": "Cue.Projectile.ReturnBlade",
+    "hit": "Cue.Projectile.PiercingArrow.Hit"
+  }
+}

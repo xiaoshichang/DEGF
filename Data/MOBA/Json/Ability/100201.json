@@ -18,7 +18,9 @@
   },
   "manaCostTiming": "WindupEnd",
   "cooldownStartTiming": "WindupEnd",
-  "presentation": { "commit": "Cue.Attack.Release" },
+  "presentation": {
+    "commit": "Cue.Attack.Release"
+  },
   "graph": {
     "variables": [
       {
@@ -84,19 +86,10 @@
       {
         "id": 8,
         "type": "CreateProjectile",
-        "presentation": {
-          "active": "Cue.Projectile.PiercingArrow",
-          "hit": "Cue.Projectile.PiercingArrow.Hit"
-        },
         "x": 1108,
         "y": 150,
-        "speed": 18,
-        "limit": 3,
         "onHit": 10,
-        "summary": "穿透箭 · {Speed} m/s · 最多 {Limit} 人",
-        "projectileType": "Linear",
-        "range": 14,
-        "width": 0.36,
+        "summary": "穿透箭 · {ProjectileId}",
         "inputs": [
           {
             "name": "BaseDamage",
@@ -109,7 +102,8 @@
             "name": "HitDamage",
             "type": "Number"
           }
-        ]
+        ],
+        "projectileId": 10020101
       },
       {
         "id": 10,

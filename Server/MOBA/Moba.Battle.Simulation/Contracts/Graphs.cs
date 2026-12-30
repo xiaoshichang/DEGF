@@ -27,6 +27,17 @@ internal sealed partial class ContractRun
         }
     }
 
+    private static IEnumerable<ProjectileConfig> ProjectileDefinitions(JsonElement input)
+    {
+        if (input.TryGetProperty("projectileDefinitions", out var definitions))
+        {
+            foreach (var definition in definitions.EnumerateArray())
+            {
+                yield return ProjectileConfigLoader.Deserialize(definition.GetRawText());
+            }
+        }
+    }
+
     private object? GraphOperation(JsonElement input, int seat)
     {
         switch (input.Text("action"))
@@ -51,6 +62,10 @@ internal sealed partial class ContractRun
                     foreach (var buff in BuffDefinitions(input))
                     {
                         BuffConfigLoader.Save(buff, folder.FullName);
+                    }
+                    foreach (var projectile in ProjectileDefinitions(input))
+                    {
+                        ProjectileConfigLoader.Save(projectile, folder.FullName);
                     }
                     AbilityConfigLoader.Save(skill, folder.FullName);
                     run = Own(scenario.Start(new BattleAssets(folder.FullName)));

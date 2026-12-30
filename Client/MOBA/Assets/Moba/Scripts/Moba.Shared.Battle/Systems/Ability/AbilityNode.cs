@@ -51,6 +51,7 @@ namespace Moba.Battle
             AbilityNodeKind.CreateBuff => new CreateBuffNode(data, slots),
             AbilityNodeKind.ReadBuff => new ReadBuffNode(data, slots),
             AbilityNodeKind.RemoveBuff => new RemoveBuffNode(data, slots),
+            AbilityNodeKind.SpawnUnit => new SpawnUnitNode(data, slots),
             AbilityNodeKind.CreateArea => new CreateAreaNode(data, slots),
             AbilityNodeKind.Heal => new HealNode(data, slots),
             AbilityNodeKind.ResetCooldown => new ResetCooldownNode(data, slots),
@@ -409,17 +410,9 @@ namespace Moba.Battle
             {
                 throw new InvalidDataException("请在技能前摇结束入口创建弹道。");
             }
-            if (data.ProjectileType == ProjectileType.Tracking)
+            if (data.Projectile.Type == ProjectileType.Tracking ? data.OnHit == 0 : !directional)
             {
-                if (data.Speed <= 0 || data.Range != 0 || data.Width != 0 || data.OnHit == 0 ||
-                    (data.BounceRadius > 0 ? data.Limit is < 2 or > BattleSeat.Capacity : data.Limit != 0))
-                {
-                    throw new InvalidDataException("Tracking 需要正弹速和 OnHit，射程与宽度为零。弹射半径和命中上限须一起配置，上限含首个目标。");
-                }
-            }
-            else if (!directional || data.Speed <= 0 || data.Range <= 0 || data.Width.Raw < 2 || data.Limit is < 1 or > BattleSeat.Capacity)
-            {
-                throw new InvalidDataException("直线弹和回旋弹需要方向目标、正射程、有效宽度、正弹速与 1～10 个命中名额。");
+                throw new InvalidDataException("追踪弹需要 OnHit，直线弹和回旋弹需要方向目标。");
             }
             _inputs = new GraphInputs(data, slots);
         }
@@ -490,9 +483,9 @@ namespace Moba.Battle
 
         internal CreateAreaNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
-            if (slots.Scope != GraphScope.WindupEnd || data.Duration <= 0)
+            if (slots.Scope != GraphScope.WindupEnd)
             {
-                throw new InvalidDataException("CreateArea 需要前摇结束入口和正持续时间。");
+                throw new InvalidDataException("CreateArea 需要前摇结束入口。");
             }
         }
 
@@ -543,7 +536,8 @@ namespace Moba.Battle
             var center = _center != null ? _center(context).Vector : sector ? context.Caster.Transform.Position :
                 context.Spec.Ability.TargetType == AbilityTargetType.Self ? context.Caster.Transform.Position : context.Target.Vector;
             var exclude = _exclude != null ? _exclude(context).Target : default;
-            var radius = Data.Radius > 0 ? Data.Radius : sector ? context.Spec.CastRange : context.Spec.Ability.Shape.Radius;
+            var radius = Data.Radius > 0 ? Data.Radius : sector ? context.Spec.CastRange :
+                context.Area?.Definition.Radius ?? context.Spec.Ability.Shape.Radius;
             foreach (var entity in context.Battle.GetSystem<BattleEntitySystem>().Entities)
             {
                 if (entity is not BattleUnit unit || unit.Id == exclude ||

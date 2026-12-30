@@ -184,18 +184,23 @@ namespace Moba.Client
         {
             ReadOnlySpan<BattleHeroState> from = default;
             ReadOnlySpan<BattleHeroState> next = default;
+            BattleWorldState world = default, nextWorld = default;
             ulong id = Timeline.RenderFrameID;
             if (Timeline.IsInitialized && FrameStateSync.TryGetFrame(id, out var frame))
             {
                 from = frame.Heroes;
+                world = frame.World;
                 if (FrameStateSync.TryGetFrame(id + 1, out var following))
                 {
                     next = following.Heroes;
+                    nextWorld = following.World;
                 }
             }
             var args = new BattlePresentationRenderParams
             {
                 FrameID = id,
+                World = world,
+                NextWorld = nextWorld,
                 Heroes = from,
                 NextHeroes = next,
                 RenderAlpha = (float)Timeline.RenderAlpha,

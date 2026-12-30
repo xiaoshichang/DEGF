@@ -10,7 +10,7 @@ namespace Moba.Battle
         private readonly List<(Geometry2D.ContactTime Time, BattleEntityId Target)> _contacts = new();
         private readonly List<BattleEntityId> _hits = new();
         private readonly FixedPoint _radius;
-        internal int Limit => Graph.Node.Data.Limit;
+        internal int Limit => Definition.Limit;
         internal FixedPoint Remaining { get; private set; }
         internal override IReadOnlyList<BattleEntityId> Hits => _hits;
         internal override FixedVector2 Step => Remaining == 0
@@ -20,8 +20,8 @@ namespace Moba.Battle
         internal LinearProjectile(ProjectileGraph graph)
             : base(graph)
         {
-            Remaining = graph.Node.Data.Range;
-            _radius = graph.Node.Data.Width / 2;
+            Remaining = Definition.Range;
+            _radius = Definition.Width / 2;
         }
 
         internal override bool Move(BattleInstance battle, BattleEntitySystem entities, FixedPoint distance)
@@ -74,7 +74,7 @@ namespace Moba.Battle
                 _hits.Add(contact.Target);
                 var position = contact.Time.Evaluate(new Geometry2D.WideVector(Position), new Geometry2D.WideVector(motion), 1);
                 battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, contact.Target, 0,
-                    Origin.Instigator, Origin.ActionSequence, Slot, position, NodeId, _hits.Count == Limit ? Id : 0, Origin.AbilityId));
+                    Origin.Instigator, Origin.ActionSequence, Slot, position, Definition.Id, Id, Origin.AbilityId, _hits.Count == Limit));
                 Graph.Hit(contact.Target, position, _hits.Count - 1);
                 if (_hits.Count == Limit)
                 {
@@ -83,7 +83,7 @@ namespace Moba.Battle
             }
             if (distance >= remaining)
             {
-                if (Graph.Node.Data.ProjectileType != ProjectileType.Returning || Context.IsReturning)
+                if (Definition.Type != ProjectileType.Returning || Context.IsReturning)
                 {
                     return false;
                 }

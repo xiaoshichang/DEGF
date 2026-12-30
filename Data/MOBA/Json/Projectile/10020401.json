@@ -1,0 +1,9 @@
+{
+  "id": 10020401,
+  "name": "太史慈·驰步强化普攻",
+  "type": "Tracking",
+  "speed": 12,
+  "presentation": {
+    "active": "Cue.Projectile.100204"
+  }
+}

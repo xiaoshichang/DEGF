@@ -7,7 +7,8 @@ namespace Moba.Battle
     /// <summary>在途表现状态。追踪弹提供目标，直线弹提供下一步位移。命中记录和施法变量仅留在权威端。</summary>
     public struct BattleProjectileState
     {
-        [BattleProperty] public uint Id;
+        public uint Id;
+        [BattleProperty] public uint SourceId;
         [BattleProperty] public uint ActionSequence;
         [BattleProperty] public uint TargetId;
         [BattleProperty] public FixedVector2 Position;
@@ -15,8 +16,9 @@ namespace Moba.Battle
         [BattleProperty] public int Damage;
         // 发射后即使覆盖 Buff 消失，仍由实际发射技能决定弹道、命中和表现。
         [BattleProperty] public int AbilityId;
-        [BattleProperty] public int NodeId;
-        [BattleProperty] public AbilitySlot Slot;
+        [BattleProperty] public int ProjectileDefId;
+        [BattleProperty] internal byte SlotIndex;
+        public AbilitySlot Slot { get => (AbilitySlot)SlotIndex; set => SlotIndex = (byte)value; }
         [BattleProperty] public FixedVector2 Step;
     }
 
@@ -25,7 +27,7 @@ namespace Moba.Battle
     {
         internal ProjectileGraph Graph { get; }
         internal ProjectileContext Context => Graph.Context;
-        internal int NodeId => Graph.Node.Data.Id;
+        internal ProjectileDefinition Definition => Graph.Node.Data.Projectile;
         public uint Id { get; }
         public BattleEffectContext Origin { get; }
         public FixedVector2 Position { get; protected set; }
@@ -43,7 +45,7 @@ namespace Moba.Battle
             Graph = graph;
             Id = Context.ProjectileId;
             Position = Context.Caster.Transform.Position;
-            Speed = graph.Node.Data.Speed;
+            Speed = Definition.Speed;
             Origin = Context.Origin;
         }
 
@@ -81,9 +83,9 @@ namespace Moba.Battle
         internal TrackingProjectile(ProjectileGraph graph) : base(graph)
         {
             _target = Context.OwnerAbility.Target.EntityId;
-            if (graph.Node.Data.BounceRadius > 0)
+            if (Definition.BounceRadius > 0)
             {
-                _hits = new List<BattleEntityId>(graph.Node.Data.Limit);
+                _hits = new List<BattleEntityId>(Definition.Limit);
             }
         }
 
@@ -106,13 +108,13 @@ namespace Moba.Battle
             int index = _hits?.Count ?? 0;
             _hits?.Add(Target);
             var next = default(BattleEntityId);
-            if (_hits != null && _hits.Count < Graph.Node.Data.Limit)
+            if (_hits != null && _hits.Count < Definition.Limit)
             {
-                var query = new BattleTargetQuery(Origin.Instigator, Position, Graph.Node.Data.BounceRadius, BattleTargetRelation.Enemy);
+                var query = new BattleTargetQuery(Origin.Instigator, Position, Definition.BounceRadius, BattleTargetRelation.Enemy);
                 battle.GetSystem<BattleTargetingSystem>().TryFindTarget(query, out next, _hits);
             }
             battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, Target, 0, Origin.Instigator,
-                Origin.ActionSequence, Slot, Position, NodeId, next.IsValid ? 0 : Id, Origin.AbilityId));
+                Origin.ActionSequence, Slot, Position, Definition.Id, Id, Origin.AbilityId, !next.IsValid));
             Graph.Hit(Target, Position, index);
             _target = next;
             return next.IsValid;
@@ -123,6 +125,7 @@ namespace Moba.Battle
     public sealed class BattleProjectileSystem : BattleSystem
     {
         internal const int MaxPerUnit = 64;
+        internal const int Capacity = MaxPerUnit * BattleSeat.Capacity;
         private readonly List<BattleProjectile> _active = new();
         private BattleEntitySystem _entities;
 
@@ -150,12 +153,12 @@ namespace Moba.Battle
 
         internal bool CreateProjectile(AbilityContext source, CreateProjectileNode node, GraphValue[] inputs)
         {
-            if (!HasSpace(source.Caster.Id))
+            if (_active.Count >= Capacity || !HasSpace(source.Caster.Id))
             {
                 return false;
             }
             var graph = new ProjectileGraph(checked(++LastId), source, node, inputs);
-            _active.Add(node.Data.ProjectileType switch
+            _active.Add(node.Data.Projectile.Type switch
             {
                 ProjectileType.Linear or ProjectileType.Returning => new LinearProjectile(graph),
                 ProjectileType.Tracking => new TrackingProjectile(graph),
@@ -172,7 +175,7 @@ namespace Moba.Battle
             for (int i = 0; i < _active.Count; ++i)
             {
                 var shot = _active[i];
-                if (shot.Target == id || shot.Origin.Instigator == id && shot.Graph.Node.Data.ProjectileType == ProjectileType.Returning)
+                if (shot.Target == id || shot.Origin.Instigator == id && shot.Definition.Type == ProjectileType.Returning)
                 {
                     shot.OnDestroy();
                 }
@@ -198,25 +201,17 @@ namespace Moba.Battle
             _active.RemoveRange(keep, _active.Count - keep);
         }
 
-        internal void Publish()
+        internal void Publish(Dictionary<uint, BattleProjectileState> shots)
         {
-            var entities = _entities.Entities;
-            for (int i = 0; i < entities.Count; ++i)
-            {
-                if (entities[i] is BattleUnit unit)
-                {
-                    unit.Abilities.Projectiles.Clear();
-                }
-            }
-
+            shots.Clear();
             foreach (var shot in _active)
             {
-                var source = (BattleUnit)_entities.GetEntity(shot.Origin.Instigator);
-                source.Abilities.Projectiles.Add(new BattleProjectileState
+                shots.Add(shot.Id, new BattleProjectileState
                 {
+                    SourceId = shot.Origin.Instigator.Value,
                     Id = shot.Id, ActionSequence = shot.Origin.ActionSequence, TargetId = shot.Target.Value,
                     AbilityId = shot.Origin.AbilityId,
-                    NodeId = shot.NodeId,
+                    ProjectileDefId = shot.Definition.Id,
                     Position = shot.Position, LaunchTime = shot.Origin.CommitTime, Damage = shot.Damage.ToInt(),
                     Slot = shot.Slot, Step = shot.Step
                 });

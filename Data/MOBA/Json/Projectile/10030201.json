@@ -1,0 +1,9 @@
+{
+  "id": 10030201,
+  "name": "太平禁咒",
+  "type": "Tracking",
+  "speed": 18,
+  "presentation": {
+    "active": "Cue.Projectile.PeaceCurse"
+  }
+}

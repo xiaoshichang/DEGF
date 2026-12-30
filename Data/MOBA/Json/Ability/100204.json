@@ -28,8 +28,6 @@
         "type": "CreateProjectile",
         "x": 286,
         "y": 160,
-        "projectileType": "Tracking",
-        "speed": 12,
         "inputs": [
           {
             "name": "BaseDamage",
@@ -38,9 +36,7 @@
           }
         ],
         "onHit": 2,
-        "presentation": {
-          "active": "Cue.Projectile.100204"
-        }
+        "projectileId": 10020401
       },
       {
         "id": 2,

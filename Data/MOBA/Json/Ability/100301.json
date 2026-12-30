@@ -44,10 +44,6 @@
         "type": "CreateProjectile",
         "x": 572,
         "y": 24,
-        "projectileType": "Tracking",
-        "speed": 18,
-        "bounceRadius": 4,
-        "limit": 4,
         "inputs": [
           {
             "name": "BaseDamage",
@@ -56,9 +52,7 @@
           }
         ],
         "onHit": 3,
-        "presentation": {
-          "active": "Cue.Projectile.1003"
-        }
+        "projectileId": 10030101
       },
       {
         "id": 3,

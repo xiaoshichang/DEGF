@@ -100,6 +100,7 @@ namespace Moba.Battle
             {
                 _battle.EndInitialSetup();
             }
+            frame.State.World = _battle.GetSystem<BattleWorldSnapshotSystem>().World;
             frame.State.FrameEvents = _battle.Events.Completed;
             frame.State.FrameID = (ulong)step;
             frame.State.BattleId = _init.BattleId;

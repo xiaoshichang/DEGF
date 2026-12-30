@@ -9,7 +9,7 @@ namespace Moba.Client
     {
         public readonly CueHost Host;
         public readonly int Caster, Owner, Target;
-        public readonly int AbilityId, NodeId;
+        public readonly int AbilityId, DefinitionId;
         public readonly uint InstanceId, ActionSequence;
         public readonly Pose Pose;
         public readonly Vector3 Point;
@@ -17,7 +17,7 @@ namespace Moba.Client
         public readonly int Stacks;
 
         internal GameplayCueParameters(CueHost host, int caster, int owner, Pose pose, Vector3 point, float radius,
-            int abilityId, uint sequence, int target = -1, int nodeId = 0, uint instanceId = 0, int stacks = 0)
+            int abilityId, uint sequence, int target = -1, int definitionId = 0, uint instanceId = 0, int stacks = 0)
         {
             Host = host;
             Caster = caster;
@@ -28,7 +28,7 @@ namespace Moba.Client
             AbilityId = abilityId;
             ActionSequence = sequence;
             Target = target;
-            NodeId = nodeId;
+            DefinitionId = definitionId;
             InstanceId = instanceId;
             Stacks = stacks;
         }

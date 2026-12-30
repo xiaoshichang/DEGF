@@ -34,7 +34,7 @@ public sealed class ServerBattle
 #endif
     public ServerBattleFrameStateSync FrameStateSync { get; } = new();
     internal byte[] InitPayload { get; private set; } = Array.Empty<byte>();
-    internal BattleEntityIdAllocator EntityIds { get; } = new();
+    internal BattleEntityIdAllocator EntityIds => Battle.GetSystem<BattleEntitySystem>().Ids;
     public ulong CurrentFrameID => Battle.CurrentFrameID;
     public long PendingFrames => _scheduler?.PendingFrames ?? 0;
 

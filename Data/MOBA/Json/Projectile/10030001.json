@@ -1,0 +1,9 @@
+{
+  "id": 10030001,
+  "name": "张角·普攻",
+  "type": "Tracking",
+  "speed": 12,
+  "presentation": {
+    "active": "Cue.Projectile.1003"
+  }
+}

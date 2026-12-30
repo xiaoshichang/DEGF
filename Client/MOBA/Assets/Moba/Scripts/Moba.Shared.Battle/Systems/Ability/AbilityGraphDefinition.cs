@@ -295,7 +295,7 @@ namespace Moba.Battle
         Sequence, Selector, Parallel, Branch, Loop, Condition,
         Set, GetTarget, ReadAttribute, ReadPosition, VectorLength, CreateProjectile, Damage, CreateBuff, ForEachEnemyInCircle,
         Dash, ResetAttack, AddAbilityOverride, RemoveSelf, AddModifier, RemoveModifier, RemoveAbilityOverride,
-        AddShield, Channel, ReadBuff, RemoveBuff, CreateArea, ForEachEnemyInSector, Heal, ResetCooldown, Blink
+        AddShield, Channel, ReadBuff, RemoveBuff, CreateArea, ForEachEnemyInSector, Heal, ResetCooldown, Blink, SpawnUnit
     }
 
     public enum BuffAttribute { StackCount }
@@ -309,11 +309,12 @@ namespace Moba.Battle
     {
         internal readonly int Id, Limit, Penetration, OnLaunch, OnHit, OnDestroy;
         internal readonly AbilityNodeKind Kind;
-        internal readonly FixedPoint Speed, Range, Width, TickInterval, BounceRadius;
+        internal readonly FixedPoint Speed, TickInterval;
         internal readonly BuffGraphDefinition Buff;
         internal readonly int AbilityId;
         internal readonly AbilitySlot Slot;
-        internal readonly ProjectileType ProjectileType;
+        internal readonly ProjectileDefinition Projectile;
+        internal readonly AreaDefinition Area;
         internal readonly int[] Children;
         internal readonly AbilityVariableDefinition[] Inputs, Variables;
         internal readonly string Output, Source, Attribute, Expression, DamageType;
@@ -325,6 +326,10 @@ namespace Moba.Battle
         internal readonly string Center, Exclude, Caster;
         internal readonly FixedPoint Radius, Duration, MinInterval;
         internal readonly int OnApplied, OnKill;
+        internal readonly int SummonId, MaxCount;
+        internal readonly bool RemoveOnOwnerDeath;
+        internal readonly string Position;
+        internal readonly AbilityVariableDefinition[] AttributeOverrides;
         internal readonly string DistanceOutput;
 
         internal static T Parse<T>(string text) where T : struct, Enum
@@ -339,14 +344,15 @@ namespace Moba.Battle
         public AbilityNodeDefinition(int id, string type, int[] children, string output, string source, string attribute,
             string expression, int limit, FixedPoint speed, string damageType, int penetration, int onLaunch, int onHit, int onDestroy,
             AbilityVariableDefinition[] inputs = null, AbilityVariableDefinition[] variables = null,
-            string projectileType = null, FixedPoint range = default, FixedPoint width = default,
+            ProjectileDefinition projectile = null, AreaDefinition area = null,
             BuffGraphDefinition buff = null, FixedPoint tickInterval = default, int onTick = 0,
             int abilityId = 0, string operation = null, string key = null,
             string shieldType = null, int onAbsorb = 0, int onBreak = 0, BuffLifetimeBinding binding = default, int onStart = 0,
-            FixedPoint bounceRadius = default, int tickCount = 0, int onComplete = 0, int onInterrupt = 0,
+            int tickCount = 0, int onComplete = 0, int onInterrupt = 0,
             int lookupBuffId = 0, string caster = null, string center = null, string exclude = null, FixedPoint radius = default,
             FixedPoint duration = default, int onEnter = 0, int onExit = 0, DamageKind damageKind = default,
-            int onApplied = 0, int onKill = 0, FixedPoint minInterval = default, string distanceOutput = null, string slot = null)
+            int onApplied = 0, int onKill = 0, FixedPoint minInterval = default, string distanceOutput = null, string slot = null,
+            int summonId = 0, string position = null, int maxCount = 0, bool removeOnOwnerDeath = false, AbilityVariableDefinition[] attributeOverrides = null)
         {
             Id = id;
             Kind = Parse<AbilityNodeKind>(type);
@@ -361,10 +367,15 @@ namespace Moba.Battle
                 || (Kind != AbilityNodeKind.ResetCooldown && minInterval != 0) || minInterval < 0
                 || Kind != AbilityNodeKind.ForEachEnemyInSector && distanceOutput != null
                 || Kind != AbilityNodeKind.CreateArea && (onEnter != 0 || onExit != 0)
-                || Kind != AbilityNodeKind.CreateArea && duration != 0
+                || (Kind == AbilityNodeKind.CreateProjectile) != (projectile != null)
+                || (Kind == AbilityNodeKind.CreateArea) != (area != null)
+                || Kind != AbilityNodeKind.SpawnUnit && duration != 0
+                || Kind != AbilityNodeKind.Loop && limit != 0
+                || Kind != AbilityNodeKind.Dash && speed != 0
+                || Kind != AbilityNodeKind.SpawnUnit && (summonId != 0 || maxCount != 0 || position != null || removeOnOwnerDeath || attributeOverrides != null)
                 || Kind is not (AbilityNodeKind.ForEachEnemyInCircle or AbilityNodeKind.ForEachEnemyInSector) && (center != null || exclude != null || radius != 0))
             {
-                throw new InvalidDataException($"节点 {id} 的护盾、Buff 引用或动作绑定配置无效。");
+                throw new InvalidDataException($"节点 {id} 的参数或引用与类型 {Kind} 不匹配。");
             }
             Buff = buff;
             ShieldType = shieldType;
@@ -391,6 +402,11 @@ namespace Moba.Battle
             OnApplied = onApplied;
             OnKill = onKill;
             MinInterval = minInterval;
+            SummonId = summonId;
+            MaxCount = maxCount;
+            Position = position;
+            RemoveOnOwnerDeath = removeOnOwnerDeath;
+            AttributeOverrides = attributeOverrides ?? Array.Empty<AbilityVariableDefinition>();
             DistanceOutput = distanceOutput;
             OnEnter = onEnter;
             OnExit = onExit;
@@ -414,8 +430,6 @@ namespace Moba.Battle
             Expression = expression;
             Limit = limit;
             Speed = speed;
-            Range = range;
-            Width = width;
             AbilityId = abilityId;
             if (Kind is AbilityNodeKind.AddAbilityOverride or AbilityNodeKind.RemoveAbilityOverride)
             {
@@ -430,15 +444,8 @@ namespace Moba.Battle
                 throw new InvalidDataException($"节点 {id} 的技能覆盖配置无效。");
             }
             TickInterval = tickInterval;
-            if (Kind == AbilityNodeKind.CreateProjectile)
-            {
-                ProjectileType = Parse<ProjectileType>(projectileType);
-            }
-            if (bounceRadius != 0 && (ProjectileType != ProjectileType.Tracking || bounceRadius < 0))
-            {
-                throw new InvalidDataException($"节点 {id} 只有追踪弹可以配置正数弹射半径。");
-            }
-            BounceRadius = bounceRadius;
+            Projectile = projectile;
+            Area = area;
             DamageType = damageType;
             Penetration = penetration;
             OnLaunch = onLaunch;
@@ -455,7 +462,6 @@ namespace Moba.Battle
             AbilityTargetType targetType, BasicAttackType? attackType = null)
             : base(variables, Array.Empty<AbilityVariableDefinition>(), sequences, nodes, targetType, false, attackType) { }
 
-        public FixedPoint ProjectileSpeed(int nodeId) => FindNode(nodeId, AbilityNodeKind.CreateProjectile).Speed;
     }
 
     /// <summary>Buff 回调入口。枚举顺序对应 BuffGraphConfig 的序列。</summary>
@@ -577,6 +583,7 @@ namespace Moba.Battle
         public bool HasAttackHeal { get; private set; }
         public bool NeedsRadius { get; private set; }
         public bool HasBlink { get; private set; }
+        internal List<int> PlacementSummonIds { get; private set; }
         public bool HasDash => Dash != null;
         public bool HasDashHit => Dash?.OnHit != null;
         public FixedPoint HoldDuration { get; private set; }
@@ -663,17 +670,14 @@ namespace Moba.Battle
             }
         }
 
-        internal AbilityNodeDefinition FindNode(int id, AbilityNodeKind kind)
-        {
-            foreach (var node in _nodes)
-            {
-                if (node.Id == id && node.Kind == kind)
-                {
-                    return node;
-                }
-            }
-            return null;
-        }
+        private readonly Dictionary<int, ProjectileDefinition> _projectiles;
+        private readonly Dictionary<int, AreaDefinition> _areas;
+
+        public ProjectileDefinition GetProjectile(int definitionId) =>
+            _projectiles != null && _projectiles.TryGetValue(definitionId, out var value) ? value : null;
+
+        internal AreaDefinition GetArea(int definitionId) =>
+            _areas != null && _areas.TryGetValue(definitionId, out var value) ? value : null;
 
         internal bool Invoke(int entry, GraphContext context)
         {
@@ -705,7 +709,6 @@ namespace Moba.Battle
             Variables = (AbilityVariableDefinition[])variables.Clone();
             Inputs = (AbilityVariableDefinition[])inputs.Clone();
             _nodes = (AbilityNodeDefinition[])nodes.Clone();
-            Array.Sort(_nodes, (a, b) => a.Id.CompareTo(b.Id));
             var byId = new Dictionary<int, AbilityNodeDefinition>();
             bool tracking = false;
             foreach (var data in _nodes)
@@ -715,6 +718,16 @@ namespace Moba.Battle
                     throw new InvalidDataException($"节点 ID {data.Id} 无效或重复。");
                 }
                 byId.Add(data.Id, data);
+                if (data.Projectile != null)
+                {
+                    _projectiles ??= new Dictionary<int, ProjectileDefinition>();
+                    _projectiles[data.Projectile.Id] = data.Projectile;
+                }
+                if (data.Area != null)
+                {
+                    _areas ??= new Dictionary<int, AreaDefinition>();
+                    _areas[data.Area.Id] = data.Area;
+                }
                 if (data.Kind == AbilityNodeKind.Blink)
                 {
                     if (buff || attackType.HasValue || targetType is not (AbilityTargetType.Point or AbilityTargetType.Self))
@@ -723,10 +736,10 @@ namespace Moba.Battle
                     }
                     HasBlink = true;
                 }
-                if (data.Kind == AbilityNodeKind.CreateProjectile && data.ProjectileType == ProjectileType.Tracking)
+                if (data.Kind == AbilityNodeKind.CreateProjectile && data.Projectile.Type == ProjectileType.Tracking)
                 {
                     if (targetType != AbilityTargetType.Enemy ||
-                        attackType.HasValue && (attackType != BasicAttackType.Ranged || data.BounceRadius != 0))
+                        attackType.HasValue && (attackType != BasicAttackType.Ranged || data.Projectile.BounceRadius != 0))
                     {
                         throw new InvalidDataException("Tracking 需要远程普攻或 Enemy 单体技能，只有技能可弹射。");
                     }
@@ -771,7 +784,7 @@ namespace Moba.Battle
             {
                 throw new InvalidDataException("请在 AbilityGraphConfig 的 AbilityWindupEndSeq 序列中连接技能效果。");
             }
-            var seen = new HashSet<int>();
+            var order = new Dictionary<int, int>();
             var stack = new HashSet<int>();
             int budget = 0;
 
@@ -786,7 +799,7 @@ namespace Moba.Battle
                 {
                     throw new InvalidDataException($"节点 {id} 形成环，请使用 Loop。");
                 }
-                seen.Add(id);
+                if (!order.ContainsKey(id)) order.Add(id, order.Count + 1);
                 budget += multiplier;
                 if (budget > 512 || stack.Count > 32)
                 {
@@ -825,11 +838,19 @@ namespace Moba.Battle
                         throw new InvalidDataException("非落点或自身技能需要指定查询圆心。");
                     }
                     HasCircle = true;
-                    NeedsRadius |= data.Radius == 0;
+                    NeedsRadius |= data.Radius == 0 && slots.Scope != GraphScope.AreaDestroy;
                 }
                 if (slots.Scope == GraphScope.KillConfirmed && node is not ResetCooldownNode)
                 {
                     throw new InvalidDataException("击杀确认后仅允许重置冷却。");
+                }
+                if (node is SpawnUnitNode)
+                {
+                    if (targetType != AbilityTargetType.Point) throw new InvalidDataException("召唤单位需要落点技能。");
+                    if (data.Position == "CastVector")
+                    {
+                        (PlacementSummonIds ??= new List<int>()).Add(data.SummonId);
+                    }
                 }
                 if (node is CreateAreaNode area)
                 {
@@ -837,7 +858,7 @@ namespace Moba.Battle
                     {
                         throw new InvalidDataException("CreateArea 需要自身或落点目标，并连接 OnEnter 或 OnDestroy。");
                     }
-                    HasCircle = NeedsRadius = true;
+                    HasCircle = true;
                     area.OnEnter = data.OnEnter == 0 ? null : Link(data.OnEnter, slots.WithScope(GraphScope.AreaEnter), multiplier * BattleSeat.Capacity);
                     if (data.OnExit != 0)
                     {
@@ -999,10 +1020,16 @@ namespace Moba.Battle
                 }
                 ToggleBuffId = create.Data.Buff.Id;
             }
-            if (seen.Count != nodes.Length)
+            if (order.Count != nodes.Length)
             {
                 throw new InvalidDataException("存在未连接到入口的节点。");
             }
+
+            // 按入口、端口和子节点的访问顺序编号，编辑器重排或重编号不改变对战配置摘要。
+            Array.Sort(_nodes, (a, b) => order[a.Id].CompareTo(order[b.Id]));
+            ulong hash = 14695981039346656037UL;
+            BuildHash(value => hash = unchecked((hash ^ (ulong)value) * 1099511628211UL), order);
+            _compiledHash = unchecked((long)hash);
         }
 
         public static GraphScope BuffScope(BuffCallback callback) => callback switch
@@ -1019,8 +1046,13 @@ namespace Moba.Battle
             _ => GraphScope.Buff
         };
 
-        internal void Hash(Action<long> add)
+        private readonly long _compiledHash;
+
+        internal void Hash(Action<long> add) => add(_compiledHash);
+
+        private void BuildHash(Action<long> add, Dictionary<int, int> order)
         {
+            int Edge(int id) => id == 0 ? 0 : order[id];
             void Text(string s)
             {
                 add(s?.Length ?? 0);
@@ -1049,48 +1081,56 @@ namespace Moba.Battle
                 add(sequence.Length);
                 foreach (var node in sequence)
                 {
-                    add(node.Data.Id);
+                    add(Edge(node.Data.Id));
                 }
             }
             add(_nodes.Length);
             foreach (var n in _nodes)
             {
-                add(n.Id);
                 add((int)n.Kind);
                 add(n.Children.Length);
                 foreach (int child in n.Children)
                 {
-                    add(child);
+                    add(Edge(child));
                 }
                 Text(n.Output);
                 Text(n.Source);
                 Text(n.Attribute);
                 Text(n.Expression);
                 Text(n.DamageType);
-                add((int)n.ProjectileType);
-                add(n.Range.Raw);
-                add(n.Width.Raw);
+                if (n.Projectile is ProjectileDefinition shot)
+                {
+                    add(shot.Id);
+                    add((int)shot.Type);
+                    add(shot.Speed.Raw);
+                    add(shot.Range.Raw);
+                    add(shot.Width.Raw);
+                    add(shot.BounceRadius.Raw);
+                    add(shot.Limit);
+                }
+                if (n.Area is AreaDefinition area)
+                {
+                    add(area.Id);
+                    add(area.Radius.Raw);
+                    add(area.Duration.Raw);
+                }
                 add(n.Speed.Raw);
                 add(n.Limit);
                 add(n.Penetration);
-                add(n.OnLaunch);
-                add(n.OnHit);
-                add(n.OnDestroy);
-                add(n.OnStart);
+                add(Edge(n.OnLaunch));
+                add(Edge(n.OnHit));
+                add(Edge(n.OnDestroy));
+                add(Edge(n.OnStart));
                 if (n.Kind == AbilityNodeKind.Channel)
                 {
                     add(n.TickInterval.Raw);
                     add(n.TickCount);
-                    add(n.OnTick);
-                    add(n.OnComplete);
-                    add(n.OnInterrupt);
+                    add(Edge(n.OnTick));
+                    add(Edge(n.OnComplete));
+                    add(Edge(n.OnInterrupt));
                 }
-                if (n.BounceRadius > 0)
-                {
-                    add(n.BounceRadius.Raw);
-                }
-                add(n.OnAbsorb);
-                add(n.OnBreak);
+                add(Edge(n.OnAbsorb));
+                add(Edge(n.OnBreak));
                 Text(n.ShieldType);
                 add((int)n.Binding);
                 add((int)n.DamageKind);
@@ -1100,12 +1140,20 @@ namespace Moba.Battle
                 Text(n.Exclude);
                 add(n.Radius.Raw);
                 add(n.Duration.Raw);
-                add(n.OnApplied);
-                add(n.OnKill);
+                if (n.Kind == AbilityNodeKind.SpawnUnit)
+                {
+                    add(n.SummonId);
+                    add(n.MaxCount);
+                    add(n.RemoveOnOwnerDeath ? 1 : 0);
+                    Text(n.Position);
+                    Declarations(n.AttributeOverrides);
+                }
+                add(Edge(n.OnApplied));
+                add(Edge(n.OnKill));
                 add(n.MinInterval.Raw);
                 Text(n.DistanceOutput);
-                add(n.OnEnter);
-                add(n.OnExit);
+                add(Edge(n.OnEnter));
+                add(Edge(n.OnExit));
                 if (n.Buff is BuffGraphDefinition buff)
                 {
                     add(buff.Id);

@@ -32,11 +32,8 @@
         "type": "CreateArea",
         "x": 304,
         "y": 24,
-        "duration": 4,
         "onEnter": 2,
-        "presentation": {
-          "active": "Cue.Area.Smoke"
-        }
+        "areaId": 10040201
       },
       {
         "id": 2,

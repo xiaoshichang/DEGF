@@ -79,7 +79,7 @@ ServerTimeUs = BattleStartTimeUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 - 每份成功应用的快照都分别更新[权威帧历史与输入缓存](MobaBattleHistory.md)。整批提交后更新时间轴，再按目标推进[本人预测](../MobaNetworkTiming.md#本人寻路与移动预测)。
   常规应用只写代理，不改变预测帧号。预测层在整批提交后，从最新有效帧[恢复本人并重放输入](../MobaNetworkTiming.md#本人校正与重放)。同一批中间帧只更新历史、代理和确认，空差异也能成为新基准。
 
-[M4-02 权威状态历史](../MobaNetworkTiming.md#下行姿态缓冲与播放)由同步层逐帧写入。每份快照应用成功后，帧号、时间、累计确认、十名英雄的逻辑状态和当步事件保存在同一条记录中，空差异也保留一帧。表现层只读查询相邻帧。
+[M4-02 权威状态历史](../MobaNetworkTiming.md#下行姿态缓冲与播放)由同步层逐帧写入。每份快照应用成功后，帧号、时间、累计确认、十名英雄的逻辑状态、世界快照和当步事件保存在同一条记录中，空差异也保留一帧。表现层只读查询相邻帧。
 显示可以滞后于权威进度，累计输入确认仍随成功应用推进。确认号属于接收者，不随预测实体恢复或回退。
 
 ## 移动状态
@@ -88,14 +88,14 @@ ServerTimeUs = BattleStartTimeUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 负责双缓冲采集、席位掩码和独立暂存解码。状态字段由 [Moba.BattlePropertySG](../../Server/MOBA/Moba.BattlePropertySG) 生成。
 [BattleMovementCodec](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleMovementCodec.cs) 校验量化输入和方向移动的积分余数。
 
-非空帧先写大端 UInt16 席位掩码，位 0～9 对应席位 1～10。全量固定 `03 FF`，席位按升序写。空差异只有公共头。
+非空帧先写大端 UInt16 掩码，位 0～9 对应席位 1～10，位 10 对应世界快照。全量固定 `07 FF`，席位按升序写，之后写世界快照。空差异只有公共头。
 全量逐席写 Abilities、Action、Animation、Attributes、Buffs、Intent、Life、Movement、Shield、Transform 的全部动态字段，省略组件与属性掩码。
 差异逐席先写组件掩码 UInt16，按低位到高位写变化组件的掩码和绝对值。未选中项继承同一局上一权威帧。
 位号按组件入口名、组件内完整相对路径的 Ordinal 顺序自动分配。下表及字节示例采用不含调试字段的发行布局。
 
 | 组件位 | 内容 | Delta 属性掩码 |
 | --- | --- | --- |
-| 0 Abilities | 持续区域、基础技能冷却、闪现、下次普攻时间、槽位覆盖和在途弹道 | Byte，位 0～7 依次为 Areas、Cooldown1、Cooldown2、Cooldown3、LastBlink、NextAttackTime、Overrides、Projectiles |
+| 0 Abilities | 基础技能冷却、闪现、下次普攻时间、槽位覆盖 | Byte，位 0～5 依次为 Cooldown1、Cooldown2、Cooldown3、LastBlink、NextAttackTime、Overrides |
 | 1 Action | 当前动作的技能 ID、序号、来源、阶段、时间、坐标、能力槽和目标，Point 为 8 字节，其余每项 4 字节 | UInt16，位 0～8 依次为 AbilityId、ActionSequence、CommandSeq、Phase、PhaseDuration、PhaseStartTime、Point、Slot、TargetId |
 | 2 Animation | 当前和上一段动画，各含两个 UInt32 序号、定点 Int32 进入秒数及 Byte 类型 | Byte，位 0～3 为 Current 的 ActionSequence、Sequence、StartTime、Type，位 4～7 为 Previous 的相同字段 |
 | 3 Attributes | 11 个 Int32，定点属性使用 10,000 刻度 | UInt16，位 0～10 对应下文顺序 |
@@ -141,33 +141,48 @@ Attack（3）的 ActionSequence 对应当前普攻或技能动作，其他动画
 
 **闪现与槽位覆盖**　LastBlink 为最近一次闪现的动作序号，变化时直接切换位置。Overrides 按槽位升序保存当前生效的覆盖，最多 4 项。每项依次写入 AbilityId、BuffInstanceId、CooldownEnd 和 Slot，各 4 字节。BuffInstanceId 必须对应持有者的一份有效 Buff，且其配置允许授予该槽位上的技能。客户端从这份 Buff 的 End 读取剩余时间。权威端保存完整授予顺序，顶层覆盖移除后同步重新生效的技能。旧布局录像需重新生成。
 
-**冷却与弹道**　Cooldown1～3 和 NextAttackTime 为开局后的定点秒数。每名发射者的 Projectiles 按递增 ID 存放，最多 64 枚。
-每项按 AbilityId、ActionSequence、Damage、Id、LaunchTime、NodeId、Position、Slot、Step、TargetId 编码，共 48 字节。AbilityId 和 NodeId 均为 Int32，分别指向实际出手技能和该图中的 CreateProjectile。客户端可从任意飞行帧恢复表现。
+**冷却**　Cooldown1～3 和 NextAttackTime 为开局后的定点秒数。
+
+## 世界快照
+
+[BattleWorldState](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleWorldState.cs) 与席位共用同一帧号和基准。[BattleWorldSnapshotSystem](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/BattleWorldSnapshotSystem.cs) 在事件冻结后采集各系统的状态。全量依次写下表四个按 UInt32 键排序的字典。差异先写 Byte 字段掩码，再写选中字典的新增、更新、删除操作。所有变化合并后统一校验跨实体引用，整帧成功才发布。
+
+| 位 | 字典 | 键与内容 | 数量上限 |
+| --- | --- | --- | ---: |
+| 0 | Areas | 区域 ID → 区域状态，单个来源最多 8 个 | 48 |
+| 1 | Departed | 离场实体 ID → DefinitionId、OwnerId。动作、区域、弹道、Buff 或当步事件仍引用时保留 | 60 |
+| 2 | Projectiles | 弹道 ID → 飞行状态，单个来源最多 64 枚 | 640 |
+| 3 | Summons | 实体 ID → 模板与主人、出生与到期时间、位置与朝向、战斗半径、生命与护盾、当前动作与动画、状态标记 | 10 |
+
+召唤物阵营取主人，模型和技能按模板读取。代理按 ID 创建与移除，离场来源只用于引用解析。行为、施法变量与完整 Buff 实例保留在权威模拟中。英雄与召唤物创建的持续区域共用同一字典。
+
+**弹道**　每项先写 ID，再按 AbilityId、ActionSequence、Damage、LaunchTime、Position、ProjectileDefId、SlotIndex、SourceId、Step、TargetId 编码，含键共 49 字节。SlotIndex 用 Byte，SourceId 为实际发射单位的局内 ID。AbilityId 和 ProjectileDefId 均为 Int32，分别指向实际出手技能与该技能引用的独立弹道配置。客户端可从任意飞行帧恢复表现。
 追踪弹的 TargetId 为当前敌人，Step 为零。普攻的 Damage 保留出手时攻击力的整数部分，技能追踪弹的 Damage 为零。弹射沿用原 ID，每跳更新 TargetId。命中时由技能图按定点输入计算伤害，包括强化箭的 1.5 倍系数。直线弹使用技能槽，Step 为下一步的表现位移，Damage 与 TargetId 为零。
 发射者死亡时回旋飞刃销毁，其余在途箭矢保留。客户端只插值显示。技能图局部变量、每枚弹道的输入快照和局部变量、原施法共享变量、命中去重表、剩余射程和积分余数由权威端维护并纳入模拟摘要。Buff 的实例 ID、来源和持有者、Buff 配置 ID、生命周期绑定、区域 ID、生效与到期时间、周期次数、层数、输入、局部变量和原施法上下文也计入模拟摘要。
 
-**持续区域**　每名施法者的 Areas 按递增 ID 存放，最多 8 个。每项按 AbilityId、Center、End、Id、NodeId、Slot、Start 编码，共 32 字节。Center 是两个定点坐标，半径取技能配置。接收端校验区域中心、时间和 CreateArea 节点。区域成员、被免控拒绝的待重试效果及原施法上下文仅纳入权威模拟摘要。布局调整后旧录像需要重新生成。
+**持续区域**　每项先写区域 ID，再按 AbilityId、AreaDefId、Center、Direction、End、SlotIndex、SourceId、Start 编码，含键共 41 字节。SlotIndex 用 Byte，SourceId 为实际施法单位的局内 ID。Center 和 Direction 分别锁定创建位置与朝向，半径和持续时间取 AreaDefId 指向的区域配置。接收端校验来源、技能槽、该技能对区域的引用、位置、朝向与起止时间。创建者离场后，区域按原定时刻结束，仍有效的 Buff 可继续引用原来源。区域成员、被免控拒绝的待重试效果及原施法上下文仅保留在权威模拟中。旧版联机快照不可混用。JSON 输入录像通过当前模拟重算世界状态，无需转换区域字段。
 
 **持续效果**　持有者的 `Buffs.States` 列表按局内 ID 递增，最多 32 项。每项按 AbilityId、BuffId、End、Id、Slot、SourceId、Stacks、Start 编码，共 32 字节。
 AbilityId 定位施加技能，BuffId 指向独立 Buff 配置，Id 标识局内实例。校验时检查该技能能否直接或经由其他 Buff 施加此效果。原先使用创建节点 ID 的快照与新结构不兼容，旧录像需要重新生成。Start、End 为生效和到期的逻辑秒数，区间左闭右开。嘲讽、恐惧与眩晕的 End 已按生效时的韧性缩短。刷新更新 End，保留 Id 和 Start。代理按列表还原表现，直接使用 Movement.Speed 中的有效移速。属性修正句柄和回调上下文只在权威模拟中维护。
 
 ## 当步事件
 
-每个非空载荷在所有席位之后写一个 Byte 的事件数，范围 0～128。每条 [BattleEvent](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleEvent.cs) 有 13 字节的公共部分。普攻出手共 17 字节，技能提交共 26 字节，近战或范围命中共 30 字节，弹道命中共 34 字节。
+每个非空载荷在英雄与世界状态之后写一个 Byte 的事件数，范围 0～128。每条 [BattleEvent](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleEvent.cs) 有 13 字节的公共部分。普攻出手共 17 字节，技能提交共 26 字节，近战或范围命中共 30 字节，弹道命中共 35 字节。
 
 | 字段 | 编码 | 约束 |
 | --- | --- | --- |
 | Type | Byte | 1 扣血、2 治疗、3 消耗法力、4 主动恢复法力、5 护盾吸收、6 免疫、7 格挡、8 死亡、9 复活、10 普攻出手、11 技能提交、12 技能命中 |
 | Source | UInt32 | 原始施加者 ID。直接修改资源或普通复活时为零 |
-| Target | UInt32 | 本局英雄实体 ID |
+| Target | UInt32 | 本局英雄或召唤物实体 ID |
 | Amount 或 ActionSequence | 4 字节 | 类型 1～5 为正的实际变化量，类型 6～9 必须为零。类型 10～12 发送非零 UInt32 动作序号。技能提交时来源和目标都是施法者，普攻出手和技能命中时两者不同 |
 | AbilityId | Int32 | 仅类型 10～12，实际出手、提交或命中的技能 ID |
 | Slot | Byte | 类型 11 为主动技能槽，类型 12 也允许 BasicAttack |
 | Point | 2 × Int32 | 仅类型 11、12。采用移动坐标精度。提交使用目标点或施法者位置，自定义圆心的范围命中使用查询中心，近战、普通范围、冲锋和追踪弹命中使用目标位置，直线弹命中使用扫掠接触点 |
-| NodeId | Int32 | 仅类型 12。近战、范围和冲锋命中为零，弹道命中指向来源技能图中的 CreateProjectile |
-| DestroyedProjectileId | UInt32 | 仅类型 12 且 NodeId 非零。命中导致弹道结束时为销毁的弹道 ID，继续弹射或穿透时为零 |
+| ProjectileDefId | Int32 | 仅类型 12。直接命中为零，弹道命中为技能所引用的弹道配置 ID |
+| ProjectileId | UInt32 | 仅弹道命中。非零局内实例 ID，穿透、弹射时保持不变 |
+| ProjectileDestroyed | Bool | 仅弹道命中。此次接触导致弹道销毁时为真，销毁表现使用接触位置 |
 
-外层对局 ID、帧号和从零开始的列表下标唯一确定一次反馈。Full 和 Delta 读取同一份按产生顺序冻结的结果。事件不参与差异继承。没有变更席位也没有事件时仅允许空 Delta。数量越界、未知类型、非法实体、数值与类型不符、截断和冗余字节均拒绝整帧。
+外层对局 ID、帧号和从零开始的列表下标唯一确定一次反馈。Full 和 Delta 读取同一份按产生顺序冻结的结果。事件不参与差异继承。英雄和世界状态均无变化且没有事件时仅允许空 Delta。数量越界、未知类型、非法实体、数值与类型不符、截断和冗余字节均拒绝整帧。
 
 例如实体 1 同一步扣血 200 后回满。席位掩码为零，仍然交付两条反馈。
 
@@ -177,8 +192,8 @@ AbilityId 定位施加技能，BuffId 指向独立 Buff 配置，Id 标识局内
 02 00 00 00 00 00 00 00 01 00 00 00 C8
 ```
 
-**字节预算**　发行布局 10 名英雄无持续区域、无持续效果、无覆盖、无弹道、无事件全量为 `2 + 10 × (24 + 40 + 26 + 44 + 23 + 5 + 10 + 12 + 16) + 1 = 2,003` 字节。每个持续区域和每个 Buff 各增加 32 字节，每个槽位覆盖增加 16 字节，每枚在途弹道增加 48 字节。
-事件区上限 `1 + 128 × 34 = 4,353` 字节，每席弹道列表差异上限为 `2 + 64 × (1 + 2 + 48) = 3,266` 字节。每席 Buff、区域、槽位覆盖列表差异上限分别为 `2 + 32 × 34 = 1,090`、`2 + 8 × 34 = 274`、`2 + 4 × 18 = 74` 字节。生成器按最大差异校验 `2 + 10 × (196 + 3,266 + 1,090 + 274 + 74 + 13) + 4,353 = 53,485` 字节。加上最长快照头共 53,510 字节。
+**字节预算**　发行布局 10 名英雄、所有集合为空且无事件时的全量为 `2 + 10 × (22 + 40 + 26 + 44 + 23 + 5 + 10 + 12 + 16) + 4 + 1 = 1,987` 字节。每个 Buff 增加 32 字节，每个槽位覆盖增加 16 字节。全量字典每条区域、离场来源、弹道和召唤物含键分别为 41、12、49 和 117 字节，数量另用 VarUInt32。
+事件区上限为 4,481 字节。四个字典完全替换时需要 `1 + 48 × 47`、`1 + 60 × 18`、`2 + 640 × 55`、`1 + 10 × 123` 字节。生成器按最大差异校验 `2 + 10 × (196 + 1,090 + 74 + 13) + 1 + 2,257 + 1,081 + 35,202 + 1,231 + 4,481 = 57,985` 字节。加上最长快照头共 58,010 字节。
 
 例如第 300 帧，时间 11,000,000 微秒，确认到序号 105，仅 2 号英雄生命变为 800，法力变为 450，无附加反馈，含头共 28 字节。
 
@@ -194,7 +209,7 @@ AC 02 00 00 00 00 00 A7 D8 C0 69 FF 01  快照头
 ## 玩法接入约定
 
 编辑器、Development Build 和 Debug 服务端额外编入 [调试属性](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleEntityAttributeComponent.Probe.cs)。
-属性组件共 76 个动态位，前 64 位占 8 字节，后 12 位占 2 字节。含持续效果、弹道、动作、动画和事件的最大业务载荷为 56,435 字节。
+属性组件共 71 个动态位，前 64 位占 8 字节，后 7 位占 1 字节。含持续效果、弹道、动作、动画和事件的最大业务载荷为 60,935 字节，距业务载荷上限还剩 480 字节。
 使用 [battle.debug.properties](../MobaDemo.md#战斗-gm-指令) 检查整数边界、枚举、定点数、向量、泛型值、嵌套结构、未标记成员及集合变化。
 检查依次执行非空全量、更新与扩容、缩容与删除、同帧撤销、清空、插入零值、恢复默认值。其他玩家仍按通常的差异链收包。
 

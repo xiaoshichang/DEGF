@@ -72,6 +72,11 @@ namespace Moba.Battle
             return new BattleMapSnapshot<TKey, TCodec, T, TState>(values);
         }
 
+        internal int Count => _values?.Count ?? 0;
+        internal TKey KeyAt(int index) => _values.Keys[index];
+        internal T ValueAt(int index) => _values.Values[index].Restore(default);
+        internal int IndexOf(TKey key) => _values?.IndexOfKey(key) ?? -1;
+
         internal void Restore(Dictionary<TKey, T> target)
         {
             if (_values.Count == 0)

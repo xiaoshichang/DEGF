@@ -38,32 +38,34 @@ namespace Moba.Client
                 {
                     continue;
                 }
-                var caster = _entities.GetHero(item.Source);
-                ref readonly var state = ref frame.Heroes[caster.Slot];
-                var ability = caster.Definition.Resolve(item.Slot, item.AbilityId);
+                var ability = ResolveSource(frame.World, item.Source.Value, item.Slot, item.AbilityId, out int seat);
+                ref readonly var state = ref frame.Heroes[seat];
+                bool summoned = frame.World.TrySummon(item.Source.Value, out var unit);
+                var action = summoned ? unit.Action : state.Action;
                 bool hit = item.Type == BattleEventType.SkillHit;
                 int target = -1;
                 if (hit || item.Type == BattleEventType.BasicAttackReleased)
                 {
-                    target = _entities.GetHero(item.Target).Slot;
+                    target = HeroSlot(item.Target.Value);
                 }
-                else if (state.Action.ActionSequence == item.ActionSequence && state.Action.TargetId != 0)
+                else if (action.ActionSequence == item.ActionSequence && action.TargetId != 0)
                 {
-                    target = HeroSlot(state.Action.TargetId);
+                    target = HeroSlot(action.TargetId);
                 }
                 var binding = _skills[ability.Id].Presentation;
                 string id = hit ? binding?.Hit : binding?.Commit;
-                if (item.NodeId != 0)
+                if (item.ProjectileDefId != 0)
                 {
-                    var projectile = Binding(ability.Id, item.NodeId);
+                    var projectile = _projectiles[item.ProjectileDefId].Presentation;
                     id = projectile?.Hit ?? projectile?.Active;
                 }
                 bool basic = item.Type == BattleEventType.BasicAttackReleased;
-                var pose = BattlePresentationPose.ToPose(basic ? state.Position : item.Point, state.Direction);
-                var host = item.NodeId != 0 ? CueHost.Projectile : item.Slot == AbilitySlot.BasicAttack ? CueHost.Attack : CueHost.Ability;
+                var position = summoned ? unit.Position : state.Position;
+                var pose = BattlePresentationPose.ToPose(basic ? position : item.Point, summoned ? unit.Direction : state.Direction);
+                var host = item.ProjectileDefId != 0 ? CueHost.Projectile : item.Slot == AbilitySlot.BasicAttack ? CueHost.Attack : CueHost.Ability;
                 Execute(id, new GameplayCueParameters(host,
-                    caster.Slot, caster.Slot, pose, pose.position, ability.Shape.Radius.ToFloat(), ability.Id, item.ActionSequence,
-                    target, item.NodeId, item.DestroyedProjectileId), now, restoring);
+                    seat, seat, pose, pose.position, ability.Shape.Radius.ToFloat(), ability.Id, item.ActionSequence,
+                    target, item.ProjectileDefId, item.ProjectileId), now, restoring);
             }
             // 联机首个逻辑步没有第 0 帧快照。只有从开局观看时才能从空状态推导首次激活。
             if (previous == null ? frame.FrameID != 1 : previous.FrameID + 1 != frame.FrameID)
@@ -105,7 +107,7 @@ namespace Moba.Client
                                 || completed && after.Position == action.Point;
                             if (completed)
                             {
-                                Execute(_phaseNodes[source.AbilityId].Presentation?.Land, source, now, restoring);
+                                Execute(_phaseBindings[source.AbilityId]?.Land, source, now, restoring);
                             }
                         }
                         if (!completed)
@@ -120,40 +122,40 @@ namespace Moba.Client
                             BattlePresentationPose.ToPose(after.Position, after.Direction)), now, restoring);
                     }
                 }
-                int oldArea = 0, newArea = 0;
-                while (oldArea < before.AreaCount || newArea < after.AreaCount)
+                ObserveBuffs(i, before, after, previous?.World ?? default, frame.World, now, restoring);
+            }
+            ObserveAreas(previous?.World ?? default, frame.World, now, restoring);
+            ObserveProjectiles(previous?.World ?? default, frame.World, frame, now, restoring);
+        }
+
+        private void ObserveAreas(in BattleWorldState before, in BattleWorldState after, double now, bool restoring)
+        {
+            int a = 0, b = 0;
+            while (a < before.AreaCount || b < after.AreaCount)
+            {
+                var old = a < before.AreaCount ? before.AreaAt(a) : default;
+                var next = b < after.AreaCount ? after.AreaAt(b) : default;
+                if (old.Id == next.Id)
                 {
-                    var left = oldArea < before.AreaCount ? before.Area(oldArea) : default;
-                    var right = newArea < after.AreaCount ? after.Area(newArea) : default;
-                    if (left.Id != right.Id)
-                    {
-                        bool added = left.Id == 0 || right.Id != 0 && right.Id < left.Id;
-                        var area = added ? right : left;
-                        Pulse(Find(Binding(area.AbilityId, area.NodeId)?.Active),
-                            added ? GameplayCueEvent.OnActive : GameplayCueEvent.Removed, AreaSource(i, area, after), now, restoring);
-                        if (added)
-                        {
-                            ++newArea;
-                        }
-                        else
-                        {
-                            _areaOrigins.Remove(area.Id);
-                            ++oldArea;
-                        }
-                    }
-                    else
-                    {
-                        ++oldArea;
-                        ++newArea;
-                    }
+                    ++a;
+                    ++b;
+                    continue;
                 }
-                ObserveBuffs(i, before, after, now, restoring);
-                ObserveProjectiles(i, before, after, frame, now, restoring);
+                bool entered = old.Id == 0 || next.Id != 0 && next.Id < old.Id;
+                if (entered) ++b;
+                else ++a;
+
+                var area = entered ? next : old;
+                var cue = Find(_areas[area.AreaDefId].Presentation?.Active);
+                // 移除时来源可能已经随最后一个区域一起离场，必须从前一帧解析。
+                Pulse(cue, entered ? GameplayCueEvent.OnActive : GameplayCueEvent.Removed,
+                    AreaSource(entered ? after : before, area), now, restoring);
             }
         }
 
         // 按 ID 比较单个 Buff。共享 Cue 只合并持续生命周期，刷新和显式 remove 仍逐个触发。
-        private void ObserveBuffs(int slot, in BattleHeroState before, in BattleHeroState after, double now, bool restoring)
+        private void ObserveBuffs(int slot, in BattleHeroState before, in BattleHeroState after,
+            in BattleWorldState previous, in BattleWorldState current, double now, bool restoring)
         {
             int a = 0, b = 0;
             while (a < before.BuffCount || b < after.BuffCount)
@@ -180,7 +182,8 @@ namespace Moba.Client
                 {
                     continue;
                 }
-                var source = BuffSource(slot, buff, BattlePresentationPose.ToPose(after.Position, after.Direction));
+                var source = BuffSource(removed ? previous : current, slot, buff,
+                    BattlePresentationPose.ToPose(after.Position, after.Direction));
                 foreach (var binding in layers)
                 {
                     if (!entered && !removed)
@@ -236,14 +239,14 @@ namespace Moba.Client
             return default;
         }
 
-        private void ObserveProjectiles(int slot, in BattleHeroState before, in BattleHeroState after,
+        private void ObserveProjectiles(in BattleWorldState before, in BattleWorldState after,
             BattleFrameState frame, double now, bool restoring)
         {
             int a = 0, b = 0;
             while (a < before.ProjectileCount || b < after.ProjectileCount)
             {
-                var old = a < before.ProjectileCount ? before.Projectile(a) : default;
-                var next = b < after.ProjectileCount ? after.Projectile(b) : default;
+                var old = a < before.ProjectileCount ? before.ProjectileAt(a) : default;
+                var next = b < after.ProjectileCount ? after.ProjectileAt(b) : default;
                 if (old.Id == next.Id)
                 {
                     ++a;
@@ -262,39 +265,42 @@ namespace Moba.Client
                 var shot = entered ? next : old;
                 var cue = ProjectileCue(shot);
                 var phase = entered ? GameplayCueEvent.OnActive : GameplayCueEvent.Removed;
-                string destroy = !entered && shot.NodeId != 0 ?
-                    Binding(shot.AbilityId, shot.NodeId)?.Destroy : null;
+                string destroy = !entered ?
+                    _projectiles[shot.ProjectileDefId].Presentation?.Destroy : null;
                 if ((cue == null || cue.Actions(phase).Length == 0) && string.IsNullOrEmpty(destroy))
                 {
                     continue;
                 }
+                var ability = ResolveSource(entered ? after : before, shot.SourceId, shot.Slot, shot.AbilityId, out int slot);
                 var point = shot.Position;
                 var direction = shot.Step;
                 if (shot.TargetId != 0)
                 {
-                    ref readonly var target = ref frame.Heroes[HeroSlot(shot.TargetId)];
-                    direction = target.Position - point;
+                    var target = Destination(shot.TargetId, frame.Heroes, after, point);
+                    direction = target - point;
                     if (!entered)
                     {
-                        point = ProjectilePosition(shot, after, target,
-                            _entities.HeroAt(slot).Definition.Resolve(shot.Slot, shot.AbilityId).Graph.ProjectileSpeed(shot.NodeId), 1);
+                        point = FixedVector2.MoveTowards(point, target, ability.Graph.GetProjectile(shot.ProjectileDefId).Speed / BattleInstance.FrameRate);
                     }
                 }
                 else if (!entered)
                 {
                     point += shot.Step;
+                }
+                if (!entered)
+                {
                     foreach (ref readonly var ev in frame.Events)
                     {
-                        if (ev.DestroyedProjectileId == shot.Id && ev.Source == _entities.HeroAt(slot).EntityId &&
-                            ev.ActionSequence == shot.ActionSequence && ev.NodeId == shot.NodeId)
+                        if (ev.ProjectileDestroyed && ev.ProjectileId == shot.Id && ev.Source.Value == shot.SourceId &&
+                            ev.ActionSequence == shot.ActionSequence && ev.ProjectileDefId == shot.ProjectileDefId)
                         {
                             point = ev.Point;
                             break;
                         }
                     }
                 }
-                var pose = BattlePresentationPose.ToPose(point, direction == FixedVector2.Zero ? after.Direction : direction);
-                var source = ProjectileSource(slot, shot, pose);
+                var pose = BattlePresentationPose.ToPose(point, direction == FixedVector2.Zero ? frame.Heroes[slot].Direction : direction);
+                var source = ProjectileSource(slot, ability, shot, pose);
                 Pulse(cue, phase, source, now, restoring);
                 if (!entered)
                 {
@@ -317,7 +323,6 @@ namespace Moba.Client
             }
             _instant.Clear();
             _ownerOrigins.Clear();
-            _areaOrigins.Clear();
         }
 
         // 跳转只补采样仍可见的视觉动作。过往声音、自定义回调和震屏不重发。
@@ -345,17 +350,6 @@ namespace Moba.Client
             for (int slot = 0; slot < heroes.Length; ++slot)
             {
                 ref readonly var state = ref heroes[slot];
-                // 区域的创建可能早于瞬时动作回溯窗口，直接读取创建帧恢复朝向。
-                for (int i = 0; i < state.AreaCount; ++i)
-                {
-                    var area = state.Area(i);
-                    if (!_areaOrigins.ContainsKey(area.Id))
-                    {
-                        ulong start = (ulong)FixedMath.Ceil(area.Start * BattleInstance.FrameRate).ToLong();
-                        var direction = replay.ReadState(start).Heroes[slot].Direction;
-                        _areaOrigins.Add(area.Id, BattlePresentationPose.ToPose(area.Center, direction));
-                    }
-                }
                 // 共享 Cue 可能比当前所有来源都早。沿各来源生效前一帧回溯，无需重放沿途事件。
                 for (int i = 0; i < state.BuffCount; ++i)
                 {

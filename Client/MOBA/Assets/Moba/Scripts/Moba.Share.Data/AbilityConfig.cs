@@ -163,26 +163,35 @@ namespace Moba.Share.Data
                 throw new InvalidDataException("Charge 和 Toggle 标签必须与输入方式匹配。");
             }
             Conflict?.Validate(this, tags);
-            // 引用独立 Buff 的图需要等整套配置就绪，再按当前数据目录编译。
-            static bool ReferencesBuff(AbilityNodeConfig n) =>
-                n?.Type is nameof(AbilityNodeKind.CreateBuff) or nameof(AbilityNodeKind.ReadBuff) or nameof(AbilityNodeKind.RemoveBuff);
-            if (Graph?.Nodes != null && Array.Exists(Graph.Nodes, ReferencesBuff))
+            // 独立配置在加载完整个数据目录后解析，单文件保存也必须有有效的引用。
+            bool needsDefinitions = false;
+            foreach (var node in Graph?.Nodes ?? Array.Empty<AbilityNodeConfig>())
             {
-                if (Array.Exists(Graph.Nodes, n => ReferencesBuff(n) && n.BuffId <= 0))
+                switch (node?.Type)
                 {
-                    throw new InvalidDataException("创建、读取或移除 Buff 必须指定独立配置的 buffId。");
+                    case nameof(AbilityNodeKind.CreateBuff):
+                    case nameof(AbilityNodeKind.ReadBuff):
+                    case nameof(AbilityNodeKind.RemoveBuff):
+                        if (node.BuffId <= 0) throw new InvalidDataException($"节点 {node.Id} 必须指定 buffId。");
+                        break;
+                    case nameof(AbilityNodeKind.CreateProjectile):
+                        if (node.ProjectileId <= 0) throw new InvalidDataException($"节点 {node.Id} 必须指定 projectileId。");
+                        break;
+                    case nameof(AbilityNodeKind.CreateArea):
+                        if (node.AreaId <= 0) throw new InvalidDataException($"节点 {node.Id} 必须指定 areaId。");
+                        break;
+                    default:
+                        continue;
                 }
+                needsDefinitions = true;
             }
-            else if (Graph != null)
-            {
-                Graph.Build(this, null);
-            }
+            if (!needsDefinitions) Graph?.Build(this, null, null);
         }
 
         internal static bool ValidNumber(double value) =>
             value >= 0 && value <= int.MaxValue / 10000.0 && Math.Round(value, 4) == value;
 
-        public Ability CreateAbility(IReadOnlyDictionary<int, BuffGraphDefinition> buffs)
+        public Ability CreateAbility(IReadOnlyDictionary<int, BuffGraphDefinition> buffs, SkillObjectDefinitions objects)
         {
             BuffGraphDefinition Resolve(int id)
             {
@@ -201,7 +210,7 @@ namespace Moba.Share.Data
             };
             return new Ability(Id, Enum.Parse<AbilityTargetType>(TargetType), Enum.Parse<AbilityOutOfRangePolicy>(OutOfRangePolicy),
                 trigger, (FixedPoint)CastRange, ManaCost, (FixedPoint)CooldownSeconds, (FixedPoint)CastPointSeconds,
-                (FixedPoint)RecoverySeconds, MaxCharges, (FixedPoint)RechargeSeconds, Shape.Build(), ResolveTags(), Graph?.Build(this, Resolve),
+                (FixedPoint)RecoverySeconds, MaxCharges, (FixedPoint)RechargeSeconds, Shape.Build(), ResolveTags(), Graph?.Build(this, Resolve, objects),
                 ManaCostTiming, CooldownStartTiming, IsBasicAttack ? Enum.Parse<BasicAttackType>(AttackType) : null);
         }
     }

@@ -97,10 +97,19 @@ namespace Moba.Battle
 
         private void ValidateSource(BattleEffectContext context)
         {
-            if (context.Instigator.IsValid && !_entities.TryGetEntity(context.Instigator, out _))
+            if (!context.Instigator.IsValid) return;
+            if (_entities.TryGetEntity(context.Instigator, out var source))
             {
-                throw new ArgumentException("Unknown settlement source.");
+                var owner = source is BattleSummon summon ? summon.OwnerId : source.Id;
+                if (owner == context.OwnerId) return;
             }
+            else if (Battle.GetSystem<BattleWorldSnapshotSystem>().World.TryOrigin(context.Instigator.Value, out var origin)
+                && origin.OwnerId == context.OwnerId.Value)
+            {
+                // 离场后仍可由上一帧在途弹道结算，保留出手时的归属。
+                return;
+            }
+            throw new ArgumentException("Unknown settlement source.");
         }
 
         internal void Enqueue(BattleHero actor, BattleCombatInput input)
@@ -240,8 +249,47 @@ namespace Moba.Battle
 
         public override void FixedTick(in FixedFrameContext context)
         {
+            Battle.GetSystem<BattleSummonSystem>().PrepareSettlement();
             Resolve(Battle.Time);
-            Battle.GetSystem<BattleProjectileSystem>().Publish();
+            Battle.GetSystem<BattleSummonSystem>().Commit();
+        }
+
+        internal void ClearUnit(BattleUnit unit)
+        {
+            Battle.GetSystem<BattleProjectileSystem>().InvalidateTarget(unit.Id);
+            unit.Action.End();
+            unit.Controls.Clear();
+            unit.Intent.Clear();
+            unit.Movement.Stop();
+            unit.Movement.IsBlocked = false;
+            unit.Shield.Clear();
+            unit.Collision.SetEnabled(false);
+            if (Battle.Time == 0)
+            {
+                unit.Animation.SetInitialDeath();
+            }
+            foreach (var entity in _entities.Entities)
+            {
+                if (entity is not BattleUnit other)
+                {
+                    continue;
+                }
+                if (other.Action.Instance is AbilityInstance instance && instance.Target.EntityId == unit.Id
+                    && other.Action.Current.Phase == AbilityPhase.Windup)
+                {
+                    other.Action.End();
+                }
+                if (other.Intent.TargetId != unit.Id.Value && other.Intent.SecondTargetId != unit.Id.Value)
+                {
+                    continue;
+                }
+                other.Intent.AbilityIntent = null;
+                other.Movement.LastChaseFailure = BattleChaseFailure.TargetInvalid;
+                if (other.Movement.Control == BattleMovementControl.Chase)
+                {
+                    other.Movement.Stop();
+                }
+            }
         }
 
         internal void Resolve(FixedPoint now)
@@ -263,7 +311,11 @@ namespace Moba.Battle
                 }
                 // OnRemove 可以提交新的结算，仍计入同一步的链长限制。
                 while (cleaned < _pendingDeaths.Count)
-                    Battle.GetSystem<BattleBuffSystem>().RemoveOnDeath(_pendingDeaths[cleaned++].Id);
+                {
+                    var dying = _pendingDeaths[cleaned++];
+                    Battle.GetSystem<BattleBuffSystem>().RemoveOnDeath(dying.Id);
+                    if (dying is BattleHero) Battle.GetSystem<BattleSummonSystem>().OwnerDied(dying.Id);
+                }
             } while (_queue.Count > 0);
             foreach (var unit in _pendingDeaths)
             {
@@ -274,40 +326,7 @@ namespace Moba.Battle
                     killingBlow.ConfirmedKill();
                     killingBlow.ConfirmedKill = null;
                 }
-                Battle.GetSystem<BattleProjectileSystem>().InvalidateTarget(unit.Id);
-                unit.Action.End();
-                unit.Controls.Clear();
-                unit.Intent.Clear();
-                unit.Movement.Stop();
-                unit.Movement.IsBlocked = false;
-                unit.Shield.Clear();
-                unit.Collision.SetEnabled(false);
-                if (now == 0)
-                {
-                    unit.Animation.SetInitialDeath();
-                }
-                foreach (var entity in _entities.Entities)
-                {
-                    if (entity is not BattleUnit other)
-                    {
-                        continue;
-                    }
-                    if (other.Action.Instance is AbilityInstance instance && instance.Target.EntityId == unit.Id
-                        && other.Action.Current.Phase == AbilityPhase.Windup)
-                    {
-                        other.Action.End();
-                    }
-                    if (other.Intent.TargetId != unit.Id.Value && other.Intent.SecondTargetId != unit.Id.Value)
-                    {
-                        continue;
-                    }
-                    other.Intent.AbilityIntent = null;
-                    other.Movement.LastChaseFailure = BattleChaseFailure.TargetInvalid;
-                    if (other.Movement.Control == BattleMovementControl.Chase)
-                    {
-                        other.Movement.Stop();
-                    }
-                }
+                ClearUnit(unit);
             }
             _pendingDeaths.Clear();
             Battle.GetSystem<BattleBuffSystem>().Publish();

@@ -27,6 +27,8 @@ namespace Moba.Battle
         [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAnimationState Previous { get; private set; }
 
+        internal void RestoreSummon(BattleAnimationState state) => Current = state;
+
         internal void SetInitialDeath() => Current = new BattleAnimationState { Sequence = 1, Type = BattleAnimationType.Death };
 
         internal void Update(BattleAnimationType type, FixedPoint startTime, uint actionSequence = 0)

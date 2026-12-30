@@ -1,0 +1,13 @@
+{
+  "id": 10020101,
+  "name": "贯阵神箭",
+  "type": "Linear",
+  "speed": 18,
+  "range": 14,
+  "width": 0.36,
+  "limit": 3,
+  "presentation": {
+    "active": "Cue.Projectile.PiercingArrow",
+    "hit": "Cue.Projectile.PiercingArrow.Hit"
+  }
+}

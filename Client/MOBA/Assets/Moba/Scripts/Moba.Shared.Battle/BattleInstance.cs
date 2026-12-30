@@ -28,6 +28,7 @@ namespace Moba.Battle
             }
             GetSystem<BattleSettlementSystem>().Resolve(0);
             Events.Clear();
+            GetSystem<BattleWorldSnapshotSystem>().Publish();
         }
 
         public bool IsInitialized { get; private set; }
@@ -62,6 +63,8 @@ namespace Moba.Battle
                 RegisterSystem(new BattleManaSystem());
                 RegisterSystem(new BattleBuffSystem());
             }
+            RegisterSystem(new BattleSummonSystem());
+            RegisterSystem(new BattleWorldSnapshotSystem());
             RegisterSystem(input);
             RegisterSystem(new BattleIntentSystem());
             if (initialMode == BattleEntitySimulationMode.Authority)
@@ -137,6 +140,10 @@ namespace Moba.Battle
                 throw new InvalidOperationException("A complete frame from the active battle is required.");
             }
             bool restored = false;
+            if (mode == BattleEntitySimulationMode.Proxy)
+            {
+                GetSystem<BattleWorldSnapshotSystem>().ApplyProxy(state.World);
+            }
             var entities = GetSystem<BattleEntitySystem>().Entities;
             for (int i = 0; i < entities.Count; ++i)
             {
@@ -161,7 +168,11 @@ namespace Moba.Battle
                 {
                     _systems[i].FixedTick(context);
                 }
-                Events?.Complete();
+                if (Events != null)
+                {
+                    Events.Complete();
+                    GetSystem<BattleWorldSnapshotSystem>().Publish();
+                }
                 CurrentFrameID = context.FrameID;
             }
             finally

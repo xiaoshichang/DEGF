@@ -323,12 +323,18 @@ namespace Moba.Client
         private void MarkTarget(ClientBattle battle, TMP_Text label, BattleEntityId id, string text, float remaining)
         {
             var mark = (RectTransform)label.transform.parent;
-            if (id.IsValid && battle.Battle.GetSystem<BattleEntitySystem>().TryGetEntity(id, out var entity))
+            if (id.IsValid && battle.Presentation.Entities.TryView(id, out var view))
             {
-                int slot = ((BattleHero)entity).Seat.SeatId - 1;
-                var plate = _billboards.Plates[slot];
+                int slot = view is BattlePresentationHeroView hero ? hero.Slot : -1;
+                var plate = slot >= 0 ? _billboards.Plates[slot] : ((BattlePresentationSummonView)view).Plate;
+                if (plate == null)
+                {
+                    mark.gameObject.SetActive(false);
+                    return;
+                }
+                float height = slot >= 0 ? _billboards.Height(slot) : plate.rect.height + (((BattlePresentationSummonView)view).StatusIcons.Count > 0 ? 31 : 0);
                 label.SetText(text, remaining);
-                mark.anchoredPosition = plate.anchoredPosition + Vector2.up * (_billboards.Height(slot) + mark.rect.height * .5f + 2);
+                mark.anchoredPosition = plate.anchoredPosition + Vector2.up * (height + mark.rect.height * .5f + 2);
                 mark.gameObject.SetActive(plate.gameObject.activeSelf);
             }
             else

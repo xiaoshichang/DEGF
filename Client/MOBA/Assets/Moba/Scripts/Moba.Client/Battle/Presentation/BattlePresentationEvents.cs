@@ -11,15 +11,13 @@ namespace Moba.Client
         internal readonly struct Feedback
         {
             internal readonly BattleEventId Id;
-            internal readonly int Slot;
             internal readonly BattleEvent Event;
             private readonly Vector2 _start;
             private readonly Vector2 _travel;
 
-            internal Feedback(BattleEventId id, int slot, BattleEvent item, Vector2 start)
+            internal Feedback(BattleEventId id, BattleEvent item, Vector2 start)
             {
                 Id = id;
-                Slot = slot;
                 Event = item;
                 _start = start;
                 _travel = new Vector2(Random.Range(4f, 9f),
@@ -38,11 +36,8 @@ namespace Moba.Client
         }
 
         private readonly List<Feedback> _active = new();
-        private BattlePresentationEntityViews _entities;
         internal IReadOnlyList<Feedback> Active => _active;
         internal double Seconds { get; private set; }
-
-        internal void Init(BattlePresentationEntityViews entities) => _entities = entities;
 
         internal void Play(BattleFrameState frame)
         {
@@ -57,15 +52,14 @@ namespace Moba.Client
                 {
                     continue;
                 }
-                int slot = _entities.GetHero(item.Target).Slot;
                 bool downward = item.Type is BattleEventType.HealthLost or BattleEventType.ShieldAbsorbed;
-                var start = ChooseStart(slot, downward, frame.FrameID / (double)BattleInstance.FrameRate);
-                _active.Add(new Feedback(new BattleEventId(frame.BattleId, frame.FrameID, i), slot, item, start));
+                var start = ChooseStart(item.Target, downward, frame.FrameID / (double)BattleInstance.FrameRate);
+                _active.Add(new Feedback(new BattleEventId(frame.BattleId, frame.FrameID, i), item, start));
             }
         }
 
         // 横向始终贴近胸口。沿 Y 轴从近到远分段随机取点，优先保留一个数字的间距。
-        private Vector2 ChooseStart(int slot, bool downward, double seconds)
+        private Vector2 ChooseStart(BattleEntityId target, bool downward, double seconds)
         {
             const float spacing = 20f;
             float x = Random.Range(2f, 7f);
@@ -84,7 +78,7 @@ namespace Moba.Client
                     {
                         break;
                     }
-                    if (other.Slot != slot)
+                    if (other.Event.Target != target)
                     {
                         continue;
                     }
@@ -117,11 +111,10 @@ namespace Moba.Client
 
         internal void Clear() => _active.Clear();
 
-        /// <summary>清理本局可见反馈及席位引用。</summary>
+        /// <summary>清理本局可见反馈。</summary>
         internal void UnInit()
         {
             Clear();
-            _entities = null;
             Seconds = 0;
         }
     }

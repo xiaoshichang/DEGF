@@ -29,12 +29,8 @@
         "type": "CreateProjectile",
         "x": 304,
         "y": 24,
-        "projectileType": "Tracking",
-        "speed": 18,
         "onHit": 5,
-        "presentation": {
-          "active": "Cue.Projectile.PeaceCurse"
-        }
+        "projectileId": 10030201
       },
       {
         "id": 5,

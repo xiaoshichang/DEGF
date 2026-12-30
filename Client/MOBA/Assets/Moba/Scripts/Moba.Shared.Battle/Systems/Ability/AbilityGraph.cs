@@ -12,7 +12,7 @@ namespace Moba.Battle
         private readonly AbilityGraphDefinition _definition;
         public AbilityContext Context { get; }
 
-        internal AbilityGraph(BattleHero caster, AbilitySpec spec, BattleTarget target)
+        internal AbilityGraph(BattleUnit caster, AbilitySpec spec, BattleTarget target)
         {
             _definition = spec.Ability.Graph;
             Context = new AbilityContext(caster, spec, target);
@@ -68,7 +68,7 @@ namespace Moba.Battle
         internal readonly BattleArea Area;
         public BuffContext Context { get; }
 
-        public BuffGraph(BuffGraphDefinition definition, BattleHero caster, BattleEntityId owner,
+        public BuffGraph(BuffGraphDefinition definition, BattleUnit caster, BattleEntityId owner,
             BattleEffectContext origin, GraphValue[] inputs, FixedPoint searchRange = default)
         {
             definition.ValidateStandalone();
@@ -225,7 +225,7 @@ namespace Moba.Battle
         internal readonly BuffGraph Graph;
         internal BuffGraphDefinition Data => Graph.Definition;
 
-        internal readonly BattleHero Owner;
+        internal readonly BattleUnit Owner;
         internal ulong ShieldHandle;
         internal AddShieldNode ShieldNode;
         internal BattleStatusRule ControlRule => Data.Control is BattleStatusKind kind ? Owner.Definition.ConflictRules[kind] : null;
@@ -296,7 +296,7 @@ namespace Moba.Battle
             return true;
         }
 
-        internal BuffInstance(uint id, BattleHero owner, BuffGraph graph, FixedPoint now, FixedPoint duration)
+        internal BuffInstance(uint id, BattleUnit owner, BuffGraph graph, FixedPoint now, FixedPoint duration)
         {
             Owner = owner;
             Id = id;
@@ -349,13 +349,13 @@ namespace Moba.Battle
     /// <summary>按创建顺序推进。启用同源合并时按施加者、持有者和 Buff ID 匹配。</summary>
     public sealed class BattleBuffSystem : BattleSystem
     {
-        internal const int MaxPerHero = 32;
+        internal const int MaxPerUnit = 32;
         private readonly List<BuffInstance> _active = new();
         public IReadOnlyList<BuffInstance> Active => _active;
         internal uint LastId { get; private set; }
 
         // 先判免控和韧性，再创建或刷新整份 Buff。控制打断举盾等动作后，既定到期时间保持不变。
-        private static FixedPoint Duration(BattleHero owner, BuffGraphDefinition data)
+        private static FixedPoint Duration(BattleUnit owner, BuffGraphDefinition data)
         {
             if (data.Control.HasValue && owner.Controls.IsImmune)
             {
@@ -364,7 +364,7 @@ namespace Moba.Battle
             return data.ScalesWithTenacity ? data.Duration * (1 - owner.Attributes.Tenacity.CurrentValue) : data.Duration;
         }
 
-        internal void Apply(BattleHero owner, BuffGraph graph, FixedPoint now)
+        internal void Apply(BattleUnit owner, BuffGraph graph, FixedPoint now)
         {
             var cast = graph.Context.Cast;
             if (graph.Binding == BuffLifetimeBinding.Action && (cast.Caster.Action.Instance?.Context != cast ||
@@ -401,7 +401,7 @@ namespace Moba.Battle
                     return;
                 }
             }
-            if (count >= MaxPerHero)
+            if (count >= MaxPerUnit)
             {
                 if (graph.Binding == BuffLifetimeBinding.Action && owner == cast.Caster)
                 {
@@ -426,7 +426,7 @@ namespace Moba.Battle
             graph.Apply();
         }
 
-        internal bool HasTag(BattleHero owner, BattleTag tag)
+        internal bool HasTag(BattleUnit owner, BattleTag tag)
         {
             foreach (var buff in _active)
             {
@@ -438,7 +438,7 @@ namespace Moba.Battle
             return false;
         }
 
-        internal void Absorb(BattleHero owner, BattleDamageResult result)
+        internal void Absorb(BattleUnit owner, BattleDamageResult result)
         {
             foreach (var entry in result.Absorptions)
             {
@@ -453,7 +453,7 @@ namespace Moba.Battle
             }
         }
 
-        internal void ExitArea(BattleArea area, BattleHero owner)
+        internal void ExitArea(BattleArea area, BattleUnit owner)
         {
             for (int i = _active.Count - 1; i >= 0; --i)
             {
@@ -509,7 +509,7 @@ namespace Moba.Battle
         }
 
         // 独立实例也可以查询。按创建顺序取第一份，读取和移除使用同一匹配规则。
-        internal BuffInstance Find(BattleHero owner, BattleHero caster, int buffId)
+        internal BuffInstance Find(BattleUnit owner, BattleUnit caster, int buffId)
         {
             foreach (var buff in _active)
             {
@@ -558,7 +558,7 @@ namespace Moba.Battle
             Dispatch(attack.Caster.Id, BuffCallback.BuffBasicAttackRecoveryStartSeq, attack,
                 static (graph, release) => graph.OnBasicAttackRecoveryStart(release));
 
-        internal void OnAbilityCommit(BattleHero owner, AbilitySpec spec) =>
+        internal void OnAbilityCommit(BattleUnit owner, AbilitySpec spec) =>
             Dispatch(owner.Id, BuffCallback.BuffAbilityCommitSeq, spec, static (graph, ability) => graph.OnAbilityCommit(ability));
 
         internal void OnDamageTaken(BattleDamageResult result) =>
@@ -585,15 +585,15 @@ namespace Moba.Battle
         {
             foreach (var entity in Battle.GetSystem<BattleEntitySystem>().Entities)
             {
-                if (entity is BattleHero hero)
+                if (entity is BattleUnit unit)
                 {
-                    hero.Abilities.Buffs.Clear();
-                    hero.Abilities.CaptureOverrides();
+                    unit.Buffs.States.Clear();
+                    unit.Abilities.CaptureOverrides();
                 }
             }
             foreach (var buff in _active)
             {
-                buff.Owner.Abilities.Buffs.Add(buff.Capture());
+                buff.Owner.Buffs.States.Add(buff.Capture());
             }
         }
 

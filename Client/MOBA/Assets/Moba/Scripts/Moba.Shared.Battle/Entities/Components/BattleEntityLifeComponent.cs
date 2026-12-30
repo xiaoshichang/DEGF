@@ -100,15 +100,15 @@ namespace Moba.Battle
             State = BattleLifeState.PendingDeath;
             _lethalSource = context;
             _lethalDamage = damage;
-            Owner.Battle.GetSystem<BattleSettlementSystem>().MarkLethal((BattleHero)Owner);
+            Owner.Battle.GetSystem<BattleSettlementSystem>().MarkLethal((BattleUnit)Owner);
         }
 
-        internal void ConfirmDeath(FixedPoint now)
+        internal void ConfirmDeath(FixedPoint now, FixedPoint respawnTime)
         {
             LastDeath = new BattleDeathRecord(_lethalSource, now, _lethalDamage);
             _lethalDamage = null;
             State = BattleLifeState.Dead;
-            RespawnTime = now + 8;
+            RespawnTime = respawnTime;
             Defenses.Clear();
             Owner.Battle.Events.ConfirmDeath(new BattleEvent(BattleEventType.Death, Owner.Id, 0, LastDeath.Value.Context.Instigator));
         }

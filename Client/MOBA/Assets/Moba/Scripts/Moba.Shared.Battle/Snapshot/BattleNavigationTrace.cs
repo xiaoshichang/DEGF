@@ -24,11 +24,14 @@ namespace Moba.Battle
             using var replay = BattleCase.Load(source, variant).Simulate(definitions, map, (battle, frame) =>
             {
                 var state = frame.State;
-                int seat = 0;
                 foreach (var entity in battle.GetSystem<BattleEntitySystem>().Entities)
                 {
-                    var hero = (BattleHero)entity;
-                    ref readonly var h = ref state.Heroes[seat++];
+                    if (entity is not BattleHero hero)
+                    {
+                        continue;
+                    }
+                    int seat = hero.Seat.SeatId;
+                    ref readonly var h = ref state.Heroes[seat - 1];
                     var movement = hero.Movement;
                     var line = new StringBuilder($"step={state.FrameID} seat={seat} position={new NavPoint(h.Position)}");
                     line.Append($" control={movement.Control} target={h.LockedTargetId} traveled={movement.State.Traveled.Raw} path=");

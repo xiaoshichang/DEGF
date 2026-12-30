@@ -89,7 +89,7 @@ namespace Moba.Battle
 
         internal override bool Move(BattleInstance battle, BattleEntitySystem entities, FixedPoint distance)
         {
-            if (!entities.TryGetEntity(Target, out var entity) || entity is not BattleHero target ||
+            if (!entities.TryGetEntity(Target, out var entity) || entity is not BattleUnit target ||
                 !BattleTargetRules.IsSelectable(target))
             {
                 return false;
@@ -122,7 +122,7 @@ namespace Moba.Battle
     /// <summary>按发射顺序统一编号、推进、回收和发布。发射步停在出手点。</summary>
     public sealed class BattleProjectileSystem : BattleSystem
     {
-        internal const int MaxPerHero = 64;
+        internal const int MaxPerUnit = 64;
         private readonly List<BattleProjectile> _active = new();
         private BattleEntitySystem _entities;
 
@@ -133,14 +133,14 @@ namespace Moba.Battle
 
         private bool HasSpace(BattleEntityId owner)
         {
-            if (_active.Count < MaxPerHero)
+            if (_active.Count < MaxPerUnit)
             {
                 return true;
             }
             int count = 0;
             foreach (var shot in _active)
             {
-                if (shot.Origin.Instigator == owner && ++count == MaxPerHero)
+                if (shot.Origin.Instigator == owner && ++count == MaxPerUnit)
                 {
                     return false;
                 }
@@ -203,15 +203,15 @@ namespace Moba.Battle
             var entities = _entities.Entities;
             for (int i = 0; i < entities.Count; ++i)
             {
-                if (entities[i] is BattleHero hero)
+                if (entities[i] is BattleUnit unit)
                 {
-                    hero.Abilities.Projectiles.Clear();
+                    unit.Abilities.Projectiles.Clear();
                 }
             }
 
             foreach (var shot in _active)
             {
-                var source = (BattleHero)_entities.GetEntity(shot.Origin.Instigator);
+                var source = (BattleUnit)_entities.GetEntity(shot.Origin.Instigator);
                 source.Abilities.Projectiles.Add(new BattleProjectileState
                 {
                     Id = shot.Id, ActionSequence = shot.Origin.ActionSequence, TargetId = shot.Target.Value,

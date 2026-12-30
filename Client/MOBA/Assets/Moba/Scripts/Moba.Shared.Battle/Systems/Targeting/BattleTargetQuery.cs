@@ -23,7 +23,7 @@ namespace Moba.Battle
             IncludeSelf = includeSelf;
         }
 
-        public static BattleTargetQuery BasicAttack(BattleHero source)
+        public static BattleTargetQuery BasicAttack(BattleUnit source)
         {
             var radius = FixedMath.Max(source.Abilities[AbilitySlot.BasicAttack].CastRange, source.Definition.ConflictRules.BasicAttackAcquireRange);
             return new BattleTargetQuery(source.Id, source.Transform.Position, radius, BattleTargetRelation.Enemy);

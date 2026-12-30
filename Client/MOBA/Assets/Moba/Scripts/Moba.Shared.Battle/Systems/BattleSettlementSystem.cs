@@ -9,8 +9,8 @@ namespace Moba.Battle
     public sealed class BattleSettlementSystem : BattleSystem
     {
         private readonly Queue<Action<FixedPoint>> _queue = new();
-        private readonly List<BattleHero> _pendingDeaths = new();
-        internal void MarkLethal(BattleHero hero) => _pendingDeaths.Add(hero);
+        private readonly List<BattleUnit> _pendingDeaths = new();
+        internal void MarkLethal(BattleUnit unit) => _pendingDeaths.Add(unit);
         private readonly List<BattleDamageResult> _damage = new();
         private readonly List<BattleHealResult> _healing = new();
         public IReadOnlyList<BattleDamageResult> DamageResults => _damage;
@@ -54,7 +54,7 @@ namespace Moba.Battle
         }
 
         // 创建时已捕获输入，到队首时检查之前的伤害是否已击杀持有者。
-        internal void Enqueue(BattleHero owner, BuffGraph graph)
+        internal void Enqueue(BattleUnit owner, BuffGraph graph)
         {
             _queue.Enqueue(now =>
             {
@@ -169,7 +169,7 @@ namespace Moba.Battle
         private void ResolveDamage(BattleDamageRequest request, FixedPoint now, Action<BattleDamageResult> applied)
         {
             _entities.TryGetEntity(request.Target, out var entity);
-            var target = entity as BattleHero;
+            var target = entity as BattleUnit;
             var result = new BattleDamageResult
             {
                 Request = request, HitTime = now, HealthBefore = target?.Resources.CurrentHealth ?? 0,
@@ -216,7 +216,7 @@ namespace Moba.Battle
         private void Heal(BattleHealRequest request, FixedPoint now, BattleEvent? hit = null)
         {
             _entities.TryGetEntity(request.Target, out var entity);
-            var target = entity as BattleHero;
+            var target = entity as BattleUnit;
             var result = new BattleHealResult
             {
                 Request = request, HitTime = now, HealthBefore = target?.Resources.CurrentHealth ?? 0,
@@ -265,39 +265,39 @@ namespace Moba.Battle
                 while (cleaned < _pendingDeaths.Count)
                     Battle.GetSystem<BattleBuffSystem>().RemoveOnDeath(_pendingDeaths[cleaned++].Id);
             } while (_queue.Count > 0);
-            foreach (var hero in _pendingDeaths)
+            foreach (var unit in _pendingDeaths)
             {
-                hero.Life.ConfirmDeath(now);
-                var killingBlow = hero.Life.LastDeath.Value.Damage;
+                unit.Life.ConfirmDeath(now, unit is BattleHero ? now + 8 : default);
+                var killingBlow = unit.Life.LastDeath.Value.Damage;
                 if (killingBlow?.ConfirmedKill != null)
                 {
                     killingBlow.ConfirmedKill();
                     killingBlow.ConfirmedKill = null;
                 }
-                Battle.GetSystem<BattleProjectileSystem>().InvalidateTarget(hero.Id);
-                hero.Action.End();
-                hero.Controls.Clear();
-                hero.Intent.Clear();
-                hero.Movement.Stop();
-                hero.Movement.IsBlocked = false;
-                hero.Shield.Clear();
-                hero.Collision.SetEnabled(false);
+                Battle.GetSystem<BattleProjectileSystem>().InvalidateTarget(unit.Id);
+                unit.Action.End();
+                unit.Controls.Clear();
+                unit.Intent.Clear();
+                unit.Movement.Stop();
+                unit.Movement.IsBlocked = false;
+                unit.Shield.Clear();
+                unit.Collision.SetEnabled(false);
                 if (now == 0)
                 {
-                    hero.Animation.SetInitialDeath();
+                    unit.Animation.SetInitialDeath();
                 }
                 foreach (var entity in _entities.Entities)
                 {
-                    if (entity is not BattleHero other)
+                    if (entity is not BattleUnit other)
                     {
                         continue;
                     }
-                    if (other.Action.Instance is AbilityInstance instance && instance.Target.EntityId == hero.Id
+                    if (other.Action.Instance is AbilityInstance instance && instance.Target.EntityId == unit.Id
                         && other.Action.Current.Phase == AbilityPhase.Windup)
                     {
                         other.Action.End();
                     }
-                    if (other.Intent.TargetId != hero.Id.Value && other.Intent.SecondTargetId != hero.Id.Value)
+                    if (other.Intent.TargetId != unit.Id.Value && other.Intent.SecondTargetId != unit.Id.Value)
                     {
                         continue;
                     }

@@ -26,35 +26,35 @@ namespace Moba.Battle
             return BattleCommandResult.ConflictRejected;
         }
 
-        internal static BattleActionRule? CurrentRule(BattleHero hero)
+        internal static BattleActionRule? CurrentRule(BattleUnit unit)
         {
-            var action = hero.Action.Current;
+            var action = unit.Action.Current;
             if (action.ActionSequence == 0)
             {
                 return null;
             }
-            var rules = hero.Definition.ConflictRules[hero.Definition.Resolve(action.Slot, action.AbilityId)];
+            var rules = unit.Definition.ConflictRules[unit.Definition.Resolve(action.Slot, action.AbilityId)];
             return rules.TryGetAction(action.Phase, out var row) ? row : null;
         }
 
         // 动作和状态都可能暂停移动。来源变化时重新合并，包括移动阶段之后发生的死亡打断。
-        internal static void RefreshMovementBlock(BattleHero hero)
+        internal static void RefreshMovementBlock(BattleUnit unit)
         {
-            hero.Movement.IsBlocked = hero.Action.Current.Phase == AbilityPhase.Dashing ||
-                CurrentRule(hero)?.ExistingMovement == BattleExistingMovement.Suspend ||
-                hero.Controls.ActionRestriction(BattleOperation.Move).HasValue;
+            unit.Movement.IsBlocked = unit.Action.Current.Phase == AbilityPhase.Dashing ||
+                CurrentRule(unit)?.ExistingMovement == BattleExistingMovement.Suspend ||
+                unit.Controls.ActionRestriction(BattleOperation.Move).HasValue;
         }
 
-        internal static BattleCommandResult Evaluate(BattleHero hero, BattleOperation operation, in BattleTarget target,
+        internal static BattleCommandResult Evaluate(BattleUnit unit, BattleOperation operation, in BattleTarget target,
             BattleTagContainer tags, out BattleIntentConflict conflict, out BattleActionConflict action)
         {
-            var current = hero.Intent.AbilityIntent;
-            var rules = hero.Definition.ConflictRules;
-            var row = current.HasValue ? rules[hero.Abilities[current.Value.Slot].Ability].Intent : rules.EmptyIntent;
+            var current = unit.Intent.AbilityIntent;
+            var rules = unit.Definition.ConflictRules;
+            var row = current.HasValue ? rules[unit.Abilities[current.Value.Slot].Ability].Intent : rules.EmptyIntent;
             bool sameTarget = operation == BattleOperation.BasicAttack && current is BattleAbilityIntent attack
                 && attack.Slot == AbilitySlot.BasicAttack && attack.Target.EntityId == target.EntityId;
-            bool blocked = hero.Controls.Restriction(operation, tags).HasValue;
-            return Resolve(operation, row, CurrentRule(hero), blocked, out conflict, out action, sameTarget);
+            bool blocked = unit.Controls.Restriction(operation, tags).HasValue;
+            return Resolve(operation, row, CurrentRule(unit), blocked, out conflict, out action, sameTarget);
         }
     }
 }

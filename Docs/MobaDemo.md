@@ -606,7 +606,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 若要在 Buff 结束前撤销这项加成，可执行 `RemoveModifier` 并填写 `key = power`。Buff 继续生效，之后可以用同一个键重新添加。
 属性和运算须符合[属性修正规则](MobaHeroAttributes.md#运行时读写)。表达式失败或数值越界时节点返回失败，原修正保持不变。
 
-**技能槽位覆盖**　[英雄技能组件](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleHeroAbilityComponent.cs) 维护基础技能和由 Buff 授予的覆盖。每个 Buff 实例可以同时覆盖多个槽位，每个槽位最多授予一次。可选槽位为 `BasicAttack`、`Skill1`、`Skill2`、`Skill3`。普攻槽只能装配普攻，其他槽只能装配主动技能。
+**技能槽位覆盖**　[单位技能组件](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleUnitAbilityComponent.cs) 维护基础技能和由 Buff 授予的覆盖。每个 Buff 实例可以同时覆盖多个槽位，每个槽位最多授予一次。可选槽位为 `BasicAttack`、`Skill1`、`Skill2`、`Skill3`。普攻槽只能装配普攻，其他槽只能装配主动技能。
 
 同一槽位最后授予的覆盖生效。撤销后恢复上一份仍生效的覆盖，没有覆盖时恢复基础技能。同源合并保留授予顺序。需要换成另一技能时，先执行 `RemoveAbilityOverride` 再执行 `AddAbilityOverride`。每份主动技能独立计算冷却，基础技能在被覆盖期间继续冷却。普攻共用攻击时钟。
 
@@ -771,15 +771,18 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 5 | `BattleNavigationSystem` | 注册静态墙体、校验出生点，提供[目标修正、直线检测和寻路](MobaNavigation.md) |
 | 6 | `BattleTargetingSystem` | 按需搜索、解析和复核目标，不主动扫描或持有锁定 |
 | 7 | `BattleHeroRespawnSystem` | 权威端移除到期防御和护盾，复活到时的英雄 |
-| 8 | `BattleManaSystem` | 权威端在每个整秒为存活英雄回复 8 点法力，上限封顶 |
-| 9 | `ServerBattleInput` 或 `ClientBattleInput` | 服务端消费各玩家的到期指令，客户端在预测与重放时消费本人输入 |
-| 10 | `BattleIntentSystem` | 输入阶段解析目标并仲裁，按序更新移动与能力意图 |
-| 11 | `BattleAbilitySystem` | 权威端复核目标，推进普攻和节点图技能的起手、提交和后摇，登记攻击间隔或技能冷却 |
-| 12 | `BattleMovementControlSystem` | 权威端复核锁定、选择手动方向或追击路径，预测端仅接管摇杆 |
-| 13 | `BattleMovementSystem` | 根据方向或路径推进参与模拟的英雄，预测端跳过追击 |
-| 14 | `BattleProjectileSystem` | 按发射顺序推进追踪弹和直线弹，触发命中并移除失效弹道 |
-| 15 | `BattleSettlementSystem` | 权威端按序处理伤害、治疗和调试输入，最后确认死亡 |
-| 16 | `BattleAnimationSystem` | 根据生命和移动条件切换死亡、待机和跑步，预测追击保留权威动画 |
+| 8 | `BattleManaSystem` | 权威端在每个整秒为存活单位回复 8 点法力，上限封顶 |
+| 9 | `BattleBuffSystem` | 权威端处理到期、周期回调和状态变化 |
+| 10 | `ServerBattleInput` 或 `ClientBattleInput` | 服务端按玩家维护输入队列，客户端在预测与重放时消费本人输入，离线模拟按记录提交输入 |
+| 11 | `BattleIntentSystem` | 解析目标并仲裁，按序更新移动与能力意图 |
+| 12 | `BattleControllerSystem` | 权威端按单位编号升序调用已绑定的控制器 |
+| 13 | `BattleAbilitySystem` | 权威端复核目标，推进普攻和节点图技能的起手、提交和后摇，登记攻击间隔或技能冷却 |
+| 14 | `BattleMovementControlSystem` | 权威端复核锁定、选择手动方向或追击路径，预测端仅接管摇杆 |
+| 15 | `BattleMovementSystem` | 根据方向或路径推进参与模拟的单位，预测端跳过追击 |
+| 16 | `BattleAreaSystem` | 权威端按单位 ID 维护区域成员，处理进出与到期 |
+| 17 | `BattleProjectileSystem` | 按发射顺序推进追踪弹和直线弹，触发命中并移除失效弹道 |
+| 18 | `BattleSettlementSystem` | 权威端按序处理伤害、治疗和调试输入，最后确认死亡 |
+| 19 | `BattleAnimationSystem` | 根据生命和移动条件切换死亡、待机和跑步，预测追击保留权威动画 |
 
 `RegisterSystems` 按初始模拟模式决定是否注册权威系统。服务端和离线录像重算都使用 `Authority`，联机客户端从快照恢复资源、生命阶段和护盾。输入系统由各端注入。
 系统通过 `Battle.GetSystem<T>()` 获取。初始化和逐帧更新共用同一个系统列表，销毁时逆序清理。
@@ -790,7 +793,20 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 
 `BattleEntitySystem.Entities` 按创建顺序遍历，`GetEntity` 和 `TryGetEntity` 按 ID 查询。真人和 AI 均为
 [BattleHero](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleHero.cs)，阵营与英雄配置来自冻结的 `Seat`。
-每名英雄依次初始化属性、生命阶段、护盾、资源、技能、姿态、碰撞、意图、动作、移动和动画组件，支持通过 `GetComponent<T>()` 访问，组件不单独逐帧更新。
+[BattleUnit](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleUnit.cs) 统一装配属性、生命、护盾、资源、技能、Buff、控制、姿态、碰撞、意图、动作、移动和动画。英雄另有席位、复活和按席位同步的快照。单位定义允许空技能槽，固定单位不接收方向移动、冲刺或闪现，也不追击超距目标。
+
+**控制器与行为**　[BattleControllerSystem](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Controller/BattleControllerSystem.cs) 在权威端维护单位和控制器的一对一绑定。没有控制器的单位仍参与战斗结算。解绑清理当前操作，销毁单位先撤销绑定。遍历中解绑立即生效，新绑定在下次遍历时生效。
+
+- [PlayerController](../Server/MOBA/Moba.Server/Battle/PlayerController.cs) 消费会话队列，死亡期间也处理指令并推进确认。补位英雄保持待机。
+- [AIController](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Controller/AIController.cs) 在存活且无强制行为时每步决策一次。行为读取 `AIContext`，控制器分配序号并向同一个意图系统提交指令。录像按顺序保存提交的指令，回放时只重放输入。
+- `PriorityBehavior` 按声明顺序调用子行为。`Pass` 继续尝试，`Keep` 保留当前操作并结束本次决策，`Command` 提交一条指令后结束。指令被拒绝时等下一步重新决策。
+- `AutoAttackBehavior` 保留有效锁定，不打断当前动作和移动。首次选敌按实际普攻射程取最近的可见、可选敌人，等距取较小的实体 ID。普攻间隔、追击、技能覆盖与控制限制沿用单位规则。
+
+需要自动攻击的单位在注册后显式绑定。例如在权威模拟中调用以下代码。
+
+```csharp
+battle.GetSystem<BattleControllerSystem>().Bind(unit.Id, new AIController(new AutoAttackBehavior()));
+```
 
 **组件命名**　所有局内实体组件继承 [BattleEntityComponent](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleEntityComponent.cs)。
 可跨实体复用的组件命名为 `BattleEntityXXXComponent`。英雄、小兵、野怪和塔等实体子类直接复用通用组件。需要专属实现或重写行为时，使用对应实体类名作为前缀，例如 `BattleHeroXXXComponent`。
@@ -799,11 +815,12 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 - `hero.Attributes` 直接返回 `BattleEntityAttributeComponent`，持有生命、法力、上限及其他战斗属性，负责即时写入、可撤销修正和属性通知，详见[运行时读写](MobaHeroAttributes.md#运行时读写)。
 - `hero.Life` 维护生命阶段、复活时刻、临时免疫与格挡，保留最近的致死记录。`hero.Shield` 在权威端管理局部句柄和吸收明细，对外同步三类护盾总量。
 - `BattleEntityResourceComponent` 负责扣血、治疗、扣蓝、回蓝和带原因的业务通知，直接读取属性组件。客户端从快照静默还原属性组件，预测期间不结算资源。
-- `BattleHeroAbilityComponent` 为普攻和三个主动技能各持有一个 [AbilitySpec](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleHeroAbilityComponent.cs)。固定槽位由本地定义建立，不进入逐帧快照。
+- `BattleUnitAbilityComponent` 为已装配的每个槽位持有一个 [AbilitySpec](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleUnitAbilityComponent.cs)。固定槽位由本地定义建立，不进入逐帧快照。
+- `hero.Buffs` 提供单位上的 Buff 查询，权威端读取生效实例，代理读取同步状态。
 - `hero.Controls` 管理技能控制来源与调试状态，统一仲裁当前强制行为、操作权限、动作打断及意图清理。控制的时长和移除由 Buff 系统负责。
 - `BattleEntityTransformComponent` 持有定点位置和朝向。调用 `SetPosition` 时，碰撞组件会同步移动圆形碰撞体。
 - `BattleEntityCollisionComponent` 用出生点和半径注册单位层碰撞体，销毁时解除位置订阅并注销碰撞体。查询只提供几何结果，当前不处理推挤或伤害。
-- `BattleHeroIntentComponent` 保留摇杆方向和待处理的能力请求。通过普通属性同步手动方向、锁定槽位、两个目标 ID 和按住操作的开始序号。详见[战斗指令与操作意图](Protocol/MobaBattleInput.md#战斗指令与操作意图)。
+- `BattleUnitIntentComponent` 保留摇杆方向和待处理的能力请求。通过普通属性同步手动方向、锁定槽位、两个目标 ID 和按住操作的开始序号。详见[战斗指令与操作意图](Protocol/MobaBattleInput.md#战斗指令与操作意图)。
 - `BattleEntityActionComponent` 保存当前主动作的序号、能力槽位、阶段、阶段开始时间和持续时间。
 - `BattleEntityMovementComponent` 以 `BattleMovementState` 保存路径、游标、段进度、积分余数、速度和移动限制。路径和追击缓存只参与权威模拟。控制来源、移动限制、方向积分余数和移速通过普通属性掩码同步。
 - `BattleEntityAnimationComponent` 保存当前和上一段动画的类型、序号及进入时间，供[联机与回放采样](MobaPresentation.md#联机与回放动画)。

@@ -43,16 +43,16 @@ namespace Moba.Battle
             var motion = Context.TravelDirection * distance;
             foreach (var entity in entities.Entities)
             {
-                if (entity is not BattleHero hero || !hero.Life.IsAlive || !BattleTargetRules.IsEnemy(Context.Caster, hero)
-                    || _hits.Contains(hero.Id))
+                if (entity is not BattleUnit unit || !unit.Life.IsAlive || !BattleTargetRules.IsEnemy(Context.Caster, unit)
+                    || _hits.Contains(unit.Id))
                 {
                     continue;
                 }
 
-                var start = hero.Movement.StepStart;
-                var target = new Circle2D(start, hero.Collision.Radius);
+                var start = unit.Movement.StepStart;
+                var target = new Circle2D(start, unit.Collision.Radius);
                 var sweep = new Geometry2D.Sweep(circle, motion);
-                var delta = new Geometry2D.WideVector(hero.Transform.Position - start);
+                var delta = new Geometry2D.WideVector(unit.Transform.Position - start);
                 if (!sweep.AgainstCircle(target, delta, Geometry2D.Intersects(circle, target), out _))
                 {
                     continue;
@@ -62,7 +62,7 @@ namespace Moba.Battle
                 {
                     continue;
                 }
-                _contacts.Add((sweep.Time, hero.Id));
+                _contacts.Add((sweep.Time, unit.Id));
             }
             _contacts.Sort((a, b) =>
             {

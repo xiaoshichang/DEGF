@@ -24,17 +24,16 @@ namespace Moba.Battle
         {
             foreach (var hero in Battle.GetSystem<BattleInitDataSystem>().Heroes)
             {
-                CreateHero(hero);
+                AddUnit(new BattleHero(hero));
             }
         }
 
-        private void CreateHero(in HeroInitData data)
+        internal void AddUnit(BattleUnit unit)
         {
-            var hero = new BattleHero(data);
             // 先登记，组件初始化失败时也能通过 DestroyAll 回收。
-            _entities.Add(hero.Id, hero);
-            _ordered.Add(hero);
-            hero.Init(Battle, _initialMode);
+            _entities.Add(unit.Id, unit);
+            _ordered.Add(unit);
+            unit.Init(Battle, _initialMode);
         }
 
         internal bool DestroyEntity(BattleEntityId id)
@@ -42,6 +41,10 @@ namespace Moba.Battle
             if (!_entities.TryGetValue(id, out var entity))
             {
                 return false;
+            }
+            if (_initialMode == BattleEntitySimulationMode.Authority)
+            {
+                Battle.GetSystem<BattleControllerSystem>().Detach(id);
             }
             entity.UnInit();
             _entities.Remove(id);

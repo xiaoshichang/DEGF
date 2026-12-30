@@ -67,6 +67,15 @@ namespace Moba.Battle
             _output.Write(bytes, 0, bytes.Length);
         }
 
+        internal void Command(BattleEntityId id, uint sequence, in BattleCommand command)
+        {
+            if (!BattleCommandCodec.TryEncode(sequence, _battle.CurrentFrameID + 1, command, out _, out var input))
+            {
+                throw new InvalidDataException("Cannot record battle command.");
+            }
+            Input(id, input);
+        }
+
         internal void Input(BattleEntityId id, BattleInput input) =>
             _operations.Add(new ReplayOperation(ReplayOperationKind.Command, id, input));
 

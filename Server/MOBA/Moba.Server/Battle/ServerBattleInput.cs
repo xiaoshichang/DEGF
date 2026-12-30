@@ -1,4 +1,3 @@
-using FixedTick;
 using Moba.Battle;
 
 namespace Moba;
@@ -7,7 +6,6 @@ namespace Moba;
 public sealed class ServerBattleInput : BattleSystem
 {
     private readonly Dictionary<Guid, PlayerInputQueue> _queues = new();
-    private PlayerInputQueue[]? _ordered;
 
     internal ServerBattleInput()
     {
@@ -21,18 +19,16 @@ public sealed class ServerBattleInput : BattleSystem
 #if DEBUG
         report = avatar.ReportBattleTarget;
 #endif
-        _queues.Add(avatar.Guid, new PlayerInputQueue(entityId, IsCurrentSession, report));
-        _ordered = null;
+        var queue = new PlayerInputQueue(entityId, IsCurrentSession, report);
+        Battle.GetSystem<BattleControllerSystem>().Bind(entityId, new PlayerController(queue));
+        _queues.Add(avatar.Guid, queue);
     }
 
-    internal BattleEntityId RemovePlayer(Guid avatarId)
+    internal void RemovePlayer(Guid avatarId)
     {
-        // 当前帧的遍历快照仍可能持有该队列，必须同时撤销待执行指令。
         var queue = _queues[avatarId];
-        queue.Clear();
         _queues.Remove(avatarId);
-        _ordered = null;
-        return queue.EntityId;
+        Battle.GetSystem<BattleControllerSystem>().Unbind(queue.EntityId);
     }
 
     internal void Receive(ServerMOBAAvatar avatar, ulong earliestFrameID, byte[] message)
@@ -40,17 +36,6 @@ public sealed class ServerBattleInput : BattleSystem
         if (BattleInputCodec.TryDecode(message, out var input))
         {
             _queues[avatar.Guid].Enqueue(avatar.SessionCmpt.ClientSessionId, earliestFrameID, input);
-        }
-    }
-
-    public override void FixedTick(in FixedFrameContext context)
-    {
-        var intents = Battle.GetSystem<BattleIntentSystem>();
-        // 只在绑定变化后重建顺序，处理回调中的解绑不改变本次遍历。
-        _ordered ??= _queues.Values.OrderBy(queue => queue.EntityId.Value).ToArray();
-        foreach (var queue in _ordered)
-        {
-            queue.Process(context, intents);
         }
     }
 
@@ -65,12 +50,7 @@ public sealed class ServerBattleInput : BattleSystem
     /// <summary>解除本局指令绑定，清空未执行输入。</summary>
     protected override void OnUnInit()
     {
-        foreach (var queue in _queues.Values)
-        {
-            queue.Clear();
-        }
         _queues.Clear();
-        _ordered = null;
         base.OnUnInit();
     }
 }

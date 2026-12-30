@@ -7,7 +7,7 @@ using FixedNumerics;
 
 namespace Moba.Battle
 {
-    /// <summary>主动作的可见阶段。序号只在当前英雄内递增，零表示空闲。时间均为开局后的逻辑秒。</summary>
+    /// <summary>主动作的可见阶段。序号只在当前单位内递增，零表示空闲。时间均为开局后的逻辑秒。</summary>
     public struct BattleActionState
     {
         [BattleProperty] public uint ActionSequence;
@@ -41,7 +41,7 @@ namespace Moba.Battle
         {
             Begin(spec.Slot, AbilityPhase.Windup, now, spec.CastPointSeconds, commandSeq, target.EntityId.Value,
                 target.Kind == BattleTargetKind.Point ? target.Vector : default);
-            Instance = new AbilityInstance(Current.ActionSequence, spec, commandSeq, target, (BattleHero)Owner);
+            Instance = new AbilityInstance(Current.ActionSequence, spec, commandSeq, target, (BattleUnit)Owner);
         }
 
         [BattleProperty(BattlePropertyFlag.Sync)]
@@ -52,7 +52,7 @@ namespace Moba.Battle
         {
             if (Current.ActionSequence != 0)
             {
-                throw new InvalidOperationException("The hero already has an action.");
+                throw new InvalidOperationException("The unit already has an action.");
             }
             Set(NextSequence(), slot, phase, start, duration, commandSeq, targetId, point);
         }
@@ -61,7 +61,7 @@ namespace Moba.Battle
         {
             if (Current.ActionSequence == 0)
             {
-                throw new InvalidOperationException("No active hero action.");
+                throw new InvalidOperationException("No active unit action.");
             }
             Set(Current.ActionSequence, Current.Slot, phase, start, duration, Current.CommandSeq, Current.TargetId, point);
         }
@@ -73,33 +73,33 @@ namespace Moba.Battle
             {
                 throw new InvalidOperationException("Invalid action state.");
             }
-            var hero = (BattleHero)Owner;
+            var unit = (BattleUnit)Owner;
             Current = new BattleActionState
             {
-                AbilityId = Instance?.Spec.AbilityId ?? hero.Abilities[slot].AbilityId,
+                AbilityId = Instance?.Spec.AbilityId ?? unit.Abilities[slot].AbilityId,
                 ActionSequence = sequence, CommandSeq = commandSeq, TargetId = targetId, Point = point,
                 Slot = slot, Phase = phase, PhaseStartTime = start, PhaseDuration = duration
             };
             // Clear 只清除进入阶段前已有的手动方向，之后的新起步交给动作矩阵仲裁。
-            BattleCommandArbiter.RefreshMovementBlock(hero);
-            if (BattleCommandArbiter.CurrentRule(hero)?.ExistingMovement == BattleExistingMovement.Clear)
+            BattleCommandArbiter.RefreshMovementBlock(unit);
+            if (BattleCommandArbiter.CurrentRule(unit)?.ExistingMovement == BattleExistingMovement.Clear)
             {
-                hero.Intent.SetMove(default);
-                hero.Movement.Stop();
+                unit.Intent.SetMove(default);
+                unit.Movement.Stop();
             }
         }
 
         // 预测只恢复已确认滑步的剩余运动和后摇，不执行落地节点。
         internal void PredictLanding(FixedPoint now)
         {
-            var hero = (BattleHero)Owner;
+            var unit = (BattleUnit)Owner;
             var phase = Current;
             phase.Phase = AbilityPhase.Recovery;
             phase.PhaseStartTime = now;
-            phase.PhaseDuration = hero.Abilities[phase.Slot].RecoverySeconds;
+            phase.PhaseDuration = unit.Abilities[phase.Slot].RecoverySeconds;
             phase.Point = default;
             Current = phase.PhaseDuration > 0 ? phase : default;
-            BattleCommandArbiter.RefreshMovementBlock(hero);
+            BattleCommandArbiter.RefreshMovementBlock(unit);
         }
 
         internal void End(bool interrupted = true)
@@ -131,9 +131,9 @@ namespace Moba.Battle
                 graph?.AbilityRecoveryEndSeq();
             }
             Current = default;
-            if (Owner is BattleHero hero)
+            if (Owner is BattleUnit unit)
             {
-                BattleCommandArbiter.RefreshMovementBlock(hero);
+                BattleCommandArbiter.RefreshMovementBlock(unit);
             }
         }
 

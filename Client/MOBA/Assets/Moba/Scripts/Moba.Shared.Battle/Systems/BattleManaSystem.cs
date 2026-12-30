@@ -15,10 +15,10 @@ namespace Moba.Battle
             }
             foreach (var entity in Battle.GetSystem<BattleEntitySystem>().Entities)
             {
-                if (entity is BattleHero hero && hero.SimulationMode == BattleEntitySimulationMode.Authority
-                    && hero.Life.IsAlive && hero.Resources.MissingMana > 0)
+                if (entity is BattleUnit unit && unit.SimulationMode == BattleEntitySimulationMode.Authority
+                    && unit.Life.IsAlive && unit.Resources.MissingMana > 0)
                 {
-                    hero.Resources.RestoreMana(ManaPerSecond, report: false);
+                    unit.Resources.RestoreMana(ManaPerSecond, report: false);
                 }
             }
         }

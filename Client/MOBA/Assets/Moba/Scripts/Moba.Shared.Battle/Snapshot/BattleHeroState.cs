@@ -63,8 +63,8 @@ namespace Moba.Battle
         public BattleAbilityOverrideState Override(int index) => SyncAbilities.Overrides[index];
         public int AreaCount => SyncAbilities.Areas.Count;
         public BattleAreaState Area(int index) => SyncAbilities.Areas[index];
-        public int BuffCount => SyncAbilities.Buffs.Count;
-        public BattleBuffState Buff(int index) => SyncAbilities.Buffs[index];
+        public int BuffCount => SyncBuffs.States.Count;
+        public BattleBuffState Buff(int index) => SyncBuffs.States[index];
         public int ProjectileCount => SyncAbilities.Projectiles.Count;
         public BattleProjectileState Projectile(int index) => SyncAbilities.Projectiles[index];
         public BattleEntityMovementValues Movement => SyncMovement;

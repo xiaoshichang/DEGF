@@ -12,7 +12,7 @@ namespace Moba.Battle
         private AbilityInstanceHandler _handler;
 
         /// <summary>每次出手提交后通知一次，命中和伤害结果由结算系统交付。</summary>
-        public event Action<BattleHero, AbilityInstance> Released;
+        public event Action<BattleUnit, AbilityInstance> Released;
 
         protected override void OnInit()
         {
@@ -26,14 +26,14 @@ namespace Moba.Battle
             var entities = _entities.Entities;
             for (int i = 0; i < entities.Count; ++i)
             {
-                if (entities[i] is not BattleHero hero || !hero.Life.IsAlive)
+                if (entities[i] is not BattleUnit unit || !unit.Life.IsAlive)
                 {
                     continue;
                 }
-                hero.Controls.UpdateBehavior();
-                if (_handler.Advance(hero, now) is AbilityInstance released)
+                unit.Controls.UpdateBehavior();
+                if (_handler.Advance(unit, now) is AbilityInstance released)
                 {
-                    Released?.Invoke(hero, released);
+                    Released?.Invoke(unit, released);
                 }
             }
         }
@@ -62,9 +62,9 @@ namespace Moba.Battle
         internal readonly BattleAreaState State;
         internal readonly AbilityContext Cast;
         private readonly CreateAreaNode _node;
-        internal int Members { get; private set; }
+        internal readonly List<BattleEntityId> Members = new();
         // 免控只拒绝本次施加。留在圈内时只重试被拒绝的绑定，不重复执行 OnEnter。
-        internal readonly List<(BattleHero Owner, BuffGraph Graph)> Pending = new();
+        internal readonly List<(BattleUnit Owner, BuffGraph Graph)> Pending = new();
 
         internal BattleArea(uint id, CreateAreaNode node, AbilityContext cast)
         {
@@ -98,26 +98,26 @@ namespace Moba.Battle
         {
             foreach (var entity in Cast.Battle.GetSystem<BattleEntitySystem>().Entities)
             {
-                if (entity is not BattleHero hero || !BattleTargetRules.IsEnemy(Cast.Caster, hero))
+                if (entity is not BattleUnit unit || !BattleTargetRules.IsEnemy(Cast.Caster, unit))
                 {
                     continue;
                 }
-                int bit = 1 << (hero.Seat.SeatId - 1);
-                bool inside = !expired && hero.Life.IsAlive &&
-                    BattleTargetRules.IsWithinRange(State.Center, hero.Transform.Position, Cast.Spec.Ability.Shape.Radius);
-                if (inside == ((Members & bit) != 0))
+                bool inside = !expired && unit.Life.IsAlive &&
+                    BattleTargetRules.IsWithinRange(State.Center, unit.Transform.Position, Cast.Spec.Ability.Shape.Radius);
+                if (inside == Members.Contains(unit.Id))
                 {
                     continue;
                 }
-                Cast.AreaTarget = hero.Id;
-                Members ^= bit;
+                Cast.AreaTarget = unit.Id;
                 if (inside)
                 {
+                    Members.Add(unit.Id);
                     _node.OnEnter?.Execute(Cast);
                 }
                 else
                 {
-                    Cast.Battle.GetSystem<BattleBuffSystem>().ExitArea(this, hero);
+                    Members.Remove(unit.Id);
+                    Cast.Battle.GetSystem<BattleBuffSystem>().ExitArea(this, unit);
                     _node.OnExit?.Execute(Cast);
                 }
             }
@@ -125,7 +125,7 @@ namespace Moba.Battle
             for (int i = Pending.Count - 1; i >= 0; --i)
             {
                 var (owner, graph) = Pending[i];
-                if ((Members & (1 << (owner.Seat.SeatId - 1))) != 0)
+                if (Members.Contains(owner.Id))
                 {
                     if (owner.Controls.IsImmune)
                     {
@@ -138,19 +138,19 @@ namespace Moba.Battle
         }
     }
 
-    /// <summary>所有英雄移动后，按本步提交顺序处理落点范围。仅权威模拟注册。</summary>
+    /// <summary>所有单位移动后，按本步提交顺序处理落点范围。仅权威模拟注册。</summary>
     internal sealed class BattleAreaSystem : BattleSystem
     {
         private readonly List<(CircleNode Node, AbilityContext Context)> _circles = new();
 
-        internal const int MaxPerHero = 8;
+        internal const int MaxPerUnit = 8;
         internal readonly List<BattleArea> Active = new();
         internal uint LastId { get; private set; }
 
         internal bool Create(CreateAreaNode node, AbilityContext cast)
         {
             var areas = cast.Caster.Abilities.Areas;
-            if (areas.Count >= MaxPerHero)
+            if (areas.Count >= MaxPerUnit)
             {
                 return false;
             }

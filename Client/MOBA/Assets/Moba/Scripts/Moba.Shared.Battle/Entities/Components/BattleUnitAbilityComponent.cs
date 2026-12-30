@@ -7,7 +7,7 @@ namespace Moba.Battle
     /// <summary>授予一个单位的能力槽。普攻直接读取当前属性，攻速变化后无需刷新定义或重建槽位。</summary>
     public sealed class AbilitySpec
     {
-        private readonly BattleHero _owner;
+        private readonly BattleUnit _owner;
 
         public BattleEntityId OwnerId => _owner.Id;
         public AbilitySlot Slot { get; }
@@ -38,7 +38,7 @@ namespace Moba.Battle
                 {
                     return false;
                 }
-                foreach (var buff in _owner.Abilities.Buffs)
+                foreach (var buff in _owner.Buffs.States)
                 {
                     if (buff.Slot == Slot && buff.SourceId == _owner.Id.Value && buff.BuffId == Ability.Graph.ToggleBuffId)
                     {
@@ -55,7 +55,7 @@ namespace Moba.Battle
         {
             get
             {
-                foreach (var buff in _owner.Abilities.Buffs)
+                foreach (var buff in _owner.Buffs.States)
                 {
                     if (buff.Id == OverrideBuffInstanceId)
                     {
@@ -112,7 +112,7 @@ namespace Moba.Battle
             }
         }
 
-        internal AbilitySpec(BattleHero owner, AbilitySlot slot, Ability ability)
+        internal AbilitySpec(BattleUnit owner, AbilitySlot slot, Ability ability)
         {
             _owner = owner;
             Slot = slot;
@@ -128,13 +128,10 @@ namespace Moba.Battle
         [BattleProperty] public FixedPoint CooldownEnd;
     }
 
-    public sealed partial class BattleHeroAbilityComponent : BattleEntityComponent
+    public sealed partial class BattleUnitAbilityComponent : BattleEntityComponent
     {
-        private readonly AbilitySpec _basicAttack;
+        private readonly AbilitySpec[] _slots = new AbilitySpec[(int)AbilitySlot.Skill3 + 1];
         private readonly List<AbilitySpec> _overrides = new();
-        private readonly AbilitySpec _skill1;
-        private readonly AbilitySpec _skill2;
-        private readonly AbilitySpec _skill3;
 
         [BattleProperty(BattlePropertyFlag.Sync)]
         internal FixedPoint NextAttackTime { get; set; }
@@ -154,6 +151,10 @@ namespace Moba.Battle
 
         internal bool AddAbilityOverride(BuffInstance buff, AbilitySlot slot, int id)
         {
+            if (BaseAbility(slot) == null)
+            {
+                return false;
+            }
             foreach (var entry in _overrides)
             {
                 if (entry.Slot == slot && entry.OverrideBuff == buff)
@@ -161,8 +162,8 @@ namespace Moba.Battle
                     return false;
                 }
             }
-            var hero = (BattleHero)Owner;
-            _overrides.Add(new AbilitySpec(hero, slot, hero.Definition.OverrideAbilities[(slot, id)])
+            var unit = (BattleUnit)Owner;
+            _overrides.Add(new AbilitySpec(unit, slot, unit.Definition.OverrideAbilities[(slot, id)])
             {
                 OverrideBuffInstanceId = buff.Id, OverrideBuff = buff
             });
@@ -209,7 +210,7 @@ namespace Moba.Battle
 
         internal void RestoreOverrides()
         {
-            var hero = (BattleHero)Owner;
+            var unit = (BattleUnit)Owner;
             for (int i = 0; i < Overrides.Count; ++i)
             {
                 var state = Overrides[i];
@@ -220,7 +221,7 @@ namespace Moba.Battle
                 var spec = _overrides[i];
                 if (spec == null || spec.Slot != state.Slot || spec.OverrideBuffInstanceId != state.BuffInstanceId || spec.AbilityId != state.AbilityId)
                 {
-                    _overrides[i] = new AbilitySpec(hero, state.Slot, hero.Definition.OverrideAbilities[(state.Slot, state.AbilityId)])
+                    _overrides[i] = new AbilitySpec(unit, state.Slot, unit.Definition.OverrideAbilities[(state.Slot, state.AbilityId)])
                     {
                         OverrideBuffInstanceId = state.BuffInstanceId
                     };
@@ -234,50 +235,71 @@ namespace Moba.Battle
         }
 
         [BattleProperty(BattlePropertyFlag.Sync)]
-        internal FixedPoint Cooldown1 { get => _skill1.CooldownEnd; private set => _skill1.CooldownEnd = value; }
+        internal FixedPoint Cooldown1
+        {
+            get => BaseAbility(AbilitySlot.Skill1)?.CooldownEnd ?? default;
+            private set => RestoreCooldown(AbilitySlot.Skill1, value);
+        }
+
         [BattleProperty(BattlePropertyFlag.Sync)]
-        internal FixedPoint Cooldown2 { get => _skill2.CooldownEnd; private set => _skill2.CooldownEnd = value; }
+        internal FixedPoint Cooldown2
+        {
+            get => BaseAbility(AbilitySlot.Skill2)?.CooldownEnd ?? default;
+            private set => RestoreCooldown(AbilitySlot.Skill2, value);
+        }
+
         [BattleProperty(BattlePropertyFlag.Sync)]
-        internal FixedPoint Cooldown3 { get => _skill3.CooldownEnd; private set => _skill3.CooldownEnd = value; }
+        internal FixedPoint Cooldown3
+        {
+            get => BaseAbility(AbilitySlot.Skill3)?.CooldownEnd ?? default;
+            private set => RestoreCooldown(AbilitySlot.Skill3, value);
+        }
 
         [BattleProperty(BattlePropertyFlag.Sync)]
         internal uint LastBlink { get; set; }
 
-        [BattleProperty(BattlePropertyFlag.Sync, MaxCount = BattleAreaSystem.MaxPerHero)]
+        [BattleProperty(BattlePropertyFlag.Sync, MaxCount = BattleAreaSystem.MaxPerUnit)]
         internal List<BattleAreaState> Areas { get; } = new();
 
-        [BattleProperty(BattlePropertyFlag.Sync, MaxCount = BattleProjectileSystem.MaxPerHero)]
+        [BattleProperty(BattlePropertyFlag.Sync, MaxCount = BattleProjectileSystem.MaxPerUnit)]
         internal List<BattleProjectileState> Projectiles { get; } = new();
 
-        [BattleProperty(BattlePropertyFlag.Sync, MaxCount = BattleBuffSystem.MaxPerHero)]
-        internal List<BattleBuffState> Buffs { get; } = new();
-
-        internal BattleHeroAbilityComponent(BattleHero owner)
+        internal BattleUnitAbilityComponent(BattleUnit owner)
         {
-            var definition = owner.Definition;
-            _basicAttack = new AbilitySpec(owner, AbilitySlot.BasicAttack, definition.BasicAttack);
-            _skill1 = new AbilitySpec(owner, AbilitySlot.Skill1, definition.Skill1);
-            _skill2 = new AbilitySpec(owner, AbilitySlot.Skill2, definition.Skill2);
-            _skill3 = new AbilitySpec(owner, AbilitySlot.Skill3, definition.Skill3);
+            for (int i = 0; i < _slots.Length; ++i)
+            {
+                var slot = (AbilitySlot)i;
+                if (owner.Definition[slot] is Ability ability)
+                {
+                    _slots[i] = new AbilitySpec(owner, slot, ability);
+                }
+            }
+        }
+
+        private void RestoreCooldown(AbilitySlot slot, FixedPoint end)
+        {
+            if (BaseAbility(slot) is AbilitySpec spec)
+            {
+                spec.CooldownEnd = end;
+            }
         }
 
         /// <summary>整局卸载时 Buff 不再逐个移除，由技能组件释放全部覆盖。</summary>
         protected override void OnUnInit()
         {
             _overrides.Clear();
-            _skill1.ActiveToggle = _skill2.ActiveToggle = _skill3.ActiveToggle = null;
+            foreach (var spec in _slots)
+            {
+                if (spec != null)
+                {
+                    spec.ActiveToggle = null;
+                }
+            }
             base.OnUnInit();
         }
 
         public AbilitySpec this[AbilitySlot slot] => GetOverride(slot) ?? BaseAbility(slot);
 
-        internal AbilitySpec BaseAbility(AbilitySlot slot) => slot switch
-        {
-            AbilitySlot.BasicAttack => _basicAttack,
-            AbilitySlot.Skill1 => _skill1,
-            AbilitySlot.Skill2 => _skill2,
-            AbilitySlot.Skill3 => _skill3,
-            _ => throw new ArgumentOutOfRangeException(nameof(slot))
-        };
+        internal AbilitySpec BaseAbility(AbilitySlot slot) => _slots[(int)slot];
     }
 }

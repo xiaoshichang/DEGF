@@ -48,13 +48,13 @@ namespace Moba.Battle
     public abstract class GraphContext
     {
         private readonly GraphValue[] _locals;
-        public BattleHero Caster { get; }
+        public BattleUnit Caster { get; }
         public BattleInstance Battle => Caster.Battle;
         public BattleEffectContext Origin { get; internal set; }
         public GraphVariables Input { get; }
         public GraphVariables Variables { get; }
 
-        internal GraphContext(BattleHero caster, BattleEffectContext origin, AbilityVariableDefinition[] variables,
+        internal GraphContext(BattleUnit caster, BattleEffectContext origin, AbilityVariableDefinition[] variables,
             AbilityVariableDefinition[] inputs, GraphValue[] values)
         {
             Caster = caster;
@@ -70,11 +70,11 @@ namespace Moba.Battle
 
         internal void Write(int index, GraphValue value) => _locals[index] = value;
 
-        internal bool Resolve(BattleEntityId id, out BattleHero hero)
+        internal bool Resolve(BattleEntityId id, out BattleUnit unit)
         {
             Battle.GetSystem<BattleEntitySystem>().TryGetEntity(id, out var entity);
-            hero = entity as BattleHero;
-            return hero != null;
+            unit = entity as BattleUnit;
+            return unit != null;
         }
 
         internal abstract AbilityContext Cast { get; }
@@ -126,7 +126,7 @@ namespace Moba.Battle
         internal override AbilityContext Cast => this;
         internal override FixedPoint SearchRange => Spec.CastRange;
 
-        internal AbilityContext(BattleHero caster, AbilitySpec spec, BattleTarget target)
+        internal AbilityContext(BattleUnit caster, AbilitySpec spec, BattleTarget target)
             : base(caster, default, spec.Ability.Graph.Variables, spec.Ability.Graph.Inputs, Array.Empty<GraphValue>())
         {
             Spec = spec;
@@ -276,7 +276,7 @@ namespace Moba.Battle
         internal override FixedPoint SearchRange { get; }
 
         internal BuffContext(AbilityVariableDefinition[] variables, AbilityVariableDefinition[] declarations,
-            BattleHero caster, BattleEntityId owner, BattleEffectContext origin, GraphValue[] inputs,
+            BattleUnit caster, BattleEntityId owner, BattleEffectContext origin, GraphValue[] inputs,
             FixedPoint searchRange, AbilityInstance? ownerAbility = null)
             : base(caster, origin, variables, declarations, inputs)
         {

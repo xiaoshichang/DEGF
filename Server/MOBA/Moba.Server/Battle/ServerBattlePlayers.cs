@@ -42,7 +42,15 @@ public sealed class ServerBattlePlayers
     private void Bind(ServerMOBAAvatar avatar, BattleEntityId entityId)
     {
         _players.Bind(avatar.Guid, entityId);
-        _owner.Input.AddPlayer(avatar, entityId);
+        try
+        {
+            _owner.Input.AddPlayer(avatar, entityId);
+        }
+        catch
+        {
+            _players.Unbind(avatar.Guid);
+            throw;
+        }
     }
 
     /// <summary>从已认证的 RPC 所属 Avatar 解析执行者，拒绝其他房间和旧局的输入。</summary>
@@ -60,8 +68,7 @@ public sealed class ServerBattlePlayers
         {
             return false;
         }
-        var entityId = _owner.Input.RemovePlayer(avatarId);
-        _owner.Battle.GetSystem<BattleIntentSystem>().ClearControl(entityId);
+        _owner.Input.RemovePlayer(avatarId);
         return true;
     }
 

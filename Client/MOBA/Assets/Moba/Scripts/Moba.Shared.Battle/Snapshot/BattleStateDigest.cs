@@ -104,7 +104,11 @@ namespace Moba.Battle
                 Vector("Area.Center", area.State.Center);
                 Number("Area.Start", area.State.Start.Raw);
                 Number("Area.End", area.State.End.Raw);
-                Number("Area.Members", area.Members);
+                Number("Area.Members", area.Members.Count);
+                foreach (var member in area.Members)
+                {
+                    Add("Area.Member", member.Value);
+                }
                 Context(area.Cast);
                 Number("Area.Pending", area.Pending.Count);
                 for (int i = 0; i < area.Pending.Count; ++i)
@@ -209,29 +213,32 @@ namespace Moba.Battle
             }
             foreach (var entity in battle.GetSystem<BattleEntitySystem>().Entities)
             {
-                var hero = (BattleHero)entity;
+                if (entity is not BattleUnit unit)
+                {
+                    continue;
+                }
                 if (fields != null)
                 {
-                    prefix = $"Hero[{hero.Id.Value}].";
+                    prefix = $"{unit.EntityType}[{unit.Id.Value}].";
                 }
-                Add("Id", hero.Id.Value);
-                var attributes = hero.Attributes;
-                var state = hero.Movement.State;
-                Vector("Position", hero.Transform.Position);
-                Vector("Direction", hero.Transform.Direction);
-                Number("Health", hero.Resources.CurrentHealth);
-                Add("Life.State", (byte)hero.Life.State);
-                Number("Life.RespawnTime", hero.Life.RespawnTime.Raw);
-                Add("Life.Killer", hero.Life.LastDeath?.Context.Instigator.Value ?? 0);
-                Add("Shield.LastHandle", hero.Shield.LastHandle);
-                Number("Shield.Count", hero.Shield.Shields.Count);
-                var heroPrefix = prefix;
-                for (int i = 0; i < hero.Shield.Shields.Count; ++i)
+                Add("Id", unit.Id.Value);
+                var attributes = unit.Attributes;
+                var state = unit.Movement.State;
+                Vector("Position", unit.Transform.Position);
+                Vector("Direction", unit.Transform.Direction);
+                Number("Health", unit.Resources.CurrentHealth);
+                Add("Life.State", (byte)unit.Life.State);
+                Number("Life.RespawnTime", unit.Life.RespawnTime.Raw);
+                Add("Life.Killer", unit.Life.LastDeath?.Context.Instigator.Value ?? 0);
+                Add("Shield.LastHandle", unit.Shield.LastHandle);
+                Number("Shield.Count", unit.Shield.Shields.Count);
+                var unitPrefix = prefix;
+                for (int i = 0; i < unit.Shield.Shields.Count; ++i)
                 {
-                    var shield = hero.Shield.Shields[i];
+                    var shield = unit.Shield.Shields[i];
                     if (fields != null)
                     {
-                        prefix = $"{heroPrefix}Shield[{i}].";
+                        prefix = $"{unitPrefix}Shield[{i}].";
                     }
                     Add("Handle", shield.Handle);
                     Add("Type", (byte)shield.Type);
@@ -239,14 +246,14 @@ namespace Moba.Battle
                     Number("Remaining", shield.Remaining);
                     Number("ExpireTime", shield.ExpireTime.Raw);
                 }
-                prefix = heroPrefix;
-                Number("Defense.Count", hero.Life.Defenses.Count);
-                for (int i = 0; i < hero.Life.Defenses.Count; ++i)
+                prefix = unitPrefix;
+                Number("Defense.Count", unit.Life.Defenses.Count);
+                for (int i = 0; i < unit.Life.Defenses.Count; ++i)
                 {
-                    var defense = hero.Life.Defenses[i];
+                    var defense = unit.Life.Defenses[i];
                     if (fields != null)
                     {
-                        prefix = $"{heroPrefix}Defense[{i}].";
+                        prefix = $"{unitPrefix}Defense[{i}].";
                     }
                     Add("State", defense.State.Id);
                     Add("Source", defense.Source.Instigator.Value);
@@ -257,11 +264,11 @@ namespace Moba.Battle
                         Add(fields == null ? "" : $"Filter[{t}]", defense.Filter[t].Id);
                     }
                 }
-                prefix = heroPrefix;
-                Number("Mana", hero.Resources.CurrentMana);
-                Add("LastBlink", hero.Abilities.LastBlink);
-                Number("Overrides.Count", hero.Abilities.GrantedAbilities.Count);
-                foreach (var spec in hero.Abilities.GrantedAbilities)
+                prefix = unitPrefix;
+                Number("Mana", unit.Resources.CurrentMana);
+                Add("LastBlink", unit.Abilities.LastBlink);
+                Number("Overrides.Count", unit.Abilities.GrantedAbilities.Count);
+                foreach (var spec in unit.Abilities.GrantedAbilities)
                 {
                     Number("Override.Slot", (int)spec.Slot);
                     Add("Override.Buff", spec.OverrideBuffInstanceId);
@@ -269,9 +276,9 @@ namespace Moba.Battle
                     Number("Override.Cooldown", spec.CooldownEnd.Raw);
                     Number("Override.NextReset", spec.NextResetTime.Raw);
                 }
-                Number("NextReset1", hero.Abilities.BaseAbility(AbilitySlot.Skill1).NextResetTime.Raw);
-                Number("NextReset2", hero.Abilities.BaseAbility(AbilitySlot.Skill2).NextResetTime.Raw);
-                Number("NextReset3", hero.Abilities.BaseAbility(AbilitySlot.Skill3).NextResetTime.Raw);
+                Number("NextReset1", unit.Abilities.BaseAbility(AbilitySlot.Skill1)?.NextResetTime.Raw ?? 0);
+                Number("NextReset2", unit.Abilities.BaseAbility(AbilitySlot.Skill2)?.NextResetTime.Raw ?? 0);
+                Number("NextReset3", unit.Abilities.BaseAbility(AbilitySlot.Skill3)?.NextResetTime.Raw ?? 0);
                 Number("MaxHealth", attributes.MaxHealth.CurrentValue);
                 Number("AttackDamage", attributes.AttackDamage.CurrentValue);
                 Number("Armor", attributes.Armor.CurrentValue);
@@ -280,42 +287,42 @@ namespace Moba.Battle
                 Number("Tenacity", attributes.Tenacity.CurrentValue.Raw);
                 Number("AttackSpeedBonus", attributes.AttackSpeedBonus.CurrentValue.Raw);
                 Number("HealingReceivedMultiplier", attributes.HealingReceivedMultiplier.CurrentValue.Raw);
-                Number("Move.X", hero.Intent.MoveIntent.DirectionX);
-                Number("Move.Y", hero.Intent.MoveIntent.DirectionY);
-                Add("Control", (byte)hero.Movement.Control);
-                Add("Animation.Current.Type", (byte)hero.Animation.Current.Type);
-                Add("Animation.Current.Sequence", hero.Animation.Current.Sequence);
-                Add("Animation.Current.ActionSequence", hero.Animation.Current.ActionSequence);
-                Number("Animation.Current.StartTime", hero.Animation.Current.StartTime.Raw);
-                Add("Animation.Previous.Type", (byte)hero.Animation.Previous.Type);
-                Add("Animation.Previous.Sequence", hero.Animation.Previous.Sequence);
-                Add("Animation.Previous.ActionSequence", hero.Animation.Previous.ActionSequence);
-                Number("Animation.Previous.StartTime", hero.Animation.Previous.StartTime.Raw);
+                Number("Move.X", unit.Intent.MoveIntent.DirectionX);
+                Number("Move.Y", unit.Intent.MoveIntent.DirectionY);
+                Add("Control", (byte)unit.Movement.Control);
+                Add("Animation.Current.Type", (byte)unit.Animation.Current.Type);
+                Add("Animation.Current.Sequence", unit.Animation.Current.Sequence);
+                Add("Animation.Current.ActionSequence", unit.Animation.Current.ActionSequence);
+                Number("Animation.Current.StartTime", unit.Animation.Current.StartTime.Raw);
+                Add("Animation.Previous.Type", (byte)unit.Animation.Previous.Type);
+                Add("Animation.Previous.Sequence", unit.Animation.Previous.Sequence);
+                Add("Animation.Previous.ActionSequence", unit.Animation.Previous.ActionSequence);
+                Number("Animation.Previous.StartTime", unit.Animation.Previous.StartTime.Raw);
                 Add("Mode", (byte)state.Mode);
                 Number("Movement.X", state.DirectionX);
                 Number("Movement.Y", state.DirectionY);
                 Vector("Movement.Unit", state.UnitDirection);
-                Add("Chase.Failure", (byte)hero.Movement.LastChaseFailure);
+                Add("Chase.Failure", (byte)unit.Movement.LastChaseFailure);
                 Number("Speed", state.Speed.Raw);
                 Number("Blocked", state.IsBlocked ? 1 : 0);
                 Number("Remainder", state.Remainder.Raw);
-                Add("Intent.Active", hero.Intent.AbilityIntent.HasValue ? 1UL : 0UL);
-                var intent = hero.Intent.AbilityIntent.GetValueOrDefault();
+                Add("Intent.Active", unit.Intent.AbilityIntent.HasValue ? 1UL : 0UL);
+                var intent = unit.Intent.AbilityIntent.GetValueOrDefault();
                 Add("Intent.Seq", intent.CommandSeq);
                 Number("Intent.ConsumeOnRelease", intent.ConsumeOnRelease ? 1 : 0);
-                Number("BasicAttack.NextAttackTime", hero.Abilities[AbilitySlot.BasicAttack].NextAttackTime.Raw);
-                if (hero.Action.Instance?.Context is AbilityContext context)
+                Number("BasicAttack.NextAttackTime", unit.Abilities.NextAttackTime.Raw);
+                if (unit.Action.Instance?.Context is AbilityContext context)
                 {
                     Context(context);
                 }
-                Add("Action.LastSequence", hero.Action.LastSequence);
-                Add("Action.CommandSeq", hero.Action.Instance?.CommandSeq ?? 0);
-                Add("Action.Target", hero.Action.Instance?.Target.EntityId.Value ?? 0);
-                Add("Control.Active", hero.Controls.Active?.Id ?? 0);
+                Add("Action.LastSequence", unit.Action.LastSequence);
+                Add("Action.CommandSeq", unit.Action.Instance?.CommandSeq ?? 0);
+                Add("Action.Target", unit.Action.Instance?.Target.EntityId.Value ?? 0);
+                Add("Control.Active", unit.Controls.Active?.Id ?? 0);
                 for (var kind = BattleStatusKind.Root; kind <= BattleStatusKind.Blind; ++kind)
                 {
-                    Number(fields == null ? "" : $"Status.{kind}", hero.Controls.IsStatusActive(kind) ? 1 : 0);
-                    Number(fields == null ? "" : $"Manual.{kind}", hero.Controls.IsManual(kind) ? 1 : 0);
+                    Number(fields == null ? "" : $"Status.{kind}", unit.Controls.IsStatusActive(kind) ? 1 : 0);
+                    Number(fields == null ? "" : $"Manual.{kind}", unit.Controls.IsManual(kind) ? 1 : 0);
                 }
                 Add("Intent.Begin", intent.BeginCommandSeq);
                 Add("Intent.OverrideBuff", intent.OverrideBuffInstanceId);
@@ -334,7 +341,7 @@ namespace Moba.Battle
                 {
                     Vector(fields == null ? "" : $"Path[{i}]", state.Path[i]);
                 }
-                var chase = hero.Movement.Chase;
+                var chase = unit.Movement.Chase;
                 Add("Chase.Seq", chase.CommandSeq);
                 Add("Chase.Target", chase.TargetId.Value);
                 Vector("Chase.Last", chase.LastTargetPosition);
@@ -352,7 +359,7 @@ namespace Moba.Battle
                 {
                     if (fields != null)
                     {
-                        prefix = $"Hero[{hero.Id.Value}].Modifiers[{index}].";
+                        prefix = $"Hero[{unit.Id.Value}].Modifiers[{index}].";
                     }
                     Add("Owner", handle.Value);
                     Add("Attribute", (byte)modifier.Attribute);

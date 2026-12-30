@@ -19,15 +19,15 @@ namespace Moba.Battle
         }
 
         // 同一权威落点与阶段时钟驱动两端。移动前位置由 Movement.Advance 保留，供弹道相对扫掠。
-        private void AdvanceDash(BattleHero hero, BattleActionState action)
+        private void AdvanceDash(BattleUnit unit, BattleActionState action)
         {
             var now = Battle.Time;
             if (now <= action.PhaseStartTime)
             {
                 return;
             }
-            var start = hero.Transform.Position;
-            var query = _navigation.Query(hero.Definition.PathingRadius);
+            var start = unit.Transform.Position;
+            var query = _navigation.Query(unit.Definition.PathingRadius);
             var from = new NavPoint(start);
             var end = new NavPoint(action.Point);
             var remaining = action.PhaseStartTime + action.PhaseDuration - now;
@@ -45,19 +45,19 @@ namespace Moba.Battle
             }
             else if (!query.CanMove(from, end))
             {
-                hero.Action.End();
+                unit.Action.End();
                 return;
             }
-            if (hero.SimulationMode == BattleEntitySimulationMode.Prediction)
+            if (unit.SimulationMode == BattleEntitySimulationMode.Prediction)
             {
-                hero.Transform.SetPosition(destination);
+                unit.Transform.SetPosition(destination);
                 if (remaining <= 0)
                 {
-                    hero.Action.PredictLanding(now);
+                    unit.Action.PredictLanding(now);
                 }
                 return;
             }
-            var cast = hero.Action.Instance.Value.Context;
+            var cast = unit.Action.Instance.Value.Context;
             if (cast.Spec.Ability.Graph.HasDashHit)
             {
                 if (cast.DashTarget.IsValid)
@@ -74,7 +74,7 @@ namespace Moba.Battle
                     return;
                 }
             }
-            hero.Transform.SetPosition(destination);
+            unit.Transform.SetPosition(destination);
             if (remaining <= 0)
             {
                 Land(cast);
@@ -84,8 +84,8 @@ namespace Moba.Battle
         // 两个移动圆取最早接触。到接触点暂停本步，等首击和控制依次结算后再决定是否继续。
         private void AdvanceCharge(AbilityContext cast, FixedVector2 end, bool last)
         {
-            var hero = cast.Caster;
-            var start = hero.Transform.Position;
+            var unit = cast.Caster;
+            var start = unit.Transform.Position;
             var motion = end - start;
             var circle = new Circle2D(start, cast.Spec.Ability.Shape.Width / 2);
             Geometry2D.ContactTime first = default;
@@ -93,7 +93,7 @@ namespace Moba.Battle
             Geometry2D.WideVector victimMotion = default;
             foreach (var entity in _entities.Entities)
             {
-                if (entity is not BattleHero enemy || !enemy.Life.IsAlive || !BattleTargetRules.IsEnemy(hero, enemy))
+                if (entity is not BattleHero enemy || !enemy.Life.IsAlive || !BattleTargetRules.IsEnemy(unit, enemy))
                 {
                     continue;
                 }
@@ -123,27 +123,27 @@ namespace Moba.Battle
             }
             if (victim == null)
             {
-                hero.Transform.SetPosition(end);
+                unit.Transform.SetPosition(end);
                 if (last)
                 {
                     Land(cast);
                 }
                 return;
             }
-            var query = _navigation.Query(hero.Definition.PathingRadius);
+            var query = _navigation.Query(unit.Definition.PathingRadius);
             var point = first.Evaluate(new Geometry2D.WideVector(start), new Geometry2D.WideVector(motion), 1);
-            hero.Transform.SetPosition(query.Snap(new NavPoint(start), new NavPoint(point)).Position);
+            unit.Transform.SetPosition(query.Snap(new NavPoint(start), new NavPoint(point)).Position);
             cast.DashTarget = victim.Id;
             var targetPoint = first.Evaluate(new Geometry2D.WideVector(victim.Movement.StepStart), victimMotion, 1);
-            Battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, victim.Id, 0, hero.Id, cast.Instance.ActionSequence,
+            Battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, victim.Id, 0, unit.Id, cast.Instance.ActionSequence,
                 cast.Spec.Slot, targetPoint, abilityId: cast.Spec.AbilityId));
             cast.Spec.Ability.Graph.Dash.OnHit.Execute(cast);
         }
 
         internal void ResolveContact(AbilityContext cast)
         {
-            var hero = cast.Caster;
-            if (hero.Action.Instance?.Context != cast || !hero.Life.IsAlive)
+            var unit = cast.Caster;
+            if (unit.Action.Instance?.Context != cast || !unit.Life.IsAlive)
             {
                 return;
             }
@@ -152,7 +152,7 @@ namespace Moba.Battle
                 Land(cast);
                 return;
             }
-            if (hero.Transform.Position == cast.DashEnd)
+            if (unit.Transform.Position == cast.DashEnd)
             {
                 var victim = cast.Push.Owner;
                 var query = _navigation.Query(victim.Definition.PathingRadius);
@@ -164,11 +164,11 @@ namespace Moba.Battle
                 return;
             }
             // 从接触点按原速度走完余程，避免在下一步补走接触帧的余量。
-            var action = hero.Action.Current;
-            var distance = FixedVector2.Distance(hero.Transform.Position, cast.DashEnd);
+            var action = unit.Action.Current;
+            var distance = FixedVector2.Distance(unit.Transform.Position, cast.DashEnd);
             var duration = Battle.Time - action.PhaseStartTime + FixedMath.Max(distance / cast.Spec.Ability.Graph.Dash.Data.Speed,
                 FixedPoint.FromRatio(1, BattleInstance.FrameRate));
-            hero.Action.ChangePhase(AbilityPhase.Dashing, action.PhaseStartTime, duration, cast.DashEnd);
+            unit.Action.ChangePhase(AbilityPhase.Dashing, action.PhaseStartTime, duration, cast.DashEnd);
         }
 
         // 落点恰在净空边上时 TraceSegment 仍可达。沿冲锋方向多查两个定点刻度，包含同时触墙的情况。
@@ -219,18 +219,18 @@ namespace Moba.Battle
             var entities = _entities.Entities;
             for (int i = 0; i < entities.Count; ++i)
             {
-                if (entities[i] is BattleHero hero && hero.Movement.ShouldSimulate)
+                if (entities[i] is BattleUnit unit && unit.Movement.ShouldSimulate)
                 {
-                    hero.Movement.Advance(hero.Transform, _navigation, hero.Definition.PathingRadius);
+                    unit.Movement.Advance(unit.Transform, _navigation, unit.Definition.PathingRadius);
                 }
             }
             // 全员先确定本步的普通移动，避免冲锋先后顺序覆盖被推者的 StepStart。
             foreach (var entity in entities)
             {
-                if (entity is BattleHero hero && hero.Movement.ShouldSimulate &&
-                    hero.Action.Current is { Phase: AbilityPhase.Dashing, CommandSeq: > 0 } action)
+                if (entity is BattleUnit unit && unit.Movement.ShouldSimulate &&
+                    unit.Action.Current is { Phase: AbilityPhase.Dashing, CommandSeq: > 0 } action)
                 {
-                    AdvanceDash(hero, action);
+                    AdvanceDash(unit, action);
                 }
             }
             // 对冲时双方按本步计划轨迹扫掠。先提交全部首击与控制，再决定谁结束冲锋并移除免控。

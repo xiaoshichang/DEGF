@@ -15,7 +15,7 @@ namespace Moba.Battle
         public bool TryFindTarget(in BattleTargetQuery query, out BattleEntityId targetId, ICollection<BattleEntityId> excluded = null)
         {
             targetId = default;
-            if (!_entities.TryGetEntity(query.SourceId, out var entity) || entity is not BattleHero source
+            if (!_entities.TryGetEntity(query.SourceId, out var entity) || entity is not BattleUnit source
                 || !BattleMovementCodec.InMap(query.Center) || query.Radius < 0
                 || query.Relation is not (BattleTargetRelation.Enemy or BattleTargetRelation.Ally))
             {
@@ -26,7 +26,7 @@ namespace Moba.Battle
             var entities = _entities.Entities;
             for (int i = 0; i < entities.Count; i++)
             {
-                if (entities[i] is not BattleHero candidate || excluded?.Contains(candidate.Id) == true
+                if (entities[i] is not BattleUnit candidate || excluded?.Contains(candidate.Id) == true
                     || !BattleTargetRules.TryGetCandidateDistance(source, candidate, query, out long distance))
                 {
                     continue;
@@ -40,7 +40,7 @@ namespace Moba.Battle
             return targetId.IsValid;
         }
 
-        public BattleTargetResult ResolveTarget(BattleHero source, AbilitySpec ability, in BattleTarget requested)
+        public BattleTargetResult ResolveTarget(BattleUnit source, AbilitySpec ability, in BattleTarget requested)
         {
             if (ability.Ability.TargetType == AbilityTargetType.Self)
             {
@@ -74,7 +74,7 @@ namespace Moba.Battle
                 : Invalid(BattleTargetFailure.NoCandidate);
         }
 
-        public BattleTargetResult ValidateTarget(BattleHero source, AbilitySpec ability, in BattleTarget target)
+        public BattleTargetResult ValidateTarget(BattleUnit source, AbilitySpec ability, in BattleTarget target)
         {
             var type = ability.Ability.TargetType;
             var policy = ability.Ability.OutOfRangePolicy;
@@ -111,7 +111,8 @@ namespace Moba.Battle
                 case AbilityTargetType.Ally when target.Kind == BattleTargetKind.Entity:
                     var relation = type == AbilityTargetType.Ally ? BattleTargetRelation.Ally : BattleTargetRelation.Enemy;
                     var failure = CheckUnit(source, target.EntityId, relation, ability.CastRange);
-                    if (failure == BattleTargetFailure.OutOfRange && policy == AbilityOutOfRangePolicy.Chase)
+                    if (failure == BattleTargetFailure.OutOfRange && policy == AbilityOutOfRangePolicy.Chase &&
+                        source.Definition.MovementMode == BattleUnitMovementMode.Ground)
                     {
                         return Chase(target);
                     }
@@ -136,15 +137,15 @@ namespace Moba.Battle
         }
 
         // 双选操作尚未凑齐两个目标时，复用正式选敌的单人校验。
-        public BattleTargetResult ValidateFirstEnemy(BattleHero source, AbilitySpec ability, BattleEntityId id)
+        public BattleTargetResult ValidateFirstEnemy(BattleUnit source, AbilitySpec ability, BattleEntityId id)
         {
             var failure = CheckUnit(source, id, BattleTargetRelation.Enemy, ability.CastRange);
             return failure == BattleTargetFailure.None ? Ready(BattleTarget.FromEntity(id)) : Invalid(failure);
         }
 
-        private BattleTargetFailure CheckUnit(BattleHero source, BattleEntityId id, BattleTargetRelation relation, FixedPoint range)
+        private BattleTargetFailure CheckUnit(BattleUnit source, BattleEntityId id, BattleTargetRelation relation, FixedPoint range)
         {
-            if (!_entities.TryGetEntity(id, out var entity) || entity is not BattleHero target)
+            if (!_entities.TryGetEntity(id, out var entity) || entity is not BattleUnit target)
             {
                 return BattleTargetFailure.TargetNotFound;
             }

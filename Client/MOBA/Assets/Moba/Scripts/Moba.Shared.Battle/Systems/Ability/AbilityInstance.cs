@@ -11,7 +11,7 @@ namespace Moba.Battle
         public AbilityGraph Graph { get; }
         public AbilityContext Context => Graph.Context;
 
-        internal AbilityInstance(uint sequence, AbilitySpec spec, uint commandSeq, in BattleTarget target, BattleHero owner)
+        internal AbilityInstance(uint sequence, AbilitySpec spec, uint commandSeq, in BattleTarget target, BattleUnit owner)
         {
             ActionSequence = sequence;
             CommandSeq = commandSeq;

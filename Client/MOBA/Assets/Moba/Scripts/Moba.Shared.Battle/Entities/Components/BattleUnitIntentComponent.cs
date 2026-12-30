@@ -42,7 +42,7 @@ namespace Moba.Battle
     }
 
     /// <summary>每个单位最多保留一个移动意图和一个能力意图。同步手动方向、单位锁定、普攻策略和按住操作的起始序号。</summary>
-    public sealed partial class BattleHeroIntentComponent : BattleEntityComponent
+    public sealed partial class BattleUnitIntentComponent : BattleEntityComponent
     {
         [BattleProperty(BattlePropertyFlag.Sync)]
         internal sbyte DirectionX { get; private set; }
@@ -88,9 +88,9 @@ namespace Moba.Battle
                 }
                 var intent = value.GetValueOrDefault();
                 var target = intent.Target;
-                bool unit = target.EntityId.IsValid && ((BattleHero)Owner).Abilities[intent.Slot].Ability.TargetType != AbilityTargetType.Self;
-                LockedSlot = unit ? intent.Slot : default;
-                TargetId = unit ? target.EntityId.Value : 0;
+                bool locksUnit = target.EntityId.IsValid && ((BattleUnit)Owner).Abilities[intent.Slot].Ability.TargetType != AbilityTargetType.Self;
+                LockedSlot = locksUnit ? intent.Slot : default;
+                TargetId = locksUnit ? target.EntityId.Value : 0;
                 SecondTargetId = target.SecondEntityId.Value;
                 AttackCommandSeq = value.HasValue && intent.Slot == AbilitySlot.BasicAttack ? intent.CommandSeq : 0;
                 ConsumeOnRelease = intent.ConsumeOnRelease;

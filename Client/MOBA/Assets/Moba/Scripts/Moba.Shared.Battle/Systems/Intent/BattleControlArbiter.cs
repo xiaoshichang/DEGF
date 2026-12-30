@@ -3,17 +3,18 @@ using System.Collections.Generic;
 
 namespace Moba.Battle
 {
-    /// <summary>每名英雄独立合并状态限制。控制由 Buff 持有，只有仲裁胜出的来源能驱动强制行为。</summary>
+    /// <summary>每个单位独立合并状态限制。控制由 Buff 持有，只有仲裁胜出的来源能驱动强制行为。</summary>
     public sealed class BattleControlArbiter : BattleEntityComponent
     {
         private readonly List<BuffInstance> _sources = new();
         private readonly HashSet<BattleStatusKind> _manual = new();
         private readonly List<BattleStatusRule> _limits = new();
-        private BattleHero Hero => (BattleHero)Owner;
-        private BattleConflictRules Rules => Hero.Definition.ConflictRules;
+        private BattleUnit Unit => (BattleUnit)Owner;
+        private BattleConflictRules Rules => Unit.Definition.ConflictRules;
 
         internal BuffInstance Active { get; private set; }
-        public bool IsImmune => Owner.Battle.GetSystem<BattleBuffSystem>().HasTag(Hero, BattleTags.State_Immunity_Control);
+        internal bool HasForcedBehavior => _limits.Exists(rule => rule.Behavior != ForcedBehavior.None);
+        public bool IsImmune => Unit.Buffs.HasTag(BattleTags.State_Immunity_Control);
         public bool IsStatusActive(BattleStatusKind kind) => _limits.Contains(Rules[kind]);
         internal bool IsManual(BattleStatusKind kind) => _manual.Contains(kind);
 
@@ -42,13 +43,13 @@ namespace Moba.Battle
         // 调试开关只持有一份状态，没有攻击来源或位移轨迹。关闭它不能解除技能施加的同类控制。
         internal void SetStatusActive(BattleStatusKind kind, bool active)
         {
-            if (Hero.SimulationMode != BattleEntitySimulationMode.Authority)
+            if (Unit.SimulationMode != BattleEntitySimulationMode.Authority)
             {
                 throw new InvalidOperationException("Only authority can change status restrictions.");
             }
             if (active)
             {
-                if (!Hero.Life.IsAlive || IsImmune || !_manual.Add(kind))
+                if (!Unit.Life.IsAlive || IsImmune || !_manual.Add(kind))
                 {
                     return;
                 }
@@ -68,15 +69,15 @@ namespace Moba.Battle
                 return;
             }
             _limits.Add(rule);
-            var hero = Hero;
-            var current = hero.Action.Current;
-            if (current.ActionSequence != 0 && rule.Interrupts(hero.Abilities[current.Slot].Ability.Type, current.Phase))
+            var unit = Unit;
+            var current = unit.Action.Current;
+            if (current.ActionSequence != 0 && rule.Interrupts(unit.Abilities[current.Slot].Ability.Type, current.Phase))
             {
-                hero.Action.End();
+                unit.Action.End();
             }
             else if (rule.BlockMove)
             {
-                BattleCommandArbiter.RefreshMovementBlock(hero);
+                BattleCommandArbiter.RefreshMovementBlock(unit);
             }
 
             if (rule.Policy != BlockedIntentPolicy.Clear)
@@ -85,18 +86,18 @@ namespace Moba.Battle
             }
             if (rule.BlockMove)
             {
-                hero.Intent.SetMove(default);
-                hero.Movement.Stop();
+                unit.Intent.SetMove(default);
+                unit.Movement.Stop();
             }
-            if (hero.Intent.AbilityIntent is BattleAbilityIntent pending)
+            if (unit.Intent.AbilityIntent is BattleAbilityIntent pending)
             {
-                var ability = hero.Abilities[pending.Slot].Ability;
+                var ability = unit.Abilities[pending.Slot].Ability;
                 if (rule.Blocks(Rules.Operation(ability), ability.Tags))
                 {
-                    hero.Intent.AbilityIntent = null;
-                    if (hero.Movement.Control == BattleMovementControl.Chase)
+                    unit.Intent.AbilityIntent = null;
+                    if (unit.Movement.Control == BattleMovementControl.Chase)
                     {
-                        hero.Movement.Stop();
+                        unit.Movement.Stop();
                     }
                 }
             }
@@ -107,7 +108,7 @@ namespace Moba.Battle
             if (!_manual.Contains(kind) && !_sources.Exists(source => source.Data.Control == kind))
             {
                 _limits.Remove(Rules[kind]);
-                BattleCommandArbiter.RefreshMovementBlock(Hero);
+                BattleCommandArbiter.RefreshMovementBlock(Unit);
             }
             UpdateBehavior();
         }
@@ -143,7 +144,7 @@ namespace Moba.Battle
                 var rule = source.ControlRule;
                 if (rule.Behavior == ForcedBehavior.None ||
                     rule.RequiresSource && (!BattleTargetRules.IsSelectable(source.Context.Caster) ||
-                    !BattleTargetRules.IsVisible(Hero, source.Context.Caster)))
+                    !BattleTargetRules.IsVisible(Unit, source.Context.Caster)))
                 {
                     continue;
                 }
@@ -174,7 +175,7 @@ namespace Moba.Battle
             {
                 return;
             }
-            var next = Hero.Life.IsAlive ? SelectBehavior() : null;
+            var next = Unit.Life.IsAlive ? SelectBehavior() : null;
             if (next != Active)
             {
                 ExitBehavior();
@@ -183,17 +184,19 @@ namespace Moba.Battle
                 {
                     next.Context.Cast.Push = next;
                 }
-                BattleCommandArbiter.RefreshMovementBlock(Hero);
+                BattleCommandArbiter.RefreshMovementBlock(Unit);
             }
 
-            if (Active?.ControlRule.Behavior == ForcedBehavior.Taunt && !Hero.Intent.AbilityIntent.HasValue)
+            if (Active?.ControlRule.Behavior == ForcedBehavior.Taunt && Unit.Abilities[AbilitySlot.BasicAttack] != null
+                && !Unit.Intent.AbilityIntent.HasValue)
             {
                 var target = BattleTarget.FromEntity(Active.Context.Caster.Id);
-                Hero.Intent.AbilityIntent = new BattleAbilityIntent(Active.Id, BattleCommand.CastAbility(AbilitySlot.BasicAttack, target), target);
+                Unit.Intent.AbilityIntent = new BattleAbilityIntent(Active.Id, BattleCommand.CastAbility(AbilitySlot.BasicAttack, target), target);
             }
         }
 
-        internal bool Fleeing => Active?.ControlRule.Behavior == ForcedBehavior.Fear && !IsStatusActive(BattleStatusKind.Root);
+        internal bool Fleeing => Unit.Definition.MovementMode == BattleUnitMovementMode.Ground &&
+            Active?.ControlRule.Behavior == ForcedBehavior.Fear && !IsStatusActive(BattleStatusKind.Root);
 
         internal bool TryFear(out FixedNumerics.FixedVector2 origin)
         {
@@ -212,11 +215,11 @@ namespace Moba.Battle
             switch (Active?.ControlRule.Behavior)
             {
                 case ForcedBehavior.Taunt:
-                    Hero.Intent.AbilityIntent = null;
-                    Hero.Movement.Stop();
-                    if (Hero.Action.Instance?.Spec.Slot == AbilitySlot.BasicAttack)
+                    Unit.Intent.AbilityIntent = null;
+                    Unit.Movement.Stop();
+                    if (Unit.Action.Instance?.Spec.Slot == AbilitySlot.BasicAttack)
                     {
-                        Hero.Action.End();
+                        Unit.Action.End();
                     }
                     break;
                 case ForcedBehavior.ForcedMovement:

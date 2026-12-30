@@ -9,7 +9,7 @@ namespace Moba.Battle
         None, TargetInvalid, NoPath, CannotReachRange, PathTooLong
     }
 
-    /// <summary>仅权威端维护。规划位置用于节流，本步目标位置在任何英雄移动前取得。</summary>
+    /// <summary>仅权威端维护。规划位置用于节流，本步目标位置在任何单位移动前取得。</summary>
     internal struct BattleChaseState
     {
         internal uint CommandSeq;
@@ -22,13 +22,13 @@ namespace Moba.Battle
 
     internal static class BattleChase
     {
-        internal static BattleChaseFailure Update(BattleHero hero, in BattleAbilityIntent intent, FixedVector2 target,
+        internal static BattleChaseFailure Update(BattleUnit unit, in BattleAbilityIntent intent, FixedVector2 target,
             BattleNavigationSystem navigation, ulong frameId)
         {
-            var movement = hero.Movement;
-            var range = hero.Abilities[intent.Slot].CastRange;
+            var movement = unit.Movement;
+            var range = unit.Abilities[intent.Slot].CastRange;
             ref var chase = ref movement.Chase;
-            var rules = hero.Definition.ConflictRules;
+            var rules = unit.Definition.ConflictRules;
             if (movement.Control == BattleMovementControl.Chase && chase.CommandSeq == intent.CommandSeq
                 && chase.TargetId == intent.Target.EntityId && chase.LastCastRange == range
                 && !movement.RemainingPath.IsEmpty)
@@ -43,8 +43,8 @@ namespace Moba.Battle
                 }
             }
 
-            var start = hero.Transform.Position;
-            var path = navigation.FindPath(start, target, hero.Definition.PathingRadius);
+            var start = unit.Transform.Position;
+            var path = navigation.FindPath(start, target, unit.Definition.PathingRadius);
             if (path.Length == 0)
             {
                 return BattleChaseFailure.NoPath;
@@ -58,7 +58,7 @@ namespace Moba.Battle
                 {
                     return BattleChaseFailure.PathTooLong;
                 }
-                if (TryEnterRange(from, path[i], target, range, out var end) && navigation.CanMove(from, end, hero.Definition.PathingRadius))
+                if (TryEnterRange(from, path[i], target, range, out var end) && navigation.CanMove(from, end, unit.Definition.PathingRadius))
                 {
                     path[i] = end;
                     Array.Resize(ref path, i + 1);

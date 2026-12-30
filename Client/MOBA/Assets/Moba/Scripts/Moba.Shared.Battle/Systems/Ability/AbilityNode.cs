@@ -450,8 +450,7 @@ namespace Moba.Battle
             {
                 return false;
             }
-            var buffs = context.Battle.GetSystem<BattleBuffSystem>();
-            return Apply(context, buffs.Find(owner, caster, Data.LookupBuffId));
+            return Apply(context, owner.Buffs.Find(caster, Data.LookupBuffId));
         }
 
         protected abstract bool Apply(GraphContext context, BuffInstance buff);
@@ -547,15 +546,15 @@ namespace Moba.Battle
             var radius = Data.Radius > 0 ? Data.Radius : sector ? context.Spec.CastRange : context.Spec.Ability.Shape.Radius;
             foreach (var entity in context.Battle.GetSystem<BattleEntitySystem>().Entities)
             {
-                if (entity is not BattleHero hero || hero.Id == exclude ||
-                    !hero.Life.IsAlive || !BattleTargetRules.IsEnemy(context.Caster, hero) ||
-                    !BattleTargetRules.IsWithinRange(center, hero.Transform.Position, radius))
+                if (entity is not BattleUnit unit || unit.Id == exclude ||
+                    !unit.Life.IsAlive || !BattleTargetRules.IsEnemy(context.Caster, unit) ||
+                    !BattleTargetRules.IsWithinRange(center, unit.Transform.Position, radius))
                 {
                     continue;
                 }
                 if (sector)
                 {
-                    var delta = hero.Transform.Position - center;
+                    var delta = unit.Transform.Position - center;
                     var distance = delta.Length;
                     if (FixedVector2.Dot(delta, context.Target.Vector) < distance * context.Spec.Ability.Shape.HalfAngleCos)
                     {
@@ -563,9 +562,9 @@ namespace Moba.Battle
                     }
                     _distance?.Invoke(context, new GraphValue(distance));
                 }
-                _output(context, new GraphValue(hero.Id));
-                context.Battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, hero.Id, 0,
-                    context.Caster.Id, context.Instance.ActionSequence, context.Spec.Slot, _center == null ? hero.Transform.Position : center,
+                _output(context, new GraphValue(unit.Id));
+                context.Battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, unit.Id, 0,
+                    context.Caster.Id, context.Instance.ActionSequence, context.Spec.Slot, _center == null ? unit.Transform.Position : center,
                     abilityId: context.Spec.AbilityId));
                 Children[0].Execute(context);
             }
@@ -631,11 +630,11 @@ namespace Moba.Battle
 
         protected override bool Execute(AbilityContext context)
         {
-            var hero = context.Caster;
-            var end = BattleTargetRules.DisplacementEnd(hero, _destination(context).Vector);
-            hero.Movement.Stop();
-            hero.Transform.SetPosition(end);
-            hero.Abilities.LastBlink = hero.Action.Current.ActionSequence;
+            var unit = context.Caster;
+            var end = BattleTargetRules.DisplacementEnd(unit, _destination(context).Vector);
+            unit.Movement.Stop();
+            unit.Transform.SetPosition(end);
+            unit.Abilities.LastBlink = unit.Action.Current.ActionSequence;
             return true;
         }
     }
@@ -652,18 +651,18 @@ namespace Moba.Battle
             }
         }
 
-        internal static bool TryEndpoint(BattleHero hero, FixedVector2 direction, FixedPoint range, out FixedVector2 end)
+        internal static bool TryEndpoint(BattleUnit unit, FixedVector2 direction, FixedPoint range, out FixedVector2 end)
         {
-            var start = hero.Transform.Position;
-            end = BattleTargetRules.DisplacementEnd(hero, start + direction * range);
+            var start = unit.Transform.Position;
+            end = BattleTargetRules.DisplacementEnd(unit, start + direction * range);
             return end != start;
         }
 
         protected override bool Execute(AbilityContext context)
         {
-            var hero = context.Caster;
-            var duration = FixedVector2.Distance(hero.Transform.Position, context.DashEnd) / Data.Speed;
-            hero.Action.ChangePhase(AbilityPhase.Dashing, context.Battle.Time,
+            var unit = context.Caster;
+            var duration = FixedVector2.Distance(unit.Transform.Position, context.DashEnd) / Data.Speed;
+            unit.Action.ChangePhase(AbilityPhase.Dashing, context.Battle.Time,
                 FixedMath.Max(duration, FixedPoint.FromRatio(1, BattleInstance.FrameRate)), context.DashEnd);
             OnStart?.Execute(context);
             return true;

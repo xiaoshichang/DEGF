@@ -90,8 +90,8 @@ namespace Moba.Battle
         internal void Advance(BattleEntityTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius)
         {
             StepStart = transform.Position;
-            var hero = (BattleHero)Owner;
-            bool fleeing = hero.Controls.TryFear(out var origin);
+            var unit = (BattleUnit)Owner;
+            bool fleeing = unit.Controls.TryFear(out var origin);
             if (PreviewPaused || !_state.CanAdvance && !fleeing)
             {
                 return;
@@ -123,10 +123,10 @@ namespace Moba.Battle
         private void AdvanceDirection(BattleEntityTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius, FixedPoint distance)
         {
             // 按住技能锁定朝向，其余时候跟随输入，原地顶墙也允许转身。
-            var hero = (BattleHero)Owner;
-            var action = hero.Action.Current;
+            var unit = (BattleUnit)Owner;
+            var action = unit.Action.Current;
             bool facingLocked = action.ActionSequence != 0 && action.Phase is AbilityPhase.Windup or AbilityPhase.Holding &&
-                hero.Abilities[action.Slot].Ability.InputTrigger == AbilityInputTrigger.Hold;
+                unit.Abilities[action.Slot].Ability.InputTrigger == AbilityInputTrigger.Hold;
             if (!facingLocked)
             {
                 transform.Direction = _state.UnitDirection;

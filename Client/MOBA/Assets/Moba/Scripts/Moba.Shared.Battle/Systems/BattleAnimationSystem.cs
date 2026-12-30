@@ -13,29 +13,29 @@ namespace Moba.Battle
             var entities = Battle.GetSystem<BattleEntitySystem>().Entities;
             for (int i = 0; i < entities.Count; ++i)
             {
-                if (entities[i] is BattleHero hero && hero.Movement.ShouldSimulate)
+                if (entities[i] is BattleUnit unit && unit.Movement.ShouldSimulate)
                 {
                     // 复活当步可能再次死亡。权威端按确认时刻区分两次死亡，预测端保留快照动画。
-                    if (!hero.Life.IsAlive)
+                    if (!unit.Life.IsAlive)
                     {
-                        if (hero.Life.LastDeath is BattleDeathRecord death)
+                        if (unit.Life.LastDeath is BattleDeathRecord death)
                         {
-                            hero.Animation.Update(BattleAnimationType.Death, death.Time);
+                            unit.Animation.Update(BattleAnimationType.Death, death.Time);
                         }
                         continue;
                     }
-                    var action = hero.Action.Current;
+                    var action = unit.Action.Current;
                     if (action.CommandSeq != 0)
                     {
                         // 同一击从前摇切到后摇不重播，下一击即使直接衔接也从头采样。
-                        hero.Animation.Update(BattleAnimationType.Attack, Battle.Time, action.ActionSequence);
+                        unit.Animation.Update(BattleAnimationType.Attack, Battle.Time, action.ActionSequence);
                         continue;
                     }
                     // 顶墙时仍有主动移动，移速为零、禁止移动或追击结束时回到待机。
-                    bool running = hero.Movement.State.CanAdvance || hero.Controls.Fleeing && hero.Movement.State.Speed > 0;
+                    bool running = unit.Movement.State.CanAdvance || unit.Controls.Fleeing && unit.Movement.State.Speed > 0;
                     var type = running ? BattleAnimationType.Run : BattleAnimationType.Idle;
-                    bool transition = hero.Animation.Current.Type is BattleAnimationType.Death or BattleAnimationType.Attack;
-                    hero.Animation.Update(type, transition ? Battle.Time : startTime);
+                    bool transition = unit.Animation.Current.Type is BattleAnimationType.Death or BattleAnimationType.Attack;
+                    unit.Animation.Update(type, transition ? Battle.Time : startTime);
                 }
             }
         }

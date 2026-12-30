@@ -8,7 +8,7 @@
 1. 客户端调用 `battle.Input.SendCommand(command, out seq)`。输入层分配序号，编码器写入序号、建议执行帧、类型和业务参数。
 2. `ServerMOBAAvatar.SubmitBattleInput` 使用当前会话和房间定位本局，校验 `BattleId` 和主控关系。Game 在收到该 RPC 时确定最早执行帧。
 3. `ServerBattleInput` 解码公共头。对应玩家的队列过滤旧序号，裁定计划执行帧并排到队尾。此时还没有执行玩法。
-4. 服务端在 `BattleInstance.FixedTick` 内先恢复到期法力，再按主控单位编号升序访问各队列。每条到期输入按序处理，随后移动控制系统复核目标并确定移动来源，移动系统推进一次。下发权威快照后进入帧末回调。
+4. 服务端在 `BattleInstance.FixedTick` 内先恢复到期法力，再由 `BattleControllerSystem` 按单位编号升序调用控制器。`PlayerController` 消费对应队列。每条到期输入按序处理，随后移动控制系统复核目标并确定移动来源，移动系统推进一次。下发权威快照后进入帧末回调。
 5. [权威快照](MobaBattleFrameSnapshot.md)携带接收者本人的累计输入确认和到达余量。客户端成功应用后可读取 `battle.FrameStateSync.LastProcessedCommandSeq`，没有独立 ACK 消息。
 
 客户端发送成功、服务端入队、逻辑帧已处理是三个不同的时刻。客户端应用携带处理结果的权威帧后，才清理[已确认的输入](MobaBattleHistory.md)。
@@ -187,7 +187,8 @@ ScheduledFrameID = clamp(TargetFrameID, EarliestFrameID, EarliestFrameID + 4)
 
 ## 生命周期
 
-- 开局时 `Players.Init` 按冻结席位绑定真人，每人一个队列。AI 没有队列。运行中 `Players.BindPlayer` 和 `Players.UnbindPlayer` 同步创建和移除队列。
+- 开局时 `Players.Init` 按冻结席位绑定真人，每人一个 [PlayerController](../../Server/MOBA/Moba.Server/Battle/PlayerController.cs) 和一个队列。运行中 `Players.BindPlayer` 与 `Players.UnbindPlayer` 同步创建和移除绑定及队列。
+- 补位 AI 默认待机。显式绑定的 `AIController` 直接提交强类型指令，沿用意图系统的仲裁。AI 的序号独立于玩家会话，不参与玩家输入确认。
 - 当前演示中，成员主动离房会结束本局，清空所有绑定和队列。
 - 断线保留主控关系。消费前检查会话是否仍然就绪并属于同一次连接，失效时清空旧输入。新会话首条有效输入到达时也会清空旧进度。
 - 同一局换会话后，即使尚未有新输入，旧会话也不能查询进度，新会话只能查询到零。

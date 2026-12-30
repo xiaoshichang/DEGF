@@ -137,9 +137,21 @@ namespace Moba.BattlePropertySG
             private readonly List<ISymbol> _path = new List<ISymbol>();
             private readonly HashSet<ISymbol> _stack = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
 
+            // 战斗组件可以声明在 BattleUnit 上，按成员名合并排序，避免继承层级改变字段顺序。
+            private static IEnumerable<ISymbol> EntityMembers(INamedTypeSymbol type)
+            {
+                for (INamedTypeSymbol? current = type; current != null && current.SpecialType != SpecialType.System_Object; current = current.BaseType)
+                {
+                    foreach (var member in Members(current))
+                    {
+                        yield return member;
+                    }
+                }
+            }
+
             internal void Collect(INamedTypeSymbol hero)
             {
-                foreach (var member in Members(hero))
+                foreach (var member in EntityMembers(hero).OrderBy(m => m.Name, StringComparer.Ordinal))
                 {
                     if (Mark(member) != null)
                     {

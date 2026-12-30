@@ -809,6 +809,8 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 **召唤物**<a id="召唤物"></a>　[BattleSummon](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/BattleSummon.cs) 与英雄共用 BattleUnit。召唤物有独立实体 ID、技能和控制，不占房间席位，不绑定玩家，也不参与英雄复活。
 
 - **MOBA → 召唤物编辑器** 读写 [Json/Summon](../Data/MOBA/Json/Summon)。模板包含移动模式、基础属性、可选技能槽、行为与模型。技能编辑器选中 `SpawnUnit` 后可选择模板并直接打开编辑。寻路半径需要有对应的地图导航面。
+- [元戎连弩](../Data/MOBA/Json/Ability/100701.json) 在射程内检查弩机能否站在落点，非法落点在扣蓝和冷却前拒绝。前摇结束时读取诸葛亮的法强，以 `40 + 0.25 * AP` 的整数部分覆盖[弩机](../Data/MOBA/Json/Summon/10070101.json)的攻击力。覆盖只写本次出生值，主人后续属性变化不影响已架设的弩机。可覆盖攻击力、最大生命、护甲、魔抗和法强。
+- 弩机有 500 生命，射程 6 米，间隔 1 秒，前摇 0.2 秒，使用[独立普攻](../Data/MOBA/Json/Ability/100704.json)发射追踪弹。行为为 `AutoAttack`，目标离开射程后重新选敌。固定单位不追击。
 - 结算末尾统一提交增删，新单位下一步开始决策。每位主人最多保留一台，持续 15 秒，替换、到期和主人死亡都直接撤机，被击毁则正常产生死亡事件。离场清理锁定、碰撞、Buff 和控制器，已发射的追踪弹保留实际来源和主人 ID。
 - 联机代理、插值和回放跳转按[世界快照](Protocol/MobaBattleFrameSnapshot.md#世界快照)增删单位。录像重演时由行为重新产生召唤物指令。席位英雄的外部输入仍按原流程记录。
 

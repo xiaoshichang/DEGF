@@ -15,5 +15,47 @@
   "rechargeSeconds": 0,
   "shape": {
     "radius": 6
+  },
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "graph": {
+    "variables": [
+      {
+        "name": "AP",
+        "type": "Number"
+      }
+    ],
+    "abilityWindupEndSeq": [
+      1,
+      2
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "ReadAttribute",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "attribute": "AbilityPower",
+        "output": "AP"
+      },
+      {
+        "id": 2,
+        "type": "SpawnUnit",
+        "x": 304,
+        "y": 158,
+        "summonId": 10070101,
+        "position": "CastVector",
+        "duration": 15,
+        "maxCount": 1,
+        "removeOnOwnerDeath": true,
+        "attributeOverrides": [
+          {
+            "attribute": "AttackDamage",
+            "expression": "40 + 0.25 * AP"
+          }
+        ]
+      }
+    ]
   }
 }

@@ -34,6 +34,10 @@ namespace Moba.BattlePropertySG
             {
                 var layout = new Layout();
                 layout.Collect(hero);
+                if (context.Compilation.GetTypeByMetadataName("Moba.Battle.BattleWorldSource") is INamedTypeSymbol world)
+                {
+                    layout.CollectWorld(world);
+                }
                 layout.MaxBytes = Measure(context.Compilation, layout, hero);
                 context.AddSource("BattleProperties.g.cs", SourceText.From(Emit(layout), Encoding.UTF8));
             }
@@ -133,6 +137,19 @@ namespace Moba.BattlePropertySG
             internal readonly List<Group> Elements = new List<Group>();
             internal readonly List<ISymbol> Setters = new List<ISymbol>();
             internal int MaxBytes;
+            internal Group? World;
+
+            // 动态实体集合全局采集一次，沿用结构体字段编解码与有序字典差异。
+            internal void CollectWorld(INamedTypeSymbol source)
+            {
+                var group = new Group("World", "BattleWorldState", source);
+                foreach (var field in Members(source).Where(f => Mark(f) != null))
+                {
+                    Visit(group, field, false, false);
+                }
+                Finish(group);
+                World = group;
+            }
             internal readonly StringBuilder Schema = new StringBuilder("MOBA/2;fixed=10000;mask=1;collections=1;init=2;");
             private readonly List<ISymbol> _path = new List<ISymbol>();
             private readonly HashSet<ISymbol> _stack = new HashSet<ISymbol>(SymbolEqualityComparer.Default);

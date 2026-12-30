@@ -40,7 +40,16 @@ namespace Moba.BattlePropertySG
                     }
                 }
             }
-            return (int)(2 + seats * perHero + events);
+            long total = 2 + seats * perHero + events;
+            if (layout.World != null)
+            {
+                total += MaskBytes(layout.World.Fields.Count) + layout.World.Fields.Sum(FieldBytes);
+                if (total > budget)
+                {
+                    throw new InvalidProperty(hero, $"Battle snapshot requires {total} bytes, budget is {budget}.");
+                }
+            }
+            return (int)total;
         }
 
         private static long FieldBytes(Leaf field)

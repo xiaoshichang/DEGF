@@ -28,6 +28,10 @@ namespace Moba.BattlePropertySG
             {
                 EmitValues(b, element, true);
             }
+            if (layout.World != null)
+            {
+                EmitValues(b, layout.World, false);
+            }
             EmitHero(b, layout);
             b.AppendLine("}");
             return b.ToString();

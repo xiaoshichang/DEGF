@@ -2,7 +2,7 @@
   "milestones": ["M6-14"],
   "intent": "毒发攻心只读取并移除施法者自己的鸩毒。",
   "flow": "第一名贾诩叠满三层，第二名再补一层。第一人引爆时，其他敌人分别在传播边界和边界外。",
-  "expected": "引爆按三层结算，主目标保留第二人的重伤和周期伤害。仅边界上的敌人获得第一人的一层毒，不能再向外传播。",
+  "expected": "两人的毒独立叠层，重伤只取最强一份。引爆按三层结算，主目标保留第二人的重伤和周期伤害。仅边界上的敌人获得第一人的一层毒，不能再向外传播。",
   "duration": 13,
   "initial": {"seed": 100, "heroes": [
     {"seat": 1, "heroId": 1004, "position": [0, 0]},
@@ -21,7 +21,8 @@
   ],
   "checks": [
     {"at": 11.3666, "actor": 6, "buffs": [{"buffId": 10040101, "source": 1, "stacks": 3}], "damageResult": {"source": 1, "abilityId": 100401, "type": "Magical", "raw": 66, "healthLost": 45, "derived": false}, "health": 1380},
-    {"at": 11.5, "actor": 6, "buffs": [{"buffId": 10040101, "source": 1, "stacks": 3}, {"buffId": 10040101, "source": 2, "stacks": 1}], "healingReceivedMultiplier": 0.4225},
+    {"at": 11.5, "actor": 6, "healingReceivedMultiplier": 0.65,
+      "buffs": [{"buffId": 10040101, "source": 1, "stacks": 3}, {"buffId": 10040101, "source": 2, "stacks": 1}]},
     {"at": 11.9666, "actor": 6, "damageResult": {"source": 1, "abilityId": 100403, "type": "Magical", "raw": 340, "healthLost": 234, "derived": true}, "health": 1146},
     {"at": 11.9666, "actor": 6, "until": 13, "buffs": [{"buffId": 10040101, "source": 2, "stacks": 1}], "healingReceivedMultiplier": 0.65},
     {"at": 12.3666, "actor": 6, "damageCount": 0},

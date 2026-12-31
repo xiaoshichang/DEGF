@@ -282,7 +282,12 @@ namespace Moba.Editor
             }
             else
             {
-                PresentationCueEditorWindow.DrawBindings(ref _buff.Presentation, nameof(AbilityNodeKind.CreateBuff));
+                PresentationCueEditorWindow.DrawBindings(_buff.Presentation, binding =>
+                {
+                    _buff.Presentation = binding;
+                    SetDirty(true);
+                    Repaint();
+                }, nameof(AbilityNodeKind.CreateBuff));
             }
             if (EditorGUI.EndChangeCheck())
             {

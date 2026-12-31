@@ -226,7 +226,12 @@ namespace Moba.Editor
                         PresentationCueEditorWindow.Open(null);
                     }
                     EditorGUILayout.LabelField("Ability", EditorStyles.boldLabel);
-                    PresentationCueEditorWindow.DrawBindings(ref _ability.Presentation);
+                    PresentationCueEditorWindow.DrawBindings(_ability.Presentation, binding =>
+                    {
+                        _ability.Presentation = binding;
+                        SetDirty(true);
+                        Repaint();
+                    });
                     if (_ability.Graph != null)
                     {
                         foreach (var node in _ability.Graph.Nodes)
@@ -237,7 +242,7 @@ namespace Moba.Editor
                             }
                             EditorGUILayout.Space();
                             EditorGUILayout.LabelField(NodeTitle(node), EditorStyles.boldLabel);
-                            PresentationCueEditorWindow.DrawBindings(ref node.Presentation, node.Type);
+                            DrawNodeBindings(node);
                         }
                     }
                     break;

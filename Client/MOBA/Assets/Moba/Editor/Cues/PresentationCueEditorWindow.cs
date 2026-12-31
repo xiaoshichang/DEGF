@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -372,18 +373,41 @@ namespace Moba.Editor
             }
         }
 
-        private static string Select(string key, string id, PresentationCueCatalog catalog)
+        private sealed class CuePicker : SearchPicker<string>
         {
-            var names = catalog.Cues.Select(cue => cue.Id).ToList();
-            int index = names.IndexOf(id) + 1;
-            names.Insert(0, "无");
-            if (index == 0 && !string.IsNullOrEmpty(id))
+            internal CuePicker(PresentationCueCatalog catalog, string key, string type, string current, Action<string> select)
+                : base("选项", $"绑定 {key} · 搜索 Cue ID、阶段、动作或资源名", Items(catalog, key, type, current), current, select) { }
+
+            private static IEnumerable<(string, string, string)> Items(PresentationCueCatalog catalog, string key, string type, string current)
             {
-                index = names.Count;
-                names.Add(id + "（缺失）");
+                yield return (null, "无", "清空当前绑定");
+                if (!string.IsNullOrEmpty(current) && !Array.Exists(catalog.Cues, cue => cue.Id == current))
+                    yield return (current, current + "（缺失）", "当前引用在已保存的 Cue 目录中不存在。");
+
+                var choices = catalog.Cues.Select(cue => (Cue: cue, Error: BindingError(cue, key, type)));
+                foreach (var (cue, error) in choices.OrderBy(item => item.Error != null))
+                {
+                    var summary = Phases.Where(phase => cue.Actions(phase).Length != 0)
+                        .Select(phase => $"{phase} · {string.Join("、", cue.Actions(phase).Select(Describe))}");
+                    string details = string.Join("  /  ", summary);
+                    yield return error == null ? (cue.Id, cue.Id, details)
+                        : (cue.Id, cue.Id + "（不适用）", error + "\n" + details);
+                }
             }
-            int selected = EditorGUILayout.Popup(key, index, names.ToArray());
-            return selected == index ? id : selected == 0 ? null : names[selected];
+
+            private static string Describe(CueAction action)
+            {
+                string asset = action.Type switch
+                {
+                    CueActionType.PlayEffect or CueActionType.CustomAction =>
+                        (action.Prefab ? action.Prefab.name : "缺少 Prefab") + (action.EnemyPrefab ? " / " + action.EnemyPrefab.name : ""),
+                    CueActionType.PlaySound => action.Sound ? action.Sound.name : "缺少音频",
+                    CueActionType.PlayAnimation => action.Clip ? action.Clip.name : "缺少动画",
+                    CueActionType.SetMaterialProperty => action.Property,
+                    _ => null
+                };
+                return asset == null ? action.Type.ToString() : $"{action.Type} {asset}";
+            }
         }
 
         private static readonly string[] AbilityKeys = { "Windup", "Commit", "Recovery", "Abort", "Hit" };
@@ -402,24 +426,31 @@ namespace Moba.Editor
             _ => Array.Empty<string>()
         };
 
-        internal static void DrawBindings(ref PresentationBindings binding, string type = null)
+        internal static void DrawBindings(PresentationBindings binding, Action<PresentationBindings> apply, string type = null)
         {
             var catalog = Catalog;
             foreach (var key in Keys(type))
             {
                 var field = typeof(PresentationBindings).GetField(key);
-                var id = binding == null ? null : (string)field.GetValue(binding);
+                string id = binding == null ? null : (string)field.GetValue(binding);
+                if (id == "") id = null;
+                string label = char.ToLowerInvariant(key[0]) + key.Substring(1);
                 using var row = new EditorGUILayout.HorizontalScope();
-                var choice = Select(char.ToLowerInvariant(key[0]) + key.Substring(1), id, catalog);
-                if (choice != id)
+                var anchor = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(), new GUIContent(label));
+                bool missing = id != null && !Array.Exists(catalog.Cues, cue => cue.Id == id);
+                string text = id == null ? "无" : missing ? id + "（缺失）" : id;
+                if (EditorGUI.DropdownButton(anchor, new GUIContent(text, text + "\n点击搜索表现 Cue"), FocusType.Keyboard))
                 {
-                    binding ??= new PresentationBindings();
-                    field.SetValue(binding, choice);
+                    // 弹窗在自己的 GUI 事件中回填，由所属编辑器保存草稿并标记修改。
+                    UnityEditor.PopupWindow.Show(anchor, new CuePicker(catalog, key, type, id, choice =>
+                    {
+                        if (choice == id) return;
+                        var updated = binding ?? new PresentationBindings();
+                        field.SetValue(updated, choice);
+                        apply(updated);
+                    }));
                 }
-                if (GUILayout.Button("编辑", GUILayout.Width(44)))
-                {
-                    Open(choice);
-                }
+                if (GUILayout.Button("编辑", GUILayout.Width(44))) Open(id);
             }
         }
 
@@ -456,6 +487,16 @@ namespace Moba.Editor
             }
         }
 
+        private static string BindingError(GameplayCueConfig cue, string key, string type)
+        {
+            bool instant = key is not ("Active" or "Windup" or "Recovery");
+            if (instant && cue.Executed.Length == 0) return "需要配置 Executed。";
+            if (!instant && !cue.HasLifecycle) return "需要配置 OnActive、WhileActive 或 Removed。";
+            if (!instant && type == nameof(AbilityNodeKind.CreateProjectile) && cue.WhileActive.Any(p => p.Start < 0))
+                return "弹道结束时刻未知，不能使用负 Start。";
+            return null;
+        }
+
         private static void Check(PresentationBindings binding, string type, string owner, PresentationCueCatalog catalog)
         {
             if (binding == null)
@@ -475,19 +516,8 @@ namespace Moba.Editor
                 {
                     throw new InvalidDataException($"{context} 引用了缺失或不适用的 Cue。");
                 }
-                bool instant = field.Name is not ("Active" or "Windup" or "Recovery");
-                if (instant && cue.Executed.Length == 0)
-                {
-                    throw new InvalidDataException($"{context} 需要配置 Executed。");
-                }
-                if (!instant && !cue.HasLifecycle)
-                {
-                    throw new InvalidDataException($"{context} 需要配置 OnActive、WhileActive 或 Removed。");
-                }
-                if (!instant && type == nameof(AbilityNodeKind.CreateProjectile) && cue.WhileActive.Any(p => p.Start < 0))
-                {
-                    throw new InvalidDataException($"{context} 的弹道结束时刻未知，不能使用负 Start。");
-                }
+                string error = BindingError(cue, field.Name, type);
+                if (error != null) throw new InvalidDataException($"{context} {error}");
             }
         }
     }

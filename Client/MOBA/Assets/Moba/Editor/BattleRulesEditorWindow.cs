@@ -369,7 +369,12 @@ namespace Moba.Editor
                 row.Priority = EditorGUILayout.IntField("优先级", row.Priority);
                 EditorGUIUtility.labelWidth = width;
                 EditorGUILayout.LabelField("状态表现（与技能节点的表现叠加）", EditorStyles.boldLabel);
-                PresentationCueEditorWindow.DrawBindings(ref row.Presentation, nameof(AbilityNodeKind.CreateBuff));
+                PresentationCueEditorWindow.DrawBindings(row.Presentation, binding =>
+                {
+                    row.Presentation = binding;
+                    _dirty = hasUnsavedChanges = true;
+                    Repaint();
+                }, nameof(AbilityNodeKind.CreateBuff));
                 EditorGUILayout.LabelField("血条上方按状态出现顺序从左到右排列图标，同一状态只显示一次。", EditorStyles.wordWrappedMiniLabel);
             }
             EditorGUILayout.LabelField("强制行为按优先级仲裁，净化仅供预览。", EditorStyles.wordWrappedMiniLabel);

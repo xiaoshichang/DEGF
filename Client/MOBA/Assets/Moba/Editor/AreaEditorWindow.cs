@@ -44,7 +44,12 @@ namespace Moba.Editor
         {
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("表现绑定", EditorStyles.boldLabel);
-            PresentationCueEditorWindow.DrawBindings(ref _item.Presentation, nameof(AbilityNodeKind.CreateArea));
+            PresentationCueEditorWindow.DrawBindings(_item.Presentation, binding =>
+            {
+                _item.Presentation = binding;
+                hasUnsavedChanges = true;
+                Repaint();
+            }, nameof(AbilityNodeKind.CreateArea));
         }
 
         protected override void SaveDraft()

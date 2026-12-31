@@ -1391,6 +1391,15 @@ namespace Moba.Editor
             return choice == index ? current : choice == 0 ? null : names[choice];
         }
 
+        protected void DrawNodeBindings(AbilityNodeConfig node)
+        {
+            PresentationCueEditorWindow.DrawBindings(node.Presentation, binding =>
+            {
+                node.Presentation = binding;
+                GraphChanged();
+            }, node.Type);
+        }
+
         private void InspectField(AbilityNodeConfig n, FieldInfo field, NodeFieldAttribute options, GUIContent label)
         {
             if (field.Name is nameof(AbilityNodeConfig.SummonId) or nameof(AbilityNodeConfig.ProjectileId) or nameof(AbilityNodeConfig.AreaId))
@@ -1472,7 +1481,7 @@ namespace Moba.Editor
             if (field.Name == nameof(AbilityNodeConfig.Presentation))
             {
                 EditorGUILayout.LabelField(label, EditorStyles.boldLabel);
-                PresentationCueEditorWindow.DrawBindings(ref n.Presentation, n.Type);
+                DrawNodeBindings(n);
                 return;
             }
             if (field.Name == nameof(AbilityNodeConfig.Inputs))

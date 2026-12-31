@@ -9,25 +9,10 @@ using UnityEngine;
 namespace Moba.Editor
 {
     /// <summary>英雄、技能和 Buff 编辑共用的选择器。搜索仅匹配 ID、名称和描述。</summary>
-    internal sealed class AbilityPicker : PopupWindowContent
+    internal sealed class AbilityPicker : SearchPicker<int>
     {
-        private const float RowHeight = 54;
-        private readonly (int Id, string Name, string Description)[] _items;
-        private readonly string _kind;
-        private readonly Action<int> _select;
-        private readonly SearchField _search = new();
-        private (int Id, string Name, string Description)[] _results;
-        private string _query = "";
-        private int _index;
-        private Vector2 _scroll;
-
         private AbilityPicker(string kind, IEnumerable<(int Id, string Name, string Description)> items, int currentId, Action<int> select)
-        {
-            _kind = kind;
-            _items = _results = items.ToArray();
-            _select = select;
-            _index = Math.Max(0, Array.FindIndex(_items, a => a.Id == currentId));
-        }
+            : base(kind, "搜索 ID、名称或描述", items.Select(a => (a.Id, $"{a.Id}   {a.Name}", a.Description)), currentId, select) { }
 
         internal static void Show(Rect anchor, IEnumerable<AbilityConfig> abilities, int currentId, Action<int> select)
             => UnityEditor.PopupWindow.Show(anchor, new AbilityPicker("技能",
@@ -36,6 +21,29 @@ namespace Moba.Editor
         internal static void Show(Rect anchor, IEnumerable<BuffConfig> buffs, int currentId, Action<int> select)
             => UnityEditor.PopupWindow.Show(anchor, new AbilityPicker("Buff",
                 buffs.Select(b => (b.Id, b.Name, $"{b.Duration} 秒    {b.Control}")), currentId, select));
+    }
+
+    internal abstract class SearchPicker<T> : PopupWindowContent
+    {
+        private const float RowHeight = 54;
+        private readonly (T Id, string Label, string Description)[] _items;
+        private readonly string _kind, _hint;
+        private readonly Action<T> _select;
+        private readonly SearchField _search = new();
+        private (T Id, string Label, string Description)[] _results;
+        private string _query = "";
+        private int _index;
+        private Vector2 _scroll;
+
+        protected SearchPicker(string kind, string hint, IEnumerable<(T Id, string Label, string Description)> items,
+            T currentId, Action<T> select)
+        {
+            _kind = kind;
+            _hint = hint;
+            _items = _results = items.ToArray();
+            _select = select;
+            _index = Math.Max(0, Array.FindIndex(_items, item => EqualityComparer<T>.Default.Equals(item.Id, currentId)));
+        }
 
         public override Vector2 GetWindowSize() => new(460, 382);
 
@@ -65,8 +73,8 @@ namespace Moba.Editor
         {
             _query = query;
             var terms = query.ToUpperInvariant().Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-            _results = _items.Where(a => terms.All(term => Matches(a.Id.ToString(), term)
-                || Matches(a.Name.ToUpperInvariant(), term) || Matches(a.Description.ToUpperInvariant(), term))).ToArray();
+            _results = _items.Where(item => terms.All(term => Matches(item.Label.ToUpperInvariant(), term)
+                || Matches(item.Description.ToUpperInvariant(), term))).ToArray();
             _index = 0;
             _scroll = Vector2.zero;
         }
@@ -111,7 +119,7 @@ namespace Moba.Editor
             {
                 Filter(query);
             }
-            GUI.Label(new Rect(8, 28, rect.width - 16, 20), $"搜索 ID、名称或描述    ·    {_results.Length} 个{_kind}", EditorStyles.miniLabel);
+            GUI.Label(new Rect(8, 28, rect.width - 16, 20), $"{_hint}    ·    {_results.Length} 个{_kind}", EditorStyles.miniLabel);
             if (_results.Length == 0)
             {
                 GUI.Label(new Rect(8, 65, rect.width - 16, 24), $"没有匹配的{_kind}", EditorStyles.centeredGreyMiniLabel);
@@ -122,15 +130,15 @@ namespace Moba.Editor
             _scroll = GUI.BeginScrollView(viewport, _scroll, content);
             for (int i = 0; i < _results.Length; i++)
             {
-                var ability = _results[i];
+                var item = _results[i];
                 var row = new Rect(0, i * RowHeight, content.width, RowHeight);
                 if (i == _index)
                 {
                     EditorGUI.DrawRect(row, new Color(0.2f, 0.53f, 0.9f, 0.28f));
                 }
-                GUI.Label(new Rect(10, row.y + 2, row.width - 20, 19), $"{ability.Id}   {ability.Name}", EditorStyles.boldLabel);
-                GUI.Label(new Rect(10, row.y + 21, row.width - 20, 32), ability.Description, EditorStyles.wordWrappedMiniLabel);
-                if (GUI.Button(row, new GUIContent("", ability.Description), GUIStyle.none))
+                GUI.Label(new Rect(10, row.y + 2, row.width - 20, 19), item.Label, EditorStyles.boldLabel);
+                GUI.Label(new Rect(10, row.y + 21, row.width - 20, 32), item.Description, EditorStyles.wordWrappedMiniLabel);
+                if (GUI.Button(row, new GUIContent("", item.Label + "\n" + item.Description), GUIStyle.none))
                 {
                     GUI.EndScrollView();
                     Choose(i);

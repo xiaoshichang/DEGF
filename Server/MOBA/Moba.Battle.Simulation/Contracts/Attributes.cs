@@ -121,6 +121,7 @@ internal sealed partial class ContractRun
             baseMaxHealth = a.MaxHealth.BaseValue, mana = h.Resources.CurrentMana, baseMana = a.Mana.BaseValue,
             missingMana = h.Resources.MissingMana, armor = a.Armor.CurrentValue, tenacity = (decimal)a.Tenacity.CurrentValue,
             magicResist = a.MagicResist.CurrentValue, attackDamage = a.AttackDamage.CurrentValue,
+            abilityPower = a.AbilityPower.CurrentValue, snapshotAbilityPower = state.Attributes.AbilityPower,
             attackRange = (decimal)attack.CastRange, attackInterval = (decimal?)attack.AttackIntervalSeconds,
             consumeOnRelease = intent?.ConsumeOnRelease, nextAttackTime = (decimal)attack.NextAttackTime,
             movementBlocked = state.Movement.IsBlocked, action = state.Action.ActionSequence, command = state.Action.CommandSeq,

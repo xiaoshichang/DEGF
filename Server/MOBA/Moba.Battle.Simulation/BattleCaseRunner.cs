@@ -316,6 +316,7 @@ public static class BattleCaseRunner
                 "fullMana" => state.Mana == state.Attributes.MaxMana,
                 "attackRange" => state.Attributes.AttackRange,
                 "attackDamage" => state.Attributes.AttackDamage,
+                "abilityPower" => state.Attributes.AbilityPower,
                 "armor" => state.Attributes.Armor,
                 "tenacity" => state.Attributes.Tenacity,
                 "healingReceivedMultiplier" => state.Attributes.HealingReceivedMultiplier,

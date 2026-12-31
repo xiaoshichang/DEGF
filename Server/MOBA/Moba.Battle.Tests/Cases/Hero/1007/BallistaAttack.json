@@ -15,6 +15,7 @@
     {"at": 1.2, "actor": 1, "op": "Kill", "target": {"unit": 7}}
   ],
   "checks": [
+    {"at": 0.5, "actor": 1, "abilityPower": 195},
     {"at": 0.3666, "actor": 1, "phase": "Windup", "fullMana": true, "summons": []},
     {"at": 0.4, "actor": 1, "phase": "Recovery", "mana": 460, "skill1CooldownEnd": 12.4},
     {"at": 0.4, "until": 2.8, "actor": 1, "position": [-3, 0], "summons": [{"id": 11, "definition": 10070101, "health": 500, "position": [0, 0]}]},

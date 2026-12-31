@@ -18,6 +18,7 @@
     {"at": 2, "actor": 1, "op": "Add", "attribute": "AbilityPower", "modifier": "AddBase", "magnitude": 100}
   ],
   "checks": [
+    {"at": 2, "actor": 1, "abilityPower": 175},
     {"at": 0.3, "until": 1.7666, "actor": 1, "phase": "Charging", "held": 1, "areaCount": 0, "fullMana": true},
     {"actor": 1, "command": 2, "result": "Accepted", "resolved": {"point": [8, 0]}},
     {"actor": 1, "command": 3, "result": "StaleOperation"},

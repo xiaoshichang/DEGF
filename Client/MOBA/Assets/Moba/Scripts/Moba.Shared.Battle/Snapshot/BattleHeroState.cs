@@ -316,7 +316,7 @@ namespace Moba.Battle
                 && (SyncIntent.TargetId != 0 || (SyncIntent.SecondTargetId == 0 && SyncIntent.LockedSlot == default))
                 && (SyncIntent.SecondTargetId == 0 || SyncIntent.SecondTargetId != SyncIntent.TargetId)
                 && SyncAttributes.MaxHealth > 0 && Health >= 0 && Health <= SyncAttributes.MaxHealth && Mana >= 0 && Mana <= basis.MaxMana
-                && CollisionRadius > 0 && SyncAttributes.AttackRange > 0 && SyncAttributes.AttackDamage >= 0
+                && CollisionRadius > 0 && SyncAttributes.AttackRange > 0 && SyncAttributes.AttackDamage >= 0 && SyncAttributes.AbilityPower >= 0
                 && SyncAttributes.Armor >= 0 && SyncAttributes.MagicResist >= 0
                 && SyncAttributes.Tenacity >= 0 && SyncAttributes.Tenacity <= 1
                 && SyncAttributes.HealingReceivedMultiplier >= 0 && SyncAttributes.HealingReceivedMultiplier <= 1

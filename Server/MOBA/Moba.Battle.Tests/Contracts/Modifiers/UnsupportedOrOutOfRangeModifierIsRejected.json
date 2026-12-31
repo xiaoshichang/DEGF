@@ -33,7 +33,23 @@
     {
       "inputs": [
         {"op": "start"},
-        {"op": "modifier", "action": "add", "values": [{"attribute": "AbilityPower", "modifier": "AddBase", "magnitude": 1}], "as": "invalid"},
+        {"op": "modifier", "action": "add", "values": [{"attribute": "AbilityPower", "modifier": "AddBase", "magnitude": 0.5}], "as": "invalid"},
+        {"op": "modifier", "action": "count", "as": "remaining"}
+      ],
+      "checks": {"invalid": {"throws": "ArgumentException"}, "remaining": 0}
+    },
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "modifier", "action": "add", "values": [{"attribute": "AbilityPower", "modifier": "AddBase", "magnitude": -1}], "as": "invalid"},
+        {"op": "modifier", "action": "count", "as": "remaining"}
+      ],
+      "checks": {"invalid": {"throws": "ArgumentException"}, "remaining": 0}
+    },
+    {
+      "inputs": [
+        {"op": "start"},
+        {"op": "modifier", "action": "add", "values": [{"attribute": "AbilityPower", "modifier": "MultiplyAdditive", "magnitude": 1}], "as": "invalid"},
         {"op": "modifier", "action": "count", "as": "remaining"}
       ],
       "checks": {"invalid": {"throws": "ArgumentException"}, "remaining": 0}

@@ -76,7 +76,7 @@ namespace Moba.Battle
         public BattleAttributeData<int> MaxMana { get; }
         [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAttributeData<int> AttackDamage { get; }
-        [BattleProperty(BattlePropertyFlag.Initial)]
+        [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAttributeData<int> AbilityPower { get; }
         [BattleProperty(BattlePropertyFlag.Sync)]
         public BattleAttributeData<int> Armor { get; }
@@ -155,6 +155,7 @@ namespace Moba.Battle
         {
             bool changed = MaxHealth.SetCurrentValue(state.MaxHealth);
             changed |= AttackDamage.SetCurrentValue(state.AttackDamage);
+            changed |= AbilityPower.SetCurrentValue(state.AbilityPower);
             changed |= Armor.SetCurrentValue(state.Armor);
             changed |= MagicResist.SetCurrentValue(state.MagicResist);
             changed |= MoveSpeed.SetCurrentValue(state.MoveSpeed);
@@ -171,6 +172,7 @@ namespace Moba.Battle
         {
             MaxHealth.Publish(previous.MaxHealth);
             AttackDamage.Publish(previous.AttackDamage);
+            AbilityPower.Publish(previous.AbilityPower);
             Armor.Publish(previous.Armor);
             MagicResist.Publish(previous.MagicResist);
             MoveSpeed.Publish(previous.MoveSpeed);
@@ -192,7 +194,8 @@ namespace Moba.Battle
             return attribute switch
             {
                 BattleAttributeId.MaxHealth or BattleAttributeId.CollisionRadius when op == BattleModifierOp.MultiplyAdditive => value > -1 && value.Raw <= int.MaxValue,
-                BattleAttributeId.MaxHealth or BattleAttributeId.AttackDamage or BattleAttributeId.Armor or BattleAttributeId.MagicResist =>
+                BattleAttributeId.MaxHealth or BattleAttributeId.AttackDamage or BattleAttributeId.AbilityPower
+                    or BattleAttributeId.Armor or BattleAttributeId.MagicResist =>
                     op == BattleModifierOp.AddBase && value.Raw % FixedPoint.Scale == 0 && value >= int.MinValue && value <= int.MaxValue,
                 BattleAttributeId.MoveSpeed when op == BattleModifierOp.MultiplyAdditive => value >= 0 && value.Raw <= int.MaxValue,
                 BattleAttributeId.MoveSpeed or BattleAttributeId.HealingReceivedMultiplier =>
@@ -225,6 +228,13 @@ namespace Moba.Battle
                         if (next.AttackDamage < 0)
                         {
                             throw new ArgumentException($"Invalid AttackDamage {next.AttackDamage}.");
+                        }
+                        break;
+                    case BattleAttributeId.AbilityPower:
+                        next.AbilityPower = aggregator.Evaluate(AbilityPower.BaseValue).ToInt();
+                        if (next.AbilityPower < 0)
+                        {
+                            throw new ArgumentException($"Invalid AbilityPower {next.AbilityPower}.");
                         }
                         break;
                     case BattleAttributeId.Armor:

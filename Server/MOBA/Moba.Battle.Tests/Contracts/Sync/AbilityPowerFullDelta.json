@@ -1,0 +1,31 @@
+{
+  "format": "contract",
+  "intent": "验证代理收到的法强与权威端一致。",
+  "flow": "诸葛亮先增加 120 点法强，再减少 50 点。依次应用全量、差异和下一次全量快照。",
+  "expected": "首次全量为 195，差异帧更新为 145，后续全量保持 145。",
+  "milestones": ["M6-03", "M6-T"],
+  "initial": {"seed": 100, "duration": 0.4, "heroes": [{"seat": 1, "heroId": 1007, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [3, 0]}]},
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0.1, "actor": 1, "op": "Add", "attribute": "AbilityPower", "modifier": "AddBase", "magnitude": 120},
+        {"at": 0.2, "actor": 1, "op": "Add", "attribute": "AbilityPower", "modifier": "AddBase", "magnitude": -50}
+      ]
+    },
+    {"op": "start"},
+    {"op": "network", "action": "capture", "full": [3, 9]},
+    {"op": "network", "action": "proxy"},
+    {"op": "network", "action": "apply", "frame": 3},
+    {"op": "network", "action": "client", "as": "full"},
+    {"op": "network", "action": "apply", "frame": 6},
+    {"op": "network", "action": "client", "as": "delta"},
+    {"op": "network", "action": "apply", "frame": 9},
+    {"op": "network", "action": "client", "as": "nextFull"}
+  ],
+  "checks": {
+    "full": {"abilityPower": 195, "snapshotAbilityPower": 195},
+    "delta": {"abilityPower": 145, "snapshotAbilityPower": 145},
+    "nextFull": {"abilityPower": 145, "snapshotAbilityPower": 145}
+  }
+}

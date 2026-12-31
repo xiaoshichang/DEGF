@@ -98,7 +98,7 @@ ServerTimeUs = BattleStartTimeUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 | 0 Abilities | 基础技能冷却、闪现、下次普攻时间、槽位覆盖和充能 | UInt16，位 0～8 依次为 Cooldown1、Cooldown2、Cooldown3、LastBlink、NextAttackTime、Overrides、Recharge1、Recharge2、Recharge3 |
 | 1 Action | 当前动作的技能 ID、序号、来源、阶段、时间、坐标、能力槽和目标，Point 为 8 字节，其余每项 4 字节 | UInt16，位 0～8 依次为 AbilityId、ActionSequence、CommandSeq、Phase、PhaseDuration、PhaseStartTime、Point、Slot、TargetId |
 | 2 Animation | 当前和上一段动画，各含两个 UInt32 序号、定点 Int32 进入秒数及 Byte 类型 | Byte，位 0～3 为 Current 的 ActionSequence、Sequence、StartTime、Type，位 4～7 为 Previous 的相同字段 |
-| 3 Attributes | 11 个 Int32，定点属性使用 10,000 刻度 | UInt16，位 0～10 对应下文顺序 |
+| 3 Attributes | 12 个 Int32，定点属性使用 10,000 刻度 | UInt16，位 0～11 对应下文顺序 |
 | 4 Buffs | 持续效果列表 States | 只有一个属性，省略属性掩码 |
 | 5 Intent | 普攻请求、手动方向、按住操作和单位锁定 | Byte，位 0～7 依次为 AttackCommandSeq、ConsumeOnRelease、DirectionX、DirectionY、HeldCommandSeq、LockedSlot、SecondTargetId、TargetId |
 | 6 Life | 复活时刻为定点 Int32 秒，生命阶段为 Byte | Byte，位 0 RespawnTime，位 1 State |
@@ -132,8 +132,8 @@ Attack（3）的 ActionSequence 对应当前普攻或技能动作，其他动画
 
 以 7 米/秒为例，首步可走 0.2333 米，余数为 0.0010。下一步先将余数加回速度再除以 30。转向和变速保留余数，停止清零。
 
-**属性与资源** 按 Armor、AttackDamage、AttackRange、AttackSpeedBonus、CollisionRadius、HealingReceivedMultiplier、Health、MagicResist、Mana、MaxHealth、Tenacity 顺序编码。
-生命和法力在零与上限之间，最大生命、战斗碰撞半径和普攻射程为正，攻击、护甲和魔抗非负，韧性和受治疗倍率在 0～1 之间。
+**属性与资源** 按 AbilityPower、Armor、AttackDamage、AttackRange、AttackSpeedBonus、CollisionRadius、HealingReceivedMultiplier、Health、MagicResist、Mana、MaxHealth、Tenacity 顺序编码。法强由开局固定值改为同步字段后，属性掩码的位序改变，客户端与服务端需同时更新。
+生命和法力在零与上限之间，最大生命、战斗碰撞半径和普攻射程为正，攻击力、法强、护甲和魔抗非负，韧性和受治疗倍率在 0～1 之间。
 解码完所有组件后检查方向输入、积分余数与位置。无论属性组件是否变化，均从 Movement.Speed 取得移速，并由开局基础间隔及攻速重建正的普攻间隔。
 `PathingRadius` 取自本地英雄定义，不占同步位。恢复快照时按 `CollisionRadius` 更新战斗碰撞体。客户端静默还原已结算值，保留监听者，生命和法力同时恢复基础值。修正来源集合和组件内的 C# 通知保留在本地，当步业务反馈单独编码。
 

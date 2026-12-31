@@ -9,7 +9,6 @@ namespace Moba.Battle
     {
         // 动态同步字段由 BattlePropertySG 从属性组件生成。
         public int MaxMana { get; internal set; }
-        public int AbilityPower { get; internal set; }
         public FixedPoint MoveSpeed { get; internal set; }
         public FixedPoint AttackIntervalSeconds { get; internal set; }
         public FixedPoint AttackWindupSeconds { get; internal set; }

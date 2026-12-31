@@ -102,7 +102,7 @@ namespace Moba.Battle
                 }
                 if (action.ActionSequence == ConfirmedActionSequence)
                 {
-                    _skillCommitted = action.Phase == AbilityPhase.Recovery;
+                    _skillCommitted = action.Phase is not (AbilityPhase.Windup or AbilityPhase.Charging);
                     return;
                 }
                 foreach (var ev in frame.Events)
@@ -225,7 +225,7 @@ namespace Moba.Battle
             {
                 return false;
             }
-            if (spec.Ability.Graph.HasDash &&
+            if (spec.Ability.Graph.StartsWithDash &&
                 !DashNode.TryEndpoint(_hero, target.Vector, spec.CastRange, out _))
             {
                 return false;

@@ -102,8 +102,8 @@ namespace Moba.Client
                         }
                         if (action.Phase == AbilityPhase.Dashing)
                         {
-                            // 推行撞墙或目标免控会提早落地，同一动作进入后摇即视为正常结束。
-                            completed = after.Action.ActionSequence == action.ActionSequence && after.Action.Phase == AbilityPhase.Recovery
+                            // 推行撞墙或目标免控会提早落地，同一动作继续执行或进入后摇均为正常结束。
+                            completed = after.Action.ActionSequence == action.ActionSequence && after.Action.Phase is AbilityPhase.Recovery or AbilityPhase.Executing
                                 || completed && after.Position == action.Point;
                             if (completed)
                             {

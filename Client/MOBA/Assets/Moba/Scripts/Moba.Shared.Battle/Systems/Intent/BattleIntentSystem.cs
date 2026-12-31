@@ -119,7 +119,7 @@ namespace Moba.Battle
             }
             var operation = unit.Definition.ConflictRules.Operation(spec.Ability);
             var resolved = target?.Target ?? BattleTarget.None;
-            if (spec.Ability.Graph?.HasDash == true &&
+            if (spec.Ability.Graph?.StartsWithDash == true &&
                 !DashNode.TryEndpoint(unit, resolved.Vector, spec.CastRange, out _))
             {
                 return BattleCommandResult.InvalidTarget;
@@ -173,16 +173,10 @@ namespace Moba.Battle
                     return BattleCommandResult.InvalidTarget;
                 }
                 unit.Intent.AbilityIntent = null;
-                if (unit.Action.Instance is AbilityInstance instance && instance.CommandSeq == pending.CommandSeq)
+                if (unit.Action.Instance is AbilityInstance instance && instance.CommandSeq == pending.CommandSeq &&
+                    !instance.Graph.Signal(NodeSignal.Released))
                 {
-                    if (unit.Action.Current.Phase == AbilityPhase.Holding)
-                    {
-                        AbilityInstanceHandler.Recover(unit, instance, Battle.Time);
-                    }
-                    else
-                    {
-                        unit.Action.End();
-                    }
+                    unit.Action.End();
                 }
                 return BattleCommandResult.Accepted;
             }

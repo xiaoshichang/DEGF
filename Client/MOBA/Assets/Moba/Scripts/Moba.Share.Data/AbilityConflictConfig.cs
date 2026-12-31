@@ -46,6 +46,10 @@ namespace Moba.Share.Data
             {
                 yield return AbilityPhase.Dashing;
             }
+            if (skill.Graph?.Nodes != null && Array.Exists(skill.Graph.Nodes, node => node?.Type == nameof(AbilityNodeKind.Wait)))
+            {
+                yield return AbilityPhase.Executing;
+            }
             if (skill.RecoverySeconds > 0)
             {
                 yield return AbilityPhase.Recovery;

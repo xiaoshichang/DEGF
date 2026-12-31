@@ -154,6 +154,8 @@ namespace Moba.Battle
                 {
                     return false;
                 }
+                if (action.Phase == AbilityPhase.Executing && (!ability.Graph.HasWait || action.PhaseDuration != 0))
+                    return false;
                 if (action.Phase == AbilityPhase.Charging && (ability.InputTrigger != AbilityInputTrigger.Charge ||
                     action.PhaseDuration != ability.MaxChargeDuration || action.Point != FixedVector2.Zero))
                     return false;
@@ -177,7 +179,7 @@ namespace Moba.Battle
                         return false;
                     }
                 }
-                else if (ability.TargetType == AbilityTargetType.Point && (action.Phase is AbilityPhase.Windup or AbilityPhase.Channeling ||
+                else if (ability.TargetType == AbilityTargetType.Point && (action.Phase is AbilityPhase.Windup or AbilityPhase.Channeling or AbilityPhase.Executing ||
                     action.Phase == AbilityPhase.Recovery && ability.Graph.HasCircle))
                 {
                     if (!BattleMovementCodec.InMap(action.Point))

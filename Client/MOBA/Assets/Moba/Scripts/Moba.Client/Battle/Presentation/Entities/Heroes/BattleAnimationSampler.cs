@@ -214,9 +214,9 @@ namespace Moba.Client
                     var ability = action.AbilityId == 0 ? _definition.BasicAttack : _definition.Resolve(action.Slot, action.AbilityId);
                     var windup = action.Slot == AbilitySlot.BasicAttack ? _windup : ability.CastPointSeconds;
                     var recovery = ability.RecoverySeconds;
-                    // 引导期间保持出手姿势，从实际进入后摇的时刻开始收招。
-                    double progress = action.Phase == AbilityPhase.Channeling ? _releasePoint
-                        : action.Phase == AbilityPhase.Recovery && ability.Graph.HasChannel
+                    // 引导和跨帧等待期间保持出手姿势，从实际进入后摇的时刻开始收招。
+                    double progress = action.Phase is AbilityPhase.Channeling or AbilityPhase.Executing ? _releasePoint
+                        : action.Phase == AbilityPhase.Recovery && (ability.Graph.HasChannel || ability.Graph.HasWait)
                             ? BattleAttackSampling.ClipProgress(action.PhaseStartTime, 0, recovery, seconds, _releasePoint)
                             : BattleAttackSampling.ClipProgress(state.StartTime, windup, recovery, seconds, _releasePoint);
                     _attack.SetTime(_attackLength * progress);

@@ -300,7 +300,7 @@ namespace Moba.Battle
         Sequence, Selector, Parallel, Branch, Loop, Condition,
         Set, GetTarget, ReadAttribute, ReadPosition, VectorLength, CreateProjectile, Damage, CreateBuff, ForEachEnemyInCircle,
         Dash, ResetAttack, AddAbilityOverride, RemoveSelf, AddModifier, RemoveModifier, RemoveAbilityOverride,
-        AddShield, Channel, ReadBuff, RemoveBuff, CreateArea, ForEachEnemyInSector, Heal, ResetCooldown, Blink, SpawnUnit
+        AddShield, Channel, ReadBuff, RemoveBuff, CreateArea, ForEachEnemyInSector, Heal, ResetCooldown, Blink, SpawnUnit, Wait
     }
 
     public enum BuffAttribute { StackCount }
@@ -374,7 +374,7 @@ namespace Moba.Battle
                 || Kind != AbilityNodeKind.CreateArea && (onEnter != 0 || onExit != 0)
                 || (Kind == AbilityNodeKind.CreateProjectile) != (projectile != null)
                 || (Kind == AbilityNodeKind.CreateArea) != (area != null)
-                || Kind != AbilityNodeKind.SpawnUnit && duration != 0
+                || Kind is not (AbilityNodeKind.SpawnUnit or AbilityNodeKind.Wait) && duration != 0
                 || Kind != AbilityNodeKind.Loop && limit != 0
                 || Kind != AbilityNodeKind.Dash && speed != 0
                 || Kind != AbilityNodeKind.SpawnUnit && (summonId != 0 || maxCount != 0 || position != null || removeOnOwnerDeath || attributeOverrides != null)
@@ -580,8 +580,13 @@ namespace Moba.Battle
         private readonly HashSet<(string Name, AbilityVariableType Type)> _ownerReferences, _overrideReferences;
         internal readonly AbilityVariableDefinition[] Variables, Inputs;
         private readonly AbilityNodeDefinition[] _nodes;
-        internal DashNode Dash { get; }
-        internal ChannelNode Channel { get; }
+        internal int RuntimeCount { get; private set; }
+        public bool CanSuspend => RuntimeCount != 0;
+        public bool HasWait { get; private set; }
+        internal bool StartsWithDash { get; }
+        internal bool PredictDashRecovery { get; }
+        internal DashNode Dash { get; private set; }
+        internal ChannelNode Channel { get; private set; }
         public bool HasChannel => Channel != null;
         public bool HasCircle { get; private set; }
         public bool HasSector { get; private set; }
@@ -687,17 +692,30 @@ namespace Moba.Battle
         internal bool Invoke(int entry, GraphContext context)
         {
             var nodes = _sequences[entry];
-            if (_settlementStart < 0 || entry != (int)AbilityCallback.AbilityWindupEndSeq)
-            {
-                return GraphNode.Run(nodes, context, 0, nodes.Length);
-            }
-            if (!GraphNode.Run(nodes, context, 0, _settlementStart))
-            {
-                return false;
-            }
-            context.Battle.GetSystem<BattleSettlementSystem>().Enqueue(nodes, (AbilityContext)context, _settlementStart);
-            return true;
+            return GraphNode.Run(nodes, context, 0, nodes.Length);
         }
+
+        // 当前入口和组合节点遵循同样的顺序语义。到达结算边界后只提交一次同步尾段。
+        internal NodeStatus Tick(AbilityContext context, ref int cursor)
+        {
+            var nodes = _sequences[(int)AbilityCallback.AbilityWindupEndSeq];
+            while (cursor < nodes.Length)
+            {
+                if (cursor == _settlementStart)
+                {
+                    context.Battle.GetSystem<BattleSettlementSystem>().Enqueue(nodes, context, cursor);
+                    cursor = nodes.Length;
+                    break;
+                }
+                var result = nodes[cursor].Tick(context);
+                if (result != NodeStatus.Success) return result;
+                ++cursor;
+            }
+            return NodeStatus.Success;
+        }
+
+        internal void Abort(AbilityContext context, int cursor) =>
+            _sequences[(int)AbilityCallback.AbilityWindupEndSeq][cursor].Abort(context);
 
         internal GraphDefinition(AbilityVariableDefinition[] variables, AbilityVariableDefinition[] inputs,
             int[][] sequences, AbilityNodeDefinition[] nodes, AbilityTargetType targetType, bool buff,
@@ -794,7 +812,7 @@ namespace Moba.Battle
             int budget = 0;
 
             // 同一段配置可由不同创建节点复用。每条入口按自己的可见变量编译，不能串用另一条入口的槽位。
-            GraphNode Link(int id, GraphSlots slots, int multiplier)
+            GraphNode Link(int id, GraphSlots slots, int multiplier, bool allowRunning = false)
             {
                 if (!byId.TryGetValue(id, out var data))
                 {
@@ -889,6 +907,9 @@ namespace Moba.Battle
                 }
                 if (node is ChannelNode channel)
                 {
+                    if (Channel != null || Dash != null)
+                        throw new InvalidDataException("同一技能只支持一个引导或冲刺节点，可用 Loop 重复执行。");
+                    Channel = channel;
                     var lifecycle = slots.WithScope(GraphScope.Ability);
                     channel.OnStart = data.OnStart == 0 ? null : Link(data.OnStart, lifecycle, multiplier);
                     channel.OnTick = Link(data.OnTick, slots.WithScope(GraphScope.ChannelTick), multiplier);
@@ -897,6 +918,9 @@ namespace Moba.Battle
                 }
                 if (node is DashNode charge)
                 {
+                    if (Channel != null || Dash != null)
+                        throw new InvalidDataException("同一技能只支持一个引导或冲刺节点，可用 Loop 重复执行。");
+                    Dash = charge;
                     if (data.OnStart != 0)
                     {
                         charge.OnStart = Link(data.OnStart, slots, multiplier);
@@ -938,7 +962,16 @@ namespace Moba.Battle
                 int repeats = node is LoopNode ? data.Limit : node is CircleNode ? BattleSeat.Capacity : 1;
                 for (int i = 0; i < node.Children.Length; ++i)
                 {
-                    node.Children[i] = Link(data.Children[i], slots, multiplier * repeats);
+                    node.Children[i] = Link(data.Children[i], slots, multiplier * repeats,
+                        allowRunning && node is (SequenceNode or SelectorNode or ParallelNode or BranchNode or LoopNode));
+                }
+                if (node is StatefulNode flow && (node is WaitNode or DashNode or ChannelNode ||
+                    Array.Exists(node.Children, child => child.CanSuspend)))
+                {
+                    if (!allowRunning)
+                        throw new InvalidDataException($"节点 {id} 不能在普攻、事件回调或结算队列中挂起。");
+                    flow.RuntimeIndex = RuntimeCount++;
+                    HasWait |= node is WaitNode;
                 }
                 stack.Remove(id);
                 return node;
@@ -995,36 +1028,21 @@ namespace Moba.Battle
                         _settlementStart = j;
                         slots = slots.WithScope(GraphScope.Settlement);
                     }
-                    sequence[j] = Link(ids[j], slots, 1);
+                    sequence[j] = Link(ids[j], slots, 1, slots.Scope == GraphScope.WindupEnd && !attackType.HasValue);
                 }
             }
-            foreach (var data in _nodes)
+            if (!buff)
             {
-                if (data.Kind == AbilityNodeKind.Channel)
-                {
-                    if (buff || attackType.HasValue || _sequences[(int)AbilityCallback.AbilityWindupEndSeq] is not { Length: 1 } entry ||
-                        entry[0] is not ChannelNode channel || channel.Data != data)
-                    {
-                        throw new InvalidDataException("Channel 必须是主动技能前摇结束入口的唯一节点。");
-                    }
-                    Channel = channel;
-                    continue;
-                }
-                if (data.Kind != AbilityNodeKind.Dash)
-                {
-                    continue;
-                }
                 var commit = _sequences[(int)AbilityCallback.AbilityWindupEndSeq];
-                if (commit.Length != 1 || commit[0] is not DashNode dash || dash.Data != data)
+                StartsWithDash = commit[0] is DashNode;
+                PredictDashRecovery = StartsWithDash && commit.Length == 1;
+                if (commit[0] is CreateBuffNode hold &&
+                    hold.Data.Binding == BuffLifetimeBinding.Action && hold.Data.Source == "Caster")
                 {
-                    throw new InvalidDataException("Dash 必须是前摇结束入口的唯一节点，后续效果请连接 OnLand。");
+                    if (attackType.HasValue || HasDash || HasChannel) throw new InvalidDataException("按住不能与普攻、引导或冲刺共用动作。");
+                    HoldDuration = hold.Data.Buff.Duration;
+                    commit[0] = new HoldNode(hold) { RuntimeIndex = RuntimeCount++ };
                 }
-                Dash = dash;
-            }
-            if (!buff && !HasDash && _sequences[(int)AbilityCallback.AbilityWindupEndSeq] is { Length: 1 } commitNodes &&
-                commitNodes[0] is CreateBuffNode hold && hold.Data.Binding == BuffLifetimeBinding.Action && hold.Data.Source == "Caster")
-            {
-                HoldDuration = hold.Data.Buff.Duration;
             }
             if (Array.Exists(_nodes, node => node.Binding == BuffLifetimeBinding.Toggle))
             {

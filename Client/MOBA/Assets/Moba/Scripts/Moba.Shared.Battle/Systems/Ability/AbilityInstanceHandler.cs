@@ -2,7 +2,7 @@ using FixedNumerics;
 
 namespace Moba.Battle
 {
-    /// <summary>推进前摇、出手、引导和后摇。技能动作结束后，已发射的弹道继续持有本次上下文。</summary>
+    /// <summary>推进前摇、出手、技能图和后摇。技能动作结束后，已发射的弹道继续持有本次上下文。</summary>
     internal sealed class AbilityInstanceHandler
     {
         private readonly BattleTargetingSystem _targeting;
@@ -19,13 +19,9 @@ namespace Moba.Battle
                 {
                     return AdvanceCharge(unit, active, phase, now);
                 }
-                if (phase.Phase == AbilityPhase.Channeling)
+                if (active.Graph.Running)
                 {
-                    active.Spec.Ability.Graph.Channel.Advance(active.Context, now);
-                    return null;
-                }
-                if (phase.Phase is AbilityPhase.Dashing or AbilityPhase.Holding)
-                {
+                    AdvanceExecution(active);
                     return null;
                 }
                 if (phase.Phase == AbilityPhase.Windup)
@@ -89,7 +85,7 @@ namespace Moba.Battle
             {
                 action.End();
             }
-            if (!attack && spec.Ability.InputTrigger != AbilityInputTrigger.Hold)
+            if (!attack && spec.Ability.InputTrigger == AbilityInputTrigger.Instant)
             {
                 unit.Battle.GetSystem<BattleIntentSystem>().OnAbilityActivated(unit, request.CommandSeq);
             }
@@ -173,16 +169,16 @@ namespace Moba.Battle
             FixedVector2 endpoint = default;
             if (target.Status != BattleTargetStatus.Ready ||
                 !attack && (unit.Controls.Restriction(BattleOperation.Skill, spec.Ability.Tags).HasValue ||
-                    spec.Ability.Graph.HasDash && !DashNode.TryEndpoint(unit, instance.Target.Vector, spec.CastRange, out endpoint) ||
+                    spec.Ability.Graph.StartsWithDash && !DashNode.TryEndpoint(unit, instance.Target.Vector, spec.CastRange, out endpoint) ||
                     !spec.ApplyCastTiming(AbilityCastTiming.WindupEnd, now)))
             {
                 action.End();
                 return null;
             }
 
+            instance.Context.DashEnd = endpoint;
             instance.Context.Origin = new BattleEffectContext(unit.Id, now, abilityId: spec.AbilityId,
                 actionSequence: instance.ActionSequence, ownerId: unit is BattleSummon summon ? summon.OwnerId : unit.Id);
-            instance.Context.DashEnd = endpoint;
             if (!attack)
             {
                 unit.Battle.GetSystem<BattleBuffSystem>().OnAbilityCommit(unit, spec);
@@ -191,20 +187,31 @@ namespace Moba.Battle
             }
             if (!attack || BasicAttackInstanceHandler.Commit(unit, instance, now))
             {
-                instance.Graph.AbilityWindupEndSeq();
+                AdvanceExecution(instance);
             }
-            if (spec.Ability.InputTrigger == AbilityInputTrigger.Hold)
-            {
-                action.ChangePhase(AbilityPhase.Holding, now, spec.Ability.Graph.HoldDuration);
-            }
-            else if (action.Current.Phase is not (AbilityPhase.Dashing or AbilityPhase.Channeling))
+            else
             {
                 Recover(unit, instance, now);
             }
             return instance;
         }
 
-        internal static void Recover(BattleUnit unit, AbilityInstance instance, FixedPoint now)
+        internal static void AdvanceExecution(AbilityInstance instance)
+        {
+            var cast = instance.Context;
+            var action = cast.Caster.Action;
+            if (instance.Graph.Tick() != NodeStatus.Running)
+            {
+                Recover(cast.Caster, instance, cast.Battle.Time);
+            }
+            else if (instance.Graph.PhaseNode == null && action.Current.Phase != AbilityPhase.Executing)
+            {
+                var point = instance.Spec.Ability.TargetType == AbilityTargetType.Point ? cast.Target.Vector : default;
+                action.ChangePhase(AbilityPhase.Executing, cast.Battle.Time, 0, point);
+            }
+        }
+
+        private static void Recover(BattleUnit unit, AbilityInstance instance, FixedPoint now)
         {
             var action = unit.Action;
             if (instance.Spec.Slot == AbilitySlot.BasicAttack)
@@ -212,18 +219,9 @@ namespace Moba.Battle
                 unit.Battle.GetSystem<BattleBuffSystem>().OnBasicAttackRecoveryStart(instance.Context);
             }
             var recovery = instance.Spec.RecoverySeconds;
-            // 圆形范围技能保留落点，允许回放直接从后摇恢复。
-            var point = instance.Spec.Ability.TargetType == AbilityTargetType.Point && instance.Spec.Ability.Graph.HasCircle ? action.Current.Point : default;
-            var previous = action.Current.Phase;
+            var point = instance.Spec.Ability.TargetType == AbilityTargetType.Point && instance.Spec.Ability.Graph.HasCircle
+                ? instance.Target.Vector : default;
             action.ChangePhase(AbilityPhase.Recovery, now, recovery, point);
-            if (previous is AbilityPhase.Holding or AbilityPhase.Dashing)
-            {
-                if (previous == AbilityPhase.Holding)
-                {
-                    unit.Battle.GetSystem<BattleIntentSystem>().OnAbilityActivated(unit, instance.CommandSeq);
-                }
-                unit.Battle.GetSystem<BattleBuffSystem>().EndAction(instance.Context);
-            }
             instance.Graph.AbilityRecoveryStartSeq();
             if (recovery == 0)
             {

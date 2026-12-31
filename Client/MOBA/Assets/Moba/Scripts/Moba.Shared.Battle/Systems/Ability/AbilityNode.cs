@@ -4,6 +4,18 @@ using FixedNumerics;
 
 namespace Moba.Battle
 {
+    internal enum NodeStatus : byte { Failure, Success, Running }
+    internal enum NodeSignal : byte { Released, BindingRemoved, Landed }
+
+    // 每个可挂起的编译位置独占一份。Parallel 最多 128 条连线。
+    internal struct NodeRuntime
+    {
+        internal bool Active, Failed;
+        internal int Cursor;
+        internal FixedPoint Deadline;
+        internal ulong DoneLow, DoneHigh;
+    }
+
     /// <summary>图节点按技能定义共享。定制节点只保存参数和变量索引，实例数据由调用方传入，节点只保留编译后的绑定。</summary>
     internal abstract class GraphNode
     {
@@ -21,6 +33,9 @@ namespace Moba.Battle
         }
 
         internal abstract bool Execute(GraphContext context);
+        internal virtual NodeStatus Tick(GraphContext context) => Execute(context) ? NodeStatus.Success : NodeStatus.Failure;
+        internal virtual void Abort(AbilityContext context) { }
+        internal virtual bool CanSuspend => false;
 
         internal static bool Run(GraphNode[] nodes, GraphContext context, int start, int end)
         {
@@ -36,6 +51,7 @@ namespace Moba.Battle
 
         internal static GraphNode Create(AbilityNodeDefinition data, GraphSlots slots, bool directional) => data.Kind switch
         {
+            AbilityNodeKind.Wait => new WaitNode(data),
             AbilityNodeKind.Sequence => new SequenceNode(data),
             AbilityNodeKind.Selector => new SelectorNode(data),
             AbilityNodeKind.Parallel => new ParallelNode(data),
@@ -91,41 +107,113 @@ namespace Moba.Battle
         protected abstract bool Execute(TContext context);
     }
 
-    internal sealed class SequenceNode : GraphNode
+    // 同步入口用栈上临时状态。只有提交主流程中包含挂起点的路径才分配实例槽。
+    internal abstract class StatefulNode : GraphNode
     {
-        internal SequenceNode(AbilityNodeDefinition data) : base(data, 1, 128) { }
-        internal override bool Execute(GraphContext context) => Run(Children, context, 0, Children.Length);
+        internal int RuntimeIndex = -1;
+        internal override bool CanSuspend => RuntimeIndex >= 0;
+
+        protected StatefulNode(AbilityNodeDefinition data, int min = 0, int max = 0) : base(data, min, max) { }
+
+        internal sealed override bool Execute(GraphContext context) => Tick(context) == NodeStatus.Success;
+
+        internal sealed override NodeStatus Tick(GraphContext context)
+        {
+            if (!CanSuspend)
+            {
+                NodeRuntime local = default;
+                return Step(context, ref local);
+            }
+            ref var state = ref context.Cast.Instance.Graph.Runtime[RuntimeIndex];
+            var result = Step(context, ref state);
+            if (result == NodeStatus.Running) state.Active = true;
+            else state = default;
+            return result;
+        }
+
+        protected abstract NodeStatus Step(GraphContext context, ref NodeRuntime state);
+
+        internal sealed override void Abort(AbilityContext context)
+        {
+            if (!CanSuspend) return;
+            ref var state = ref context.Instance.Graph.Runtime[RuntimeIndex];
+            if (!state.Active) return;
+            state = default;
+            foreach (var child in Children) child.Abort(context);
+            OnAbort(context);
+        }
+
+        internal virtual bool CompletesOn(NodeSignal signal) => false;
+        protected virtual void OnAbort(AbilityContext context) { }
     }
 
-    internal sealed class SelectorNode : GraphNode
+    internal sealed class WaitNode : StatefulNode
     {
-        internal SelectorNode(AbilityNodeDefinition data) : base(data, 1, 128) { }
-        internal override bool Execute(GraphContext context)
+        internal WaitNode(AbilityNodeDefinition data) : base(data)
         {
-            foreach (var child in Children)
-            {
-                if (child.Execute(context))
-                {
-                    return true;
-                }
-            }
-            return false;
+            if (data.Duration <= 0 || data.Duration.Raw > int.MaxValue)
+                throw new InvalidDataException("Wait 需要正的等待秒数。");
+        }
+
+        protected override NodeStatus Step(GraphContext context, ref NodeRuntime state)
+        {
+            if (!state.Active) state.Deadline = context.Battle.Time + Data.Duration;
+            return context.Battle.Time < state.Deadline ? NodeStatus.Running : NodeStatus.Success;
         }
     }
 
-    internal sealed class ParallelNode : GraphNode
+    internal sealed class SequenceNode : StatefulNode
+    {
+        internal SequenceNode(AbilityNodeDefinition data) : base(data, 1, 128) { }
+        protected override NodeStatus Step(GraphContext context, ref NodeRuntime state)
+        {
+            while (state.Cursor < Children.Length)
+            {
+                var result = Children[state.Cursor].Tick(context);
+                if (result != NodeStatus.Success) return result;
+                ++state.Cursor;
+            }
+            return NodeStatus.Success;
+        }
+    }
+
+    internal sealed class SelectorNode : StatefulNode
+    {
+        internal SelectorNode(AbilityNodeDefinition data) : base(data, 1, 128) { }
+        protected override NodeStatus Step(GraphContext context, ref NodeRuntime state)
+        {
+            while (state.Cursor < Children.Length)
+            {
+                var result = Children[state.Cursor].Tick(context);
+                if (result != NodeStatus.Failure) return result;
+                ++state.Cursor;
+            }
+            return NodeStatus.Failure;
+        }
+    }
+
+    internal sealed class ParallelNode : StatefulNode
     {
         internal ParallelNode(AbilityNodeDefinition data) : base(data, 1, 128) { }
 
-        // 本步启动全部分支，任何一支失败也不短路。写入顺序由子节点连线决定，发出的弹道独立运行。
-        internal override bool Execute(GraphContext context)
+        protected override NodeStatus Step(GraphContext context, ref NodeRuntime state)
         {
-            bool success = true;
-            foreach (var child in Children)
+            bool running = false;
+            for (int i = 0; i < Children.Length; ++i)
             {
-                success &= child.Execute(context);
+                ref ulong done = ref (i < 64 ? ref state.DoneLow : ref state.DoneHigh);
+                ulong bit = 1UL << (i & 63);
+                if ((done & bit) != 0) continue;
+                var result = Children[i].Tick(context);
+                if (result == NodeStatus.Running)
+                {
+                    running = true;
+                    continue;
+                }
+                done |= bit;
+                state.Failed |= result == NodeStatus.Failure;
             }
-            return success;
+            return running ? NodeStatus.Running : state.Failed ? NodeStatus.Failure : NodeStatus.Success;
         }
     }
 
@@ -136,41 +224,48 @@ namespace Moba.Battle
             : base(data, children, children) => Expression = new GraphExpression(data.Expression, slots);
     }
 
-    internal sealed class BranchNode : ExpressionNode
+    internal sealed class BranchNode : StatefulNode
     {
-        internal BranchNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots, 2) { }
-        internal override bool Execute(GraphContext context) => Expression.TryEvaluate(context, out var condition) &&
-            Children[condition != 0 ? 0 : 1].Execute(context);
+        private readonly GraphExpression _condition;
+        internal BranchNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, 2, 2) =>
+            _condition = new GraphExpression(data.Expression, slots);
+
+        protected override NodeStatus Step(GraphContext context, ref NodeRuntime state)
+        {
+            if (!state.Active)
+            {
+                if (!_condition.TryEvaluate(context, out var condition)) return NodeStatus.Failure;
+                state.Cursor = condition != 0 ? 0 : 1;
+            }
+            return Children[state.Cursor].Tick(context);
+        }
     }
 
-    internal sealed class LoopNode : ExpressionNode
+    internal sealed class LoopNode : StatefulNode
     {
-        internal LoopNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots, 1)
+        private readonly GraphExpression _condition;
+        internal LoopNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, 1, 1)
         {
             if (data.Limit is < 1 or > 64)
-            {
                 throw new InvalidDataException("循环上限应为 1～64。");
-            }
+            _condition = new GraphExpression(data.Expression, slots);
         }
 
-        internal override bool Execute(GraphContext context)
+        protected override NodeStatus Step(GraphContext context, ref NodeRuntime state)
         {
-            for (int i = 0; i < Data.Limit; ++i)
+            while (state.Cursor < Data.Limit)
             {
-                if (!Expression.TryEvaluate(context, out var condition))
+                if (!state.Active)
                 {
-                    return false;
+                    if (!_condition.TryEvaluate(context, out var condition)) return NodeStatus.Failure;
+                    if (condition == 0) break;
                 }
-                if (condition == 0)
-                {
-                    break;
-                }
-                if (!Children[0].Execute(context))
-                {
-                    return false;
-                }
+                var result = Children[0].Tick(context);
+                if (result != NodeStatus.Success) return result;
+                state.Active = false;
+                ++state.Cursor;
             }
-            return true;
+            return NodeStatus.Success;
         }
     }
 
@@ -417,9 +512,15 @@ namespace Moba.Battle
             _inputs = new GraphInputs(data, slots);
         }
 
-        protected override bool Execute(AbilityContext context) =>
-            _inputs.TryCapture(context, out var inputs) &&
-            context.Battle.GetSystem<BattleProjectileSystem>().CreateProjectile(context, this, inputs);
+        protected override bool Execute(AbilityContext context)
+        {
+            // 跨帧连发时目标可能已经死亡或离场。发射帧不会推进弹道，不能留下无效目标引用。
+            if (Data.Projectile.Type == ProjectileType.Tracking && context.Battle.Time != context.Origin.CommitTime &&
+                (!context.Resolve(context.Target.EntityId, out var target) || !BattleTargetRules.IsSelectable(target)))
+                return false;
+            return _inputs.TryCapture(context, out var inputs) &&
+                context.Battle.GetSystem<BattleProjectileSystem>().CreateProjectile(context, this, inputs);
+        }
     }
 
     internal abstract class BuffLookupNode : GraphNode
@@ -565,12 +666,44 @@ namespace Moba.Battle
         }
     }
 
-    internal sealed class ChannelNode : GraphNode<AbilityContext>
+    // 按住技能沿用原来的自身动作 Buff 配置。松手、盾破和到期都结束同一次等待。
+    internal sealed class HoldNode : StatefulNode
+    {
+        private readonly CreateBuffNode _create;
+        internal HoldNode(CreateBuffNode create) : base(create.Data) => _create = create;
+        internal override bool CompletesOn(NodeSignal signal) => signal is NodeSignal.Released or NodeSignal.BindingRemoved;
+
+        protected override NodeStatus Step(GraphContext context, ref NodeRuntime state)
+        {
+            var cast = context.Cast;
+            var graph = cast.Instance.Graph;
+            if (!state.Active)
+            {
+                if (!_create.Execute(cast))
+                {
+                    cast.Battle.GetSystem<BattleIntentSystem>().OnAbilityActivated(cast.Caster, cast.Instance.CommandSeq);
+                    return NodeStatus.Failure;
+                }
+                graph.PhaseNode = this;
+                cast.Caster.Action.ChangePhase(AbilityPhase.Holding, cast.Battle.Time, Data.Buff.Duration);
+                return NodeStatus.Running;
+            }
+            if (graph.PhaseNode != null) return NodeStatus.Running;
+            cast.Battle.GetSystem<BattleIntentSystem>().OnAbilityActivated(cast.Caster, cast.Instance.CommandSeq);
+            cast.Battle.GetSystem<BattleBuffSystem>().EndAction(cast);
+            return NodeStatus.Success;
+        }
+
+        protected override void OnAbort(AbilityContext context) =>
+            context.Battle.GetSystem<BattleBuffSystem>().EndAction(context);
+    }
+
+    internal sealed class ChannelNode : StatefulNode
     {
         internal GraphNode OnStart, OnTick, OnComplete, OnInterrupt;
         internal readonly FixedPoint Duration;
 
-        internal ChannelNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
+        internal ChannelNode(AbilityNodeDefinition data, GraphSlots slots) : base(data)
         {
             if (slots.Scope != GraphScope.WindupEnd || data.TickCount <= 0 || data.OnTick == 0 ||
                 data.TickInterval < FixedPoint.FromRatio(1, BattleInstance.FrameRate))
@@ -584,29 +717,38 @@ namespace Moba.Battle
             }
         }
 
-        protected override bool Execute(AbilityContext context)
+        protected override NodeStatus Step(GraphContext context, ref NodeRuntime state)
         {
-            var action = context.Caster.Action;
-            action.ChangePhase(AbilityPhase.Channeling, context.Battle.Time, Duration, action.Current.Point);
-            OnStart?.Execute(context);
-            return true;
+            var cast = context.Cast;
+            var graph = cast.Instance.Graph;
+            var now = cast.Battle.Time;
+            if (!state.Active)
+            {
+                var action = cast.Caster.Action;
+                graph.PhaseNode = this;
+                cast.ChannelTicks = 0;
+                action.ChangePhase(AbilityPhase.Channeling, now, Duration,
+                    cast.Spec.Ability.TargetType == AbilityTargetType.Point ? cast.Target.Vector : default);
+                OnStart?.Execute(cast);
+                state.Deadline = now + Data.TickInterval;
+            }
+            // 从引导起点累计固定间隔，逻辑帧取整不会推迟下一跳。
+            while (now >= state.Deadline)
+            {
+                ++cast.ChannelTicks;
+                OnTick.Execute(cast);
+                if (cast.ChannelTicks == Data.TickCount)
+                {
+                    graph.PhaseNode = null;
+                    OnComplete?.Execute(cast);
+                    return NodeStatus.Success;
+                }
+                state.Deadline += Data.TickInterval;
+            }
+            return NodeStatus.Running;
         }
 
-        internal void Advance(AbilityContext context, FixedPoint now)
-        {
-            // 从出手时刻计算每一跳的截止时间，避免逐次取整累积误差。
-            if (now < context.Origin.CommitTime + Data.TickInterval * (context.ChannelTicks + 1))
-            {
-                return;
-            }
-            ++context.ChannelTicks;
-            OnTick.Execute(context);
-            if (context.ChannelTicks == Data.TickCount)
-            {
-                OnComplete?.Execute(context);
-                AbilityInstanceHandler.Recover(context.Caster, context.Instance, now);
-            }
-        }
+        protected override void OnAbort(AbilityContext context) => OnInterrupt?.Execute(context);
     }
 
     internal sealed class BlinkNode : GraphNode<AbilityContext>
@@ -633,15 +775,16 @@ namespace Moba.Battle
         }
     }
 
-    internal sealed class DashNode : GraphNode<AbilityContext>
+    internal sealed class DashNode : StatefulNode
     {
         internal GraphNode OnStart, OnHit;
+        internal override bool CompletesOn(NodeSignal signal) => signal == NodeSignal.Landed;
 
-        internal DashNode(AbilityNodeDefinition data, GraphSlots slots, bool directional) : base(data, slots, 0, 1)
+        internal DashNode(AbilityNodeDefinition data, GraphSlots slots, bool directional) : base(data, 0, 1)
         {
-            if (!directional || slots.Scope != GraphScope.WindupEnd || data.Speed <= 0 || data.Children.Length == 0 && data.OnHit == 0)
+            if (!directional || slots.Scope != GraphScope.WindupEnd || data.Speed <= 0)
             {
-                throw new InvalidDataException("Dash 需要方向目标、正位移速度和前摇结束入口，至少连接 OnLand 或 OnHit。");
+                throw new InvalidDataException("Dash 需要方向目标、正位移速度和前摇结束入口。");
             }
         }
 
@@ -652,23 +795,36 @@ namespace Moba.Battle
             return end != start;
         }
 
-        protected override bool Execute(AbilityContext context)
+        protected override NodeStatus Step(GraphContext context, ref NodeRuntime state)
         {
-            var unit = context.Caster;
-            var duration = FixedVector2.Distance(unit.Transform.Position, context.DashEnd) / Data.Speed;
-            unit.Action.ChangePhase(AbilityPhase.Dashing, context.Battle.Time,
-                FixedMath.Max(duration, FixedPoint.FromRatio(1, BattleInstance.FrameRate)), context.DashEnd);
-            OnStart?.Execute(context);
-            return true;
+            var cast = context.Cast;
+            var graph = cast.Instance.Graph;
+            if (state.Active)
+            {
+                if (graph.PhaseNode != null) return NodeStatus.Running;
+                if (Children.Length > 0) Children[0].Execute(cast);
+                cast.Battle.GetSystem<BattleBuffSystem>().EndAction(cast);
+                return NodeStatus.Success;
+            }
+
+            var unit = cast.Caster;
+            // 首节点的落点已在提交扣费前复核。组合流程与循环中的冲刺按本次进入时的位置取落点。
+            var end = cast.DashEnd;
+            if (!cast.Spec.Ability.Graph.StartsWithDash && !TryEndpoint(unit, cast.Target.Vector, cast.Spec.CastRange, out end))
+                return NodeStatus.Failure;
+            graph.PhaseNode = this;
+            cast.DashEnd = end;
+            cast.DashTarget = default;
+            cast.Push = null;
+            var duration = FixedVector2.Distance(unit.Transform.Position, end) / Data.Speed;
+            unit.Action.ChangePhase(AbilityPhase.Dashing, cast.Battle.Time,
+                FixedMath.Max(duration, FixedPoint.FromRatio(1, BattleInstance.FrameRate)), end);
+            OnStart?.Execute(cast);
+            return NodeStatus.Running;
         }
 
-        internal void Land(AbilityContext context)
-        {
-            if (Children.Length != 0)
-            {
-                Children[0].Execute(context);
-            }
-        }
+        protected override void OnAbort(AbilityContext context) =>
+            context.Battle.GetSystem<BattleBuffSystem>().EndAction(context);
     }
 
     internal sealed class ResetAttackNode : GraphNode<AbilityContext>

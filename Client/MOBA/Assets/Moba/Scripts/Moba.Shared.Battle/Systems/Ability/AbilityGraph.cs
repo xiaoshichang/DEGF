@@ -11,10 +11,16 @@ namespace Moba.Battle
     {
         private readonly AbilityGraphDefinition _definition;
         public AbilityContext Context { get; }
+        internal readonly NodeRuntime[] Runtime;
+        internal StatefulNode PhaseNode;
+        internal bool Running { get; private set; }
+        private int _cursor;
+        internal int Cursor => _cursor;
 
         internal AbilityGraph(BattleUnit caster, AbilitySpec spec, BattleTarget target)
         {
             _definition = spec.Ability.Graph;
+            Runtime = _definition.CanSuspend ? new NodeRuntime[_definition.RuntimeCount] : Array.Empty<NodeRuntime>();
             Context = new AbilityContext(caster, spec, target);
         }
 
@@ -22,7 +28,31 @@ namespace Moba.Battle
 
         internal bool AbilityInitSeq() => Invoke(AbilityCallback.AbilityInitSeq);
         internal bool AbilityWindupStartSeq() => Invoke(AbilityCallback.AbilityWindupStartSeq);
-        internal void AbilityWindupEndSeq() => Invoke(AbilityCallback.AbilityWindupEndSeq);
+        internal NodeStatus Tick()
+        {
+            var result = _definition.Tick(Context, ref _cursor);
+            Running = result == NodeStatus.Running;
+            return result;
+        }
+
+        // 位移落地、松手、盾破可能发生在技能系统调度之后。完成信号在原逻辑步续跑。
+        internal bool Signal(NodeSignal signal)
+        {
+            if (PhaseNode?.CompletesOn(signal) != true) return false;
+            // 先解除等待，再续跑。清理动作绑定时可能同步触发第二次移除通知。
+            PhaseNode = null;
+            AbilityInstanceHandler.AdvanceExecution(Context.Instance);
+            return true;
+        }
+
+        internal void Abort()
+        {
+            if (!Running) return;
+            Running = false;
+            PhaseNode = null;
+            _definition.Abort(Context, _cursor);
+        }
+
         internal void AbilityRecoveryStartSeq() => Invoke(AbilityCallback.AbilityRecoveryStartSeq);
         internal void AbilityRecoveryEndSeq() => Invoke(AbilityCallback.AbilityRecoveryEndSeq);
         internal void AbilityAbortSeq() => Invoke(AbilityCallback.AbilityAbortSeq);
@@ -544,9 +574,9 @@ namespace Moba.Battle
             }
             buff.Remove(reason);
             if (buff.Graph.Binding == BuffLifetimeBinding.Action && buff.Owner.Action.Instance?.Context == cast &&
-                buff.Owner.Action.Current.Phase == AbilityPhase.Holding && buff.Owner.Life.IsAlive)
+                buff.Owner.Life.IsAlive)
             {
-                AbilityInstanceHandler.Recover(buff.Owner, cast.Instance, Battle.Time);
+                cast.Instance.Graph.Signal(NodeSignal.BindingRemoved);
             }
         }
 

@@ -1,0 +1,116 @@
+{
+  "format": "contract",
+  "milestones": ["GraphContext", "Running"],
+  "intent": "限定 Wait 的时长与可挂起的执行位置。",
+  "flow": "在编译时检查零和负时长、前摇开始、普攻、弹道回调以及读取目标生命前后的等待。",
+  "expected": "只有主动技能在进入结算队列之前的正时长等待可以通过。",
+  "initial": {"seed": 100, "duration": 1, "heroes": []},
+  "inputs": [
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100301,
+      "set": {
+        "graph": {
+          "variables": [],
+          "abilityWindupEndSeq": [1],
+          "nodes": [{"id": 1, "type": "Wait", "duration": 0}]
+        }
+      },
+      "as": "zero"
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100301,
+      "set": {
+        "graph": {
+          "variables": [],
+          "abilityWindupEndSeq": [1],
+          "nodes": [{"id": 1, "type": "Wait", "duration": -0.1}]
+        }
+      },
+      "as": "negative"
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100301,
+      "set": {
+        "graph": {
+          "variables": [],
+          "abilityWindupEndSeq": [2],
+          "nodes": [{"id": 1, "type": "Wait", "duration": 0.2}, {"id": 2, "type": "Damage", "source": "Target1", "damageType": "True", "expression": "5"}],
+          "abilityWindupStartSeq": [1]
+        }
+      },
+      "as": "windup"
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100100,
+      "set": {
+        "graph": {
+          "variables": [],
+          "abilityWindupEndSeq": [1, 2],
+          "nodes": [{"id": 1, "type": "Wait", "duration": 0.2}, {"id": 2, "type": "Damage", "source": "Target1", "damageType": "True", "expression": "5"}]
+        }
+      },
+      "as": "basic"
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100301,
+      "set": {
+        "graph": {
+          "variables": [],
+          "abilityWindupEndSeq": [1],
+          "nodes": [
+            {"id": 1, "type": "CreateProjectile", "projectileId": 10030201, "onHit": 2},
+            {"id": 2, "type": "Sequence", "children": [3, 4]},
+            {"id": 3, "type": "Wait", "duration": 0.1},
+            {"id": 4, "type": "Damage", "source": "HitTarget", "damageType": "True", "expression": "5"}
+          ]
+        }
+      },
+      "as": "hit"
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100301,
+      "set": {
+        "graph": {
+          "variables": [{"name": "HP", "type": "Number"}],
+          "abilityWindupEndSeq": [1, 2, 3],
+          "nodes": [
+            {"id": 1, "type": "ReadAttribute", "source": "Target1", "attribute": "Health", "output": "HP"},
+            {"id": 2, "type": "Wait", "duration": 0.1},
+            {"id": 3, "type": "Damage", "source": "Target1", "damageType": "True", "expression": "HP"}
+          ]
+        }
+      },
+      "as": "afterRead"
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100301,
+      "set": {
+        "graph": {
+          "variables": [{"name": "HP", "type": "Number"}],
+          "abilityWindupEndSeq": [2, 1, 3],
+          "nodes": [
+            {"id": 1, "type": "ReadAttribute", "source": "Target1", "attribute": "Health", "output": "HP"},
+            {"id": 2, "type": "Wait", "duration": 0.1},
+            {"id": 3, "type": "Damage", "source": "Target1", "damageType": "True", "expression": "HP"}
+          ]
+        }
+      },
+      "as": "beforeRead"
+    }
+  ],
+  "checks": {"zero": false, "negative": false, "windup": false, "basic": false, "hit": false, "afterRead": false, "beforeRead": true}
+}

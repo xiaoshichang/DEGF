@@ -457,8 +457,8 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | --- | --- |
 | `AbilityInitSeq` | 实例创建后初始化局部数据 |
 | `AbilityWindupStartSeq` | 起手进入前摇，前摇计时开始 |
-| `AbilityWindupEndSeq` | 必填。前摇到期且动作系统提交成功后，执行出手效果 |
-| `AbilityRecoveryStartSeq` | 普通技能提交后进入后摇。`Dash` 先完成位移和落地回调，`Hold` 在维持结束后进入后摇，`Channel` 在最后一次周期回调和完成回调后进入后摇 |
+| `AbilityWindupEndSeq` | 必填。前摇到期且动作系统提交成功后，开始执行技能主体。跨帧恢复时从挂起位置继续 |
+| `AbilityRecoveryStartSeq` | 技能主体返回成功或失败后进入后摇。打断走中断入口 |
 | `AbilityRecoveryEndSeq` | 后摇自然结束，随后清除主动作 |
 | `AbilityAbortSeq` | 初始化或提交前失败、动作被打断或失去控制权时触发一次。已经发射的箭继续飞行 |
 
@@ -482,11 +482,18 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 将需要在起手时保存的数据写入前摇开始流程，将需要在出手时读取的属性放入前摇结束流程。
 禁止回边。循环用 `Loop` 显式表达。
 
+**跨帧执行**　独占主动作的主动技能允许在 `AbilityWindupEndSeq` 主流程中挂起。节点返回 `Success`、`Failure` 或 `Running`。同一逻辑帧持续执行到整个流程结束或所有未完成分支都需要等待。恢复时保留变量和各执行位置的进度，不重复提交、扣蓝或发送出手事件。例如顺序连接 `CreateProjectile → Wait(0.2) → CreateProjectile`，第一枚弹道在提交帧生成，第二枚在等待到期帧生成，各自从发射的下一帧开始移动。
+
+普攻、独立开关、其他技能入口、范围遍历体和所有事件回调都同步执行。编译器从第一个需要结算的入口节点起，将剩余序列作为整体交给结算队列。该节点的整个子树和后续节点均不能挂起。需要等待后再读取 Buff 时，将 `Wait` 和 `ReadBuff` 直接按顺序连接到提交入口，避免将二者包在同一个 `Sequence` 内。
+
+按住技能以绑定 `Action` 的自身 `CreateBuff` 开始，编译后由维持节点等待松手、盾破或到期。引导和冲刺各自保留专用的动作阶段及表现。每个技能只配置一个维持、引导或冲刺节点，可以在它后面连接其他节点。冲刺落地、维持结束和引导最后一跳均在当帧继续执行。主动作被打断时只中断尚未完成的分支并清理动作绑定，已发射的弹道继续运行。
+
 | 节点 | 规则 |
 | --- | --- |
-| `Sequence` / `Selector` | 按连线顺序执行。顺序遇失败停止，选择遇成功停止 |
-| `Parallel` | 同一逻辑步启动所有分支，按连线顺序读写共享局部变量，全部成功才返回成功。独立弹道随后各自推进 |
-| `Condition` / `Branch` / `Loop` | 表达式非零为真。条件返回真假，分支选择两条线之一，循环每轮重算条件，最多 1～64 次，子节点失败即停止 |
+| `Sequence` / `Selector` | 按连线顺序执行。顺序遇失败停止，选择遇成功停止。两者遇到等待均保留当前子节点，恢复后继续 |
+| `Parallel` | 同一逻辑步启动所有分支，按连线顺序读写共享局部变量，各分支独立等待，完成的分支不会重跑。全部结束后，任一分支失败则返回失败 |
+| `Condition` / `Branch` / `Loop` | 表达式非零为真。条件返回真假，分支选定后保持到执行结束，循环仅在进入新一轮时重算条件，最多 1～64 次，子节点失败即停止 |
+| `Wait` | 等待正数 `duration` 秒，按战斗逻辑时间计时。到期当帧继续，普通等待时动作阶段为 `Executing` |
 | `GetTarget` | 读取当前可见的目标或用 `NearestEnemy`、`NearestAlly` 查找最近目标，写入目标变量。最近目标从施法者位置按当前图的搜索距离查找，距离相同取较小实体 ID。取不到时清空并返回失败 |
 | `ReadAttribute` | 读取目标当前的 `BattleAttributeId` 属性并写入数值变量，例如选择 Target1 后将 AttackDamage 写到 ATK1 |
 | `ReadPosition` | 读取 `Target` 变量所指单位的当前位置，写入 `Vector` 变量 |
@@ -499,9 +506,9 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `CreateArea` | 在前摇结束时以 Point 落点或 Self 施法位置为固定中心，通过 `areaId` 引用独立区域，半径和持续时间取自该配置的 `radius` 和 `duration`。移动后按敌方单位中心判定，进入和离开时 `OnEnter`、`OnExit` 可读 `AreaTarget` 和 `AreaCenter`。区域结束时先清理成员再执行 `OnDestroy`。可只配置销毁回调，通过 `AreaCenter` 读取中心 |
 | `ReadBuff` | 按持有者 `source`、施加者 `caster`（默认 `Caster`）和 `buffId` 读取独立 Buff。`attribute` 支持 `StackCount`，层数写入 Number 变量 `output`，无实例时写入 0 |
 | `RemoveBuff` | 按相同条件移除一份 Buff，撤销实例持有的修正和控制并以 `Consumed` 触发 `OnRemove`。无实例时继续执行。Buff 图中移除自身仍使用 `RemoveSelf` |
-| `Channel` | 带 `Ability.Skill.Channel` 标签的主动技能，扣蓝和冷却均在 `WindupEnd` 提交。作为该入口唯一节点，进入引导时执行 `OnStart`，每满 `tickInterval` 秒调用 `OnTick`，仅此回调提供从 1 开始的 `TickIndex`。达到 `tickCount` 次执行 `OnComplete`。引导被打断时执行 `OnInterrupt` 和技能中断入口，取消后续周期 |
+| `Channel` | 带 `Ability.Skill.Channel` 标签的主动技能，扣蓝和冷却均在 `WindupEnd` 提交。进入引导时执行 `OnStart`，每满 `tickInterval` 秒调用 `OnTick`，仅此回调提供从 1 开始的 `TickIndex`。达到 `tickCount` 次执行 `OnComplete`。引导被打断时执行 `OnInterrupt` 和技能中断入口，取消后续周期 |
 | `Blink` | 瞬移到 `source` 指向的位置。沿直线按寻路半径检测墙体，遇墙停在可达位置。贴墙时允许原地完成施法 |
-| `Dash` | 方向技能前摇结束入口的唯一节点。沿导航直线按 `speed` 移动，最远 `castRange`。开始执行 `OnStart`，连接 `OnHit` 时只对最先接触的敌方英雄触发并提供 `HitTarget`，同刻按实体 ID 排序。落地可执行 `OnLand`。要求位移标签，扣蓝和冷却均设为 `WindupEnd` |
+| `Dash` | 方向技能的跨帧位移。沿导航直线按 `speed` 移动，最远 `castRange`。开始执行 `OnStart`，连接 `OnHit` 时只对最先接触的敌方英雄触发并提供 `HitTarget`，同刻按实体 ID 排序。落地可执行 `OnLand`。要求位移标签，扣蓝和冷却均设为 `WindupEnd` |
 | `ResetAttack` | 将本人的 `NextAttackTime` 设为当前时间，允许下一击立即起手。普攻仍按原规则选择目标和完成前摇 |
 | `CreateBuff` | 给存活的 `source` 施加 `buffId` 指定的效果，`inputs` 传入参数。`lifetimeBinding` 选 None、Action、Area 或 Toggle。Toggle 绑定独立开关，按 Buff 时长续费。Action 随按住或冲锋结束移除。Area 在 `OnEnter` 绑定 `AreaTarget`，离开或区域结束时仅移除该区域创建的实例 |
 | `Damage` 的 `damageKind` | 技能伤害默认 Direct。Periodic 标记周期伤害，Derived 标记派生伤害。普攻和护盾反伤沿用各自标签 |
@@ -689,7 +696,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 例如要让移动打断本技能前摇，在 `Windup` 行的 `Move` 列选 `Interrupt`。这项修改只影响前摇，其他阶段保持原规则。
 
 - 当前等待的技能用 `intentOverrides` 覆盖技能意图行。新技能不能用自己的覆盖绕过旧请求的限制。
-- 动作默认使用全局阶段规则。编辑器按阶段将改动写入 `phaseOverrides`。已有 JSON 中的 `actionOverrides` 仍会生效，优先级低于阶段覆盖。省略字段或在 JSON 中写 `Inherit` 继承上一层。编辑器恢复继承时会移除相应字段，最后一项覆盖清除后默认组无需保留 `conflict`。前后摇取正时长，按住和蓄力取输入方式，引导和位移取 `Ability.Skill.Channel` 和 `Ability.Skill.Displacement` 标签。
+- 动作默认使用全局阶段规则。编辑器按阶段将改动写入 `phaseOverrides`。已有 JSON 中的 `actionOverrides` 仍会生效，优先级低于阶段覆盖。省略字段或在 JSON 中写 `Inherit` 继承上一层。编辑器恢复继承时会移除相应字段，最后一项覆盖清除后默认组无需保留 `conflict`。前后摇取正时长，按住和蓄力取输入方式，引导和位移取 `Ability.Skill.Channel` 和 `Ability.Skill.Displacement` 标签。含 `Wait` 的技能可覆盖 `Executing` 阶段的冲突规则，默认暂停移动、拒绝普攻及普通技能，允许独立技能。
 - [据水横盾](../Data/MOBA/Json/Ability/100101.json)、空手夺刃、霹雳炮在等待激活时保留移动后的能力请求，按住或蓄力阶段允许新移动并保持已有移动。[黄天雷阵](../Data/MOBA/Json/Ability/100303.json) 在引导阶段允许移动与普攻打断，拒绝其他普通技能。
 - 每位英雄通过 [BattleControlArbiter](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Intent/BattleControlArbiter.cs) 合并所有生效来源的禁止项。每种状态首次生效时按打断表结束匹配的动作，最后一个来源移除后解除对应限制。受限意图按 Clear、Suspend、Keep 取最强限制。GM 调试开关独立持有状态，关闭时保留同类技能控制。
 - 仲裁器按 `forcedBehavior` 和 `priority` 选出一种强制行为。优先级较高者生效，同优先级取较晚施加者，同时生效则取较小 Buff ID。`None` 只提供限制，`Disable` 暂停较低优先级行为，`Taunt` 发出强制普攻意图，`ForcedMovement` 把推行交给对应冲锋。被压制的 Buff 继续计时。来源变化后重新仲裁，恢复仍有效的行为。玩家指令始终检查全部限制。

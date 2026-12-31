@@ -88,6 +88,15 @@
     },
     {
       "abilityType": "Skill",
+      "phase": "Executing",
+      "move": "Reject",
+      "basicAttack": "Reject",
+      "skill": "Reject",
+      "independent": "Allow",
+      "existingMovement": "Suspend"
+    },
+    {
+      "abilityType": "Skill",
       "phase": "Recovery",
       "move": "Interrupt",
       "basicAttack": "Interrupt",
@@ -124,6 +133,7 @@
         "Skill.Windup",
         "Skill.Charging",
         "Skill.Holding",
+        "Skill.Executing",
         "Skill.Channeling"
       ],
       "forcedBehavior": "None",
@@ -159,6 +169,7 @@
         "Skill.Windup",
         "Skill.Charging",
         "Skill.Holding",
+        "Skill.Executing",
         "Skill.Channeling",
         "Skill.Dashing",
         "Skill.Recovery"
@@ -185,6 +196,7 @@
         "Skill.Windup",
         "Skill.Charging",
         "Skill.Holding",
+        "Skill.Executing",
         "Skill.Channeling",
         "Skill.Dashing",
         "Skill.Recovery"
@@ -211,6 +223,7 @@
         "Skill.Windup",
         "Skill.Charging",
         "Skill.Holding",
+        "Skill.Executing",
         "Skill.Channeling",
         "Skill.Dashing",
         "Skill.Recovery"
@@ -237,6 +250,7 @@
         "Skill.Windup",
         "Skill.Charging",
         "Skill.Holding",
+        "Skill.Executing",
         "Skill.Channeling",
         "Skill.Dashing",
         "Skill.Recovery"
@@ -263,6 +277,7 @@
         "Skill.Windup",
         "Skill.Charging",
         "Skill.Holding",
+        "Skill.Executing",
         "Skill.Channeling",
         "Skill.Dashing",
         "Skill.Recovery"
@@ -289,6 +304,7 @@
         "Skill.Windup",
         "Skill.Charging",
         "Skill.Holding",
+        "Skill.Executing",
         "Skill.Channeling",
         "Skill.Dashing",
         "Skill.Recovery"
@@ -315,6 +331,7 @@
         "Skill.Windup",
         "Skill.Charging",
         "Skill.Holding",
+        "Skill.Executing",
         "Skill.Channeling",
         "Skill.Dashing",
         "Skill.Recovery"

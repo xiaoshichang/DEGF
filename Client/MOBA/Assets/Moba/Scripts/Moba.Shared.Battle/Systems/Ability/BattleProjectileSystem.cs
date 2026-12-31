@@ -30,6 +30,7 @@ namespace Moba.Battle
         internal ProjectileDefinition Definition => Graph.Node.Data.Projectile;
         public uint Id { get; }
         public BattleEffectContext Origin { get; }
+        internal FixedPoint LaunchTime { get; }
         public FixedVector2 Position { get; protected set; }
         public FixedPoint Speed { get; }
         internal FixedPoint Remainder { get; private set; }
@@ -47,11 +48,12 @@ namespace Moba.Battle
             Position = Context.Caster.Transform.Position;
             Speed = Definition.Speed;
             Origin = Context.Origin;
+            LaunchTime = Context.Battle.Time;
         }
 
         internal bool Advance(BattleInstance battle, BattleEntitySystem entities)
         {
-            if (Origin.CommitTime >= battle.Time)
+            if (LaunchTime >= battle.Time)
             {
                 return true;
             }
@@ -212,7 +214,7 @@ namespace Moba.Battle
                     Id = shot.Id, ActionSequence = shot.Origin.ActionSequence, TargetId = shot.Target.Value,
                     AbilityId = shot.Origin.AbilityId,
                     ProjectileDefId = shot.Definition.Id,
-                    Position = shot.Position, LaunchTime = shot.Origin.CommitTime, Damage = shot.Damage.ToInt(),
+                    Position = shot.Position, LaunchTime = shot.LaunchTime, Damage = shot.Damage.ToInt(),
                     Slot = shot.Slot, Step = shot.Step
                 });
             }

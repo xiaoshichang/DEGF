@@ -3,7 +3,7 @@
   "milestones": ["M6-09", "M6-10"],
   "intent": "技能编辑器往返保存范围、位移和强化节点。",
   "flow": "保存正式技能并重载，再检查作用域、移速修正运算、强化回调和滑步入口。",
-  "expected": "新参数和序列完整保留。方向技能不能查询落点圆，滑步只能独占提交入口，普攻后摇开始时可以添加覆盖，OnRemove 不能重复移除自身。",
+  "expected": "新参数和序列完整保留。方向技能不能查询落点圆，滑步允许在落地后继续执行提交序列，普攻后摇开始时可以添加覆盖，OnRemove 不能重复移除自身。",
   "initial": {"seed": 100, "duration": 1, "heroes": []},
   "inputs": [
     {"op": "config", "action": "overrideReference", "id": 100203, "replacement": 100204, "as": "valid"},
@@ -92,7 +92,7 @@
       "windupEnd": [1],
       "buffs": [{"buffId": 10020301, "lifetimeBinding": "None"}]
     },
-    "extra": false,
+    "extra": true,
     "direction": false,
     "invalidModifier": false,
     "overrideOnRecovery": true,

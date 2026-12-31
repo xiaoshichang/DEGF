@@ -184,7 +184,7 @@ namespace Moba.Battle
             {
                 Add((int)rules.ActivationGroup);
                 AddIntent(rules.Intent);
-                for (var phase = AbilityPhase.Windup; phase <= AbilityPhase.Recovery; phase++)
+                for (var phase = AbilityPhase.Windup; phase <= AbilityPhase.Executing; phase++)
                 {
                     bool present = rules.TryGetAction(phase, out var action);
                     Add(present ? 1 : 0);
@@ -282,7 +282,7 @@ namespace Moba.Battle
                 Add(status.Priority);
                 for (var type = AbilityType.BasicAttack; type <= AbilityType.Skill; type++)
                 {
-                    for (var phase = AbilityPhase.Windup; phase <= AbilityPhase.Recovery; phase++)
+                    for (var phase = AbilityPhase.Windup; phase <= AbilityPhase.Executing; phase++)
                     {
                         Add(status.Interrupts(type, phase) ? 1 : 0);
                     }

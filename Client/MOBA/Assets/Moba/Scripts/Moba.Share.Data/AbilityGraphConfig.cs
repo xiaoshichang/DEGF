@@ -52,6 +52,8 @@ namespace Moba.Share.Data
             {
                 throw new InvalidDataException("Toggle 输入与开关绑定必须一起配置。");
             }
+            if (graph.CanSuspend && (ability.IsBasicAttack || toggle))
+                throw new InvalidDataException("只有独占主动作的主动技能允许跨帧执行。");
             if (graph.HasChannel && (ability.ManaCostTiming != AbilityCastTiming.WindupEnd ||
                 ability.CooldownStartTiming != AbilityCastTiming.WindupEnd ||
                 !ability.ResolveTags().HasTag(BattleTags.Ability_Skill_Channel)))
@@ -60,7 +62,7 @@ namespace Moba.Share.Data
             }
             if ((ability.InputMode == nameof(AbilityInputMode.Hold)) != (graph.HoldDuration > 0))
             {
-                throw new InvalidDataException("按住技能的提交入口必须是绑定本次动作的自身 CreateBuff。");
+                throw new InvalidDataException("按住技能的提交入口必须以绑定本次动作的自身 CreateBuff 开始。");
             }
             if (graph.HasDashHit && ability.Shape.Width <= 0)
             {
@@ -276,7 +278,7 @@ namespace Moba.Share.Data
         [DataMember(Name = "removeOnOwnerDeath", Order = 83, EmitDefaultValue = false)] public bool RemoveOnOwnerDeath;
         [NodeField("出生属性覆盖", AbilityNodeKind.SpawnUnit)]
         [DataMember(Name = "attributeOverrides", Order = 84, EmitDefaultValue = false)] public SpawnAttributeConfig[] AttributeOverrides;
-        [NodeField("持续时间（秒）", AbilityNodeKind.SpawnUnit)]
+        [NodeField("持续时间（秒）", AbilityNodeKind.SpawnUnit, AbilityNodeKind.Wait)]
         [DataMember(Name = "duration", Order = 51, EmitDefaultValue = false)] public double Duration;
         [NodeField("OnEnter", AbilityNodeKind.CreateArea, Port = true)]
         [DataMember(Name = "onEnter", Order = 52, EmitDefaultValue = false)] public int OnEnter;

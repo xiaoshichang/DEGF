@@ -1,0 +1,51 @@
+{
+  "format": "contract",
+  "milestones": ["GraphContext", "Running"],
+  "intent": "验证引导每跳的变量写入和末跳当帧推进。",
+  "flow": "张角引导两跳，累计跳数序号，再按累计值造成伤害，等待后追加一次伤害。",
+  "expected": "末跳当帧读到 1 + 2，造成 30 点伤害，0.1 秒后造成 20 点并进入后摇。",
+  "initial": {"seed": 100, "duration": 1, "heroes": [{"seat": 1, "heroId": 1003, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [3, 0]}]},
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [{"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [3, 0]}}]
+    },
+    {
+      "op": "graph",
+      "action": "start",
+      "id": 100303,
+      "graph": {
+        "variables": [{"name": "Enemy", "type": "Target"}, {"name": "Count", "type": "Number"}],
+        "abilityWindupEndSeq": [1, 2, 3, 4, 5],
+        "nodes": [
+          {"id": 1, "type": "Channel", "tickInterval": 0.1, "tickCount": 2, "onTick": 6},
+          {"id": 2, "type": "GetTarget", "source": "NearestEnemy", "output": "Enemy"},
+          {"id": 3, "type": "Damage", "source": "Enemy", "damageType": "True", "expression": "Count * 10"},
+          {"id": 4, "type": "Wait", "duration": 0.1},
+          {"id": 5, "type": "Damage", "source": "Enemy", "damageType": "True", "expression": "20"},
+          {"id": 6, "type": "Set", "output": "Count", "expression": "Count + TickIndex"}
+        ]
+      }
+    },
+    {"op": "until", "at": 0.5666},
+    {"op": "state", "actor": 1, "as": "active"},
+    {"op": "state", "actor": 6, "as": "unhurt"},
+    {"op": "until", "at": 0.6},
+    {"op": "state", "actor": 1, "as": "resumed"},
+    {"op": "graph", "action": "damage", "as": "first"},
+    {"op": "until", "at": 0.7},
+    {"op": "graph", "action": "damage", "as": "second"},
+    {"op": "state", "actor": 1, "as": "done"},
+    {"op": "state", "actor": 6, "as": "total"},
+    {"op": "complete"}
+  ],
+  "checks": {
+    "active": {"phase": "Channeling"},
+    "unhurt": {"health": 1650},
+    "resumed": {"phase": "Executing", "action": 1},
+    "first": [{"target": 6, "action": 1, "raw": 30}],
+    "second": [{"target": 6, "action": 1, "raw": 20}],
+    "done": {"phase": "Recovery", "action": 1},
+    "total": {"health": 1600}
+  }
+}

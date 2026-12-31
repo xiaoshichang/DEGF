@@ -1,0 +1,59 @@
+{
+  "format": "contract",
+  "milestones": ["GraphContext", "Running"],
+  "intent": "沉默中断挂起的并行分支，已发出的弹道保留原施法归属。",
+  "flow": "第一名张角提交两段延时伤害并立即发射一枚慢速弹。敌方张角用太平禁咒打断等待。观察到沉默结束后。",
+  "expected": "打断时清除主动作和移动限制，保留已消耗的法力及冷却。仅慢速弹命中一次，等待中的两次伤害都不执行。",
+  "initial": {"seed": 100, "duration": 2.6, "heroes": [{"seat": 1, "heroId": 1003, "position": [0, 0]}, {"seat": 6, "heroId": 1003, "position": [3, 0]}]},
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"unit": 6}},
+        {"at": 0.3, "actor": 6, "op": "Cast", "slot": "Skill2", "target": {"unit": 1}}
+      ]
+    },
+    {
+      "op": "graph",
+      "action": "start",
+      "id": 100301,
+      "projectileDefinitions": [{"id": 91000009, "name": "Slow", "type": "Tracking", "speed": 3}],
+      "graph": {
+        "variables": [],
+        "abilityWindupEndSeq": [1],
+        "nodes": [
+          {"id": 1, "type": "Parallel", "children": [2, 3, 6]},
+          {"id": 2, "type": "CreateProjectile", "projectileId": 91000009, "onHit": 9},
+          {"id": 3, "type": "Sequence", "children": [4, 5]},
+          {"id": 4, "type": "Wait", "duration": 0.6},
+          {"id": 5, "type": "Damage", "source": "Target1", "damageType": "True", "expression": "100"},
+          {"id": 6, "type": "Sequence", "children": [7, 8]},
+          {"id": 7, "type": "Wait", "duration": 1.9},
+          {"id": 8, "type": "Damage", "source": "Target1", "damageType": "True", "expression": "200"},
+          {"id": 9, "type": "Damage", "source": "HitTarget", "damageType": "True", "expression": "15"}
+        ]
+      }
+    },
+    {"op": "until", "at": 0.3},
+    {"op": "state", "actor": 1, "as": "active"},
+    {"op": "until", "at": 0.6},
+    {"op": "state", "actor": 1, "as": "before"},
+    {"op": "until", "at": 0.6333},
+    {"op": "state", "actor": 1, "as": "aborted"},
+    {"op": "until", "at": 0.9},
+    {"op": "state", "actor": 6, "as": "inFlight"},
+    {"op": "until", "at": 1.3},
+    {"op": "graph", "action": "damage", "as": "hit"},
+    {"op": "until", "at": 2.5},
+    {"op": "state", "actor": 6, "as": "final"},
+    {"op": "complete"}
+  ],
+  "checks": {
+    "active": {"phase": "Executing", "mana": 555, "skill1CooldownEnd": 6.3},
+    "before": {"phase": "Executing"},
+    "aborted": {"phase": null, "movementBlocked": false, "mana": 555, "skill1CooldownEnd": 6.3},
+    "inFlight": {"health": 940},
+    "hit": [{"target": 6, "action": 1, "raw": 15}],
+    "final": {"health": 925}
+  }
+}

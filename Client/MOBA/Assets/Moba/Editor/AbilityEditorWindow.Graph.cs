@@ -610,6 +610,10 @@ namespace Moba.Editor
                     node.Attribute = nameof(BuffAttribute.StackCount);
                 }
             }
+            if (kind == AbilityNodeKind.Wait)
+            {
+                node.Duration = 0.2;
+            }
             if (kind == AbilityNodeKind.Channel)
             {
                 node.TickInterval = 0.4;
@@ -645,7 +649,7 @@ namespace Moba.Editor
             }
             foreach (AbilityNodeKind kind in Enum.GetValues(typeof(AbilityNodeKind)))
             {
-                if (Buff != null && kind is AbilityNodeKind.Channel or AbilityNodeKind.Dash or AbilityNodeKind.CreateProjectile
+                if (Buff != null && kind is AbilityNodeKind.Wait or AbilityNodeKind.Channel or AbilityNodeKind.Dash or AbilityNodeKind.CreateProjectile
                     or AbilityNodeKind.ForEachEnemyInCircle or AbilityNodeKind.ForEachEnemyInSector or AbilityNodeKind.ResetCooldown or AbilityNodeKind.ResetAttack or AbilityNodeKind.CreateArea
                     or AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff or AbilityNodeKind.Blink)
                 {
@@ -987,6 +991,7 @@ namespace Moba.Editor
                     AbilityNodeKind.CreateArea => "区域 · {AreaId}",
                     AbilityNodeKind.Blink => "→ {Source}",
                     AbilityNodeKind.Dash => "{Speed} m/s",
+                    AbilityNodeKind.Wait => "等待 {Duration} s",
                     AbilityNodeKind.Channel => "{TickCount} 次 × {TickInterval} s",
                     AbilityNodeKind.ResetAttack => "Reset NextAttackTime",
                     AbilityNodeKind.ForEachEnemyInCircle when node.Center != null => "{Center} → {Output}",

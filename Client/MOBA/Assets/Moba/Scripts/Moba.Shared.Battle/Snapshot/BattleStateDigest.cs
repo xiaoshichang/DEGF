@@ -66,6 +66,25 @@ namespace Moba.Battle
                 if (context.Spec.Ability.InputTrigger == AbilityInputTrigger.Charge) Number("Cast.ChargeSeconds", context.ChargeSeconds.Raw);
                 Add("Cast.Target1", context.Target.EntityId.Value);
                 Add("Cast.Target2", context.Target.SecondEntityId.Value);
+                var graph = context.Instance.Graph;
+                if (graph.Running)
+                {
+                    Number("Cast.CommitTime", context.Origin.CommitTime.Raw);
+                    Number("Cast.Cursor", graph.Cursor);
+                    Number("Cast.PhaseNode", graph.PhaseNode?.RuntimeIndex ?? -1);
+                    for (int i = 0; i < graph.Runtime.Length; ++i)
+                    {
+                        ref readonly var state = ref graph.Runtime[i];
+                        if (!state.Active) continue;
+                        string key = fields == null ? "" : $"Cast.Node[{i}]";
+                        Number(key + ".Index", i);
+                        Number(key + ".Cursor", state.Cursor);
+                        Number(key + ".Deadline", state.Deadline.Raw);
+                        Add(key + ".Failed", state.Failed ? 1UL : 0UL);
+                        Add(key + ".DoneLow", state.DoneLow);
+                        Add(key + ".DoneHigh", state.DoneHigh);
+                    }
+                }
                 if (context.Spec.Ability.Graph.HasChannel)
                 {
                     Number("Cast.ChannelTicks", context.ChannelTicks);

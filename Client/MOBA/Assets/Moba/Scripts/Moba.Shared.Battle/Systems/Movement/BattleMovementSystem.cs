@@ -51,7 +51,8 @@ namespace Moba.Battle
             if (unit.SimulationMode == BattleEntitySimulationMode.Prediction)
             {
                 unit.Transform.SetPosition(destination);
-                if (remaining <= 0)
+                // 组合技能落地后可能继续等待、分支或再次位移，预测端只还原位置，阶段由权威端给出。
+                if (remaining <= 0 && unit.Definition.Resolve(action.Slot, action.AbilityId).Graph.PredictDashRecovery)
                 {
                     unit.Action.PredictLanding(now);
                 }
@@ -204,8 +205,7 @@ namespace Moba.Battle
 
         private static void Land(AbilityContext cast)
         {
-            cast.Spec.Ability.Graph.Dash.Land(cast);
-            AbilityInstanceHandler.Recover(cast.Caster, cast.Instance, cast.Battle.Time);
+            cast.Instance.Graph.Signal(NodeSignal.Landed);
         }
 
         protected override void OnUnInit()

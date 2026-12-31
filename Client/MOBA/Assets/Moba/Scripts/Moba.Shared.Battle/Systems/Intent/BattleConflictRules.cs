@@ -10,7 +10,7 @@ namespace Moba.Battle
     public enum BattleActionConflict { Allow, Interrupt, Reject }
     public enum BattleExistingMovement { Continue, Suspend, Clear }
     public enum AbilityActivationGroup { Exclusive, Independent }
-    public enum AbilityPhase { Windup, Charging, Holding, Channeling, Dashing, Recovery }
+    public enum AbilityPhase { Windup, Charging, Holding, Channeling, Dashing, Recovery, Executing }
 
     /// <summary>按新操作读取一行。意图行决定旧请求去留，动作行决定正在执行的动作去留。</summary>
     public readonly struct BattleRuleRow<T> where T : struct, Enum

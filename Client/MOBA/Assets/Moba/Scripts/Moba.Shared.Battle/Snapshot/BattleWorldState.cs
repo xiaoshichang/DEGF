@@ -197,7 +197,6 @@ namespace Moba.Battle
                     unit.Animation.Type > BattleAnimationType.Attack || unit.Animation.Sequence == 0 ||
                     unit.Animation.StartTime < 0 || unit.Animation.StartTime > now ||
                     !action.IsValid || action.ActionSequence != 0 && (action.Slot is < AbilitySlot.BasicAttack or > AbilitySlot.Skill3 ||
-                        action.Phase is < AbilityPhase.Windup or > AbilityPhase.Recovery ||
                         Definition(init, id).Resolve(action.Slot, action.AbilityId) == null ||
                         action.PhaseStartTime > now || action.TargetId != 0 && Seat(init, action.TargetId) < 0) ||
                     previous.TrySummon(id, out var before) &&

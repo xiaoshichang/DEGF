@@ -1,0 +1,50 @@
+{
+  "format": "contract",
+  "milestones": ["GraphContext", "Running"],
+  "intent": "验证冲刺落地当帧继续执行后续节点。",
+  "flow": "太史慈向东滑步四米，落地后选择最近敌人，造成伤害并等待 0.1 秒。",
+  "expected": "落地当帧造成 10 点伤害，等待结束当帧再造成 20 点并进入后摇。",
+  "initial": {"seed": 100, "duration": 1, "heroes": [{"seat": 1, "heroId": 1002, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [5, 0]}]},
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [{"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"direction": [1, 0]}}]
+    },
+    {
+      "op": "graph",
+      "action": "start",
+      "id": 100203,
+      "graph": {
+        "variables": [{"name": "Enemy", "type": "Target"}],
+        "abilityWindupEndSeq": [1, 2, 3, 4, 5],
+        "nodes": [
+          {"id": 1, "type": "Dash", "speed": 20},
+          {"id": 2, "type": "GetTarget", "source": "NearestEnemy", "output": "Enemy"},
+          {"id": 3, "type": "Damage", "source": "Enemy", "damageType": "True", "expression": "10"},
+          {"id": 4, "type": "Wait", "duration": 0.1},
+          {"id": 5, "type": "Damage", "source": "Enemy", "damageType": "True", "expression": "20"}
+        ]
+      }
+    },
+    {"op": "until", "at": 0.2666},
+    {"op": "state", "actor": 1, "as": "active"},
+    {"op": "state", "actor": 6, "as": "unhurt"},
+    {"op": "until", "at": 0.3},
+    {"op": "state", "actor": 1, "as": "resumed"},
+    {"op": "graph", "action": "damage", "as": "first"},
+    {"op": "until", "at": 0.4},
+    {"op": "graph", "action": "damage", "as": "second"},
+    {"op": "state", "actor": 1, "as": "done"},
+    {"op": "state", "actor": 6, "as": "total"},
+    {"op": "complete"}
+  ],
+  "checks": {
+    "active": {"phase": "Dashing"},
+    "unhurt": {"health": 1650},
+    "resumed": {"phase": "Executing", "action": 1},
+    "first": [{"target": 6, "action": 1, "raw": 10}],
+    "second": [{"target": 6, "action": 1, "raw": 20}],
+    "done": {"phase": "Recovery", "action": 1},
+    "total": {"health": 1620}
+  }
+}

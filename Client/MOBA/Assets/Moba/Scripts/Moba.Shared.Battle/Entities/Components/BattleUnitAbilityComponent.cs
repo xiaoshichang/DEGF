@@ -97,7 +97,7 @@ namespace Moba.Battle
             cast.Context.Origin = new BattleEffectContext(_owner.Id, _owner.Battle.Time,
                 abilityId: AbilityId, actionSequence: cast.ActionSequence,
                 ownerId: _owner is BattleSummon summon ? summon.OwnerId : _owner.Id);
-            cast.Graph.AbilityWindupEndSeq();
+            cast.Graph.Tick();
             if (ActiveToggle != null)
             {
                 _owner.Battle.GetSystem<BattleBuffSystem>().OnAbilityCommit(_owner, this);

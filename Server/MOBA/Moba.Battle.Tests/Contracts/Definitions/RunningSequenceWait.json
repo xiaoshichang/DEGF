@@ -1,0 +1,79 @@
+{
+  "format": "contract",
+  "milestones": ["GraphContext", "Running"],
+  "intent": "两名张角共用同一张技能图，等待进度和提交时保存的攻击力各自独立。",
+  "flow": "两人相隔 0.1 秒出手。首段扣 10 点，保存攻击力后等待 0.2 秒。等待中提高第一人的攻击力，恢复时分别用保存值和实时值造成伤害。",
+  "expected": "首段、扣蓝和冷却只提交一次。到期帧连续提交两笔伤害并进入后摇。第二名施法者仍按自己的时钟恢复。",
+  "initial": {
+    "seed": 100,
+    "duration": 1,
+    "heroes": [
+      {"seat": 1, "heroId": 1003, "position": [0, 0]},
+      {"seat": 2, "heroId": 1003, "position": [0, 2]},
+      {"seat": 6, "heroId": 1001, "position": [3, 0]}
+    ]
+  },
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"unit": 6}},
+        {"at": 0.2, "actor": 2, "op": "Cast", "slot": "Skill1", "target": {"unit": 6}},
+        {"at": 0.4333, "actor": 1, "op": "Add", "attribute": "AttackDamage", "modifier": "AddBase", "magnitude": 20}
+      ]
+    },
+    {
+      "op": "graph",
+      "action": "start",
+      "id": 100301,
+      "graph": {
+        "variables": [{"name": "Saved", "type": "Number"}, {"name": "Live", "type": "Number"}],
+        "abilityWindupEndSeq": [1, 7],
+        "nodes": [
+          {"id": 1, "type": "Sequence", "children": [2, 3, 4, 5, 6]},
+          {"id": 2, "type": "Damage", "source": "Target1", "damageType": "True", "expression": "10"},
+          {"id": 3, "type": "ReadAttribute", "source": "Caster", "attribute": "AttackDamage", "output": "Saved"},
+          {"id": 4, "type": "Wait", "duration": 0.2},
+          {"id": 5, "type": "Damage", "source": "Target1", "damageType": "True", "expression": "Saved"},
+          {"id": 6, "type": "ReadAttribute", "source": "Caster", "attribute": "AttackDamage", "output": "Live"},
+          {"id": 7, "type": "Damage", "source": "Target1", "damageType": "True", "expression": "Live"}
+        ]
+      }
+    },
+    {"op": "until", "at": 0.3},
+    {"op": "graph", "action": "damage", "as": "first"},
+    {"op": "state", "actor": 1, "as": "commit"},
+    {"op": "until", "at": 0.4},
+    {"op": "graph", "action": "damage", "as": "second"},
+    {"op": "until", "at": 0.4666},
+    {"op": "graph", "action": "damage", "as": "before"},
+    {"op": "state", "actor": 1, "as": "waiting"},
+    {"op": "state", "actor": 6, "as": "onlyTwoHits"},
+    {"op": "until", "at": 0.5},
+    {"op": "graph", "action": "damage", "as": "resumeFirst"},
+    {"op": "state", "actor": 1, "as": "firstDone"},
+    {"op": "state", "actor": 2, "as": "otherWaiting"},
+    {"op": "until", "at": 0.6},
+    {"op": "graph", "action": "damage", "as": "resumeSecond"},
+    {"op": "state", "actor": 2, "as": "secondDone"},
+    {"op": "until", "at": 0.9},
+    {"op": "state", "actor": 6, "as": "total"},
+    {"op": "state", "actor": 1, "as": "idle"},
+    {"op": "complete"}
+  ],
+  "checks": {
+    "first": [{"target": 6, "action": 1, "raw": 10}],
+    "commit": {"phase": "Executing", "action": 1, "mana": 555, "skill1CooldownEnd": 6.3, "movementBlocked": true},
+    "second": [{"target": 6, "action": 1, "raw": 10}],
+    "before": [],
+    "waiting": {"phase": "Executing", "attackDamage": 68},
+    "onlyTwoHits": {"health": 1630},
+    "resumeFirst": [{"target": 6, "action": 1, "raw": 48}, {"target": 6, "action": 1, "raw": 68}],
+    "firstDone": {"phase": "Recovery", "action": 1, "mana": 555, "skill1CooldownEnd": 6.3},
+    "otherWaiting": {"phase": "Executing", "action": 1},
+    "resumeSecond": [{"target": 6, "action": 1, "raw": 48}, {"target": 6, "action": 1, "raw": 48}],
+    "secondDone": {"phase": "Recovery", "action": 1, "mana": 555, "skill1CooldownEnd": 6.4},
+    "total": {"health": 1418},
+    "idle": {"phase": null}
+  }
+}

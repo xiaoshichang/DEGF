@@ -16,7 +16,7 @@ namespace Moba.Editor
             "Exclusive" => "独占", "Keep" => "保留", "Replace" => "替换", "Clear" => "清除", "Reject" => "拒绝",
             "Allow" => "允许", "Interrupt" => "打断", "Continue" => "继续", "Suspend" => "暂停", "Inherit" => "继承",
             "Windup" => "前摇", "Charging" => "蓄力", "Holding" => "持续按住", "Channeling" => "引导",
-            "Dashing" => "位移中", "Recovery" => "后摇", "Root" => "定身", "Silence" => "沉默",
+            "Dashing" => "位移中", "Executing" => "技能执行中", "Recovery" => "后摇", "Root" => "定身", "Silence" => "沉默",
             "Disarm" => "缴械", "Stun" => "眩晕", "Sleep" => "睡眠", "Fear" => "恐惧", "Charm" => "魅惑",
             "Taunt" => "嘲讽", "Knockback" => "击退", "Knockup" => "击飞", "Slow" => "减速", "Blind" => "致盲",
             "Disable" => "禁止行动", "ForcedMovement" => "强制运动",

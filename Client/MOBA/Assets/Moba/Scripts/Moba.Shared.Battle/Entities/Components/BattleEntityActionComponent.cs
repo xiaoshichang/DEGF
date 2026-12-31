@@ -23,7 +23,8 @@ namespace Moba.Battle
 
         internal bool IsValid => ActionSequence == 0
             ? AbilityId == 0 && CommandSeq == 0 && TargetId == 0 && Slot == default && Phase == default && PhaseStartTime == 0 && PhaseDuration == 0
-            : PhaseStartTime >= 0 && PhaseDuration >= 0 && (Slot == AbilitySlot.BasicAttack
+            : Phase is >= AbilityPhase.Windup and <= AbilityPhase.Executing &&
+              PhaseStartTime >= 0 && PhaseDuration >= 0 && (Slot == AbilitySlot.BasicAttack
                 ? CommandSeq != 0 && TargetId != 0 : CommandSeq != 0 || TargetId == 0);
     }
 
@@ -113,18 +114,11 @@ namespace Moba.Battle
             if (graph != null && interrupted)
             {
                 var caster = graph.Context.Caster;
-                if (graph.Context.Spec.Ability.InputTrigger is AbilityInputTrigger.Hold or AbilityInputTrigger.Charge)
+                if (graph.Context.Spec.Ability.InputTrigger != AbilityInputTrigger.Instant)
                 {
                     Owner.Battle.GetSystem<BattleIntentSystem>().OnAbilityActivated(caster, Current.CommandSeq);
                 }
-                if (Current.Phase == AbilityPhase.Channeling)
-                {
-                    graph.Context.Spec.Ability.Graph.Channel.OnInterrupt?.Execute(graph.Context);
-                }
-                if (Current.Phase is AbilityPhase.Holding or AbilityPhase.Dashing)
-                {
-                    Owner.Battle.GetSystem<BattleBuffSystem>().EndAction(graph.Context);
-                }
+                graph.Abort();
             }
             if (interrupted)
             {

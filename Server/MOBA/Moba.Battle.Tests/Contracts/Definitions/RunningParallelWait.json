@@ -1,0 +1,59 @@
+{
+  "format": "contract",
+  "milestones": ["GraphContext", "Running"],
+  "intent": "并行节点等待全部分支结束，记住已完成的分支和失败结果。",
+  "flow": "第一支立即造成伤害，第二支等待后失败，另外两支共享同一等待节点的配置，其中一支晚 0.1 秒进入。选择器在并行失败后执行备选项。",
+  "expected": "已完成的分支不重跑，失败不终止等待中的分支。两条路径的等待计时独立，最终伤害和备选项同帧提交。",
+  "initial": {"seed": 100, "duration": 1, "heroes": [{"seat": 1, "heroId": 1003, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [3, 0]}]},
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [{"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"unit": 6}}]
+    },
+    {
+      "op": "graph",
+      "action": "start",
+      "id": 100301,
+      "graph": {
+        "variables": [],
+        "abilityWindupEndSeq": [1],
+        "nodes": [
+          {"id": 1, "type": "Selector", "children": [2, 11]},
+          {"id": 2, "type": "Parallel", "children": [3, 4, 6, 8]},
+          {"id": 3, "type": "Damage", "source": "Target1", "damageType": "True", "expression": "10"},
+          {"id": 4, "type": "Sequence", "children": [5, 12]},
+          {"id": 5, "type": "Wait", "duration": 0.1},
+          {"id": 6, "type": "Sequence", "children": [7, 9]},
+          {"id": 7, "type": "Wait", "duration": 0.2},
+          {"id": 8, "type": "Sequence", "children": [5, 7, 10]},
+          {"id": 9, "type": "Damage", "source": "Target1", "damageType": "True", "expression": "20"},
+          {"id": 10, "type": "Damage", "source": "Target1", "damageType": "True", "expression": "30"},
+          {"id": 11, "type": "Damage", "source": "Target1", "damageType": "True", "expression": "40"},
+          {"id": 12, "type": "Condition", "expression": "0"}
+        ]
+      }
+    },
+    {"op": "until", "at": 0.3},
+    {"op": "graph", "action": "damage", "as": "immediate"},
+    {"op": "until", "at": 0.4},
+    {"op": "graph", "action": "damage", "as": "failedBranch"},
+    {"op": "until", "at": 0.5},
+    {"op": "graph", "action": "damage", "as": "earlier"},
+    {"op": "state", "actor": 1, "as": "running"},
+    {"op": "until", "at": 0.6},
+    {"op": "graph", "action": "damage", "as": "later"},
+    {"op": "state", "actor": 1, "as": "done"},
+    {"op": "until", "at": 0.9},
+    {"op": "state", "actor": 6, "as": "total"},
+    {"op": "complete"}
+  ],
+  "checks": {
+    "immediate": [{"target": 6, "action": 1, "raw": 10}],
+    "failedBranch": [],
+    "earlier": [{"target": 6, "action": 1, "raw": 20}],
+    "running": {"phase": "Executing"},
+    "later": [{"target": 6, "action": 1, "raw": 30}, {"target": 6, "action": 1, "raw": 40}],
+    "done": {"phase": "Recovery"},
+    "total": {"health": 1550}
+  }
+}

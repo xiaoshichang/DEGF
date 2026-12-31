@@ -204,10 +204,18 @@ namespace Moba.Battle
             }
         }
 
-        internal void Enqueue(CircleNode node, AbilityContext context) => _circles.Add((node, context));
+        private ulong _resolvedFrame;
+
+        internal void Enqueue(CircleNode node, AbilityContext context)
+        {
+            // 结算时盾破或冲刺提前落地会续跑技能图，此时本步移动与范围查询已经完成。
+            if (_resolvedFrame > Battle.CurrentFrameID) node.Resolve(context);
+            else _circles.Add((node, context));
+        }
 
         public override void FixedTick(in FixedFrameContext context)
         {
+            _resolvedFrame = context.FrameID;
             for (int i = 0; i < _circles.Count; ++i)
             {
                 _circles[i].Node.Resolve(_circles[i].Context);

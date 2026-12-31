@@ -636,6 +636,10 @@ namespace Moba.Editor
                     node.Attribute = nameof(BuffAttribute.StackCount);
                 }
             }
+            if (kind == AbilityNodeKind.SetStacks)
+            {
+                node.Expression = "1";
+            }
             if (kind == AbilityNodeKind.CheckTeam)
             {
                 node.Source = Buff == null ? "AreaTarget" : "Owner";
@@ -691,7 +695,7 @@ namespace Moba.Editor
                     continue;
                 }
                 if (Buff == null && kind is AbilityNodeKind.AddBlock or AbilityNodeKind.Knockback or AbilityNodeKind.AddModifier or AbilityNodeKind.RemoveModifier or AbilityNodeKind.AddShield
-                    or AbilityNodeKind.AddAbilityOverride or AbilityNodeKind.RemoveAbilityOverride or AbilityNodeKind.RemoveSelf)
+                    or AbilityNodeKind.AddAbilityOverride or AbilityNodeKind.RemoveAbilityOverride or AbilityNodeKind.RemoveSelf or AbilityNodeKind.SetStacks)
                 {
                     continue;
                 }
@@ -1013,6 +1017,7 @@ namespace Moba.Editor
                 text = Kind(node) switch
                 {
                     AbilityNodeKind.Set => "{Output} = {Expression}",
+                    AbilityNodeKind.SetStacks => "StackCount = {Expression}",
                     AbilityNodeKind.GetTarget => "{Output} ← {Source}",
                     AbilityNodeKind.ReadAttribute => "{Output} ← {Source}.{Attribute}",
                     AbilityNodeKind.ReadPosition => "{Output} ← {Source}.Position",
@@ -1173,7 +1178,7 @@ namespace Moba.Editor
             BuffCallback.BeforeBasicAttackResultSeq => "普攻通过免疫与格挡后、减伤前触发。可修改基础伤害倍率与附伤。",
             BuffCallback.AfterBasicAttackResultSeq => "持有者的普攻结算后触发，包含护盾全额吸收。",
             BuffCallback.BuffAbilityCommitSeq => "持有者提交技能后、执行效果前触发。",
-            BuffCallback.OnOwnerDeathSeq => "持有者死亡时、清理 Buff 前触发一次。复起和撤离不触发。用 Set 重置局部变量或写入 NewStackCount。",
+            BuffCallback.OnOwnerDeathSeq => "持有者死亡时、清理 Buff 前触发一次。复起和撤离不触发。用 SetStacks 修改层数，用 Set 重置局部变量。",
             BuffCallback.OnDamageTakenSeq => "持有者受伤结算后触发，包含护盾全额吸收。",
             _ => throw new ArgumentOutOfRangeException(nameof(index))
         } : (AbilityCallback)index switch
@@ -1193,7 +1198,6 @@ namespace Moba.Editor
             "Owner" => "Buff 持有者",
             "StackCount" => "当前层数",
             "Killer" => "本次致死伤害的来源，可能无效",
-            "NewStackCount" => "默认保持当前层数。回调成功后写回，设为 1 可重置层数",
             "PreviousStackCount" => "变化前的层数",
             "TickIndex" => "周期序号，从 1 开始",
             "RemoveReason" => "移除原因（BuffRemoveReason）",

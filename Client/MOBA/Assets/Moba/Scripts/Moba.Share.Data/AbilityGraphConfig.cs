@@ -267,6 +267,7 @@ namespace Moba.Share.Data
         [NodeField("定点表达式", AbilityNodeKind.Set, AbilityNodeKind.Condition, AbilityNodeKind.Loop, AbilityNodeKind.Branch, AbilityNodeKind.Damage, AbilityNodeKind.Heal)]
         [NodeField("修正数值，每次执行时按当前 Buff 上下文计算", AbilityNodeKind.AddModifier)]
         [NodeField("按 Buff 生效时的属性计算盾量", AbilityNodeKind.AddShield)]
+        [NodeField("当前 Buff 的目标层数，表达式结果必须为正整数。设为 1 可重置层数。", AbilityNodeKind.SetStacks)]
         [DataMember(Name = "expression", Order = 8, EmitDefaultValue = false)] public string Expression;
         [NodeField("护盾类型", AbilityNodeKind.AddShield, Choices = typeof(BattleShieldType))]
         [DataMember(Name = "shieldType", Order = 36, EmitDefaultValue = false)] public string ShieldType;

@@ -98,6 +98,7 @@ namespace Moba.Battle
         internal readonly BuffLifetimeBinding Binding;
         internal readonly BattleArea Area;
         public BuffContext Context { get; }
+        private bool _inCallback;
 
         public BuffGraph(BuffGraphDefinition definition, BattleUnit caster, BattleEntityId owner,
             BattleEffectContext origin, GraphValue[] inputs, FixedPoint searchRange = default)
@@ -160,6 +161,8 @@ namespace Moba.Battle
             previous.Arguments.CopyTo(saved);
             previous.Arguments.Clear();
             Context.Variables = previous.WithParameters(parameters);
+            bool nested = _inCallback;
+            _inCallback = true;
             try
             {
                 values.CopyTo(Context.Variables.Arguments);
@@ -170,6 +173,7 @@ namespace Moba.Battle
             finally
             {
                 Context.Variables.Arguments.Clear();
+                _inCallback = nested;
                 Context.Variables = previous;
                 saved.CopyTo(previous.Arguments);
             }
@@ -186,7 +190,8 @@ namespace Moba.Battle
 
         private void FinishCallback()
         {
-            if (Context.RemoveRequested && Context.Instance != null)
+            // SetStacks 可同步触发 OnStackChanged，等外层序列执行完再处理 RemoveSelf。
+            if (!_inCallback && Context.RemoveRequested && Context.Instance != null)
             {
                 Context.RemoveRequested = false;
                 Context.Battle.GetSystem<BattleBuffSystem>().Remove(Context.Instance.Id, BuffRemoveReason.Consumed);
@@ -225,6 +230,16 @@ namespace Moba.Battle
 
         /// <inheritdoc cref="BuffCallback.BuffWallHitSeq"/>
         internal void OnWallHit() => Invoke(BuffCallback.BuffWallHitSeq);
+
+        internal bool SetStacks(int stacks, bool applying = false)
+        {
+            if (Definition.MaxStacks > 1 && stacks > Definition.MaxStacks) return false;
+
+            // 施加期间由 Apply 对比施加前后的层数，初始赋层不通知。
+            if (applying) Context.StackCount = stacks;
+            else StackChanged(stacks);
+            return true;
+        }
 
         /// <summary>OnStackChanged 在层数增减后执行，适合按新层数重算效果强度。</summary>
         /// <remarks>
@@ -277,19 +292,8 @@ namespace Moba.Battle
         }
 
         /// <inheritdoc cref="BuffCallback.OnOwnerDeathSeq"/>
-        internal void OnOwnerDeath(BattleEntityId killer)
-        {
-            const BuffCallback entry = BuffCallback.OnOwnerDeathSeq;
-            Span<GraphValue> args = stackalloc GraphValue[] { new(killer), new((FixedPoint)Context.StackCount) };
-            bool success = Run(Definition.Sequence(entry), BuffGraphDefinition.Parameters(entry), args, args);
-            FinishCallback();
-
-            // 等死亡回调退出后再改层，OnStackChanged 使用自己的参数，且不会重复通知已移除的实例。
-            var stacks = args[1].Number;
-            if (!success || Context.Instance == null || stacks == Context.StackCount ||
-                stacks < 1 || stacks > int.MaxValue || stacks.Raw % FixedPoint.Scale != 0) return;
-            Context.Battle.GetSystem<BattleBuffSystem>().SetStacks(Context.Instance.Id, stacks.ToInt());
-        }
+        internal void OnOwnerDeath(BattleEntityId killer) =>
+            Invoke(BuffCallback.OnOwnerDeathSeq, stackalloc GraphValue[] { new(killer) });
 
         /// <inheritdoc cref="BuffCallback.BeforeBasicAttackResultSeq"/>
         internal void BeforeBasicAttackResult(BattleDamageResult result)
@@ -763,20 +767,8 @@ namespace Moba.Battle
             return true;
         }
 
-        public bool SetStacks(uint id, int stacks)
-        {
-            var buff = _active.Find(b => b.Id == id);
-            if (buff == null)
-            {
-                return false;
-            }
-            if (buff.Data.MaxStacks > 1 && stacks > buff.Data.MaxStacks)
-            {
-                return false;
-            }
-            buff.Graph.StackChanged(stacks);
-            return true;
-        }
+        public bool SetStacks(uint id, int stacks) =>
+            _active.Find(b => b.Id == id)?.Graph.SetStacks(stacks) ?? false;
 
         // 独立实例也可以查询。按创建顺序取第一份，读取和移除使用同一匹配规则。
         internal BuffInstance Find(BattleUnit owner, BattleUnit caster, int buffId)

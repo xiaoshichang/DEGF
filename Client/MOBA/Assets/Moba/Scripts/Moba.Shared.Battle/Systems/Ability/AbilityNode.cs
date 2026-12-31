@@ -60,6 +60,7 @@ namespace Moba.Battle
             AbilityNodeKind.CheckTeam => new CheckTeamNode(data, slots),
             AbilityNodeKind.Condition => new ConditionNode(data, slots),
             AbilityNodeKind.Set => new SetNumberNode(data, slots),
+            AbilityNodeKind.SetStacks => new SetStacksNode(data, slots),
             AbilityNodeKind.GetTarget => new GetTargetNode(data, slots),
             AbilityNodeKind.ReadAttribute => new ReadAttributeNode(data, slots),
             AbilityNodeKind.ReadPosition => new ReadPositionNode(data, slots),
@@ -1003,6 +1004,27 @@ namespace Moba.Battle
                 // 撤销一项后，其余修正的合计值也可能越界。
                 return false;
             }
+        }
+    }
+
+    internal sealed class SetStacksNode : GraphNode<BuffContext>
+    {
+        private readonly GraphExpression _stacks;
+        private readonly bool _applying;
+
+        internal SetStacksNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
+        {
+            if (slots.Callback is BuffCallback.BuffStackChangedSeq or BuffCallback.BuffRemoveSeq)
+                throw new InvalidDataException("OnStackChanged 和 OnRemove 中不能执行 SetStacks。");
+            _stacks = new GraphExpression(data.Expression, slots);
+            _applying = slots.Callback is BuffCallback.BuffCreateSeq or BuffCallback.BuffApplySeq;
+        }
+
+        protected override bool Execute(BuffContext context)
+        {
+            if (!_stacks.TryEvaluate(context, out var value) || value < 1 || value > int.MaxValue ||
+                value.Raw % FixedPoint.Scale != 0) return false;
+            return context.Instance.Graph.SetStacks(value.ToInt(), _applying);
         }
     }
 

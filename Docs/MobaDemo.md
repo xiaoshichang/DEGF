@@ -524,6 +524,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `RemoveModifier` | 在 Buff 图除 `OnRemove` 外的回调中，按非空 `key` 撤销当前实例的一项修正。找不到时返回失败，匿名修正不受影响 |
 | `AddAbilityOverride` | 在 Buff 图除 `OnRemove` 外的回调中，用 `slot` 和 `abilityId` 覆盖持有者的指定槽位。当前实例已覆盖该槽位时返回失败。Buff 移除时自动撤销其全部覆盖 |
 | `RemoveAbilityOverride` | 在 Buff 图除 `OnRemove` 外的回调中按 `slot` 撤销当前实例授予的指定槽位覆盖。未持有该覆盖时返回失败。Buff 和其他效果继续生效 |
+| `SetStacks` | 将当前 Buff 的层数设为 `expression` 的结果。`1` 表示恢复初始层数，`StackCount + 1` 表示增加一层。结果必须为正整数，配置了大于 1 的 `maxStacks` 时不能超过上限。无效值使节点失败并保留原层数。禁止在 `OnStackChanged` 和 `OnRemove` 中使用 |
 | `RemoveSelf` | 在 Buff 图的回调中请求移除当前 Buff 实例。本次回调结束后以 `Consumed` 移除一次，随后触发 `OnRemove`。禁止在 `OnRemove` 中再次使用 |
 | `Heal` | 以 `source` 为友方治疗目标，按 `expression` 提交治疗。结算时计算受治疗倍率和实际回复量。可同时配置 `overflowShieldRatio`、`overflowShieldCap` 和 `duration` 将本次治疗溢出转为有上限的通用盾 |
 | `Cleanse` | 在结算队列中移除友军 `source` 身上可解的控制与带 `State.Dispellable` 的非控制 Buff，移除原因为 `Dispelled` |
@@ -640,7 +641,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 **实例与同源合并**　`Owner` 是持有者，`Caster` 是施加者。按提交顺序结算，前面的伤害已致死时跳过施加。默认每次施加创建新实例。启用 `mergeSameSource` 后，同一持有者、施加者和 Buff ID 再次匹配时复用已有实例，保留原输入、施法上下文、局部变量和周期进度。不同来源各自计时。每名持有者最多 32 份，满额仍可合并。Action、Area 和 Toggle 绑定均与同源合并互斥。
 
-**施加与叠层**　新实例登记后先执行 `OnCreate`，再执行 `OnApply`。同源合并时先重置时长，按 `maxStacks` 更新层数，再执行 `OnApply`。层数实际增加时，随后执行 `OnStackChanged`。重施前已满层时只执行 `OnApply`。回调中移除自身后，本次施加的后续回调不再执行。
+**施加与叠层**　新实例登记后先执行 `OnCreate`，再执行 `OnApply`。同源合并时先重置时长，按 `maxStacks` 更新层数，再执行 `OnApply`。`OnCreate` 和 `OnApply` 内的 `SetStacks` 立即更新层数。首次施加不触发 `OnStackChanged`，重施时仅在最终层数与施加前不同时触发一次。回调中移除自身后，本次施加的后续回调不再执行。
 
 **周期**　按时间结束时 `duration` 不含终点。勾选“按跳数结束”后用 `tickCount` 和 `tickInterval` 代替持续时间，末跳执行后才移除。同源合并或重置时长时保留下一跳时刻，从该跳开始重新计算剩余次数，`TickIndex` 按原时间轴递增。受韧性缩短的控制只支持按时间结束。
 
@@ -673,7 +674,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 普攻出手逻辑执行完后，`Recover` 按创建顺序通知持有者的 Buff，再进入后摇并执行技能图的 `AbilityRecoveryStartSeq`。需要持续覆盖时，保留 `OnCreate` 的覆盖节点即可。
 
-**回调上下文**　`BuffContext` 持有输入、局部变量、施加者、持有者和层数。执行回调前，`BuffGraph` 将本次参数写入 `Context.Variables` 末尾的临时变量槽。参数默认只读。普攻结算前可写回倍率与附伤，持有者死亡时可写回新的层数。例如 `OnDamageTakenSeq` 可直接读取 `Attacker`、`HealthLost` 和 `IsDirect`。回调退出时清除本次参数，保留局部变量的修改。嵌套回调返回时恢复外层参数。新增参数时，在 `BuffGraphDefinition` 声明名称和类型，在 `BuffGraph` 按声明顺序写入值。编辑器和图编译器共用这份声明。
+**回调上下文**　`BuffContext` 持有输入、局部变量、施加者、持有者和层数。执行回调前，`BuffGraph` 将本次参数写入 `Context.Variables` 末尾的临时变量槽。仅普攻结算前的倍率与附伤参数可写，其他回调参数只读。例如 `OnDamageTakenSeq` 可直接读取 `Attacker`、`HealthLost` 和 `IsDirect`。回调退出时清除本次参数，保留局部变量的修改。嵌套回调返回时恢复外层参数。新增参数时，在 `BuffGraphDefinition` 声明名称和类型，在 `BuffGraph` 按声明顺序写入值。编辑器和图编译器共用这份声明。
 
 | Buff 图入口 | 触发时机 |
 | --- | --- |
@@ -684,13 +685,13 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `OnBasicAttackRecoveryStart` | 普攻出手后、进入后摇前执行一次，不等待弹道命中。取消前摇、目标失效或超距不触发，失明仍触发。可读取 `AttackTarget`、`AttackDamage` 和 `IsOverride`。只有本击使用当前实例授予的普攻时，`IsOverride` 才为 1。`OwnerAbility` 仍指向施加 Buff 的技能 |
 | `OnAbilityCommit` | 持有者提交技能后、执行该段效果前触发，`AbilityId` 为本次提交的技能，`IsOverride` 表示本次技能是否由该 Buff 实例授予 |
 | `OnDamageTaken` | 对应 `OnDamageTakenSeq`（JSON 字段 `onDamageTakenSeq`）。持有者受伤时可读伤害来源 `Attacker`、实际扣血 `HealthLost` 和 `IsDirect`。周期伤害或派生伤害的 `IsDirect` 为 0 |
-| `OnOwnerDeath` | 对应 `OnOwnerDeathSeq`（JSON 字段 `onOwnerDeathSeq`）。持有者确定死亡后、清理普通 Buff 前执行一次。灵幡拦截致死伤害、复活、召唤物到期或撤离均不触发。`Killer` 为只读的致死来源，可能无效。`NewStackCount` 初始为当前层数，回调成功后按 `SetStacks` 规则写回，层数实际变化才触发 `OnStackChanged` |
+| `OnOwnerDeath` | 对应 `OnOwnerDeathSeq`（JSON 字段 `onOwnerDeathSeq`）。持有者确定死亡后、清理普通 Buff 前执行一次。灵幡拦截致死伤害、复活、召唤物到期或撤离均不触发。`Killer` 为只读的致死来源，可能无效。可用 `SetStacks` 直接修改当前 Buff 的层数 |
 | `BeforeBasicAttackResult` | 持有者的普攻通过免疫和格挡检查后、减伤前触发。只读 `HitTarget` 和 `BaseDamage`。`BaseDamageMultiplier` 初始为 1，`BonusDamage` 初始取 `Damage.bonusExpression` 或 0。按 Buff 创建顺序读取和写回这两项，最终原始伤害为 `BaseDamage × BaseDamageMultiplier + BonusDamage`，只结算一次 |
 | `AfterBasicAttackResult` | 持有者的普攻伤害结算成功后触发。可只读访问上述四项的最终值。`HitTarget` 为命中者，`RawDamage` 为原始伤害，`ShieldAbsorbed` 为实际吸收量，`HealthLost` 为实际扣血。护盾全吸收仍触发，格挡、免疫或落空不触发 |
 | `OnWallHit` | 仅限 `State.Control.Knockback`。支持 `Dash.OnHit` 创建的动作绑定推行和 `Knockback` 创建的独立轨迹。被推者撞墙时触发，`Owner` 指向被推者，可给它另加眩晕 Buff |
 | `OnRemove` | 到期、持有者死亡（英雄的技能被动除外）、执行 `RemoveSelf`（`Consumed`）或按 ID 主动移除时触发一次，`RemoveReason` 为 `BuffRemoveReason` 的数值。到期和周期同帧时优先移除。对局卸载直接清理 |
 
-例如，若被动需要在死亡时清除连击计数并恢复初始层数，在 `OnOwnerDeath` 下依次连接两个 `Set` 节点，将已声明的局部变量 `Hits` 设为 `0`，再将 `NewStackCount` 设为 `1`。`StackCount` 在该回调中仍表示修改前的层数。写入非正整数、小数或超过配置上限的值时保留原层数。
+例如，被动需要在死亡时清除连击计数并恢复初始层数，可在 `OnOwnerDeath` 下用 `Set` 将已声明的局部变量 `Hits` 设为 `0`，再执行 `SetStacks`（`expression = "1"`）。后续节点读取 `StackCount` 时立即得到 `1`。
 
 例如一个 Buff 的 `duration` 为 3 秒，`tickInterval` 为 1 秒。生效时依次执行 `OnCreate`、`OnApply`，第 1 秒和第 2 秒分别执行 `OnTick`，第 3 秒到期只执行 `OnRemove`。如果第 1.5 秒按实例 ID 调用 `BattleBuffSystem.ResetDuration`，只把到期时间推到第 4.5 秒。后续周期仍在第 2、3、4 秒触发，`TickIndex` 依次为 2、3、4。
 

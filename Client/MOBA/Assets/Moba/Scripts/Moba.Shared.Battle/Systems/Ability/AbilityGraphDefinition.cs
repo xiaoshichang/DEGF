@@ -282,7 +282,7 @@ namespace Moba.Battle
         Sequence, Selector, Parallel, Branch, Loop, Condition,
         Set, GetTarget, ReadAttribute, ReadPosition, VectorLength, CreateProjectile, Damage, CreateBuff, ForEachEnemyInCircle,
         Dash, ResetAttack, AddAbilityOverride, RemoveSelf, AddModifier, RemoveModifier, RemoveAbilityOverride,
-        AddShield, Channel, ReadBuff, RemoveBuff, CreateArea, ForEachEnemyInSector, Heal, ResetCooldown, Blink, SpawnUnit, Wait, CheckTeam, Cleanse, CreateLink, AddBlock, Knockback
+        AddShield, Channel, ReadBuff, RemoveBuff, CreateArea, ForEachEnemyInSector, Heal, ResetCooldown, Blink, SpawnUnit, Wait, CheckTeam, Cleanse, CreateLink, AddBlock, Knockback, SetStacks
     }
 
     public enum BuffAttribute { StackCount }
@@ -512,8 +512,7 @@ namespace Moba.Battle
         /// <summary>有效普攻通过免疫、格挡后，在减伤前执行。HitTarget、BaseDamage 只读，BaseDamageMultiplier 和 BonusDamage 可读写，从上一份被动的结果继续计算。</summary>
         BeforeBasicAttackResultSeq,
         /// <summary>持有者确定死亡后、清理 Buff 前触发一次。灵幡复起和召唤物撤离不触发。
-        /// Killer（Target）为致死来源，可能无效。NewStackCount（Number）初始为当前层数，
-        /// 可写入正整数，回调成功后按 SetStacks 规则生效。未改层数时不触发 OnStackChanged。</summary>
+        /// Killer（Target）为致死来源，可能无效。用 SetStacks 修改当前 Buff 层数，用 Set 重置局部变量。</summary>
         OnOwnerDeathSeq
     }
 
@@ -531,10 +530,7 @@ namespace Moba.Battle
         {
             new("Attacker", AbilityVariableType.Target), new("HealthLost", AbilityVariableType.Number), new("IsDirect", AbilityVariableType.Number)
         };
-        private static readonly AbilityVariableDefinition[] OwnerDeath =
-        {
-            new("Killer", AbilityVariableType.Target), new("NewStackCount", AbilityVariableType.Number)
-        };
+        private static readonly AbilityVariableDefinition[] OwnerDeath = { new("Killer", AbilityVariableType.Target) };
         private static readonly AbilityVariableDefinition[] BeforeAttack =
         {
             new("HitTarget", AbilityVariableType.Target), new("BaseDamage", AbilityVariableType.Number),
@@ -542,8 +538,7 @@ namespace Moba.Battle
         };
 
         public static bool IsWritable(BuffCallback? callback, string name) =>
-            callback == BuffCallback.BeforeBasicAttackResultSeq && name is "BaseDamageMultiplier" or "BonusDamage" ||
-            callback == BuffCallback.OnOwnerDeathSeq && name == "NewStackCount";
+            callback == BuffCallback.BeforeBasicAttackResultSeq && name is "BaseDamageMultiplier" or "BonusDamage";
 
         private static readonly AbilityVariableDefinition[] AttackHit =
         {
@@ -731,7 +726,8 @@ namespace Moba.Battle
             foreach (var node in _nodes)
             {
                 if (node.Kind is AbilityNodeKind.CreateBuff or AbilityNodeKind.AddAbilityOverride or AbilityNodeKind.RemoveAbilityOverride
-                    or AbilityNodeKind.AddModifier or AbilityNodeKind.RemoveModifier or AbilityNodeKind.RemoveSelf or AbilityNodeKind.AddShield or AbilityNodeKind.AddBlock or AbilityNodeKind.Knockback)
+                    or AbilityNodeKind.AddModifier or AbilityNodeKind.RemoveModifier or AbilityNodeKind.RemoveSelf or AbilityNodeKind.AddShield
+                    or AbilityNodeKind.AddBlock or AbilityNodeKind.Knockback or AbilityNodeKind.SetStacks)
                 {
                     throw new InvalidDataException($"{node.Kind} 需要由 CreateBuff 管理的实例。");
                 }

@@ -1,0 +1,29 @@
+{
+  "milestones": ["HuaTuo", "M6-12", "M6-17", "AreaCondition"],
+  "intent": "验证净化区域致盲后的免疫和重入。",
+  "flow": "张飞留在敌方烟幕内。华佗解除致盲，第二名贾诩在免疫期内施毒。",
+  "expected": "可解控制免疫不防中毒。免疫到期仍在圈内时恢复一份致盲，烟幕结束后只保留毒。",
+  "duration": 4.4,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1008, "position": [0, 0]},
+      {"seat": 2, "heroId": 1001, "position": [3, 0]},
+      {"seat": 6, "heroId": 1004, "position": [6, 0]},
+      {"seat": 7, "heroId": 1004, "position": [7, 0]}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 6, "op": "Cast", "slot": "Skill2", "target": {"point": [3, 0]}},
+    {"at": 0.4, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"unit": 2}},
+    {"at": 0.6, "actor": 7, "op": "Cast", "slot": "Skill1", "target": {"point": [3, 0]}}
+  ],
+  "checks": [
+    {"at": 0.3, "actor": 2, "until": 0.4666, "blinded": true},
+    {"at": 0.5, "actor": 2, "until": 1.4666, "blinded": false},
+    {"at": 0.9, "actor": 2, "healingReceivedMultiplier": 0.65},
+    {"at": 1.5, "actor": 2, "until": 4.2666, "blinded": true},
+    {"at": 1.5, "actor": 2, "buffCount": 3},
+    {"at": 4.3, "actor": 2, "blinded": false, "buffs": [{"buffId": 10040101, "source": 7, "stacks": 1}]}
+  ]
+}

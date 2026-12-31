@@ -1,0 +1,100 @@
+{
+  "format": "contract",
+  "milestones": ["HuaTuo", "M6-18", "M6-T"],
+  "intent": "验证代理通过全量和差异帧恢复灵幡拦截与复起状态。",
+  "flow": "立旗后施法者受到致死伤害。依次应用光环帧、拦截差异帧、复起期间全量帧及复起完成前后的快照。",
+  "expected": "代理还原移速、光环、碰撞、倒计时与生命阶段。复起后保留位置、法力和原有冷却。",
+  "initial": {"seed": 100, "duration": 2.3, "heroes": [{"seat": 1, "heroId": 1008, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [6, 0]}]},
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [3, 0]}},
+        {"at": 0.6, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 1500}
+      ]
+    },
+    {"op": "start"},
+    {"op": "network", "action": "capture", "full": [15, 30, 66]},
+    {"op": "network", "action": "proxy"},
+    {"op": "network", "action": "apply", "frame": 15},
+    {"op": "network", "action": "client", "as": "aura"},
+    {"op": "network", "action": "apply", "frame": 18},
+    {"op": "network", "action": "client", "as": "intercepted"},
+    {"op": "network", "action": "apply", "frame": 30},
+    {"op": "network", "action": "client", "as": "fullReviving"},
+    {"op": "network", "action": "apply", "frame": 62},
+    {"op": "network", "action": "client", "as": "waiting"},
+    {"op": "network", "action": "apply", "frame": 63},
+    {"op": "network", "action": "client", "as": "revived"},
+    {"op": "network", "action": "apply", "frame": 66},
+    {"op": "network", "action": "client", "as": "fullRevived"}
+  ],
+  "checks": {
+    "aura": {
+      "lifeState": "Alive",
+      "health": 990,
+      "mana": 560,
+      "respawnTime": 0,
+      "colliderPresent": true,
+      "position": [0, 0],
+      "speed": 7.935,
+      "buffCount": 1,
+      "skill3CooldownEnd": 40.4666
+    },
+    "intercepted": {
+      "lifeState": "Reviving",
+      "health": 0,
+      "mana": 560,
+      "respawnTime": 2.1,
+      "colliderPresent": false,
+      "position": [0, 0],
+      "speed": 6.9,
+      "buffCount": 0,
+      "skill3CooldownEnd": 40.4666
+    },
+    "fullReviving": {
+      "lifeState": "Reviving",
+      "health": 0,
+      "mana": 560,
+      "respawnTime": 2.1,
+      "colliderPresent": false,
+      "position": [0, 0],
+      "speed": 6.9,
+      "buffCount": 0,
+      "skill3CooldownEnd": 40.4666
+    },
+    "waiting": {
+      "lifeState": "Reviving",
+      "health": 0,
+      "mana": 560,
+      "respawnTime": 2.1,
+      "colliderPresent": false,
+      "position": [0, 0],
+      "speed": 6.9,
+      "buffCount": 0,
+      "skill3CooldownEnd": 40.4666
+    },
+    "revived": {
+      "lifeState": "Alive",
+      "health": 346,
+      "mana": 560,
+      "respawnTime": 0,
+      "colliderPresent": true,
+      "position": [0, 0],
+      "speed": 6.9,
+      "buffCount": 0,
+      "skill3CooldownEnd": 40.4666
+    },
+    "fullRevived": {
+      "lifeState": "Alive",
+      "health": 346,
+      "mana": 560,
+      "respawnTime": 0,
+      "colliderPresent": true,
+      "position": [0, 0],
+      "speed": 6.9,
+      "buffCount": 0,
+      "skill3CooldownEnd": 40.4666
+    }
+  }
+}

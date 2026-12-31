@@ -1,0 +1,28 @@
+{
+  "milestones": ["HuaTuo", "M6-18", "AreaCondition"],
+  "intent": "灵幡在创建当帧可以救人，已排队的光环不能在旗消失后重新生效。",
+  "flow": "张飞在旗落地的同一帧受到致死伤害。华佗和另一名友军也处于范围内。",
+  "expected": "立即进入复起并消耗旗，其他成员没有残留加速，原地复起后也没有光环。",
+  "duration": 2.1,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1008, "position": [0, 0]},
+      {"seat": 2, "heroId": 1001, "position": [3, 0]},
+      {"seat": 3, "heroId": 1001, "position": [5, 0]},
+      {"seat": 6, "heroId": 1001, "position": [6, 0]}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [3, 0]}},
+    {"at": 0.4666, "actor": 6, "op": "ApplyDamage", "target": {"unit": 2}, "type": "True", "amount": 1800}
+  ],
+  "checks": [
+    {"at": 0.4333, "actor": 1, "phase": "Windup", "areaCount": 0},
+    {"at": 0.4666, "actor": 1, "mana": 560, "skill3CooldownEnd": 40.4666},
+    {"at": 0.4666, "actor": 2, "until": 1.9333, "lifeState": "Reviving", "respawnTime": 1.9666, "killer": 0},
+    {"at": 0.4666, "actor": 1, "until": 2.1, "areaCount": 0, "buffs": [], "moveSpeed": 6.9},
+    {"at": 0.4666, "actor": 3, "until": 2.1, "buffs": [], "moveSpeed": 6.5},
+    {"at": 1.9666, "actor": 2, "lifeState": "Alive", "health": 577, "buffs": [], "moveSpeed": 6.5}
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "milestones": ["HuaTuo", "M6-11", "M6-12", "M6-18"],
+  "intent": "验证华佗对同一名残血队友连续施放青囊回春、刮骨疗毒和回生灵幡。",
+  "flow": "贾诩先给仅剩 150 生命的张飞施毒，张角的太平禁咒随后命中。华佗先治疗再净化，趁徐晃斧下授首的前摇完成立旗。",
+  "expected": "首段治疗受重伤影响，净化后首跳全额回复。真实伤害绕过魔法盾，灵幡拦截致死并清除剩余治疗与护盾。徐晃不刷新冷却，张飞原地复起后不再收到旧治疗。",
+  "duration": 4,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1008, "position": [0, 0]},
+      {"seat": 2, "heroId": 1001, "position": [3, 0]},
+      {"seat": 6, "heroId": 1004, "position": [6, 0]},
+      {"seat": 7, "heroId": 1003, "position": [3, 3]},
+      {"seat": 8, "heroId": 1005, "position": [5, 0]}
+    ],
+    "setup": [{"actor": 2, "op": "Damage", "amount": 1500}]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 6, "op": "Cast", "slot": "Skill1", "target": {"point": [3, 0]}},
+    {"at": 0.3, "actor": 7, "op": "Cast", "slot": "Skill2", "target": {"unit": 2}},
+    {"at": 0.4, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"unit": 2}},
+    {"at": 0.9, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"unit": 2}},
+    {"at": 1.4, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [3, 0]}},
+    {"at": 1.6, "actor": 8, "op": "Cast", "slot": "Skill3", "target": {"unit": 2}}
+  ],
+  "checks": [
+    {"at": 0.5, "actor": 2, "health": 150, "healingReceivedMultiplier": 0.65},
+    {"at": 0.6, "actor": 2, "health": 227, "healResult": {"source": 1, "raw": 119.5, "adjusted": 77, "applied": 77}},
+    {"at": 0.9, "actor": 2, "silenced": true, "magicResist": 25, "healingReceivedMultiplier": 0.65},
+    {
+      "at": 1,
+      "actor": 2,
+      "silenced": false,
+      "magicResist": 45,
+      "healingReceivedMultiplier": 1,
+      "magicalShield": 154,
+      "buffs": [{"buffId": 10080101, "source": 1, "stacks": 1}, {"buffId": 10080201, "source": 1, "stacks": 1}, {"buffId": 10080202, "source": 1, "stacks": 1}]
+    },
+    {"at": 1.6, "actor": 2, "health": 270, "healResult": {"source": 1, "raw": 43, "applied": 43}},
+    {"at": 1.7333, "actor": 1, "phase": "Windup", "areaCount": 0},
+    {"at": 1.7666, "actor": 8, "phase": "Windup", "actionTarget": {"unit": 2}},
+    {"at": 1.7666, "actor": 1, "areaCount": 1, "mana": 458, "skill1CooldownEnd": 6.6, "skill2CooldownEnd": 15, "skill3CooldownEnd": 41.7666},
+    {"at": 1.7666, "actor": 2, "until": 1.8666, "health": 270, "magicalShield": 154, "moveSpeed": 7.475},
+    {
+      "at": 1.9,
+      "actor": 2,
+      "damageResult": {"source": 8, "abilityId": 100503, "type": "True", "raw": 413.8, "shieldAbsorbed": 0, "healthLost": 270, "lethal": true}
+    },
+    {"at": 1.9, "actor": 1, "areaCount": 0, "moveSpeed": 6.9},
+    {"at": 1.9, "actor": 8, "until": 4, "skill3CooldownEnd": 31.9},
+    {"at": 1.9, "actor": 2, "until": 3.3666, "lifeState": "Reviving", "health": 0, "killer": 0, "respawnTime": 3.4, "buffs": [], "shield": 0},
+    {"at": 3.4, "events": [{"type": "Respawn", "target": 2}]},
+    {"at": 3.4, "actor": 2, "until": 4, "lifeState": "Alive", "position": [3, 0], "health": 577, "moveSpeed": 6.5, "buffs": [], "shield": 0},
+    {"at": 3.6, "events": []}
+  ]
+}

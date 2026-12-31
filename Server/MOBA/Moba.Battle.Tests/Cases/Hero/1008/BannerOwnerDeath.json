@@ -1,0 +1,27 @@
+{
+  "milestones": ["HuaTuo", "M6-18", "AreaCondition"],
+  "intent": "圈外施法者死亡不消耗已经放置的灵幡。",
+  "flow": "华佗在六米外立旗。敌人先击杀圈外华佗，再对圈内张飞造成致死伤害。",
+  "expected": "华佗正常死亡，光环继续生效。张飞仍能消耗这面旗并原地复起。",
+  "duration": 2.5,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1008, "position": [0, 0]},
+      {"seat": 2, "heroId": 1001, "position": [6, 0]},
+      {"seat": 6, "heroId": 1001, "position": [8, 0]}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [6, 0]}},
+    {"at": 0.6, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 1000},
+    {"at": 0.8, "actor": 6, "op": "ApplyDamage", "target": {"unit": 2}, "type": "True", "amount": 1800}
+  ],
+  "checks": [
+    {"at": 0.6, "actor": 1, "lifeState": "Dead", "areaCount": 1, "killer": 6},
+    {"at": 0.6, "actor": 2, "until": 0.7666, "moveSpeed": 7.475, "buffs": [{"buffId": 10080301, "source": 1, "stacks": 1}]},
+    {"at": 0.8, "actor": 1, "lifeState": "Dead", "areaCount": 0},
+    {"at": 0.8, "actor": 2, "lifeState": "Reviving", "killer": 0, "buffs": []},
+    {"at": 2.3, "actor": 2, "lifeState": "Alive", "health": 577, "position": [6, 0]}
+  ]
+}

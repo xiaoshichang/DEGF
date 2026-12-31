@@ -1,0 +1,43 @@
+{
+  "milestones": ["HuaTuo", "M6-11", "M6-12"],
+  "intent": "验证青囊回春按每次治疗时的重伤结算，持续治疗沿用出手法强。",
+  "flow": "贾诩给缺 50 生命的张飞施毒。华佗在重伤期间先治疗，再提高法强并净化。张飞受一次真实伤害，观察全部三跳。",
+  "expected": "首段治疗修正后为 77，溢出转成 13 点通用盾。净化解除重伤和剩余毒跳，每跳仍按原先 90 法强恢复 43 点。",
+  "duration": 4.8,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1008, "position": [0, 0]},
+      {"seat": 2, "heroId": 1001, "position": [3, 0]},
+      {"seat": 6, "heroId": 1004, "position": [6, 0]}
+    ],
+    "setup": [{"actor": 2, "op": "Damage", "amount": 50}]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 6, "op": "Cast", "slot": "Skill1", "target": {"point": [3, 0]}},
+    {"at": 0.4, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"unit": 2}},
+    {"at": 0.7, "actor": 1, "op": "Add", "attribute": "AbilityPower", "modifier": "AddBase", "magnitude": 100},
+    {"at": 0.9, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"unit": 2}},
+    {"at": 1.2, "actor": 6, "op": "ApplyDamage", "target": {"unit": 2}, "type": "True", "amount": 163}
+  ],
+  "checks": [
+    {"at": 0.5, "actor": 2, "health": 1600, "healingReceivedMultiplier": 0.65},
+    {"at": 0.6, "actor": 1, "mana": 615, "skill1CooldownEnd": 6.6},
+    {
+      "at": 0.6,
+      "actor": 2,
+      "health": 1650,
+      "universalShield": 13,
+      "healResult": {"source": 1, "raw": 119.5, "adjusted": 77, "applied": 50, "overflow": 27}
+    },
+    {"at": 1, "actor": 1, "abilityPower": 190, "skill2CooldownEnd": 15},
+    {"at": 1, "actor": 2, "healingReceivedMultiplier": 1, "universalShield": 13, "magicalShield": 214},
+    {"at": 1.2, "actor": 2, "health": 1500, "universalShield": 0, "magicalShield": 214, "damageResult": {"shieldAbsorbed": 13, "healthLost": 150}},
+    {"at": 1.2333, "actor": 2, "until": 4.8, "damageCount": 0},
+    {"at": 1.6, "actor": 2, "health": 1543, "healResult": {"raw": 43, "adjusted": 43, "applied": 43, "overflow": 0}},
+    {"at": 2.6, "actor": 2, "health": 1586, "healResult": {"raw": 43, "adjusted": 43, "applied": 43, "overflow": 0}},
+    {"at": 3.6, "actor": 2, "health": 1629, "healResult": {"raw": 43, "adjusted": 43, "applied": 43, "overflow": 0}},
+    {"at": 3.6, "actor": 2, "until": 4.8, "health": 1629},
+    {"at": 4, "actor": 2, "until": 4.8, "buffs": [], "shield": 0}
+  ]
+}

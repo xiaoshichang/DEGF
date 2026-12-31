@@ -1,0 +1,33 @@
+{
+  "milestones": ["HuaTuo", "M6-18", "AreaCondition"],
+  "intent": "验证灵幡按友方单位中心判定，入圈、离圈、再次进入和到期都更新移速。",
+  "flow": "华佗在三米外立旗，张飞位于四米半径边界。张飞向外走再折返，敌方英雄始终在圈内。",
+  "expected": "华佗自己和边界友军加速，敌军无加成。离圈立即失效，折返仅有一份光环，八秒到期后恢复基础移速。",
+  "duration": 8.6,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1008, "position": [0, 0]},
+      {"seat": 2, "heroId": 1001, "position": [7, 0]},
+      {"seat": 6, "heroId": 1001, "position": [4, 0]}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [3, 0]}},
+    {"at": 0.6, "actor": 2, "op": "Move", "stick": [127, 0]},
+    {"at": 0.7, "actor": 2, "op": "Move", "stick": [0, 0]},
+    {"at": 0.9, "actor": 2, "op": "Move", "stick": [-127, 0]},
+    {"at": 1.1, "actor": 2, "op": "Move", "stick": [0, 0]}
+  ],
+  "checks": [
+    {"at": 0.4333, "actor": 1, "phase": "Windup", "areaCount": 0, "fullMana": true},
+    {"at": 0.4666, "actor": 1, "areaCenters": [[3, 0]], "mana": 560, "skill3CooldownEnd": 40.4666},
+    {"at": 0.4666, "actor": 1, "until": 8.4333, "moveSpeed": 7.935, "buffs": [{"buffId": 10080301, "source": 1, "stacks": 1}]},
+    {"at": 0.4666, "actor": 2, "until": 0.5666, "moveSpeed": 7.475, "buffs": [{"buffId": 10080301, "source": 1, "stacks": 1}]},
+    {"at": 0.4666, "actor": 6, "until": 8.5, "moveSpeed": 6.5, "buffs": []},
+    {"at": 0.6, "actor": 2, "until": 0.8666, "moveSpeed": 6.5, "buffs": []},
+    {"at": 1.1, "actor": 2, "until": 8.4333, "moveSpeed": 7.475, "buffs": [{"buffId": 10080301, "source": 1, "stacks": 1}]},
+    {"at": 8.4666, "actor": 1, "areaCount": 0, "moveSpeed": 6.9},
+    {"at": 8.4666, "actor": 2, "moveSpeed": 6.5, "buffs": []}
+  ]
+}

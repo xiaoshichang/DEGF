@@ -1,0 +1,30 @@
+{
+  "milestones": ["HuaTuo", "M6-18"],
+  "intent": "验证灵幡救下施法者本人，复起后不重置技能冷却。",
+  "flow": "立旗后同帧遭受两次致死打击，复起后再次受击。",
+  "expected": "第一次打击消耗旗，第二次打击被拒绝。原地复起保留法力和冷却，再次致死进入普通死亡。",
+  "duration": 2.5,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1008, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [6, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [3, 0]}},
+    {"at": 0.6, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 1200},
+    {"at": 0.6, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 1200},
+    {"at": 2.2, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 500}
+  ],
+  "checks": [
+    {"at": 0.6, "actor": 1, "damageCount": 2, "damageResult": {"index": 1, "outcome": "InvalidTarget", "healthLost": 0}},
+    {
+      "at": 0.6,
+      "actor": 1,
+      "until": 2.0666,
+      "lifeState": "Reviving",
+      "phase": null,
+      "areaCount": 0,
+      "killer": 0,
+      "mana": 560,
+      "skill3CooldownEnd": 40.4666
+    },
+    {"at": 2.1, "actor": 1, "lifeState": "Alive", "health": 346, "mana": 560, "position": [0, 0], "skill3CooldownEnd": 40.4666},
+    {"at": 2.2, "actor": 1, "lifeState": "Dead", "killer": 6, "respawnTime": 10.2}
+  ]
+}

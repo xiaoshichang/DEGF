@@ -1,0 +1,50 @@
+{
+  "milestones": ["HuaTuo", "M6-12"],
+  "intent": "净化移除所有来源的沉默和减抗，免疫期内重新命中的禁咒只施加减抗。",
+  "flow": "两名张角先后对张飞施加太平禁咒，华佗净化。第三枚符在免疫期间命中，随后用魔法伤害打破护盾。",
+  "expected": "两份沉默和减抗一起清除。第三次减抗生效而沉默被拒绝，154 点魔法盾耗尽后只有免控和减抗保留。",
+  "duration": 1.8,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1008, "position": [0, 0]},
+      {"seat": 2, "heroId": 1001, "position": [3, 0]},
+      {"seat": 6, "heroId": 1003, "position": [6, 0]},
+      {"seat": 7, "heroId": 1003, "position": [3, 3]},
+      {"seat": 8, "heroId": 1003, "position": [3, -3]}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 6, "op": "Cast", "slot": "Skill2", "target": {"unit": 2}},
+    {"at": 0.2, "actor": 7, "op": "Cast", "slot": "Skill2", "target": {"unit": 2}},
+    {"at": 0.6, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"unit": 2}},
+    {"at": 0.6, "actor": 8, "op": "Cast", "slot": "Skill2", "target": {"unit": 2}},
+    {"at": 1.2, "actor": 6, "op": "ApplyDamage", "target": {"unit": 2}, "type": "Magical", "amount": 250}
+  ],
+  "checks": [
+    {"at": 0.6, "actor": 2, "silenced": true, "magicResist": 5, "buffCount": 4},
+    {
+      "at": 0.7,
+      "actor": 2,
+      "silenced": false,
+      "magicResist": 45,
+      "buffs": [{"buffId": 10080201, "source": 1, "stacks": 1}, {"buffId": 10080202, "source": 1, "stacks": 1}]
+    },
+    {
+      "at": 1,
+      "actor": 2,
+      "silenced": false,
+      "magicResist": 25,
+      "buffs": [{"buffId": 10080201, "source": 1, "stacks": 1}, {"buffId": 10080202, "source": 1, "stacks": 1}, {"buffId": 10030202, "source": 8, "stacks": 1}]
+    },
+    {
+      "at": 1.2,
+      "actor": 2,
+      "magicalShield": 0,
+      "health": 1604,
+      "damageResult": {"resistance": 25, "shieldAbsorbed": 154, "healthLost": 46},
+      "buffs": [{"buffId": 10080201, "source": 1, "stacks": 1}, {"buffId": 10030202, "source": 8, "stacks": 1}]
+    },
+    {"at": 1.7, "actor": 2, "silenced": false, "magicResist": 25, "buffs": [{"buffId": 10030202, "source": 8, "stacks": 1}]}
+  ]
+}

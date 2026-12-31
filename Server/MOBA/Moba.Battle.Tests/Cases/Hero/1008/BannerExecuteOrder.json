@@ -1,0 +1,68 @@
+{
+  "milestones": ["HuaTuo", "M6-18", "M6-15"],
+  "intent": "同帧两次斧下授首只有第一击被灵幡拦截。",
+  "flow": "两名徐晃同帧对圈内两名残血张飞使用斧下授首。第一名张飞缺蓝且带定身，检查两人的生命阶段、击杀归属和两把斧头的冷却。",
+  "expected": "第一人原地复起并清除临时效果，未计入击杀，第一把斧头不刷新。第二人正常死亡并刷新第二把斧头。",
+  "duration": 2.5,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1008, "position": [0, 0]},
+      {"seat": 2, "heroId": 1001, "position": [2, 0]},
+      {"seat": 3, "heroId": 1001, "position": [4, 0]},
+      {"seat": 6, "heroId": 1005, "position": [2, -2]},
+      {"seat": 7, "heroId": 1005, "position": [4, -2]}
+    ],
+    "setup": [{"actor": 2, "op": "Damage", "amount": 1500}, {"actor": 3, "op": "Damage", "amount": 1500}, {"actor": 2, "op": "SpendMana", "amount": 100}]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [3, 0]}},
+    {"at": 0.5, "actor": 6, "op": "Cast", "slot": "Skill3", "target": {"unit": 2}},
+    {"at": 0.5, "actor": 7, "op": "Cast", "slot": "Skill3", "target": {"unit": 3}},
+    {"at": 0.6, "actor": 2, "op": "ActivateStatus", "type": "Root"},
+    {"at": 1.1, "actor": 6, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 2}},
+    {"at": 1.2, "actor": 7, "op": "ApplyDamage", "target": {"unit": 2}, "type": "True", "amount": 999}
+  ],
+  "checks": [
+    {"at": 0.7666, "actor": 1, "areaCount": 1},
+    {"at": 0.7666, "actor": 2, "buffCount": 1},
+    {"at": 0.7666, "actor": 3, "buffCount": 1},
+    {"at": 0.8, "actor": 1, "areaCount": 0, "buffs": [], "moveSpeed": 6.9},
+    {"at": 0.8, "actor": 2, "damageResult": {"source": 6, "abilityId": 100503, "healthLost": 150, "lethal": true}},
+    {
+      "at": 0.8,
+      "actor": 2,
+      "until": 2.2666,
+      "lifeState": "Reviving",
+      "rooted": false,
+      "health": 0,
+      "mana": 300,
+      "respawnTime": 2.3,
+      "killer": 0,
+      "collisionEnabled": false,
+      "colliderPresent": false,
+      "animation": "Death",
+      "position": [2, 0],
+      "buffs": []
+    },
+    {"at": 0.8, "actor": 3, "until": 2.5, "lifeState": "Dead", "health": 0, "killer": 7, "respawnTime": 8.8},
+    {"at": 0.8, "actor": 6, "skill3CooldownEnd": 30.8},
+    {"at": 0.8, "actor": 7, "skill3CooldownEnd": 0.8},
+    {"actor": 6, "command": 2, "result": "InvalidTarget", "failure": "TargetDead"},
+    {"at": 1.2, "actor": 2, "damageResult": {"outcome": "InvalidTarget", "healthLost": 0}},
+    {"at": 1.2, "events": []},
+    {
+      "at": 2.3,
+      "actor": 2,
+      "lifeState": "Alive",
+      "respawnTime": 0,
+      "health": 577,
+      "mana": 300,
+      "collisionEnabled": true,
+      "colliderPresent": true,
+      "position": [2, 0],
+      "killer": 0
+    },
+    {"at": 2.3, "events": [{"type": "Respawn", "target": 2}]}
+  ]
+}

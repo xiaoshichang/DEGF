@@ -1,0 +1,45 @@
+{
+  "milestones": ["HuaTuo", "M6-12"],
+  "intent": "检验刮骨疗毒先净化、再提供限时免控和魔法盾。",
+  "flow": "张飞已被沉默和定身。施法后分别施加眩晕、击飞和定身，用物理和魔法伤害检验盾类型。",
+  "expected": "可解除的状态立即消失，免疫持续一秒且不阻止击飞。物理伤害绕盾，魔法盾吸收魔法伤害，到期清空。",
+  "duration": 3.3,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1008, "position": [0, 0]},
+      {"seat": 2, "heroId": 1001, "position": [3, 0]},
+      {"seat": 6, "heroId": 1001, "position": [6, 0]}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 2, "op": "ActivateStatus", "type": "Silence"},
+    {"at": 0.1, "actor": 2, "op": "ActivateStatus", "type": "Root"},
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"unit": 2}},
+    {"at": 0.3, "actor": 2, "op": "ActivateStatus", "type": "Stun"},
+    {"at": 0.4, "actor": 2, "op": "ActivateStatus", "type": "Knockup"},
+    {"at": 0.5, "actor": 6, "op": "ApplyDamage", "target": {"unit": 2}, "type": "Physical", "amount": 160},
+    {"at": 0.6, "actor": 6, "op": "ApplyDamage", "target": {"unit": 2}, "type": "Magical", "amount": 145},
+    {"at": 1.3, "actor": 2, "op": "ActivateStatus", "type": "Root"}
+  ],
+  "checks": [
+    {"at": 0.1666, "actor": 2, "silenced": true, "rooted": true, "shield": 0},
+    {"at": 0.2, "actor": 1, "mana": 595, "skill2CooldownEnd": 14.2},
+    {
+      "at": 0.2,
+      "actor": 2,
+      "silenced": false,
+      "rooted": false,
+      "magicalShield": 154,
+      "buffs": [{"buffId": 10080201, "source": 1, "stacks": 1}, {"buffId": 10080202, "source": 1, "stacks": 1}]
+    },
+    {"at": 0.3, "actor": 2, "until": 1.1666, "stunned": false, "rooted": false},
+    {"at": 0.4, "actor": 2, "knockedUp": true},
+    {"at": 0.5, "actor": 2, "health": 1550, "magicalShield": 154, "damageResult": {"shieldAbsorbed": 0, "healthLost": 100}},
+    {"at": 0.6, "actor": 2, "health": 1550, "magicalShield": 54, "damageResult": {"shieldAbsorbed": 100, "healthLost": 0}},
+    {"at": 1.2, "actor": 2, "buffs": [{"buffId": 10080202, "source": 1, "stacks": 1}]},
+    {"at": 1.3, "actor": 2, "rooted": true},
+    {"at": 3.1666, "actor": 2, "magicalShield": 54},
+    {"at": 3.2, "actor": 2, "magicalShield": 0, "buffs": []}
+  ]
+}

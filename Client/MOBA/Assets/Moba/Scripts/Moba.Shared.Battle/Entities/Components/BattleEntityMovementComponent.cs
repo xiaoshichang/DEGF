@@ -8,6 +8,10 @@ namespace Moba.Battle
     {
         private BattleMovementState _state;
         internal BattleChaseState Chase;
+
+        // 只在本步积分时覆盖普通移动限制和速度。方向留空时沿已有路径行走，不改写摇杆和同步移速。
+        internal (FixedPoint Speed, FixedVector2? Direction)? ForcedMove;
+
         public BattleChaseFailure LastChaseFailure { get; internal set; }
 
         [BattleProperty(BattlePropertyFlag.Sync)]
@@ -63,6 +67,7 @@ namespace Moba.Battle
         {
             Control = BattleMovementControl.None;
             Chase = default;
+            ForcedMove = null;
             _state.Stop();
         }
 
@@ -90,31 +95,21 @@ namespace Moba.Battle
         internal void Advance(BattleEntityTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius)
         {
             StepStart = transform.Position;
-            var unit = (BattleUnit)Owner;
-            bool fleeing = unit.Controls.TryFear(out var origin);
-            bool charmed = unit.Controls.Charmed && Control == BattleMovementControl.Chase && !_state.RemainingPath.IsEmpty;
-            if (PreviewPaused || !_state.CanAdvance && !fleeing && !charmed)
+            var forced = ForcedMove;
+            ForcedMove = null;
+            if (PreviewPaused || !_state.CanAdvance && !forced.HasValue)
             {
                 return;
             }
 
-            var speed = charmed ? _state.Speed * FixedPoint.FromRatio(3, 5) : _state.Speed;
-            var total = speed + _state.Remainder;
+            var total = (forced?.Speed ?? _state.Speed) + _state.Remainder;
             var distance = total / BattleInstance.FrameRate;
             _state.Remainder = total - distance * BattleInstance.FrameRate;
 
-            if (fleeing)
+            var direction = forced?.Direction;
+            if (direction.HasValue || _state.Mode == BattleMovementMode.Direction)
             {
-                if (!FixedVector2.TryNormalize(StepStart - origin, out var away))
-                {
-                    away = transform.Direction;
-                }
-                transform.Direction = away;
-                transform.SetPosition(navigation.MoveAndSlide(StepStart, away * distance, radius));
-            }
-            else if (_state.Mode == BattleMovementMode.Direction)
-            {
-                AdvanceDirection(transform, navigation, radius, distance);
+                AdvanceDirection(transform, navigation, radius, distance, direction);
             }
             else
             {
@@ -122,20 +117,21 @@ namespace Moba.Battle
             }
         }
 
-        private void AdvanceDirection(BattleEntityTransformComponent transform, BattleNavigationSystem navigation, FixedPoint radius, FixedPoint distance)
+        private void AdvanceDirection(BattleEntityTransformComponent transform, BattleNavigationSystem navigation,
+            FixedPoint radius, FixedPoint distance, FixedVector2? forcedDirection)
         {
-            // 按住技能锁定朝向，其余时候跟随输入，原地顶墙也允许转身。
+            // 按住技能只锁定手动移动的朝向。强制方向不经过摇杆量化。
+            var direction = forcedDirection ?? _state.UnitDirection;
             var unit = (BattleUnit)Owner;
             var action = unit.Action.Current;
             bool facingLocked = action.ActionSequence != 0 && action.Phase is AbilityPhase.Windup or AbilityPhase.Holding &&
                 unit.Abilities[action.Slot].Ability.InputTrigger == AbilityInputTrigger.Hold;
-            if (!facingLocked)
+            if (forcedDirection.HasValue || !facingLocked)
             {
-                transform.Direction = _state.UnitDirection;
+                transform.Direction = direction;
             }
-            var start = transform.Position;
-            var end = navigation.MoveAndSlide(start, _state.UnitDirection * distance, radius);
-            if (end != start)
+            var end = navigation.MoveAndSlide(StepStart, direction * distance, radius);
+            if (end != StepStart)
             {
                 transform.SetPosition(end);
             }

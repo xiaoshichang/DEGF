@@ -1,3 +1,4 @@
+using FixedNumerics;
 using FixedTick;
 
 namespace Moba.Battle
@@ -66,17 +67,11 @@ namespace Moba.Battle
                         unit.Action.End();
                     }
                 }
-                if (unit.Controls.Charmed)
+                if (ApplyForcedMovement(unit, context.FrameID))
                 {
-                    var charm = unit.Controls.Active;
-                    var caster = charm.Context.Caster;
-                    var goal = caster.Transform.Position;
-                    // 只借用追击的路径和重规划，不创建普攻意图。到达或暂不可达时保留控制。
-                    if (BattleTargetRules.IsWithinRange(unit.Transform.Position, goal, 1) ||
-                        BattleChase.Update(unit, charm.Id, caster.Id, goal, 1, _navigation, context.FrameID) != BattleChaseFailure.None)
-                        movement.Stop();
+                    continue;
                 }
-                else if (!move.IsZero)
+                if (!move.IsZero)
                 {
                     movement.SetManualDirection(move);
                 }
@@ -98,6 +93,67 @@ namespace Moba.Battle
                     movement.Stop();
                 }
             }
+        }
+
+        private static ForcedBehavior GroundBehavior(BattleUnit unit)
+        {
+            var behavior = unit.Controls.Active?.ControlRule.Behavior ?? ForcedBehavior.None;
+            if (behavior is not (ForcedBehavior.Charm or ForcedBehavior.Fear) ||
+                unit.Definition.MovementMode != BattleUnitMovementMode.Ground ||
+                unit.Controls.IsStatusActive(BattleTags.State_Control_Root))
+            {
+                return ForcedBehavior.None;
+            }
+            return behavior;
+        }
+
+        private bool ApplyForcedMovement(BattleUnit unit, ulong frameId)
+        {
+            var movement = unit.Movement;
+            switch (GroundBehavior(unit))
+            {
+                case ForcedBehavior.Charm:
+                {
+                    var charm = unit.Controls.Active;
+                    var caster = charm.Context.Caster;
+                    var goal = caster.Transform.Position;
+                    // 只借用追击路径，不创建普攻意图。到达或暂不可达时停步，保留控制。
+                    movement.ForcedMove = (movement.Speed * FixedPoint.FromRatio(3, 5), null);
+                    if (BattleTargetRules.IsWithinRange(unit.Transform.Position, goal, 1) ||
+                        BattleChase.Update(unit, charm.Id, caster.Id, goal, 1, _navigation, frameId) != BattleChaseFailure.None)
+                    {
+                        movement.Stop();
+                    }
+                    return true;
+                }
+                case ForcedBehavior.Fear:
+                {
+                    var input = unit.Controls.Active.Context.Input;
+                    var origin = input[input.Index("Origin")].Vector;
+                    if (!FixedVector2.TryNormalize(unit.Transform.Position - origin, out var away))
+                    {
+                        away = unit.Transform.Direction;
+                    }
+                    movement.ForcedMove = (movement.Speed, away);
+                    return true;
+                }
+                default:
+                    return false;
+            }
+        }
+
+        // 结算可能在移动后切换控制。动画按帧末状态判断，不能沿用本步的移动指令。
+        internal static bool IsRunning(BattleUnit unit)
+        {
+            var movement = unit.Movement;
+            if (movement.State.CanAdvance) return true;
+            if (movement.Speed <= 0) return false;
+            return GroundBehavior(unit) switch
+            {
+                ForcedBehavior.Charm => !movement.RemainingPath.IsEmpty,
+                ForcedBehavior.Fear => true,
+                _ => false
+            };
         }
 
         private BattleAbilityIntent? ValidateIntent(BattleUnit unit)

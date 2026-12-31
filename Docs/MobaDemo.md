@@ -750,7 +750,9 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 ### 追击与移动控制
 
-[移动控制系统](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleMovementControlSystem.cs) 在整帧输入结束后复核单位锁定。非零摇杆始终驱动 Manual，回中后仅 RequiresChase 进入 Chase，其余为 None。失效时撤销能力意图，不影响正在进行的手动移动。
+[移动控制系统](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Movement/BattleMovementControlSystem.cs) 在整帧输入结束后复核单位锁定。普通移动时，非零摇杆驱动 Manual，回中后仅 RequiresChase 进入 Chase，其余为 None。锁定失效时撤销能力意图，不影响正在进行的手动移动。
+
+地面单位未被定身时，移动控制系统根据控制仲裁器选出的行为优先生成本步强制移动指令。魅惑借用追击路径，以当前移速的 60% 靠近施法者，进入 1 米内或寻路失败时停步。恐惧按当前位置远离 Origin，以当前移速沿该方向移动，恰好位于原点时沿用当前朝向。移动组件只负责方向或路径积分。本步指令不改写摇杆、同步移速或快照结构。移动后的结算仍可能改变控制，跑步动画按帧末状态判断。
 
 摇杆起步按意图矩阵仲裁。Clear 取消能力，Keep 允许手动调整位置并在松手后继续追击，Reject 保留原操作。持续转向和回中不触发新的意图冲突。普攻、斧下授首、撼军飞踢共用追击逻辑。进入射程保留意图，目标再次离开可继续追击，Once 只在后续激活成功时消费。
 
@@ -827,7 +829,7 @@ Unity 按 [asmdef](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Moba.Sh
 | 13 | `BattleIntentSystem` | 解析目标并仲裁，按序更新移动与能力意图 |
 | 14 | `BattleControllerSystem` | 权威端按单位编号升序调用已绑定的控制器 |
 | 15 | `BattleAbilitySystem` | 权威端复核目标，推进普攻和节点图技能的起手、提交和后摇，登记攻击间隔或技能冷却 |
-| 16 | `BattleMovementControlSystem` | 权威端复核锁定、选择手动方向或追击路径，预测端仅接管摇杆 |
+| 16 | `BattleMovementControlSystem` | 权威端复核锁定，优先处理魅惑和恐惧，再选择手动方向或追击路径。预测端仅接管摇杆 |
 | 17 | `BattleMovementSystem` | 根据方向或路径推进参与模拟的单位，预测端跳过追击 |
 | 18 | `BattleAreaSystem` | 权威端按单位 ID 维护区域成员，处理进出与到期 |
 | 19 | `BattleProjectileSystem` | 按发射顺序推进追踪弹和直线弹，触发命中并移除失效弹道 |

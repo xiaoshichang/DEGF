@@ -213,24 +213,6 @@ namespace Moba.Battle
             }
         }
 
-        internal bool Charmed => Unit.Definition.MovementMode == BattleUnitMovementMode.Ground &&
-            Active?.ControlRule.Behavior == ForcedBehavior.Charm && !IsStatusActive(BattleTags.State_Control_Root);
-
-        internal bool Fleeing => Unit.Definition.MovementMode == BattleUnitMovementMode.Ground &&
-            Active?.ControlRule.Behavior == ForcedBehavior.Fear && !IsStatusActive(BattleTags.State_Control_Root);
-
-        internal bool TryFear(out FixedNumerics.FixedVector2 origin)
-        {
-            if (Fleeing)
-            {
-                var input = Active.Context.Input;
-                origin = input[input.Index("Origin")].Vector;
-                return true;
-            }
-            origin = default;
-            return false;
-        }
-
         private void ExitBehavior()
         {
             switch (Active?.ControlRule.Behavior)

@@ -35,7 +35,7 @@ namespace Moba.Battle
                 chase.TargetPosition = target;
                 // 从规划时刻换算秒，避免累加 1/30 秒的定点截断误差。
                 chase.RepathElapsed = FixedPoint.FromRatio((long)(frameId - movement.State.PathID), BattleInstance.FrameRate);
-                if ((movement.IsBlocked && !unit.Controls.Charmed) || movement.Speed == 0 ||
+                if ((movement.IsBlocked && !movement.ForcedMove.HasValue) || movement.Speed == 0 ||
                     chase.RepathElapsed < rules.ChaseRepathInterval
                     || FixedVector2.Distance(target, chase.LastTargetPosition) < rules.ChaseRepathDistance)
                 {

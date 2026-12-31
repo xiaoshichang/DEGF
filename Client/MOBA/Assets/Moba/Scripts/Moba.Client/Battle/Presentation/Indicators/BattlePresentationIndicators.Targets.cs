@@ -6,8 +6,6 @@ namespace Moba.Client
 {
     internal sealed partial class BattlePresentationIndicators
     {
-        private static readonly Color Enemy = new(1, .19f, .18f);
-        private static readonly Color Ally = new(.14f, 1, .49f);
         internal BattleTarget Targets { get; private set; }
         internal string TargetCaption { get; private set; }
         internal float RemainingDistance { get; private set; }

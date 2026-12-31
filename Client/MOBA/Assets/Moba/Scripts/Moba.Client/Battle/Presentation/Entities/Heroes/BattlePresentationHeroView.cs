@@ -4,10 +4,9 @@ using UnityEngine;
 
 namespace Moba.Client
 {
-    /// <summary>一个英雄的模型、席位和 HUD 数据。观察者切换时只转移高亮。</summary>
+    /// <summary>一个英雄的模型、席位和 HUD 数据。</summary>
     internal sealed class BattlePresentationHeroView : BattlePresentationUnitView
     {
-        private Transform _highlight;
         internal BattlePresentationHeroPrediction Prediction { get; private set; }
         private readonly List<(Renderer renderer, Material normal, Material faded)> _stealth = new();
         internal bool Hidden => !Root.gameObject.activeSelf;
@@ -20,9 +19,9 @@ namespace Moba.Client
         internal int RespawnSeconds { get; private set; }
 
         internal BattlePresentationHeroView(Transform parent, BattleNavigationSystem navigation, in HeroInitData hero, GameObject prefab, Sprite icon,
-            Material teamRing, Material localRing, Mesh quad, Material shadow)
+            Mesh quad, Material shadow)
             : base(parent, hero.EntityId, "Hero", prefab, BattlePresentationPose.ToPose(hero.SpawnPosition, hero.SpawnDirection),
-                navigation, hero.Seat.TeamId, hero.Attributes, teamRing)
+                navigation, hero.Seat.TeamId, hero.Attributes)
         {
             Slot = hero.Seat.SeatId - 1;
             Definition = hero.Definition;
@@ -33,10 +32,6 @@ namespace Moba.Client
             if (shadow != null)
             {
                 AddShadow(Root, quad, shadow);
-            }
-            if (localRing != null)
-            {
-                _highlight = Ring(localRing, .73f, .08f).transform;
             }
         }
 
@@ -147,13 +142,6 @@ namespace Moba.Client
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-        }
-
-        internal void MoveHighlightTo(BattlePresentationHeroView target)
-        {
-            _highlight.SetParent(target.Root, false);
-            target._highlight = _highlight;
-            _highlight = null;
         }
     }
 }

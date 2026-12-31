@@ -5,12 +5,18 @@ using UnityEngine.Rendering;
 
 namespace Moba.Client
 {
-    /// <summary>本机瞄准预览和目标标记共用一张动态网格。预览只表示理论方向和距离。</summary>
+    /// <summary>阵营圈、本机瞄准预览和目标标记共用一张动态网格。预览只表示理论方向和距离。</summary>
     internal sealed partial class BattlePresentationIndicators
     {
-        private static readonly Color Invalid = new(1, .12f, .12f);
-        private static readonly Color Chase = new(1, .58f, .06f);
-        private static readonly Color Aim = new(.08f, .84f, 1);
+        // BattleIndicator 直接输出顶点色。使用和技能模型相同的色板，先从 sRGB 转为线性颜色。
+        private static readonly Color Aim = Srgb(80, 189, 233);
+        private static readonly Color Enemy = Srgb(243, 105, 83);
+        private static readonly Color Ally = Srgb(128, 213, 189);
+        private static readonly Color Invalid = Srgb(235, 71, 67);
+        private static readonly Color Chase = Srgb(246, 170, 63);
+        private static readonly Color Highlight = Srgb(255, 219, 126);
+        private static Color Srgb(byte r, byte g, byte b) => ((Color)new Color32(r, g, b, 255)).linear;
+
         private readonly BattlePresentationEntityViews _entities;
 
         internal BattlePresentationIndicators(BattlePresentationSceneView scene, BattlePresentationEntityViews entities)
@@ -146,15 +152,16 @@ namespace Moba.Client
         private void Area(Vector3 center, AbilityShape shape, Color color)
         {
             float radius = shape.Radius.ToFloat();
-            Arc(center, Vector3.forward, 360, 0, radius, Fade(color, .17f));
+            Arc(center, Vector3.forward, 360, 0, radius, Fade(color, .14f));
             Ring(center, radius, color);
             float inner = shape.InnerRadius.ToFloat();
             if (inner <= 0)
             {
                 return;
             }
-            Arc(center, Vector3.forward, 360, 0, inner, Fade(color, .23f));
-            Ring(center, inner, color);
+            var core = color == Aim ? Highlight : color;
+            Arc(center, Vector3.forward, 360, 0, inner, Fade(core, .18f));
+            Ring(center, inner, core);
         }
 
         private void Sector(Vector3 origin, Vector3 direction, float radius, AbilityShape shape, Color color)

@@ -13,19 +13,19 @@
 | [BattlePresentationSceneView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Scene/BattlePresentationSceneView.cs) | 每局一个场景，加载地图预制体，持有本局资源句柄 | 地图根节点及其销毁 |
 | [BattlePresentationEntityViews](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/BattlePresentationEntityViews.cs) | 每局一份，按实体 ID 查找表现，按席位批量更新英雄 | 实体索引、席位数组、当前观察的英雄 |
 | [BattlePresentationEntityView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/BattlePresentationEntityView.cs) | 每个实体一个，持有独立的 `Pose` 组件 | 模型根节点和挂点缓存 |
-| [BattlePresentationUnitView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/BattlePresentationUnitView.cs) | 单位的阵营和权威属性 | 阵营圈、碰撞半径缩放、生命与护盾分段 |
-| [BattlePresentationHeroView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/Heroes/BattlePresentationHeroView.cs) | 每名英雄一份，引用英雄定义和动画组件 | 头像、观察高亮、模拟阴影、蓝量和复活倒计时 |
+| [BattlePresentationUnitView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/BattlePresentationUnitView.cs) | 单位的阵营和权威属性 | 碰撞半径缩放、生命与护盾分段 |
+| [BattlePresentationHeroView](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/Heroes/BattlePresentationHeroView.cs) | 每名英雄一份，引用英雄定义和动画组件 | 头像、模拟阴影、蓝量和复活倒计时 |
 | [BattlePresentationPose](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/BattlePresentationPose.cs) | 每个实体视图一份 | 位置插值、方向采样、模型转速限制、缩放和锚点 |
 | [BattlePresentationHeroPrediction](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/Heroes/BattlePresentationHeroPrediction.cs) | 仅本机正在预测的英雄持有 | 预测姿态、追击时的时间轴切换和本人显示校正 |
 | [BattleAnimationSampler](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Entities/Heroes/BattleAnimationSampler.cs) | 每局共用一个手动更新的 PlayableGraph，每个英雄独立采样 | Idle、Run、Attack 和 Death 片段的播放位置、混合权重与骨骼姿势 |
 | [BattlePresentationCues](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Cues/BattlePresentationCues.cs) | 按施法阶段、弹道和 Buff 状态识别持续实例，按权威事件和相邻帧变化派发瞬时回调 | 管理实例的创建、共享和结束，按 Prefab 复用特效 |
 | [GameplayCueInstance](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Cues/BattlePresentationCues.Instance.cs) | 每次回调创建一份，持有各动作的播放资源 | 按绝对时间采样动作，动作到期或实例结束时释放资源 |
-| [BattlePresentationIndicators](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Indicators/BattlePresentationIndicators.cs) | 本机瞄准预览、待确认目标和权威锁定状态 | 共用一张动态网格绘制范围和脚底标记，向 HUD 提供目标、提示文字和剩余距离 |
+| [BattlePresentationIndicators](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Indicators/BattlePresentationIndicators.cs) | 本机瞄准预览、待确认目标和权威锁定状态 | 共用一张动态网格绘制阵营圈、观察高亮、范围和脚底标记，向 HUD 提供目标、提示文字和剩余距离 |
 | [BattlePresentationEvents](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/BattlePresentationEvents.cs) | 按帧号和帧内顺序交付的权威资源变化 | 按席位保留可见反馈，由 [BattleFloatingText](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleFloatingText.cs) 按英雄胸口投影定位并复用文字对象 |
 | [BattlePresentationCamera](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Camera/BattlePresentationCamera.cs) | 每局一个镜头，接收本人最终显示位置和本地观察操作 | 焦点、拖动、回跟与缩放 |
 | [战斗 UI](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattlePanel.cs) | 由 UI 系统管理面板，读取名单、图标、显示位置、镜头和对局读数 | 名牌、血条、头像按住预览、小地图、计时和本地控件 |
 
-当前只接入英雄。`BattlePresentationHeroView` 继承 `BattlePresentationUnitView`，后者继承 `BattlePresentationEntityView`。每个实体在本局只有一个表现对象。指示器按 `BattleEntityId` 从 `Entities.Get(id).Pose.Position` 读取最终显示位置。Cue 和飘字通过 `GetHero(id)` 取得英雄席位。快照、动画和 HUD 通过 `HeroAt(slot)` 或席位数组访问同一对象。回放切换观察对象时，`LocalHero` 和高亮一起切换，所有英雄仍然只采样权威帧。相同 `HeroId` 的英雄共享预制体和图标，各自持有模型、挂点和显示状态。
+英雄与召唤物的 `BattlePresentationHeroView` 和 `BattlePresentationSummonView` 都继承 `BattlePresentationUnitView`，后者继承 `BattlePresentationEntityView`。每个实体在本局只有一个表现对象。指示器按 `BattleEntityId` 从 `Entities.Get(id).Pose.Position` 读取最终显示位置。Cue 和飘字通过 `GetHero(id)` 取得英雄席位。快照、动画和 HUD 通过 `HeroAt(slot)` 或席位数组访问同一对象。回放切换观察对象时，`LocalHero` 和高亮一起切换，所有英雄仍然只采样权威帧。相同 `HeroId` 的英雄共享预制体和图标，各自持有模型、挂点和显示状态。
 
 ## 通信与时序
 
@@ -63,7 +63,7 @@ flowchart TD
 
 徐晃的开山横斩在前摇显示扇形和外刃边界，提交时扫过斧光。流血在目标身上显示血滴，血条上方的红色血滴图标显示流血层数。徐晃只看本人施加的层数，其他英雄看单一来源的最高层数。浴血长驱开启时技能键高亮，武器附带红光，实际吸血成功时血滴从命中位置飞回本人。斧下授首在目标处显示下劈和地面裂纹，重置冷却时技能键在后摇阶段高亮。
 
-左慈的回风仙刃沿权威弹道旋转，刃印在目标血条上方显示。幻身遁影的替身停在施法位置并保持创建时的朝向。联机中途接入和回放跳转都直接使用目标帧的区域位置和朝向。区域出现和消失按相邻两帧的区域 ID 判定，移除时从前一帧解析来源。隐身期间本人和队友看到半透明真身，敌方隐藏真身、血条、小地图标记、附着表现和飘字。客户端仍收到完整快照。缩地成寸的闪现位置直接切换，技能键在二段窗口显示返回倒计时。
+左慈的回风仙刃沿权威弹道旋转，刃印在目标血条上方显示，移除时在目标身上散出青玉和金色碎片。幻身遁影的替身停在施法位置并保持创建时的朝向。联机中途接入和回放跳转都直接使用目标帧的区域位置和朝向。区域出现和消失按相邻两帧的区域 ID 判定，移除时从前一帧解析来源。隐身期间本人和队友看到半透明真身，敌方隐藏真身、血条、小地图标记、附着表现和飘字。客户端仍收到完整快照。缩地成寸的闪现位置直接切换，技能键在二段窗口显示返回倒计时。
 
 北海箭雨在前摇期间按权威 `Action.Point` 和技能半径显示预警，友方为蓝色，敌方为红色。血条上方的状态栏显示减速图标，英雄脚边的金色碎片表示下一击强化。两类标记直接读取播放端点的 `Buffs`，录像跳转后也能恢复。本人滑步从已确认的位置、落点和剩余时间继续预测，滑步与后摇沿用 Attack 动画。伤害与强化仍按权威帧显示。
 
@@ -97,7 +97,7 @@ Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，�
 | 英雄 | 普攻配置 | 飞行 Cue | 外观 |
 | --- | --- | --- | --- |
 | 太史慈 | [100200](../Data/MOBA/Json/Ability/100200.json) | `Cue.Projectile.1002` | 箭矢 |
-| 张角 | [100300](../Data/MOBA/Json/Ability/100300.json) | `Cue.Projectile.1003` | 蓝白雷球 |
+| 张角 | [100300](../Data/MOBA/Json/Ability/100300.json) | `Cue.Projectile.1003` | 蓝白电光 |
 | 贾诩 | [100400](../Data/MOBA/Json/Ability/100400.json) | `Cue.Projectile.1004` | 黄绿毒珠 |
 | 诸葛亮 | [100700](../Data/MOBA/Json/Ability/100700.json) | `Cue.Projectile.1007` | 金色机关镖 |
 | 华佗 | [100800](../Data/MOBA/Json/Ability/100800.json) | `Cue.Projectile.1008` | 青玉叶片 |
@@ -162,22 +162,29 @@ Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，�
 - `Start` 和 `Duration` 使用秒。已知结束时间的持续效果允许从结束倒推，如首批落箭的 `-0.3`。持续效果随宿主结束，正时长可使它提前停止。瞬时效果必须配置非负起点和正时长。
 - 联机和回放按播放时刻采样。技能提交和命中直接读[当步事件](Protocol/MobaBattleFrameSnapshot.md#当步事件)，中断、落地、移除等由相邻状态识别，快照缺口不会补造事件。录像跳转时补采样仍在播放窗口内的 `Executed` 和 `Removed` 视觉动作，跳过其声音、震屏和自定义行为，不重复派发飘字。滑步中本人使用预测时钟，落地以权威状态为准。
 
+### Cue 美术风格
+
+技能特效沿用 Polygon Fantasy Kingdom 的低多边形轮廓和分面配色。实体箭头、弩钉和炮弹使用[折面材质](../Client/MOBA/Assets/Moba/Asb/SkillArt/Cues/CueFacets.mat)，从顶点色和主光方向计算每个面的明暗，写入深度。雷纹、烟雾和拖尾使用透明顶点色，保留地面和角色的可读性。范围外沿用蓝色或红色区分阵营，内部纹理与亮片不改变技能边界。
+
+指示器在 Cue 处理完隐身与显形后，按单位当前可见性绘制脚下的阵营圈。观察对象保留金色外沿。瞄准时用双色箭头表示方向，金色内圈表示中心效果范围。血条上的毒瓶、血滴和刃印分别沿用毒液、流血和回旋刃的颜色，控制气泡保持白底深色图案。
+
 可在 REPLAYS 打开[三技能连招](../Server/MOBA/Moba.Battle.Tests/Cases/Hero/1002/TaishiCiCombo.json)观察。张飞跑进箭雨后减速，太史慈接贯阵神箭，向后滑步 4 米再射出强化箭。
 
 | 动作 | 画面特征 |
 | --- | --- |
 | 据水横盾 | 举盾期间 `Cue.Buff.Guard` 跟随持有者，松手、破盾、中断或到期时移除 |
-| 当阳怒喝 | 前摇范围圈跟随张飞，提交时出现扬尘，被嘲讽者头顶显示怒脸气泡 |
-| 燕人破阵 | 复用冲锋拖尾和落地弧光，提前进入后摇也播放落地表现。被推者头顶的击退箭头在撞墙眩晕后切换为旋涡气泡 |
+| 当阳怒喝 | 前摇范围圈跟随张飞，提交时向外扬起土黄色烟尘和碎石，被嘲讽者头顶显示怒脸气泡 |
+| 燕人破阵 | 复用冲锋拖尾和落地碎光，提前进入后摇也播放落地表现。被推者头顶的击退箭头在撞墙眩晕后切换为旋涡气泡 |
 | 太史慈普攻 | 普通箭使用 `Cue.Projectile.1002`。强化普攻的出手和飞行分别使用 `Cue.Attack.100204.Release` 与 `Cue.Projectile.100204`，后者显示金色双尾和亮金箭头。动作、弹道和相关事件用实际 `AbilityId` 定位表现，消费 Buff 后仍能从飞行途中恢复强化箭 |
-| 贯阵神箭 | 青色长尾、白色亮芯和向后展开的双翼随箭移动，每次命中在接触点出现青色波纹 |
-| 北海箭雨 | 预警用阵营色细圈标出伤害边界。前摇最后 0.3 秒分三批落下紫白箭，提交时每支箭在各自落点留下短暂的箭身和波纹 |
-| 驰步连珠 | 金色拖尾沿滑步方向向后展开，前方带两段短弧，落地时一圈金色弧光向外散开。本人使用预测时钟和校正后的角色位置，远端与回放使用权威播放时钟 |
-| 连环落雷 | 只显示飞行中的蓝白雷球，沿同一弹道编号插值，按当前目标转向 |
+| 贯阵神箭 | 蓝白双尾和向后展开的双翼随箭移动，每次命中在接触点迸出蓝色碎光 |
+| 北海箭雨 | 预警用阵营色细圈标出伤害边界。前摇最后 0.3 秒分三批落下蓝羽木箭，提交时每处落点短暂显示箭身和碎屑 |
+| 驰步连珠 | 金色拖尾沿滑步方向向后展开，落地时金橙色碎片向外散开。本人使用预测时钟和校正后的角色位置，远端与回放使用权威播放时钟 |
+| 连环落雷 | 只显示飞行中的蓝白电光，沿同一弹道编号插值，按当前目标转向 |
 | 太平禁咒 | 金色符箓带着紫色短尾迹追踪选定敌人。命中后在血条上方显示沉默气泡。减抗没有视觉标记 |
 | 八阵伏钉 | 仅己方显示机关和触发边界。触发时在命中目标处播放尖刺，替换或到期时安静回收 |
 | 霹雳炮 | 以区域中心和发射向量恢复炮弹轨迹。蓝红外圈区分阵营，金色内圈标记击飞范围。到期播放爆炸，英雄按击飞 Buff 起止时间抬升和落地 |
-| 黄天雷阵 | 前摇标出地面范围，引导期间显示阵营色外沿和四道短雷纹，施法者血条下方显示金色倒计时条。每个 `SkillHit` 在命中位置播放闪电和金白碎光，空跳只保留雷阵。落雷不创建逻辑弹道 |
+| 疑兵迷烟 | `VenomMist` 由资源库中的 `SM_Particle_Smoke_01` 网格组合而成。低矮烟团在范围内错开起伏和漂移，边界固定 |
+| 黄天雷阵 | 前摇标出地面范围，引导期间显示阵营色外沿和四道短雷纹，施法者血条下方显示金色倒计时条。每个 `SkillHit` 在命中位置播放带分叉的蓝白闪电和金色碎光，空跳只保留雷阵。落雷不创建逻辑弹道 |
 
 ## 后续战斗功能的接入规则
 

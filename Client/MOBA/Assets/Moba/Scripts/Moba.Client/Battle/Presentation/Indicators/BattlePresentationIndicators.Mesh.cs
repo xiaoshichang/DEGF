@@ -13,6 +13,15 @@ namespace Moba.Client
 
         internal void Submit()
         {
+            // Cue 已经处理本帧隐身与显形，观战和回放也遵循同一套可见性。
+            for (int i = 0; i < _entities.HeroCount; i++)
+            {
+                MarkUnit(_entities.HeroAt(i));
+            }
+            for (int i = 0; i < _entities.Summons.Count; i++)
+            {
+                MarkUnit(_entities.Summons[i]);
+            }
             _renderer.enabled = _vertices.Count != 0;
             if (!_renderer.enabled)
             {
@@ -25,6 +34,18 @@ namespace Moba.Client
             _vertices.Clear();
             _colors.Clear();
             _indices.Clear();
+        }
+
+        private void MarkUnit(BattlePresentationUnitView unit)
+        {
+            if (!unit.Root.gameObject.activeSelf) return;
+            var p = unit.Pose.Position;
+            float scale = unit.Pose.Scale;
+            Ring(p, .63f * scale, unit.TeamId == 1 ? Aim : Enemy, .09f * scale);
+            if (unit == _entities.LocalHero)
+            {
+                Ring(p, .77f * scale, Highlight, .085f * scale);
+            }
         }
 
         private void Vertex(Vector3 p, Color color)
@@ -75,25 +96,33 @@ namespace Moba.Client
         {
             var side = Right(direction) * (size * .68f);
             var back = end - direction * size;
+            var ridge = Vector3.Lerp(back, end, .22f);
+            var light = Color.Lerp(color, Color.white, .38f);
+            light.a = color.a;
             int i = _vertices.Count;
             Vertex(end, color);
             Vertex(back + side, color);
-            Vertex(back - side, color);
+            Vertex(ridge, color);
             Triangle(i, i + 1, i + 2);
+            Vertex(end, light);
+            Vertex(ridge, light);
+            Vertex(back - side, light);
+            Triangle(i + 3, i + 4, i + 5);
         }
 
         private void Arrow(Vector3 a, Vector3 b, Color color)
         {
             var d = (b - a).normalized;
             float size = Mathf.Min(.65f, (b - a).magnitude * .4f);
-            Line(a, b - d * size, .13f, color);
+            Line(a, b - d * (size * .78f), .13f, color);
             Tip(b, d, size, color);
         }
 
         // 从扇形左边缘开始，复用相邻的两点。实心区域共用一个圆心。
         private void Arc(Vector3 center, Vector3 forward, float angle, float inner, float outer, Color color, bool dashed = false)
         {
-            int steps = Mathf.Clamp(Mathf.CeilToInt(outer * angle * Mathf.Deg2Rad / .38f), 32, 128);
+            // 小标记保留折角，长射程外沿按长度细分。虚线在闭合处对齐。
+            int steps = Mathf.Clamp(Mathf.CeilToInt(outer * angle * Mathf.Deg2Rad / 2.6f) * 4, 16, 128);
             float radians = angle * Mathf.Deg2Rad;
             float sin = Mathf.Sin(radians / steps), cos = Mathf.Cos(radians / steps);
             var d = forward * Mathf.Cos(radians * .5f) - Right(forward) * Mathf.Sin(radians * .5f);
@@ -124,8 +153,13 @@ namespace Moba.Client
             }
         }
 
-        private void Ring(Vector3 p, float radius, Color color, float width = .085f, bool dashed = false) =>
-            Arc(p, Vector3.forward, 360, radius - width, radius, color, dashed);
+        private void Ring(Vector3 p, float radius, Color color, float width = .095f, bool dashed = false)
+        {
+            // 暗边向内收，外沿仍落在原半径上。
+            var shade = new Color(color.r * .23f, color.g * .23f, color.b * .3f, color.a);
+            Arc(p, Vector3.forward, 360, radius - width, radius, shade, dashed);
+            Arc(p, Vector3.forward, 360, radius - width * .68f, radius, color, dashed);
+        }
 
         private void Cross(Vector3 p, Color color, bool invalid = false)
         {

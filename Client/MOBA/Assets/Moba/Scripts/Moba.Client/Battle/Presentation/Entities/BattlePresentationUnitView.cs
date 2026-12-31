@@ -24,14 +24,13 @@ namespace Moba.Client
         internal (float Health, float Universal, float Physical, float Magical) HealthBarEnds { get; private set; }
 
         protected BattlePresentationUnitView(Transform parent, BattleEntityId id, string name, GameObject prefab, Pose spawn,
-            BattleNavigationSystem navigation, int teamId, in BattleEntityAttributeValues attributes, Material teamRing)
+            BattleNavigationSystem navigation, int teamId, in BattleEntityAttributeValues attributes)
             : base(parent, id, name, prefab, spawn, navigation)
         {
             _groundedPosition = Model.transform.localPosition;
             TeamId = teamId;
             _baseRadius = attributes.CollisionRadius.ToFloat();
             SampleVitals(attributes, 0, 0, 0);
-            Ring(teamRing, .59f, .055f);
         }
 
         protected void SampleVitals(in BattleEntityAttributeValues attributes, int universalShield, int physicalShield, int magicalShield)
@@ -64,24 +63,5 @@ namespace Moba.Client
         }
 
         protected float ModelScale => Attributes.CollisionRadius.ToFloat() / _baseRadius;
-
-        protected LineRenderer Ring(Material material, float radius, float width)
-        {
-            var ring = new GameObject("Indicator").AddComponent<LineRenderer>();
-            ring.transform.SetParent(Root, false);
-            ring.sharedMaterial = material;
-            ring.useWorldSpace = false;
-            ring.loop = true;
-            ring.generateLightingData = true;
-            ring.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            ring.widthMultiplier = width;
-            ring.positionCount = 40;
-            for (int i = 0; i < ring.positionCount; ++i)
-            {
-                float angle = 2 * Mathf.PI * i / ring.positionCount;
-                ring.SetPosition(i, new Vector3(radius * Mathf.Cos(angle), .045f, radius * Mathf.Sin(angle)));
-            }
-            return ring;
-        }
     }
 }

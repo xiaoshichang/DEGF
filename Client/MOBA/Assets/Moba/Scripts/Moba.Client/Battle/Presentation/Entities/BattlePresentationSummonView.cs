@@ -11,10 +11,10 @@ namespace Moba.Client
         internal BattlePresentationHeroView Owner { get; }
 
         internal BattlePresentationSummonView(Transform parent, BattleNavigationSystem navigation, GameObject prefab, float scale,
-            BattlePresentationHeroView owner, in BattleSummonState unit, Material ring)
+            BattlePresentationHeroView owner, in BattleSummonState unit)
             : base(parent, new BattleEntityId(unit.EntityId), "Summon", prefab,
                 BattlePresentationPose.ToPose(unit.Position, unit.Direction), navigation, owner.TeamId,
-                owner.Definition.Summons[unit.DefinitionId].Attributes, ring)
+                owner.Definition.Summons[unit.DefinitionId].Attributes)
         {
             Model.transform.localScale *= scale;
             Owner = owner;

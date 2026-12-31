@@ -13,14 +13,15 @@ namespace Moba.Client
             float t = Mathf.Clamp01(elapsed);
             if (Effect == Motion.Sweep)
             {
-                // 斧刃从左到右划过扇形，尾迹在收斧时缩短。
+                // 斧刃和余光沿同一条弧线扫过，尾段稍晚收起。
                 for (int i = 0; i < transform.childCount; ++i)
                 {
                     var arc = transform.GetChild(i);
-                    float u = Mathf.Clamp01((t - .025f * i) * 1.22f);
-                    arc.localRotation = Quaternion.Euler(0, -44 + 88 * (2 - u) * u, 0);
+                    float u = Mathf.Clamp01((t - .045f * i) * 1.22f);
+                    arc.localRotation = Quaternion.Euler(0, -46 + 92 * u, 0);
                     arc.localPosition = Vector3.up * (.95f - .4f * u);
-                    arc.localScale = Vector3.one * ((1 - .045f * i) * (1 - Mathf.SmoothStep(0, 1, (u - .66f) * 3)));
+                    float width = Mathf.SmoothStep(0, 1, u * 6) * Mathf.SmoothStep(0, 1, (1 - u) / .22f);
+                    arc.localScale = new Vector3(width, 1, 1 - .014f * i);
                 }
                 return;
             }
@@ -46,7 +47,8 @@ namespace Moba.Client
                     float u = Mathf.Clamp01(1.4f * t - .32f * f);
                     drop.position = Vector3.Lerp(source.Point, transform.position, u) +
                         Vector3.up * (.86f + (1 + f) * u * (1 - u)) + radial * (.28f * (1 - u));
-                    drop.localScale = Vector3.one * (.075f * Mathf.Sin(Mathf.PI * u));
+                    float size = .105f * Mathf.Sin(Mathf.PI * u);
+                    drop.localScale = new Vector3(size, size * 1.25f, size);
                 }
                 else if (Effect == Motion.Rush)
                 {

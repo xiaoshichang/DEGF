@@ -934,7 +934,7 @@ MonoBehaviour:
       Start: 0
       Duration: 0.45
       Speed: 1
-      Prefab: {fileID: 7723274200697982166, guid: d52111fc2ff8dc2479cad80b9c5618ec, type: 3}
+      Prefab: {fileID: 3444973634056283335, guid: 1c9fe2586848001449a2e367567d64b6, type: 3}
       EnemyPrefab: {fileID: 0}
       Offset: {x: 0, y: 0.1, z: 0}
       Rotation: {x: 0, y: 0, z: 0}
@@ -1589,7 +1589,7 @@ MonoBehaviour:
       Start: 0
       Duration: 0.18
       Speed: 1
-      Prefab: {fileID: 5920756054227422016, guid: 74e25653b931c2547ac235d37f761a46, type: 3}
+      Prefab: {fileID: 5368263887417990114, guid: 122818ecdc90a804fa9c999af92e754f, type: 3}
       EnemyPrefab: {fileID: 0}
       Offset: {x: 0, y: 1.35, z: 0}
       Rotation: {x: 0, y: 0, z: 0}

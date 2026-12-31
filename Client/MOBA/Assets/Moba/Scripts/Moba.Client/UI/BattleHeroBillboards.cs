@@ -110,28 +110,28 @@ namespace Moba.Client
                 _row = Create(plate, "Statuses", new(.5f, 1), new(0, Gap + Size / 2), new(BarWidth, Size));
                 var venom = Create(_row, "Venom", center, Vector2.zero, new(Size, Size));
                 var bottle = Create(venom, "Bottle", center, new(0, -3), new(26, 20));
-                var lime = new Color32(185, 255, 97, 255);
-                Fill(bottle, new Color32(22, 46, 35, 240));
+                var lime = new Color32(222, 240, 134, 255);
+                Fill(bottle, new Color32(34, 65, 48, 248));
                 Fill(Create(bottle, "Rim", center, new(0, 15), new(12, 4)), lime);
-                Fill(Create(bottle, "Neck", center, new(0, 11), new(8, 5)), new Color32(92, 148, 51, 255));
+                Fill(Create(bottle, "Neck", center, new(0, 11), new(8, 5)), new Color32(71, 132, 80, 255));
                 Fill(Create(bottle, "Base", center, new(0, -9), new(24, 2)), lime);
                 _venom = layout.Label(venom, "", 18, lime);
                 _venom.rectTransform.anchoredPosition = new(0, -2);
 
                 var bleed = Create(_row, "Bleed", center, Vector2.zero, new(Size, Size));
                 var drop = Create(bleed, "Drop", center, new(0, -3), new(26, 20));
-                Fill(drop, new Color32(78, 16, 25, 240));
+                Fill(drop, new Color32(85, 28, 37, 248));
                 var tip = Create(drop, "Tip", center, new(0, 10), new(10, 10));
-                Fill(tip, new Color32(235, 64, 49, 255));
+                Fill(tip, new Color32(199, 73, 54, 255));
                 tip.localRotation = Quaternion.Euler(0, 0, 45);
-                _bleed = layout.Label(bleed, "", 18, new Color32(255, 183, 151, 255));
+                _bleed = layout.Label(bleed, "", 18, new Color32(255, 209, 164, 255));
                 _bleed.rectTransform.anchoredPosition = new(0, -2);
                 _mark = Create(_row, "BladeMark", center, Vector2.zero, new(Size, Size));
                 var seal = Create(_mark, "Seal", center, Vector2.zero, new(19, 19));
                 seal.localRotation = Quaternion.Euler(0, 0, 45);
-                Fill(seal, new Color32(8, 62, 64, 245));
-                Fill(Create(seal, "Edge", center, new(0, 0), new(4, 19)), new Color32(86, 245, 207, 255));
-                Fill(Create(seal, "Glint", center, new(0, 1), new(14, 3)), Color.white);
+                Fill(seal, new Color32(32, 72, 76, 248));
+                Fill(Create(seal, "Edge", center, new(0, 0), new(4, 19)), new Color32(128, 213, 189, 255));
+                Fill(Create(seal, "Glint", center, new(0, 1), new(14, 3)), new Color32(255, 225, 131, 255));
                 _row.gameObject.SetActive(false);
             }
 

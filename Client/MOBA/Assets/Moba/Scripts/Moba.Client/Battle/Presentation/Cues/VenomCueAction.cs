@@ -42,24 +42,17 @@ namespace Moba.Client
                 }
                 return;
             }
+            if (Effect == Motion.Smoke)
+            {
+                SampleSmoke(elapsed, source.Duration);
+                return;
+            }
             for (int i = 0; i < transform.childCount; ++i)
             {
                 var part = transform.GetChild(i);
                 float angle = 2.4f * i;
                 float f = Mathf.Repeat(i * .618f, 1);
-                if (Effect == Motion.Smoke)
-                {
-                    // 边界固定，内部烟团缓慢漂移。
-                    if (i == 0)
-                    {
-                        continue;
-                    }
-                    float wave = Mathf.Sin(elapsed * 1.6f + angle);
-                    float size = .25f + .09f * f + .035f * wave;
-                    part.localScale = new Vector3(size, .36f + f * .38f, size);
-                    part.localPosition = Radial(angle + elapsed * .24f, .71f * Mathf.Sqrt(f), .16f + wave * .09f);
-                }
-                else if (Effect == Motion.Bubbles)
+                if (Effect == Motion.Bubbles)
                 {
                     float u = Mathf.Repeat(elapsed * .84f + f, 1);
                     part.localPosition = Radial(angle + elapsed * 1.8f, .47f, .28f + u * 1.44f);
@@ -67,13 +60,33 @@ namespace Moba.Client
                 }
                 else
                 {
-                    float reach = .35f + .65f * f;
+                    float reach = .32f + .66f * Mathf.Repeat(i * .279f, 1);
                     float height = .08f + 4 * (1 - f) * t * (1 - t);
                     part.localPosition = Radial(angle, reach * (2 - t) * t, height);
-                    float size = (.2f - .08f * f) * (1 - t);
-                    part.localScale = new Vector3(size, size * 1.3f, size);
+                    float size = (.13f - .075f * f) * (1 - t);
+                    part.localScale = new Vector3(size, size * 2.5f, size);
                     part.localRotation = Quaternion.Euler(0, angle * Mathf.Rad2Deg, -35);
                 }
+            }
+        }
+
+        private void SampleSmoke(float elapsed, float duration)
+        {
+            // 第一个子物体是固定边界。烟团从地面升起，消散后才重置高度。
+            int count = transform.childCount - 1;
+            float fade = Mathf.SmoothStep(0, 1, Mathf.Min(elapsed / .24f, (duration - elapsed) / .38f));
+            for (int i = 1; i <= count; ++i)
+            {
+                var part = transform.GetChild(i);
+                float distance = Mathf.Sqrt((i - .5f) / count);
+                float variation = Mathf.Repeat(i * .373f, 1);
+                float age = Mathf.Repeat(i * .271f + elapsed * (.39f + .17f * variation), 1);
+                float billow = fade * Mathf.SmoothStep(0, 1, Mathf.Min(age * 5, (1 - age) * 4));
+                float size = (.2f + .07f * variation) * (.92f + .22f * age) * billow;
+                float drift = 2.4f * i + .13f * elapsed + .1f * Mathf.Sin(elapsed + i);
+                part.localScale = new Vector3(size, (.32f + .41f * variation) * billow, size);
+                part.localRotation = Quaternion.Euler(0, i * 71 + elapsed * 9, 0);
+                part.localPosition = Radial(drift, distance * .72f, .04f + .47f * age * age);
             }
         }
 
@@ -85,8 +98,8 @@ namespace Moba.Client
             var skull = transform.GetChild(0);
             float pop = Mathf.Clamp01(t / .18f);
             float fade = Mathf.SmoothStep(1, 0, (t - .63f) / .37f);
-            float size = (.78f + .18f * (1 - t)) * (.35f + .65f * pop) * fade;
-            skull.position = transform.position + center + transform.up * (.12f + .56f * t) - transform.forward;
+            float size = (.51f + .12f * (1 - t)) * (.35f + .65f * pop) * fade;
+            skull.position = transform.position + center + transform.up * (.28f + .58f * t) - transform.forward;
             skull.localScale = new Vector3(size, size * (1.15f - .15f * pop), size);
 
             // 外层长刺先迸发，短刺错开角度随后飞散，给传播毒滴留出空隙。
@@ -99,8 +112,8 @@ namespace Moba.Client
                 float travel = u * (2 - u);
                 float pulse = Mathf.Clamp01(u * 5) * (1 - travel);
                 fang.localRotation = Quaternion.Euler(0, 0, angle);
-                fang.position = transform.position + center + fang.up * (.22f + travel * (longFang ? 1.32f : 1.68f));
-                fang.localScale = new Vector3(longFang ? .21f : .14f, longFang ? 1.65f : .85f, .4f) * pulse;
+                fang.position = transform.position + center + fang.up * (.16f + travel * (longFang ? 1.04f : 1.28f));
+                fang.localScale = new Vector3(longFang ? .16f : .11f, longFang ? 1.16f : .64f, .4f) * pulse;
             }
         }
 

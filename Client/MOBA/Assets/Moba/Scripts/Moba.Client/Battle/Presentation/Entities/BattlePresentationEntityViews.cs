@@ -13,7 +13,6 @@ namespace Moba.Client
         private readonly List<BattlePresentationSummonView> _summons = new();
         private BattlePresentationSceneView _scene;
         private BattleNavigationSystem _navigation;
-        private Material _blue, _red;
         internal IReadOnlyList<BattlePresentationSummonView> Summons => _summons;
         internal bool TryView(BattleEntityId id, out BattlePresentationEntityView view) => _entities.TryGetValue(id, out view);
         internal int HeroSlot(uint id) => TryView(new BattleEntityId(id), out var view) && view is BattlePresentationHeroView hero ? hero.Slot : -1;
@@ -23,6 +22,7 @@ namespace Moba.Client
         internal BattlePresentationHeroView LocalHero { get; private set; }
         internal BattlePresentationEntityView Get(BattleEntityId id) => _entities[id];
         internal BattlePresentationHeroView GetHero(BattleEntityId id) => (BattlePresentationHeroView)Get(id);
+        internal int HeroCount => _heroes.Length;
         internal BattlePresentationHeroView HeroAt(int slot) => _heroes[slot];
 
         internal void Init(BattlePresentationSceneView scene, IReadOnlyList<HeroInitData> heroes, BattleEntityId localId,
@@ -31,9 +31,6 @@ namespace Moba.Client
             _scene = scene;
             _navigation = navigation;
             _heroes = new BattlePresentationHeroView[heroes.Count];
-            _blue = scene.Load<Material>(BattlePresentationSceneView.MapFolder + "Dawn.mat");
-            _red = scene.Load<Material>(BattlePresentationSceneView.MapFolder + "Dusk.mat");
-            var gold = scene.Load<Material>(BattlePresentationSceneView.MapFolder + "Brass.mat");
             var shadow = Application.platform == RuntimePlatform.Android
                 ? scene.Load<Material>(BattlePresentationSceneView.MapFolder + "HeroShadow.mat") : null;
             var quad = shadow != null ? Resources.GetBuiltinResource<Mesh>("Quad.fbx") : null;
@@ -49,8 +46,7 @@ namespace Moba.Client
                     assets.Add(id, heroAssets);
                 }
                 bool local = hero.EntityId == localId;
-                var view = new BattlePresentationHeroView(scene.Root, navigation, hero, heroAssets.Prefab, heroAssets.Icon,
-                    hero.Seat.TeamId == 1 ? _blue : _red, local ? gold : null, quad, shadow);
+                var view = new BattlePresentationHeroView(scene.Root, navigation, hero, heroAssets.Prefab, heroAssets.Icon, quad, shadow);
                 _entities.Add(view.EntityId, view);
                 _heroes[view.Slot] = view;
                 if (local)
@@ -63,7 +59,6 @@ namespace Moba.Client
 
         internal void Observe(int slot)
         {
-            LocalHero.MoveHighlightTo(_heroes[slot]);
             LocalHero = _heroes[slot];
         }
 
@@ -101,8 +96,7 @@ namespace Moba.Client
                         asset = (_scene.Load<GameObject>(config.Presentation.PrefabPath), scale > 0 ? scale : 1);
                         _prefabs.Add(unit.DefinitionId, asset);
                     }
-                    var view = new BattlePresentationSummonView(_scene.Root, _navigation, asset.prefab, asset.scale, owner, unit,
-                        owner.TeamId == 1 ? _blue : _red);
+                    var view = new BattlePresentationSummonView(_scene.Root, _navigation, asset.prefab, asset.scale, owner, unit);
                     _entities.Add(view.EntityId, view);
                     _summons.Add(view);
                     existing = view;

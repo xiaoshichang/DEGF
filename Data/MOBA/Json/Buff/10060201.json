@@ -15,7 +15,7 @@
     "buffAbilityCommitSeq": [
       2
     ],
-    "buffDamageTakenSeq": [
+    "onDamageTakenSeq": [
       3
     ],
     "nodes": [

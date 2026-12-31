@@ -22,21 +22,21 @@ namespace Moba.Battle
 
     internal static class BattleChase
     {
-        internal static BattleChaseFailure Update(BattleUnit unit, in BattleAbilityIntent intent, FixedVector2 target,
-            BattleNavigationSystem navigation, ulong frameId)
+        internal static BattleChaseFailure Update(BattleUnit unit, uint sequence, BattleEntityId targetId,
+            FixedVector2 target, FixedPoint range, BattleNavigationSystem navigation, ulong frameId)
         {
             var movement = unit.Movement;
-            var range = unit.Abilities[intent.Slot].CastRange;
             ref var chase = ref movement.Chase;
             var rules = unit.Definition.ConflictRules;
-            if (movement.Control == BattleMovementControl.Chase && chase.CommandSeq == intent.CommandSeq
-                && chase.TargetId == intent.Target.EntityId && chase.LastCastRange == range
+            if (movement.Control == BattleMovementControl.Chase && chase.CommandSeq == sequence
+                && chase.TargetId == targetId && chase.LastCastRange == range
                 && !movement.RemainingPath.IsEmpty)
             {
                 chase.TargetPosition = target;
                 // 从规划时刻换算秒，避免累加 1/30 秒的定点截断误差。
                 chase.RepathElapsed = FixedPoint.FromRatio((long)(frameId - movement.State.PathID), BattleInstance.FrameRate);
-                if (movement.IsBlocked || movement.Speed == 0 || chase.RepathElapsed < rules.ChaseRepathInterval
+                if ((movement.IsBlocked && !unit.Controls.Charmed) || movement.Speed == 0 ||
+                    chase.RepathElapsed < rules.ChaseRepathInterval
                     || FixedVector2.Distance(target, chase.LastTargetPosition) < rules.ChaseRepathDistance)
                 {
                     return BattleChaseFailure.None;
@@ -64,8 +64,8 @@ namespace Moba.Battle
                     Array.Resize(ref path, i + 1);
                     chase = new BattleChaseState
                     {
-                        CommandSeq = intent.CommandSeq,
-                        TargetId = intent.Target.EntityId,
+                        CommandSeq = sequence,
+                        TargetId = targetId,
                         LastTargetPosition = target,
                         TargetPosition = target,
                         LastCastRange = range

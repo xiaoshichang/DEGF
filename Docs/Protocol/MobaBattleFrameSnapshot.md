@@ -119,7 +119,7 @@ ServerTimeUs = BattleStartTimeUs + floor(ServerFrameID × 1,000,000 / FrameRate)
 **意图**　方向分量为 SByte，范围 −127～127。HeldCommandSeq 为仍在按住的 Begin 序号（UInt32），结束时清零。LockedSlot 为 AbilitySlot（Int32），两个局内实体 ID 为 UInt32。TargetId 为零时无锁定，槽位和第二目标均为零。双目标保留先后顺序，两个 ID 必须不同。单体或双目标由 ID 判断，普攻槽位本身为零。AttackCommandSeq 为当前普攻请求序号，零表示没有普攻请求。ConsumeOnRelease 为单次标记，按受理时的摇杆状态保存。快照头不增加字段。
 
 **方向与路径**　仅 Manual 用 Intent 的量化方向重建单位向量，保留 Movement 的积分余数供预测续算。主动技能的完整意图、寻路、路径 ID、起终点、拐点、游标、段进度和路径积分余数仅由服务端持有。
-追击时方向输入和同步余数为零，本人和代理按权威位置和朝向插值。仅路径进度变化不会置位 Movement。摇杆接管时从零余数起步。
+追击和魅惑寻路时方向输入和同步余数为零，本人和代理按权威位置和朝向插值。仅路径进度变化不会置位 Movement。摇杆接管时从零余数起步。
 
 **生命阶段**　Alive（0）要求生命大于零、复活时刻为零。PendingDeath（1）只存在于权威结算期间。Dead（2）和 Reviving（3）都要求生命和护盾为零、复活时刻晚于当前时刻，动作、移动、按住和目标均已清空。Reviving 表示灵幡拦截了致死伤害，复用 Death 动画与 RespawnTime，到时原地复起。拦截时不发送 Death 事件，复起完成时发送 Respawn。碰撞启用状态从生命阶段恢复。护盾实例、来源、到期顺序和格挡条件只在权威端维护。
 
@@ -145,14 +145,15 @@ Attack（3）的 ActionSequence 对应当前普攻或技能动作，其他动画
 
 ## 世界快照
 
-[BattleWorldState](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleWorldState.cs) 与席位共用同一帧号和基准。[BattleWorldSnapshotSystem](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/BattleWorldSnapshotSystem.cs) 在事件冻结后采集各系统的状态。全量依次写下表四个按 UInt32 键排序的字典。差异先写 Byte 字段掩码，再写选中字典的新增、更新、删除操作。所有变化合并后统一校验跨实体引用，整帧成功才发布。
+[BattleWorldState](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Snapshot/BattleWorldState.cs) 与席位共用同一帧号和基准。[BattleWorldSnapshotSystem](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/BattleWorldSnapshotSystem.cs) 在事件冻结后采集各系统的状态。全量依次写下表五个按 UInt32 键排序的字典。差异先写 Byte 字段掩码，再写选中字典的新增、更新、删除操作。所有变化合并后统一校验跨实体引用，整帧成功才发布。
 
 | 位 | 字典 | 键与内容 | 数量上限 |
 | --- | --- | --- | ---: |
 | 0 | Areas | 区域 ID → 区域状态，单个来源最多 8 个 | 48 |
 | 1 | Departed | 离场实体 ID → DefinitionId、OwnerId。动作、区域、弹道、Buff 或当步事件仍引用时保留 | 60 |
-| 2 | Projectiles | 弹道 ID → 飞行状态，单个来源最多 64 枚 | 640 |
-| 3 | Summons | 实体 ID → 模板与主人、出生与到期时间、位置与朝向、战斗半径、生命与护盾、当前动作与动画、状态标记 | 10 |
+| 2 | Links | 链接第一端 Buff ID → First、Second，两名不同的同阵营单位 ID，均为 UInt32。任意一端移除时删除整条链接 | 48 |
+| 3 | Projectiles | 弹道 ID → 飞行状态，单个来源最多 64 枚 | 640 |
+| 4 | Summons | 实体 ID → 模板与主人、出生与到期时间、位置与朝向、战斗半径、生命与护盾、当前动作与动画、状态标记 | 10 |
 
 召唤物阵营取主人，模型和技能按模板读取。代理按 ID 创建与移除，离场来源只用于引用解析。行为、施法变量与完整 Buff 实例保留在权威模拟中。英雄与召唤物创建的持续区域共用同一字典。
 
@@ -162,8 +163,8 @@ Attack（3）的 ActionSequence 对应当前普攻或技能动作，其他动画
 
 **持续区域**　每项先写区域 ID，再按 AbilityId、AreaDefId、Center、Direction、End、SlotIndex、SourceId、Start 编码，含键共 41 字节。SlotIndex 用 Byte，SourceId 为实际施法单位的局内 ID。Center 锁定创建位置。自身区域的 Direction 保存施法朝向，落点区域保存从施法位置到中心的完整向量（可为零），客户端用 Center − Direction 还原发射位置，半径和持续时间取 AreaDefId 指向的区域配置。接收端校验来源、技能槽、该技能对区域的引用、位置、朝向与起止时间。创建者离场后，区域按原定时刻结束，仍有效的 Buff 可继续引用原来源。区域成员、被免控拒绝的待重试效果及原施法上下文仅保留在权威模拟中。旧版联机快照不可混用。JSON 输入录像通过当前模拟重算世界状态，无需转换区域字段。
 
-**持续效果**　持有者的 `Buffs.States` 列表按局内 ID 递增，最多 32 项。每项按 AbilityId、BuffId、End、Id、Slot、SourceId、Stacks、Start 编码，共 32 字节。
-AbilityId 定位施加技能，BuffId 指向独立 Buff 配置，Id 标识局内实例。校验时检查该技能能否直接或经由其他 Buff 施加此效果。原先使用创建节点 ID 的快照与新结构不兼容，旧录像需要重新生成。Start、End 为生效和到期的逻辑秒数，区间左闭右开。嘲讽、恐惧与眩晕的 End 已按生效时的韧性缩短。刷新更新 End，保留 Id 和 Start。代理按列表还原表现，直接使用 Movement.Speed 中的有效移速。属性修正句柄和回调上下文只在权威模拟中维护。
+**持续效果**　持有者的 `Buffs.States` 列表按局内 ID 递增，最多 32 项。每项按 AbilityId、BuffId、End、Id、SlotIndex、SourceId、Stacks、Start 编码，槽位用 Byte，每项共 29 字节。
+AbilityId 定位施加技能，BuffId 指向独立 Buff 配置，Id 标识局内实例。校验时检查该技能能否直接或经由其他 Buff 施加此效果。原先使用创建节点 ID 的快照与新结构不兼容，旧录像需要重新生成。Start、End 为生效和到期的逻辑秒数，区间左闭右开。嘲讽、恐惧、眩晕、睡眠与魅惑的 End 已按生效时的韧性缩短。刷新更新 End，保留 Id 和 Start。代理按列表还原表现，直接使用 Movement.Speed 中的有效移速。属性修正句柄和回调上下文只在权威模拟中维护。
 
 ## 当步事件
 
@@ -192,8 +193,8 @@ AbilityId 定位施加技能，BuffId 指向独立 Buff 配置，Id 标识局内
 02 00 00 00 00 00 00 00 01 00 00 00 C8
 ```
 
-**字节预算**　发行布局 10 名英雄、所有集合为空且无事件时的全量为 `2 + 10 × (34 + 40 + 26 + 44 + 23 + 5 + 10 + 12 + 16) + 4 + 1 = 2,107` 字节。每个 Buff 增加 32 字节，每个槽位覆盖增加 16 字节。全量字典每条区域、离场来源、弹道和召唤物含键分别为 41、12、49 和 117 字节，数量另用 VarUInt32。
-事件区上限为 4,481 字节。四个字典完全替换时需要 `1 + 48 × 47`、`1 + 60 × 18`、`2 + 640 × 55`、`1 + 10 × 123` 字节。生成器按最大差异校验 `2 + 10 × (208 + 1,090 + 74 + 14) + 1 + 2,257 + 1,081 + 35,202 + 1,231 + 4,481 = 58,115` 字节。加上最长快照头共 58,140 字节。
+**字节预算**　发行布局 10 名英雄、所有集合为空且无事件时的全量为 `2 + 10 × (34 + 40 + 26 + 48 + 23 + 5 + 10 + 12 + 16) + 5 + 1 = 2,148` 字节。每个 Buff 增加 29 字节，每个槽位覆盖增加 16 字节。全量字典每条区域、离场来源、链接、弹道和召唤物含键分别为 41、12、12、49 和 117 字节，数量另用 VarUInt32。
+事件区上限为 4,481 字节。五个字典完全替换时需要 `1 + 48 × 47`、`1 + 60 × 18`、`1 + 48 × 18`、`2 + 640 × 55`、`1 + 10 × 123` 字节。生成器按最大差异校验 `2 + 10 × (212 + 994 + 74 + 14) + 1 + 2,257 + 1,081 + 865 + 35,202 + 1,231 + 4,481 = 58,060` 字节。加上最长快照头共 58,085 字节。
 
 例如第 300 帧，时间 11,000,000 微秒，确认到序号 105，仅 2 号英雄生命变为 800，法力变为 450，无附加反馈，含头共 28 字节。
 
@@ -209,7 +210,7 @@ AC 02 00 00 00 00 00 A7 D8 C0 69 FF 01  快照头
 ## 玩法接入约定
 
 编辑器、Development Build 和 Debug 服务端额外编入 [调试属性](../../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Entities/Components/BattleEntityAttributeComponent.Probe.cs)。
-属性组件共 71 个动态位，前 64 位占 8 字节，后 7 位占 1 字节。含持续效果、弹道、动作、动画和事件的最大业务载荷为 61,065 字节，距业务载荷上限还剩 350 字节。
+属性组件共 71 个动态位，前 64 位占 8 字节，后 7 位占 1 字节。含持续效果、弹道、动作、动画和事件的最大业务载荷为 61,010 字节，距业务载荷上限还剩 405 字节。
 使用 [battle.debug.properties](../MobaDemo.md#战斗-gm-指令) 检查整数边界、枚举、定点数、向量、泛型值、嵌套结构、未标记成员及集合变化。
 检查依次执行非空全量、更新与扩容、缩容与删除、同帧撤销、清空、插入零值、恢复默认值。其他玩家仍按通常的差异链收包。
 

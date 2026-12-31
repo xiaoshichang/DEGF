@@ -174,6 +174,13 @@ namespace Moba.Battle
                 {
                     Number("Remaining", linear.Remaining.Raw);
                     Number("Limit", linear.Limit);
+                    if (linear.Exclude.IsValid) Add("Exclude", linear.Exclude.Value);
+                    if (linear.SharedHits != null)
+                    {
+                        Number("SharedHits", linear.SharedHits.Count);
+                        for (int i = 0; i < linear.SharedHits.Count; ++i)
+                            Add(fields == null ? "" : $"SharedHit[{i}]", linear.SharedHits[i].Value);
+                    }
                 }
                 if (projectile.Hits is { } hits)
                 {
@@ -205,6 +212,7 @@ namespace Moba.Battle
                 Number("Ability", context.Origin.AbilityId);
                 Number("CommitTime", context.Origin.CommitTime.Raw);
                 Number("BuffId", buff.Data.Id);
+                if (buff.Partner != null) Add("Partner", buff.Partner.Id);
                 Number("LifetimeBinding", (int)buff.Graph.Binding);
                 Add("Area", buff.Graph.Area?.State.Id ?? 0);
                 Number("Start", buff.Start.Raw);

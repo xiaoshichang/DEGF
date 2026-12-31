@@ -6,6 +6,9 @@ namespace Moba.Battle
     // 与十个席位并列，集合键就是局内 ID。已离场的来源只保留仍被本帧引用的身份。
     internal sealed class BattleWorldSource
     {
+        [BattleProperty(BattlePropertyFlag.Sync, MaxCount = BattleBuffSystem.MaxLinks)]
+        internal Dictionary<uint, BattleLinkState> Links { get; } = new();
+
         [BattleProperty(BattlePropertyFlag.Sync, MaxCount = BattleAreaSystem.Capacity)]
         internal Dictionary<uint, BattleAreaState> Areas { get; } = new();
 
@@ -17,6 +20,12 @@ namespace Moba.Battle
 
         [BattleProperty(BattlePropertyFlag.Sync, MaxCount = 60)]
         internal Dictionary<uint, SummonOrigin> Departed { get; } = new();
+    }
+
+    public struct BattleLinkState
+    {
+        [BattleProperty] public uint First;
+        [BattleProperty] public uint Second;
     }
 
     public struct SummonOrigin
@@ -88,6 +97,8 @@ namespace Moba.Battle
     /// <summary>帧发布后只读。代理、表现、录像都以 ID 关联相邻帧。</summary>
     public partial struct BattleWorldState
     {
+        public int LinkCount => Links.Count;
+        public BattleLinkState LinkAt(int index) => Links.ValueAt(index);
         public int AreaCount => Areas.Count;
         public int SummonCount => Summons.Count;
         public int ProjectileCount => Projectiles.Count;
@@ -206,6 +217,21 @@ namespace Moba.Battle
                 }
             }
 
+            for (int i = 0; i < LinkCount; ++i)
+            {
+                var link = LinkAt(i);
+                int priorIndex = previous.Links.IndexOf(Links.KeyAt(i));
+                if (priorIndex >= 0)
+                {
+                    var oldLink = previous.LinkAt(priorIndex);
+                    if (oldLink.First != link.First || oldLink.Second != link.Second) return false;
+                }
+                int first = Seat(init, link.First), second = Seat(init, link.Second);
+                if (Links.KeyAt(i) == 0 || link.First == link.Second || first < 0 || second < 0 ||
+                    Departed.IndexOf(link.First) >= 0 || Departed.IndexOf(link.Second) >= 0 ||
+                    init.Heroes[first].Seat.TeamId != init.Heroes[second].Seat.TeamId)
+                    return false;
+            }
             for (int i = 0; i < AreaCount; ++i)
             {
                 var area = AreaAt(i);

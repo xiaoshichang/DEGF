@@ -134,6 +134,14 @@ namespace Moba.Battle
                 return x => operand(x) == 0 ? 1 : 0;
             }
             string word = Name();
+            if (word is "min" or "max" && Take("("))
+            {
+                var left = Parse(1);
+                if (!Take(",")) throw Error();
+                var right = Parse(1);
+                if (!Take(")")) throw Error();
+                return word == "min" ? x => FixedMath.Min(left(x), right(x)) : x => FixedMath.Max(left(x), right(x));
+            }
             if (word == "dot" && Take("("))
             {
                 var left = _slots.Read(Name(), AbilityVariableType.Vector);

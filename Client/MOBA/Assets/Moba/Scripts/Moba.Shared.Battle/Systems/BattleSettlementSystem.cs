@@ -255,6 +255,7 @@ namespace Moba.Battle
         public override void FixedTick(in FixedFrameContext context)
         {
             Battle.GetSystem<BattleSummonSystem>().PrepareSettlement();
+            Battle.GetSystem<BattleBuffSystem>().CheckLinks();
             Resolve(Battle.Time);
             Battle.GetSystem<BattleSummonSystem>().Commit();
         }

@@ -9,6 +9,9 @@ namespace Moba.Battle
     {
         private readonly List<(Geometry2D.ContactTime Time, BattleEntityId Target)> _contacts = new();
         private readonly List<BattleEntityId> _hits = new();
+        // 每枚弹道单独计算穿透序号。共享名单只参与同批排重。
+        internal readonly List<BattleEntityId> SharedHits;
+        internal readonly BattleEntityId Exclude;
         private readonly FixedPoint _radius;
         internal int Limit => Definition.Limit;
         internal FixedPoint Remaining { get; private set; }
@@ -17,9 +20,11 @@ namespace Moba.Battle
             ? FixedVector2.MoveTowards(Position, Context.Caster.Transform.Position, StepDistance) - Position
             : Context.Direction * FixedMath.Min(StepDistance, Remaining);
 
-        internal LinearProjectile(ProjectileGraph graph)
-            : base(graph)
+        internal LinearProjectile(ProjectileGraph graph, FixedVector2 origin, List<BattleEntityId> shared, BattleEntityId exclude)
+            : base(graph, origin)
         {
+            SharedHits = shared;
+            Exclude = exclude;
             Remaining = Definition.Range;
             _radius = Definition.Width / 2;
         }
@@ -44,7 +49,7 @@ namespace Moba.Battle
             foreach (var entity in entities.Entities)
             {
                 if (entity is not BattleUnit unit || !unit.Life.IsAlive || !BattleTargetRules.IsEnemy(Context.Caster, unit)
-                    || _hits.Contains(unit.Id))
+                    || unit.Id == Exclude || (SharedHits ?? _hits).Contains(unit.Id))
                 {
                     continue;
                 }
@@ -72,22 +77,24 @@ namespace Moba.Battle
             foreach (var contact in _contacts)
             {
                 _hits.Add(contact.Target);
+                SharedHits?.Add(contact.Target);
                 var position = contact.Time.Evaluate(new Geometry2D.WideVector(Position), new Geometry2D.WideVector(motion), 1);
                 battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, contact.Target, 0,
                     Origin.Instigator, Origin.ActionSequence, Slot, position, Definition.Id, Id, Origin.AbilityId, _hits.Count == Limit));
                 Graph.Hit(contact.Target, position, _hits.Count - 1);
                 if (_hits.Count == Limit)
                 {
+                    Position = position;
                     return false;
                 }
             }
             if (distance >= remaining)
             {
+                Position = Context.IsReturning ? Context.Caster.Transform.Position : Position + Context.Direction * Remaining;
                 if (Definition.Type != ProjectileType.Returning || Context.IsReturning)
                 {
                     return false;
                 }
-                Position += Context.Direction * Remaining;
                 _hits.Clear();
                 Remaining = 0;
                 return BattleMovementCodec.InMap(Position);

@@ -209,6 +209,9 @@ namespace Moba.Battle
             }
         }
 
+        internal bool Charmed => Unit.Definition.MovementMode == BattleUnitMovementMode.Ground &&
+            Active?.ControlRule.Behavior == ForcedBehavior.Charm && !IsStatusActive(BattleStatusKind.Root);
+
         internal bool Fleeing => Unit.Definition.MovementMode == BattleUnitMovementMode.Ground &&
             Active?.ControlRule.Behavior == ForcedBehavior.Fear && !IsStatusActive(BattleStatusKind.Root);
 
@@ -228,6 +231,9 @@ namespace Moba.Battle
         {
             switch (Active?.ControlRule.Behavior)
             {
+                case ForcedBehavior.Charm:
+                    Unit.Movement.Stop();
+                    break;
                 case ForcedBehavior.Taunt:
                     Unit.Intent.AbilityIntent = null;
                     Unit.Movement.Stop();

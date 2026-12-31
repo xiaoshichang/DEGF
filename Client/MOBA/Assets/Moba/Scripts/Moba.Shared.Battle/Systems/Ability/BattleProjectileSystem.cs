@@ -41,11 +41,11 @@ namespace Moba.Battle
         internal virtual FixedVector2 Step => default;
         protected FixedPoint StepDistance => (Speed + Remainder) / BattleInstance.FrameRate;
 
-        internal BattleProjectile(ProjectileGraph graph)
+        internal BattleProjectile(ProjectileGraph graph, FixedVector2 origin)
         {
             Graph = graph;
             Id = Context.ProjectileId;
-            Position = Context.Caster.Transform.Position;
+            Position = origin;
             Speed = Definition.Speed;
             Origin = Context.Origin;
             LaunchTime = Context.Battle.Time;
@@ -70,7 +70,11 @@ namespace Moba.Battle
             return true;
         }
 
-        internal void OnDestroy() => Graph.Destroy();
+        internal void OnDestroy()
+        {
+            Context.EndPosition = Position;
+            Graph.Destroy();
+        }
         internal abstract bool Move(BattleInstance battle, BattleEntitySystem entities, FixedPoint distance);
     }
 
@@ -82,7 +86,7 @@ namespace Moba.Battle
         internal override BattleEntityId Target => _target;
         internal override FixedPoint Damage => Context.Cast.AttackDamage;
 
-        internal TrackingProjectile(ProjectileGraph graph) : base(graph)
+        internal TrackingProjectile(ProjectileGraph graph, FixedVector2 origin) : base(graph, origin)
         {
             _target = Context.OwnerAbility.Target.EntityId;
             if (Definition.BounceRadius > 0)
@@ -136,37 +140,32 @@ namespace Moba.Battle
 
         protected override void OnInit() => _entities = Battle.GetSystem<BattleEntitySystem>();
 
-        private bool HasSpace(BattleEntityId owner)
+        internal bool CreateProjectile(AbilityContext source, CreateProjectileNode node, GraphValue[] inputs,
+            FixedVector2 origin, FixedVector2 direction, BattleEntityId exclude)
         {
-            if (_active.Count < MaxPerUnit)
+            int count = node.Data.Count;
+            if (_active.Count + count > Capacity) return false;
+            if (_active.Count + count > MaxPerUnit)
             {
-                return true;
-            }
-            int count = 0;
-            foreach (var shot in _active)
-            {
-                if (shot.Origin.Instigator == owner && ++count == MaxPerUnit)
+                int total = count;
+                foreach (var shot in _active)
                 {
-                    return false;
+                    if (shot.Origin.Instigator == source.Caster.Id && ++total > MaxPerUnit) return false;
                 }
             }
-            return true;
-        }
 
-        internal bool CreateProjectile(AbilityContext source, CreateProjectileNode node, GraphValue[] inputs)
-        {
-            if (_active.Count >= Capacity || !HasSpace(source.Caster.Id))
+            var shared = node.Data.ShareHits ? new List<BattleEntityId>() : null;
+            for (int i = 0; i < count; ++i)
             {
-                return false;
+                var graph = new ProjectileGraph(checked(++LastId), source, node, inputs, node.Rotate(direction, i));
+                _active.Add(node.Data.Projectile.Type switch
+                {
+                    ProjectileType.Linear or ProjectileType.Returning => new LinearProjectile(graph, origin, shared, exclude),
+                    ProjectileType.Tracking => new TrackingProjectile(graph, origin),
+                    _ => throw new System.ArgumentOutOfRangeException(nameof(node))
+                });
+                graph.Launch();
             }
-            var graph = new ProjectileGraph(checked(++LastId), source, node, inputs);
-            _active.Add(node.Data.Projectile.Type switch
-            {
-                ProjectileType.Linear or ProjectileType.Returning => new LinearProjectile(graph),
-                ProjectileType.Tracking => new TrackingProjectile(graph),
-                _ => throw new System.ArgumentOutOfRangeException(nameof(node))
-            });
-            graph.Launch();
             return true;
         }
 

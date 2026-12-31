@@ -66,14 +66,25 @@ namespace Moba.Battle
                         unit.Action.End();
                     }
                 }
-                if (!move.IsZero)
+                if (unit.Controls.Charmed)
+                {
+                    var charm = unit.Controls.Active;
+                    var caster = charm.Context.Caster;
+                    var goal = caster.Transform.Position;
+                    // 只借用追击的路径和重规划，不创建普攻意图。到达或暂不可达时保留控制。
+                    if (BattleTargetRules.IsWithinRange(unit.Transform.Position, goal, 1) ||
+                        BattleChase.Update(unit, charm.Id, caster.Id, goal, 1, _navigation, context.FrameID) != BattleChaseFailure.None)
+                        movement.Stop();
+                }
+                else if (!move.IsZero)
                 {
                     movement.SetManualDirection(move);
                 }
                 else if (chase is BattleAbilityIntent intent)
                 {
                     var target = (BattleUnit)_entities.GetEntity(intent.Target.EntityId);
-                    var failure = BattleChase.Update(unit, intent, target.Transform.Position, _navigation, context.FrameID);
+                    var failure = BattleChase.Update(unit, intent.CommandSeq, target.Id, target.Transform.Position,
+                        unit.Abilities[intent.Slot].CastRange, _navigation, context.FrameID);
                     if (failure != BattleChaseFailure.None)
                     {
                         movement.LastChaseFailure = failure;

@@ -59,9 +59,11 @@ namespace Moba.Share.Data
                 var force = BattleRulesConfig.Parse<ForcedBehavior>(row.Behavior, $"{status}.forcedBehavior");
                 // 击退和击飞争用同一强制位移优先级，只有击退绑定水平推行。
                 if (BattleStatusRule.SupportsBuff(status) && ((status is BattleStatusKind.Knockback or BattleStatusKind.Knockup) != (force == ForcedBehavior.ForcedMovement)
-                    || (status == BattleStatusKind.Fear) != (force == ForcedBehavior.Fear) || force == ForcedBehavior.Charm))
+                    || (status == BattleStatusKind.Fear) != (force == ForcedBehavior.Fear) ||
+                    (status == BattleStatusKind.Charm) != (force == ForcedBehavior.Charm) ||
+                    status == BattleStatusKind.Sleep && force != ForcedBehavior.Disable))
                 {
-                    throw new InvalidDataException($"{status} 不支持强制行为 {force}。只有 Knockback 提供推行轨迹，恐惧使用爆点，魅惑仅支持预览。");
+                    throw new InvalidDataException($"{status} 不支持强制行为 {force}。击退绑定推行轨迹，恐惧远离爆点，魅惑追随施法者，睡眠禁止行动。");
                 }
                 if (row.Priority < 0 || (row.Priority == 0) != (force == ForcedBehavior.None)
                     || (priorities.TryGetValue(force, out int priority) ? priority != row.Priority : priorities.ContainsValue(row.Priority)))

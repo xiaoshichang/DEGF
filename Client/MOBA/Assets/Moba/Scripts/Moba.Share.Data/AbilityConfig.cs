@@ -188,6 +188,7 @@ namespace Moba.Share.Data
             {
                 switch (node?.Type)
                 {
+                    case nameof(AbilityNodeKind.CreateLink):
                     case nameof(AbilityNodeKind.CreateBuff):
                     case nameof(AbilityNodeKind.ReadBuff):
                     case nameof(AbilityNodeKind.RemoveBuff):

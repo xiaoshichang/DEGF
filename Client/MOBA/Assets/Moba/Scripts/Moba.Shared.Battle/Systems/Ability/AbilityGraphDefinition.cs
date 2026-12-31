@@ -6,9 +6,21 @@ using FixedNumerics;
 
 namespace Moba.Battle
 {
+    /// <summary>技能图入口均可读 Caster（Target，施法者）、Target1 和 Target2（Target，施法目标）、CastVector（Vector，瞄准方向或落点）及本次施法的局部变量。</summary>
     public enum AbilityCallback
     {
-        AbilityInitSeq, AbilityWindupStartSeq, AbilityWindupEndSeq, AbilityRecoveryStartSeq, AbilityRecoveryEndSeq, AbilityAbortSeq
+        /// <summary>创建技能实例时初始化。无额外参数。</summary>
+        AbilityInitSeq,
+        /// <summary>开始前摇。无额外参数。</summary>
+        AbilityWindupStartSeq,
+        /// <summary>前摇结束并成功提交。额外提供 ChargeSeconds（蓄力秒数）、ChargeRatio（蓄力比例）、InnerRadius（内半径），普攻还可读 AttackDamage（出手攻击力），均为 Number。</summary>
+        AbilityWindupEndSeq,
+        /// <summary>技能主体执行完毕，进入后摇。无额外参数。</summary>
+        AbilityRecoveryStartSeq,
+        /// <summary>后摇自然结束。无额外参数。</summary>
+        AbilityRecoveryEndSeq,
+        /// <summary>动作失败或中断。无额外参数。</summary>
+        AbilityAbortSeq
     }
 
     public enum AbilityVariableType { Number, Vector, Target }
@@ -30,12 +42,12 @@ namespace Moba.Battle
 
     public enum GraphScope
     {
-        Ability, WindupEnd, Projectile, ProjectileHit, Buff, BuffTick, BuffRemove, BuffBasicAttackRecoveryStart, BuffBasicAttackHit, BuffStackChanged,
-        DashHit, BuffCreate, ShieldAbsorb, WallHit, ChannelTick, AreaCondition, AreaEnter, AreaExit, AreaDestroy, Settlement, DamageApplied, KillConfirmed,
-        ProjectileSettlement, BuffAbilityCommit, BuffDamageTaken
+        Ability, WindupEnd, Projectile, ProjectileHit, Buff, DashHit, ShieldAbsorb, ChannelTick,
+        AreaCondition, AreaEnter, AreaExit, AreaDestroy, Settlement, DamageApplied, KillConfirmed,
+        ProjectileSettlement, ProjectileDestroy
     }
 
-    // 编辑器和编译器使用同一份属性表。只有对应的入口提供命中、周期和移除信息。
+    // 编辑器和编译器使用同一份属性表。Buff 回调参数单独按变量绑定。
     public readonly struct GraphProperty
     {
         public readonly string Name;
@@ -98,12 +110,18 @@ namespace Moba.Battle
                     yield return new GraphProperty("CastVector", AbilityVariableType.Vector, c => new GraphValue(((AbilityContext)c).Target.Vector));
                     break;
                 case GraphScope.Projectile:
+                case GraphScope.ProjectileDestroy:
                 case GraphScope.ProjectileHit:
                 case GraphScope.ProjectileSettlement:
                     yield return new GraphProperty("Direction", AbilityVariableType.Vector, c => new GraphValue(((ProjectileContext)c).Direction));
                     yield return new GraphProperty("IsReturning", AbilityVariableType.Number,
                         c => new GraphValue((FixedPoint)(((ProjectileContext)c).IsReturning ? 1 : 0)));
-                    if (scope == GraphScope.Projectile)
+                    yield return new GraphProperty("TravelDirection", AbilityVariableType.Vector, c => new GraphValue(((ProjectileContext)c).TravelDirection));
+                    if (scope == GraphScope.ProjectileDestroy)
+                    {
+                        yield return new GraphProperty("EndPosition", AbilityVariableType.Vector, c => new GraphValue(((ProjectileContext)c).EndPosition));
+                    }
+                    if (scope is GraphScope.Projectile or GraphScope.ProjectileDestroy)
                     {
                         break;
                     }
@@ -114,64 +132,6 @@ namespace Moba.Battle
                 default:
                     yield return new GraphProperty("Owner", AbilityVariableType.Target, c => new GraphValue(((BuffContext)c).Owner));
                     yield return new GraphProperty("StackCount", AbilityVariableType.Number, c => new GraphValue((FixedPoint)((BuffContext)c).StackCount));
-                    if (scope == GraphScope.BuffStackChanged)
-                    {
-                        yield return new GraphProperty("PreviousStackCount", AbilityVariableType.Number,
-                            c => new GraphValue((FixedPoint)((BuffContext)c).Event<BuffStackChange>().Previous));
-                    }
-                    if (scope == GraphScope.BuffAbilityCommit)
-                    {
-                        yield return new GraphProperty("IsOverride", AbilityVariableType.Number,
-                            c => new GraphValue((FixedPoint)(((BuffContext)c).Event<BuffAbilityCommit>().IsOverride ? 1 : 0)));
-                        yield return new GraphProperty("AbilityId", AbilityVariableType.Number,
-                            c => new GraphValue((FixedPoint)((BuffContext)c).Event<BuffAbilityCommit>().AbilityId));
-                    }
-                    if (scope == GraphScope.BuffDamageTaken)
-                    {
-                        static BattleDamageResult Taken(GraphContext c) => ((BuffContext)c).Event<BuffDamageTaken>().Result;
-                        yield return new GraphProperty("Attacker", AbilityVariableType.Target, c => new GraphValue(Taken(c).Request.Context.Instigator));
-                        yield return new GraphProperty("HealthLost", AbilityVariableType.Number, c => new GraphValue((FixedPoint)Taken(c).HealthLost));
-                        yield return new GraphProperty("IsDirect", AbilityVariableType.Number, c =>
-                            new GraphValue((FixedPoint)(!Taken(c).Request.IsDerived && !Taken(c).Request.Tags.HasTag(BattleTags.Damage_Periodic) ? 1 : 0)));
-                    }
-                    if (scope == GraphScope.BuffBasicAttackHit)
-                    {
-                        static BattleDamageResult Hit(GraphContext c) => ((BuffContext)c).Event<BuffAttackHit>().Result;
-                        yield return new GraphProperty("HitTarget", AbilityVariableType.Target, c => new GraphValue(Hit(c).Request.Target));
-                        yield return new GraphProperty("RawDamage", AbilityVariableType.Number, c => new GraphValue(Hit(c).Request.Amount));
-                        yield return new GraphProperty("HealthLost", AbilityVariableType.Number, c => new GraphValue((FixedPoint)Hit(c).HealthLost));
-                        yield return new GraphProperty("ShieldAbsorbed", AbilityVariableType.Number, c => new GraphValue((FixedPoint)Hit(c).ShieldAbsorbed));
-                    }
-                    if (scope == GraphScope.ShieldAbsorb)
-                    {
-                        static BuffShieldAbsorb Absorb(GraphContext c) => ((BuffContext)c).Event<BuffShieldAbsorb>();
-                        yield return new GraphProperty("Attacker", AbilityVariableType.Target,
-                            c => new GraphValue(Absorb(c).Incoming.Context.Instigator));
-                        yield return new GraphProperty("IncomingDirection", AbilityVariableType.Vector,
-                            c => new GraphValue(Absorb(c).Incoming.IncomingDirection));
-                        yield return new GraphProperty("AbsorbedDamage", AbilityVariableType.Number,
-                            c => new GraphValue((FixedPoint)Absorb(c).AbsorbedDamage));
-                        yield return new GraphProperty("IsBasicAttack", AbilityVariableType.Number,
-                            c => new GraphValue((FixedPoint)(Absorb(c).Incoming.Tags.HasTag(BattleTags.Damage_Source_BasicAttack) ? 1 : 0)));
-                        yield return new GraphProperty("IsDerived", AbilityVariableType.Number,
-                            c => new GraphValue((FixedPoint)(Absorb(c).Incoming.IsDerived ? 1 : 0)));
-                    }
-                    if (scope == GraphScope.BuffBasicAttackRecoveryStart)
-                    {
-                        static BuffAttackRelease Attack(GraphContext c) => ((BuffContext)c).Event<BuffAttackRelease>();
-                        yield return new GraphProperty("IsOverride", AbilityVariableType.Number,
-                            c => new GraphValue((FixedPoint)(Attack(c).IsOverride ? 1 : 0)));
-                        yield return new GraphProperty("AttackTarget", AbilityVariableType.Target, c => new GraphValue(Attack(c).Target));
-                        yield return new GraphProperty("AttackDamage", AbilityVariableType.Number, c => new GraphValue(Attack(c).Damage));
-                    }
-                    if (scope == GraphScope.BuffTick)
-                    {
-                        yield return new GraphProperty("TickIndex", AbilityVariableType.Number, c => new GraphValue((FixedPoint)((BuffContext)c).TickIndex));
-                    }
-                    if (scope == GraphScope.BuffRemove)
-                    {
-                        yield return new GraphProperty("RemoveReason", AbilityVariableType.Number, c => new GraphValue((FixedPoint)(int)((BuffContext)c).RemoveReason));
-                    }
                     break;
             }
         }
@@ -183,6 +143,8 @@ namespace Moba.Battle
         private readonly Dictionary<string, (AbilityVariableType Type, Action<GraphContext, GraphValue> Write, Func<GraphContext, GraphValue> Read)> _slots =
             new(StringComparer.Ordinal);
         internal readonly GraphScope Scope;
+        internal readonly BuffCallback? Callback;
+        internal readonly int ParameterCount;
         private readonly AbilityVariableDefinition[] _variables, _inputs, _ownerVariables;
 
         private readonly HashSet<(string Name, AbilityVariableType Type)> _ownerReferences, _overrideReferences;
@@ -193,9 +155,11 @@ namespace Moba.Battle
         internal GraphSlots(GraphScope scope, AbilityVariableDefinition[] variables, AbilityVariableDefinition[] inputs,
             AbilityVariableDefinition[] ownerVariables = null, bool basicAttack = false,
             HashSet<(string Name, AbilityVariableType Type)> ownerReferences = null,
-            HashSet<(string Name, AbilityVariableType Type)> overrideReferences = null)
+            HashSet<(string Name, AbilityVariableType Type)> overrideReferences = null,
+            BuffCallback? callback = null)
         {
             Scope = scope;
+            Callback = callback;
             _variables = variables;
             _inputs = inputs;
             _ownerVariables = ownerVariables;
@@ -208,6 +172,15 @@ namespace Moba.Battle
             foreach (var property in GraphProperty.For(scope, basicAttack))
             {
                 _slots.Add(property.Name, (property.Type, null, property.Read));
+            }
+            var parameters = BuffGraphDefinition.Parameters(callback, scope);
+            ParameterCount = parameters.Length;
+            for (int i = 0; i < parameters.Length; ++i)
+            {
+                int index = variables.Length + i;
+                var parameter = parameters[i];
+                _slots.Add(parameter.Name, (parameter.Type, null, c => c.Variables[index]));
+                _slots.Add("Variables." + parameter.Name, _slots[parameter.Name]);
             }
             for (int i = 0; i < variables.Length; ++i)
             {
@@ -236,7 +209,7 @@ namespace Moba.Battle
             string name = variable.Name;
             if (string.IsNullOrEmpty(name) || name.Length > 32 || char.IsDigit(name[0]) || _slots.ContainsKey(name) ||
                 name is "Input" or "OverrideBuff" or "Variables" or "OwnerAbility" or "NearestEnemy" or "NearestAlly" or "HitTarget" or "HitIndex"
-                    or "HitPosition" or "TickIndex" or "RemoveReason")
+                    or "HitPosition" or "TravelDirection" or "EndPosition" or "TickIndex" or "RemoveReason")
             {
                 throw new InvalidDataException($"变量「{name}」无效、重名或占用内置名称。");
             }
@@ -301,7 +274,7 @@ namespace Moba.Battle
         Sequence, Selector, Parallel, Branch, Loop, Condition,
         Set, GetTarget, ReadAttribute, ReadPosition, VectorLength, CreateProjectile, Damage, CreateBuff, ForEachEnemyInCircle,
         Dash, ResetAttack, AddAbilityOverride, RemoveSelf, AddModifier, RemoveModifier, RemoveAbilityOverride,
-        AddShield, Channel, ReadBuff, RemoveBuff, CreateArea, ForEachEnemyInSector, Heal, ResetCooldown, Blink, SpawnUnit, Wait, CheckTeam, Cleanse
+        AddShield, Channel, ReadBuff, RemoveBuff, CreateArea, ForEachEnemyInSector, Heal, ResetCooldown, Blink, SpawnUnit, Wait, CheckTeam, Cleanse, CreateLink
     }
 
     public enum BuffAttribute { StackCount }
@@ -320,6 +293,9 @@ namespace Moba.Battle
         internal readonly int AbilityId;
         internal readonly AbilitySlot Slot;
         internal readonly ProjectileDefinition Projectile;
+        internal readonly string Origin, Direction;
+        internal readonly int Count, AngleDegrees;
+        internal readonly bool ShareHits;
         internal readonly AreaDefinition Area;
         internal readonly int[] Children;
         internal readonly AbilityVariableDefinition[] Inputs, Variables;
@@ -333,7 +309,7 @@ namespace Moba.Battle
         internal readonly FixedPoint OverflowShieldRatio;
         internal readonly int OverflowShieldCap;
         internal readonly string Center, Exclude, Caster;
-        internal readonly FixedPoint Radius, Duration, MinInterval;
+        internal readonly FixedPoint Radius, Duration, MinInterval, LinkRange;
         internal readonly int OnApplied, OnKill;
         internal readonly int SummonId, MaxCount;
         internal readonly bool RemoveOnOwnerDeath;
@@ -362,13 +338,15 @@ namespace Moba.Battle
             FixedPoint duration = default, int onEnter = 0, int onExit = 0, DamageKind damageKind = default,
             int onApplied = 0, int onKill = 0, FixedPoint minInterval = default, string distanceOutput = null, string slot = null,
             int summonId = 0, string position = null, int maxCount = 0, bool removeOnOwnerDeath = false, AbilityVariableDefinition[] attributeOverrides = null,
-            int condition = 0, string team = null, FixedPoint overflowShieldRatio = default, int overflowShieldCap = 0)
+            int condition = 0, string team = null, FixedPoint overflowShieldRatio = default, int overflowShieldCap = 0,
+            string origin = null, string direction = null, int count = 0, int angleDegrees = 0, bool shareHits = false, FixedPoint linkRange = default)
         {
             Id = id;
             Kind = Parse<AbilityNodeKind>(type);
             if (Kind != AbilityNodeKind.AddShield && (shieldType != null || onAbsorb != 0 || onBreak != 0)
                 || Kind is not (AbilityNodeKind.Dash or AbilityNodeKind.Channel) && onStart != 0
-                || (Kind == AbilityNodeKind.CreateBuff) != (buff != null)
+                || (Kind is AbilityNodeKind.CreateBuff or AbilityNodeKind.CreateLink) != (buff != null)
+                || (Kind == AbilityNodeKind.CreateLink ? linkRange <= 0 || binding != BuffLifetimeBinding.None : linkRange != 0)
                 || binding != BuffLifetimeBinding.None && (buff == null || buff.MergeSameSource)
                 || binding == BuffLifetimeBinding.Area && buff.TickCount > 0
                 || (Kind is AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff) != (lookupBuffId > 0)
@@ -386,7 +364,13 @@ namespace Moba.Battle
                 || Kind != AbilityNodeKind.Loop && limit != 0
                 || Kind != AbilityNodeKind.Dash && speed != 0
                 || Kind != AbilityNodeKind.SpawnUnit && (summonId != 0 || maxCount != 0 || position != null || removeOnOwnerDeath || attributeOverrides != null)
-                || Kind is not (AbilityNodeKind.ForEachEnemyInCircle or AbilityNodeKind.ForEachEnemyInSector) && (center != null || exclude != null || radius != 0))
+                || Kind is not (AbilityNodeKind.ForEachEnemyInCircle or AbilityNodeKind.ForEachEnemyInSector) &&
+                    (center != null || radius != 0 || exclude != null && projectile == null)
+                || projectile == null && (origin != null || direction != null || count != 0 || angleDegrees != 0 || shareHits)
+                || count < 0 || count > BattleProjectileSystem.MaxPerUnit || angleDegrees < 0 || angleDegrees > 360
+                || count <= 1 && (angleDegrees != 0 || shareHits)
+                || projectile != null && projectile.Type != ProjectileType.Linear && (count > 1 || exclude != null)
+                || projectile?.Type == ProjectileType.Tracking && direction != null)
             {
                 throw new InvalidDataException($"节点 {id} 的参数或引用与类型 {Kind} 不匹配。");
             }
@@ -411,6 +395,7 @@ namespace Moba.Battle
             Center = center;
             Exclude = exclude;
             Radius = radius;
+            LinkRange = linkRange;
             Duration = duration;
             OnApplied = onApplied;
             OnKill = onKill;
@@ -462,6 +447,11 @@ namespace Moba.Battle
             }
             TickInterval = tickInterval;
             Projectile = projectile;
+            Origin = origin;
+            Direction = direction;
+            Count = Math.Max(1, count);
+            AngleDegrees = angleDegrees;
+            ShareHits = shareHits;
             Area = area;
             DamageType = damageType;
             Penetration = penetration;
@@ -481,31 +471,76 @@ namespace Moba.Battle
 
     }
 
-    /// <summary>Buff 回调入口。枚举顺序对应 BuffGraphConfig 的序列。</summary>
+    /// <summary>Buff 图各入口均可读 Caster（Target，施加者）、Owner（Target，持有者）、StackCount（Number，当前层数）、输入和局部变量。额外参数只在本次回调中可读。枚举顺序对应 BuffGraphConfig 的序列。</summary>
     public enum BuffCallback
     {
-        /// <summary>OnCreate 只在新实例登记且初始层数已写入后执行一次。</summary>
+        /// <summary>新实例登记后执行一次，StackCount 为 1。无额外参数。</summary>
         BuffCreateSeq,
-        /// <summary>OnApply 在首次施加和每次同源合并时执行，包括满层重施。</summary>
+        /// <summary>首次施加和每次同源合并后执行，包括满层重施。StackCount 是施加后的层数。无额外参数。</summary>
         BuffApplySeq,
-        /// <summary>OnStackChanged 在层数变化后执行，StackCount 为新的总层数。</summary>
+        /// <summary>层数变化后触发。PreviousStackCount（Number）是旧层数，StackCount 是新层数。</summary>
         BuffStackChangedSeq,
-        /// <summary>OnTick 在周期到达时执行，只有该入口能读取 TickIndex。</summary>
+        /// <summary>每个周期到达时触发。TickIndex（Number）是从 1 开始的周期序号。</summary>
         BuffTickSeq,
-        /// <summary>OnRemove 在实例移除时执行，只有该入口能读取 RemoveReason。</summary>
+        /// <summary>实例移除时触发。RemoveReason（Number）是 BuffRemoveReason 枚举值，StackCount 为移除前的层数。</summary>
         BuffRemoveSeq,
-        /// <summary>OnBasicAttackRecoveryStart 在普攻出手逻辑完成、进入后摇前触发。此时仍可读取本击目标、攻击力和覆盖来源。</summary>
+        /// <summary>普攻出手后、进入后摇前触发，不等待命中。AttackTarget（Target）是攻击目标，AttackDamage（Number）是出手攻击力。仅本击使用当前 Buff 授予的普攻时 IsOverride（Number）为 1，否则为 0。</summary>
         BuffBasicAttackRecoveryStartSeq,
-        /// <summary>仅由 CreateBuff 的推行实例在持有者撞墙时触发。</summary>
+        /// <summary>推行中撞墙时触发。Owner 指向被推者。无额外参数。</summary>
         BuffWallHitSeq,
-        /// <summary>OnBasicAttackHit 在持有者的普攻被接受并完成护盾与生命结算后执行。</summary>
+        /// <summary>普攻结算后触发。HitTarget（Target）是命中目标。RawDamage、HealthLost、ShieldAbsorbed（均为 Number）分别是原始伤害、实际扣血、护盾吸收量。全额吸收仍触发。</summary>
         BuffBasicAttackHitSeq,
+        /// <summary>持有者提交技能后、执行效果前触发。AbilityId（Number）是本次技能 ID。仅使用当前 Buff 授予的技能时 IsOverride（Number）为 1，否则为 0。</summary>
         BuffAbilityCommitSeq,
-        BuffDamageTakenSeq
+        /// <summary>持有者受伤结算后触发，包含护盾全额吸收。Attacker（Target）是伤害来源，HealthLost（Number）是实际扣血。周期或派生伤害的 IsDirect（Number）为 0，其他伤害为 1。</summary>
+        OnDamageTakenSeq
     }
 
     public sealed class BuffGraphDefinition : GraphDefinition
     {
+        // 声明顺序和 BuffGraph 对应入口的实参一致。编译期按名称绑定，执行时直接读变量下标。
+        private static readonly AbilityVariableDefinition[] StackChanged = { new("PreviousStackCount", AbilityVariableType.Number) };
+        private static readonly AbilityVariableDefinition[] TickParameters = { new("TickIndex", AbilityVariableType.Number) };
+        private static readonly AbilityVariableDefinition[] Removed = { new("RemoveReason", AbilityVariableType.Number) };
+        private static readonly AbilityVariableDefinition[] AbilityCommit =
+        {
+            new("IsOverride", AbilityVariableType.Number), new("AbilityId", AbilityVariableType.Number)
+        };
+        private static readonly AbilityVariableDefinition[] DamageTaken =
+        {
+            new("Attacker", AbilityVariableType.Target), new("HealthLost", AbilityVariableType.Number), new("IsDirect", AbilityVariableType.Number)
+        };
+        private static readonly AbilityVariableDefinition[] AttackHit =
+        {
+            new("HitTarget", AbilityVariableType.Target), new("RawDamage", AbilityVariableType.Number),
+            new("HealthLost", AbilityVariableType.Number), new("ShieldAbsorbed", AbilityVariableType.Number)
+        };
+        private static readonly AbilityVariableDefinition[] AttackRecovery =
+        {
+            new("IsOverride", AbilityVariableType.Number), new("AttackTarget", AbilityVariableType.Target), new("AttackDamage", AbilityVariableType.Number)
+        };
+        internal static readonly AbilityVariableDefinition[] ShieldAbsorb =
+        {
+            new("Attacker", AbilityVariableType.Target), new("IncomingDirection", AbilityVariableType.Vector),
+            new("AbsorbedDamage", AbilityVariableType.Number), new("IsBasicAttack", AbilityVariableType.Number), new("IsDerived", AbilityVariableType.Number)
+        };
+
+        internal static AbilityVariableDefinition[] Parameters(BuffCallback? callback, GraphScope scope = GraphScope.Buff) =>
+            scope == GraphScope.ShieldAbsorb ? ShieldAbsorb : callback switch
+            {
+                BuffCallback.BuffStackChangedSeq => StackChanged,
+                BuffCallback.BuffTickSeq => TickParameters,
+                BuffCallback.BuffRemoveSeq => Removed,
+                BuffCallback.BuffAbilityCommitSeq => AbilityCommit,
+                BuffCallback.OnDamageTakenSeq => DamageTaken,
+                BuffCallback.BuffBasicAttackHitSeq => AttackHit,
+                BuffCallback.BuffBasicAttackRecoveryStartSeq => AttackRecovery,
+                _ => Array.Empty<AbilityVariableDefinition>()
+            };
+
+        public static IReadOnlyList<AbilityVariableDefinition> CallbackVariables(BuffCallback? callback, GraphScope scope) =>
+            Parameters(callback, scope);
+
         public int Id { get; }
         internal readonly GraphValue[] Defaults;
         internal readonly FixedPoint Duration, TickInterval;
@@ -514,7 +549,7 @@ namespace Moba.Battle
         internal readonly BattleStatusKind? Control;
         internal readonly BattleTagContainer Tags;
         internal bool ScalesWithTenacity => Control is BattleStatusKind.Root or BattleStatusKind.Silence or BattleStatusKind.Disarm
-            or BattleStatusKind.Stun or BattleStatusKind.Taunt or BattleStatusKind.Fear;
+            or BattleStatusKind.Stun or BattleStatusKind.Taunt or BattleStatusKind.Fear or BattleStatusKind.Sleep or BattleStatusKind.Charm;
 
         public BuffGraphDefinition(AbilityVariableDefinition[] variables, AbilityVariableDefinition[] inputs,
             int[][] sequences, AbilityNodeDefinition[] nodes, int id, FixedPoint duration, FixedPoint tickInterval,
@@ -588,6 +623,7 @@ namespace Moba.Battle
     public abstract class GraphDefinition
     {
         private readonly GraphNode[][] _sequences;
+        internal int ParameterCount { get; private set; }
         private readonly int _settlementStart = -1;
         private readonly HashSet<(string Name, AbilityVariableType Type)> _ownerReferences, _overrideReferences;
         internal readonly AbilityVariableDefinition[] Variables, Inputs;
@@ -628,7 +664,8 @@ namespace Moba.Battle
             }
         }
 
-        internal bool HasCallback(BuffCallback entry) => _sequences[(int)entry].Length != 0;
+        internal GraphNode[] Sequence(BuffCallback entry) => _sequences[(int)entry];
+        internal bool HasCallback(BuffCallback entry) => Sequence(entry).Length != 0;
 
         internal AbilityNodeDefinition FindBuff(int id)
         {
@@ -755,6 +792,8 @@ namespace Moba.Battle
                 byId.Add(data.Id, data);
                 if (data.Projectile != null)
                 {
+                    if (attackType.HasValue && data.Projectile.Type != ProjectileType.Tracking)
+                        throw new InvalidDataException("普攻只能发射追踪弹。");
                     _projectiles ??= new Dictionary<int, ProjectileDefinition>();
                     _projectiles[data.Projectile.Id] = data.Projectile;
                 }
@@ -763,6 +802,8 @@ namespace Moba.Battle
                     _areas ??= new Dictionary<int, AreaDefinition>();
                     _areas[data.Area.Id] = data.Area;
                 }
+                if (data.Kind == AbilityNodeKind.CreateLink && targetType != AbilityTargetType.EnemyPair)
+                    throw new InvalidDataException("CreateLink 需要双目标技能。");
                 if (data.Kind == AbilityNodeKind.Blink)
                 {
                     if (buff || attackType.HasValue || targetType is not (AbilityTargetType.Point or AbilityTargetType.Self))
@@ -822,6 +863,7 @@ namespace Moba.Battle
             var order = new Dictionary<int, int>();
             var stack = new HashSet<int>();
             int budget = 0;
+            int projectileCount = 0;
 
             // 同一段配置可由不同创建节点复用。每条入口按自己的可见变量编译，不能串用另一条入口的槽位。
             GraphNode Link(int id, GraphSlots slots, int multiplier, bool allowRunning = false)
@@ -835,6 +877,7 @@ namespace Moba.Battle
                     throw new InvalidDataException($"节点 {id} 形成环，请使用 Loop。");
                 }
                 if (!order.ContainsKey(id)) order.Add(id, order.Count + 1);
+                ParameterCount = Math.Max(ParameterCount, slots.ParameterCount);
                 budget += multiplier;
                 if (budget > 512 || stack.Count > 32)
                 {
@@ -959,29 +1002,41 @@ namespace Moba.Battle
                 {
                     if (data.OnAbsorb != 0)
                     {
-                        shield.OnAbsorb = Link(data.OnAbsorb, slots.WithScope(GraphScope.ShieldAbsorb), multiplier);
+                        shield.OnAbsorb = new[] { Link(data.OnAbsorb, slots.WithScope(GraphScope.ShieldAbsorb), multiplier) };
                     }
                     if (data.OnBreak != 0)
                     {
-                        shield.OnBreak = Link(data.OnBreak, slots.WithScope(GraphScope.Buff), multiplier);
+                        shield.OnBreak = new[] { Link(data.OnBreak, slots.WithScope(GraphScope.Buff), multiplier) };
                     }
                 }
                 if (node is CreateProjectileNode launch)
                 {
+                    // 子弹道可以挂效果，但不能再生成下一层弹道。
+                    int depth = 0;
+                    foreach (int ancestor in stack)
+                    {
+                        if (byId[ancestor].Projectile != null && ++depth > 2)
+                            throw new InvalidDataException("弹道最多分裂一次。");
+                    }
+                    int shots = multiplier * data.Count;
+                    projectileCount += shots;
+                    if (projectileCount > BattleProjectileSystem.MaxPerUnit)
+                        throw new InvalidDataException("单次施法的弹道数量超过单位上限。");
                     var projectile = new GraphSlots(GraphScope.Projectile, data.Variables, data.Inputs, Variables);
                     if (data.OnLaunch != 0)
                     {
-                        launch.OnLaunch = Link(data.OnLaunch, projectile, multiplier);
+                        launch.OnLaunch = Link(data.OnLaunch, projectile, shots);
                     }
                     if (data.OnDestroy != 0)
                     {
-                        launch.OnDestroy = Link(data.OnDestroy, projectile, multiplier);
+                        launch.OnDestroy = Link(data.OnDestroy, projectile.WithScope(GraphScope.ProjectileDestroy), shots);
                     }
                     if (data.OnHit != 0)
                     {
                         launch.SettleHit = NeedsSettlement(data.OnHit);
                         var scope = launch.SettleHit ? GraphScope.ProjectileSettlement : GraphScope.ProjectileHit;
-                        launch.OnHit = Link(data.OnHit, new GraphSlots(scope, data.Variables, data.Inputs, Variables), multiplier);
+                        int contacts = Math.Max(1, data.Projectile.Limit) * (data.Projectile.Type == ProjectileType.Returning ? 2 : 1);
+                        launch.OnHit = Link(data.OnHit, new GraphSlots(scope, data.Variables, data.Inputs, Variables), shots * contacts);
                     }
                 }
                 int repeats = node is LoopNode ? data.Limit : node is CircleNode ? BattleSeat.Capacity : 1;
@@ -1016,7 +1071,7 @@ namespace Moba.Battle
                 }
                 // 先标记访问，环路由 Link 报错。共享子图要为每个弹道入口复用同一结论。
                 settlement[id] = false;
-                return settlement[id] = data.Kind is AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff or AbilityNodeKind.Cleanse ||
+                return settlement[id] = data.Kind is AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff or AbilityNodeKind.Cleanse or AbilityNodeKind.CreateLink ||
                     !attackType.HasValue && data.Kind == AbilityNodeKind.ReadAttribute && data.Source == "Target1" &&
                     data.Attribute is nameof(BattleAttributeId.Health) or nameof(BattleAttributeId.MaxHealth) ||
                     Array.Exists(data.Children, NeedsSettlement);
@@ -1027,7 +1082,7 @@ namespace Moba.Battle
             _sequences = new GraphNode[sequences.Length][];
             for (int i = 0; i < sequences.Length; ++i)
             {
-                var scope = buff ? BuffScope((BuffCallback)i) : (AbilityCallback)i switch
+                var scope = buff ? GraphScope.Buff : (AbilityCallback)i switch
                 {
                     AbilityCallback.AbilityWindupEndSeq => GraphScope.WindupEnd,
                     _ => GraphScope.Ability
@@ -1038,9 +1093,10 @@ namespace Moba.Battle
                     _sequences[i] = Array.Empty<GraphNode>();
                     continue;
                 }
-                var slots = scope == defaults.Scope ? defaults : new GraphSlots(scope, Variables, Inputs,
+                BuffCallback? callback = buff ? (BuffCallback)i : null;
+                var slots = !buff && scope == defaults.Scope ? defaults : new GraphSlots(scope, Variables, Inputs,
                     basicAttack: attackType.HasValue, ownerReferences: _ownerReferences,
-                    overrideReferences: _overrideReferences);
+                    overrideReferences: _overrideReferences, callback: callback);
                 var sequence = _sequences[i] = new GraphNode[ids.Length];
                 for (int j = 0; j < ids.Length; ++j)
                 {
@@ -1092,20 +1148,6 @@ namespace Moba.Battle
             BuildHash(value => hash = unchecked((hash ^ (ulong)value) * 1099511628211UL), order);
             _compiledHash = unchecked((long)hash);
         }
-
-        public static GraphScope BuffScope(BuffCallback callback) => callback switch
-        {
-            BuffCallback.BuffCreateSeq => GraphScope.BuffCreate,
-            BuffCallback.BuffStackChangedSeq => GraphScope.BuffStackChanged,
-            BuffCallback.BuffBasicAttackHitSeq => GraphScope.BuffBasicAttackHit,
-            BuffCallback.BuffDamageTakenSeq => GraphScope.BuffDamageTaken,
-            BuffCallback.BuffAbilityCommitSeq => GraphScope.BuffAbilityCommit,
-            BuffCallback.BuffTickSeq => GraphScope.BuffTick,
-            BuffCallback.BuffWallHitSeq => GraphScope.WallHit,
-            BuffCallback.BuffRemoveSeq => GraphScope.BuffRemove,
-            BuffCallback.BuffBasicAttackRecoveryStartSeq => GraphScope.BuffBasicAttackRecoveryStart,
-            _ => GraphScope.Buff
-        };
 
         private readonly long _compiledHash;
 
@@ -1168,6 +1210,11 @@ namespace Moba.Battle
                     add(shot.Width.Raw);
                     add(shot.BounceRadius.Raw);
                     add(shot.Limit);
+                    Text(n.Origin);
+                    Text(n.Direction);
+                    add(n.Count);
+                    add(n.AngleDegrees);
+                    add(n.ShareHits ? 1 : 0);
                 }
                 if (n.Area is AreaDefinition area)
                 {
@@ -1205,6 +1252,7 @@ namespace Moba.Battle
                 Text(n.Center);
                 Text(n.Exclude);
                 add(n.Radius.Raw);
+                if (n.Kind == AbilityNodeKind.CreateLink) add(n.LinkRange.Raw);
                 add(n.Duration.Raw);
                 if (n.Kind == AbilityNodeKind.Heal)
                 {

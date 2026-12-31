@@ -65,6 +65,7 @@ namespace Moba.Battle
             AbilityNodeKind.ReadPosition => new ReadPositionNode(data, slots),
             AbilityNodeKind.VectorLength => new VectorLengthNode(data, slots),
             AbilityNodeKind.CreateProjectile => new CreateProjectileNode(data, slots, directional),
+            AbilityNodeKind.CreateLink => new CreateLinkNode(data, slots),
             AbilityNodeKind.CreateBuff => new CreateBuffNode(data, slots),
             AbilityNodeKind.ReadBuff => new ReadBuffNode(data, slots),
             AbilityNodeKind.RemoveBuff => new RemoveBuffNode(data, slots),
@@ -97,7 +98,7 @@ namespace Moba.Battle
             {
                 GraphScope.Ability or GraphScope.WindupEnd or GraphScope.DashHit or GraphScope.ChannelTick
                     or GraphScope.DamageApplied or GraphScope.KillConfirmed or GraphScope.Settlement or GraphScope.AreaCondition or GraphScope.AreaEnter or GraphScope.AreaExit or GraphScope.AreaDestroy => typeof(AbilityContext),
-                GraphScope.Projectile or GraphScope.ProjectileHit or GraphScope.ProjectileSettlement => typeof(ProjectileContext),
+                GraphScope.Projectile or GraphScope.ProjectileDestroy or GraphScope.ProjectileHit or GraphScope.ProjectileSettlement => typeof(ProjectileContext),
                 _ => typeof(BuffContext)
             };
             if (contextType != typeof(TContext))
@@ -460,6 +461,23 @@ namespace Moba.Battle
         }
     }
 
+    internal sealed class CreateLinkNode : GraphNode<AbilityContext>
+    {
+        internal CreateLinkNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
+        {
+            var buff = data.Buff;
+            if (slots.Scope != GraphScope.Settlement || buff.MergeSameSource || buff.Control.HasValue ||
+                buff.TickCount != 0 || buff.Inputs.Length != 1 || buff.Inputs[0].Name != "Partner" ||
+                buff.Inputs[0].Type != AbilityVariableType.Target)
+                throw new InvalidDataException("链接需要定时独立的非控制 Buff，声明唯一目标输入 Partner。");
+        }
+
+        protected override bool Execute(AbilityContext context) =>
+            context.Resolve(context.Target.EntityId, out var first) &&
+            context.Resolve(context.Target.SecondEntityId, out var second) &&
+            context.Battle.GetSystem<BattleBuffSystem>().CreateLink(this, context, first, second);
+    }
+
     internal sealed class CreateBuffNode : GraphNode
     {
         private readonly GraphInputs _inputs;
@@ -470,7 +488,8 @@ namespace Moba.Battle
         internal CreateBuffNode(AbilityNodeDefinition data, GraphSlots slots) : base(data)
         {
             _inSettlement = slots.Scope is GraphScope.Settlement or GraphScope.ProjectileSettlement;
-            if (slots.Scope is not (GraphScope.WindupEnd or GraphScope.Projectile or GraphScope.ProjectileHit or GraphScope.DashHit or GraphScope.WallHit
+            if (slots.Callback != BuffCallback.BuffWallHitSeq && slots.Scope is not (GraphScope.WindupEnd or GraphScope.Projectile
+                or GraphScope.ProjectileDestroy or GraphScope.ProjectileHit or GraphScope.DashHit
                 or GraphScope.Settlement or GraphScope.ProjectileSettlement or GraphScope.DamageApplied or GraphScope.AreaEnter or GraphScope.AreaDestroy)
                 || data.Binding == BuffLifetimeBinding.Area && (slots.Scope != GraphScope.AreaEnter || data.Source != "AreaTarget")
                 || data.Binding == BuffLifetimeBinding.Action && slots.Scope is not (GraphScope.WindupEnd or GraphScope.DashHit))
@@ -507,33 +526,64 @@ namespace Moba.Battle
         }
     }
 
-    internal sealed class CreateProjectileNode : GraphNode<AbilityContext>
+    internal sealed class CreateProjectileNode : GraphNode
     {
         internal GraphNode OnLaunch, OnHit, OnDestroy;
         internal bool SettleHit;
         private readonly GraphInputs _inputs;
+        private readonly Func<GraphContext, GraphValue> _origin, _direction, _exclude;
+        private readonly FixedVector2[] _rotations;
 
-        internal CreateProjectileNode(AbilityNodeDefinition data, GraphSlots slots, bool directional) : base(data, slots)
+        internal CreateProjectileNode(AbilityNodeDefinition data, GraphSlots slots, bool directional) : base(data)
         {
-            if (slots.Scope != GraphScope.WindupEnd)
-            {
-                throw new InvalidDataException("请在技能前摇结束入口创建弹道。");
-            }
-            if (data.Projectile.Type == ProjectileType.Tracking ? data.OnHit == 0 : !directional)
-            {
-                throw new InvalidDataException("追踪弹需要 OnHit，直线弹和回旋弹需要方向目标。");
-            }
+            bool child = slots.Scope is GraphScope.ProjectileHit or GraphScope.ProjectileSettlement or GraphScope.ProjectileDestroy;
+            if (slots.Scope != GraphScope.WindupEnd && !child)
+                throw new InvalidDataException("请在前摇结束、弹道命中或销毁时创建弹道。");
+            if (child && data.Projectile.Type != ProjectileType.Linear)
+                throw new InvalidDataException("子弹道需要使用直线弹。");
+            if (data.Projectile.Type == ProjectileType.Tracking ? data.OnHit == 0 :
+                !directional && !child && data.Direction == null)
+                throw new InvalidDataException("追踪弹需要单体目标和 OnHit，直线弹和回旋弹需要方向。");
+
             _inputs = new GraphInputs(data, slots);
+            if (data.Origin != null) _origin = slots.Read(data.Origin, AbilityVariableType.Vector);
+            if (data.Direction != null) _direction = slots.Read(data.Direction, AbilityVariableType.Vector);
+            if (data.Exclude != null) _exclude = slots.Read(data.Exclude, AbilityVariableType.Target);
+            if (data.AngleDegrees == 0) return;
+
+            // 和扇形技能一样，加载时量化角度，战斗中只做定点旋转。整圆不重复首尾方向。
+            _rotations = new FixedVector2[data.Count];
+            int intervals = data.AngleDegrees == 360 ? data.Count : data.Count - 1;
+            for (int i = 0; i < data.Count; ++i)
+            {
+                double radians = data.AngleDegrees * (i / (double)intervals - 0.5) * Math.PI / 180;
+                _rotations[i] = new FixedVector2((FixedPoint)Math.Round(Math.Cos(radians), 4), (FixedPoint)Math.Round(Math.Sin(radians), 4));
+            }
         }
 
-        protected override bool Execute(AbilityContext context)
+        internal FixedVector2 Rotate(FixedVector2 direction, int index)
         {
-            // 跨帧连发时目标可能已经死亡或离场。发射帧不会推进弹道，不能留下无效目标引用。
-            if (Data.Projectile.Type == ProjectileType.Tracking && context.Battle.Time != context.Origin.CommitTime &&
-                (!context.Resolve(context.Target.EntityId, out var target) || !BattleTargetRules.IsSelectable(target)))
+            if (_rotations == null) return direction;
+            var r = _rotations[index];
+            return new FixedVector2(direction.X * r.X - direction.Y * r.Y, direction.X * r.Y + direction.Y * r.X).Normalized;
+        }
+
+        internal override bool Execute(GraphContext context)
+        {
+            var cast = context.Cast;
+            bool tracking = Data.Projectile.Type == ProjectileType.Tracking;
+            if (tracking && context.Battle.Time != context.Origin.CommitTime &&
+                (!context.Resolve(cast.Target.EntityId, out var target) || !BattleTargetRules.IsSelectable(target)))
                 return false;
-            return _inputs.TryCapture(context, out var inputs) &&
-                context.Battle.GetSystem<BattleProjectileSystem>().CreateProjectile(context, this, inputs);
+
+            var parent = context as ProjectileContext;
+            var origin = _origin != null ? _origin(context).Vector : parent == null ? context.Caster.Transform.Position :
+                parent.HitTarget.IsValid ? parent.HitPosition : parent.EndPosition;
+            var direction = parent?.TravelDirection ?? (tracking ? context.Caster.Transform.Direction : cast.Target.Vector);
+            if (_direction != null && !FixedVector2.TryNormalize(_direction(context).Vector, out direction)) return false;
+            var exclude = _exclude == null ? default : _exclude(context).Target;
+            return BattleMovementCodec.InMap(origin) && _inputs.TryCapture(context, out var inputs) &&
+                context.Battle.GetSystem<BattleProjectileSystem>().CreateProjectile(cast, this, inputs, origin, direction, exclude);
         }
     }
 
@@ -862,7 +912,7 @@ namespace Moba.Battle
     {
         internal AddAbilityOverrideNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
-            if (slots.Scope == GraphScope.BuffRemove)
+            if (slots.Callback == BuffCallback.BuffRemoveSeq)
             {
                 throw new InvalidDataException("OnRemove 中的 Buff 已经移除，不能再添加技能覆盖。");
             }
@@ -876,7 +926,7 @@ namespace Moba.Battle
     {
         internal RemoveAbilityOverrideNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
-            if (slots.Scope == GraphScope.BuffRemove)
+            if (slots.Callback == BuffCallback.BuffRemoveSeq)
             {
                 throw new InvalidDataException("进入 OnRemove 前已撤销技能覆盖，不能再执行 RemoveAbilityOverride。");
             }
@@ -893,7 +943,7 @@ namespace Moba.Battle
 
         internal AddModifierNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
-            if (slots.Scope == GraphScope.BuffRemove)
+            if (slots.Callback == BuffCallback.BuffRemoveSeq)
             {
                 throw new InvalidDataException("OnRemove 中的 Buff 已经移除，不能再添加属性修正。");
             }
@@ -929,7 +979,7 @@ namespace Moba.Battle
     {
         internal RemoveModifierNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
-            if (slots.Scope == GraphScope.BuffRemove)
+            if (slots.Callback == BuffCallback.BuffRemoveSeq)
             {
                 throw new InvalidDataException("进入 OnRemove 前已撤销全部修正，不能再执行 RemoveModifier。");
             }
@@ -953,7 +1003,7 @@ namespace Moba.Battle
     {
         internal RemoveSelfNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
-            if (slots.Scope == GraphScope.BuffRemove)
+            if (slots.Callback == BuffCallback.BuffRemoveSeq)
             {
                 throw new InvalidDataException("OnRemove 中的 Buff 已经移除，不能再执行 RemoveSelf。");
             }
@@ -971,11 +1021,14 @@ namespace Moba.Battle
     {
         private readonly BattleShieldType _type;
         private readonly GraphExpression _amount;
-        internal GraphNode OnAbsorb, OnBreak;
+        /// <summary>护盾吸收时提供 Attacker（Target）、IncomingDirection（Vector）、AbsorbedDamage（Number），以及取值 0 或 1 的 IsBasicAttack 和 IsDerived（Number）。</summary>
+        internal GraphNode[] OnAbsorb;
+        /// <summary>本盾耗尽时执行。沿用 Buff 通用上下文，不带 OnAbsorb 的参数。</summary>
+        internal GraphNode[] OnBreak;
 
         internal AddShieldNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
-            if (slots.Scope != GraphScope.BuffCreate)
+            if (slots.Callback != BuffCallback.BuffCreateSeq)
             {
                 throw new InvalidDataException("AddShield 需要 Buff 图的 OnCreate 入口。");
             }
@@ -1018,11 +1071,15 @@ namespace Moba.Battle
 
     internal sealed class HealNode : ExpressionNode
     {
-        private readonly Func<GraphContext, GraphValue> _target;
+        private readonly Func<GraphContext, GraphValue> _target, _hitTarget;
 
         internal HealNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
             _target = slots.Read(data.Source, AbilityVariableType.Target);
+            if (slots.Callback == BuffCallback.BuffBasicAttackHitSeq)
+            {
+                _hitTarget = slots.Read("HitTarget", AbilityVariableType.Target);
+            }
         }
 
         internal override bool Execute(GraphContext context)
@@ -1036,11 +1093,10 @@ namespace Moba.Battle
             if (amount > 0)
             {
                 BattleEvent? hit = null;
-                if (context is BuffContext buff && buff.EventData is BuffAttackHit attack && buff.Cast != null &&
-                    context.Resolve(attack.Result.Request.Target, out var enemy))
+                if (_hitTarget != null && context.Cast != null && context.Resolve(_hitTarget(context).Target, out var enemy))
                 {
                     hit = new BattleEvent(BattleEventType.SkillHit, enemy.Id, 0, context.Caster.Id, context.Origin.ActionSequence,
-                        buff.Cast.Spec.Slot, enemy.Transform.Position, abilityId: context.Origin.AbilityId);
+                        context.Cast.Spec.Slot, enemy.Transform.Position, abilityId: context.Origin.AbilityId);
                 }
                 context.Battle.GetSystem<BattleSettlementSystem>().Enqueue(new BattleHealRequest(context.Origin, target.Id, amount), hit, Data);
             }

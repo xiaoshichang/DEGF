@@ -17,20 +17,23 @@ namespace Moba.Battle
         internal GraphValue(AbilityVariableType type) : this() => Type = type;
     }
 
-    // 对外提供只读视图。写入只经由编译好的节点输出完成。
+    // 对外提供只读视图。回调参数临时追加在局部变量之后。
     public readonly struct GraphVariables
     {
         private readonly AbilityVariableDefinition[] _definitions;
         private readonly GraphValue[] _values;
-        public int Count => _definitions.Length;
-        public AbilityVariableDefinition Definition(int index) => _definitions[index];
+        private readonly AbilityVariableDefinition[] _parameters;
+
+        public int Count => _definitions.Length + _parameters.Length;
+        public AbilityVariableDefinition Definition(int index) =>
+            index < _definitions.Length ? _definitions[index] : _parameters[index - _definitions.Length];
         public GraphValue this[int index] => _values[index];
 
         internal int Index(string name)
         {
-            for (int i = 0; i < _definitions.Length; ++i)
+            for (int i = 0; i < Count; ++i)
             {
-                if (_definitions[i].Name == name)
+                if (Definition(i).Name == name)
                 {
                     return i;
                 }
@@ -38,11 +41,16 @@ namespace Moba.Battle
             throw new InvalidOperationException($"未找到已绑定的变量 {name}。");
         }
 
-        internal GraphVariables(AbilityVariableDefinition[] definitions, GraphValue[] values)
+        internal GraphVariables(AbilityVariableDefinition[] definitions, GraphValue[] values, AbilityVariableDefinition[] parameters = null)
         {
             _definitions = definitions;
             _values = values;
+            _parameters = parameters ?? Array.Empty<AbilityVariableDefinition>();
         }
+
+        internal Span<GraphValue> Arguments => _values.AsSpan(_definitions.Length, _parameters.Length);
+
+        internal GraphVariables WithParameters(AbilityVariableDefinition[] parameters) => new(_definitions, _values, parameters);
     }
 
     public abstract class GraphContext
@@ -52,16 +60,17 @@ namespace Moba.Battle
         public BattleInstance Battle { get; }
         public BattleEffectContext Origin { get; internal set; }
         public GraphVariables Input { get; }
-        public GraphVariables Variables { get; }
+        public GraphVariables Variables { get; internal set; }
 
         internal GraphContext(BattleInstance battle, BattleUnit caster, BattleEffectContext origin, AbilityVariableDefinition[] variables,
-            AbilityVariableDefinition[] inputs, GraphValue[] values)
+            AbilityVariableDefinition[] inputs, GraphValue[] values, int parameterCount = 0)
         {
             Caster = caster;
             Battle = battle;
             Origin = origin;
             Input = new GraphVariables(inputs, values);
-            _locals = variables.Length == 0 ? Array.Empty<GraphValue>() : new GraphValue[variables.Length];
+            int capacity = variables.Length + parameterCount;
+            _locals = capacity == 0 ? Array.Empty<GraphValue>() : new GraphValue[capacity];
             for (int i = 0; i < variables.Length; ++i)
             {
                 _locals[i] = new GraphValue(variables[i].Type);
@@ -144,6 +153,7 @@ namespace Moba.Battle
         public AbilityInstance OwnerAbility { get; }
         internal override AbilityContext Cast => OwnerAbility.Context;
         public uint ProjectileId { get; }
+        internal FixedVector2 EndPosition;
         public bool IsReturning { get; internal set; }
         public FixedVector2 Direction { get; }
         internal FixedVector2 TravelDirection { get; set; }
@@ -152,13 +162,13 @@ namespace Moba.Battle
         public int HitIndex { get; private set; }
         internal override FixedPoint SearchRange { get; }
 
-        internal ProjectileContext(uint id, AbilityContext source, CreateProjectileNode launch, GraphValue[] inputs)
+        internal ProjectileContext(uint id, AbilityContext source, CreateProjectileNode launch, GraphValue[] inputs, FixedVector2 direction)
             : base(source.Battle, source.Caster, source.Origin, launch.Data.Variables, launch.Data.Inputs, inputs)
         {
             OwnerAbility = source.Instance;
             ProjectileId = id;
             bool tracking = launch.Data.Projectile.Type == ProjectileType.Tracking;
-            Direction = tracking ? source.Caster.Transform.Direction : source.Target.Vector;
+            Direction = direction;
             TravelDirection = Direction;
             SearchRange = tracking ? source.SearchRange : launch.Data.Projectile.Range;
         }
@@ -180,71 +190,6 @@ namespace Moba.Battle
 
     public enum BuffRemoveReason { Expired, Dispelled, Death, Replaced, Consumed, Cancelled, SourceLost }
 
-    // 每种时机只携带本次事件的数据。共用输入、层数和局部变量留在 BuffContext。
-    internal interface IBuffEvent { }
-
-    internal readonly struct BuffTick : IBuffEvent
-    {
-        internal readonly int Index;
-        internal BuffTick(int index) => Index = index;
-    }
-
-    internal readonly struct BuffRemoved : IBuffEvent
-    {
-        internal readonly BuffRemoveReason Reason;
-        internal BuffRemoved(BuffRemoveReason reason) => Reason = reason;
-    }
-
-    internal readonly struct BuffStackChange : IBuffEvent
-    {
-        internal readonly int Previous;
-        internal BuffStackChange(int previous) => Previous = previous;
-    }
-
-    internal readonly struct BuffAttackRelease : IBuffEvent
-    {
-        internal readonly BattleEntityId Target;
-        internal readonly FixedPoint Damage;
-        internal readonly bool IsOverride;
-
-        internal BuffAttackRelease(AbilityContext attack, bool isOverride)
-        {
-            Target = attack.Target.EntityId;
-            Damage = attack.AttackDamage;
-            IsOverride = isOverride;
-        }
-    }
-
-    internal readonly struct BuffAbilityCommit : IBuffEvent
-    {
-        internal readonly int AbilityId;
-        internal readonly bool IsOverride;
-        internal BuffAbilityCommit(int id, bool isOverride) => (AbilityId, IsOverride) = (id, isOverride);
-    }
-
-    internal readonly struct BuffDamageTaken : IBuffEvent
-    {
-        internal readonly BattleDamageResult Result;
-        internal BuffDamageTaken(BattleDamageResult result) => Result = result;
-    }
-
-    internal readonly struct BuffAttackHit : IBuffEvent
-    {
-        internal readonly BattleDamageResult Result;
-        internal BuffAttackHit(BattleDamageResult result) => Result = result;
-    }
-
-    internal readonly struct BuffShieldAbsorb : IBuffEvent
-    {
-        internal readonly BattleDamageRequest Incoming;
-        internal readonly int AbsorbedDamage;
-        internal BuffShieldAbsorb(BattleDamageRequest incoming, int amount)
-        {
-            Incoming = incoming;
-            AbsorbedDamage = amount;
-        }
-    }
-
     public sealed class BuffContext : GraphContext
     {
         public AbilityInstance? OwnerAbility { get; }
@@ -254,33 +199,13 @@ namespace Moba.Battle
         internal BuffInstance Instance { get; set; }
         internal bool RemoveRequested { get; set; }
 
-        // 单次回调的数据由 BuffGraph 压入，退出时恢复。图的变量、输入和层数独立保留。
-        internal IBuffEvent EventData { get; private set; }
-        internal T Event<T>() where T : struct, IBuffEvent => (T)EventData;
-        public int TickIndex => EventData is BuffTick tick ? tick.Index : 0;
-        public BuffRemoveReason RemoveReason => EventData is BuffRemoved removed ? removed.Reason : default;
-
-        internal readonly struct EventScope : System.IDisposable
-        {
-            private readonly BuffContext _owner;
-            private readonly IBuffEvent _previous;
-
-            internal EventScope(BuffContext owner, IBuffEvent data)
-            {
-                _owner = owner;
-                _previous = owner.EventData;
-                owner.EventData = data;
-            }
-
-            public void Dispose() => _owner.EventData = _previous;
-        }
-
         internal override FixedPoint SearchRange { get; }
 
-        internal BuffContext(AbilityVariableDefinition[] variables, AbilityVariableDefinition[] declarations,
+        internal BuffContext(BuffGraphDefinition definition,
             BattleUnit caster, BattleEntityId owner, BattleEffectContext origin, GraphValue[] inputs,
             FixedPoint searchRange, AbilityInstance? ownerAbility = null)
-            : base(ownerAbility.HasValue ? ownerAbility.Value.Context.Battle : caster.Battle, caster, origin, variables, declarations, inputs)
+            : base(ownerAbility.HasValue ? ownerAbility.Value.Context.Battle : caster.Battle, caster, origin,
+                definition.Variables, definition.Inputs, inputs, definition.ParameterCount)
         {
             OwnerAbility = ownerAbility;
             Owner = owner;

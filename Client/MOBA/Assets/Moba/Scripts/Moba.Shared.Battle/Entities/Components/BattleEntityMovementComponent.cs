@@ -92,12 +92,14 @@ namespace Moba.Battle
             StepStart = transform.Position;
             var unit = (BattleUnit)Owner;
             bool fleeing = unit.Controls.TryFear(out var origin);
-            if (PreviewPaused || !_state.CanAdvance && !fleeing)
+            bool charmed = unit.Controls.Charmed && Control == BattleMovementControl.Chase && !_state.RemainingPath.IsEmpty;
+            if (PreviewPaused || !_state.CanAdvance && !fleeing && !charmed)
             {
                 return;
             }
 
-            var total = _state.Speed + _state.Remainder;
+            var speed = charmed ? _state.Speed * FixedPoint.FromRatio(3, 5) : _state.Speed;
+            var total = speed + _state.Remainder;
             var distance = total / BattleInstance.FrameRate;
             _state.Remainder = total - distance * BattleInstance.FrameRate;
 

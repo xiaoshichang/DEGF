@@ -52,7 +52,8 @@ namespace Moba.Editor
         private ref AbilityVariableConfig[] Variables => ref (Buff == null ? ref Graph.Variables : ref Effect.Variables);
         private static readonly string[] SkillEvents = Enum.GetNames(typeof(AbilityCallback));
         private static readonly string[] BuffEvents = Enum.GetNames(typeof(BuffCallback))
-            .Select(name => "On" + name.Substring(4, name.Length - 7)).ToArray();
+            .Select(name => name.Substring(0, name.Length - 3))
+            .Select(name => name.StartsWith("Buff", StringComparison.Ordinal) ? "On" + name.Substring(4) : name).ToArray();
         private string[] Callbacks => Buff == null ? SkillEvents : BuffEvents;
         private string GraphTitle => Buff == null ? nameof(AbilityGraphConfig) : nameof(BuffGraphConfig);
 
@@ -82,7 +83,7 @@ namespace Moba.Editor
         private sealed class NodeSchema
         {
             internal readonly List<(FieldInfo Field, NodeFieldAttribute Options, GUIContent Label)> Fields = new();
-            internal readonly List<(FieldInfo Field, GUIContent Hint)> Ports = new();
+            internal readonly List<(FieldInfo Field, string Hint)> Ports = new();
             internal bool HasChildren;
 
             internal NodeSchema(AbilityNodeKind kind)
@@ -106,8 +107,7 @@ namespace Moba.Editor
                     Fields.Add((field, options, new GUIContent(key, $"{type} · {options.Label}")));
                     if (options.Port)
                     {
-                        var hint = options.Label == field.Name ? null : new GUIContent("", options.Label);
-                        Ports.Add((field, hint));
+                        Ports.Add((field, options.Label));
                     }
                     if (field.Name == nameof(AbilityNodeConfig.Children))
                     {
@@ -142,7 +142,7 @@ namespace Moba.Editor
         private AbilityNodeConfig FindNode(int id) => Nodes.FirstOrDefault(n => n.Id == id);
         protected static AbilityNodeKind Kind(AbilityNodeConfig n) => Enum.Parse<AbilityNodeKind>(n.Type);
         private static bool ReferencesBuff(AbilityNodeConfig node) =>
-            Kind(node) is AbilityNodeKind.CreateBuff or AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff;
+            Kind(node) is AbilityNodeKind.CreateLink or AbilityNodeKind.CreateBuff or AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff;
 
         private static int[] Edges(AbilityNodeConfig n) => n.Children ?? Array.Empty<int>();
         protected static string NodeTitle(AbilityNodeConfig n) => $"#{n.Id:D2} [{n.Type}]";
@@ -204,6 +204,7 @@ namespace Moba.Editor
         private void InspectGraph()
         {
             EditorGUILayout.LabelField(GraphTitle, EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("悬停回调名称或连线点，查看触发时机和参数。", EditorStyles.wordWrappedMiniLabel);
             if (Buff != null)
             {
                 InspectParameters();
@@ -350,7 +351,7 @@ namespace Moba.Editor
             internal AbilityNodeConfig Owner, From, To;
             internal int Callback;
             internal FieldInfo Event;
-            internal GUIContent Hint;
+            internal string Hint;
             internal int Index;
             internal string Label;
             internal Vector2 Start, End;
@@ -658,7 +659,7 @@ namespace Moba.Editor
             }
             foreach (AbilityNodeKind kind in Enum.GetValues(typeof(AbilityNodeKind)))
             {
-                if (Buff != null && kind is AbilityNodeKind.Wait or AbilityNodeKind.Channel or AbilityNodeKind.Dash or AbilityNodeKind.CreateProjectile
+                if (Buff != null && kind is AbilityNodeKind.CreateLink or AbilityNodeKind.Wait or AbilityNodeKind.Channel or AbilityNodeKind.Dash or AbilityNodeKind.CreateProjectile
                     or AbilityNodeKind.ForEachEnemyInCircle or AbilityNodeKind.ForEachEnemyInSector or AbilityNodeKind.ResetCooldown or AbilityNodeKind.ResetAttack or AbilityNodeKind.CreateArea
                     or AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff or AbilityNodeKind.Cleanse or AbilityNodeKind.Blink)
                 {
@@ -971,7 +972,10 @@ namespace Moba.Editor
                 var point = RootPort(callback);
                 int count = Sequence(callback)?.Length ?? 0;
                 style.normal.textColor = count > 0 ? Color.white : new Color(.7f, .74f, .8f);
-                GUI.Label(new Rect(r.x + 6, point.y - 14 * _graphZoom, r.width - 12, 28 * _graphZoom), $"{Callbacks[callback]}   ({count})", style);
+                var row = new Rect(r.x + 6, point.y - 14 * _graphZoom, r.width - 12, 28 * _graphZoom);
+                GUI.Label(row, $"{Callbacks[callback]}   ({count})", style);
+                var (scope, entry) = RootScope(callback);
+                DrawContextHint(row, point, scope, entry, RootTiming(callback));
                 DrawPort(point, RootTint);
             }
         }
@@ -1012,7 +1016,9 @@ namespace Moba.Editor
                     AbilityNodeKind.AddModifier => (string.IsNullOrWhiteSpace(node.Key) ? "" : "{Key}\n") + "{Attribute} · {Operation}\n{Expression}",
                     AbilityNodeKind.RemoveModifier => "移除修正 · {Key}",
                     AbilityNodeKind.RemoveSelf => "移除当前 Buff",
+                    AbilityNodeKind.CreateLink => "双目标链接 · Buff {BuffId} · {LinkRange} m",
                     AbilityNodeKind.CreateBuff => "{Source} → Buff {BuffId}",
+                    AbilityNodeKind.CreateProjectile when node.Count > 1 => "弹道 · {ProjectileId} × {Count} · {AngleDegrees}°",
                     AbilityNodeKind.CreateProjectile => "弹道 · {ProjectileId}",
                     AbilityNodeKind.Loop => "{Expression} · 最多 {Limit} 次",
                     AbilityNodeKind.Branch or AbilityNodeKind.Condition => "{Expression}",
@@ -1039,7 +1045,8 @@ namespace Moba.Editor
         private void DrawCard(AbilityNodeConfig n)
         {
             var r = Box(n);
-            var tint = Kind(n) <= AbilityNodeKind.Condition ? new Color(.48f, .42f, .86f) : new Color(.19f, .53f, .77f);
+            var kind = Kind(n);
+            var tint = kind <= AbilityNodeKind.Condition ? new Color(.48f, .42f, .86f) : new Color(.19f, .53f, .77f);
             bool referencesBuff = ReferencesBuff(n);
             var style = DrawHeader(r, NodeTitle(n), tint, _selectedNode == n.Id || _dragPort?.From == n, referencesBuff ? 71 * _graphZoom : 0);
             if (referencesBuff)
@@ -1074,11 +1081,20 @@ namespace Moba.Editor
                 {
                     var row = new Rect(r.x, port.Start.y - 12 * _graphZoom, r.width - 10, 24 * _graphZoom);
                     GUI.Label(row, port.Label, style);
-                    if (port.Hint != null)
+                    if (port.Event != null)
                     {
-                        // 回调名称和黄色端口共用提示，保持原来的连线命中区域。
+                        DrawContextHint(row, port.Start, PortScope(kind, port.Event.Name), null, port.Hint);
+                    }
+                    else if (port.Label == "OnLand")
+                    {
+                        DrawContextHint(row, port.Start, GraphScope.WindupEnd, null, "冲刺落地，沿用前摇结束时的上下文。");
+                    }
+                    else if (port.Label == "OnTarget")
+                    {
                         row.xMax = port.Start.x + 5;
-                        GUI.Label(row, port.Hint, GUIStyle.none);
+                        string text = $"对每个符合条件的敌人执行，沿用上游上下文。\n{n.Output ?? "Output"} (Target)  当前敌人";
+                        if (!string.IsNullOrEmpty(n.DistanceOutput)) text += $"\n{n.DistanceOutput} (Number)  到查询中心的距离";
+                        GUI.Label(row, new GUIContent("", text), GUIStyle.none);
                     }
                 }
                 DrawPort(port.Start, port.Tint);
@@ -1089,8 +1105,124 @@ namespace Moba.Editor
             }
         }
 
+        // 提示和变量下拉列表共用入口判定。同名端口在不同节点上提供的参数可能不同。
+        private (GraphScope Scope, BuffCallback? Callback) RootScope(int index)
+        {
+            if (Buff != null) return (GraphScope.Buff, (BuffCallback)index);
+            return ((AbilityCallback)index == AbilityCallback.AbilityWindupEndSeq ? GraphScope.WindupEnd : GraphScope.Ability, null);
+        }
+
+        private static GraphScope PortScope(AbilityNodeKind kind, string port) => kind switch
+        {
+            AbilityNodeKind.Damage => port == nameof(AbilityNodeConfig.OnKill) ? GraphScope.KillConfirmed : GraphScope.DamageApplied,
+            AbilityNodeKind.Channel => port == nameof(AbilityNodeConfig.OnTick) ? GraphScope.ChannelTick : GraphScope.Ability,
+            AbilityNodeKind.Dash => port == nameof(AbilityNodeConfig.OnHit) ? GraphScope.DashHit : GraphScope.WindupEnd,
+            AbilityNodeKind.AddShield => port == nameof(AbilityNodeConfig.OnAbsorb) ? GraphScope.ShieldAbsorb : GraphScope.Buff,
+            AbilityNodeKind.CreateArea => port switch
+            {
+                nameof(AbilityNodeConfig.Condition) => GraphScope.AreaCondition,
+                nameof(AbilityNodeConfig.OnEnter) => GraphScope.AreaEnter,
+                nameof(AbilityNodeConfig.OnExit) => GraphScope.AreaExit,
+                _ => GraphScope.AreaDestroy
+            },
+            AbilityNodeKind.CreateProjectile => port switch
+            {
+                nameof(AbilityNodeConfig.OnHit) => GraphScope.ProjectileHit,
+                nameof(AbilityNodeConfig.OnLaunch) => GraphScope.Projectile,
+                _ => GraphScope.ProjectileDestroy
+            },
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+
+        private string RootTiming(int index) => Buff != null ? (BuffCallback)index switch
+        {
+            BuffCallback.BuffCreateSeq => "首次登记实例，初始层数为 1。",
+            BuffCallback.BuffApplySeq => "每次施加后触发，包含满层重施。",
+            BuffCallback.BuffStackChangedSeq => "层数实际改变后触发，初始赋层除外。",
+            BuffCallback.BuffTickSeq => "每满一个周期触发一次。",
+            BuffCallback.BuffRemoveSeq => "实例移除时触发，仍可读最后的层数。",
+            BuffCallback.BuffBasicAttackRecoveryStartSeq => "普攻出手后、进入后摇前触发，不等待命中。",
+            BuffCallback.BuffWallHitSeq => "推行中撞墙时触发，Owner 为被推者。",
+            BuffCallback.BuffBasicAttackHitSeq => "持有者的普攻结算后触发，包含护盾全额吸收。",
+            BuffCallback.BuffAbilityCommitSeq => "持有者提交技能后、执行效果前触发。",
+            BuffCallback.OnDamageTakenSeq => "持有者受伤结算后触发，包含护盾全额吸收。",
+            _ => throw new ArgumentOutOfRangeException(nameof(index))
+        } : (AbilityCallback)index switch
+        {
+            AbilityCallback.AbilityInitSeq => "创建技能实例时初始化。",
+            AbilityCallback.AbilityWindupStartSeq => "开始前摇。",
+            AbilityCallback.AbilityWindupEndSeq => "前摇结束并成功提交，开始执行技能主体。",
+            AbilityCallback.AbilityRecoveryStartSeq => "技能主体执行完毕，进入后摇。",
+            AbilityCallback.AbilityRecoveryEndSeq => "后摇自然结束。",
+            AbilityCallback.AbilityAbortSeq => "动作失败或中断。",
+            _ => throw new ArgumentOutOfRangeException(nameof(index))
+        };
+
+        private static string ParameterMeaning(string name) => name switch
+        {
+            "Caster" => "施法者或 Buff 施加者",
+            "Owner" => "Buff 持有者",
+            "StackCount" => "当前层数",
+            "PreviousStackCount" => "变化前的层数",
+            "TickIndex" => "周期序号，从 1 开始",
+            "RemoveReason" => "移除原因（BuffRemoveReason）",
+            "IsOverride" => "本次使用当前 Buff 的覆盖时为 1，否则为 0",
+            "AbilityId" => "本次提交的技能 ID",
+            "Attacker" => "伤害来源",
+            "HealthLost" => "实际扣除的生命值",
+            "IsDirect" => "周期或派生伤害为 0，其他伤害为 1",
+            "HitTarget" => "本次命中的目标",
+            "RawDamage" => "结算前的原始伤害",
+            "ShieldAbsorbed" => "本次伤害被护盾吸收的总量",
+            "AttackTarget" => "普攻目标",
+            "AttackDamage" => "普攻出手时的攻击力",
+            "IncomingDirection" => "从持盾者指向伤害来向",
+            "AbsorbedDamage" => "本盾实际吸收量",
+            "IsBasicAttack" => "普攻为 1，否则为 0",
+            "IsDerived" => "派生伤害为 1，否则为 0",
+            "Target1" => "第一施法目标",
+            "Target2" => "第二施法目标",
+            "CastVector" => "瞄准方向或落点",
+            "ChargeSeconds" => "蓄力秒数",
+            "ChargeRatio" => "蓄力比例",
+            "InnerRadius" => "技能内半径",
+            "AreaTarget" => "当前判定或进出区域的单位",
+            "AreaCenter" => "区域中心",
+            "Direction" => "弹道发射方向",
+            "TravelDirection" => "弹道当前飞行方向",
+            "IsReturning" => "返程时为 1，否则为 0",
+            "HitPosition" => "命中时的弹心位置",
+            "HitIndex" => "本枚弹道的命中序号，从 0 开始",
+            "EndPosition" => "弹道销毁位置",
+            _ => ""
+        };
+
+        private void DrawContextHint(Rect row, Vector2 point, GraphScope scope, BuffCallback? callback, string timing)
+        {
+            // 同时覆盖文字和连线点，保持原有的拖线命中区域。
+            row.xMax = point.x + 5;
+            if (!row.Contains(Event.current.mousePosition)) return;
+
+            var lines = new List<string> { timing };
+            void Add(string name, AbilityVariableType type) => lines.Add($"{name} ({type})  {ParameterMeaning(name)}");
+            if (scope is GraphScope.Buff or GraphScope.ShieldAbsorb)
+            {
+                var parameters = BuffGraphDefinition.CallbackVariables(callback, scope);
+                lines.Add(parameters.Count == 0 ? "本次回调无额外参数" : "本次回调参数（只读）");
+                foreach (var parameter in parameters) Add(parameter.Name, parameter.Type);
+                if (callback == BuffCallback.BuffRemoveSeq)
+                {
+                    foreach (BuffRemoveReason reason in Enum.GetValues(typeof(BuffRemoveReason)))
+                        lines.Add($"    {(int)reason} = {reason}");
+                }
+            }
+            lines.Add("上下文属性（只读）");
+            foreach (var property in GraphProperty.For(scope, Skill?.IsBasicAttack == true)) Add(property.Name, property.Type);
+            GUI.Label(row, new GUIContent("", string.Join("\n", lines)), GUIStyle.none);
+        }
+
         // 对未保存、尚未连完的图也提供候选。复用子图只列出所有入口都可用的名称。
-        private IEnumerable<(AbilityNodeConfig Creator, GraphScope Scope)> Scopes(int id)
+        private IEnumerable<(AbilityNodeConfig Creator, GraphScope Scope, BuffCallback? Callback)> Scopes(int id)
         {
             bool ReachesNode(int start, int target) => Reaches(start, new(), target);
             bool Reaches(int start, HashSet<int> visited, int target)
@@ -1110,12 +1242,8 @@ namespace Moba.Editor
             {
                 if (Sequence(callback)?.Any(start => ReachesNode(start, id)) == true)
                 {
-                    yield return (null, Buff != null ? GraphDefinition.BuffScope((BuffCallback)callback) :
-                        (AbilityCallback)callback switch
-                        {
-                            AbilityCallback.AbilityWindupEndSeq => GraphScope.WindupEnd,
-                            _ => GraphScope.Ability
-                        });
+                    var (scope, entry) = RootScope(callback);
+                    yield return (null, scope, entry);
                 }
             }
             foreach (var node in Nodes)
@@ -1126,53 +1254,14 @@ namespace Moba.Editor
                     {
                         continue;
                     }
-                    if (Kind(node) == AbilityNodeKind.Damage)
-                    {
-                        yield return (null, port.Name == nameof(AbilityNodeConfig.OnKill) ? GraphScope.KillConfirmed : GraphScope.DamageApplied);
-                        continue;
-                    }
-                    if (Kind(node) == AbilityNodeKind.CreateArea)
-                    {
-                        yield return (null, port.Name switch
-                        {
-                            nameof(AbilityNodeConfig.Condition) => GraphScope.AreaCondition,
-                            nameof(AbilityNodeConfig.OnEnter) => GraphScope.AreaEnter,
-                            nameof(AbilityNodeConfig.OnExit) => GraphScope.AreaExit,
-                            _ => GraphScope.AreaDestroy
-                        });
-                        continue;
-                    }
-                    if (Kind(node) == AbilityNodeKind.Channel)
-                    {
-                        yield return (null, port.Name == nameof(AbilityNodeConfig.OnTick) ? GraphScope.ChannelTick : GraphScope.Ability);
-                        continue;
-                    }
-                    if (Kind(node) == AbilityNodeKind.Dash)
-                    {
-                        yield return (null, port.Name == nameof(AbilityNodeConfig.OnHit) ? GraphScope.DashHit : GraphScope.WindupEnd);
-                        continue;
-                    }
-                    if (Kind(node) == AbilityNodeKind.AddShield)
-                    {
-                        var scope = port.Name switch
-                        {
-                            nameof(AbilityNodeConfig.OnAbsorb) => GraphScope.ShieldAbsorb,
-                            _ => GraphScope.Buff
-                        };
-                        yield return (null, scope);
-                        continue;
-                    }
-                    yield return (node, port.Name switch
-                    {
-                        nameof(AbilityNodeConfig.OnHit) => GraphScope.ProjectileHit,
-                        nameof(AbilityNodeConfig.OnLaunch) or nameof(AbilityNodeConfig.OnDestroy) => GraphScope.Projectile,
-                        _ => GraphScope.Buff
-                    });
+                    var kind = Kind(node);
+                    yield return (kind == AbilityNodeKind.CreateProjectile ? node : null, PortScope(kind, port.Name), null);
                 }
             }
         }
 
-        private IEnumerable<string> Names(AbilityNodeConfig creator, GraphScope scope, AbilityVariableType type, bool output)
+        private IEnumerable<string> Names(AbilityNodeConfig creator, GraphScope scope, BuffCallback? callback,
+            AbilityVariableType type, bool output)
         {
             var locals = creator == null ? Variables : creator.Variables;
             foreach (var v in locals ?? Array.Empty<AbilityVariableConfig>())
@@ -1231,6 +1320,13 @@ namespace Moba.Editor
                     }
                 }
             }
+            foreach (var parameter in BuffGraphDefinition.CallbackVariables(callback, scope))
+            {
+                if (parameter.Type == type)
+                {
+                    yield return parameter.Name;
+                }
+            }
             foreach (var property in GraphProperty.For(scope, Skill?.IsBasicAttack == true))
             {
                 if (property.Type == type)
@@ -1242,8 +1338,8 @@ namespace Moba.Editor
 
         private IEnumerable<string> Choices(AbilityNodeConfig node, AbilityVariableType type, bool output)
         {
-            var scopes = Scopes(node.Id).DefaultIfEmpty((null, Buff == null ? GraphScope.Ability : GraphScope.Buff));
-            var names = scopes.Select(s => Names(s.Item1, s.Item2, type, output)).Aggregate((a, b) => a.Intersect(b));
+            var scopes = Scopes(node.Id).DefaultIfEmpty((null, Buff == null ? GraphScope.Ability : GraphScope.Buff, (BuffCallback?)null));
+            var names = scopes.Select(s => Names(s.Item1, s.Item2, s.Item3, type, output)).Aggregate((a, b) => a.Intersect(b));
             if (!output && Kind(node) == AbilityNodeKind.GetTarget)
             {
                 names = names.Concat(Enum.GetNames(typeof(AbilityTargetSource)));

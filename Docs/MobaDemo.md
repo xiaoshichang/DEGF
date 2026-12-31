@@ -423,6 +423,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 事件和单个分支各引用一个节点。在这类节点后继续串联时，编辑器会用 `Sequence` 包含原节点和新节点。
 弹道事件从弹道创建节点的黄色端口引出。Buff 的生命周期回调在[独立 Buff 图](#独立-buff-配置)的根节点上连接。
+悬停根节点的回调名称、节点事件名称或对应的连线点，可查看触发时机、参数名称、类型和含义。Buff 提示分开列出本次回调的临时参数和通用属性。例如 `OnDamageTaken` 的 `HealthLost` 是实际扣血，护盾全额吸收时为 0。
 
 **节点卡片**　标题采用 `#08 [CreateProjectile]` 格式。选中后，右侧按字段上的 `NodeField` 标注反射生成参数和变量选择控件。连线只在画布中编辑。
 每个节点可单独填写“卡片摘要”，留空时按类型生成。摘要可用面板列出的字段名作为占位符。
@@ -498,9 +499,9 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `ReadAttribute` | 读取目标当前的 `BattleAttributeId` 属性并写入数值变量，例如选择 Target1 后将 AttackDamage 写到 ATK1 |
 | `ReadPosition` | 读取 `Target` 变量所指单位的当前位置，写入 `Vector` 变量 |
 | `VectorLength` | 读取 `Vector` 变量的长度，写入 `Number` 变量，可继续参与定点表达式 |
-| `Set` | 将定点表达式写入数值变量，例如 `ATK1 + 10` 或 `Count + 1`。支持括号、加减乘除、比较、逻辑与或非及向量点积 `dot(A, B)`，除零和溢出返回失败 |
+| `Set` | 将定点表达式写入数值变量，例如 `ATK1 + 10` 或 `Count + 1`。支持括号、加减乘除、比较、逻辑与或非、二元函数 `min(a, b)`、`max(a, b)` 及向量点积 `dot(A, B)`，除零和溢出返回失败 |
 | `SpawnUnit` | 前摇结束时读取 `position` 和 `attributeOverrides`，按 `summonId` 创建单位。`duration` 为存续秒数，`maxCount` 限制同一主人、同一模板的在场数量，`removeOnOwnerDeath` 决定主人死亡时是否撤销。详见[召唤物](#召唤物) |
-| `CreateProjectile` | 在前摇结束入口创建弹道。节点以 `projectileId` 引用独立弹道，配置本次发射的输入、局部变量与回调。弹道配置定义 `type` 和 `speed`（米/秒）。`Linear` 另设 `range`、`width`（完整宽度）、`limit`（命中人数上限）。`Tracking` 用于远程普攻与单体 `Enemy` 技能，首个目标为 `Target1`。技能的追踪弹可以同时设置 `bounceRadius` 和含首击的 `limit` 来弹射。`Returning` 去程直飞，回程追踪施法者当前位置，两段独立去重，命中时可读 `IsReturning` |
+| `CreateProjectile` | 在前摇结束入口或父弹道的 `OnHit`、`OnDestroy` 创建弹道。节点以 `projectileId` 引用独立弹道，配置本次发射的输入、局部变量与回调。弹道配置定义 `type` 和 `speed`（米/秒）。`Linear` 另设 `range`、`width`（完整宽度）、`limit`（命中人数上限）。`Tracking` 用于远程普攻与单体 `Enemy` 技能，首个目标为 `Target1`。技能的追踪弹可以同时设置 `bounceRadius` 和含首击的 `limit` 来弹射。`Returning` 去程直飞，回程追踪施法者当前位置，两段独立去重，命中时可读 `IsReturning` |
 | `ForEachEnemyInSector` | 沿 `CastVector` 查询扇形。默认以自身为圆心，使用技能射程和 `shape.angleDegrees`。`OnTarget` 逐个写入目标 `output` 和可选的距离 `distanceOutput`。前摇结束入口可读取 `InnerRadius` 做分区 |
 | `ForEachEnemyInCircle` | 默认在移动后以落点或自身及 `shape.radius` 查询，支持指定向量 `center`、正数 `radius` 和排除目标 `exclude`。逐个写入 `output` 与可选的中心距离 `distanceOutput` 并执行 `OnTarget`。可从前摇结束、引导周期、区域进入或区域销毁回调调用，结算中触发的查询在当步直接执行 |
 | `CheckTeam` | 读取 `source` 指向的单位，按与施法者的关系返回成功或失败。`team` 可选 `Ally`（包含自己）或 `Enemy` |
@@ -511,6 +512,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `Blink` | 瞬移到 `source` 指向的位置。沿直线按寻路半径检测墙体，遇墙停在可达位置。贴墙时允许原地完成施法 |
 | `Dash` | 方向技能的跨帧位移。沿导航直线按 `speed` 移动，最远 `castRange`。开始执行 `OnStart`，连接 `OnHit` 时只对最先接触的敌方英雄触发并提供 `HitTarget`，同刻按实体 ID 排序。落地可执行 `OnLand`。要求位移标签，扣蓝和冷却均设为 `WindupEnd` |
 | `ResetAttack` | 将本人的 `NextAttackTime` 设为当前时间，允许下一击立即起手。普攻仍按原规则选择目标和完成前摇 |
+| `CreateLink` | 双目标技能在结算队列中给两端同时创建 `buffId`，以 `linkRange` 限制两端的距离。使用独立、定时、无控制的 Buff，唯一输入 `Partner` 的类型为 `Target`。距离超限或任意一端移除时同时清除另一端 |
 | `CreateBuff` | 给存活的 `source` 施加 `buffId` 指定的效果，`inputs` 传入参数。`lifetimeBinding` 选 None、Action、Area 或 Toggle。Toggle 绑定独立开关，按 Buff 时长续费。Action 随按住或冲锋结束移除。Area 在 `OnEnter` 绑定 `AreaTarget`，离开或区域结束时仅移除该区域创建的实例 |
 | `Damage` 的 `damageKind` | 技能伤害默认 Direct。Periodic 标记周期伤害，Derived 标记派生伤害。普攻和护盾反伤沿用各自标签 |
 | `AddShield` | 在 `OnCreate` 中按 `shieldType` 和表达式加盾。`OnAbsorb` 可读 `Attacker`、`IncomingDirection`、`AbsorbedDamage`、`IsBasicAttack` 和 `IsDerived`。本盾耗尽后再执行 `OnBreak` |
@@ -526,7 +528,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 **Buff 读取与移除**　两个节点可在主动技能前摇结束或弹道命中时使用。同一持有者、施加者和 Buff ID 有多份独立实例时，按创建顺序选取第一份。持有者已死亡或目标引用无效时节点失败。读取只保存数值，后续移除或重新创建都不会改变已读出的变量。
 
-前摇结束入口中，从首个包含 `ReadBuff`、`RemoveBuff` 或 `Cleanse` 的顶层节点开始，剩余流程整体按序进入结算队列。此前的节点仍在提交时执行，适合锁定施法属性和位置。队列内的 `Sequence` 按连线顺序执行，`RemoveBuff → CreateBuff → ReadBuff` 会读到重建后的实例。此时范围查询直接使用本步移动后的目标位置。需要在移动前启动的弹道或区域应放在结算段之前。
+前摇结束入口中，从首个包含 `ReadBuff`、`RemoveBuff`、`Cleanse` 或 `CreateLink` 的顶层节点开始，剩余流程整体按序进入结算队列。此前的节点仍在提交时执行，适合锁定施法属性和位置。队列内的 `Sequence` 按连线顺序执行，`RemoveBuff → CreateBuff → ReadBuff` 会读到重建后的实例。此时范围查询直接使用本步移动后的目标位置。需要在移动前启动的弹道或区域应放在结算段之前。
 
 **区域成员条件**　从 `CreateArea.Condition` 连到判断子图。每次判定可读 `AreaTarget` 和 `AreaCenter`。例如[疑兵迷烟](../Data/MOBA/Json/Ability/100402.json)与[八阵伏钉](../Data/MOBA/Json/Ability/100702.json)连接 `CheckTeam(AreaTarget, Enemy)`，回生灵幡连接 `CheckTeam(AreaTarget, Ally)`。可用 `Sequence`、`Selector`、`Branch` 组合读取与条件节点。判断同步完成，不在其中提交伤害、创建 Buff 或等待。即使单位没有移动，条件变化也会触发进出。区域的 `allyOnly` 只控制可见性。独立的 `ForEachEnemyInCircle` 仍查询圆内敌方单位。
 
@@ -548,13 +550,13 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 - [炮击区域](../Data/MOBA/Json/Area/10070301.json) 固定在落点，0.8 秒后通过 `OnDestroy` 查询圆内敌人。伤害按释放时的法强和蓄力计算，距离不超过 1.5 米的目标额外获得击飞 Buff。击飞占用强制位移优先级，禁止移动、普攻和技能，不产生水平推行，不受韧性缩短。
 
 **弹道事件**　每枚箭保留编译好的回调和本次施法的上下文。动作结束后，箭仍可调用原技能的回调。
-直线弹独立记录命中过的单位，三个事件均可选。追踪弹必须连接 `OnHit`。普通追踪弹只命中一次，弹射弹每次命中后从命中点选择范围内最近的未命中敌人，同距取实体 ID 较小者。保留弹道编号，下一步开始追踪新目标。事件子流程的返回值不决定弹道是否继续飞行。
+直线弹可设置发射点 `origin`、方向 `direction`、排除目标 `exclude`、数量 `count` 和总夹角 `angleDegrees`。默认单发。子弹道默认从命中点或销毁点沿 `TravelDirection` 发射，下个逻辑步才移动。一次发射可用 `shareHits` 共享去重名单，穿透上限与 `HitIndex` 仍逐枚计算。最多分裂一层。三个事件均可选。追踪弹必须连接 `OnHit`。普通追踪弹只命中一次，弹射弹每次命中后从命中点选择范围内最近的未命中敌人，同距取实体 ID 较小者。保留弹道编号，下一步开始追踪新目标。事件子流程的返回值不决定弹道是否继续飞行。
 
 | 发射节点端口 | 触发时机 |
 | --- | --- |
 | `OnLaunch` | 弹道加入在途列表后触发一次 |
 | `OnHit` | 每次接触新目标时触发。仅此子流程可读取 `HitTarget`、首次接触时的弹心 `HitPosition`、从 0 开始的命中序号 `HitIndex` |
-| `OnDestroy` | 直线弹达到命中上限、飞完射程或飞出地图时触发一次。追踪弹达到上限、无后续目标或在途目标失效时触发一次。最后一次命中先于销毁，对局卸载时直接清理 |
+| `OnDestroy` | 通过 `EndPosition` 读取销毁位置。直线弹达到命中上限、飞完射程或飞出地图时触发一次。追踪弹达到上限、无后续目标或在途目标失效时触发一次。最后一次命中先于销毁，对局卸载时直接清理 |
 
 **[据水横盾](../Data/MOBA/Json/Ability/100101.json)**　按下锁定方向，允许移动。0.1 秒前摇结束后消耗 40 法力，进入 10 秒冷却。获得 `120 + 0.1 * MaxHP` 通用盾、25 护甲和 30% 韧性，最多维持 5 秒。松手、破盾、中断和到期时一起清理。
 近战来向从持盾者指向攻击者，远程取弹道命中前的反方向。两者均归一化。`dot(Input.ShieldDirection, IncomingDirection) >= 0.5` 包含前方 120° 的边界。只对非派生普攻反弹本盾实际吸收量的 25%，按魔法伤害单独结算。
@@ -649,7 +651,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 普攻出手逻辑执行完后，`Recover` 按创建顺序通知持有者的 Buff，再进入后摇并执行技能图的 `AbilityRecoveryStartSeq`。需要持续覆盖时，保留 `OnCreate` 的覆盖节点即可。
 
-**回调上下文**　`BuffContext` 持有输入、局部变量、施加者、持有者和层数。时机专有数据由只读的 `IBuffEvent` 实现携带，进入回调时设置，退出时恢复上一层。新增时机时在 `BuffScope` 映射作用域，由 `GraphProperty.For` 声明可读名称和类型，编辑器与图编译器共用。没有额外数据的回调直接使用实例上下文。
+**回调上下文**　`BuffContext` 持有输入、局部变量、施加者、持有者和层数。执行回调前，`BuffGraph` 将本次参数写入 `Context.Variables` 末尾的只读变量槽。例如 `OnDamageTakenSeq` 可直接读取 `Attacker`、`HealthLost` 和 `IsDirect`。回调退出时清除本次参数，保留局部变量的修改。嵌套回调返回时恢复外层参数。新增参数时，在 `BuffGraphDefinition` 声明名称和类型，在 `BuffGraph` 按声明顺序写入值。编辑器和图编译器共用这份声明。
 
 | Buff 图入口 | 触发时机 |
 | --- | --- |
@@ -659,7 +661,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `OnTick` | 从生效时间起每隔 `tickInterval` 秒执行，`TickIndex` 从 1 开始。连接此端口时至少间隔一帧，未连接时设为 0 |
 | `OnBasicAttackRecoveryStart` | 普攻出手后、进入后摇前执行一次，不等待弹道命中。取消前摇、目标失效或超距不触发，失明仍触发。可读取 `AttackTarget`、`AttackDamage` 和 `IsOverride`。只有本击使用当前实例授予的普攻时，`IsOverride` 才为 1。`OwnerAbility` 仍指向施加 Buff 的技能 |
 | `OnAbilityCommit` | 持有者提交技能后、执行该段效果前触发，`AbilityId` 为本次提交的技能，`IsOverride` 表示本次技能是否由该 Buff 实例授予 |
-| `OnDamageTaken` | 持有者受伤时可读伤害来源 `Attacker`、实际扣血 `HealthLost` 和 `IsDirect`。周期伤害或派生伤害的 `IsDirect` 为 0 |
+| `OnDamageTaken` | 对应 `OnDamageTakenSeq`（JSON 字段 `onDamageTakenSeq`）。持有者受伤时可读伤害来源 `Attacker`、实际扣血 `HealthLost` 和 `IsDirect`。周期伤害或派生伤害的 `IsDirect` 为 0 |
 | `OnBasicAttackHit` | 持有者的普攻伤害结算成功后触发。`HitTarget` 为命中者，`RawDamage` 为原始伤害，`ShieldAbsorbed` 为实际吸收量，`HealthLost` 为实际扣血。护盾全吸收仍触发，格挡、免疫或落空不触发 |
 | `OnWallHit` | 仅限 `control = Knockback`。在 `Dash.OnHit` 给 `HitTarget` 创建 `lifetimeBinding = Action` 的推行 Buff。被推者撞墙时触发，`Owner` 指向被推者，可给它另加眩晕 Buff |
 | `OnRemove` | 到期、持有者死亡、执行 `RemoveSelf`（`Consumed`）或按 ID 主动移除时触发一次，`RemoveReason` 为 `BuffRemoveReason` 的数值。到期和周期同帧时优先移除。对局卸载直接清理 |

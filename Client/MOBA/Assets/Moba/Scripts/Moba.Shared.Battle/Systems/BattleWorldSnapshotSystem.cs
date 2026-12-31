@@ -51,6 +51,7 @@ namespace Moba.Battle
             Battle.GetSystem<BattleSummonSystem>().Publish(_source.Summons);
             Battle.GetSystem<BattleProjectileSystem>().Publish(_source.Projectiles);
             Battle.GetSystem<BattleAreaSystem>().Publish(_source.Areas);
+            Battle.GetSystem<BattleBuffSystem>().PublishLinks(_source.Links);
             _stale.Clear();
             foreach (uint id in _source.Departed.Keys)
             {
@@ -76,6 +77,7 @@ namespace Moba.Battle
         protected override void OnUnInit()
         {
             _stale.Clear();
+            _source.Links.Clear();
             _source.Areas.Clear();
             _source.Summons.Clear();
             _source.Projectiles.Clear();

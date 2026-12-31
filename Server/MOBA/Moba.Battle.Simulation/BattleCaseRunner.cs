@@ -376,6 +376,7 @@ public static class BattleCaseRunner
                 "phaseStart" => state.Action.PhaseStartTime,
                 "phaseDuration" => state.Action.PhaseDuration,
                 "actionCommand" => state.Action.CommandSeq == 0 ? null : state.Action.CommandSeq,
+                "castTarget" => hero.Action.Instance?.Target,
                 "actionTarget" => state.Action.TargetId == 0 ? null : BattleTarget.FromEntity(new BattleEntityId(state.Action.TargetId)),
                 "movementBlocked" => hero.Movement.State.IsBlocked,
                 "releases" => releases.Where(x => x.Hero == hero.Id.Value).Select(x =>

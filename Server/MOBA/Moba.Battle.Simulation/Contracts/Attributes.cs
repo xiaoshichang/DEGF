@@ -131,6 +131,7 @@ internal sealed partial class ContractRun
             skill2CooldownEnd = (decimal)state.CooldownEnd(AbilitySlot.Skill2),
             skill3CooldownEnd = (decimal)state.CooldownEnd(AbilitySlot.Skill3),
             skill1CooldownEnd = (decimal)state.CooldownEnd(AbilitySlot.Skill1), actionSlot = state.Action.Slot.ToString(),
+            castTarget = TargetValue(h.Action.Instance?.Target ?? default),
             actionTarget = state.Action.TargetId, phase = state.Action.ActionSequence == 0 ? null : state.Action.Phase.ToString(),
             animationAction = state.CurrentAnimation.ActionSequence,
             basicAttackId = attack.AbilityId,

@@ -1,7 +1,7 @@
 {
   "intent": "验证貂蝉的「闭月惊梦」在第 1 技能槽的输入和目标解析，预期配置为方向箭头。",
   "flow": "提交轮盘瞄准方向 (3, 4)。",
-  "expected": "施法意图保存单位方向 (0.6, 0.8)，不锁定单位。",
+  "expected": "方向归一化为 (0.6, 0.8)，前摇期间朝向该方向。",
   "duration": 0.1,
   "initial": {
     "seed": 100,
@@ -53,10 +53,11 @@
       "lock": null,
       "independent": [],
       "fullMana": true,
-      "intent": "CastAbility",
-      "slot": "Skill1",
-      "target": { "direction": [0.6, 0.8] },
-      "sequence": 1
+      "intent": null,
+      "actionSlot": "Skill1",
+      "actionCommand": 1,
+      "phase": "Windup",
+      "direction": [0.6, 0.8]
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "intent": "验证貂蝉的「连环计」在第 3 技能槽的输入和目标解析，预期配置为双目标连线。",
   "flow": "依次选择敌方英雄 6 和 7，提交一条双目标指令。",
-  "expected": "回执、意图和权威锁定都保留先 6 后 7 的顺序。",
+  "expected": "施法实例按输入顺序保留 6、7 两个目标，前摇期间尚未扣费。",
   "duration": 0.1,
   "initial": {
     "seed": 100,
@@ -50,13 +50,15 @@
       "at": 0.1,
       "actor": 1,
       "held": 0,
-      "lock": { "unit": 6, "second": 7 },
+      "lock": null,
       "independent": [],
       "fullMana": true,
-      "intent": "CastAbility",
-      "slot": "Skill3",
-      "target": { "unit": 6, "second": 7 },
-      "sequence": 1
+      "intent": null,
+      "actionSlot": "Skill3",
+      "actionCommand": 1,
+      "phase": "Windup",
+      "castTarget": { "unit": 6, "second": 7 },
+      "actionTarget": { "unit": 6 }
     }
   ]
 }

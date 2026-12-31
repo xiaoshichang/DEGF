@@ -1,0 +1,25 @@
+{
+  "milestones": ["M6-16"],
+  "intent": "主动取消与超时取消都不消耗霹雳炮的法力和冷却。",
+  "flow": "第一次按下后主动取消。第二次持续按住，不发松手指令，等待满蓄后的 1 秒宽限期结束，再补发迟到的松手。",
+  "expected": "两次蓄力均结束且没有生成炮击区域，迟到的松手指令失效。",
+  "duration": 3.8,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1007, "position": [0, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Begin", "slot": "Skill3"},
+    {"at": 0.6, "actor": 1, "op": "Cancel", "slot": "Skill3", "begin": 1},
+    {"at": 1, "actor": 1, "op": "Begin", "slot": "Skill3"},
+    {"at": 3.7, "actor": 1, "op": "Release", "slot": "Skill3", "begin": 3, "target": {"point": [4, 0]}}
+  ],
+  "checks": [
+    {"at": 0.4, "actor": 1, "phase": "Charging", "held": 1},
+    {"actor": 1, "command": 2, "result": "Accepted"},
+    {"at": 0.6, "actor": 1, "phase": null, "held": 0},
+    {"at": 1, "until": 3.5, "actor": 1, "phase": "Charging", "held": 3},
+    {"at": 3.5333, "until": 3.8, "actor": 1, "phase": null, "held": 0, "hasIntent": false},
+    {"actor": 1, "command": 4, "result": "StaleOperation"},
+    {"at": 0.1, "until": 3.8, "actor": 1, "fullMana": true, "skill3CooldownEnd": 0, "areaCount": 0}
+  ]
+}

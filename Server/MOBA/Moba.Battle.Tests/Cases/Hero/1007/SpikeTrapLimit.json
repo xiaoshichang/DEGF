@@ -1,0 +1,28 @@
+{
+  "milestones": ["M6-17"],
+  "intent": "每位诸葛亮最多保留三枚伏钉，替换最早布置的一枚。",
+  "flow": "两名友方诸葛亮各自布置伏钉。1 号位依次在东侧、北侧、西侧和南侧布置，等到所有伏钉自然到期。",
+  "expected": "第四枚只替换同一来源的第一枚。另一位诸葛亮的伏钉不受影响，每枚保留的伏钉在自身放置满 30 秒时回收。",
+  "duration": 48.8,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1007, "position": [0, 0]},
+    {"seat": 2, "heroId": 1007, "position": [-3, -3]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"point": [4, 0]}},
+    {"at": 0.3, "actor": 2, "op": "Cast", "slot": "Skill2", "target": {"point": [-5, -3]}},
+    {"at": 0.6, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"point": [0, 4]}},
+    {"at": 9.4, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"point": [-4, 0]}},
+    {"at": 18.4, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"point": [0, -4]}}
+  ],
+  "checks": [
+    {"at": 9.6, "actor": 1, "areaCenters": [[4, 0], [0, 4], [-4, 0]]},
+    {"at": 18.6, "actor": 1, "areaCenters": [[0, 4], [-4, 0], [0, -4]]},
+    {"at": 18.6, "actor": 2, "areaCenters": [[-5, -3]]},
+    {"at": 30.3, "actor": 1, "areaCount": 3},
+    {"at": 30.5, "actor": 2, "areaCount": 0},
+    {"at": 30.7666, "actor": 1, "areaCenters": [[-4, 0], [0, -4]]},
+    {"at": 39.5666, "actor": 1, "areaCenters": [[0, -4]]},
+    {"at": 48.5666, "actor": 1, "areaCount": 0}
+  ]
+}

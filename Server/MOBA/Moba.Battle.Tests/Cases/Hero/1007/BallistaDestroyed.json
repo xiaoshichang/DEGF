@@ -1,0 +1,23 @@
+{
+  "milestones": ["M6-18"],
+  "intent": "敌人可直接选中并摧毁元戎连弩。",
+  "flow": "张飞在弩机生成后锁定它，用加强的普攻击毁弩机。",
+  "expected": "弩机从世界快照消失，诸葛亮没有受伤，召唤技能仍处于冷却。",
+  "duration": 1.5,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1007, "position": [-3, 0]},
+    {"seat": 6, "heroId": 1001, "position": [1.5, 0]}
+  ], "setup": [
+    {"actor": 6, "op": "Add", "attribute": "AttackDamage", "modifier": "AddBase", "magnitude": 700}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"point": [0, 0]}},
+    {"at": 0.6, "actor": 6, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 11}}
+  ],
+  "checks": [
+    {"at": 0.5, "actor": 1, "summons": [{"id": 11, "definition": 10070101, "health": 500, "position": [0, 0]}]},
+    {"actor": 6, "command": 1, "result": "Accepted", "status": "Ready", "resolved": {"unit": 11}},
+    {"at": 0.7, "actor": 6, "phase": "Windup", "actionTarget": {"unit": 11}},
+    {"at": 1, "until": 1.5, "actor": 1, "summons": [], "health": 1100, "skill1CooldownEnd": 12.4}
+  ]
+}

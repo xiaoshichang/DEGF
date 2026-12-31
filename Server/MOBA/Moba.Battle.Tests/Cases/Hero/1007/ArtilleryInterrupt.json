@@ -1,0 +1,22 @@
+{
+  "milestones": ["M6-12", "M6-16"],
+  "intent": "嘲讽打断尚未松手的霹雳炮。",
+  "flow": "诸葛亮开始蓄力，张飞在近处怒喝，随后诸葛亮尝试松手。",
+  "expected": "嘲讽清除蓄力和按住序号，旧松手指令失效，没有发射、扣蓝或进入冷却。",
+  "duration": 1.5,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1007, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [3, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.2, "actor": 1, "op": "Begin", "slot": "Skill3"},
+    {"at": 0.6, "actor": 6, "op": "Cast", "slot": "Skill2"},
+    {"at": 1, "actor": 1, "op": "Release", "slot": "Skill3", "begin": 1, "target": {"point": [3, 0]}}
+  ],
+  "checks": [
+    {"at": 0.7, "actor": 1, "phase": "Charging", "held": 1},
+    {"at": 0.9, "actor": 1, "taunted": true, "held": 0},
+    {"actor": 1, "command": 2, "result": "StaleOperation"},
+    {"at": 0.8, "until": 1.5, "actor": 1, "areaCount": 0, "skill3CooldownEnd": 0, "fullMana": true}
+  ]
+}

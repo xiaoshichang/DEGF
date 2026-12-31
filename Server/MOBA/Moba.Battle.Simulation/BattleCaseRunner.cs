@@ -322,6 +322,8 @@ public static class BattleCaseRunner
                 "controlImmune" => hero.Controls.IsImmune,
                 "taunted" => hero.Controls.IsStatusActive(BattleStatusKind.Taunt),
                 "stunned" => hero.Controls.IsStatusActive(BattleStatusKind.Stun),
+                "rooted" => hero.Controls.IsStatusActive(BattleStatusKind.Root),
+                "knockedUp" => hero.Controls.IsStatusActive(BattleStatusKind.Knockup),
                 "blinded" => hero.Controls.IsStatusActive(BattleStatusKind.Blind),
                 "silenced" => hero.Controls.IsStatusActive(BattleStatusKind.Silence),
                 "knockedBack" => hero.Controls.IsStatusActive(BattleStatusKind.Knockback),
@@ -349,10 +351,19 @@ public static class BattleCaseRunner
                 "damageCount" => hero.Battle.GetSystem<BattleSettlementSystem>().DamageResults.Count(x => x.Request.Target == hero.Id),
                 "areaCount" => Enumerable.Range(0, frame.State.World.AreaCount)
                     .Count(i => frame.State.World.AreaAt(i).SourceId == hero.Id.Value),
+                "areaCenters" => Enumerable.Range(0, frame.State.World.AreaCount).Select(frame.State.World.AreaAt)
+                    .Where(x => x.SourceId == hero.Id.Value).OrderBy(x => x.Id)
+                    .Select(x => new[] { x.Center.X.ToDecimal(), x.Center.Y.ToDecimal() }).ToArray(),
+                "summons" => Enumerable.Range(0, frame.State.World.SummonCount).Select(frame.State.World.SummonAt)
+                    .Where(x => x.OwnerId == hero.Id.Value).OrderBy(x => x.EntityId)
+                    .Select(x => new { id = x.EntityId, definition = x.DefinitionId, health = x.Health,
+                        position = new[] { x.Position.X.ToDecimal(), x.Position.Y.ToDecimal() } }).ToArray(),
                 "buffCount" => state.BuffCount,
                 "buffs" => Enumerable.Range(0, state.BuffCount).Select(state.Buff).Select(x =>
                     new { buffId = x.BuffId, source = x.SourceId, stacks = x.Stacks }).ToArray(),
                 "actionPoint" => state.Action.Point,
+                "skill2Charges" => hero.Abilities[AbilitySlot.Skill2].ChargesAt(hero.Battle.Time),
+                "skill2NextRecharge" => hero.Abilities[AbilitySlot.Skill2].NextRechargeAt(hero.Battle.Time),
                 "skill2CooldownEnd" => state.CooldownEnd(AbilitySlot.Skill2),
                 "skill3CooldownEnd" => state.CooldownEnd(AbilitySlot.Skill3),
                 "skill1CooldownEnd" => state.CooldownEnd(AbilitySlot.Skill1),

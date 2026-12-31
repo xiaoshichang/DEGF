@@ -1,0 +1,25 @@
+{
+  "milestones": ["M6-17"],
+  "intent": "显形期间可锁定隐身的左慈，显形结束后恢复隐身限制。",
+  "flow": "左慈踩中伏钉，定身结束后施放幻身遁影。诸葛亮分别在显形到期前后尝试锁定左慈。",
+  "expected": "显形期间左慈保留隐身加速，第一次选中成功。显形到期后第二次选中失败，直到隐身自然结束。",
+  "duration": 4.6,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1007, "position": [0, 0]},
+    {"seat": 6, "heroId": 1006, "position": [4, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"point": [4, 0]}},
+    {"at": 2.4, "actor": 6, "op": "Cast", "slot": "Skill2"},
+    {"at": 3.7, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+    {"at": 3.9, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
+  ],
+  "checks": [
+    {"at": 2.3, "actor": 6, "buffs": [{"buffId": 10070202, "source": 1, "stacks": 1}], "rooted": false},
+    {"at": 2.5, "until": 3.7333, "actor": 6, "moveSpeed": 9.88, "buffs": [{"buffId": 10070202, "source": 1, "stacks": 1}, {"buffId": 10060201, "source": 6, "stacks": 1}]},
+    {"actor": 1, "command": 2, "result": "Accepted", "resolved": {"unit": 6}},
+    {"at": 3.8, "actor": 6, "moveSpeed": 9.88, "buffs": [{"buffId": 10060201, "source": 6, "stacks": 1}]},
+    {"actor": 1, "command": 3, "result": "InvalidTarget", "failure": "TargetNotVisible"},
+    {"at": 4.5, "actor": 6, "buffs": [], "moveSpeed": 7.6}
+  ]
+}

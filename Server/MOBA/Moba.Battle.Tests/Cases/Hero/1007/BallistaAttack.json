@@ -1,0 +1,26 @@
+{
+  "milestones": ["M6-18"],
+  "intent": "元戎连弩按架设时的法强确定攻击力，在射程内自动选择较近的敌人。",
+  "flow": "0.1 秒向东架弩，7 号位比 6 号位更近。架设完成后提高诸葛亮的法强，第一箭命中后移除 7 号位。",
+  "expected": "弩机以 58 点物理伤害先后射击两名敌人，每箭扣 36 点生命。诸葛亮和弩机均留在原地。",
+  "duration": 2.8,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1007, "position": [-3, 0]},
+    {"seat": 6, "heroId": 1001, "position": [5, 0]},
+    {"seat": 7, "heroId": 1001, "position": [2, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"point": [0, 0]}},
+    {"at": 0.5, "actor": 1, "op": "Add", "attribute": "AbilityPower", "modifier": "AddBase", "magnitude": 120},
+    {"at": 1.2, "actor": 1, "op": "Kill", "target": {"unit": 7}}
+  ],
+  "checks": [
+    {"at": 0.3666, "actor": 1, "phase": "Windup", "fullMana": true, "summons": []},
+    {"at": 0.4, "actor": 1, "phase": "Recovery", "mana": 460, "skill1CooldownEnd": 12.4},
+    {"at": 0.4, "until": 2.8, "actor": 1, "position": [-3, 0], "summons": [{"id": 11, "definition": 10070101, "health": 500, "position": [0, 0]}]},
+    {"at": 0.6, "until": 1.1, "eventually": true, "actor": 7, "health": 1614, "damageResult": {"abilityId": 100704, "source": 11, "type": "Physical", "raw": 58, "healthLost": 36}},
+    {"at": 0.4, "until": 1.5, "actor": 6, "health": 1650},
+    {"at": 1.6, "until": 2.5, "eventually": true, "actor": 6, "health": 1614, "damageResult": {"abilityId": 100704, "source": 11, "type": "Physical", "raw": 58, "healthLost": 36}},
+    {"at": 2.8, "actor": 6, "health": 1614}
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "intent": "验证诸葛亮的「元戎连弩」在第 1 技能槽的输入和目标解析，预期配置为放置范围。",
   "flow": "提交点选地面产生的射程内落点 (2, 1)。",
-  "expected": "落点保持为 (2, 1)，生成施法意图且不锁定单位。",
+  "expected": "在 (2, 1) 开始架设，前摇期间不锁定单位、不扣蓝，弩机尚未生成。",
   "duration": 0.1,
   "initial": {
     "seed": 100,
@@ -53,10 +53,11 @@
       "lock": null,
       "independent": [],
       "fullMana": true,
-      "intent": "CastAbility",
-      "slot": "Skill1",
-      "target": { "point": [2, 1] },
-      "sequence": 1
+      "phase": "Windup",
+      "actionSlot": "Skill1",
+      "actionPoint": [2, 1],
+      "actionCommand": 1,
+      "summons": []
     }
   ]
 }

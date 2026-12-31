@@ -1,0 +1,26 @@
+{
+  "milestones": ["M6-17"],
+  "intent": "八阵伏钉消耗两层后依次回充，后一次放置不推迟首层回充。",
+  "flow": "连续放置两枚伏钉，在空层以及距离首层恢复仅差一帧时尝试再次放置。之后等待两层全部恢复。",
+  "expected": "两次空层操作均被拒绝。首次提交后第 9 秒和第 18 秒各恢复一层，回满后不再计时。",
+  "duration": 18.4,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1007, "position": [0, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"point": [2, 0]}},
+    {"at": 0.6, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"point": [4, 0]}},
+    {"at": 0.9, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"point": [6, 0]}},
+    {"at": 9.2333, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"point": [6, 0]}}
+  ],
+  "checks": [
+    {"at": 0, "actor": 1, "skill2Charges": 2, "skill2NextRecharge": 0},
+    {"at": 0.2666, "until": 0.7333, "actor": 1, "skill2Charges": 1, "skill2NextRecharge": 9.2666},
+    {"at": 0.7666, "until": 9.2333, "actor": 1, "skill2Charges": 0, "skill2NextRecharge": 9.2666, "areaCount": 2},
+    {"actor": 1, "command": 3, "result": "InvalidAbility"},
+    {"actor": 1, "command": 4, "result": "InvalidAbility"},
+    {"at": 0.9, "actor": 1, "mana": 470, "hasIntent": false},
+    {"at": 9.2666, "until": 18.2333, "actor": 1, "skill2Charges": 1, "skill2NextRecharge": 18.2666},
+    {"at": 18.2666, "until": 18.4, "actor": 1, "skill2Charges": 2, "skill2NextRecharge": 0, "areaCount": 2}
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "milestones": ["M6-16"],
+  "intent": "霹雳炮出手后即使施法者阵亡也会在原落点爆炸。",
+  "flow": "按下并立即松手向张飞开炮，张飞在炮弹飞行期间击杀诸葛亮。",
+  "expected": "诸葛亮阵亡后落点仍在，炮击按原伤害和来源结算并击飞张飞。",
+  "duration": 2.2,
+  "initial": {"seed": 100, "heroes": [
+    {"seat": 1, "heroId": 1007, "position": [0, 0]},
+    {"seat": 6, "heroId": 1001, "position": [6, 0]}
+  ]},
+  "inputs": [
+    {"at": 0.2, "actor": 1, "op": "Begin", "slot": "Skill3"},
+    {"at": 0.2, "actor": 1, "op": "Release", "slot": "Skill3", "begin": 1, "target": {"point": [6, 0]}},
+    {"at": 0.6, "actor": 6, "op": "Kill", "target": {"unit": 1}}
+  ],
+  "checks": [
+    {"at": 0.6, "until": 0.9666, "actor": 1, "lifeState": "Dead", "areaCenters": [[6, 0]]},
+    {"at": 1, "actor": 1, "lifeState": "Dead", "areaCount": 0},
+    {"at": 0.9, "actor": 6, "health": 1650},
+    {"at": 1, "actor": 6, "damageResult": {"abilityId": 100703, "source": 1, "type": "Magical", "raw": 195, "healthLost": 134}, "health": 1516, "buffs": [{"buffId": 10070301, "source": 1, "stacks": 1}], "knockedUp": true},
+    {"at": 1.8, "actor": 6, "buffs": [], "knockedUp": false}
+  ]
+}

@@ -2,7 +2,9 @@
   "id": 10020201,
   "name": "北海箭雨·减速",
   "duration": 2,
-  "control": "Slow",
+  "tags": [
+    "State.Control.Slow"
+  ],
   "mergeSameSource": true,
   "graph": {
     "buffCreateSeq": [

@@ -2,5 +2,7 @@
   "id": 10070301,
   "name": "霹雳炮·击飞",
   "duration": 0.8,
-  "control": "Knockup"
+  "tags": [
+    "State.Control.Knockup"
+  ]
 }

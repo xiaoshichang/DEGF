@@ -2,7 +2,9 @@
   "id": 10090102,
   "name": "闭月惊梦·减速",
   "duration": 1.5,
-  "control": "Slow",
+  "tags": [
+    "State.Control.Slow"
+  ],
   "mergeSameSource": true,
   "graph": {
     "buffCreateSeq": [

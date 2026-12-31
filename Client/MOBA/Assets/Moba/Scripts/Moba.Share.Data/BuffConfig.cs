@@ -15,7 +15,6 @@ namespace Moba.Share.Data
         [DataMember(Name = "id", Order = 0, IsRequired = true)] public int Id;
         [DataMember(Name = "name", Order = 1, IsRequired = true)] public string Name;
         [DataMember(Name = "duration", Order = 2, EmitDefaultValue = false)] public double Duration;
-        [DataMember(Name = "control", Order = 3, EmitDefaultValue = false)] public string Control;
         [DataMember(Name = "tags", Order = 4, EmitDefaultValue = false)] public string[] Tags;
         [DataMember(Name = "mergeSameSource", Order = 5, EmitDefaultValue = false)] public bool MergeSameSource;
         [DataMember(Name = "tickInterval", Order = 6, EmitDefaultValue = false)] public double TickInterval;

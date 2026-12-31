@@ -23,8 +23,8 @@ namespace Moba.Client
         internal const string Venom = "Cue.Buff.Venom", Bleed = "Cue.Buff.Bleed", BladeMark = "Cue.Buff.BladeMark";
         private readonly HashSet<int> _stealth = new();
         private readonly HashSet<int> _revealed = new();
-        private readonly Dictionary<int, (string control, Sprite icon, string mark, PresentationBindings[] cues)> _buffs = new();
-        private readonly Dictionary<BattleStatusKind, (string name, Sprite icon)> _controls = new();
+        private readonly Dictionary<int, (BattleTag control, Sprite icon, string mark, PresentationBindings[] cues)> _buffs = new();
+        private readonly Dictionary<BattleTag, Sprite> _controls = new();
         private Dictionary<CueKey, GameplayCueInstance> _active = new(), _next = new();
         // 同一持有者的连续激活区间保留首次实例和起点。当前来源、剩余时间每帧取自快照。
         private readonly Dictionary<(int slot, GameplayCueConfig cue), (uint id, double start)> _ownerOrigins = new();
@@ -64,23 +64,25 @@ namespace Moba.Client
             }
             foreach (var buff in config.Buffs.Values)
             {
-                var rule = string.IsNullOrEmpty(buff.Control) ? null : config.StatusRules[buff.Control];
+                var definition = config.BuffDefinitions[buff.Id];
+                var control = definition.ControlTag.GetValueOrDefault();
+                var rule = control.IsValid ? config.StatusRules[control] : null;
                 Sprite icon = null;
                 if (!string.IsNullOrEmpty(rule?.IconPath) && !icons.TryGetValue(rule.IconPath, out icon))
                 {
                     icon = scene.Load<Sprite>(rule.IconPath);
                     icons.Add(rule.IconPath, icon);
                 }
-                if (icon != null) _controls[Enum.Parse<BattleStatusKind>(buff.Control)] = (buff.Control, icon);
+                if (icon != null) _controls[control] = icon;
                 var active = buff.Presentation?.Active;
-                if (Array.IndexOf(buff.Tags ?? Array.Empty<string>(), "State.Stealth") >= 0)
+                if (definition.Tags.HasTag(BattleTags.State_Stealth))
                 {
                     _stealth.Add(buff.Id);
                 }
-                if (Array.IndexOf(buff.Tags ?? Array.Empty<string>(), "State.Revealed") >= 0)
+                if (definition.Tags.HasTag(BattleTags.State_Revealed))
                     _revealed.Add(buff.Id);
                 var mark = active is Venom or Bleed or BladeMark ? active : null;
-                _buffs.Add(buff.Id, (buff.Control, icon, mark, BuffBindings(rule?.Presentation, buff.Presentation)));
+                _buffs.Add(buff.Id, (control, icon, mark, BuffBindings(rule?.Presentation, buff.Presentation)));
             }
         }
 
@@ -153,11 +155,11 @@ namespace Moba.Client
             foreach (var summon in _entities.Summons)
             {
                 world.TrySummon(summon.EntityId.Value, out var state);
-                summon.SetLift(state.HasStatus(BattleStatusKind.Knockup) ? 1.1f : 0);
+                summon.SetLift(state.HasStatus(BattleTags.State_Control_Knockup) ? 1.1f : 0);
                 summon.StatusIcons.Clear();
                 foreach (var control in _controls)
                 {
-                    if (state.HasStatus(control.Key)) summon.AddStatusIcon(control.Value.name, control.Value.icon);
+                    if (state.HasStatus(control.Key)) summon.AddStatusIcon(control.Key.Name, control.Value);
                 }
             }
             for (int i = 0; i < world.ProjectileCount; ++i)
@@ -279,7 +281,7 @@ namespace Moba.Client
                 var buff = state.Buff(i);
                 stealth |= _stealth.Contains(buff.BuffId);
                 revealed |= _revealed.Contains(buff.BuffId);
-                if (_buffs[buff.BuffId].control == nameof(BattleStatusKind.Knockup))
+                if (_buffs[buff.BuffId].control == BattleTags.State_Control_Knockup)
                 {
                     float t = Mathf.Clamp01((float)((seconds - StepTime(buff.Start)) / (buff.End - buff.Start).ToDouble()));
                     lift = Mathf.Max(lift, 6 * t * (1 - t));
@@ -310,7 +312,7 @@ namespace Moba.Client
                 }
                 if (binding.icon != null)
                 {
-                    hero.AddStatusIcon(binding.control, binding.icon);
+                    hero.AddStatusIcon(binding.control.Name, binding.icon);
                 }
                 foreach (var layer in binding.cues)
                 {

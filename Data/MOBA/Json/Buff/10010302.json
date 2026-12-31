@@ -2,7 +2,9 @@
   "id": 10010302,
   "name": "燕人破阵·推行",
   "duration": 1,
-  "control": "Knockback",
+  "tags": [
+    "State.Control.Knockback"
+  ],
   "graph": {
     "buffWallHitSeq": [
       9

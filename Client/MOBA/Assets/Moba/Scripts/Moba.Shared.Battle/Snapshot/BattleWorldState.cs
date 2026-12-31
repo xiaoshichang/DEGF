@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using FixedNumerics;
 
@@ -64,7 +65,16 @@ namespace Moba.Battle
             return attributes;
         }
 
-        public bool HasStatus(BattleStatusKind kind) => (Flags & (1u << (int)kind)) != 0;
+        public bool HasStatus(BattleTag tag) => HasStatus(Flags, tag);
+
+        internal static bool HasStatus(uint flags, BattleTag tag)
+        {
+            var controls = BattleStatusRule.Controls;
+            if (tag == BattleTags.State_Control) return (flags & ((1u << controls.Length) - 1)) != 0;
+            int index = controls.IndexOf(tag);
+            return index >= 0 && (flags & (1u << index)) != 0;
+        }
+
         public bool HiddenFromEnemies => (Flags & (Stealth | Revealed)) == Stealth;
 
         internal BattleSummonState(BattleSummon unit)
@@ -87,9 +97,10 @@ namespace Moba.Battle
             Flags = unit.Buffs.HasTag(BattleTags.State_Stealth) ? Stealth : 0;
             if (unit.Buffs.HasTag(BattleTags.State_Revealed)) Flags |= Revealed;
             if (unit.Buffs.HasTag(BattleTags.State_Untargetable)) Flags |= Untargetable;
-            for (var kind = BattleStatusKind.Root; kind <= BattleStatusKind.Blind; ++kind)
+            var controls = BattleStatusRule.Controls;
+            for (int i = 0; i < controls.Length; i++)
             {
-                if (unit.Controls.IsStatusActive(kind)) Flags |= 1u << (int)kind;
+                if (unit.Controls.IsStatusActive(controls[i])) Flags |= 1u << i;
             }
         }
     }

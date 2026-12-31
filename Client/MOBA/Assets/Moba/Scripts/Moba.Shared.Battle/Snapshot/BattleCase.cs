@@ -167,6 +167,10 @@ namespace Moba.Battle
             }
         }
 
+        // 旧场景和录像用控制短名，导出统一写完整标签。战斗规则表只接受完整标签。
+        public static BattleTag ParseControlTag(string value) =>
+            BattleStatusRule.ParseTag(value?.Contains(".") == true ? value : $"{BattleTags.State_Control.Name}.{value}");
+
         internal static T Parse<T>(string value) where T : struct, Enum =>
             Enum.TryParse<T>(value, out var result) && Enum.IsDefined(typeof(T), result) && result.ToString() == value
                 ? result : throw new InvalidDataException($"Invalid {typeof(T).Name}: {value}.");

@@ -20,7 +20,7 @@ namespace Moba.Editor
 
         internal static void Show(Rect anchor, IEnumerable<BuffConfig> buffs, int currentId, Action<int> select)
             => UnityEditor.PopupWindow.Show(anchor, new AbilityPicker("Buff",
-                buffs.Select(b => (b.Id, b.Name, $"{b.Duration} 秒    {b.Control}")), currentId, select));
+                buffs.Select(b => (b.Id, b.Name, $"{b.Duration} 秒    {string.Join(" ", b.Tags ?? Array.Empty<string>())}")), currentId, select));
     }
 
     internal abstract class SearchPicker<T> : PopupWindowContent

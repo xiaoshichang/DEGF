@@ -68,11 +68,11 @@ namespace Moba.Editor
                 using var line = new EditorGUILayout.HorizontalScope();
                 foreach (var state in rules.StatusRules.Skip(i).Take(6))
                 {
-                    Toggle(ref _selected, state.Status, Title(state.Status));
+                    Toggle(ref _selected, state.Tag, Title(state.Tag));
                 }
             }
             _cleanse = EditorGUILayout.ToggleLeft("模拟净化，排除所有可净化状态", _cleanse);
-            var states = rules.StatusRules.Where(s => _selected.Contains(s.Status) && !(_cleanse && s.Dispellable)).ToArray();
+            var states = rules.StatusRules.Where(s => _selected.Contains(s.Tag) && !(_cleanse && s.Dispellable)).ToArray();
             var forced = states.Where(s => s.Priority > 0).OrderByDescending(s => s.Priority).FirstOrDefault();
             var incomingTags = Incoming > 0 ? skills[Incoming - 1].ResolveTags() : default;
             var blockedBy = states.Where(s => s.Blocks(operation, incomingTags)).ToArray();
@@ -98,8 +98,8 @@ namespace Moba.Editor
             EditorGUILayout.LabelField("禁止项", Join(states.SelectMany(s => s.Block).Distinct().ToArray()));
             EditorGUILayout.LabelField("强制行为", forced == null ? "无" : $"{Title(forced.Behavior)}  ({forced.Priority})");
             EditorGUILayout.LabelField("状态对旧意图", pending == null ? "无" : Title(policy.ToString()));
-            EditorGUILayout.LabelField("打断旧动作的状态", Join(interruptedBy.Select(s => s.Status).ToArray()));
-            EditorGUILayout.LabelField("阻止新操作的状态", Join(blockedBy.Select(s => s.Status).ToArray()));
+            EditorGUILayout.LabelField("打断旧动作的状态", Join(interruptedBy.Select(s => s.Tag).ToArray()));
+            EditorGUILayout.LabelField("阻止新操作的状态", Join(blockedBy.Select(s => s.Tag).ToArray()));
 
             foreach (var state in blockedBy)
             {
@@ -110,7 +110,7 @@ namespace Moba.Editor
                     {
                         if (incomingTags[j].Matches(blocked[i]))
                         {
-                            EditorGUILayout.LabelField($"{Title(state.Status)} 禁止 {blocked[i]}，命中 {incomingTags[j]}", EditorStyles.wordWrappedLabel);
+                            EditorGUILayout.LabelField($"{Title(state.Tag)} 禁止 {blocked[i]}，命中 {incomingTags[j]}", EditorStyles.wordWrappedLabel);
                         }
                     }
                 }

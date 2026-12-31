@@ -466,7 +466,7 @@ namespace Moba.Battle
         internal CreateLinkNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
             var buff = data.Buff;
-            if (slots.Scope != GraphScope.Settlement || buff.MergeSameSource || buff.Control.HasValue ||
+            if (slots.Scope != GraphScope.Settlement || buff.MergeSameSource || buff.ControlTag.HasValue ||
                 buff.TickCount != 0 || buff.Inputs.Length != 1 || buff.Inputs[0].Name != "Partner" ||
                 buff.Inputs[0].Type != AbilityVariableType.Target)
                 throw new InvalidDataException("链接需要定时独立的非控制 Buff，声明唯一目标输入 Partner。");
@@ -496,7 +496,7 @@ namespace Moba.Battle
             {
                 throw new InvalidDataException("创建 Buff 的入口或绑定无效。区域绑定需要 OnEnter 的 AreaTarget。");
             }
-            if (data.Buff.Control == BattleStatusKind.Knockback &&
+            if (data.Buff.ControlTag == BattleTags.State_Control_Knockback &&
                 (slots.Scope != GraphScope.DashHit || data.Binding != BuffLifetimeBinding.Action || data.Source != "HitTarget"))
             {
                 throw new InvalidDataException("Knockback 需要由 Dash.OnHit 给 HitTarget 创建绑定冲锋的 Buff。");

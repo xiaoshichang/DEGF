@@ -7,7 +7,7 @@ namespace Moba.Battle
     public sealed class BattleControlArbiter : BattleEntityComponent
     {
         private readonly List<BuffInstance> _sources = new();
-        private readonly HashSet<BattleStatusKind> _manual = new();
+        private readonly HashSet<BattleTag> _manual = new();
         private readonly List<BattleStatusRule> _limits = new();
         private BattleUnit Unit => (BattleUnit)Owner;
         private BattleConflictRules Rules => Unit.Definition.ConflictRules;
@@ -15,22 +15,26 @@ namespace Moba.Battle
         internal BuffInstance Active { get; private set; }
         internal bool HasForcedBehavior => _limits.Exists(rule => rule.Behavior != ForcedBehavior.None);
         public bool IsImmune => Unit.Buffs.HasTag(BattleTags.State_Immunity_Control);
-        internal bool Rejects(BattleStatusKind kind) => IsImmune ||
-            Rules[kind].Dispellable && Unit.Buffs.HasTag(BattleTags.State_Immunity_DispellableControl);
+        internal bool Rejects(BattleTag tag) => IsImmune ||
+            Rules[tag].Dispellable && Unit.Buffs.HasTag(BattleTags.State_Immunity_DispellableControl);
 
         internal void DispelManual()
         {
             if (_manual.Count == 0) return;
-            foreach (var kind in new List<BattleStatusKind>(_manual))
+            foreach (var tag in new List<BattleTag>(_manual))
             {
-                if (Rules[kind].Dispellable) SetStatusActive(kind, false);
+                if (Rules[tag].Dispellable) SetStatusActive(tag, false);
             }
         }
 
-        public bool IsStatusActive(BattleStatusKind kind) =>
-            Owner is BattleSummon summon && Owner.SimulationMode == BattleEntitySimulationMode.Proxy
-                ? (summon.ProxyFlags & (1u << (int)kind)) != 0 : _limits.Contains(Rules[kind]);
-        internal bool IsManual(BattleStatusKind kind) => _manual.Contains(kind);
+        public bool IsStatusActive(BattleTag tag)
+        {
+            if (!tag.Matches(BattleTags.State_Control)) return false;
+            if (Owner.SimulationMode == BattleEntitySimulationMode.Proxy) return Unit.Buffs.HasTag(tag);
+            return tag == BattleTags.State_Control ? _limits.Count != 0 : _limits.Contains(Rules[tag]);
+        }
+
+        internal bool IsManual(BattleTag tag) => _manual.Contains(tag);
 
         internal void Add(BuffInstance buff)
         {
@@ -51,11 +55,11 @@ namespace Moba.Battle
         internal void Remove(BuffInstance buff)
         {
             _sources.Remove(buff);
-            Release(buff.Data.Control.Value);
+            Release(buff.Data.ControlTag.Value);
         }
 
         // 调试开关只持有一份状态，没有攻击来源或位移轨迹。关闭它不能解除技能施加的同类控制。
-        internal void SetStatusActive(BattleStatusKind kind, bool active)
+        internal void SetStatusActive(BattleTag tag, bool active)
         {
             if (Unit.SimulationMode != BattleEntitySimulationMode.Authority)
             {
@@ -63,16 +67,16 @@ namespace Moba.Battle
             }
             if (active)
             {
-                if (!Unit.Life.IsAlive || Rejects(kind) || !_manual.Add(kind))
+                if (!Unit.Life.IsAlive || Rejects(tag) || !_manual.Add(tag))
                 {
                     return;
                 }
-                Activate(Rules[kind]);
+                Activate(Rules[tag]);
                 UpdateBehavior();
             }
-            else if (_manual.Remove(kind))
+            else if (_manual.Remove(tag))
             {
-                Release(kind);
+                Release(tag);
             }
         }
 
@@ -117,11 +121,11 @@ namespace Moba.Battle
             }
         }
 
-        private void Release(BattleStatusKind kind)
+        private void Release(BattleTag tag)
         {
-            if (!_manual.Contains(kind) && !_sources.Exists(source => source.Data.Control == kind))
+            if (!_manual.Contains(tag) && !_sources.Exists(source => source.Data.ControlTag == tag))
             {
-                _limits.Remove(Rules[kind]);
+                _limits.Remove(Rules[tag]);
                 BattleCommandArbiter.RefreshMovementBlock(Unit);
             }
             UpdateBehavior();
@@ -171,9 +175,9 @@ namespace Moba.Battle
             }
             if (best != null)
             {
-                foreach (var kind in _manual)
+                foreach (var tag in _manual)
                 {
-                    if (Rules[kind].Priority > best.ControlRule.Priority)
+                    if (Rules[tag].Priority > best.ControlRule.Priority)
                     {
                         return null;
                     }
@@ -194,7 +198,7 @@ namespace Moba.Battle
             {
                 ExitBehavior();
                 Active = next;
-                if (next?.Data.Control == BattleStatusKind.Knockback)
+                if (next?.Data.ControlTag == BattleTags.State_Control_Knockback)
                 {
                     next.Context.Cast.Push = next;
                 }
@@ -210,10 +214,10 @@ namespace Moba.Battle
         }
 
         internal bool Charmed => Unit.Definition.MovementMode == BattleUnitMovementMode.Ground &&
-            Active?.ControlRule.Behavior == ForcedBehavior.Charm && !IsStatusActive(BattleStatusKind.Root);
+            Active?.ControlRule.Behavior == ForcedBehavior.Charm && !IsStatusActive(BattleTags.State_Control_Root);
 
         internal bool Fleeing => Unit.Definition.MovementMode == BattleUnitMovementMode.Ground &&
-            Active?.ControlRule.Behavior == ForcedBehavior.Fear && !IsStatusActive(BattleStatusKind.Root);
+            Active?.ControlRule.Behavior == ForcedBehavior.Fear && !IsStatusActive(BattleTags.State_Control_Root);
 
         internal bool TryFear(out FixedNumerics.FixedVector2 origin)
         {
@@ -242,7 +246,7 @@ namespace Moba.Battle
                         Unit.Action.End();
                     }
                     break;
-                case ForcedBehavior.ForcedMovement when Active.Data.Control == BattleStatusKind.Knockback:
+                case ForcedBehavior.ForcedMovement when Active.Data.ControlTag == BattleTags.State_Control_Knockback:
                     Active.Context.Cast.Push = null;
                     break;
             }

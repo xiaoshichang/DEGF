@@ -9,11 +9,11 @@ namespace Moba.Share.Data
 {
     public enum BattleBlock { Move, BasicAttack, Skill }
 
-    /// <summary>加载时编译操作限制、强制行为和优先级，净化仍只供编辑器预览。</summary>
+    /// <summary>加载时编译操作限制、强制行为、优先级和净化规则。</summary>
     [Serializable, DataContract]
     public sealed class StatusRuleConfig
     {
-        [DataMember(Name = "status", Order = 0, IsRequired = true)] public string Status;
+        [DataMember(Name = "tag", Order = 0, IsRequired = true)] public string Tag;
         [DataMember(Name = "block", Order = 1, IsRequired = true)] public string[] Block;
         [DataMember(Name = "blockedIntent", Order = 2, IsRequired = true)] public string BlockedIntent;
         [DataMember(Name = "interrupt", Order = 3, IsRequired = true)] public string[] Interrupt;
@@ -46,11 +46,11 @@ namespace Moba.Share.Data
 
         internal static void ValidateAll(StatusRuleConfig[] rows)
         {
-            var seen = new HashSet<BattleStatusKind>();
+            var seen = new HashSet<BattleTag>();
             var priorities = new Dictionary<ForcedBehavior, int>();
             foreach (var row in rows)
             {
-                var status = BattleRulesConfig.Parse<BattleStatusKind>(row?.Status, "statusRules.status");
+                var status = BattleStatusRule.ParseTag(row?.Tag);
                 if (!seen.Add(status))
                 {
                     throw new InvalidDataException($"状态 {status} 重复。");
@@ -58,10 +58,11 @@ namespace Moba.Share.Data
                 BattleRulesConfig.Parse<BlockedIntentPolicy>(row.BlockedIntent, $"{status}.blockedIntent");
                 var force = BattleRulesConfig.Parse<ForcedBehavior>(row.Behavior, $"{status}.forcedBehavior");
                 // 击退和击飞争用同一强制位移优先级，只有击退绑定水平推行。
-                if (BattleStatusRule.SupportsBuff(status) && ((status is BattleStatusKind.Knockback or BattleStatusKind.Knockup) != (force == ForcedBehavior.ForcedMovement)
-                    || (status == BattleStatusKind.Fear) != (force == ForcedBehavior.Fear) ||
-                    (status == BattleStatusKind.Charm) != (force == ForcedBehavior.Charm) ||
-                    status == BattleStatusKind.Sleep && force != ForcedBehavior.Disable))
+                bool forcedMovement = status == BattleTags.State_Control_Knockback || status == BattleTags.State_Control_Knockup;
+                if (forcedMovement != (force == ForcedBehavior.ForcedMovement) ||
+                    (status == BattleTags.State_Control_Fear) != (force == ForcedBehavior.Fear) ||
+                    (status == BattleTags.State_Control_Charm) != (force == ForcedBehavior.Charm) ||
+                    status == BattleTags.State_Control_Sleep && force != ForcedBehavior.Disable)
                 {
                     throw new InvalidDataException($"{status} 不支持强制行为 {force}。击退绑定推行轨迹，恐惧远离爆点，魅惑追随施法者，睡眠禁止行动。");
                 }
@@ -101,7 +102,7 @@ namespace Moba.Share.Data
                     }
                 }
             }
-            foreach (BattleStatusKind kind in Enum.GetValues(typeof(BattleStatusKind)))
+            foreach (var kind in BattleStatusRule.Controls)
             {
                 if (!seen.Contains(kind))
                 {

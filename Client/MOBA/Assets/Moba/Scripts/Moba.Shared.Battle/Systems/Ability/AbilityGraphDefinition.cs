@@ -546,14 +546,18 @@ namespace Moba.Battle
         internal readonly FixedPoint Duration, TickInterval;
         public bool MergeSameSource { get; }
         internal readonly int MaxStacks, TickCount;
-        internal readonly BattleStatusKind? Control;
-        internal readonly BattleTagContainer Tags;
-        internal bool ScalesWithTenacity => Control is BattleStatusKind.Root or BattleStatusKind.Silence or BattleStatusKind.Disarm
-            or BattleStatusKind.Stun or BattleStatusKind.Taunt or BattleStatusKind.Fear or BattleStatusKind.Sleep or BattleStatusKind.Charm;
+        public BattleTagContainer Tags { get; }
+        // 从 Tags 编译一次。一个 Buff 实例只参与一次控制仲裁。
+        public BattleTag? ControlTag { get; }
+        internal bool ScalesWithTenacity =>
+            ControlTag == BattleTags.State_Control_Root || ControlTag == BattleTags.State_Control_Silence ||
+            ControlTag == BattleTags.State_Control_Disarm || ControlTag == BattleTags.State_Control_Stun ||
+            ControlTag == BattleTags.State_Control_Taunt || ControlTag == BattleTags.State_Control_Fear ||
+            ControlTag == BattleTags.State_Control_Sleep || ControlTag == BattleTags.State_Control_Charm;
 
         public BuffGraphDefinition(AbilityVariableDefinition[] variables, AbilityVariableDefinition[] inputs,
             int[][] sequences, AbilityNodeDefinition[] nodes, int id, FixedPoint duration, FixedPoint tickInterval,
-            bool mergeSameSource = false, string control = null, string[] tags = null, int maxStacks = 1, int tickCount = 0)
+            bool mergeSameSource = false, string[] tags = null, int maxStacks = 1, int tickCount = 0)
             : base(variables, inputs, sequences, nodes, default, true)
         {
             Id = id;
@@ -595,20 +599,26 @@ namespace Moba.Battle
             TickInterval = tickInterval;
             MergeSameSource = mergeSameSource;
             Tags = BattleTagContainer.Parse(tags, BattleTags.State);
-            if (control != null)
+            for (int i = 0; i < Tags.Count; i++)
             {
-                Control = AbilityNodeDefinition.Parse<BattleStatusKind>(control);
-                if (!BattleStatusRule.SupportsBuff(Control.Value))
+                var tag = Tags[i];
+                if (!tag.Matches(BattleTags.State_Control)) continue;
+                if (!BattleStatusRule.IsControl(tag))
                 {
-                    throw new InvalidDataException($"不支持控制 {control}。");
+                    throw new InvalidDataException($"请使用具体的控制标签，当前为 {tag}。");
                 }
+                if (ControlTag.HasValue)
+                {
+                    throw new InvalidDataException($"同一个 Buff 不能同时配置 {ControlTag} 和 {tag}。");
+                }
+                ControlTag = tag;
             }
-            if (Control == BattleStatusKind.Fear &&
+            if (ControlTag == BattleTags.State_Control_Fear &&
                 !Array.Exists(inputs, p => p.Name == "Origin" && p.Type == AbilityVariableType.Vector))
             {
                 throw new InvalidDataException("恐惧需要向量输入 Origin 作为恐惧来源。");
             }
-            if (HasCallback(BuffCallback.BuffWallHitSeq) && Control != BattleStatusKind.Knockback)
+            if (HasCallback(BuffCallback.BuffWallHitSeq) && ControlTag != BattleTags.State_Control_Knockback)
             {
                 throw new InvalidDataException("只有 Knockback 可以配置 OnWallHit。");
             }
@@ -1130,7 +1140,7 @@ namespace Moba.Battle
                 if (buff || attackType.HasValue || targetType != AbilityTargetType.Self || nodes.Length != 1 ||
                     _sequences[(int)AbilityCallback.AbilityWindupEndSeq] is not { Length: 1 } toggle ||
                     toggle[0] is not CreateBuffNode create || create.Data.Source != "Caster" ||
-                    create.Data.Buff.Control.HasValue || create.Data.Buff.TickCount != 0 ||
+                    create.Data.Buff.ControlTag.HasValue || create.Data.Buff.TickCount != 0 ||
                     create.Data.Buff.Duration < FixedPoint.FromRatio(1, BattleInstance.FrameRate))
                 {
                     throw new InvalidDataException("开关只允许提交一个绑定自身的非控制 Buff，持续时间为续费间隔。");
@@ -1278,7 +1288,6 @@ namespace Moba.Battle
                 if (n.Buff is BuffGraphDefinition buff)
                 {
                     add(buff.Id);
-                    add(buff.Control.HasValue ? (int)buff.Control.Value : -1);
                     add(buff.Tags.Count);
                     for (int j = 0; j < buff.Tags.Count; ++j)
                     {

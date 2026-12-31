@@ -144,7 +144,7 @@ namespace Moba.Battle
                 var (owner, graph) = Pending[i];
                 if (Members.Contains(owner.Id))
                 {
-                    if (graph.Definition.Control is BattleStatusKind control && owner.Controls.Rejects(control))
+                    if (graph.Definition.ControlTag is BattleTag control && owner.Controls.Rejects(control))
                     {
                         continue;
                     }

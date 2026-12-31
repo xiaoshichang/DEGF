@@ -460,9 +460,9 @@ namespace Moba.Editor
             {
                 if (!string.IsNullOrEmpty(row.IconPath) && !AssetDatabase.LoadAssetAtPath<Sprite>("Assets/" + row.IconPath))
                 {
-                    throw new InvalidDataException($"状态 {row.Status} 头顶图标无效：{row.IconPath}");
+                    throw new InvalidDataException($"状态 {row.Tag} 头顶图标无效：{row.IconPath}");
                 }
-                Check(row.Presentation, nameof(AbilityNodeKind.CreateBuff), $"状态 {row.Status}", catalog);
+                Check(row.Presentation, nameof(AbilityNodeKind.CreateBuff), $"状态 {row.Tag}", catalog);
             }
         }
 

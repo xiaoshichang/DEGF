@@ -1,18 +1,37 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 
 namespace Moba.Battle
 {
-    public enum BattleStatusKind { Root, Silence, Disarm, Stun, Sleep, Fear, Charm, Taunt, Knockback, Knockup, Slow, Blind }
     public enum ForcedBehavior { None, Taunt, Charm, Fear, Disable, ForcedMovement }
     public enum BlockedIntentPolicy { Keep, Suspend, Clear }
 
     /// <summary>单个状态对操作、待处理意图和当前动作的限制。多个状态分别判断后合并。</summary>
     public sealed class BattleStatusRule
     {
-        // 只开放已具备完整执行逻辑的控制。编辑器与技能图校验共用这份范围。
-        public static bool SupportsBuff(BattleStatusKind kind) => kind is BattleStatusKind.Root or BattleStatusKind.Silence
-            or BattleStatusKind.Disarm or BattleStatusKind.Stun or BattleStatusKind.Taunt or BattleStatusKind.Knockback or BattleStatusKind.Knockup
-            or BattleStatusKind.Slow or BattleStatusKind.Blind or BattleStatusKind.Fear or BattleStatusKind.Sleep or BattleStatusKind.Charm;
+        // 顺序对应召唤物快照 Flags 的低位，不能随词典编号或规则表行序改变。
+        private static readonly BattleTag[] ControlTags =
+        {
+            BattleTags.State_Control_Root, BattleTags.State_Control_Silence, BattleTags.State_Control_Disarm,
+            BattleTags.State_Control_Stun, BattleTags.State_Control_Sleep, BattleTags.State_Control_Fear,
+            BattleTags.State_Control_Charm, BattleTags.State_Control_Taunt, BattleTags.State_Control_Knockback,
+            BattleTags.State_Control_Knockup, BattleTags.State_Control_Slow, BattleTags.State_Control_Blind,
+        };
+
+        public static ReadOnlySpan<BattleTag> Controls => ControlTags;
+
+        public static bool IsControl(BattleTag tag) => Controls.IndexOf(tag) >= 0;
+
+        public static BattleTag ParseTag(string name)
+        {
+            var tag = BattleTagRegistry.Get(name);
+            if (!IsControl(tag))
+            {
+                throw new InvalidDataException($"控制规则需要具体的 State.Control 标签，当前为 {name}。");
+            }
+            return tag;
+        }
 
         public ForcedBehavior Behavior { get; }
         internal bool RequiresSource => Behavior is ForcedBehavior.Taunt or ForcedBehavior.Charm;

@@ -238,7 +238,7 @@ namespace Moba.Editor
                 bool selected = _buff?.Id == item.Id;
                 var buff = selected ? _buff : item;
                 if (!Columns.Item($"{buff.Id}   {buff.Name}" + (selected && _dirty ? " *" : ""), selected,
-                    $"{buff.Duration} 秒    {buff.Control}")) continue;
+                    $"{buff.Duration} 秒    {string.Join(" ", buff.Tags ?? Array.Empty<string>())}")) continue;
                 SelectBuff(item.Id);
                 Columns.ResetContent();
                 GUIUtility.ExitGUI();
@@ -250,8 +250,6 @@ namespace Moba.Editor
             EditorGUI.BeginChangeCheck();
             using (new EditorGUI.DisabledScope(true)) EditorGUILayout.IntField("ID", _buff.Id);
             _buff.Name = EditorGUILayout.TextField("名称", _buff.Name);
-            var controls = Enum.GetValues(typeof(BattleStatusKind)).Cast<BattleStatusKind>().Where(BattleStatusRule.SupportsBuff);
-            _buff.Control = VariableChoice(new GUIContent("控制类型"), _buff.Control, controls.Select(kind => kind.ToString()));
             BattleRuleFields.Tags("状态标签", ref _buff.Tags, BattleTags.State);
             if (EditorGUI.EndChangeCheck()) SetDirty(true);
         }

@@ -19,6 +19,7 @@ namespace Moba.Battle
             }
             if (Owner is BattleSummon summon)
             {
+                if (tag.Matches(BattleTags.State_Control)) return BattleSummonState.HasStatus(summon.ProxyFlags, tag);
                 return tag.Equals(BattleTags.State_Revealed) && (summon.ProxyFlags & BattleSummonState.Revealed) != 0 ||
                     tag.Equals(BattleTags.State_Stealth) && (summon.ProxyFlags & BattleSummonState.Stealth) != 0 ||
                     tag.Equals(BattleTags.State_Untargetable) && (summon.ProxyFlags & BattleSummonState.Untargetable) != 0;

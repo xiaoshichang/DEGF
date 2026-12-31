@@ -95,18 +95,17 @@ namespace Moba.Battle
             void Add(long value) => hash = unchecked((hash ^ (ulong)value) * 1099511628211UL);
 
             // 使用完整路径，避免新增未使用的标签导致本局摘要随编号改变。
+            void AddTag(BattleTag tag)
+            {
+                string name = tag.Name;
+                Add(name.Length);
+                foreach (char c in name) Add(c);
+            }
+
             void AddTags(BattleTagContainer tags)
             {
                 Add(tags.Count);
-                for (int i = 0; i < tags.Count; i++)
-                {
-                    string name = tags[i].Name;
-                    Add(name.Length);
-                    foreach (char c in name)
-                    {
-                        Add(c);
-                    }
-                }
+                for (int i = 0; i < tags.Count; i++) AddTag(tags[i]);
             }
 
             void AddAbility(Ability ability)
@@ -269,10 +268,10 @@ namespace Moba.Battle
                 }
             }
             var global = heroes[0].Definition.ConflictRules;
-            foreach (BattleStatusKind kind in Enum.GetValues(typeof(BattleStatusKind)))
+            foreach (var tag in BattleStatusRule.Controls)
             {
-                var status = global[kind];
-                Add((int)kind);
+                var status = global[tag];
+                AddTag(tag);
                 Add(status.BlockMove ? 1 : 0);
                 Add(status.BlockAttack ? 1 : 0);
                 Add(status.BlockSkill ? 1 : 0);

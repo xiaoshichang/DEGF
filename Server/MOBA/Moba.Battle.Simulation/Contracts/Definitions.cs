@@ -132,7 +132,8 @@ internal sealed partial class ContractRun
                 }
                 if (d.TryGetProperty("status", out var status))
                 {
-                    rules.StatusRules.Single(r => r.Status == status.GetString()).Priority = d.Int("priority");
+                    var tag = BattleCase.ParseControlTag(status.GetString());
+                    rules.StatusRules.Single(r => r.Tag == tag.Name).Priority = d.Int("priority");
                 }
                 return BattleRulesConfigLoader.Validate(rules) == null;
             case "decode": return Decode(d, id);
@@ -273,7 +274,8 @@ internal sealed partial class ContractRun
             ? BattleTagContainer.Parse(array.EnumerateArray().Select(t => t.GetString()!).ToArray(), BattleTags.Ability)
             : default;
         bool blocked = d.Flag("blocked") || d.TryGetProperty("statuses", out var statuses) && statuses.EnumerateArray()
-            .Any(s => rules.StatusRules.Single(row => row.Status == s.GetString()).Blocks(operation, tags));
+            .Select(s => BattleCase.ParseControlTag(s.GetString()))
+            .Any(tag => rules.StatusRules.Single(row => row.Tag == tag.Name).Blocks(operation, tags));
         if (d.Text("action") == "blocks")
         {
             return blocked;

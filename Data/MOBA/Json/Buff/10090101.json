@@ -2,7 +2,9 @@
   "id": 10090101,
   "name": "闭月惊梦·睡眠",
   "duration": 2,
-  "control": "Sleep",
+  "tags": [
+    "State.Control.Sleep"
+  ],
   "graph": {
     "onDamageTakenSeq": [
       1

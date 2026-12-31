@@ -187,8 +187,8 @@ namespace Moba.Editor
                 case 2:
                     for (int i = 0; i < _rules.StatusRules.Length; i++)
                     {
-                        string id = _rules.StatusRules[i].Status;
-                        Pick($"{id}   {Title(id)}", i, ref _status);
+                        string id = _rules.StatusRules[i].Tag;
+                        Pick($"{id}\n{Title(id)}", i, ref _status);
                     }
                     break;
                 case 3:
@@ -344,9 +344,10 @@ namespace Moba.Editor
             {
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    EditorGUILayout.LabelField(Title(row.Status), EditorStyles.boldLabel);
+                    EditorGUILayout.LabelField(Title(row.Tag), EditorStyles.boldLabel);
                     row.Dispellable = GUILayout.Toggle(row.Dispellable, "可净化", GUILayout.Width(80));
                 }
+                EditorGUILayout.LabelField("控制标签", row.Tag);
                 float width = EditorGUIUtility.labelWidth;
                 EditorGUIUtility.labelWidth = 96;
                 var icon = string.IsNullOrEmpty(row.IconPath) ? null : AssetDatabase.LoadAssetAtPath<Sprite>("Assets/" + row.IconPath);

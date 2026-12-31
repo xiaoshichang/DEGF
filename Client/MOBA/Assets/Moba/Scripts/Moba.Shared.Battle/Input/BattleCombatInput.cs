@@ -12,7 +12,7 @@ namespace Moba.Battle
         internal readonly int Penetration;
         internal readonly BattleShieldType ShieldType;
         internal readonly BattleDamageType DamageType;
-        internal readonly BattleStatusKind? Status;
+        internal readonly BattleTag? Status;
         internal readonly BattleTag Defense;
         internal readonly BattleTagContainer Tags;
         internal readonly ulong Handle;
@@ -37,7 +37,7 @@ namespace Moba.Battle
             }
             if (status)
             {
-                Status = BattleCase.Parse<BattleStatusKind>(op.Type);
+                Status = BattleCase.ParseControlTag(op.Type);
                 return;
             }
             Target = new BattleEntityId((uint)op.Target.Unit.Value);
@@ -74,7 +74,7 @@ namespace Moba.Battle
         {
             if (Status.HasValue)
             {
-                op.Type = Status.Value.ToString();
+                op.Type = Status.Value.Name;
                 return;
             }
             op.Target = new BattleCase.Target { Unit = checked((int)Target.Value) };

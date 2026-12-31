@@ -107,7 +107,7 @@
   ],
   "statusRules": [
     {
-      "status": "Root",
+      "tag": "State.Control.Root",
       "block": [
         "Move"
       ],
@@ -124,7 +124,7 @@
       "iconPath": "Moba/Asb/UI/Status/Root.png"
     },
     {
-      "status": "Silence",
+      "tag": "State.Control.Silence",
       "block": [
         "Skill"
       ],
@@ -142,7 +142,7 @@
       "iconPath": "Moba/Asb/UI/Status/Silence.png"
     },
     {
-      "status": "Disarm",
+      "tag": "State.Control.Disarm",
       "block": [
         "BasicAttack"
       ],
@@ -156,7 +156,7 @@
       "iconPath": "Moba/Asb/UI/Status/Disarm.png"
     },
     {
-      "status": "Stun",
+      "tag": "State.Control.Stun",
       "block": [
         "Move",
         "BasicAttack",
@@ -183,7 +183,7 @@
       "iconPath": "Moba/Asb/UI/Status/Stun.png"
     },
     {
-      "status": "Sleep",
+      "tag": "State.Control.Sleep",
       "block": [
         "Move",
         "BasicAttack",
@@ -210,7 +210,7 @@
       "iconPath": "Moba/Asb/UI/Status/Sleep.png"
     },
     {
-      "status": "Fear",
+      "tag": "State.Control.Fear",
       "block": [
         "Move",
         "BasicAttack",
@@ -237,7 +237,7 @@
       "iconPath": "Moba/Asb/UI/Status/Fear.png"
     },
     {
-      "status": "Charm",
+      "tag": "State.Control.Charm",
       "block": [
         "Move",
         "BasicAttack",
@@ -264,7 +264,7 @@
       "iconPath": "Moba/Asb/UI/Status/Charm.png"
     },
     {
-      "status": "Taunt",
+      "tag": "State.Control.Taunt",
       "block": [
         "Move",
         "BasicAttack",
@@ -291,7 +291,7 @@
       "iconPath": "Moba/Asb/UI/Status/Taunt.png"
     },
     {
-      "status": "Knockback",
+      "tag": "State.Control.Knockback",
       "block": [
         "Move",
         "BasicAttack",
@@ -318,7 +318,7 @@
       "iconPath": "Moba/Asb/UI/Status/Knockback.png"
     },
     {
-      "status": "Knockup",
+      "tag": "State.Control.Knockup",
       "block": [
         "Move",
         "BasicAttack",
@@ -345,7 +345,7 @@
       "iconPath": "Moba/Asb/UI/Status/Knockup.png"
     },
     {
-      "status": "Slow",
+      "tag": "State.Control.Slow",
       "block": [],
       "blockedIntent": "Keep",
       "interrupt": [],
@@ -355,7 +355,7 @@
       "iconPath": "Moba/Asb/UI/Status/Slow.png"
     },
     {
-      "status": "Blind",
+      "tag": "State.Control.Blind",
       "block": [],
       "blockedIntent": "Keep",
       "interrupt": [],

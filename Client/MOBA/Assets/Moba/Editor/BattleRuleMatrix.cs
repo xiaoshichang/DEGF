@@ -345,7 +345,7 @@ namespace Moba.Editor
             for (int i = 0; i < rules.StatusRules.Length; i++)
             {
                 var row = rules.StatusRules[i];
-                string name = Title(row.Status);
+                string name = Title(row.Tag);
                 if (grid.SelectRow(i, name, selected == i)) selected = i;
                 for (int j = 0; j < Blocks.Length; j++)
                 {

@@ -330,7 +330,7 @@ namespace Moba.Battle
         internal FixedPoint LinkRange;
         internal ulong ShieldHandle;
         internal AddShieldNode ShieldNode;
-        internal BattleStatusRule ControlRule => Data.Control is BattleStatusKind kind ? Owner.Definition.ConflictRules[kind] : null;
+        internal BattleStatusRule ControlRule => Data.ControlTag is BattleTag tag ? Owner.Definition.ConflictRules[tag] : null;
 
         internal void Absorbed(BattleDamageRequest damage, BattleShieldAbsorption entry)
         {
@@ -420,7 +420,7 @@ namespace Moba.Battle
             {
                 Owner.Shield.Remove(ShieldHandle);
             }
-            if (Data.Control.HasValue)
+            if (Data.ControlTag.HasValue)
             {
                 Owner.Controls.Remove(this);
             }
@@ -461,7 +461,7 @@ namespace Moba.Battle
         // 先判免控和韧性，再创建或刷新整份 Buff。控制打断举盾等动作后，既定到期时间保持不变。
         private static FixedPoint Duration(BattleUnit owner, BuffGraphDefinition data)
         {
-            if (data.Control is BattleStatusKind control && owner.Controls.Rejects(control))
+            if (data.ControlTag is BattleTag control && owner.Controls.Rejects(control))
             {
                 return 0;
             }
@@ -538,7 +538,7 @@ namespace Moba.Battle
             var duration = Duration(owner, graph.Definition);
             if (duration <= 0)
             {
-                if (graph.Definition.Control is BattleStatusKind control && owner.Controls.Rejects(control))
+                if (graph.Definition.ControlTag is BattleTag control && owner.Controls.Rejects(control))
                 {
                     graph.Area?.Pending.Add((owner, graph));
                 }
@@ -582,7 +582,7 @@ namespace Moba.Battle
                 cast.Spec.ActiveToggle = instance;
             }
             _active.Add(instance);
-            if (instance.Data.Control.HasValue)
+            if (instance.Data.ControlTag.HasValue)
             {
                 owner.Controls.Add(instance);
             }
@@ -812,7 +812,7 @@ namespace Moba.Battle
             for (int i = 0; i < _active.Count;)
             {
                 var buff = _active[i];
-                if (buff.Data.Control == BattleStatusKind.Charm && (!BattleTargetRules.IsSelectable(buff.Context.Caster) ||
+                if (buff.Data.ControlTag == BattleTags.State_Control_Charm && (!BattleTargetRules.IsSelectable(buff.Context.Caster) ||
                     !BattleTargetRules.IsVisible(buff.Owner, buff.Context.Caster)))
                 {
                     RemoveAt(i, BuffRemoveReason.SourceLost);

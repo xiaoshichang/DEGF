@@ -17,7 +17,8 @@ namespace Moba.Share.Data
         public IReadOnlyDictionary<int, AreaConfig> Areas { get; }
         public SkillObjectDefinitions Objects { get; }
         public IReadOnlyDictionary<int, BuffConfig> Buffs { get; }
-        public IReadOnlyDictionary<string, StatusRuleConfig> StatusRules { get; }
+        public IReadOnlyDictionary<int, BuffGraphDefinition> BuffDefinitions { get; }
+        public IReadOnlyDictionary<BattleTag, StatusRuleConfig> StatusRules { get; }
         public IReadOnlyDictionary<int, HeroDefinition> Definitions { get; }
 
         public BattleConfig() : this(null)
@@ -35,16 +36,16 @@ namespace Moba.Share.Data
             Areas = areas;
             Objects = new SkillObjectDefinitions(projectiles.Values, areas.Values);
             Buffs = BuffConfigLoader.LoadAll(dataRoot);
-            var buffDefinitions = BuffConfig.CompileAll(Buffs);
+            BuffDefinitions = BuffConfig.CompileAll(Buffs);
             var skills = AbilityConfigLoader.LoadAll(dataRoot);
             if (abilityDraft != null) skills[abilityDraft.Id] = abilityDraft;
             Abilities = skills;
             var config = BattleRulesConfigLoader.Load(dataRoot);
             var rules = config.Compile(Abilities.Values);
-            StatusRules = config.StatusRules.ToDictionary(row => row.Status);
+            StatusRules = config.StatusRules.ToDictionary(row => BattleTagRegistry.Get(row.Tag));
             Heroes = HeroConfigLoader.LoadAll(dataRoot);
             var definitions = new SortedList<int, HeroDefinition>();
-            var abilities = CompileAbilities(Abilities, Buffs, buffDefinitions, Objects, out var overrides);
+            var abilities = CompileAbilities(Abilities, Buffs, BuffDefinitions, Objects, out var overrides);
             var templates = SummonConfigLoader.LoadAll(dataRoot);
             if (summonDraft != null) templates[summonDraft.Id] = summonDraft;
             Summons = templates;

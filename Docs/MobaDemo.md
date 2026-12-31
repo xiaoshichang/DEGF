@@ -614,7 +614,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 每份效果在 [Json/Buff](../Data/MOBA/Json/Buff) 中保存为独立的 `<id>.json`。技能和 Buff 图通过 `CreateBuff.buffId` 引用。ID 为正整数，现有配置用技能 ID 后接两位序号，运行时按完整 ID 查找。不同技能可引用同一份定义。
 
-在 **MOBA → Buff 编辑器** 中搜索 ID 或名称，也可以输入新 ID 后点击“新建”。在“基础与参数”中填写名称、持续时间、控制类型、状态标签和同源合并策略。需要周期回调时设置间隔，在“事件图”中连接 `OnTick`。“表现”页设置生效、刷新和移除 Cue。只有控制或标签的 Buff 可以省略事件图。
+在 **MOBA → Buff 编辑器** 中搜索 ID 或名称，也可以输入新 ID 后点击“新建”。在右侧检查器中填写名称和状态标签，在“基础与参数”中设置持续时间和同源合并策略。需要周期回调时设置间隔，在“事件图”中连接 `OnTick`。“表现”页设置生效、刷新和移除 Cue。只赋予状态标签的 Buff 可以省略事件图。
 
 **参数**　在 Buff 的 `graph.inputs` 声明名称、类型和可选的 `defaultValue`。没有默认值的参数必须传入。技能编辑器选中 `CreateBuff`，选择 Buff 后勾选要传的参数。单击节点右上角的“编辑 Buff”或双击节点，即可打开对应定义。
 
@@ -632,18 +632,20 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 **周期**　按时间结束时 `duration` 不含终点。勾选“按跳数结束”后用 `tickCount` 和 `tickInterval` 代替持续时间，末跳执行后才移除。同源合并或重置时长时保留下一跳时刻，从该跳开始重新计算剩余次数，`TickIndex` 按原时间轴递增。受韧性缩短的控制只支持按时间结束。
 
-**控制 Buff**　在独立定义中设置 `control`。例如[当阳怒喝](../Data/MOBA/Json/Ability/100102.json)的技能图通过下面的节点引用[嘲讽](../Data/MOBA/Json/Buff/10010201.json)，持续时间和控制类型由该 Buff 定义。
+**控制 Buff**　在 Buff 的 `tags` 中选择一个具体的 `State.Control` 子标签。[当阳怒喝](../Data/MOBA/Json/Ability/100102.json)的技能图通过下面的节点引用[嘲讽](../Data/MOBA/Json/Buff/10010201.json)，该 Buff 用 `"tags": ["State.Control.Taunt"]` 关联[战斗规则表](../Data/MOBA/Json/BattleRules.json)中 `tag` 为 `State.Control.Taunt` 的行。
 
 ```json
 { "id": 5, "type": "CreateBuff", "source": "Enemy", "buffId": 10010201 }
 ```
 
-每份 Buff 最多声明一种控制。创建和续期先检查免控，再读取当时的韧性。定身、沉默、缴械、眩晕和嘲讽按韧性缩短，致盲、减速和推行保留原时长。
+每份 Buff 最多声明一种控制，可同时携带其他状态标签。查询 `State.Control` 能匹配任意控制，该父标签本身不能赋予 Buff。`State.Immunity.Control` 表示免控，属于独立分支。
+
+创建和续期先检查免控，再读取当时的韧性。定身、沉默、缴械、眩晕、嘲讽、恐惧、睡眠和魅惑按韧性缩短，致盲、减速、击退和击飞保留原时长。
 免控或有效时长为零时跳过整份控制 Buff，已有实例也不会续期。需要独立生效的伤害、属性修正或不同持续时间的效果应分开配置。
 新实例在 `OnCreate` 前登记控制，在 `OnRemove` 前解除。控制仲裁见[战斗冲突规则](#战斗冲突规则)。
 
 **Buff 属性修正**　固定加成通常只需在 `OnCreate` 接一个 `AddModifier`，留空 `key`。匿名修正每次执行都会独立添加。
-例如北海箭雨用 `control = Slow` 声明减速，在 `OnCreate` 给 `MoveSpeed` 添加 `MultiplyCompound` 修正，`expression = 0.65` 表示保留 65% 移速。同源合并保留已有修正，移除时在 `OnRemove` 之前一起撤销。
+例如北海箭雨用 `State.Control.Slow` 声明减速，在 `OnCreate` 给 `MoveSpeed` 添加 `MultiplyCompound` 修正，`expression = 0.65` 表示保留 65% 移速。同源合并保留已有修正，移除时在 `OnRemove` 之前一起撤销。
 
 需要动态调整时，填写同一实例内区分大小写的 `key`。首次执行添加修正，后续同名写入在一次提交中先移除旧修正，再分配新句柄添加修正。不同 Buff 实例互不影响。
 例如将 `OnCreate` 和 `OnStackChanged` 都接到同一个 `AddModifier`，设置 `key = power`、`attribute = AttackDamage`、
@@ -671,7 +673,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `OnAbilityCommit` | 持有者提交技能后、执行该段效果前触发，`AbilityId` 为本次提交的技能，`IsOverride` 表示本次技能是否由该 Buff 实例授予 |
 | `OnDamageTaken` | 对应 `OnDamageTakenSeq`（JSON 字段 `onDamageTakenSeq`）。持有者受伤时可读伤害来源 `Attacker`、实际扣血 `HealthLost` 和 `IsDirect`。周期伤害或派生伤害的 `IsDirect` 为 0 |
 | `OnBasicAttackHit` | 持有者的普攻伤害结算成功后触发。`HitTarget` 为命中者，`RawDamage` 为原始伤害，`ShieldAbsorbed` 为实际吸收量，`HealthLost` 为实际扣血。护盾全吸收仍触发，格挡、免疫或落空不触发 |
-| `OnWallHit` | 仅限 `control = Knockback`。在 `Dash.OnHit` 给 `HitTarget` 创建 `lifetimeBinding = Action` 的推行 Buff。被推者撞墙时触发，`Owner` 指向被推者，可给它另加眩晕 Buff |
+| `OnWallHit` | 仅限 `State.Control.Knockback`。在 `Dash.OnHit` 给 `HitTarget` 创建 `lifetimeBinding = Action` 的推行 Buff。被推者撞墙时触发，`Owner` 指向被推者，可给它另加眩晕 Buff |
 | `OnRemove` | 到期、持有者死亡、执行 `RemoveSelf`（`Consumed`）或按 ID 主动移除时触发一次，`RemoveReason` 为 `BuffRemoveReason` 的数值。到期和周期同帧时优先移除。对局卸载直接清理 |
 
 例如一个 Buff 的 `duration` 为 3 秒，`tickInterval` 为 1 秒。生效时依次执行 `OnCreate`、`OnApply`，第 1 秒和第 2 秒分别执行 `OnTick`，第 3 秒到期只执行 `OnRemove`。如果第 1.5 秒按实例 ID 调用 `BattleBuffSystem.ResetDuration`，只把到期时间推到第 4.5 秒。后续周期仍在第 2、3、4 秒触发，`TickIndex` 依次为 2、3、4。
@@ -690,7 +692,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 - 词典按树保存。根节点放在 `tags` 数组中，下级节点放在各自父级的 `children` 数组中。每一级都要填写本级名称 `name` 和非空的 `description`。可选的 `displayName` 用于树、选择器和矩阵的短名称。
 - 左侧按 ID、路径、显示名称或说明搜索，中间显示标签树。悬停可查看完整说明。点击“新建根节点”或已有节点旁的“+”，逐级添加并填写说明。例如在 `Ability.Skill.Displacement` 下新增 `Dash`，只填写 `Dash`。编辑器预览完整路径，技能和规则仍使用完整路径。
-- 右侧可编辑各级显示名称和说明、复制路径和 C# 成员名。根节点、父节点和叶节点均可直接赋予和查询。修改本级名称会连同子标签一起更新路径。删除前需先移除下级标签。
+- 右侧可编辑各级显示名称和说明、复制路径和 C# 成员名。根节点、父节点和叶节点均可用于查询。具体赋值范围由使用标签的配置决定。修改本级名称会连同子标签一起更新路径。删除前需先移除下级标签。
 - 重命名和删除标签只修改词典。使用旧路径的配置和 C# 代码需同步更新。
 - 修改先保留在窗口内。点击“保存并编译”会校验标签定义、写入词典并触发 Unity 编译。直接修改外部词典后，在窗口重新加载并点击“重新编译”。词典变化还需要重新编译服务端。技能引用已有标签只需改技能 JSON。
 
@@ -698,6 +700,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 - 技能编辑器在基础配置中编辑顶层 `tags`。技能和状态规则可选择 `Ability` 本身及其任意下级标签。旧的 `conflict.tags` 会在加载时报错。
 - [BattleTagContainer](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Tags/BattleTagContainer.cs) 只保存显式加入的标签。持有 `Ability.Skill.Displacement.Dash` 时，`HasTag(BattleTags.Ability_Skill_Displacement)` 为真，`HasTagExact` 为假。空条件的 `HasAll` 为真，`HasAny` 为假。
+- `statusRules[].tag` 使用与 Buff 相同的完整控制标签。每个支持的控制标签必须且只能配置一行。控制 Buff 能否净化取决于该行的 `dispellable`，非控制 Buff 才使用 `State.Dispellable`。
 - 状态限制的 `block` 按操作类型匹配，`blockAbilityTags` 按技能标签匹配，任一命中即受限。选中状态可增删禁止标签，矩阵按已引用的标签显示列，预览列出命中的路径。定身通过位移父标签同时限制冲刺和闪现。
 - 标签 ID 只在当前词典内有效。配置和 JSON 用例使用完整路径，联机按[开局配置摘要](Protocol/MobaBattleSerialization.md#开局数据)核对本局技能标签。
 
@@ -709,7 +712,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 |---|---|---|
 | 意图冲突 | 按待处理意图选行，按新操作选列。新移动或独立能力可保留、清除或拒绝，普攻或普通技能可替换或拒绝 | 已接入[指令仲裁](Protocol/MobaBattleInput.md#战斗指令与操作意图) |
 | 动作冲突 | 按能力类型和阶段选择行。新操作可允许、打断或拒绝。已有移动单独选择继续、暂停或清除 | 已接入普攻前摇与后摇 |
-| 状态限制 | 分别配置禁止项、旧意图处理、打断阶段、强制行为、优先级、能否净化和[控制状态图标与表现](MobaPresentation.md#控制状态图标与表现) | 已接入禁止项、旧意图处理、打断、嘲讽追击、恐惧逃离、推行和净化 |
+| 状态限制 | 按 `State.Control.*` 标签配置禁止项、旧意图处理、打断阶段、强制行为、优先级、能否净化和[控制状态图标与表现](MobaPresentation.md#控制状态图标与表现) | 已接入禁止项、旧意图处理、打断、嘲讽追击、恐惧逃离、推行和净化 |
 | 规则预览 | 组合待处理意图、当前动作及阶段、新操作和多项状态，查看规则来源。连续普攻可选同目标。读取窗口中的全局草稿和已保存技能 | 不修改配置或对局 |
 
 **MOBA → 技能编辑器 → 冲突规则** 始终显示 `activationGroup`，默认值为 `Exclusive`。独立组 `Independent` 仅用于自身点击或开关，要求无前后摇、无位移和引导、超距策略为拒绝。[浴血长驱](../Data/MOBA/Json/Ability/100502.json) 使用独立组，默认保留正在等待的普攻。激活组与表示单次或重复激活的 `ActivationPolicy` 分开。

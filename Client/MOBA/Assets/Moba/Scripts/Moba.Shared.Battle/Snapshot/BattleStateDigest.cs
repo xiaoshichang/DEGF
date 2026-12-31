@@ -220,7 +220,7 @@ namespace Moba.Battle
                 Number("Ticks", buff.Ticks);
                 Number("Stacks", context.StackCount);
                 Add("ShieldHandle", buff.ShieldHandle);
-                Number("Control", buff.Data.Control.HasValue ? (int)buff.Data.Control.Value : -1);
+                Number("Control", buff.Data.ControlTag is BattleTag tag ? BattleStatusRule.Controls.IndexOf(tag) : -1);
                 if (buff.Modifiers is { Count: > 0 } modifiers)
                 {
                     Number("Modifiers.Count", modifiers.Count);
@@ -349,7 +349,7 @@ namespace Moba.Battle
                 Add("Action.CommandSeq", unit.Action.Instance?.CommandSeq ?? 0);
                 Add("Action.Target", unit.Action.Instance?.Target.EntityId.Value ?? 0);
                 Add("Control.Active", unit.Controls.Active?.Id ?? 0);
-                for (var kind = BattleStatusKind.Root; kind <= BattleStatusKind.Blind; ++kind)
+                foreach (var kind in BattleStatusRule.Controls)
                 {
                     Number(fields == null ? "" : $"Status.{kind}", unit.Controls.IsStatusActive(kind) ? 1 : 0);
                     Number(fields == null ? "" : $"Manual.{kind}", unit.Controls.IsManual(kind) ? 1 : 0);

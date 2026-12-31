@@ -153,7 +153,7 @@ namespace Moba.Share.Data
             var nodes = Nodes is { Length: 0 } ? Array.Empty<AbilityNodeDefinition>() : AbilityNodeConfig.Build(Nodes, resolve);
             return new BuffGraphDefinition(AbilityVariableConfig.Build(Variables), AbilityVariableConfig.Build(Inputs), sequences, nodes,
                 buff.Id, (FixedPoint)buff.Duration, (FixedPoint)buff.TickInterval,
-                buff.MergeSameSource, buff.Control, buff.Tags, Math.Max(1, buff.MaxStacks), buff.TickCount);
+                buff.MergeSameSource, buff.Tags, Math.Max(1, buff.MaxStacks), buff.TickCount);
         }
     }
 

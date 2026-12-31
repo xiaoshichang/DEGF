@@ -113,6 +113,73 @@
       "description": "标识当前生效的状态。持续时间和来源由持有该状态的组件维护。",
       "children": [
         {
+          "name": "Control",
+          "displayName": "控制",
+          "description": "用于查询任意控制。Buff 从下级标签中选择至多一种，由战斗规则表定义限制和净化行为。",
+          "children": [
+            {
+              "name": "Root",
+              "displayName": "定身",
+              "description": "禁止主动移动和使用受限的位移技能。"
+            },
+            {
+              "name": "Silence",
+              "displayName": "沉默",
+              "description": "限制技能释放，不影响普通攻击。"
+            },
+            {
+              "name": "Disarm",
+              "displayName": "缴械",
+              "description": "禁止普通攻击。"
+            },
+            {
+              "name": "Stun",
+              "displayName": "眩晕",
+              "description": "禁止主动操作并打断受限动作。"
+            },
+            {
+              "name": "Sleep",
+              "displayName": "睡眠",
+              "description": "禁止主动操作，唤醒条件由 Buff 图处理。"
+            },
+            {
+              "name": "Fear",
+              "displayName": "恐惧",
+              "description": "强制远离 Buff 指定的来源位置。"
+            },
+            {
+              "name": "Charm",
+              "displayName": "魅惑",
+              "description": "强制向施法者移动。"
+            },
+            {
+              "name": "Taunt",
+              "displayName": "嘲讽",
+              "description": "强制追击并攻击施法者。"
+            },
+            {
+              "name": "Knockback",
+              "displayName": "击退",
+              "description": "沿推行轨迹强制移动，可触发撞墙回调。"
+            },
+            {
+              "name": "Knockup",
+              "displayName": "击飞",
+              "description": "限制行动并触发击飞表现。"
+            },
+            {
+              "name": "Slow",
+              "displayName": "减速",
+              "description": "标记移动减速，减速幅度由 Buff 图配置。"
+            },
+            {
+              "name": "Blind",
+              "displayName": "致盲",
+              "description": "使普通攻击无法命中。"
+            }
+          ]
+        },
+        {
           "name": "Stealth",
           "displayName": "隐身",
           "description": "敌方不能看见或新锁定该单位。已发射的追踪弹、方向技和范围技仍能命中。"

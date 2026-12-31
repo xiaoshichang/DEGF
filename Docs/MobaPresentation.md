@@ -136,13 +136,13 @@ Idle 和 Run 切换后的 0.2 秒内线性混合，若过渡中再次切换，�
 
 ### 控制状态图标与表现
 
-在 **MOBA → 战斗规则编辑器 → 状态限制** 编辑[状态规则](../Data/MOBA/Json/BattleRules.json)。`iconPath` 指向[头顶图标](../Client/MOBA/Assets/Moba/Asb/UI/Status)的单张 Sprite。可选的 `presentation` 支持 `active`、`refresh`、`remove`。独立 Buff 的 `control` 引用状态后自动应用这些配置，Buff 自己的表现仍会叠加。两处指定相同的持续 Cue 时只启动一次。
+在 **MOBA → 战斗规则编辑器 → 状态限制** 编辑[状态规则](../Data/MOBA/Json/BattleRules.json)。`iconPath` 指向[头顶图标](../Client/MOBA/Assets/Moba/Asb/UI/Status)的单张 Sprite。可选的 `presentation` 支持 `active`、`refresh`、`remove`。Buff 的 `tags` 包含与规则行 `tag` 相同的具体控制标签时自动应用这些配置，Buff 自己的表现仍会叠加。两处指定相同的持续 Cue 时只启动一次。
 
 [客户端](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Cues/BattlePresentationCues.cs)从显示时刻的权威 Buff 快照读取毒、流血、刃印和已配置图标的控制状态。按仍生效的可见实例创建顺序从左到右排列，同帧按实例 ID 递增。同类状态只显示一个图标，位置取最早的有效实例。叠层和续期保留原位置，状态结束后其余图标补位，回放跳转按该时刻的快照恢复。优先级仅用于强制行为仲裁。
 
 [英雄状态牌](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/UI/BattleHeroBillboards.cs)在血条上方保留一行图标，每格 28×28，间距 3。前三个从血条左端排起，超过三个时整行居中展开。锁定和选敌提示排在图标上方，血条点选范围保持不变。
 
-例如[北海箭雨](../Data/MOBA/Json/Ability/100202.json)施加 `Slow`，[状态规则](../Data/MOBA/Json/BattleRules.json)只配置减速图标 `Slow.png`，由 Billboard 状态栏按出现顺序显示。多个来源的减速共用一个图标，最后一个来源消失时移除。移速数值由[减速 Buff 图](../Data/MOBA/Json/Buff/10020201.json)的 `AddModifier` 控制。
+例如[北海箭雨](../Data/MOBA/Json/Ability/100202.json)施加 `State.Control.Slow`，[状态规则](../Data/MOBA/Json/BattleRules.json)只配置减速图标 `Slow.png`，由 Billboard 状态栏按出现顺序显示。多个来源的减速共用一个图标，最后一个来源消失时移除。移速数值由[减速 Buff 图](../Data/MOBA/Json/Buff/10020201.json)的 `AddModifier` 控制。
 
 ### 动作和参数
 

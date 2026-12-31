@@ -10,15 +10,14 @@ namespace Moba.Editor
 {
     internal static class BattleRuleFields
     {
-        internal static string Title(string name) => name switch
+        internal static string Title(string name) => BattleTagRegistry.TryGet(name, out var tag) ? tag.DisplayName : name switch
         {
             "None" => "无", "BasicAttack" => "普攻", "Skill" => "技能", "Move" => "移动", "Independent" => "独立能力",
             "Exclusive" => "独占", "Keep" => "保留", "Replace" => "替换", "Clear" => "清除", "Reject" => "拒绝",
             "Allow" => "允许", "Interrupt" => "打断", "Continue" => "继续", "Suspend" => "暂停", "Inherit" => "继承",
             "Windup" => "前摇", "Charging" => "蓄力", "Holding" => "持续按住", "Channeling" => "引导",
-            "Dashing" => "位移中", "Executing" => "技能执行中", "Recovery" => "后摇", "Root" => "定身", "Silence" => "沉默",
-            "Disarm" => "缴械", "Stun" => "眩晕", "Sleep" => "睡眠", "Fear" => "恐惧", "Charm" => "魅惑",
-            "Taunt" => "嘲讽", "Knockback" => "击退", "Knockup" => "击飞", "Slow" => "减速", "Blind" => "致盲",
+            "Dashing" => "位移中", "Executing" => "技能执行中", "Recovery" => "后摇",
+            "Fear" => "恐惧", "Charm" => "魅惑", "Taunt" => "嘲讽",
             "Disable" => "禁止行动", "ForcedMovement" => "强制运动",
             _ => name
         };
@@ -36,7 +35,9 @@ namespace Moba.Editor
         internal static void Tags(string label, ref string[] names, BattleTag root, bool useNames = true)
         {
             var selected = names ?? Array.Empty<string>();
-            var options = BattleTagRegistry.All.Where(t => t.Matches(root) && !selected.Contains(t.Name)).ToArray();
+            bool hasControl = selected.Any(name => BattleTagRegistry.TryGet(name, out var tag) && tag.Matches(BattleTags.State_Control));
+            var options = BattleTagRegistry.All.Where(t => t.Matches(root) && !selected.Contains(t.Name) &&
+                (!t.Matches(BattleTags.State_Control) || !hasControl && BattleStatusRule.IsControl(t))).ToArray();
             GUIContent Label(BattleTag tag) => useNames ? new GUIContent(tag.Name, $"{tag.DisplayName}  {tag.Description}")
                 : new GUIContent($"{tag.DisplayName}    {tag.Name}", tag.Description);
             using (new EditorGUILayout.HorizontalScope())

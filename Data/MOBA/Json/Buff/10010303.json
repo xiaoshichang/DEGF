@@ -2,5 +2,7 @@
   "id": 10010303,
   "name": "燕人破阵·撞墙眩晕",
   "duration": 1,
-  "control": "Stun"
+  "tags": [
+    "State.Control.Stun"
+  ]
 }

@@ -289,6 +289,23 @@ namespace Moba.Editor
             using (new EditorGUI.DisabledScope(true)) EditorGUILayout.IntField("id", _ability.Id);
             _ability.Name = EditorGUILayout.TextField("name", _ability.Name);
             BattleRuleFields.SkillTags("tags", ref _ability.Tags, useNames: true);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                var rect = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(), new GUIContent("技能被动"));
+                int current = _ability.PassiveBuffId;
+                bool known = Buffs.TryGetValue(current, out var buff);
+                if (GUI.Button(rect, known ? $"{current} · {buff.Name}" : current == 0 ? "选择被动 Buff" : $"缺失 {current}"))
+                {
+                    AbilityPicker.Show(rect, Buffs.Values.Where(b => b.Passive), current, id =>
+                    {
+                        _ability.PassiveBuffId = id;
+                        SetDirty(true);
+                        Repaint();
+                    });
+                }
+                if (known && GUILayout.Button("编辑", GUILayout.Width(44))) BuffEditorWindow.Open(current);
+                if (current != 0 && GUILayout.Button("清除", GUILayout.Width(44))) _ability.PassiveBuffId = 0;
+            }
             EditorGUILayout.LabelField("description");
             _ability.Description = EditorGUILayout.TextArea(_ability.Description, EditorStyles.textArea, GUILayout.MinHeight(58));
             if (EditorGUI.EndChangeCheck()) SetDirty(true);

@@ -164,7 +164,7 @@ Attack（3）的 ActionSequence 对应当前普攻或技能动作，其他动画
 **持续区域**　每项先写区域 ID，再按 AbilityId、AreaDefId、Center、Direction、End、SlotIndex、SourceId、Start 编码，含键共 41 字节。SlotIndex 用 Byte，SourceId 为实际施法单位的局内 ID。Center 锁定创建位置。自身区域的 Direction 保存施法朝向，落点区域保存从施法位置到中心的完整向量（可为零），客户端用 Center − Direction 还原发射位置，半径和持续时间取 AreaDefId 指向的区域配置。接收端校验来源、技能槽、该技能对区域的引用、位置、朝向与起止时间。创建者离场后，区域按原定时刻结束，仍有效的 Buff 可继续引用原来源。区域成员、被免控拒绝的待重试效果及原施法上下文仅保留在权威模拟中。旧版联机快照不可混用。JSON 输入录像通过当前模拟重算世界状态，无需转换区域字段。
 
 **持续效果**　持有者的 `Buffs.States` 列表按局内 ID 递增，最多 32 项。每项按 AbilityId、BuffId、End、Id、SlotIndex、SourceId、Stacks、Start 编码，槽位用 Byte，每项共 29 字节。
-AbilityId 定位施加技能，BuffId 指向独立 Buff 配置，Id 标识局内实例。校验时检查该技能能否直接或经由其他 Buff 施加此效果。原先使用创建节点 ID 的快照与新结构不兼容，旧录像需要重新生成。Start、End 为生效和到期的逻辑秒数，区间左闭右开。嘲讽、恐惧、眩晕、睡眠与魅惑的 End 已按生效时的韧性缩短。刷新更新 End，保留 Id 和 Start。代理按列表还原表现，直接使用 Movement.Speed 中的有效移速。属性修正句柄和回调上下文只在权威模拟中维护。
+AbilityId 定位施加技能，BuffId 指向独立 Buff 配置，Id 标识局内实例。校验时检查该技能能否直接或经由其他 Buff 施加此效果。原先使用创建节点 ID 的快照与新结构不兼容，旧录像需要重新生成。技能被动的 End 固定为 0，来源必须是持有者自己的基础技能槽位。英雄死亡或等待复起时只允许保留这类 Buff，复活后沿用原 Id、Start 和层数。其他 Buff 的 Start、End 为生效和到期的逻辑秒数，区间左闭右开。嘲讽、恐惧、眩晕、睡眠与魅惑的 End 已按生效时的韧性缩短。刷新更新 End，保留 Id 和 Start。代理按列表还原表现，直接使用 Movement.Speed 中的有效移速。属性修正句柄和回调上下文只在权威模拟中维护。
 
 ## 当步事件
 

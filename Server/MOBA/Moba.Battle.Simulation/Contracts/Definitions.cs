@@ -72,6 +72,7 @@ internal sealed partial class ContractRun
                             skill.Graph.Nodes.Single(n => n.Id == p.Value.Int("node")).Output = p.Value.Text("name");
                             break;
                         case "damageExpression": skill.Graph.Nodes.Single(n => n.Type == nameof(AbilityNodeKind.Damage)).Expression = p.Value.GetString(); break;
+                        case "passiveBuffId": skill.PassiveBuffId = p.Value.GetInt32(); break;
                         case "attackType": skill.AttackType = p.Value.GetString(); break;
                         case "recoverySeconds": skill.RecoverySeconds = p.Value.GetDouble(); break;
                         case "projectileSpeed": projectiles[skill.Graph.Nodes.First(n => n.Type == nameof(AbilityNodeKind.CreateProjectile)).ProjectileId].Speed = p.Value.GetDouble(); break;

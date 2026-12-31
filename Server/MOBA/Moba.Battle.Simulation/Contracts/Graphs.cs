@@ -45,7 +45,14 @@ internal sealed partial class ContractRun
             case "start":
                 // 通过正式配置装载流程替换单个技能，不改变其他场景共享的定义。
                 var skill = SkillConfig(input.Int("id"));
-                skill.Graph = ReadGraph<AbilityGraphConfig>(input);
+                if (input.TryGetProperty("graph", out _))
+                {
+                    skill.Graph = ReadGraph<AbilityGraphConfig>(input);
+                }
+                if (input.TryGetProperty("passiveBuffId", out var passiveBuffId))
+                {
+                    skill.PassiveBuffId = passiveBuffId.GetInt32();
+                }
                 if (input.TryGetProperty("cooldown", out var cooldown))
                 {
                     skill.CooldownSeconds = cooldown.GetDouble();
@@ -72,6 +79,10 @@ internal sealed partial class ContractRun
                 }
                 finally { folder.Delete(recursive: true); }
                 return null;
+            case "activeVariables":
+                var variables = Battle.GetSystem<BattleBuffSystem>().Active.Single(b => b.Id == input.Int("id")).Context.Variables;
+                return Enumerable.Range(0, variables.Count).Select(i =>
+                    new { name = variables.Definition(i).Name, number = variables[i].Number.ToDecimal() }).ToArray();
             case "activeBuffs":
                 return Battle.GetSystem<BattleBuffSystem>().Active.Select(b => new
                 {

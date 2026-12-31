@@ -71,6 +71,9 @@ namespace Moba.Share.Data
             {
                 throw new InvalidDataException("按住技能的提交入口必须以绑定本次动作的自身 CreateBuff 开始。");
             }
+            if (graph.UsesKnockback && (ability.Shape.Distance <= 0 || ability.Shape.Width <= 0 ||
+                ability.TargetType != nameof(AbilityTargetType.Enemy)))
+                throw new InvalidDataException("独立击退需要敌方单体目标、正数路径宽度和击退距离。");
             if (graph.HasDashHit && ability.Shape.Width <= 0)
             {
                 throw new InvalidDataException("Dash 命中需要正数路径宽度。");
@@ -121,8 +124,12 @@ namespace Moba.Share.Data
         [DataMember(Name = "buffAbilityCommitSeq", Order = 11, EmitDefaultValue = false)] public int[] BuffAbilityCommitSeq;
         /// <inheritdoc cref="BuffCallback.OnDamageTakenSeq"/>
         [DataMember(Name = "onDamageTakenSeq", Order = 12, EmitDefaultValue = false)] public int[] OnDamageTakenSeq;
-        /// <inheritdoc cref="BuffCallback.BuffBasicAttackHitSeq"/>
-        [DataMember(Name = "buffBasicAttackHitSeq", Order = 10, EmitDefaultValue = false)] public int[] BuffBasicAttackHitSeq;
+        /// <inheritdoc cref="BuffCallback.OnOwnerDeathSeq"/>
+        [DataMember(Name = "onOwnerDeathSeq", Order = 14, EmitDefaultValue = false)] public int[] OnOwnerDeathSeq;
+        /// <inheritdoc cref="BuffCallback.BeforeBasicAttackResultSeq"/>
+        [DataMember(Name = "beforeBasicAttackResultSeq", Order = 13, EmitDefaultValue = false)] public int[] BeforeBasicAttackResultSeq;
+        /// <inheritdoc cref="BuffCallback.AfterBasicAttackResultSeq"/>
+        [DataMember(Name = "afterBasicAttackResultSeq", Order = 10, EmitDefaultValue = false)] public int[] AfterBasicAttackResultSeq;
         [DataMember(Name = "nodes", Order = 7, IsRequired = true)] public AbilityNodeConfig[] Nodes = Array.Empty<AbilityNodeConfig>();
 
         public ref int[] Sequence(BuffCallback callback)
@@ -137,7 +144,9 @@ namespace Moba.Share.Data
                 case BuffCallback.BuffBasicAttackRecoveryStartSeq: return ref BuffBasicAttackRecoveryStartSeq;
                 case BuffCallback.BuffAbilityCommitSeq: return ref BuffAbilityCommitSeq;
                 case BuffCallback.OnDamageTakenSeq: return ref OnDamageTakenSeq;
-                case BuffCallback.BuffBasicAttackHitSeq: return ref BuffBasicAttackHitSeq;
+                case BuffCallback.OnOwnerDeathSeq: return ref OnOwnerDeathSeq;
+                case BuffCallback.BeforeBasicAttackResultSeq: return ref BeforeBasicAttackResultSeq;
+                case BuffCallback.AfterBasicAttackResultSeq: return ref AfterBasicAttackResultSeq;
                 case BuffCallback.BuffWallHitSeq: return ref BuffWallHitSeq;
                 default: throw new ArgumentOutOfRangeException(nameof(callback));
             }
@@ -153,7 +162,7 @@ namespace Moba.Share.Data
             var nodes = Nodes is { Length: 0 } ? Array.Empty<AbilityNodeDefinition>() : AbilityNodeConfig.Build(Nodes, resolve);
             return new BuffGraphDefinition(AbilityVariableConfig.Build(Variables), AbilityVariableConfig.Build(Inputs), sequences, nodes,
                 buff.Id, (FixedPoint)buff.Duration, (FixedPoint)buff.TickInterval,
-                buff.MergeSameSource, buff.Tags, Math.Max(1, buff.MaxStacks), buff.TickCount);
+                buff.MergeSameSource, buff.Tags, Math.Max(1, buff.MaxStacks), buff.TickCount, buff.Passive);
         }
     }
 
@@ -253,6 +262,8 @@ namespace Moba.Share.Data
         [DataMember(Name = "slot", Order = 60, EmitDefaultValue = false)] public string Slot;
         [NodeField("覆盖持有者槽位的技能 ID，可在 Buff 图除 OnRemove 外的回调中使用。", AbilityNodeKind.AddAbilityOverride)]
         [DataMember(Name = "abilityId", Order = 32, EmitDefaultValue = false)] public int AbilityId;
+        [NodeField("普攻附伤表达式（不参与基础倍率）", AbilityNodeKind.Damage)]
+        [DataMember(Name = "bonusExpression", Order = 71, EmitDefaultValue = false)] public string BonusExpression;
         [NodeField("定点表达式", AbilityNodeKind.Set, AbilityNodeKind.Condition, AbilityNodeKind.Loop, AbilityNodeKind.Branch, AbilityNodeKind.Damage, AbilityNodeKind.Heal)]
         [NodeField("修正数值，每次执行时按当前 Buff 上下文计算", AbilityNodeKind.AddModifier)]
         [NodeField("按 Buff 生效时的属性计算盾量", AbilityNodeKind.AddShield)]
@@ -304,8 +315,11 @@ namespace Moba.Share.Data
         [NodeField("溢出盾持续秒数", AbilityNodeKind.Heal)]
         [NodeField("持续时间（秒）", AbilityNodeKind.SpawnUnit, AbilityNodeKind.Wait)]
         [DataMember(Name = "duration", Order = 51, EmitDefaultValue = false)] public double Duration;
-        /// <summary>对每个候选单位执行，成功时计入区域。施法上下文、候选单位 AreaTarget（Target）和 AreaCenter（Vector）。</summary>
-        [NodeField("对每个候选单位执行，成功时计入区域。", AbilityNodeKind.CreateArea, Port = true)]
+        /// <summary>格挡成功后触发。Attacker 为来源，IncomingDirection 指向攻击者，IsHero、IsBasicAttack、IsDerived 表示英雄、普攻和派生标识，RawDamage 为原始伤害。</summary>
+        [NodeField("格挡成功后触发，提供攻击者、攻击方向和原始伤害。", AbilityNodeKind.AddBlock, Port = true)]
+        [DataMember(Name = "onBlock", Order = 72, EmitDefaultValue = false)] public int OnBlock;
+        /// <summary>区域条件可读 AreaTarget 和 AreaCenter。格挡条件与 OnBlock 共用攻击参数，失败时保留格挡。</summary>
+        [NodeField("成功时计入区域或消耗格挡。", AbilityNodeKind.CreateArea, AbilityNodeKind.AddBlock, Port = true)]
         [DataMember(Name = "condition", Order = 61, EmitDefaultValue = false)] public int Condition;
         [NodeField("阵营", AbilityNodeKind.CheckTeam, Choices = typeof(BattleTargetRelation))]
         [DataMember(Name = "team", Order = 62, EmitDefaultValue = false)] public string Team;
@@ -353,8 +367,8 @@ namespace Moba.Share.Data
         /// <summary>弹道发射。弹道各入口均提供 Caster（Target）、Direction 和 TravelDirection（Vector）、IsReturning（Number）及本弹道输入和局部变量。</summary>
         [NodeField("弹道发射。", AbilityNodeKind.CreateProjectile, Port = true)]
         [DataMember(Name = "onLaunch", Order = 13, EmitDefaultValue = false)] public int OnLaunch;
-        /// <summary>命中目标。冲刺和弹道均提供 HitTarget（Target）。弹道另有 HitPosition（Vector）和 HitIndex（Number，从 0 开始），并保留弹道通用上下文。</summary>
-        [NodeField("命中目标。", AbilityNodeKind.CreateProjectile, AbilityNodeKind.Dash, Port = true)]
+        /// <summary>命中目标。冲刺、击退和弹道均提供 HitTarget（Target）。击退中 Owner 是被击退者。弹道另有 HitPosition（Vector）和 HitIndex（Number，从 0 开始），并保留弹道通用上下文。</summary>
+        [NodeField("命中目标。", AbilityNodeKind.CreateProjectile, AbilityNodeKind.Dash, AbilityNodeKind.Knockback, Port = true)]
         [DataMember(Name = "onHit", Order = 14, EmitDefaultValue = false)] public int OnHit;
         /// <summary>弹道销毁或区域结束。弹道提供弹道通用上下文和 EndPosition（Vector）。区域提供施法上下文和 AreaCenter（Vector），无 AreaTarget。</summary>
         [NodeField("弹道销毁或区域结束。", AbilityNodeKind.CreateProjectile, AbilityNodeKind.CreateArea, Port = true)]
@@ -419,9 +433,9 @@ namespace Moba.Share.Data
                     AbilityVariableConfig.Build(n.Inputs), AbilityVariableConfig.Build(n.Variables),
                     projectile, area,
                     origin: n.Origin, direction: n.Direction, count: n.Count, angleDegrees: n.AngleDegrees, shareHits: n.ShareHits,
-                    buff: createsBuff ? buff : null, linkRange: (FixedPoint)n.LinkRange, tickInterval: (FixedPoint)n.TickInterval, onTick: n.OnTick,
+                    buff: createsBuff ? buff : null, linkRange: (FixedPoint)n.LinkRange, bonusExpression: n.BonusExpression, tickInterval: (FixedPoint)n.TickInterval, onTick: n.OnTick,
                     abilityId: n.AbilityId, slot: n.Slot, operation: n.Operation, key: n.Key,
-                    shieldType: n.ShieldType, onAbsorb: n.OnAbsorb, onBreak: n.OnBreak,
+                    shieldType: n.ShieldType, onBlock: n.OnBlock, onAbsorb: n.OnAbsorb, onBreak: n.OnBreak,
                     binding: n.LifetimeBinding == null ? default : BattleRulesConfig.Parse<BuffLifetimeBinding>(n.LifetimeBinding, "lifetimeBinding"),
                     distanceOutput: n.DistanceOutput, onApplied: n.OnApplied, onKill: n.OnKill, minInterval: (FixedPoint)n.MinInterval,
                     damageKind: n.DamageKind == null ? default : BattleRulesConfig.Parse<DamageKind>(n.DamageKind, "damageKind"),

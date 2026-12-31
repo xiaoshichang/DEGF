@@ -33,6 +33,7 @@ namespace Moba.Battle
         public BattleDamageResult LastDamage { get; internal set; }
         public BattleHealResult LastHeal { get; internal set; }
         private BattleEffectContext _lethalSource;
+        internal BattleEntityId PendingKiller => _lethalSource.Instigator;
         private BattleDamageResult _lethalDamage;
         public BattleDeathRecord? LastDeath { get; private set; }
 

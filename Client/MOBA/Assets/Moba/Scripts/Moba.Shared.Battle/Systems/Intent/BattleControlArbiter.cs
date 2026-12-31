@@ -198,7 +198,7 @@ namespace Moba.Battle
             {
                 ExitBehavior();
                 Active = next;
-                if (next?.Data.ControlTag == BattleTags.State_Control_Knockback)
+                if (next?.Data.ControlTag == BattleTags.State_Control_Knockback && !next.Data.HasKnockback)
                 {
                     next.Context.Cast.Push = next;
                 }
@@ -228,7 +228,7 @@ namespace Moba.Battle
                         Unit.Action.End();
                     }
                     break;
-                case ForcedBehavior.ForcedMovement when Active.Data.ControlTag == BattleTags.State_Control_Knockback:
+                case ForcedBehavior.ForcedMovement when Active.Data.ControlTag == BattleTags.State_Control_Knockback && !Active.Data.HasKnockback:
                     Active.Context.Cast.Push = null;
                     break;
             }

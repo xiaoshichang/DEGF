@@ -238,19 +238,25 @@ namespace Moba.Battle
             for (int i = 0; i < BuffCount; ++i)
             {
                 var buff = Buff(i);
-                if (buff.Id <= last || buff.Stacks < 1 || buff.Start < 0 || buff.Start > now || buff.End <= now ||
-                    LifeState != BattleLifeState.Alive || buff.Slot > AbilitySlot.Skill3)
+                if (buff.Id <= last || buff.Stacks < 1 || buff.Start < 0 || buff.Start > now ||
+                    buff.Slot > AbilitySlot.Skill3)
                 {
                     return false;
                 }
-                var node = world.Definition(init, buff.SourceId)?.Resolve(buff.Slot, buff.AbilityId)?.Graph?.FindBuff(buff.BuffId);
-                if (node == null || buff.End > now + node.Buff.Duration ||
-                    node.Binding != BuffLifetimeBinding.Area && !node.Buff.ScalesWithTenacity && buff.End < buff.Start + node.Buff.Duration ||
-                    node.Buff.MaxStacks > 1 && buff.Stacks > node.Buff.MaxStacks)
+                var origin = world.Definition(init, buff.SourceId)?.Resolve(buff.Slot, buff.AbilityId);
+                if (origin == null) return false;
+                var data = origin.FindBuff(buff.BuffId, out var binding);
+                if (data == null || data.MaxStacks > 1 && buff.Stacks > data.MaxStacks) return false;
+                if (binding == BuffLifetimeBinding.Ability)
+                {
+                    if (buff.End != 0 || source.Definition[buff.Slot] != origin) return false;
+                }
+                else if (LifeState != BattleLifeState.Alive || buff.End <= now || buff.End > now + data.Duration ||
+                    binding != BuffLifetimeBinding.Area && !data.ScalesWithTenacity && buff.End < buff.Start + data.Duration)
                 {
                     return false;
                 }
-                if (node.Binding == BuffLifetimeBinding.Toggle)
+                if (binding is BuffLifetimeBinding.Toggle or BuffLifetimeBinding.Ability)
                 {
                     if (buff.SourceId != source.EntityId.Value)
                     {
@@ -274,7 +280,7 @@ namespace Moba.Battle
                     }
                     if (grant.Slot < AbilitySlot.BasicAttack || grant.Slot > AbilitySlot.Skill3 ||
                         j > 0 && SyncAbilities.Overrides[j - 1].Slot >= grant.Slot ||
-                        !node.Buff.Grants(grant.Slot, grant.AbilityId) ||
+                        !data.Grants(grant.Slot, grant.AbilityId) ||
                         !source.Definition.OverrideAbilities.TryGetValue((grant.Slot, grant.AbilityId), out var skill) ||
                         grant.CooldownEnd < 0 || grant.CooldownEnd > now + skill.CooldownSeconds)
                     {

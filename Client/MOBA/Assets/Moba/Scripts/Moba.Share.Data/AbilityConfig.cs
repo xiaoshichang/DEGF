@@ -124,6 +124,7 @@ namespace Moba.Share.Data
 
         [DataMember(Name = "attackType", Order = 21, EmitDefaultValue = false)] public string AttackType;
         [DataMember(Name = "charge", Order = 22, EmitDefaultValue = false)] public ChargeConfig Charge;
+        [DataMember(Name = "passiveBuffId", Order = 23, EmitDefaultValue = false)] public int PassiveBuffId;
         public bool IsBasicAttack => AttackType != null;
 
         public BattleTagContainer ResolveTags() => BattleTagContainer.Parse(Tags, BattleTags.Ability);
@@ -222,6 +223,9 @@ namespace Moba.Share.Data
                 return definition;
             }
 
+            var passive = PassiveBuffId == 0 ? null : Resolve(PassiveBuffId);
+            if (passive != null && !passive.Passive)
+                throw new InvalidDataException($"技能 {Id} 的被动 {PassiveBuffId} 需要标记为技能被动。");
             var trigger = InputMode switch
             {
                 nameof(AbilityInputMode.Hold) => AbilityInputTrigger.Hold,
@@ -232,7 +236,7 @@ namespace Moba.Share.Data
                 trigger, (FixedPoint)CastRange, ManaCost, (FixedPoint)CooldownSeconds, (FixedPoint)CastPointSeconds,
                 (FixedPoint)RecoverySeconds, MaxCharges, (FixedPoint)RechargeSeconds, Shape.Build(), ResolveTags(), Graph?.Build(this, Resolve, objects),
                 ManaCostTiming, CooldownStartTiming, IsBasicAttack ? Enum.Parse<BasicAttackType>(AttackType) : null,
-                (FixedPoint)(Charge?.MaxDuration ?? 0), (FixedPoint)(Charge?.MinCastRange ?? 0), Charge?.AutoRelease ?? false);
+                (FixedPoint)(Charge?.MaxDuration ?? 0), (FixedPoint)(Charge?.MinCastRange ?? 0), Charge?.AutoRelease ?? false, passive);
         }
     }
 }

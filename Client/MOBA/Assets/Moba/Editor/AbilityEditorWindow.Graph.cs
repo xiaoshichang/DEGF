@@ -71,6 +71,7 @@ namespace Moba.Editor
         protected static string EnumName(GUIContent label, Type type, string current, params GUILayoutOption[] options)
         {
             string[] names = Enum.GetNames(type);
+            if (type == typeof(BuffLifetimeBinding)) names = names.Where(n => n != nameof(BuffLifetimeBinding.Ability)).ToArray();
             int index = current == null ? 0 : Array.IndexOf(names, current);
             int next = label == null ? EditorGUILayout.Popup(index, names, options)
                 : EditorGUILayout.Popup(label, index, names.Select(name => new GUIContent(name)).ToArray(), options);
@@ -308,7 +309,7 @@ namespace Moba.Editor
             bool known = Buffs.TryGetValue(node.BuffId, out var buff);
             if (GUI.Button(rect, known ? $"{buff.Id} · {buff.Name}" : "选择 Buff"))
             {
-                var choices = Buffs.Values.Where(b => b.Id != Buff?.Id);
+                var choices = Buffs.Values.Where(b => b.Id != Buff?.Id && !b.Passive);
                 AbilityPicker.Show(rect, choices, node.BuffId, id =>
                 {
                     if (id != node.BuffId)
@@ -629,7 +630,7 @@ namespace Moba.Editor
             }
             if (kind is AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff)
             {
-                node.Source = "Target1";
+                node.Source = Buff == null ? "Target1" : "HitTarget";
                 if (kind == AbilityNodeKind.ReadBuff)
                 {
                     node.Attribute = nameof(BuffAttribute.StackCount);
@@ -685,11 +686,11 @@ namespace Moba.Editor
             {
                 if (Buff != null && kind is AbilityNodeKind.CreateLink or AbilityNodeKind.Wait or AbilityNodeKind.Channel or AbilityNodeKind.Dash or AbilityNodeKind.CreateProjectile
                     or AbilityNodeKind.ForEachEnemyInCircle or AbilityNodeKind.ForEachEnemyInSector or AbilityNodeKind.ResetCooldown or AbilityNodeKind.ResetAttack or AbilityNodeKind.CreateArea
-                    or AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff or AbilityNodeKind.Cleanse or AbilityNodeKind.Blink)
+                    or AbilityNodeKind.Cleanse or AbilityNodeKind.Blink)
                 {
                     continue;
                 }
-                if (Buff == null && kind is AbilityNodeKind.AddModifier or AbilityNodeKind.RemoveModifier or AbilityNodeKind.AddShield
+                if (Buff == null && kind is AbilityNodeKind.AddBlock or AbilityNodeKind.Knockback or AbilityNodeKind.AddModifier or AbilityNodeKind.RemoveModifier or AbilityNodeKind.AddShield
                     or AbilityNodeKind.AddAbilityOverride or AbilityNodeKind.RemoveAbilityOverride or AbilityNodeKind.RemoveSelf)
                 {
                     continue;
@@ -1141,6 +1142,8 @@ namespace Moba.Editor
             AbilityNodeKind.Damage => port == nameof(AbilityNodeConfig.OnKill) ? GraphScope.KillConfirmed : GraphScope.DamageApplied,
             AbilityNodeKind.Channel => port == nameof(AbilityNodeConfig.OnTick) ? GraphScope.ChannelTick : GraphScope.Ability,
             AbilityNodeKind.Dash => port == nameof(AbilityNodeConfig.OnHit) ? GraphScope.DashHit : GraphScope.WindupEnd,
+            AbilityNodeKind.AddBlock => port == nameof(AbilityNodeConfig.Condition) ? GraphScope.BlockCondition : GraphScope.Block,
+            AbilityNodeKind.Knockback => GraphScope.KnockbackHit,
             AbilityNodeKind.AddShield => port == nameof(AbilityNodeConfig.OnAbsorb) ? GraphScope.ShieldAbsorb : GraphScope.Buff,
             AbilityNodeKind.CreateArea => port switch
             {
@@ -1167,8 +1170,10 @@ namespace Moba.Editor
             BuffCallback.BuffRemoveSeq => "实例移除时触发，仍可读最后的层数。",
             BuffCallback.BuffBasicAttackRecoveryStartSeq => "普攻出手后、进入后摇前触发，不等待命中。",
             BuffCallback.BuffWallHitSeq => "推行中撞墙时触发，Owner 为被推者。",
-            BuffCallback.BuffBasicAttackHitSeq => "持有者的普攻结算后触发，包含护盾全额吸收。",
+            BuffCallback.BeforeBasicAttackResultSeq => "普攻通过免疫与格挡后、减伤前触发。可修改基础伤害倍率与附伤。",
+            BuffCallback.AfterBasicAttackResultSeq => "持有者的普攻结算后触发，包含护盾全额吸收。",
             BuffCallback.BuffAbilityCommitSeq => "持有者提交技能后、执行效果前触发。",
+            BuffCallback.OnOwnerDeathSeq => "持有者死亡时、清理 Buff 前触发一次。复起和撤离不触发。用 Set 重置局部变量或写入 NewStackCount。",
             BuffCallback.OnDamageTakenSeq => "持有者受伤结算后触发，包含护盾全额吸收。",
             _ => throw new ArgumentOutOfRangeException(nameof(index))
         } : (AbilityCallback)index switch
@@ -1187,6 +1192,8 @@ namespace Moba.Editor
             "Caster" => "施法者或 Buff 施加者",
             "Owner" => "Buff 持有者",
             "StackCount" => "当前层数",
+            "Killer" => "本次致死伤害的来源，可能无效",
+            "NewStackCount" => "默认保持当前层数。回调成功后写回，设为 1 可重置层数",
             "PreviousStackCount" => "变化前的层数",
             "TickIndex" => "周期序号，从 1 开始",
             "RemoveReason" => "移除原因（BuffRemoveReason）",
@@ -1200,7 +1207,11 @@ namespace Moba.Editor
             "ShieldAbsorbed" => "本次伤害被护盾吸收的总量",
             "AttackTarget" => "普攻目标",
             "AttackDamage" => "普攻出手时的攻击力",
-            "IncomingDirection" => "从持盾者指向伤害来向",
+            "IncomingDirection" => "格挡按受击时的位置指向攻击者，护盾按伤害来向",
+            "IsHero" => "攻击者为英雄时取 1",
+            "BaseDamage" => "出手锁定的基础伤害",
+            "BaseDamageMultiplier" => "基础伤害倍率，初始为 1",
+            "BonusDamage" => "不参与倍率的附加伤害",
             "AbsorbedDamage" => "本盾实际吸收量",
             "IsBasicAttack" => "普攻为 1，否则为 0",
             "IsDerived" => "派生伤害为 1，否则为 0",
@@ -1210,6 +1221,7 @@ namespace Moba.Editor
             "ChargeSeconds" => "蓄力秒数",
             "ChargeRatio" => "蓄力比例",
             "InnerRadius" => "技能内半径",
+            "HalfAngleCos" => "技能扇形半角的余弦值，用于方向点积判断",
             "AreaTarget" => "当前判定或进出区域的单位",
             "AreaCenter" => "区域中心",
             "Direction" => "弹道发射方向",
@@ -1229,11 +1241,15 @@ namespace Moba.Editor
 
             var lines = new List<string> { timing };
             void Add(string name, AbilityVariableType type) => lines.Add($"{name} ({type})  {ParameterMeaning(name)}");
-            if (scope is GraphScope.Buff or GraphScope.ShieldAbsorb)
+            if (scope is GraphScope.Buff or GraphScope.ShieldAbsorb or GraphScope.Block or GraphScope.BlockCondition or GraphScope.KnockbackHit)
             {
                 var parameters = BuffGraphDefinition.CallbackVariables(callback, scope);
-                lines.Add(parameters.Count == 0 ? "本次回调无额外参数" : "本次回调参数（只读）");
-                foreach (var parameter in parameters) Add(parameter.Name, parameter.Type);
+                lines.Add(parameters.Count == 0 ? "本次回调无额外参数" : "本次回调参数（默认只读）");
+                foreach (var parameter in parameters)
+                {
+                    Add(parameter.Name, parameter.Type);
+                    if (BuffGraphDefinition.IsWritable(callback, parameter.Name)) lines[lines.Count - 1] += "  [可读写]";
+                }
                 if (callback == BuffCallback.BuffRemoveSeq)
                 {
                     foreach (BuffRemoveReason reason in Enum.GetValues(typeof(BuffRemoveReason)))
@@ -1317,6 +1333,8 @@ namespace Moba.Editor
             }
             if (output)
             {
+                foreach (var p in BuffGraphDefinition.CallbackVariables(callback, scope))
+                    if (p.Type == type && BuffGraphDefinition.IsWritable(callback, p.Name)) yield return p.Name;
                 yield break;
             }
             if (Buff != null)
@@ -1457,6 +1475,7 @@ namespace Moba.Editor
                 }
                 return;
             }
+            if (field.Name == nameof(AbilityNodeConfig.BonusExpression) && Skill?.IsBasicAttack != true) return;
             if (field.Name == nameof(AbilityNodeConfig.BuffId))
             {
                 InspectBuffReference(n);
@@ -1548,7 +1567,7 @@ namespace Moba.Editor
             {
                 EditorGUILayout.LabelField(label);
                 value = EditorGUILayout.TextArea((string)value ?? "", GUILayout.MinHeight(42));
-                if (field.Name == nameof(AbilityNodeConfig.Expression))
+                if (field.Name is nameof(AbilityNodeConfig.Expression) or nameof(AbilityNodeConfig.BonusExpression))
                 {
                     string names = string.Join(", ", Choices(n, AbilityVariableType.Number, false));
                     if (names.Length > 0)
@@ -1556,6 +1575,7 @@ namespace Moba.Editor
                         EditorGUILayout.HelpBox("Number   " + names, MessageType.None);
                     }
                 }
+                if (field.Name == nameof(AbilityNodeConfig.BonusExpression) && string.IsNullOrWhiteSpace((string)value)) value = null;
                 if (field.Name == nameof(AbilityNodeConfig.Summary))
                 {
                     var tokens = Schema(n).Fields.Where(f => f.Field != field).Select(f => "{" + f.Field.Name + "}");

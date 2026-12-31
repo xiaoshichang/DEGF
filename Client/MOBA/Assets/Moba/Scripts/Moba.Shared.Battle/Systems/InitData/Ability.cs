@@ -50,6 +50,19 @@ namespace Moba.Battle
         public FixedPoint CastRange { get; }
         public AbilityShape Shape { get; }
         public AbilityGraphDefinition Graph { get; }
+        public BuffGraphDefinition PassiveBuff { get; }
+
+        internal BuffGraphDefinition FindBuff(int id, out BuffLifetimeBinding binding)
+        {
+            if (PassiveBuff?.Id == id)
+            {
+                binding = BuffLifetimeBinding.Ability;
+                return PassiveBuff;
+            }
+            var node = Graph?.FindBuff(id) ?? PassiveBuff?.FindBuff(id);
+            binding = node?.Binding ?? default;
+            return node?.Buff;
+        }
         public int ManaCost { get; }
         public AbilityCastTiming ManaCostTiming { get; }
         public AbilityCastTiming CooldownStartTiming { get; }
@@ -74,7 +87,7 @@ namespace Moba.Battle
             BattleTagContainer tags, AbilityGraphDefinition graph = null,
             AbilityCastTiming manaCostTiming = AbilityCastTiming.WindupEnd, AbilityCastTiming cooldownStartTiming = AbilityCastTiming.WindupEnd,
             BasicAttackType? attackType = null, FixedPoint maxChargeDuration = default,
-            FixedPoint minCastRange = default, bool autoRelease = false)
+            FixedPoint minCastRange = default, bool autoRelease = false, BuffGraphDefinition passiveBuff = null)
         {
             Id = id;
             AttackType = attackType;
@@ -87,6 +100,7 @@ namespace Moba.Battle
             Shape = shape;
             Tags = tags;
             Graph = graph;
+            PassiveBuff = passiveBuff;
             ManaCost = manaCost;
             ManaCostTiming = manaCostTiming;
             CooldownStartTiming = cooldownStartTiming;

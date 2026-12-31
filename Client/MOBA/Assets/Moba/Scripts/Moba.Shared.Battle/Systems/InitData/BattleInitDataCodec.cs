@@ -140,6 +140,12 @@ namespace Moba.Battle
                     Add(ability.MinCastRange.Raw);
                     Add(ability.AutoRelease ? 1 : 0);
                 }
+                if (ability.PassiveBuff is BuffGraphDefinition passive)
+                {
+                    Add(passive.Id);
+                    AddTags(passive.Tags);
+                    passive.Hash(Add);
+                }
                 if (ability.Graph != null)
                 {
                     Add((int)ability.ManaCostTiming);
@@ -211,13 +217,13 @@ namespace Moba.Battle
             }
             // 跟随已上场技能的引用，按首次遇到的顺序校验覆盖技能和它自己的冲突规则。
             var referenced = new HashSet<int>();
-            void AddOverrides(HeroDefinition definition, Ability skill)
+            void AddOverrides(HeroDefinition definition, GraphDefinition graph)
             {
-                if (skill.Graph == null)
+                if (graph == null)
                 {
                     return;
                 }
-                foreach (var key in skill.Graph.OverrideKeys())
+                foreach (var key in graph.OverrideKeys())
                 {
                     if (!referenced.Add(key.AbilityId))
                     {
@@ -226,14 +232,16 @@ namespace Moba.Battle
                     var replacement = definition.OverrideAbilities[key];
                     AddAbility(replacement);
                     AddRules(definition.ConflictRules[replacement]);
-                    AddOverrides(definition, replacement);
+                    AddOverrides(definition, replacement.Graph);
                 }
             }
             foreach (var hero in heroes)
             {
                 for (var slot = AbilitySlot.BasicAttack; slot <= AbilitySlot.Skill3; ++slot)
                 {
-                    AddOverrides(hero.Definition, hero.Definition[slot]);
+                    var skill = hero.Definition[slot];
+                    AddOverrides(hero.Definition, skill.Graph);
+                    AddOverrides(hero.Definition, skill.PassiveBuff);
                 }
             }
             foreach (var summon in heroes[0].Definition.Summons.Values)
@@ -263,7 +271,8 @@ namespace Moba.Battle
                     {
                         AddAbility(skill);
                         AddRules(summon.ConflictRules[skill]);
-                        AddOverrides(heroes[0].Definition, skill);
+                        AddOverrides(heroes[0].Definition, skill.Graph);
+                        AddOverrides(heroes[0].Definition, skill.PassiveBuff);
                     }
                 }
             }

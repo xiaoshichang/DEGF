@@ -5,9 +5,28 @@ using FixedNumerics;
 
 namespace Moba.Battle
 {
+    // 独立击退随受击者的 Buff 计时。按起点和已过时间求位移，不累计逐帧舍入误差。
+    internal sealed class KnockbackMotion
+    {
+        internal readonly KnockbackNode Node;
+        internal readonly FixedVector2 Start, Direction;
+        internal readonly List<BattleEntityId> Hits = new();
+        internal bool Wall;
+
+        internal KnockbackMotion(BuffInstance buff, KnockbackNode node)
+        {
+            Node = node;
+            Start = buff.Owner.Transform.Position;
+            var caster = buff.Context.Caster.Transform;
+            Direction = FixedVector2.TryNormalize(Start - caster.Position, out var dir) ? dir : caster.Direction;
+        }
+    }
+
     /// <summary>权威与预测实体共用方向和路径移动。代理只接收已验证的权威状态。</summary>
     public sealed class BattleMovementSystem : BattleSystem
     {
+        private readonly List<BuffInstance> _kicks = new();
+        private readonly List<(Geometry2D.ContactTime Time, BattleUnit Target)> _contacts = new();
         private BattleNavigationSystem _navigation;
         private BattleEntitySystem _entities;
         private readonly List<(AbilityContext Cast, FixedVector2 End, bool Last)> _charges = new();
@@ -203,6 +222,69 @@ namespace Moba.Battle
             return true;
         }
 
+        private void AdvanceKnockback(BuffInstance buff)
+        {
+            var target = buff.Owner;
+            var motion = buff.Motion;
+            var shape = buff.Context.Cast.Spec.Ability.Shape;
+            var distance = Battle.Time >= buff.End ? shape.Distance :
+                shape.Distance * (Battle.Time - buff.Start) / (buff.End - buff.Start);
+            var query = _navigation.Query(target.Definition.PathingRadius);
+            var end = new NavPoint(motion.Start + motion.Direction * distance);
+            if (!query.TraceSegment(new NavPoint(target.Transform.Position), end, out var hit))
+            {
+                motion.Wall = true;
+                end = hit.Position;
+            }
+            else if (Battle.Time >= buff.End)
+            {
+                motion.Wall = AtWall(query, end, motion.Direction);
+            }
+            target.Transform.SetPosition(end.Position);
+            _kicks.Add(buff);
+        }
+
+        // 全员落点确定后做相对扫掠。每条轨迹按接触时间、实体 ID 发出命中，撞墙回调排在最后。
+        private void FinishKnockback(BuffInstance buff)
+        {
+            var motion = buff.Motion;
+            var owner = buff.Owner;
+            if (motion.Node.OnHit != null)
+            {
+                var start = owner.Movement.StepStart;
+                var circle = new Circle2D(start, buff.Context.Cast.Spec.Ability.Shape.Width / 2);
+                foreach (var entity in _entities.Entities)
+                {
+                    if (entity is not BattleUnit other || other == owner || !other.Life.IsAlive ||
+                        !BattleTargetRules.IsEnemy(buff.Context.Caster, other) || motion.Hits.Contains(other.Id)) continue;
+                    var target = new Circle2D(other.Movement.StepStart, other.Collision.Radius);
+                    var sweep = new Geometry2D.Sweep(circle, owner.Transform.Position - start);
+                    var delta = new Geometry2D.WideVector(other.Transform.Position - target.Center);
+                    if (sweep.AgainstCircle(target, delta, Geometry2D.Intersects(circle, target), out _))
+                        _contacts.Add((sweep.Time, other));
+                }
+                _contacts.Sort(static (a, b) =>
+                {
+                    int order = a.Time.CompareTo(b.Time);
+                    return order == 0 ? a.Target.Id.Value.CompareTo(b.Target.Id.Value) : order;
+                });
+                foreach (var contact in _contacts)
+                {
+                    var target = contact.Target;
+                    motion.Hits.Add(target.Id);
+                    var origin = buff.Context.Origin;
+                    Battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, target.Id, 0, origin.Instigator,
+                        origin.ActionSequence, buff.Context.SourceSlot, target.Transform.Position, abilityId: origin.AbilityId));
+                    buff.Graph.KnockbackHit(motion.Node.OnHit, target.Id);
+                    if (buff.Context.Instance == null) break;
+                }
+                _contacts.Clear();
+            }
+            if (buff.Context.Instance == null || !motion.Wall && Battle.Time < buff.End) return;
+            if (motion.Wall) buff.Graph.OnWallHit();
+            Battle.GetSystem<BattleBuffSystem>().Remove(buff.Id, BuffRemoveReason.Expired);
+        }
+
         private static void Land(AbilityContext cast)
         {
             cast.Instance.Graph.Signal(NodeSignal.Landed);
@@ -233,6 +315,11 @@ namespace Moba.Battle
                     AdvanceDash(unit, action);
                 }
             }
+            foreach (var entity in entities)
+            {
+                if (entity is BattleUnit unit && unit.Controls.Active is { Motion: not null } buff)
+                    AdvanceKnockback(buff);
+            }
             // 对冲时双方按本步计划轨迹扫掠。先提交全部首击与控制，再决定谁结束冲锋并移除免控。
             foreach (var charge in _charges)
             {
@@ -246,6 +333,8 @@ namespace Moba.Battle
                 }
             }
             _charges.Clear();
+            foreach (var buff in _kicks) FinishKnockback(buff);
+            _kicks.Clear();
         }
     }
 }

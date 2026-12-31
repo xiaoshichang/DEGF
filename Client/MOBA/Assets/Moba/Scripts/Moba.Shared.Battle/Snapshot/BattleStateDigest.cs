@@ -220,6 +220,14 @@ namespace Moba.Battle
                 Number("Ticks", buff.Ticks);
                 Number("Stacks", context.StackCount);
                 Add("ShieldHandle", buff.ShieldHandle);
+                if (buff.Data.HasBlock) Number("Block", buff.Block != null ? 1 : 0);
+                if (buff.Motion is KnockbackMotion motion)
+                {
+                    Vector("Knockback.Start", motion.Start);
+                    Vector("Knockback.Direction", motion.Direction);
+                    Number("Knockback.Hits", motion.Hits.Count);
+                    foreach (var id in motion.Hits) Add("Knockback.Target", id.Value);
+                }
                 Number("Control", buff.Data.ControlTag is BattleTag tag ? BattleStatusRule.Controls.IndexOf(tag) : -1);
                 if (buff.Modifiers is { Count: > 0 } modifiers)
                 {
@@ -238,7 +246,8 @@ namespace Moba.Battle
                 }
                 Values("Input", context.Input);
                 Values("Local", context.Variables);
-                Context(context.Cast);
+                if (context.Cast != null) Context(context.Cast);
+                else Number("SourceSlot", (int)context.SourceSlot);
             }
             foreach (var entity in battle.GetSystem<BattleEntitySystem>().Entities)
             {

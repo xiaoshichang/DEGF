@@ -8,6 +8,8 @@ namespace Moba.Battle
     /// <summary>仅权威模拟注册。通知中追加的请求排在队尾，整批完成后按首次致死顺序确认死亡。</summary>
     public sealed class BattleSettlementSystem : BattleSystem
     {
+        // 本步刚提交的按住格挡先于同一步所有命中，消除施法者遍历顺序的影响。
+        private readonly List<(BattleUnit Owner, BuffGraph Graph)> _guards = new();
         private readonly Queue<Action<FixedPoint>> _queue = new();
         private readonly List<BattleUnit> _pendingDeaths = new();
         internal void MarkLethal(BattleUnit unit) => _pendingDeaths.Add(unit);
@@ -56,6 +58,11 @@ namespace Moba.Battle
         // 创建时已捕获输入，到队首时检查之前的伤害是否已击杀持有者。
         internal void Enqueue(BattleUnit owner, BuffGraph graph)
         {
+            if (graph.Binding == BuffLifetimeBinding.Action && graph.Definition.HasBlock)
+            {
+                _guards.Add((owner, graph));
+                return;
+            }
             _queue.Enqueue(now =>
             {
                 if (owner.Life.IsAlive)
@@ -184,8 +191,16 @@ namespace Moba.Battle
                 Request = request, HitTime = now, HealthBefore = target?.Resources.CurrentHealth ?? 0,
                 Outcome = target != null && target.Life.IsAlive ? target.Life.Defend(request.Tags) : BattleDamageOutcome.InvalidTarget
             };
+            if (result.Outcome == BattleDamageOutcome.Applied && Battle.GetSystem<BattleBuffSystem>().TryBlock(target, request))
+                result.Outcome = BattleDamageOutcome.Blocked;
             if (result.Outcome == BattleDamageOutcome.Applied)
             {
+                bool basic = !request.IsDerived && request.Tags.HasTag(BattleTags.Damage_Source_BasicAttack);
+                if (basic)
+                {
+                    Battle.GetSystem<BattleBuffSystem>().BeforeBasicAttackResult(result);
+                    request = result.Request;
+                }
                 result.Resistance = request.Type switch
                 {
                     BattleDamageType.Physical => target.Attributes.Armor.CurrentValue,
@@ -203,9 +218,9 @@ namespace Moba.Battle
                 }
                 Battle.GetSystem<BattleBuffSystem>().OnDamageTaken(result);
                 applied?.Invoke(result);
-                if (!request.IsDerived && request.Tags.HasTag(BattleTags.Damage_Source_BasicAttack))
+                if (basic)
                 {
-                    Battle.GetSystem<BattleBuffSystem>().OnBasicAttackHit(result);
+                    Battle.GetSystem<BattleBuffSystem>().AfterBasicAttackResult(result);
                 }
             }
             else if (result.Outcome != BattleDamageOutcome.InvalidTarget)
@@ -305,6 +320,9 @@ namespace Moba.Battle
             _healing.Clear();
             int count = 0;
             int cleaned = 0;
+            foreach (var guard in _guards)
+                Battle.GetSystem<BattleBuffSystem>().Apply(guard.Owner, guard.Graph, now);
+            _guards.Clear();
             do
             {
                 while (_queue.Count > 0)
@@ -315,11 +333,14 @@ namespace Moba.Battle
                     }
                     _queue.Dequeue()(now);
                 }
-                // OnRemove 可以提交新的结算，仍计入同一步的链长限制。
+                // OnOwnerDeath 和 OnRemove 提交的新结算仍计入同一步的链长限制。
                 while (cleaned < _pendingDeaths.Count)
                 {
                     var dying = _pendingDeaths[cleaned++];
-                    Battle.GetSystem<BattleBuffSystem>().RemoveOnDeath(dying.Id);
+                    var buffs = Battle.GetSystem<BattleBuffSystem>();
+                    if (dying.Life.State == BattleLifeState.PendingDeath)
+                        buffs.OnOwnerDeath(dying.Id, dying.Life.PendingKiller);
+                    buffs.RemoveOnDeath(dying.Id);
                     if (dying is BattleHero && dying.Life.State == BattleLifeState.PendingDeath)
                         Battle.GetSystem<BattleSummonSystem>().OwnerDied(dying.Id);
                 }

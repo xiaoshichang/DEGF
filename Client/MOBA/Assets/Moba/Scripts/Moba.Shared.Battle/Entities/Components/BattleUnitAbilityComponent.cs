@@ -322,6 +322,17 @@ namespace Moba.Battle
             }
         }
 
+        // 槽位覆盖只切换施法入口，技能被动始终归基础槽位所有。
+        internal void InitializePassives()
+        {
+            var unit = (BattleUnit)Owner;
+            foreach (var spec in _slots)
+            {
+                if (spec?.Ability.PassiveBuff != null)
+                    unit.Battle.GetSystem<BattleBuffSystem>().Apply(unit, new BuffGraph(unit, spec), unit.Battle.Time);
+            }
+        }
+
         /// <summary>整局卸载时 Buff 不再逐个移除，由技能组件释放全部覆盖。</summary>
         protected override void OnUnInit()
         {

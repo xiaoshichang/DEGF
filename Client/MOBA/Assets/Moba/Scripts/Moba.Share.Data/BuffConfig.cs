@@ -22,11 +22,12 @@ namespace Moba.Share.Data
         [DataMember(Name = "presentation", Order = 8, EmitDefaultValue = false)] public PresentationBindings Presentation;
         [DataMember(Name = "maxStacks", Order = 9, EmitDefaultValue = false)] public int MaxStacks;
         [DataMember(Name = "tickCount", Order = 10, EmitDefaultValue = false)] public int TickCount;
+        [DataMember(Name = "passive", Order = 11, EmitDefaultValue = false)] public bool Passive;
 
         partial void ValidateConfig()
         {
             if (Id <= 0 || string.IsNullOrWhiteSpace(Name) || !AbilityConfig.ValidNumber(Duration) ||
-                (TickCount > 0 ? Duration != 0 || TickInterval == 0 : Duration == 0) || TickCount < 0 ||
+                (Passive ? Duration != 0 || TickCount != 0 || TickInterval != 0 : TickCount > 0 ? Duration != 0 || TickInterval == 0 : Duration == 0) || TickCount < 0 ||
                 MaxStacks < 0 || MaxStacks > 1 && !MergeSameSource ||
                 !AbilityConfig.ValidNumber(TickInterval))
             {

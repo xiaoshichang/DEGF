@@ -238,7 +238,7 @@ namespace Moba.Editor
                 bool selected = _buff?.Id == item.Id;
                 var buff = selected ? _buff : item;
                 if (!Columns.Item($"{buff.Id}   {buff.Name}" + (selected && _dirty ? " *" : ""), selected,
-                    $"{buff.Duration} 秒    {string.Join(" ", buff.Tags ?? Array.Empty<string>())}")) continue;
+                    buff.Passive ? "技能被动" : $"{buff.Duration} 秒    {string.Join(" ", buff.Tags ?? Array.Empty<string>())}")) continue;
                 SelectBuff(item.Id);
                 Columns.ResetContent();
                 GUIUtility.ExitGUI();
@@ -260,21 +260,31 @@ namespace Moba.Editor
             if (_tab == 0)
             {
                 EditorGUILayout.LabelField("持续时间与叠层", EditorStyles.boldLabel);
-                bool counted = EditorGUILayout.Toggle("按跳数结束", _buff.TickCount > 0);
-                if (counted)
+                _buff.Passive = EditorGUILayout.Toggle(new GUIContent("技能被动", "随基础技能获得，死亡和复活时保留原实例。可在 OnOwnerDeath 重置层数和局部变量。"), _buff.Passive);
+                if (_buff.Passive)
                 {
-                    _buff.Duration = 0;
-                    _buff.TickCount = Mathf.Max(1, EditorGUILayout.IntField("周期次数", Mathf.Max(1, _buff.TickCount)));
+                    _buff.Duration = _buff.TickInterval = 0;
+                    _buff.TickCount = _buff.MaxStacks = 0;
+                    _buff.MergeSameSource = false;
                 }
                 else
                 {
-                    _buff.TickCount = 0;
-                    _buff.Duration = EditorGUILayout.DoubleField("持续时间（秒）", _buff.Duration);
+                    bool counted = EditorGUILayout.Toggle("按跳数结束", _buff.TickCount > 0);
+                    if (counted)
+                    {
+                        _buff.Duration = 0;
+                        _buff.TickCount = Mathf.Max(1, EditorGUILayout.IntField("周期次数", Mathf.Max(1, _buff.TickCount)));
+                    }
+                    else
+                    {
+                        _buff.TickCount = 0;
+                        _buff.Duration = EditorGUILayout.DoubleField("持续时间（秒）", _buff.Duration);
+                    }
+                    _buff.TickInterval = EditorGUILayout.DoubleField("周期间隔（秒）", _buff.TickInterval);
+                    _buff.MergeSameSource = EditorGUILayout.Toggle("合并同一施加者的效果", _buff.MergeSameSource);
+                    int stacks = _buff.MergeSameSource ? EditorGUILayout.IntField("最大层数", Math.Max(1, _buff.MaxStacks)) : 1;
+                    _buff.MaxStacks = stacks > 1 ? stacks : 0;
                 }
-                _buff.TickInterval = EditorGUILayout.DoubleField("周期间隔（秒）", _buff.TickInterval);
-                _buff.MergeSameSource = EditorGUILayout.Toggle("合并同一施加者的效果", _buff.MergeSameSource);
-                int stacks = _buff.MergeSameSource ? EditorGUILayout.IntField("最大层数", Math.Max(1, _buff.MaxStacks)) : 1;
-                _buff.MaxStacks = stacks > 1 ? stacks : 0;
                 EditorGUILayout.Space();
                 InspectParameters();
             }

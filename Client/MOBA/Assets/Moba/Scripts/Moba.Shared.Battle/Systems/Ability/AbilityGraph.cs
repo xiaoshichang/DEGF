@@ -119,13 +119,24 @@ namespace Moba.Battle
                 (GraphValue[])inputs.Clone(), searchRange);
         }
 
-        internal BuffGraph(GraphNode node, AbilityContext cast, BattleEntityId owner, GraphValue[] inputs)
+        internal BuffGraph(BattleUnit owner, AbilitySpec spec)
+        {
+            Definition = spec.Ability.PassiveBuff;
+            Binding = BuffLifetimeBinding.Ability;
+            var origin = new BattleEffectContext(owner.Id, owner.Battle.Time, abilityId: spec.AbilityId,
+                ownerId: owner is BattleSummon summon ? summon.OwnerId : owner.Id);
+            Context = new BuffContext(Definition, owner, owner.Id, origin, Array.Empty<GraphValue>(), spec.CastRange, slot: spec.Slot);
+        }
+
+        internal BuffGraph(GraphNode node, GraphContext source, BattleEntityId owner, GraphValue[] inputs)
         {
             Definition = node.Data.Buff;
             Binding = node.Data.Binding;
+            var cast = source.Cast;
             Area = Binding == BuffLifetimeBinding.Area ? cast.Area : null;
-            Context = new BuffContext(Definition, cast.Caster, owner, cast.Origin,
-                inputs, cast.SearchRange, cast.Instance);
+            Context = new BuffContext(Definition, source.Caster, owner, cast?.Origin ?? source.Origin,
+                inputs, cast?.SearchRange ?? source.SearchRange, cast?.Instance,
+                cast == null ? ((BuffContext)source).SourceSlot : cast.Spec.Slot);
         }
 
         // 重新获得光环时只沿用施加者、区域和原输入，层数和局部变量从新实例开始。
@@ -141,7 +152,7 @@ namespace Moba.Battle
                 source.Origin, inputs, source.SearchRange, source.OwnerAbility);
         }
 
-        private bool Run(GraphNode[] sequence, AbilityVariableDefinition[] parameters, ReadOnlySpan<GraphValue> values)
+        private bool Run(GraphNode[] sequence, AbilityVariableDefinition[] parameters, ReadOnlySpan<GraphValue> values, Span<GraphValue> outputs = default)
         {
             // 同一个 Buff 可以同步触发另一回调。只暂存外层参数，局部变量的写入始终保留。
             var previous = Context.Variables;
@@ -152,7 +163,9 @@ namespace Moba.Battle
             try
             {
                 values.CopyTo(Context.Variables.Arguments);
-                return GraphNode.Run(sequence, Context, 0, sequence.Length);
+                bool success = GraphNode.Run(sequence, Context, 0, sequence.Length);
+                if (!outputs.IsEmpty) Context.Variables.Arguments.CopyTo(outputs);
+                return success;
             }
             finally
             {
@@ -167,12 +180,17 @@ namespace Moba.Battle
             var sequence = Definition.Sequence(entry);
             if (sequence.Length == 0) return true;
             bool success = Run(sequence, BuffGraphDefinition.Parameters(entry), values);
-            if (Context.RemoveRequested)
+            FinishCallback();
+            return success;
+        }
+
+        private void FinishCallback()
+        {
+            if (Context.RemoveRequested && Context.Instance != null)
             {
                 Context.RemoveRequested = false;
                 Context.Battle.GetSystem<BattleBuffSystem>().Remove(Context.Instance.Id, BuffRemoveReason.Consumed);
             }
-            return success;
         }
 
         /// <summary>首次施加先执行 OnCreate。每次施加都执行 OnApply，随后才通知已有实例的层数变化。</summary>
@@ -258,11 +276,75 @@ namespace Moba.Battle
             });
         }
 
-        /// <inheritdoc cref="BuffCallback.BuffBasicAttackHitSeq"/>
-        internal void OnBasicAttackHit(BattleDamageResult result) => Invoke(BuffCallback.BuffBasicAttackHitSeq, stackalloc GraphValue[]
+        /// <inheritdoc cref="BuffCallback.OnOwnerDeathSeq"/>
+        internal void OnOwnerDeath(BattleEntityId killer)
         {
-            new(result.Request.Target), new(result.Request.Amount), new((FixedPoint)result.HealthLost), new((FixedPoint)result.ShieldAbsorbed)
+            const BuffCallback entry = BuffCallback.OnOwnerDeathSeq;
+            Span<GraphValue> args = stackalloc GraphValue[] { new(killer), new((FixedPoint)Context.StackCount) };
+            bool success = Run(Definition.Sequence(entry), BuffGraphDefinition.Parameters(entry), args, args);
+            FinishCallback();
+
+            // 等死亡回调退出后再改层，OnStackChanged 使用自己的参数，且不会重复通知已移除的实例。
+            var stacks = args[1].Number;
+            if (!success || Context.Instance == null || stacks == Context.StackCount ||
+                stacks < 1 || stacks > int.MaxValue || stacks.Raw % FixedPoint.Scale != 0) return;
+            Context.Battle.GetSystem<BattleBuffSystem>().SetStacks(Context.Instance.Id, stacks.ToInt());
+        }
+
+        /// <inheritdoc cref="BuffCallback.BeforeBasicAttackResultSeq"/>
+        internal void BeforeBasicAttackResult(BattleDamageResult result)
+        {
+            var hit = result.Request;
+            const BuffCallback entry = BuffCallback.BeforeBasicAttackResultSeq;
+            Span<GraphValue> args = stackalloc GraphValue[]
+            {
+                new(hit.Target), new(hit.BaseDamage), new(hit.BaseDamageMultiplier), new(hit.BonusDamage)
+            };
+            if (!Run(Definition.Sequence(entry), BuffGraphDefinition.Parameters(entry), args, args)) return;
+            var multiplier = args[2].Number;
+            var bonus = args[3].Number;
+            if (multiplier == hit.BaseDamageMultiplier && bonus == hit.BonusDamage) return;
+            // 单份图计算失败或结果越界时，保留前面已经生效的倍率和附伤。
+            if (multiplier < 0 || bonus < 0 ||
+                hit.BaseDamage.ToDecimal() * multiplier.ToDecimal() + bonus.ToDecimal() > int.MaxValue) return;
+            result.Request = new BattleDamageRequest(hit.Context, hit.Target, hit.Type, hit.BaseDamage,
+                hit.Penetration, hit.Tags, hit.IncomingDirection, bonus, multiplier);
+        }
+
+        /// <inheritdoc cref="BuffCallback.AfterBasicAttackResultSeq"/>
+        internal void AfterBasicAttackResult(BattleDamageResult result) => Invoke(BuffCallback.AfterBasicAttackResultSeq, stackalloc GraphValue[]
+        {
+            new(result.Request.Target), new(result.Request.Amount), new((FixedPoint)result.HealthLost), new((FixedPoint)result.ShieldAbsorbed),
+            new(result.Request.BaseDamage), new(result.Request.BaseDamageMultiplier), new(result.Request.BonusDamage)
         });
+
+        internal bool TryBlock(BattleDamageRequest hit)
+        {
+            var instance = Context.Instance;
+            var block = instance.Block;
+            Context.Resolve(hit.Context.Instigator, out var attacker);
+            var direction = hit.IncomingDirection;
+            if (attacker != null)
+                FixedVector2.TryNormalize(attacker.Transform.Position - instance.Owner.Transform.Position, out direction);
+            ReadOnlySpan<GraphValue> args = stackalloc GraphValue[]
+            {
+                new(hit.Context.Instigator), new(direction),
+                new((FixedPoint)(hit.Tags.HasTag(BattleTags.Damage_Source_BasicAttack) ? 1 : 0)),
+                new((FixedPoint)(hit.IsDerived ? 1 : 0)), new(hit.Amount), new((FixedPoint)(attacker is BattleHero ? 1 : 0))
+            };
+            if (block.Condition != null && !Run(block.Condition, BuffGraphDefinition.BlockParameters, args)) return false;
+            // 先消费，保证同帧后续攻击不会再次进入回调。
+            instance.Block = null;
+            if (block.OnBlock != null) Run(block.OnBlock, BuffGraphDefinition.BlockParameters, args);
+            FinishCallback();
+            return true;
+        }
+
+        internal void KnockbackHit(GraphNode[] nodes, BattleEntityId target)
+        {
+            Run(nodes, BuffGraphDefinition.KnockbackHit, stackalloc GraphValue[] { new(target) });
+            FinishCallback();
+        }
 
         /// <inheritdoc cref="AddShieldNode.OnAbsorb"/>
         internal void OnAbsorb(GraphNode[] sequence, BattleDamageRequest damage, int amount) =>
@@ -330,6 +412,8 @@ namespace Moba.Battle
         internal FixedPoint LinkRange;
         internal ulong ShieldHandle;
         internal AddShieldNode ShieldNode;
+        internal AddBlockNode Block;
+        internal KnockbackMotion Motion;
         internal BattleStatusRule ControlRule => Data.ControlTag is BattleTag tag ? Owner.Definition.ConflictRules[tag] : null;
 
         internal void Absorbed(BattleDamageRequest damage, BattleShieldAbsorption entry)
@@ -405,7 +489,7 @@ namespace Moba.Battle
             Graph = graph;
             Context.Instance = this;
             Start = now;
-            End = now + duration;
+            End = graph.Binding == BuffLifetimeBinding.Ability ? default : now + duration;
         }
 
         internal void ResetDuration(FixedPoint now, FixedPoint duration)
@@ -442,7 +526,7 @@ namespace Moba.Battle
 
         internal BattleBuffState Capture() => new()
         {
-            Id = Id, SourceId = Context.Caster.Id.Value, Slot = Context.Cast.Spec.Slot, BuffId = Data.Id,
+            Id = Id, SourceId = Context.Caster.Id.Value, Slot = Context.SourceSlot, BuffId = Data.Id,
             AbilityId = Context.Origin.AbilityId,
             Start = Start, End = End, Stacks = Context.StackCount
         };
@@ -536,7 +620,7 @@ namespace Moba.Battle
                 return;
             }
             var duration = Duration(owner, graph.Definition);
-            if (duration <= 0)
+            if (graph.Binding != BuffLifetimeBinding.Ability && duration <= 0)
             {
                 if (graph.Definition.ControlTag is BattleTag control && owner.Controls.Rejects(control))
                 {
@@ -548,6 +632,10 @@ namespace Moba.Battle
             {
                 duration = graph.Area.State.End - now;
             }
+            // 同帧同级强制移动由先登记的轨迹接管，落选的独立击退不能在其结束后补走。
+            if (graph.Definition.HasKnockback && owner.Controls.Active is { } current &&
+                current.ControlRule.Behavior == ForcedBehavior.ForcedMovement && current.Start == now)
+                return;
             int count = 0;
             foreach (var active in _active)
             {
@@ -740,9 +828,23 @@ namespace Moba.Battle
             }
         }
 
-        internal void OnBasicAttackHit(BattleDamageResult result) =>
-            Dispatch(result.Request.Context.Instigator, BuffCallback.BuffBasicAttackHitSeq, result,
-                static (graph, hit) => graph.OnBasicAttackHit(hit));
+        internal bool TryBlock(BattleUnit target, BattleDamageRequest hit)
+        {
+            for (int i = 0; i < _active.Count; i++)
+            {
+                var buff = _active[i];
+                if (buff.Owner == target && buff.Block != null && buff.Graph.TryBlock(hit)) return true;
+            }
+            return false;
+        }
+
+        internal void BeforeBasicAttackResult(BattleDamageResult result) =>
+            Dispatch(result.Request.Context.Instigator, BuffCallback.BeforeBasicAttackResultSeq, result,
+                static (graph, hit) => graph.BeforeBasicAttackResult(hit));
+
+        internal void AfterBasicAttackResult(BattleDamageResult result) =>
+            Dispatch(result.Request.Context.Instigator, BuffCallback.AfterBasicAttackResultSeq, result,
+                static (graph, hit) => graph.AfterBasicAttackResult(hit));
 
         internal void OnBasicAttackRecoveryStart(AbilityContext attack) =>
             Dispatch(attack.Caster.Id, BuffCallback.BuffBasicAttackRecoveryStartSeq, attack,
@@ -754,9 +856,13 @@ namespace Moba.Battle
         internal void OnDamageTaken(BattleDamageResult result) =>
             Dispatch(result.Request.Target, BuffCallback.OnDamageTakenSeq, result, static (graph, taken) => graph.OnDamageTaken(taken));
 
+        internal void OnOwnerDeath(BattleEntityId owner, BattleEntityId killer) =>
+            Dispatch(owner, BuffCallback.OnOwnerDeathSeq, killer, static (graph, source) => graph.OnOwnerDeath(source));
+
         private void Dispatch<T>(BattleEntityId owner, BuffCallback entry, T data, Action<BuffGraph, T> dispatch)
         {
-            for (int i = 0; i < _active.Count;)
+            uint last = LastId;
+            for (int i = 0; i < _active.Count && _active[i].Id <= last;)
             {
                 var buff = _active[i];
                 if (buff.Owner.Id == owner && buff.Data.HasCallback(entry))
@@ -791,12 +897,15 @@ namespace Moba.Battle
         {
             for (int i = 0; i < _active.Count;)
             {
-                if (_active[i].Context.Owner == owner ||
-                    _active[i].ControlRule?.RequiresSource == true && _active[i].Context.Caster.Id == owner)
+                var buff = _active[i];
+                // 英雄死亡或等待复起时仍持有基础技能，召唤物离场时则连同技能一起销毁。
+                bool keepPassive = buff.Graph.Binding == BuffLifetimeBinding.Ability && buff.Owner is BattleHero;
+                if (buff.Context.Owner == owner && !keepPassive ||
+                    buff.ControlRule?.RequiresSource == true && buff.Context.Caster.Id == owner)
                 {
                     // 死亡者可能是链接第二端，成对移除后从第一端原位置继续清理。
-                    var partner = _active[i].Partner;
-                    if (partner != null && partner.Id < _active[i].Id) --i;
+                    var partner = buff.Partner;
+                    if (partner != null && partner.Id < buff.Id) --i;
                     RemoveAt(i, BuffRemoveReason.Death);
                 }
                 else
@@ -818,7 +927,7 @@ namespace Moba.Battle
                     RemoveAt(i, BuffRemoveReason.SourceLost);
                     continue;
                 }
-                if (buff.Data.TickCount == 0 && now >= buff.End)
+                if (buff.Graph.Binding != BuffLifetimeBinding.Ability && (buff.Motion == null || buff.Owner.Controls.Active != buff) && buff.Data.TickCount == 0 && now >= buff.End)
                 {
                     // 开关的 End 既是下次续费时刻，也是客户端快照中的有效期。
                     if (buff.Graph.Binding == BuffLifetimeBinding.Toggle &&

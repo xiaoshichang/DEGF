@@ -85,6 +85,8 @@ namespace Moba.Battle
             AbilityNodeKind.RemoveSelf => new RemoveSelfNode(data, slots),
             AbilityNodeKind.ResetAttack => new ResetAttackNode(data, slots),
             AbilityNodeKind.Damage => new DamageNode(data, slots),
+            AbilityNodeKind.AddBlock => new AddBlockNode(data, slots),
+            AbilityNodeKind.Knockback => new KnockbackNode(data, slots),
             AbilityNodeKind.AddShield => new AddShieldNode(data, slots),
             _ => throw new InvalidDataException($"未注册的节点 {data.Kind}。")
         };
@@ -487,8 +489,9 @@ namespace Moba.Battle
 
         internal CreateBuffNode(AbilityNodeDefinition data, GraphSlots slots) : base(data)
         {
-            _inSettlement = slots.Scope is GraphScope.Settlement or GraphScope.ProjectileSettlement;
-            if (slots.Callback != BuffCallback.BuffWallHitSeq && slots.Scope is not (GraphScope.WindupEnd or GraphScope.Projectile
+            _inSettlement = slots.Scope is GraphScope.Settlement or GraphScope.ProjectileSettlement ||
+                slots.Callback == BuffCallback.AfterBasicAttackResultSeq || slots.Scope == GraphScope.Block;
+            if (!_inSettlement && slots.Scope != GraphScope.KnockbackHit && slots.Callback != BuffCallback.BuffWallHitSeq && slots.Scope is not (GraphScope.WindupEnd or GraphScope.Projectile
                 or GraphScope.ProjectileDestroy or GraphScope.ProjectileHit or GraphScope.DashHit
                 or GraphScope.Settlement or GraphScope.ProjectileSettlement or GraphScope.DamageApplied or GraphScope.AreaEnter or GraphScope.AreaDestroy)
                 || data.Binding == BuffLifetimeBinding.Area && (slots.Scope != GraphScope.AreaEnter || data.Source != "AreaTarget")
@@ -496,7 +499,10 @@ namespace Moba.Battle
             {
                 throw new InvalidDataException("创建 Buff 的入口或绑定无效。区域绑定需要 OnEnter 的 AreaTarget。");
             }
-            if (data.Buff.ControlTag == BattleTags.State_Control_Knockback &&
+            if (data.Buff.HasKnockback && (slots.Scope is not (GraphScope.WindupEnd or GraphScope.DamageApplied)
+                || data.Binding != BuffLifetimeBinding.None))
+                throw new InvalidDataException("独立击退只能在技能提交或伤害生效时创建。");
+            if (!data.Buff.HasKnockback && data.Buff.ControlTag == BattleTags.State_Control_Knockback &&
                 (slots.Scope != GraphScope.DashHit || data.Binding != BuffLifetimeBinding.Action || data.Source != "HitTarget"))
             {
                 throw new InvalidDataException("Knockback 需要由 Dash.OnHit 给 HitTarget 创建绑定冲锋的 Buff。");
@@ -512,7 +518,7 @@ namespace Moba.Battle
             {
                 return false;
             }
-            var graph = new BuffGraph(this, context.Cast, owner.Id, inputs);
+            var graph = new BuffGraph(this, context, owner.Id, inputs);
             if (_inSettlement || Data.Binding == BuffLifetimeBinding.Toggle ||
                 owner == context.Caster && Data.Buff.Tags.HasTag(BattleTags.State_Untargetable))
             {
@@ -593,9 +599,10 @@ namespace Moba.Battle
 
         protected BuffLookupNode(AbilityNodeDefinition data, GraphSlots slots) : base(data)
         {
-            if (slots.Scope is not (GraphScope.Settlement or GraphScope.ProjectileSettlement))
+            if (slots.Scope is not (GraphScope.Settlement or GraphScope.ProjectileSettlement) &&
+                slots.Callback is not (BuffCallback.BeforeBasicAttackResultSeq or BuffCallback.AfterBasicAttackResultSeq))
             {
-                throw new InvalidDataException($"{data.Kind} 需要主动技能提交或弹道命中入口。");
+                throw new InvalidDataException($"{data.Kind} 需要结算入口或普攻结算回调。");
             }
             _owner = slots.Read(data.Source, AbilityVariableType.Target);
             _caster = slots.Read(data.Caster ?? "Caster", AbilityVariableType.Target);
@@ -1017,6 +1024,42 @@ namespace Moba.Battle
         }
     }
 
+    internal sealed class AddBlockNode : GraphNode<BuffContext>
+    {
+        /// <summary>格挡条件及成功回调共用 Attacker、IncomingDirection（受击时指向攻击者）、IsHero、IsBasicAttack、IsDerived 和 RawDamage。</summary>
+        internal GraphNode[] Condition, OnBlock;
+
+        internal AddBlockNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
+        {
+            if (slots.Callback != BuffCallback.BuffCreateSeq)
+                throw new InvalidDataException("AddBlock 需要 Buff 的 OnCreate 入口。");
+        }
+
+        protected override bool Execute(BuffContext context)
+        {
+            context.Instance.Block = this;
+            return true;
+        }
+    }
+
+    internal sealed class KnockbackNode : GraphNode<BuffContext>
+    {
+        /// <summary>每个沿途敌人最多触发一次，HitTarget 指向该敌人，Owner 为被击退者。</summary>
+        internal GraphNode[] OnHit;
+
+        internal KnockbackNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
+        {
+            if (slots.Callback != BuffCallback.BuffCreateSeq)
+                throw new InvalidDataException("Knockback 需要 Buff 的 OnCreate 入口。");
+        }
+
+        protected override bool Execute(BuffContext context)
+        {
+            context.Instance.Motion = new KnockbackMotion(context.Instance, this);
+            return true;
+        }
+    }
+
     internal sealed class AddShieldNode : GraphNode<BuffContext>
     {
         private readonly BattleShieldType _type;
@@ -1076,7 +1119,7 @@ namespace Moba.Battle
         internal HealNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {
             _target = slots.Read(data.Source, AbilityVariableType.Target);
-            if (slots.Callback == BuffCallback.BuffBasicAttackHitSeq)
+            if (slots.Callback == BuffCallback.AfterBasicAttackResultSeq)
             {
                 _hitTarget = slots.Read("HitTarget", AbilityVariableType.Target);
             }
@@ -1133,6 +1176,7 @@ namespace Moba.Battle
         internal GraphNode OnApplied, OnKill;
         private static readonly BattleTagContainer ReflectTags = new(BattleTags.Damage_Derived_Reflect);
         private readonly bool _reflect, _inSettlement;
+        private readonly GraphExpression _bonus;
         private static readonly BattleTagContainer PeriodicTags = new(BattleTags.Damage_Source_Ability, BattleTags.Damage_Periodic);
         private static readonly BattleTagContainer DerivedTags = new(BattleTags.Damage_Source_Ability, BattleTags.Damage_Derived);
         private static readonly BattleTagContainer SkillTags = new(BattleTags.Damage_Source_Ability);
@@ -1166,6 +1210,11 @@ namespace Moba.Battle
             {
                 throw new InvalidDataException("施法动作的伤害需要在提交、冲锋命中或引导 OnTick 中触发。");
             }
+            if (data.BonusExpression != null)
+            {
+                if (!slots.BasicAttack) throw new InvalidDataException("仅普攻可以配置附伤表达式。");
+                _bonus = new GraphExpression(data.BonusExpression, slots);
+            }
             _reflect = slots.Scope == GraphScope.ShieldAbsorb;
             _inSettlement = slots.Scope is GraphScope.Settlement or GraphScope.ProjectileSettlement;
             _input = slots.Read(data.Source, AbilityVariableType.Target);
@@ -1183,7 +1232,8 @@ namespace Moba.Battle
             {
                 return false;
             }
-            if (context is AbilityContext attack && attack.Spec.Ability.AttackType == BasicAttackType.Melee)
+            if (context is AbilityContext attack &&
+                (attack.Spec.Ability.AttackType == BasicAttackType.Melee || attack.Spec.Ability.Graph.UsesKnockback))
             {
                 context.Battle.Events.Add(new BattleEvent(BattleEventType.SkillHit, target.Id, 0, attack.Caster.Id,
                     attack.Instance.ActionSequence, attack.Spec.Slot, target.Transform.Position, abilityId: attack.Spec.AbilityId));
@@ -1204,7 +1254,9 @@ namespace Moba.Battle
             {
                 FixedVector2.TryNormalize(context.Caster.Transform.Position - target.Transform.Position, out incoming);
             }
-            var request = new BattleDamageRequest(context.Origin, target.Id, _type, amount, Data.Penetration, tags, incoming);
+            FixedPoint bonus = 0;
+            if (_bonus != null && (!_bonus.TryEvaluate(context, out bonus) || bonus < 0 || bonus > int.MaxValue - amount)) return false;
+            var request = new BattleDamageRequest(context.Origin, target.Id, _type, amount, Data.Penetration, tags, incoming, bonus);
             context.Battle.GetSystem<BattleSettlementSystem>().SubmitDamage(request, _inSettlement,
                 OnApplied == null && OnKill == null ? null : result => Applied(context.Cast, result, target));
             return true;

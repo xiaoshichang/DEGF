@@ -36,6 +36,7 @@ namespace Moba.Battle
             _entities.Add(unit.Id, unit);
             _ordered.Add(unit);
             unit.Init(Battle, _initialMode);
+            if (_initialMode == BattleEntitySimulationMode.Authority) unit.Abilities.InitializePassives();
         }
 
         internal bool DestroyEntity(BattleEntityId id)

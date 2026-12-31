@@ -193,6 +193,7 @@ namespace Moba.Battle
     public sealed class BuffContext : GraphContext
     {
         public AbilityInstance? OwnerAbility { get; }
+        internal AbilitySlot SourceSlot { get; }
         internal override AbilityContext Cast => OwnerAbility?.Context;
         public BattleEntityId Owner { get; }
         public int StackCount { get; internal set; }
@@ -203,11 +204,12 @@ namespace Moba.Battle
 
         internal BuffContext(BuffGraphDefinition definition,
             BattleUnit caster, BattleEntityId owner, BattleEffectContext origin, GraphValue[] inputs,
-            FixedPoint searchRange, AbilityInstance? ownerAbility = null)
+            FixedPoint searchRange, AbilityInstance? ownerAbility = null, AbilitySlot slot = default)
             : base(ownerAbility.HasValue ? ownerAbility.Value.Context.Battle : caster.Battle, caster, origin,
                 definition.Variables, definition.Inputs, inputs, definition.ParameterCount)
         {
             OwnerAbility = ownerAbility;
+            SourceSlot = ownerAbility?.Spec.Slot ?? slot;
             Owner = owner;
             SearchRange = searchRange;
         }

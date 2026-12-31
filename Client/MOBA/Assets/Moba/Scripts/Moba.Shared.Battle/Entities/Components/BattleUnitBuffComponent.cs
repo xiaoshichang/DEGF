@@ -28,8 +28,8 @@ namespace Moba.Battle
             {
                 var world = Owner.Battle.GetSystem<BattleWorldSnapshotSystem>().World;
                 var source = world.Definition(Owner.Battle.GetSystem<BattleInitDataSystem>().Data, buff.SourceId);
-                var graph = source.Resolve(buff.Slot, buff.AbilityId).Graph;
-                if (graph.FindBuff(buff.BuffId).Buff.Tags.HasTag(tag))
+                var ability = source.Resolve(buff.Slot, buff.AbilityId);
+                if (ability.FindBuff(buff.BuffId, out _).Tags.HasTag(tag))
                 {
                     return true;
                 }

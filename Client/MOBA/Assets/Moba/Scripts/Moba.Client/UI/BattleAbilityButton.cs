@@ -37,7 +37,15 @@ namespace Moba.Client
                 spec.CooldownEnd == action.PhaseStartTime && spec.Ability.CooldownSeconds > 0;
             float remaining = (spec.CooldownEnd - now).ToFloat();
             _graphic.SetCooldown(remaining > 0 ? remaining / spec.Ability.CooldownSeconds.ToFloat() : 0);
-            if (spec.OverrideBuffInstanceId != 0 && _slot != AbilitySlot.BasicAttack && remaining <= 0 && spec.OverrideEnd > now)
+            if (spec.Ability.MaxCharges > 0 && remaining <= 0)
+            {
+                var count = spec.ChargesAt(now);
+                var next = (spec.NextRechargeAt(now) - now).ToFloat();
+                _graphic.SetCooldown(Mathf.Max(0, next) / spec.Ability.RechargeSeconds.ToFloat());
+                if (next > 0) hint.SetText("{0}   {1:1}s", count, Mathf.Ceil(next * 10) / 10);
+                else hint.SetText("{0}/{1}", count, spec.Ability.MaxCharges);
+            }
+            else if (spec.OverrideBuffInstanceId != 0 && _slot != AbilitySlot.BasicAttack && remaining <= 0 && spec.OverrideEnd > now)
             {
                 _refreshed = true;
                 hint.SetText(Input.ButtonHint(_slot) + " {0:1}", Mathf.Ceil((spec.OverrideEnd - now).ToFloat() * 10) / 10);

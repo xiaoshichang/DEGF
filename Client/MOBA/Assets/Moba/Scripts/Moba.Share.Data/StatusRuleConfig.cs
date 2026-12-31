@@ -57,8 +57,8 @@ namespace Moba.Share.Data
                 }
                 BattleRulesConfig.Parse<BlockedIntentPolicy>(row.BlockedIntent, $"{status}.blockedIntent");
                 var force = BattleRulesConfig.Parse<ForcedBehavior>(row.Behavior, $"{status}.forcedBehavior");
-                // 已接入的 Buff 只有 Knockback 提供位移轨迹，不能把其他状态配置成推行。
-                if (BattleStatusRule.SupportsBuff(status) && ((status == BattleStatusKind.Knockback) != (force == ForcedBehavior.ForcedMovement)
+                // 击退和击飞争用同一强制位移优先级，只有击退绑定水平推行。
+                if (BattleStatusRule.SupportsBuff(status) && ((status is BattleStatusKind.Knockback or BattleStatusKind.Knockup) != (force == ForcedBehavior.ForcedMovement)
                     || (status == BattleStatusKind.Fear) != (force == ForcedBehavior.Fear) || force == ForcedBehavior.Charm))
                 {
                     throw new InvalidDataException($"{status} 不支持强制行为 {force}。只有 Knockback 提供推行轨迹，恐惧使用爆点，魅惑仅支持预览。");

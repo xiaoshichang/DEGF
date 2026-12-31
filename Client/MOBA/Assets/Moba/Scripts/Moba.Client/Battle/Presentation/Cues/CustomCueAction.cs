@@ -13,11 +13,13 @@ namespace Moba.Client
         public readonly uint InstanceId, ActionSequence;
         public readonly Pose Pose;
         public readonly Vector3 Point;
-        public readonly float Radius;
+        public readonly float Radius, InnerRadius, Duration, ActivationDelay;
+        public readonly Vector3 LaunchPosition;
         public readonly int Stacks;
 
         internal GameplayCueParameters(CueHost host, int caster, int owner, Pose pose, Vector3 point, float radius,
-            int abilityId, uint sequence, int target = -1, int definitionId = 0, uint instanceId = 0, int stacks = 0)
+            int abilityId, uint sequence, int target = -1, int definitionId = 0, uint instanceId = 0, int stacks = 0,
+            Vector3 launchPosition = default, float duration = 0, float activationDelay = 0, float innerRadius = 0)
         {
             Host = host;
             Caster = caster;
@@ -25,6 +27,10 @@ namespace Moba.Client
             Pose = pose;
             Point = point;
             Radius = radius;
+            InnerRadius = innerRadius;
+            LaunchPosition = launchPosition;
+            Duration = duration;
+            ActivationDelay = activationDelay;
             AbilityId = abilityId;
             ActionSequence = sequence;
             Target = target;

@@ -22,6 +22,7 @@ namespace Moba.Client
         private readonly IReadOnlyDictionary<int, AreaConfig> _areas;
         internal const string Venom = "Cue.Buff.Venom", Bleed = "Cue.Buff.Bleed", BladeMark = "Cue.Buff.BladeMark";
         private readonly HashSet<int> _stealth = new();
+        private readonly HashSet<int> _revealed = new();
         private readonly Dictionary<int, (string control, Sprite icon, string mark, PresentationBindings[] cues)> _buffs = new();
         private readonly Dictionary<BattleStatusKind, (string name, Sprite icon)> _controls = new();
         private Dictionary<CueKey, GameplayCueInstance> _active = new(), _next = new();
@@ -76,6 +77,8 @@ namespace Moba.Client
                 {
                     _stealth.Add(buff.Id);
                 }
+                if (Array.IndexOf(buff.Tags ?? Array.Empty<string>(), "State.Revealed") >= 0)
+                    _revealed.Add(buff.Id);
                 var mark = active is Venom or Bleed or BladeMark ? active : null;
                 _buffs.Add(buff.Id, (buff.Control, icon, mark, BuffBindings(rule?.Presentation, buff.Presentation)));
             }
@@ -140,6 +143,7 @@ namespace Moba.Client
             for (int i = 0; i < world.AreaCount; ++i)
             {
                 var area = world.AreaAt(i);
+                if (!AreaVisible(world, area)) continue;
                 var cue = Find(_areas[area.AreaDefId].Presentation?.Active);
                 if (cue != null)
                 {
@@ -149,6 +153,7 @@ namespace Moba.Client
             foreach (var summon in _entities.Summons)
             {
                 world.TrySummon(summon.EntityId.Value, out var state);
+                summon.SetLift(state.HasStatus(BattleStatusKind.Knockup) ? 1.1f : 0);
                 summon.StatusIcons.Clear();
                 foreach (var control in _controls)
                 {
@@ -236,12 +241,25 @@ namespace Moba.Client
             return _entities.HeroAt(seat).Definition.Resolve(slot, abilityId);
         }
 
+        private bool AreaVisible(in BattleWorldState world, in BattleAreaState area)
+        {
+            if (!_areas[area.AreaDefId].AllyOnly) return true;
+            ResolveSource(world, area.SourceId, area.Slot, area.AbilityId, out int slot);
+            return _entities.HeroAt(slot).TeamId == _entities.LocalHero.TeamId;
+        }
+
         private GameplayCueParameters AreaSource(in BattleWorldState world, in BattleAreaState area)
         {
-            ResolveSource(world, area.SourceId, area.Slot, area.AbilityId, out int seat);
-            var origin = BattlePresentationPose.ToPose(area.Center, area.Direction);
+            var ability = ResolveSource(world, area.SourceId, area.Slot, area.AbilityId, out int seat);
+            var origin = area.Direction == default
+                ? new Pose(BattlePresentationPose.ToWorld(area.Center), Quaternion.identity)
+                : BattlePresentationPose.ToPose(area.Center, area.Direction);
+            var config = _areas[area.AreaDefId];
             return new GameplayCueParameters(CueHost.Area, seat, seat, origin, origin.position,
-                (float)_areas[area.AreaDefId].Radius, area.AbilityId, 0, definitionId: area.AreaDefId, instanceId: area.Id);
+                (float)config.Radius, area.AbilityId, 0, definitionId: area.AreaDefId, instanceId: area.Id,
+                launchPosition: ability.TargetType == AbilityTargetType.Point
+                    ? BattlePresentationPose.ToWorld(area.Center - area.Direction) : origin.position,
+                duration: (float)config.Duration, activationDelay: (float)config.ActivationDelay, innerRadius: ability.Shape.InnerRadius.ToFloat());
         }
 
         private GameplayCueParameters BuffSource(in BattleWorldState world, int slot, BattleBuffState buff, Pose pose)
@@ -254,12 +272,21 @@ namespace Moba.Client
         private void SampleBuffs(int slot, in BattleHeroState state, in BattleWorldState world, double seconds)
         {
             var hero = _entities.HeroAt(slot);
-            bool stealth = false;
-            for (int i = 0; i < state.BuffCount && !stealth; ++i)
+            bool stealth = false, revealed = false;
+            float lift = 0;
+            for (int i = 0; i < state.BuffCount; ++i)
             {
-                stealth = _stealth.Contains(state.Buff(i).BuffId);
+                var buff = state.Buff(i);
+                stealth |= _stealth.Contains(buff.BuffId);
+                revealed |= _revealed.Contains(buff.BuffId);
+                if (_buffs[buff.BuffId].control == nameof(BattleStatusKind.Knockup))
+                {
+                    float t = Mathf.Clamp01((float)((seconds - StepTime(buff.Start)) / (buff.End - buff.Start).ToDouble()));
+                    lift = Mathf.Max(lift, 6 * t * (1 - t));
+                }
             }
-            hero.SetStealth(stealth, _entities.LocalHero.TeamId);
+            hero.SetLift(lift);
+            hero.SetStealth(stealth && !revealed, _entities.LocalHero.TeamId);
             hero.StatusIcons.Clear();
             if (state.BuffCount == 0)
             {

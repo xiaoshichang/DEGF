@@ -15,6 +15,10 @@ namespace Moba.Battle
             if (action.Instance is AbilityInstance active)
             {
                 var phase = action.Current;
+                if (phase.Phase == AbilityPhase.Charging)
+                {
+                    return AdvanceCharge(unit, active, phase, now);
+                }
                 if (phase.Phase == AbilityPhase.Channeling)
                 {
                     active.Spec.Ability.Graph.Channel.Advance(active.Context, now);
@@ -68,6 +72,12 @@ namespace Moba.Battle
             {
                 return null;
             }
+            if (spec.Ability.InputTrigger == AbilityInputTrigger.Charge && request.Type == BattleCommandType.BeginAbility)
+            {
+                if (action.Instance.HasValue) action.End();
+                action.Begin(spec, request.CommandSeq, BattleTarget.None, now);
+                return null;
+            }
             // 意图保留原始落点，预警与技能图共用起手时按当前位置复核的目标。
             var resolved = _targeting.ValidateTarget(unit, spec, request.Target);
             if (resolved.Status != BattleTargetStatus.Ready)
@@ -92,7 +102,43 @@ namespace Moba.Battle
                 unit.Transform.Direction = resolved.Target.Vector;
             }
             action.Begin(spec, request.CommandSeq, resolved.Target, now);
-            var instance = action.Instance.Value;
+            return StartWindup(unit, action.Instance.Value, now);
+        }
+
+        private AbilityInstance? AdvanceCharge(BattleUnit unit, AbilityInstance active, BattleActionState phase, FixedPoint now)
+        {
+            var spec = active.Spec;
+            var elapsed = now - phase.PhaseStartTime;
+            // 给满蓄自动松手留出网络传输时间。超时只取消，不使用猜测的落点。
+            if (unit.Intent.AbilityIntent is not BattleAbilityIntent request || request.BeginCommandSeq != active.CommandSeq)
+            {
+                unit.Action.End();
+                return null;
+            }
+            if (active.Spec != unit.Abilities[spec.Slot] || elapsed > phase.PhaseDuration + 1)
+            {
+                unit.Battle.GetSystem<BattleIntentSystem>().OnAbilityActivated(unit, request.CommandSeq);
+                unit.Action.End();
+                return null;
+            }
+            if (request.Type == BattleCommandType.BeginAbility) return null;
+            unit.Battle.GetSystem<BattleIntentSystem>().OnAbilityActivated(unit, request.CommandSeq);
+            if (request.Type != BattleCommandType.ReleaseAbility || !spec.CanStart(now))
+            {
+                unit.Action.End();
+                return null;
+            }
+            active.Context.ChargeSeconds = FixedMath.Min(elapsed, phase.PhaseDuration);
+            active.Context.Target = request.Target;
+            unit.Action.ChangePhase(AbilityPhase.Windup, now, 0, request.Target.Vector);
+            return StartWindup(unit, active, now);
+        }
+
+        private AbilityInstance? StartWindup(BattleUnit unit, AbilityInstance instance, FixedPoint now)
+        {
+            var action = unit.Action;
+            var spec = instance.Spec;
+            bool attack = spec.Slot == AbilitySlot.BasicAttack;
             if (!instance.Graph.AbilityInitSeq() || !attack && !spec.ApplyCastTiming(AbilityCastTiming.WindupStart, now) ||
                 !instance.Graph.AbilityWindupStartSeq())
             {

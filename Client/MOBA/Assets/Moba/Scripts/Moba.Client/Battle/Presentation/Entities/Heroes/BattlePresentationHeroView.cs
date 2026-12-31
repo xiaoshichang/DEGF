@@ -128,7 +128,7 @@ namespace Moba.Client
         {
             SampleVitals(state.Attributes, state.UniversalShield, state.PhysicalShield, state.MagicalShield);
             var action = state.Action;
-            ChannelRemaining = action.Phase == AbilityPhase.Channeling && action.CommandSeq != 0
+            ChannelRemaining = action.Phase is (AbilityPhase.Channeling or AbilityPhase.Charging) && action.CommandSeq != 0 && action.PhaseDuration > 0
                 ? Mathf.Clamp01(1 - (float)((seconds - BattleAttackSampling.StepTime(action.PhaseStartTime)) / action.PhaseDuration.ToDouble()))
                 : 0;
             RespawnSeconds = state.LifeState == BattleLifeState.Dead

@@ -502,10 +502,10 @@ namespace Moba.Battle
 
         internal CircleNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots, 1)
         {
-            _inSettlement = slots.Scope is GraphScope.Settlement or GraphScope.AreaDestroy;
+            _inSettlement = slots.Scope is GraphScope.Settlement or GraphScope.AreaDestroy or GraphScope.AreaEnter;
             if (!_inSettlement && slots.Scope is not (GraphScope.WindupEnd or GraphScope.ChannelTick))
             {
-                throw new InvalidDataException("范围查询需要前摇结束、引导周期或区域结束入口。");
+                throw new InvalidDataException("范围查询需要前摇结束、引导周期、区域进入或结束入口。");
             }
             if (data.DistanceOutput != null)
             {
@@ -546,11 +546,11 @@ namespace Moba.Battle
                 {
                     continue;
                 }
-                if (sector)
+                if (sector || _distance != null)
                 {
                     var delta = unit.Transform.Position - center;
                     var distance = delta.Length;
-                    if (FixedVector2.Dot(delta, context.Target.Vector) < distance * context.Spec.Ability.Shape.HalfAngleCos)
+                    if (sector && FixedVector2.Dot(delta, context.Target.Vector) < distance * context.Spec.Ability.Shape.HalfAngleCos)
                     {
                         continue;
                     }

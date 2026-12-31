@@ -29,6 +29,19 @@ namespace Moba.Battle
         public FixedPoint NextAttackTime => Slot == AbilitySlot.BasicAttack ? _owner.Abilities.NextAttackTime : default;
 
         public FixedPoint CooldownEnd { get; internal set; }
+        // 逐层恢复只需同步回满时刻。第二次消耗在已有恢复队列末尾追加一层。
+        internal FixedPoint FullRechargeAt { get; set; }
+
+        public int ChargesAt(FixedPoint now)
+        {
+            if (now >= FullRechargeAt) return Ability.MaxCharges;
+            int missing = 1 + (int)((FullRechargeAt.Raw - now.Raw - 1) / Ability.RechargeSeconds.Raw);
+            return Ability.MaxCharges - missing;
+        }
+
+        public FixedPoint NextRechargeAt(FixedPoint now) => now >= FullRechargeAt ? default :
+            FullRechargeAt - (Ability.MaxCharges - ChargesAt(now) - 1) * Ability.RechargeSeconds;
+
         internal BuffInstance ActiveToggle { get; set; }
         public bool IsToggleActive
         {
@@ -70,7 +83,8 @@ namespace Moba.Battle
 
         internal bool CanStart(FixedPoint now) => Slot == AbilitySlot.BasicAttack
             ? now + CastPointSeconds >= NextAttackTime
-            : ActiveToggle != null || now >= CooldownEnd && _owner.Resources.CurrentMana >= Ability.ManaCost;
+            : ActiveToggle != null || now >= CooldownEnd && _owner.Resources.CurrentMana >= Ability.ManaCost &&
+                (Ability.MaxCharges == 0 || ChargesAt(now) > 0);
 
         // 独立技能不占主动作。绑定 Buff 即时生效，同帧的下一条指令能看到本次切换。
         internal bool TryToggle(uint command, BattleTarget target)
@@ -94,10 +108,13 @@ namespace Moba.Battle
         // 每个时机只由动作流程调用一次。同一时机先扣蓝，失败时不登记冷却。
         internal bool ApplyCastTiming(AbilityCastTiming timing, FixedPoint now)
         {
+            bool spendCharge = Ability.MaxCharges > 0 && timing == AbilityCastTiming.WindupEnd;
+            if (spendCharge && ChargesAt(now) == 0) return false;
             if (Ability.ManaCostTiming == timing && Ability.ManaCost > 0 && !_owner.Resources.TrySpendMana(Ability.ManaCost))
             {
                 return false;
             }
+            if (spendCharge) FullRechargeAt = FixedMath.Max(now, FullRechargeAt) + Ability.RechargeSeconds;
             if (Ability.CooldownStartTiming == timing)
             {
                 CooldownEnd = now + Ability.CooldownSeconds;
@@ -233,6 +250,32 @@ namespace Moba.Battle
             {
                 _overrides.RemoveRange(Overrides.Count, _overrides.Count - Overrides.Count);
             }
+        }
+
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        internal FixedPoint Recharge1
+        {
+            get => BaseAbility(AbilitySlot.Skill1)?.FullRechargeAt ?? default;
+            private set => RestoreRecharge(AbilitySlot.Skill1, value);
+        }
+
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        internal FixedPoint Recharge2
+        {
+            get => BaseAbility(AbilitySlot.Skill2)?.FullRechargeAt ?? default;
+            private set => RestoreRecharge(AbilitySlot.Skill2, value);
+        }
+
+        [BattleProperty(BattlePropertyFlag.Sync)]
+        internal FixedPoint Recharge3
+        {
+            get => BaseAbility(AbilitySlot.Skill3)?.FullRechargeAt ?? default;
+            private set => RestoreRecharge(AbilitySlot.Skill3, value);
+        }
+
+        private void RestoreRecharge(AbilitySlot slot, FixedPoint end)
+        {
+            if (BaseAbility(slot) is AbilitySpec spec) spec.FullRechargeAt = end;
         }
 
         [BattleProperty(BattlePropertyFlag.Sync)]

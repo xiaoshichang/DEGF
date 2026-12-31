@@ -35,10 +35,12 @@ namespace Moba.Client
             return BattleTarget.FromPoint(new FixedVector2((FixedPoint)point.x, (FixedPoint)point.z));
         }
 
-        internal BattleTarget Aim(AbilitySpec spec, Vector2 offset, float radius)
+        internal BattleTarget Aim(AbilitySpec spec, Vector2 offset, float radius, FixedPoint range)
         {
             if (offset.sqrMagnitude < 12 * 12)
             {
+                if (spec.Ability.InputTrigger == AbilityInputTrigger.Charge)
+                    return BattleTarget.FromPoint(_source.Transform.Position + _source.Transform.Direction * range);
                 return default;
             }
             var direction = BattleInputController.WorldDirection(offset);
@@ -48,7 +50,7 @@ namespace Moba.Client
                 return Direction(direction);
             }
 
-            var distance = spec.CastRange * (FixedPoint)Mathf.Clamp01(offset.magnitude / radius);
+            var distance = range * (FixedPoint)Mathf.Clamp01(offset.magnitude / radius);
             var point = _source.Transform.Position + Direction(direction).Vector * distance;
             if (type == AbilityTargetType.Point)
             {

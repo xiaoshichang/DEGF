@@ -1,0 +1,13 @@
+{
+  "id": 10070201,
+  "name": "八阵伏钉",
+  "radius": 1.5,
+  "duration": 30,
+  "activationDelay": 0.5,
+  "destroyOnEnter": true,
+  "maxCount": 3,
+  "allyOnly": true,
+  "presentation": {
+    "active": "Cue.Area.SpikeTrap"
+  }
+}

@@ -35,10 +35,10 @@ namespace Moba.Share.Data
         internal AbilityGraphDefinition Build(AbilityConfig ability, Func<int, BuffGraphDefinition> resolve, SkillObjectDefinitions objects)
         {
             bool toggle = ability.InputMode == nameof(AbilityInputMode.Toggle);
-            if (ability.InputMode == nameof(AbilityInputMode.Charge) || ability.MaxCharges != 0 ||
+            if (toggle && ability.MaxCharges != 0 ||
                 toggle != (ability.Conflict?.Group == AbilityActivationGroup.Independent))
             {
-                throw new InvalidDataException("开关技能需要 Independent，其他技能图需要独占激活且不支持充能。");
+                throw new InvalidDataException("开关技能需要 Independent 且不支持充能，其他技能图需要独占激活。");
             }
             var sequences = new int[Enum.GetValues(typeof(AbilityCallback)).Length][];
             for (int i = 0; i < sequences.Length; ++i)
@@ -252,7 +252,7 @@ namespace Moba.Share.Data
         [DataMember(Name = "buffId", Order = 39, EmitDefaultValue = false)] public int BuffId;
         [NodeField("生命周期绑定（Toggle 按 Buff 时长续费）", AbilityNodeKind.CreateBuff, Choices = typeof(BuffLifetimeBinding))]
         [DataMember(Name = "lifetimeBinding", Order = 41, EmitDefaultValue = false)] public string LifetimeBinding;
-        [NodeField("写入距离", AbilityVariableType.Number, AbilityNodeKind.ForEachEnemyInSector)]
+        [NodeField("写入距离", AbilityVariableType.Number, AbilityNodeKind.ForEachEnemyInSector, AbilityNodeKind.ForEachEnemyInCircle)]
         [DataMember(Name = "distanceOutput", Order = 59, EmitDefaultValue = false)] public string DistanceOutput;
         [NodeField("OnApplied", AbilityNodeKind.Damage, Port = true)]
         [DataMember(Name = "onApplied", Order = 56, EmitDefaultValue = false)] public int OnApplied;

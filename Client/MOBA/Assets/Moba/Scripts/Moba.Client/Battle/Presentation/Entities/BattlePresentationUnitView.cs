@@ -9,6 +9,16 @@ namespace Moba.Client
     {
         internal readonly List<(string kind, Sprite icon, int stacks)> StatusIcons = new();
         private readonly float _baseRadius;
+        private readonly Vector3 _groundedPosition;
+
+        private float _lift;
+
+        internal void SetLift(float height)
+        {
+            if (height == _lift) return;
+            _lift = height;
+            Model.transform.localPosition = _groundedPosition + Vector3.up * height;
+        }
         internal int TeamId { get; }
         internal BattleEntityAttributeValues Attributes { get; private set; }
         internal (float Health, float Universal, float Physical, float Magical) HealthBarEnds { get; private set; }
@@ -17,6 +27,7 @@ namespace Moba.Client
             BattleNavigationSystem navigation, int teamId, in BattleEntityAttributeValues attributes, Material teamRing)
             : base(parent, id, name, prefab, spawn, navigation)
         {
+            _groundedPosition = Model.transform.localPosition;
             TeamId = teamId;
             _baseRadius = attributes.CollisionRadius.ToFloat();
             SampleVitals(attributes, 0, 0, 0);

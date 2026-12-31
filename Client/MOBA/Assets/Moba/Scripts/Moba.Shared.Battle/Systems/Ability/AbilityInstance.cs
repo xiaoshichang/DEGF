@@ -6,7 +6,7 @@ namespace Moba.Battle
         public uint ActionSequence { get; }
         public uint CommandSeq { get; }
         public AbilitySpec Spec { get; }
-        public BattleTarget Target { get; }
+        public BattleTarget Target => Context.Target;
 
         public AbilityGraph Graph { get; }
         public AbilityContext Context => Graph.Context;
@@ -16,8 +16,7 @@ namespace Moba.Battle
             ActionSequence = sequence;
             CommandSeq = commandSeq;
             Spec = spec;
-            Target = target;
-            Graph = new AbilityGraph(owner, spec, Target);
+            Graph = new AbilityGraph(owner, spec, target);
             Graph.Context.Instance = this;
         }
     }

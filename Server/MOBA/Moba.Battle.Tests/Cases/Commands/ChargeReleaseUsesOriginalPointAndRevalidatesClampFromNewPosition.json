@@ -1,8 +1,8 @@
 {
   "milestones": ["M6-04"],
-  "intent": "验证蓄力保留原始落点并按新位置重新限距。",
+  "intent": "验证蓄力根据服务端持续时间裁剪落点，释放后允许移动。",
   "flow": "取消首次蓄力，重新按下并尝试用旧序号取消，松手指定 30 米处后移动施法者。",
-  "expected": "旧操作被拒绝，首次有效落点在 16 米处，意图保留原请求，复核时落点随施法者前移。",
+  "expected": "旧操作被拒绝。蓄力 0.1 秒后按定点比例 0.0666 裁剪到 8.5328 米。移动不取消已提交的炮击。",
   "duration": 0.4,
   "initial": {
     "seed": 100,
@@ -103,16 +103,15 @@
       "actor": 1,
       "command": 8,
       "result": "Accepted",
-      "resolved": { "point": [16, 0] }
+      "resolved": { "point": [8.5328, 0] }
     },
     {
       "at": 0.4,
       "actor": 1,
-      "begin": 6,
-      "sequence": 8,
-      "target": { "point": [30, 0] },
+      "held": 0,
+      "hasIntent": false,
       "xSign": 1,
-      "revalidatedOffset": [16, 0]
+      "areaCount": 1
     }
   ]
 }

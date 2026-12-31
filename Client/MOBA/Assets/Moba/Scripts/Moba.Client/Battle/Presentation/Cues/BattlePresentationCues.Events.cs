@@ -146,6 +146,7 @@ namespace Moba.Client
                 else ++a;
 
                 var area = entered ? next : old;
+                if (!AreaVisible(entered ? after : before, area)) continue;
                 var cue = Find(_areas[area.AreaDefId].Presentation?.Active);
                 // 移除时来源可能已经随最后一个区域一起离场，必须从前一帧解析。
                 Pulse(cue, entered ? GameplayCueEvent.OnActive : GameplayCueEvent.Removed,

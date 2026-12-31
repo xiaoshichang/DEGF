@@ -182,7 +182,7 @@ namespace Moba.Battle
             {
                 ExitBehavior();
                 Active = next;
-                if (next?.ControlRule.Behavior == ForcedBehavior.ForcedMovement)
+                if (next?.Data.Control == BattleStatusKind.Knockback)
                 {
                     next.Context.Cast.Push = next;
                 }
@@ -224,7 +224,7 @@ namespace Moba.Battle
                         Unit.Action.End();
                     }
                     break;
-                case ForcedBehavior.ForcedMovement:
+                case ForcedBehavior.ForcedMovement when Active.Data.Control == BattleStatusKind.Knockback:
                     Active.Context.Cast.Push = null;
                     break;
             }

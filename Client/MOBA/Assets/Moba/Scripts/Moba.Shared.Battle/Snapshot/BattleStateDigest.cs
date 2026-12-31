@@ -63,6 +63,7 @@ namespace Moba.Battle
             void Context(AbilityContext context)
             {
                 Vector("Cast.Direction", context.Target.Vector);
+                if (context.Spec.Ability.InputTrigger == AbilityInputTrigger.Charge) Number("Cast.ChargeSeconds", context.ChargeSeconds.Raw);
                 Add("Cast.Target1", context.Target.EntityId.Value);
                 Add("Cast.Target2", context.Target.SecondEntityId.Value);
                 if (context.Spec.Ability.Graph.HasChannel)

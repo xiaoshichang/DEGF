@@ -19,7 +19,8 @@ namespace Moba.Battle
             }
             if (Owner is BattleSummon summon)
             {
-                return tag.Equals(BattleTags.State_Stealth) && (summon.ProxyFlags & BattleSummonState.Stealth) != 0 ||
+                return tag.Equals(BattleTags.State_Revealed) && (summon.ProxyFlags & BattleSummonState.Revealed) != 0 ||
+                    tag.Equals(BattleTags.State_Stealth) && (summon.ProxyFlags & BattleSummonState.Stealth) != 0 ||
                     tag.Equals(BattleTags.State_Untargetable) && (summon.ProxyFlags & BattleSummonState.Untargetable) != 0;
             }
             foreach (var buff in States)

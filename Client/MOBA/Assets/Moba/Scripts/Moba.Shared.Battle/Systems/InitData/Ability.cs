@@ -58,13 +58,23 @@ namespace Moba.Battle
         public FixedPoint RecoverySeconds { get; }
         public int MaxCharges { get; }
         public FixedPoint RechargeSeconds { get; }
+        public FixedPoint MaxChargeDuration { get; }
+        public FixedPoint MinCastRange { get; }
+        public bool AutoRelease { get; }
+
+        public FixedPoint ChargeRatio(FixedPoint seconds) =>
+            FixedMath.Min(FixedMath.Max(seconds, 0), MaxChargeDuration) / MaxChargeDuration;
+
+        public FixedPoint RangeAt(FixedPoint seconds) =>
+            MinCastRange + (CastRange - MinCastRange) * ChargeRatio(seconds);
 
         public Ability(int id, AbilityTargetType targetType, AbilityOutOfRangePolicy outOfRangePolicy, AbilityInputTrigger inputTrigger,
             FixedPoint castRange, int manaCost, FixedPoint cooldownSeconds,
             FixedPoint castPointSeconds, FixedPoint recoverySeconds, int maxCharges, FixedPoint rechargeSeconds, AbilityShape shape,
             BattleTagContainer tags, AbilityGraphDefinition graph = null,
             AbilityCastTiming manaCostTiming = AbilityCastTiming.WindupEnd, AbilityCastTiming cooldownStartTiming = AbilityCastTiming.WindupEnd,
-            BasicAttackType? attackType = null)
+            BasicAttackType? attackType = null, FixedPoint maxChargeDuration = default,
+            FixedPoint minCastRange = default, bool autoRelease = false)
         {
             Id = id;
             AttackType = attackType;
@@ -85,6 +95,9 @@ namespace Moba.Battle
             RecoverySeconds = recoverySeconds;
             MaxCharges = maxCharges;
             RechargeSeconds = rechargeSeconds;
+            MaxChargeDuration = maxChargeDuration;
+            MinCastRange = minCastRange;
+            AutoRelease = autoRelease;
         }
     }
 }

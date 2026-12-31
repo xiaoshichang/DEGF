@@ -166,7 +166,7 @@ Unity 编辑器或开发构建中可通过[战斗 GM 指令](#战斗-gm-指令)�
 
 [目标标记](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Indicators/BattlePresentationIndicators.Targets.cs)跟随模型的最终显示位置。四角弧线表示候选，断续圆环表示本机已选或等待确认，实线圆环和向内箭头表示服务器锁定。双目标按 1、2 标出，确认后虚线改为实线。FAR 表示距离不足，CHASE 表示已由自动追击控制。数值为按权威位置计算的剩余直线距离，虚线只提示目标方向。按住 ATK 显示当前攻击距离，松手仍由服务器选敌。
 
-[技能范围](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Indicators/BattlePresentationIndicators.cs)只随本机操作绘制。蓝色表示正常预览，琥珀色表示需要追击，红色表示非法或取消。位移、回旋和击退画理论路径，霹雳炮使用最大射程。地形截停、蓄力曲线和实际命中由后续执行逻辑确定。
+[技能范围](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/Presentation/Indicators/BattlePresentationIndicators.cs)只随本机操作绘制。蓝色表示正常预览，琥珀色表示需要追击，红色表示非法或取消。位移、回旋和击退画理论路径，霹雳炮按本地蓄力进度扩大预览射程。实际射程按服务器确认的起蓄和松手时刻计算。
 
 ### 选敌 GM
 
@@ -495,8 +495,8 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `SpawnUnit` | 前摇结束时读取 `position` 和 `attributeOverrides`，按 `summonId` 创建单位。`duration` 为存续秒数，`maxCount` 限制同一主人、同一模板的在场数量，`removeOnOwnerDeath` 决定主人死亡时是否撤销。详见[召唤物](#召唤物) |
 | `CreateProjectile` | 在前摇结束入口创建弹道。节点以 `projectileId` 引用独立弹道，配置本次发射的输入、局部变量与回调。弹道配置定义 `type` 和 `speed`（米/秒）。`Linear` 另设 `range`、`width`（完整宽度）、`limit`（命中人数上限）。`Tracking` 用于远程普攻与单体 `Enemy` 技能，首个目标为 `Target1`。技能的追踪弹可以同时设置 `bounceRadius` 和含首击的 `limit` 来弹射。`Returning` 去程直飞，回程追踪施法者当前位置，两段独立去重，命中时可读 `IsReturning` |
 | `ForEachEnemyInSector` | 沿 `CastVector` 查询扇形。默认以自身为圆心，使用技能射程和 `shape.angleDegrees`。`OnTarget` 逐个写入目标 `output` 和可选的距离 `distanceOutput`。前摇结束入口可读取 `InnerRadius` 做分区 |
-| `ForEachEnemyInCircle` | 默认在移动后以落点或自身及 `shape.radius` 查询，支持指定向量 `center`、正数 `radius` 和排除目标 `exclude`。逐个写入 `output` 并执行 `OnTarget`。可从前摇结束、引导周期或区域销毁回调调用，结算中触发的查询在当步直接执行 |
-| `CreateArea` | 在前摇结束时以 Point 落点或 Self 施法位置为固定中心，通过 `areaId` 引用独立区域，半径和持续时间取自该配置的 `radius` 和 `duration`。移动后按敌方单位中心判定，进入和离开时 `OnEnter`、`OnExit` 可读 `AreaTarget`。区域结束时先清理成员再执行 `OnDestroy`。可只配置销毁回调，通过 `AreaCenter` 读取中心 |
+| `ForEachEnemyInCircle` | 默认在移动后以落点或自身及 `shape.radius` 查询，支持指定向量 `center`、正数 `radius` 和排除目标 `exclude`。逐个写入 `output` 与可选的中心距离 `distanceOutput` 并执行 `OnTarget`。可从前摇结束、引导周期、区域进入或区域销毁回调调用，结算中触发的查询在当步直接执行 |
+| `CreateArea` | 在前摇结束时以 Point 落点或 Self 施法位置为固定中心，通过 `areaId` 引用独立区域，半径和持续时间取自该配置的 `radius` 和 `duration`。移动后按敌方单位中心判定，进入和离开时 `OnEnter`、`OnExit` 可读 `AreaTarget` 和 `AreaCenter`。区域结束时先清理成员再执行 `OnDestroy`。可只配置销毁回调，通过 `AreaCenter` 读取中心 |
 | `ReadBuff` | 按持有者 `source`、施加者 `caster`（默认 `Caster`）和 `buffId` 读取独立 Buff。`attribute` 支持 `StackCount`，层数写入 Number 变量 `output`，无实例时写入 0 |
 | `RemoveBuff` | 按相同条件移除一份 Buff，撤销实例持有的修正和控制并以 `Consumed` 触发 `OnRemove`。无实例时继续执行。Buff 图中移除自身仍使用 `RemoveSelf` |
 | `Channel` | 带 `Ability.Skill.Channel` 标签的主动技能，扣蓝和冷却均在 `WindupEnd` 提交。作为该入口唯一节点，进入引导时执行 `OnStart`，每满 `tickInterval` 秒调用 `OnTick`，仅此回调提供从 1 开始的 `TickIndex`。达到 `tickCount` 次执行 `OnComplete`。引导被打断时执行 `OnInterrupt` 和技能中断入口，取消后续周期 |
@@ -518,6 +518,14 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 **Buff 读取与移除**　两个节点可在主动技能前摇结束或弹道命中时使用。同一持有者、施加者和 Buff ID 有多份独立实例时，按创建顺序选取第一份。持有者已死亡或目标引用无效时节点失败。读取只保存数值，后续移除或重新创建都不会改变已读出的变量。
 
 前摇结束入口中，从首个包含 `ReadBuff` 或 `RemoveBuff` 的顶层节点开始，剩余流程整体按序进入结算队列。此前的节点仍在提交时执行，适合锁定施法属性和位置。队列内的 `Sequence` 按连线顺序执行，`RemoveBuff → CreateBuff → ReadBuff` 会读到重建后的实例。此时范围查询直接使用本步移动后的目标位置。需要在移动前启动的弹道或区域应放在结算段之前。
+
+**诸葛亮的八阵伏钉与霹雳炮**
+
+- [八阵伏钉](../Data/MOBA/Json/Ability/100702.json) 初始 2 层，每 9 秒恢复一层。提交时同时扣除一层与 25 法力，第二次放置不重置首次恢复进度。充能与普通冷却独立。
+- [伏钉区域](../Data/MOBA/Json/Area/10070201.json) 的 `activationDelay` 从创建时刻起计，包含在总寿命内。0.5 秒后开始检查范围，布置期间已在圈内的敌人也能触发。`destroyOnEnter` 为真时，首个活着的敌人触发一次 `OnEnter`，随后结束区域。自然到期和超过同一施法者同一模板的 `maxCount` 时仅执行销毁清理。一次性区域不能连接 `OnExit` 或绑定同寿命 Buff。
+- 首次进入在 `AreaCenter` 查询全部敌人，伤害读取放置时的 AP。显形与定身分开施加。免控不阻止伤害与显形。`State.Revealed` 暂时允许敌方看见隐身者，不移除隐身或覆盖不可选中规则。实际受到直接生命伤害仍会触发左慈的破隐逻辑。`allyOnly` 仅隐藏敌方客户端的区域表现，快照仍然共享。
+- [霹雳炮](../Data/MOBA/Json/Ability/100703.json) 按下进入 Charging，允许移动。技能的 `charge` 配置最大蓄力时间、初始射程和是否满蓄自动松手。前摇结束入口可读取 `ChargeSeconds` 与 `ChargeRatio`。按实际起蓄时间计算比例，最高为 1。松手时按当前位置将目标裁剪到 8～16 米，扣蓝并开始冷却。取消或被打断不消耗。
+- [炮击区域](../Data/MOBA/Json/Area/10070301.json) 固定在落点，0.8 秒后通过 `OnDestroy` 查询圆内敌人。伤害按释放时的法强和蓄力计算，距离不超过 1.5 米的目标额外获得击飞 Buff。击飞占用强制位移优先级，禁止移动、普攻和技能，不产生水平推行，不受韧性缩短。
 
 **弹道事件**　每枚箭保留编译好的回调和本次施法的上下文。动作结束后，箭仍可调用原技能的回调。
 直线弹独立记录命中过的单位，三个事件均可选。追踪弹必须连接 `OnHit`。普通追踪弹只命中一次，弹射弹每次命中后从命中点选择范围内最近的未命中敌人，同距取实体 ID 较小者。保留弹道编号，下一步开始追踪新目标。事件子流程的返回值不决定弹道是否继续飞行。

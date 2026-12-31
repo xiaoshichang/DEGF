@@ -1633,3 +1633,109 @@ MonoBehaviour:
       Clip: {fileID: 0}
       Property:
       Value: 0
+  - Id: Cue.Area.SpikeTrap
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive:
+    - Type: 5
+      Anchor: 0
+      Socket:
+      Start: 0
+      Duration: 0
+      Speed: 1
+      Prefab: {fileID: 3792981631310268698, guid: 350442450a16dcc429eefebbd94e6bd7, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Executed: []
+    Removed: []
+  - Id: Cue.Ability.SpikeTrap.Hit
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive: []
+    Executed:
+    - Type: 5
+      Anchor: 4
+      Socket:
+      Start: 0
+      Duration: 0.38
+      Speed: 2.631579
+      Prefab: {fileID: 1574517271757700466, guid: 7261e9cbc0c5cda488dd8fbda6bf34fa, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Removed: []
+  - Id: Cue.Area.Artillery
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive:
+    - Type: 5
+      Anchor: 0
+      Socket:
+      Start: 0
+      Duration: 0
+      Speed: 1
+      Prefab: {fileID: 1502510831800205682, guid: 4d909d85d7ba7434b9949297e2562d0a, type: 3}
+      EnemyPrefab: {fileID: 9173355106458758135, guid: 1e7e5a9c1fbea0f4b861a2bee2886712, type: 3}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Executed: []
+    Removed:
+    - Type: 5
+      Anchor: 0
+      Socket:
+      Start: 0
+      Duration: 0.48
+      Speed: 2.0833335
+      Prefab: {fileID: 9172955880480889915, guid: 7b746f924ff6f534aaa8318b689ef832, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 0, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1, y: 1, z: 1}
+      AlignRotation: 0
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0

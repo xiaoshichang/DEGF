@@ -39,7 +39,9 @@ namespace Moba.Battle
 
         internal void Begin(AbilitySpec spec, uint commandSeq, in BattleTarget target, FixedPoint now)
         {
-            Begin(spec.Slot, AbilityPhase.Windup, now, spec.CastPointSeconds, commandSeq, target.EntityId.Value,
+            bool charge = spec.Ability.InputTrigger == AbilityInputTrigger.Charge && target.Kind == BattleTargetKind.None;
+            Begin(spec.Slot, charge ? AbilityPhase.Charging : AbilityPhase.Windup, now,
+                charge ? spec.Ability.MaxChargeDuration : spec.CastPointSeconds, commandSeq, target.EntityId.Value,
                 target.Kind == BattleTargetKind.Point ? target.Vector : default);
             Instance = new AbilityInstance(Current.ActionSequence, spec, commandSeq, target, (BattleUnit)Owner);
         }
@@ -111,7 +113,7 @@ namespace Moba.Battle
             if (graph != null && interrupted)
             {
                 var caster = graph.Context.Caster;
-                if (graph.Context.Spec.Ability.InputTrigger == AbilityInputTrigger.Hold)
+                if (graph.Context.Spec.Ability.InputTrigger is AbilityInputTrigger.Hold or AbilityInputTrigger.Charge)
                 {
                     Owner.Battle.GetSystem<BattleIntentSystem>().OnAbilityActivated(caster, Current.CommandSeq);
                 }

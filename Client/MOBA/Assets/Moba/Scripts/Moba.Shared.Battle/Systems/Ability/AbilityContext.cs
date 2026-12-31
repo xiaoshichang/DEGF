@@ -123,7 +123,8 @@ namespace Moba.Battle
         internal BuffInstance Push;
         internal readonly GraphVariables OverrideInputs;
         public AbilitySpec Spec { get; }
-        public BattleTarget Target { get; }
+        public BattleTarget Target { get; internal set; }
+        public FixedPoint ChargeSeconds { get; internal set; }
         internal override AbilityContext Cast => this;
         internal override FixedPoint SearchRange => Spec.CastRange;
 

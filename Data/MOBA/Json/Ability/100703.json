@@ -1,7 +1,7 @@
 {
   "id": 100703,
   "name": "霹雳炮",
-  "description": "蓄力提高射程和伤害，炮弹延迟落地并击飞中心的敌人。",
+  "description": "移动蓄力最多 1.5 秒，射程由 8 米增至 16 米。松手或满蓄时发射，0.8 秒后对落点 3.5 米内的敌人造成 150 + 0.6 AP 至 300 + 1.2 AP 魔法伤害，中心 1.5 米内的敌人被击飞 0.8 秒。",
   "targetType": "Point",
   "inputMode": "Charge",
   "indicatorType": "GroundCircle",
@@ -33,5 +33,124 @@
   },
   "tags": [
     "Ability.Skill.Charge"
-  ]
+  ],
+  "charge": {
+    "maxDuration": 1.5,
+    "minCastRange": 8,
+    "autoRelease": true
+  },
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "graph": {
+    "variables": [
+      {
+        "name": "AP",
+        "type": "Number"
+      },
+      {
+        "name": "RawDamage",
+        "type": "Number"
+      },
+      {
+        "name": "CenterRadius",
+        "type": "Number"
+      },
+      {
+        "name": "Distance",
+        "type": "Number"
+      },
+      {
+        "name": "Enemy",
+        "type": "Target"
+      }
+    ],
+    "abilityWindupEndSeq": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "ReadAttribute",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "attribute": "AbilityPower",
+        "output": "AP"
+      },
+      {
+        "id": 2,
+        "type": "Set",
+        "x": 304,
+        "y": 180,
+        "output": "RawDamage",
+        "expression": "(150 + 0.6 * AP) * (1 + ChargeRatio)"
+      },
+      {
+        "id": 3,
+        "type": "Set",
+        "x": 304,
+        "y": 336,
+        "output": "CenterRadius",
+        "expression": "InnerRadius"
+      },
+      {
+        "id": 4,
+        "type": "CreateArea",
+        "x": 304,
+        "y": 492,
+        "areaId": 10070301,
+        "onDestroy": 5
+      },
+      {
+        "id": 5,
+        "type": "ForEachEnemyInCircle",
+        "x": 590,
+        "y": 492,
+        "center": "AreaCenter",
+        "output": "Enemy",
+        "distanceOutput": "Distance",
+        "children": [
+          6
+        ]
+      },
+      {
+        "id": 6,
+        "type": "Sequence",
+        "x": 876,
+        "y": 492,
+        "children": [
+          7,
+          8,
+          9
+        ]
+      },
+      {
+        "id": 7,
+        "type": "Damage",
+        "x": 1162,
+        "y": 492,
+        "source": "Enemy",
+        "damageType": "Magical",
+        "expression": "RawDamage"
+      },
+      {
+        "id": 8,
+        "type": "Condition",
+        "x": 1162,
+        "y": 648,
+        "expression": "Distance <= CenterRadius"
+      },
+      {
+        "id": 9,
+        "type": "CreateBuff",
+        "x": 1162,
+        "y": 804,
+        "source": "Enemy",
+        "buffId": 10070301
+      }
+    ]
+  }
 }

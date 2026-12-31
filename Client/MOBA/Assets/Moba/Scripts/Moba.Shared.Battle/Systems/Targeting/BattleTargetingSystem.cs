@@ -74,7 +74,7 @@ namespace Moba.Battle
                 : Invalid(BattleTargetFailure.NoCandidate);
         }
 
-        public BattleTargetResult ValidateTarget(BattleUnit source, AbilitySpec ability, in BattleTarget target)
+        public BattleTargetResult ValidateTarget(BattleUnit source, AbilitySpec ability, in BattleTarget target, FixedPoint? pointRange = null)
         {
             var type = ability.Ability.TargetType;
             var policy = ability.Ability.OutOfRangePolicy;
@@ -93,13 +93,14 @@ namespace Moba.Battle
                         return Invalid(BattleTargetFailure.InvalidPosition);
                     }
                     var point = target.Vector;
-                    if (!BattleTargetRules.IsWithinRange(position, point, ability.CastRange))
+                    var range = pointRange ?? ability.CastRange;
+                    if (!BattleTargetRules.IsWithinRange(position, point, range))
                     {
                         if (policy != AbilityOutOfRangePolicy.ClampToRange)
                         {
                             return Invalid(BattleTargetFailure.OutOfRange);
                         }
-                        point = FixedVector2.MoveTowards(position, point, ability.CastRange);
+                        point = FixedVector2.MoveTowards(position, point, range);
                     }
                     if (ability.Ability.Graph?.HasBlink == true)
                     {

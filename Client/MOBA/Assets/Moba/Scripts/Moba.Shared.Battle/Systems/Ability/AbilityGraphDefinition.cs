@@ -61,7 +61,7 @@ namespace Moba.Battle
                 case GraphScope.AreaEnter:
                 case GraphScope.AreaExit:
                     yield return new GraphProperty("AreaTarget", AbilityVariableType.Target, c => new GraphValue(c.Cast.AreaTarget));
-                    goto case GraphScope.Ability;
+                    goto case GraphScope.AreaDestroy;
                 case GraphScope.AreaDestroy:
                     yield return new GraphProperty("AreaCenter", AbilityVariableType.Vector, c => new GraphValue(c.Cast.Area.State.Center));
                     goto case GraphScope.Ability;
@@ -80,6 +80,11 @@ namespace Moba.Battle
                     }
                     if (scope == GraphScope.WindupEnd)
                     {
+                        yield return new GraphProperty("ChargeSeconds", AbilityVariableType.Number,
+                            c => new GraphValue(c.Cast.ChargeSeconds));
+                        yield return new GraphProperty("ChargeRatio", AbilityVariableType.Number,
+                            c => new GraphValue(c.Cast.Spec.Ability.InputTrigger == AbilityInputTrigger.Charge
+                                ? c.Cast.Spec.Ability.ChargeRatio(c.Cast.ChargeSeconds) : FixedPoint.Zero));
                         yield return new GraphProperty("InnerRadius", AbilityVariableType.Number,
                             c => new GraphValue(c.Cast.Spec.Ability.Shape.InnerRadius));
                     }
@@ -365,7 +370,7 @@ namespace Moba.Battle
                 || lookupBuffId == 0 && caster != null
                 || Kind != AbilityNodeKind.Damage && (damageKind != DamageKind.Direct || onApplied != 0 || onKill != 0)
                 || (Kind != AbilityNodeKind.ResetCooldown && minInterval != 0) || minInterval < 0
-                || Kind != AbilityNodeKind.ForEachEnemyInSector && distanceOutput != null
+                || Kind is not (AbilityNodeKind.ForEachEnemyInSector or AbilityNodeKind.ForEachEnemyInCircle) && distanceOutput != null
                 || Kind != AbilityNodeKind.CreateArea && (onEnter != 0 || onExit != 0)
                 || (Kind == AbilityNodeKind.CreateProjectile) != (projectile != null)
                 || (Kind == AbilityNodeKind.CreateArea) != (area != null)
@@ -805,6 +810,14 @@ namespace Moba.Battle
                 {
                     throw new InvalidDataException("图超过 512 次访问或 32 层深度。");
                 }
+                if (data.Binding == BuffLifetimeBinding.Area)
+                {
+                    foreach (int ancestor in stack)
+                    {
+                        if (byId[ancestor].Area?.DestroyOnEnter == true)
+                            throw new InvalidDataException("一次性区域不能创建与区域同寿命的 Buff。");
+                    }
+                }
                 GraphNode node;
                 try { node = GraphNode.Create(data, slots, targetType == AbilityTargetType.Direction); }
                 catch (InvalidDataException ex) { throw new InvalidDataException($"节点 {id} ({data.Kind})：{ex.Message}", ex); }
@@ -838,7 +851,7 @@ namespace Moba.Battle
                         throw new InvalidDataException("非落点或自身技能需要指定查询圆心。");
                     }
                     HasCircle = true;
-                    NeedsRadius |= data.Radius == 0 && slots.Scope != GraphScope.AreaDestroy;
+                    NeedsRadius |= data.Radius == 0 && slots.Scope is not (GraphScope.AreaDestroy or GraphScope.AreaEnter);
                 }
                 if (slots.Scope == GraphScope.KillConfirmed && node is not ResetCooldownNode)
                 {
@@ -859,7 +872,12 @@ namespace Moba.Battle
                         throw new InvalidDataException("CreateArea 需要自身或落点目标，并连接 OnEnter 或 OnDestroy。");
                     }
                     HasCircle = true;
-                    area.OnEnter = data.OnEnter == 0 ? null : Link(data.OnEnter, slots.WithScope(GraphScope.AreaEnter), multiplier * BattleSeat.Capacity);
+                    if (data.Area.DestroyOnEnter && (data.OnEnter == 0 || data.OnExit != 0))
+                    {
+                        throw new InvalidDataException("首次进入后销毁的区域需要 OnEnter，不能连接 OnExit。");
+                    }
+                    area.OnEnter = data.OnEnter == 0 ? null : Link(data.OnEnter, slots.WithScope(GraphScope.AreaEnter),
+                        data.Area.DestroyOnEnter ? multiplier : multiplier * BattleSeat.Capacity);
                     if (data.OnExit != 0)
                     {
                         area.OnExit = Link(data.OnExit, slots.WithScope(GraphScope.AreaExit), multiplier * BattleSeat.Capacity);
@@ -1113,6 +1131,9 @@ namespace Moba.Battle
                     add(area.Id);
                     add(area.Radius.Raw);
                     add(area.Duration.Raw);
+                    add(area.ActivationDelay.Raw);
+                    add(area.DestroyOnEnter ? 1 : 0);
+                    add(area.MaxCount);
                 }
                 add(n.Speed.Raw);
                 add(n.Limit);

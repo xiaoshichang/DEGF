@@ -1,7 +1,7 @@
 {
   "intent": "验证诸葛亮的「霹雳炮」在第 3 技能槽的输入和目标解析，预期配置为地面圆形。",
   "flow": "先空目标开始蓄力，0.1 秒后松手提交落点 (2, 1)。",
-  "expected": "蓄力时目标为空，松手后保留指定落点和释放意图，按住序号清零。",
+  "expected": "蓄力时目标为空，松手时锁定落点、扣除法力并进入后摇，按住序号清零。",
   "duration": 0.1,
   "initial": {
     "seed": 100,
@@ -61,11 +61,11 @@
       "held": 0,
       "lock": null,
       "independent": [],
-      "fullMana": true,
-      "intent": "ReleaseAbility",
-      "slot": "Skill3",
-      "target": { "point": [2, 1] },
-      "sequence": 2
+      "mana": 430,
+      "phase": "Recovery",
+      "actionSlot": "Skill3",
+      "actionPoint": [2, 1],
+      "areaCount": 1
     }
   ]
 }

@@ -53,7 +53,7 @@ namespace Moba.Client
             }
             var type = state.IndicatorType;
             var origin = _entities.LocalHero.Pose.Position;
-            float range = preview.Spec.CastRange.ToFloat();
+            float range = state.PreviewRange(preview.Spec).ToFloat();
             var shape = preview.Spec.Ability.Shape;
             var color = state.IsCancelling ? Fade(Invalid, .4f) : preview.Invalid ? Invalid
                 : preview.Result.Status == BattleTargetStatus.RequiresChase ? Chase : Aim;

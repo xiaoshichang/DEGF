@@ -35,7 +35,9 @@ namespace Moba.Battle
             ConsumeOnRelease = consumeOnRelease;
             Type = command.Type;
             Slot = command.Slot;
-            Target = command.Target.Kind == BattleTargetKind.Point ? command.Target : resolved;
+            // 蓄力松手已经按实际蓄力时长裁剪落点，必须锁定本次提交的位置。
+            Target = command.Target.Kind == BattleTargetKind.Point && command.Type != BattleCommandType.ReleaseAbility
+                ? command.Target : resolved;
             OverrideBuffInstanceId = command.Type == BattleCommandType.ReleaseAbility ? releasedOverride : command.OverrideBuffInstanceId;
             BeginCommandSeq = command.Type == BattleCommandType.BeginAbility ? sequence : command.BeginCommandSeq;
         }

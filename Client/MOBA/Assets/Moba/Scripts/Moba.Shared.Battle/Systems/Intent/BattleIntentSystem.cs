@@ -1,3 +1,5 @@
+using FixedNumerics;
+
 namespace Moba.Battle
 {
     /// <summary>按队列顺序仲裁操作。移动控制系统在输入消费结束后读取最终意图。</summary>
@@ -186,12 +188,16 @@ namespace Moba.Battle
             }
 
             // 已匹配的蓄力松手即结束按住。最终目标不合法时不产生新的待施法意图。
-            var final = _targeting.ResolveTarget(unit, spec, command.Target);
+            var phase = unit.Action.Current;
+            bool charging = phase.Phase == AbilityPhase.Charging && phase.CommandSeq == pending.CommandSeq;
+            var elapsed = charging ? Battle.Time - phase.PhaseStartTime : FixedPoint.Zero;
+            var final = _targeting.ValidateTarget(unit, spec, command.Target, spec.Ability.RangeAt(elapsed));
             target = final;
             bool valid = final.Status != BattleTargetStatus.Invalid;
             unit.Intent.AbilityIntent = valid
                 ? new BattleAbilityIntent(sequence, command, final.Target, releasedOverride: pending.OverrideBuffInstanceId)
                 : null;
+            if (!valid && charging) unit.Action.End();
             return valid ? BattleCommandResult.Accepted : BattleCommandResult.InvalidTarget;
         }
 

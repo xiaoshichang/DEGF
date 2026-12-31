@@ -10,7 +10,7 @@ namespace Moba.Battle
         public static bool IsEnemy(BattleUnit source, BattleUnit target) => !IsAlly(source, target);
 
         public static bool IsVisible(BattleUnit source, BattleUnit target) =>
-            IsAlly(source, target) || !target.Buffs.HasTag(BattleTags.State_Stealth);
+            IsAlly(source, target) || !target.Buffs.HasTag(BattleTags.State_Stealth) || target.Buffs.HasTag(BattleTags.State_Revealed);
         public static bool IsSelectable(BattleUnit target) => IsAlive(target) && !target.Buffs.HasTag(BattleTags.State_Untargetable);
 
         internal static BattleTargetFailure CheckUnit(BattleUnit source, BattleUnit target, BattleTargetRelation relation, bool includeSelf)

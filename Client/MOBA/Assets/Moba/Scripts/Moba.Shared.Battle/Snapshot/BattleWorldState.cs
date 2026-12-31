@@ -27,6 +27,7 @@ namespace Moba.Battle
 
     public struct BattleSummonState
     {
+        internal const uint Revealed = 1u << 29;
         internal const uint Stealth = 1u << 30;
         internal const uint Untargetable = 1u << 31;
         public uint EntityId;
@@ -55,7 +56,7 @@ namespace Moba.Battle
         }
 
         public bool HasStatus(BattleStatusKind kind) => (Flags & (1u << (int)kind)) != 0;
-        public bool HiddenFromEnemies => (Flags & Stealth) != 0;
+        public bool HiddenFromEnemies => (Flags & (Stealth | Revealed)) == Stealth;
 
         internal BattleSummonState(BattleSummon unit)
         {
@@ -75,6 +76,7 @@ namespace Moba.Battle
             Action = unit.Action.Current;
             Animation = unit.Animation.Current;
             Flags = unit.Buffs.HasTag(BattleTags.State_Stealth) ? Stealth : 0;
+            if (unit.Buffs.HasTag(BattleTags.State_Revealed)) Flags |= Revealed;
             if (unit.Buffs.HasTag(BattleTags.State_Untargetable)) Flags |= Untargetable;
             for (var kind = BattleStatusKind.Root; kind <= BattleStatusKind.Blind; ++kind)
             {
@@ -209,14 +211,16 @@ namespace Moba.Battle
             {
                 var area = AreaAt(i);
                 if (area.Id == 0 || area.Slot is < AbilitySlot.Skill1 or > AbilitySlot.Skill3 ||
-                    area.Start < 0 || area.Start > now || area.End <= now || !BattleMovementCodec.InMap(area.Center) ||
-                    area.Direction == FixedVector2.Zero)
+                    area.Start < 0 || area.Start > now || area.End <= now || !BattleMovementCodec.InMap(area.Center))
                 {
                     return false;
                 }
                 var ability = Definition(init, area.SourceId)?.Resolve(area.Slot, area.AbilityId);
                 var areaDefinition = ability?.Graph?.GetArea(area.AreaDefId);
                 if (areaDefinition == null || area.End != area.Start + areaDefinition.Duration ||
+                    (ability.TargetType == AbilityTargetType.Point
+                        ? !BattleMovementCodec.InMap(area.Center - area.Direction)
+                        : area.Direction == FixedVector2.Zero) ||
                     previous.TryArea(area.Id, out var prior) &&
                     (prior.SourceId != area.SourceId || prior.Slot != area.Slot || prior.AbilityId != area.AbilityId ||
                      prior.AreaDefId != area.AreaDefId || prior.Start != area.Start || prior.Center != area.Center || prior.Direction != area.Direction))

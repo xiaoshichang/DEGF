@@ -118,6 +118,11 @@
           "description": "敌方不能看见或新锁定该单位。已发射的追踪弹、方向技和范围技仍能命中。"
         },
         {
+          "name": "Revealed",
+          "displayName": "显形",
+          "description": "让敌方看见隐身单位，不移除隐身效果，不改变不可选中状态。"
+        },
+        {
           "name": "Untargetable",
           "displayName": "不可选中",
           "description": "禁止单位锁定并使在途锁定弹失效，仍能受到范围伤害。"

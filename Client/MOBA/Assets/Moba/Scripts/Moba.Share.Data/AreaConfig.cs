@@ -17,6 +17,11 @@ namespace Moba.Share.Data
         [DataMember(Name = "duration", Order = 3, IsRequired = true)] public double Duration;
         [DataMember(Name = "presentation", Order = 4, EmitDefaultValue = false)] public PresentationBindings Presentation;
 
+        [DataMember(Name = "activationDelay", Order = 5, EmitDefaultValue = false)] public double ActivationDelay;
+        [DataMember(Name = "destroyOnEnter", Order = 6, EmitDefaultValue = false)] public bool DestroyOnEnter;
+        [DataMember(Name = "maxCount", Order = 7, EmitDefaultValue = false)] public int MaxCount;
+        [DataMember(Name = "allyOnly", Order = 8, EmitDefaultValue = false)] public bool AllyOnly;
+
         internal AreaDefinition Compile()
         {
             if (Id <= 0 || string.IsNullOrWhiteSpace(Name) || !AbilityConfig.ValidNumber(Radius) || Radius <= 0 ||
@@ -24,7 +29,12 @@ namespace Moba.Share.Data
             {
                 throw new InvalidDataException($"区域 {Id} 需要名称、正半径和正持续时间。");
             }
-            return new AreaDefinition(Id, (FixedPoint)Radius, (FixedPoint)Duration);
+            if (!AbilityConfig.ValidNumber(ActivationDelay) || ActivationDelay >= Duration || MaxCount < 0 ||
+                MaxCount > AreaDefinition.MaxPerUnit)
+            {
+                throw new InvalidDataException($"区域 {Id} 的生效延迟必须小于持续时间，数量上限为 0～{AreaDefinition.MaxPerUnit}。");
+            }
+            return new AreaDefinition(Id, (FixedPoint)Radius, (FixedPoint)Duration, (FixedPoint)ActivationDelay, DestroyOnEnter, MaxCount);
         }
     }
 }

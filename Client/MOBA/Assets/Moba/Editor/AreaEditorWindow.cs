@@ -31,6 +31,10 @@ namespace Moba.Editor
         {
             _item.Radius = EditorGUILayout.DoubleField("半径（米）", _item.Radius);
             _item.Duration = EditorGUILayout.DoubleField("持续时间（秒）", _item.Duration);
+            _item.ActivationDelay = EditorGUILayout.DoubleField("生效延迟（秒）", _item.ActivationDelay);
+            _item.DestroyOnEnter = EditorGUILayout.Toggle("首次进入后销毁", _item.DestroyOnEnter);
+            _item.MaxCount = EditorGUILayout.IntField("每人上限（0 不额外限制）", _item.MaxCount);
+            _item.AllyOnly = EditorGUILayout.Toggle("仅己方显示", _item.AllyOnly);
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("表现绑定", EditorStyles.boldLabel);
             PresentationCueEditorWindow.DrawBindings(ref _item.Presentation, nameof(AbilityNodeKind.CreateArea));

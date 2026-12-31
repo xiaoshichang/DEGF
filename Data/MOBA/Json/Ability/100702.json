@@ -1,7 +1,7 @@
 {
   "id": 100702,
   "name": "八阵伏钉",
-  "description": "放置警戒钉，触发后定身并显形敌人。",
+  "description": "放置一枚仅己方可见的警戒钉，0.5 秒后生效，持续 30 秒，最多同时存在 3 枚。敌人进入时引爆，对 1.5 米内所有敌人造成 80 + 0.5 AP 魔法伤害，定身 1.2 秒并显形 3 秒。每 9 秒恢复一层，最多 2 层。",
   "targetType": "Point",
   "inputMode": "TapPoint",
   "indicatorType": "PlacementCircle",
@@ -15,5 +15,92 @@
   "rechargeSeconds": 9,
   "shape": {
     "radius": 1.5
+  },
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "presentation": {
+    "hit": "Cue.Ability.SpikeTrap.Hit"
+  },
+  "graph": {
+    "variables": [
+      {
+        "name": "AP",
+        "type": "Number"
+      },
+      {
+        "name": "Enemy",
+        "type": "Target"
+      }
+    ],
+    "abilityWindupEndSeq": [
+      1,
+      2
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "ReadAttribute",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "attribute": "AbilityPower",
+        "output": "AP"
+      },
+      {
+        "id": 2,
+        "type": "CreateArea",
+        "x": 304,
+        "y": 180,
+        "areaId": 10070201,
+        "onEnter": 3
+      },
+      {
+        "id": 3,
+        "type": "ForEachEnemyInCircle",
+        "x": 590,
+        "y": 180,
+        "center": "AreaCenter",
+        "output": "Enemy",
+        "children": [
+          4
+        ]
+      },
+      {
+        "id": 4,
+        "type": "Parallel",
+        "x": 876,
+        "y": 180,
+        "children": [
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "id": 5,
+        "type": "Damage",
+        "x": 1162,
+        "y": 180,
+        "source": "Enemy",
+        "damageType": "Magical",
+        "expression": "80 + 0.5 * AP"
+      },
+      {
+        "id": 6,
+        "type": "CreateBuff",
+        "x": 1162,
+        "y": 336,
+        "source": "Enemy",
+        "buffId": 10070202
+      },
+      {
+        "id": 7,
+        "type": "CreateBuff",
+        "x": 1162,
+        "y": 492,
+        "source": "Enemy",
+        "buffId": 10070201
+      }
+    ]
   }
 }

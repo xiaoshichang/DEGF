@@ -55,6 +55,7 @@ namespace Moba.Battle
         public AbilitySlot Slot { get => (AbilitySlot)SlotIndex; set => SlotIndex = (byte)value; }
         [BattleProperty] public int AbilityId;
         [BattleProperty] public FixedVector2 Center;
+        // 点目标保留完整的发射向量，可由 Center - Direction 恢复起点。自身区域保留施法朝向。
         [BattleProperty] public FixedVector2 Direction;
         [BattleProperty] public FixedPoint Start;
         [BattleProperty] public FixedPoint End;
@@ -76,20 +77,24 @@ namespace Moba.Battle
             _node = node;
             State = new BattleAreaState
             {
-                Id = id, SourceId = cast.Caster.Id.Value, Direction = cast.Caster.Transform.Direction,
+                Id = id, SourceId = cast.Caster.Id.Value,
+                Direction = cast.Spec.Ability.TargetType == AbilityTargetType.Point
+                    ? cast.Target.Vector - cast.Caster.Transform.Position : cast.Caster.Transform.Direction,
                 AreaDefId = node.Data.Area.Id, Slot = cast.Spec.Slot, AbilityId = cast.Spec.AbilityId,
                 Center = cast.Spec.Ability.TargetType == AbilityTargetType.Self ? cast.Caster.Transform.Position : cast.Target.Vector,
                 Start = cast.Battle.Time, End = cast.Battle.Time + node.Data.Area.Duration
             };
         }
 
-        internal bool Update()
+        internal bool Update(bool replaced = false)
         {
-            bool expired = Cast.Battle.Time >= State.End;
+            var now = Cast.Battle.Time;
+            bool expired = replaced || now >= State.End;
+            if (!expired && now < State.Start + Definition.ActivationDelay) return true;
             Cast.Area = this;
             if (_node.OnEnter != null || _node.OnExit != null)
             {
-                UpdateMembers(expired);
+                expired |= UpdateMembers(expired);
             }
             if (expired)
             {
@@ -99,7 +104,7 @@ namespace Moba.Battle
             return !expired;
         }
 
-        private void UpdateMembers(bool expired)
+        private bool UpdateMembers(bool expired)
         {
             foreach (var entity in Cast.Battle.GetSystem<BattleEntitySystem>().Entities)
             {
@@ -116,6 +121,12 @@ namespace Moba.Battle
                 Cast.AreaTarget = unit.Id;
                 if (inside)
                 {
+                    if (Definition.DestroyOnEnter)
+                    {
+                        _node.OnEnter.Execute(Cast);
+                        Cast.AreaTarget = default;
+                        return true;
+                    }
                     Members.Add(unit.Id);
                     _node.OnEnter?.Execute(Cast);
                 }
@@ -140,6 +151,7 @@ namespace Moba.Battle
                 }
                 Pending.RemoveAt(i);
             }
+            return false;
         }
     }
 
@@ -149,18 +161,30 @@ namespace Moba.Battle
         private readonly List<(CircleNode Node, AbilityContext Context)> _circles = new();
 
         internal const int Capacity = 48;
-        internal const int MaxPerUnit = 8;
+        internal const int MaxPerUnit = AreaDefinition.MaxPerUnit;
         internal readonly List<BattleArea> Active = new();
         internal uint LastId { get; private set; }
 
         internal bool Create(CreateAreaNode node, AbilityContext cast)
         {
-            if (Active.Count >= Capacity) return false;
-            int count = 0;
-            foreach (var area in Active)
+            int count = 0, same = 0, oldest = -1;
+            var definition = node.Data.Area;
+            for (int i = 0; i < Active.Count; ++i)
             {
-                if (area.State.SourceId == cast.Caster.Id.Value && ++count == MaxPerUnit) return false;
+                var state = Active[i].State;
+                if (state.SourceId != cast.Caster.Id.Value) continue;
+                ++count;
+                if (state.AreaDefId != definition.Id) continue;
+                if (same == 0) oldest = i;
+                ++same;
             }
+            if (definition.MaxCount > 0 && same >= definition.MaxCount)
+            {
+                var replaced = Active[oldest];
+                Active.RemoveAt(oldest);
+                replaced.Update(replaced: true);
+            }
+            else if (Active.Count >= Capacity || count >= MaxPerUnit) return false;
             Active.Add(new BattleArea(checked(++LastId), node, cast));
             return true;
         }

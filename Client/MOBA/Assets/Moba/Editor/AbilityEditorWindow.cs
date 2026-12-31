@@ -357,6 +357,14 @@ namespace Moba.Editor
                 AbilityOperationOptions.OutOfRangePolicies, target);
             EditorGUILayout.Space();
             _ability.CastRange = EditorGUILayout.DoubleField(new GUIContent("castRange", "施法距离（米）"), _ability.CastRange);
+            if (_ability.InputMode == nameof(AbilityInputMode.Charge))
+            {
+                var charge = _ability.Charge ??= new ChargeConfig { MaxDuration = 1.5, AutoRelease = true };
+                charge.MaxDuration = EditorGUILayout.DoubleField("最大蓄力时间（秒）", charge.MaxDuration);
+                charge.MinCastRange = EditorGUILayout.DoubleField("初始射程（米）", charge.MinCastRange);
+                charge.AutoRelease = EditorGUILayout.Toggle("满蓄自动释放", charge.AutoRelease);
+            }
+            else _ability.Charge = null;
             _ability.IndicatorType = DrawOption<AbilityIndicatorType>("indicatorType", _ability.IndicatorType, AbilityOperationOptions.IndicatorTypes, target);
             var type = Enum.Parse<AbilityIndicatorType>(_ability.IndicatorType);
             EditorGUILayout.Space();

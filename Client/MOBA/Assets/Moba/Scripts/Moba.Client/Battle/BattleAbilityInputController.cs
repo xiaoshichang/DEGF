@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Moba.Battle;
+using FixedNumerics;
 using Moba.Share.Data;
 using UnityEngine;
 
@@ -25,6 +26,9 @@ namespace Moba.Client
         internal BattleEntityId FirstTarget;
         internal uint BeginCommandSeq, OverrideBuffInstanceId;
         internal bool IsCancelling;
+        internal float ChargeStart;
+        internal FixedPoint PreviewRange(AbilitySpec spec) => Phase == BattleAbilityInputPhase.Charging
+            ? spec.Ability.RangeAt((FixedPoint)(Time.unscaledTime - ChargeStart)) : spec.CastRange;
         internal bool Selecting => Phase is BattleAbilityInputPhase.SelectingTarget or BattleAbilityInputPhase.SelectingPoint;
         internal bool Aiming => Phase is BattleAbilityInputPhase.Aiming or BattleAbilityInputPhase.Charging;
     }
@@ -123,7 +127,7 @@ namespace Moba.Client
                         _state.FirstTarget.IsValid ? "Select second enemy   1 / 2" : "Select first enemy   0 / 2",
                     BattleAbilityInputPhase.SelectingTarget => "Select an enemy",
                     BattleAbilityInputPhase.Holding => "Hold to maintain",
-                    BattleAbilityInputPhase.Charging => "Charging   /   Drag to aim",
+                    BattleAbilityInputPhase.Charging => $"Charging {Spec.Ability.ChargeRatio((FixedPoint)(Time.unscaledTime - _state.ChargeStart)).ToFloat():P0}   /   Drag to aim",
                     BattleAbilityInputPhase.Aiming => "Drag to aim   /   Release to confirm",
                     _ => null
                 };
@@ -165,6 +169,7 @@ namespace Moba.Client
                 InputMode = binding.Mode,
                 IndicatorType = binding.Indicator,
                 PointerId = pointer,
+                ChargeStart = Time.unscaledTime,
                 PressPosition = position
             };
             if (binding.Mode == AbilityInputMode.MoveTap)
@@ -201,7 +206,7 @@ namespace Moba.Client
             _state.Offset = Vector2.ClampMagnitude(position - _state.PressPosition, Radius);
             if (_state.Aiming)
             {
-                _state.PreviewTarget = _picker.Aim(Spec, _state.Offset, Radius);
+                _state.PreviewTarget = _picker.Aim(Spec, _state.Offset, Radius, _state.PreviewRange(Spec));
             }
             if (!release)
             {
@@ -354,7 +359,15 @@ namespace Moba.Client
             }
             else if (_state.Aiming)
             {
-                _state.PreviewTarget = _picker.Aim(Spec, _state.Offset, Radius);
+                _state.PreviewTarget = _picker.Aim(Spec, _state.Offset, Radius, _state.PreviewRange(Spec));
+                if (_state.Phase == BattleAbilityInputPhase.Charging && Spec.Ability.AutoRelease &&
+                    Time.unscaledTime - _state.ChargeStart >= Spec.Ability.MaxChargeDuration.ToFloat())
+                {
+                    if (_state.IsCancelling || BattleAbilityTargetPicker.Error(Evaluate(_state.PreviewTarget)) != null)
+                        Cancel();
+                    else
+                        Finish(_state.PreviewTarget);
+                }
             }
             else if (_state.InputMode == AbilityInputMode.MoveTap)
             {

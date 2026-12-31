@@ -135,6 +135,12 @@ namespace Moba.Battle
                 Add(ability.RecoverySeconds.Raw);
                 Add(ability.MaxCharges);
                 Add(ability.RechargeSeconds.Raw);
+                if (ability.InputTrigger == AbilityInputTrigger.Charge)
+                {
+                    Add(ability.MaxChargeDuration.Raw);
+                    Add(ability.MinCastRange.Raw);
+                    Add(ability.AutoRelease ? 1 : 0);
+                }
                 if (ability.Graph != null)
                 {
                     Add((int)ability.ManaCostTiming);

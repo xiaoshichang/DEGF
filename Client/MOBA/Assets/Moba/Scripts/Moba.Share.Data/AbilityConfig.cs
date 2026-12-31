@@ -72,6 +72,14 @@ namespace Moba.Share.Data
 
     /// <summary>技能静态配置。施法距离用米，时长用秒，充能上限为 0 表示不使用充能。</summary>
     [Serializable, DataContract]
+    public sealed class ChargeConfig
+    {
+        [DataMember(Name = "maxDuration", Order = 0, IsRequired = true)] public double MaxDuration;
+        [DataMember(Name = "minCastRange", Order = 1, IsRequired = true)] public double MinCastRange;
+        [DataMember(Name = "autoRelease", Order = 2)] public bool AutoRelease;
+    }
+
+    [Serializable, DataContract]
     [JsonConfig("Ability", Key = nameof(Id))]
     public sealed partial class AbilityConfig
     {
@@ -115,6 +123,7 @@ namespace Moba.Share.Data
         [DataMember(Name = "presentation", Order = 20, EmitDefaultValue = false)] public PresentationBindings Presentation;
 
         [DataMember(Name = "attackType", Order = 21, EmitDefaultValue = false)] public string AttackType;
+        [DataMember(Name = "charge", Order = 22, EmitDefaultValue = false)] public ChargeConfig Charge;
         public bool IsBasicAttack => AttackType != null;
 
         public BattleTagContainer ResolveTags() => BattleTagContainer.Parse(Tags, BattleTags.Ability);
@@ -152,7 +161,17 @@ namespace Moba.Share.Data
             {
                 throw new InvalidDataException("冷却、前摇、后摇和充能时间必须为非负数（秒），最多四位小数。");
             }
-            if (MaxCharges < 0 || (MaxCharges > 0) != (RechargeSeconds > 0))
+            if ((InputMode == nameof(AbilityInputMode.Charge)) != (Charge != null) ||
+                Charge != null && (target != AbilityTargetType.Point || OutOfRangePolicy != nameof(AbilityOutOfRangePolicy.ClampToRange) ||
+                    !ValidNumber(Charge.MaxDuration) || Charge.MaxDuration == 0 || !ValidNumber(Charge.MinCastRange) ||
+                    Charge.MinCastRange > CastRange || CastPointSeconds != 0 ||
+                    ManaCostTiming != AbilityCastTiming.WindupEnd || CooldownStartTiming != AbilityCastTiming.WindupEnd))
+            {
+                throw new InvalidDataException("蓄力技能需要有效的蓄力时间、最小射程、落点裁剪和零前摇，释放时扣蓝并起冷却。");
+            }
+            if (MaxCharges < 0 || (MaxCharges > 0) != (RechargeSeconds > 0) ||
+                MaxCharges > 0 && (MaxCharges * RechargeSeconds > int.MaxValue / 10000.0 ||
+                    ManaCostTiming != AbilityCastTiming.WindupEnd || CooldownStartTiming != AbilityCastTiming.WindupEnd))
             {
                 throw new InvalidDataException("充能层数和每层恢复时间须同时为 0 或同时为正数。");
             }
@@ -211,7 +230,8 @@ namespace Moba.Share.Data
             return new Ability(Id, Enum.Parse<AbilityTargetType>(TargetType), Enum.Parse<AbilityOutOfRangePolicy>(OutOfRangePolicy),
                 trigger, (FixedPoint)CastRange, ManaCost, (FixedPoint)CooldownSeconds, (FixedPoint)CastPointSeconds,
                 (FixedPoint)RecoverySeconds, MaxCharges, (FixedPoint)RechargeSeconds, Shape.Build(), ResolveTags(), Graph?.Build(this, Resolve, objects),
-                ManaCostTiming, CooldownStartTiming, IsBasicAttack ? Enum.Parse<BasicAttackType>(AttackType) : null);
+                ManaCostTiming, CooldownStartTiming, IsBasicAttack ? Enum.Parse<BasicAttackType>(AttackType) : null,
+                (FixedPoint)(Charge?.MaxDuration ?? 0), (FixedPoint)(Charge?.MinCastRange ?? 0), Charge?.AutoRelease ?? false);
         }
     }
 }

@@ -154,6 +154,9 @@ namespace Moba.Battle
                 {
                     return false;
                 }
+                if (action.Phase == AbilityPhase.Charging && (ability.InputTrigger != AbilityInputTrigger.Charge ||
+                    action.PhaseDuration != ability.MaxChargeDuration || action.Point != FixedVector2.Zero))
+                    return false;
                 if (action.Phase == AbilityPhase.Holding && (ability.InputTrigger != AbilityInputTrigger.Hold ||
                     action.PhaseDuration != ability.Graph.HoldDuration))
                 {
@@ -211,6 +214,15 @@ namespace Moba.Battle
             var now = FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate);
             for (var ability = AbilitySlot.Skill1; ability <= AbilitySlot.Skill3; ++ability)
             {
+                var skill = source.Definition[ability];
+                var full = ability switch
+                {
+                    AbilitySlot.Skill1 => SyncAbilities.Recharge1,
+                    AbilitySlot.Skill2 => SyncAbilities.Recharge2,
+                    _ => SyncAbilities.Recharge3
+                };
+                if (full < 0 || full > 0 && (skill.MaxCharges == 0 || full > now + skill.MaxCharges * skill.RechargeSeconds))
+                    return false;
                 var end = CooldownEnd(ability);
                 if (end < 0 || end > 0 && (source.Definition[ability].Graph == null ||
                     end > FixedPoint.FromRatio((long)frameID, BattleInstance.FrameRate) + source.Definition[ability].CooldownSeconds))

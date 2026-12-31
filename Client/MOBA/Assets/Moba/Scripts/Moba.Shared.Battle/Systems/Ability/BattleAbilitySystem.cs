@@ -108,17 +108,18 @@ namespace Moba.Battle
         {
             foreach (var entity in Cast.Battle.GetSystem<BattleEntitySystem>().Entities)
             {
-                if (entity is not BattleUnit unit || !BattleTargetRules.IsEnemy(Cast.Caster, unit))
-                {
-                    continue;
-                }
-                bool inside = !expired && unit.Life.IsAlive &&
-                    BattleTargetRules.IsWithinRange(State.Center, unit.Transform.Position, Definition.Radius);
-                if (inside == Members.Contains(unit.Id))
+                if (entity is not BattleUnit unit)
                 {
                     continue;
                 }
                 Cast.AreaTarget = unit.Id;
+                bool inside = !expired && unit.Life.IsAlive &&
+                    BattleTargetRules.IsWithinRange(State.Center, unit.Transform.Position, Definition.Radius) &&
+                    (_node.Condition == null || _node.Condition.Execute(Cast));
+                if (inside == Members.Contains(unit.Id))
+                {
+                    continue;
+                }
                 if (inside)
                 {
                     if (Definition.DestroyOnEnter)

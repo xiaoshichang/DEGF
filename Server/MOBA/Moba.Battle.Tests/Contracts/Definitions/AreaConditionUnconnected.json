@@ -1,0 +1,58 @@
+{
+  "format": "contract",
+  "milestones": ["AreaCondition", "M6-17"],
+  "intent": "验证不连接 Condition 时，区域不隐含敌我限制。",
+  "flow": "移除迷烟的条件端点，让施法者、友方和敌方同时站在圈内，圈外另有一名敌人。",
+  "expected": "所有圈内存活单位都触发进入，圈外单位没有绑定。到期移除敌我双方的区域效果。",
+  "initial": {
+    "seed": 100,
+    "duration": 4.4,
+    "heroes": [
+      {"seat": 1, "heroId": 1004, "position": [0, 0]},
+      {"seat": 2, "heroId": 1005, "position": [1, 0]},
+      {"seat": 6, "heroId": 1001, "position": [3, 0]},
+      {"seat": 7, "heroId": 1005, "position": [4, 0]},
+      {"seat": 8, "heroId": 1005, "position": [6, 0]}
+    ]
+  },
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [{"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"point": [2, 0]}}]
+    },
+    {
+      "op": "graph",
+      "action": "start",
+      "id": 100402,
+      "graph": {
+        "variables": [],
+        "abilityWindupEndSeq": [1],
+        "nodes": [
+          {"id": 1, "type": "CreateArea", "areaId": 10040201, "onEnter": 2},
+          {"id": 2, "type": "CreateBuff", "source": "AreaTarget", "buffId": 10040201, "lifetimeBinding": "Area"}
+        ]
+      }
+    },
+    {"op": "until", "at": 0.3},
+    {"op": "state", "actor": 1, "as": "self"},
+    {"op": "state", "actor": 2, "as": "ally"},
+    {"op": "state", "actor": 6, "as": "enemy"},
+    {"op": "state", "actor": 7, "as": "secondEnemy"},
+    {"op": "state", "actor": 8, "as": "outside"},
+    {"op": "until", "at": 4.3},
+    {"op": "state", "actor": 1, "as": "selfEnd"},
+    {"op": "state", "actor": 2, "as": "allyEnd"},
+    {"op": "state", "actor": 6, "as": "enemyEnd"},
+    {"op": "complete"}
+  ],
+  "checks": {
+    "self": {"buffCount": 1},
+    "ally": {"buffCount": 1},
+    "enemy": {"buffCount": 1},
+    "secondEnemy": {"buffCount": 1},
+    "outside": {"buffCount": 0},
+    "selfEnd": {"buffCount": 0},
+    "allyEnd": {"buffCount": 0},
+    "enemyEnd": {"buffCount": 0}
+  }
+}

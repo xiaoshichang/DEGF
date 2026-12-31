@@ -1,0 +1,197 @@
+{
+  "format": "contract",
+  "milestones": ["AreaCondition", "M6-17"],
+  "intent": "验证区域条件子图的合法连线、目标类型和同步执行限制。",
+  "flow": "用同一份区域配置编译不同条件，检查阵营枚举、变量作用域、缺失引用、循环、挂起和副作用。",
+  "expected": "单次判断和组合判断可编译，其余无效图均被拒绝。",
+  "initial": {"seed": 100, "duration": 1, "heroes": []},
+  "inputs": [
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100402,
+      "set": {
+        "graph": {
+          "variables": [],
+          "abilityWindupEndSeq": [1],
+          "nodes": [
+            {"id": 1, "type": "CreateArea", "areaId": 10040201, "onEnter": 2, "condition": 3},
+            {"id": 2, "type": "CreateBuff", "source": "AreaTarget", "buffId": 10040201, "lifetimeBinding": "Area"},
+            {"id": 3, "type": "CheckTeam", "source": "AreaTarget", "team": "Ally"}
+          ]
+        }
+      },
+      "as": "ally"
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100402,
+      "set": {
+        "graph": {
+          "variables": [],
+          "abilityWindupEndSeq": [1],
+          "nodes": [
+            {"id": 1, "type": "CreateArea", "areaId": 10040201, "onEnter": 2, "condition": 3},
+            {"id": 2, "type": "CreateBuff", "source": "AreaTarget", "buffId": 10040201, "lifetimeBinding": "Area"},
+            {"id": 3, "type": "Selector", "children": [4, 5]},
+            {"id": 4, "type": "CheckTeam", "source": "AreaTarget", "team": "Enemy"},
+            {"id": 5, "type": "CheckTeam", "source": "AreaTarget", "team": "Ally"}
+          ]
+        }
+      },
+      "as": "either"
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100402,
+      "set": {
+        "graph": {
+          "variables": [],
+          "abilityWindupEndSeq": [1],
+          "nodes": [
+            {"id": 1, "type": "CreateArea", "areaId": 10040201, "onEnter": 2, "condition": 3},
+            {"id": 2, "type": "CreateBuff", "source": "AreaTarget", "buffId": 10040201, "lifetimeBinding": "Area"},
+            {"id": 3, "type": "CheckTeam", "source": "AreaTarget", "team": "Neutral"}
+          ]
+        }
+      },
+      "as": "unknownTeam"
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100402,
+      "set": {
+        "graph": {
+          "variables": [],
+          "abilityWindupEndSeq": [1],
+          "nodes": [
+            {"id": 1, "type": "CreateArea", "areaId": 10040201, "onEnter": 2, "condition": 3},
+            {"id": 2, "type": "CreateBuff", "source": "AreaTarget", "buffId": 10040201, "lifetimeBinding": "Area"},
+            {"id": 3, "type": "CheckTeam", "source": "Unknown", "team": "Enemy"}
+          ]
+        }
+      },
+      "as": "missingSource"
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100402,
+      "set": {
+        "graph": {
+          "variables": [],
+          "abilityWindupEndSeq": [1],
+          "nodes": [
+            {"id": 1, "type": "CreateArea", "areaId": 10040201, "onEnter": 2, "condition": 3},
+            {"id": 2, "type": "CreateBuff", "source": "AreaTarget", "buffId": 10040201, "lifetimeBinding": "Area"},
+            {"id": 3, "type": "CheckTeam", "source": "AreaCenter", "team": "Enemy"}
+          ]
+        }
+      },
+      "as": "wrongType"
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100402,
+      "set": {
+        "graph": {
+          "variables": [],
+          "abilityWindupEndSeq": [1],
+          "nodes": [
+            {"id": 1, "type": "CreateArea", "areaId": 10040201, "onEnter": 2, "condition": 3},
+            {"id": 2, "type": "CreateBuff", "source": "AreaTarget", "buffId": 10040201, "lifetimeBinding": "Area"}
+          ]
+        }
+      },
+      "as": "dangling"
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100402,
+      "set": {
+        "graph": {
+          "variables": [],
+          "abilityWindupEndSeq": [1],
+          "nodes": [
+            {"id": 1, "type": "CreateArea", "areaId": 10040201, "onEnter": 2, "condition": 3},
+            {"id": 2, "type": "CreateBuff", "source": "AreaTarget", "buffId": 10040201, "lifetimeBinding": "Area"},
+            {"id": 3, "type": "Sequence", "children": [3]}
+          ]
+        }
+      },
+      "as": "cycle"
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100402,
+      "set": {
+        "graph": {
+          "variables": [],
+          "abilityWindupEndSeq": [1],
+          "nodes": [
+            {"id": 1, "type": "CreateArea", "areaId": 10040201, "onEnter": 2, "condition": 3},
+            {"id": 2, "type": "CreateBuff", "source": "AreaTarget", "buffId": 10040201, "lifetimeBinding": "Area"},
+            {"id": 3, "type": "Sequence", "children": [4, 5]},
+            {"id": 4, "type": "CheckTeam", "source": "AreaTarget", "team": "Enemy"},
+            {"id": 5, "type": "Wait", "duration": 0.1}
+          ]
+        }
+      },
+      "as": "suspended"
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100402,
+      "set": {
+        "graph": {
+          "variables": [],
+          "abilityWindupEndSeq": [1],
+          "nodes": [
+            {"id": 1, "type": "CreateArea", "areaId": 10040201, "onEnter": 2, "condition": 3},
+            {"id": 2, "type": "CreateBuff", "source": "AreaTarget", "buffId": 10040201, "lifetimeBinding": "Area"},
+            {"id": 3, "type": "Sequence", "children": [4, 5]},
+            {"id": 4, "type": "CheckTeam", "source": "AreaTarget", "team": "Enemy"},
+            {"id": 5, "type": "Damage", "source": "AreaTarget", "damageType": "True", "expression": "10"}
+          ]
+        }
+      },
+      "as": "sideEffect"
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100402,
+      "set": {
+        "graph": {
+          "variables": [],
+          "abilityWindupEndSeq": [1, 3],
+          "nodes": [
+            {"id": 1, "type": "CreateArea", "areaId": 10040201, "onEnter": 2},
+            {"id": 2, "type": "CreateBuff", "source": "AreaTarget", "buffId": 10040201, "lifetimeBinding": "Area"},
+            {"id": 3, "type": "CheckTeam", "source": "AreaTarget", "team": "Enemy"}
+          ]
+        }
+      },
+      "as": "scopeLeak"
+    }
+  ],
+  "checks": {
+    "ally": true,
+    "either": true,
+    "unknownTeam": false,
+    "missingSource": false,
+    "wrongType": false,
+    "dangling": false,
+    "cycle": false,
+    "suspended": false,
+    "sideEffect": false,
+    "scopeLeak": false
+  }
+}

@@ -31,7 +31,7 @@ namespace Moba.Battle
     public enum GraphScope
     {
         Ability, WindupEnd, Projectile, ProjectileHit, Buff, BuffTick, BuffRemove, BuffBasicAttackRecoveryStart, BuffBasicAttackHit, BuffStackChanged,
-        DashHit, BuffCreate, ShieldAbsorb, WallHit, ChannelTick, AreaEnter, AreaExit, AreaDestroy, Settlement, DamageApplied, KillConfirmed,
+        DashHit, BuffCreate, ShieldAbsorb, WallHit, ChannelTick, AreaCondition, AreaEnter, AreaExit, AreaDestroy, Settlement, DamageApplied, KillConfirmed,
         ProjectileSettlement, BuffAbilityCommit, BuffDamageTaken
     }
 
@@ -58,6 +58,7 @@ namespace Moba.Battle
                 case GraphScope.KillConfirmed:
                     yield return new GraphProperty("HitTarget", AbilityVariableType.Target, c => new GraphValue(c.Cast.DamageTarget));
                     goto case GraphScope.Ability;
+                case GraphScope.AreaCondition:
                 case GraphScope.AreaEnter:
                 case GraphScope.AreaExit:
                     yield return new GraphProperty("AreaTarget", AbilityVariableType.Target, c => new GraphValue(c.Cast.AreaTarget));
@@ -300,7 +301,7 @@ namespace Moba.Battle
         Sequence, Selector, Parallel, Branch, Loop, Condition,
         Set, GetTarget, ReadAttribute, ReadPosition, VectorLength, CreateProjectile, Damage, CreateBuff, ForEachEnemyInCircle,
         Dash, ResetAttack, AddAbilityOverride, RemoveSelf, AddModifier, RemoveModifier, RemoveAbilityOverride,
-        AddShield, Channel, ReadBuff, RemoveBuff, CreateArea, ForEachEnemyInSector, Heal, ResetCooldown, Blink, SpawnUnit, Wait
+        AddShield, Channel, ReadBuff, RemoveBuff, CreateArea, ForEachEnemyInSector, Heal, ResetCooldown, Blink, SpawnUnit, Wait, CheckTeam
     }
 
     public enum BuffAttribute { StackCount }
@@ -327,7 +328,8 @@ namespace Moba.Battle
         internal readonly int OnAbsorb, OnBreak, OnStart, OnTick, TickCount, OnComplete, OnInterrupt;
         internal readonly BuffLifetimeBinding Binding;
         internal readonly DamageKind DamageKind;
-        internal readonly int LookupBuffId, OnEnter, OnExit;
+        internal readonly int LookupBuffId, Condition, OnEnter, OnExit;
+        internal readonly BattleTargetRelation Team;
         internal readonly string Center, Exclude, Caster;
         internal readonly FixedPoint Radius, Duration, MinInterval;
         internal readonly int OnApplied, OnKill;
@@ -357,7 +359,8 @@ namespace Moba.Battle
             int lookupBuffId = 0, string caster = null, string center = null, string exclude = null, FixedPoint radius = default,
             FixedPoint duration = default, int onEnter = 0, int onExit = 0, DamageKind damageKind = default,
             int onApplied = 0, int onKill = 0, FixedPoint minInterval = default, string distanceOutput = null, string slot = null,
-            int summonId = 0, string position = null, int maxCount = 0, bool removeOnOwnerDeath = false, AbilityVariableDefinition[] attributeOverrides = null)
+            int summonId = 0, string position = null, int maxCount = 0, bool removeOnOwnerDeath = false, AbilityVariableDefinition[] attributeOverrides = null,
+            int condition = 0, string team = null)
         {
             Id = id;
             Kind = Parse<AbilityNodeKind>(type);
@@ -371,7 +374,8 @@ namespace Moba.Battle
                 || Kind != AbilityNodeKind.Damage && (damageKind != DamageKind.Direct || onApplied != 0 || onKill != 0)
                 || (Kind != AbilityNodeKind.ResetCooldown && minInterval != 0) || minInterval < 0
                 || Kind is not (AbilityNodeKind.ForEachEnemyInSector or AbilityNodeKind.ForEachEnemyInCircle) && distanceOutput != null
-                || Kind != AbilityNodeKind.CreateArea && (onEnter != 0 || onExit != 0)
+                || Kind != AbilityNodeKind.CreateArea && (condition != 0 || onEnter != 0 || onExit != 0)
+                || (Kind == AbilityNodeKind.CheckTeam) != (team != null)
                 || (Kind == AbilityNodeKind.CreateProjectile) != (projectile != null)
                 || (Kind == AbilityNodeKind.CreateArea) != (area != null)
                 || Kind is not (AbilityNodeKind.SpawnUnit or AbilityNodeKind.Wait) && duration != 0
@@ -413,6 +417,8 @@ namespace Moba.Battle
             RemoveOnOwnerDeath = removeOnOwnerDeath;
             AttributeOverrides = attributeOverrides ?? Array.Empty<AbilityVariableDefinition>();
             DistanceOutput = distanceOutput;
+            Condition = condition;
+            if (team != null) Team = Parse<BattleTargetRelation>(team);
             OnEnter = onEnter;
             OnExit = onExit;
             Children = children == null ? Array.Empty<int>() : (int[])children.Clone();
@@ -836,6 +842,12 @@ namespace Moba.Battle
                             throw new InvalidDataException("一次性区域不能创建与区域同寿命的 Buff。");
                     }
                 }
+                if (slots.Scope == GraphScope.AreaCondition && data.Kind is not
+                    (AbilityNodeKind.CheckTeam or AbilityNodeKind.Condition or AbilityNodeKind.Sequence or AbilityNodeKind.Selector
+                    or AbilityNodeKind.Parallel or AbilityNodeKind.Branch or AbilityNodeKind.ReadAttribute or AbilityNodeKind.ReadPosition or AbilityNodeKind.VectorLength))
+                {
+                    throw new InvalidDataException("区域 Condition 只能组合判断与读取节点。");
+                }
                 GraphNode node;
                 try { node = GraphNode.Create(data, slots, targetType == AbilityTargetType.Direction); }
                 catch (InvalidDataException ex) { throw new InvalidDataException($"节点 {id} ({data.Kind})：{ex.Message}", ex); }
@@ -893,6 +905,11 @@ namespace Moba.Battle
                     if (data.Area.DestroyOnEnter && (data.OnEnter == 0 || data.OnExit != 0))
                     {
                         throw new InvalidDataException("首次进入后销毁的区域需要 OnEnter，不能连接 OnExit。");
+                    }
+                    if (data.Condition != 0)
+                    {
+                        if (data.OnEnter == 0) throw new InvalidDataException("区域 Condition 需要 OnEnter。");
+                        area.Condition = Link(data.Condition, slots.WithScope(GraphScope.AreaCondition), multiplier * BattleSeat.Capacity);
                     }
                     area.OnEnter = data.OnEnter == 0 ? null : Link(data.OnEnter, slots.WithScope(GraphScope.AreaEnter),
                         data.Area.DestroyOnEnter ? multiplier : multiplier * BattleSeat.Capacity);
@@ -1191,6 +1208,8 @@ namespace Moba.Battle
                 add(Edge(n.OnKill));
                 add(n.MinInterval.Raw);
                 Text(n.DistanceOutput);
+                if (n.Kind == AbilityNodeKind.CheckTeam) add((int)n.Team);
+                if (n.Area != null) add(Edge(n.Condition));
                 add(Edge(n.OnEnter));
                 add(Edge(n.OnExit));
                 if (n.Buff is BuffGraphDefinition buff)

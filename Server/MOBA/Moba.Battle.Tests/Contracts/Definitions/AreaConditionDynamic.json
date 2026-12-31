@@ -1,0 +1,92 @@
+{
+  "format": "contract",
+  "milestones": ["AreaCondition", "M6-17"],
+  "intent": "验证 Condition 每帧按当前候选重新计算，条件变化可触发进出。",
+  "flow": "在迷烟的 Condition 串联敌方判断、读取攻击力和大于 70 的判断。所有人静止，依次给圈内张飞增加、扣除、再增加 1 点攻击力。",
+  "expected": "高攻击力友军和圈外敌人始终不入选。张飞跨过阈值时获得、失去、再获得致盲。另一个合格敌人只绑定一次，到期一起清理。",
+  "initial": {
+    "seed": 100,
+    "duration": 4.4,
+    "heroes": [
+      {"seat": 1, "heroId": 1004, "position": [0, 0]},
+      {"seat": 2, "heroId": 1005, "position": [1, 0]},
+      {"seat": 6, "heroId": 1001, "position": [3, 0]},
+      {"seat": 7, "heroId": 1005, "position": [4, 0]},
+      {"seat": 8, "heroId": 1005, "position": [6, 0]}
+    ]
+  },
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill2", "target": {"point": [2, 0]}},
+        {"at": 0.5, "actor": 6, "op": "Add", "attribute": "AttackDamage", "modifier": "AddBase", "magnitude": 1},
+        {"at": 0.8, "actor": 6, "op": "Add", "attribute": "AttackDamage", "modifier": "AddBase", "magnitude": -1},
+        {"at": 1.1, "actor": 6, "op": "Add", "attribute": "AttackDamage", "modifier": "AddBase", "magnitude": 1}
+      ]
+    },
+    {
+      "op": "graph",
+      "action": "start",
+      "id": 100402,
+      "graph": {
+        "variables": [{"name": "Power", "type": "Number"}],
+        "abilityWindupEndSeq": [1],
+        "nodes": [
+          {"id": 1, "type": "CreateArea", "areaId": 10040201, "onEnter": 2, "condition": 3},
+          {"id": 2, "type": "CreateBuff", "source": "AreaTarget", "buffId": 10040201, "lifetimeBinding": "Area"},
+          {"id": 3, "type": "Sequence", "children": [4, 5, 6]},
+          {"id": 4, "type": "CheckTeam", "source": "AreaTarget", "team": "Enemy"},
+          {"id": 5, "type": "ReadAttribute", "source": "AreaTarget", "attribute": "AttackDamage", "output": "Power"},
+          {"id": 6, "type": "Condition", "expression": "Power > 70"}
+        ]
+      }
+    },
+    {"op": "until", "at": 0.3},
+    {"op": "state", "actor": 1, "as": "self"},
+    {"op": "state", "actor": 2, "as": "strongAlly"},
+    {"op": "state", "actor": 6, "as": "threshold"},
+    {"op": "state", "actor": 7, "as": "strongEnemy"},
+    {"op": "state", "actor": 8, "as": "outside"},
+    {"op": "until", "at": 0.5},
+    {"op": "state", "actor": 6, "as": "entered"},
+    {"op": "until", "at": 0.7666},
+    {"op": "graph", "action": "activeBuffs", "as": "firstBindings"},
+    {"op": "state", "actor": 6, "as": "stillInside"},
+    {"op": "until", "at": 0.8},
+    {"op": "state", "actor": 6, "as": "left"},
+    {"op": "state", "actor": 7, "as": "otherUnchanged"},
+    {"op": "until", "at": 1.1},
+    {"op": "state", "actor": 6, "as": "again"},
+    {"op": "until", "at": 4.2666},
+    {"op": "graph", "action": "activeBuffs", "as": "afterReentry"},
+    {"op": "state", "actor": 6, "as": "oneBinding"},
+    {"op": "state", "actor": 7, "as": "noDuplicate"},
+    {"op": "state", "actor": 2, "as": "allyExcluded"},
+    {"op": "state", "actor": 8, "as": "outOfRange"},
+    {"op": "until", "at": 4.3},
+    {"op": "state", "actor": 6, "as": "end"},
+    {"op": "state", "actor": 7, "as": "otherEnd"},
+    {"op": "complete"}
+  ],
+  "checks": {
+    "self": {"buffCount": 0},
+    "strongAlly": {"buffCount": 0},
+    "threshold": {"buffCount": 0},
+    "strongEnemy": {"buffCount": 1},
+    "outside": {"buffCount": 0},
+    "entered": {"buffCount": 1},
+    "stillInside": {"buffCount": 1},
+    "left": {"buffCount": 0},
+    "otherUnchanged": {"buffCount": 1},
+    "again": {"buffCount": 1},
+    "oneBinding": {"buffCount": 1},
+    "noDuplicate": {"buffCount": 1},
+    "allyExcluded": {"buffCount": 0},
+    "outOfRange": {"buffCount": 0},
+    "end": {"buffCount": 0},
+    "otherEnd": {"buffCount": 0},
+    "firstBindings": [{"id": 1, "owner": 7, "action": 1, "stacks": 1, "ticks": 0}, {"id": 2, "owner": 6, "action": 1, "stacks": 1, "ticks": 0}],
+    "afterReentry": [{"id": 1, "owner": 7, "action": 1, "stacks": 1, "ticks": 0}, {"id": 3, "owner": 6, "action": 1, "stacks": 1, "ticks": 0}]
+  }
+}

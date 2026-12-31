@@ -57,6 +57,7 @@ namespace Moba.Battle
             AbilityNodeKind.Parallel => new ParallelNode(data),
             AbilityNodeKind.Branch => new BranchNode(data, slots),
             AbilityNodeKind.Loop => new LoopNode(data, slots),
+            AbilityNodeKind.CheckTeam => new CheckTeamNode(data, slots),
             AbilityNodeKind.Condition => new ConditionNode(data, slots),
             AbilityNodeKind.Set => new SetNumberNode(data, slots),
             AbilityNodeKind.GetTarget => new GetTargetNode(data, slots),
@@ -94,7 +95,7 @@ namespace Moba.Battle
             var contextType = slots.Scope switch
             {
                 GraphScope.Ability or GraphScope.WindupEnd or GraphScope.DashHit or GraphScope.ChannelTick
-                    or GraphScope.DamageApplied or GraphScope.KillConfirmed or GraphScope.Settlement or GraphScope.AreaEnter or GraphScope.AreaExit or GraphScope.AreaDestroy => typeof(AbilityContext),
+                    or GraphScope.DamageApplied or GraphScope.KillConfirmed or GraphScope.Settlement or GraphScope.AreaCondition or GraphScope.AreaEnter or GraphScope.AreaExit or GraphScope.AreaDestroy => typeof(AbilityContext),
                 GraphScope.Projectile or GraphScope.ProjectileHit or GraphScope.ProjectileSettlement => typeof(ProjectileContext),
                 _ => typeof(BuffContext)
             };
@@ -267,6 +268,18 @@ namespace Moba.Battle
             }
             return NodeStatus.Success;
         }
+    }
+
+    internal sealed class CheckTeamNode : GraphNode
+    {
+        private readonly Func<GraphContext, GraphValue> _target;
+
+        internal CheckTeamNode(AbilityNodeDefinition data, GraphSlots slots) : base(data) =>
+            _target = slots.Read(data.Source, AbilityVariableType.Target);
+
+        internal override bool Execute(GraphContext context) =>
+            context.Resolve(_target(context).Target, out var unit) &&
+            BattleTargetRules.IsAlly(context.Caster, unit) == (Data.Team == BattleTargetRelation.Ally);
     }
 
     internal sealed class ConditionNode : ExpressionNode
@@ -580,7 +593,7 @@ namespace Moba.Battle
 
     internal sealed class CreateAreaNode : GraphNode<AbilityContext>
     {
-        internal GraphNode OnEnter, OnExit, OnDestroy;
+        internal GraphNode Condition, OnEnter, OnExit, OnDestroy;
 
         internal CreateAreaNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
         {

@@ -503,7 +503,8 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 | `CreateProjectile` | 在前摇结束入口创建弹道。节点以 `projectileId` 引用独立弹道，配置本次发射的输入、局部变量与回调。弹道配置定义 `type` 和 `speed`（米/秒）。`Linear` 另设 `range`、`width`（完整宽度）、`limit`（命中人数上限）。`Tracking` 用于远程普攻与单体 `Enemy` 技能，首个目标为 `Target1`。技能的追踪弹可以同时设置 `bounceRadius` 和含首击的 `limit` 来弹射。`Returning` 去程直飞，回程追踪施法者当前位置，两段独立去重，命中时可读 `IsReturning` |
 | `ForEachEnemyInSector` | 沿 `CastVector` 查询扇形。默认以自身为圆心，使用技能射程和 `shape.angleDegrees`。`OnTarget` 逐个写入目标 `output` 和可选的距离 `distanceOutput`。前摇结束入口可读取 `InnerRadius` 做分区 |
 | `ForEachEnemyInCircle` | 默认在移动后以落点或自身及 `shape.radius` 查询，支持指定向量 `center`、正数 `radius` 和排除目标 `exclude`。逐个写入 `output` 与可选的中心距离 `distanceOutput` 并执行 `OnTarget`。可从前摇结束、引导周期、区域进入或区域销毁回调调用，结算中触发的查询在当步直接执行 |
-| `CreateArea` | 在前摇结束时以 Point 落点或 Self 施法位置为固定中心，通过 `areaId` 引用独立区域，半径和持续时间取自该配置的 `radius` 和 `duration`。移动后按敌方单位中心判定，进入和离开时 `OnEnter`、`OnExit` 可读 `AreaTarget` 和 `AreaCenter`。区域结束时先清理成员再执行 `OnDestroy`。可只配置销毁回调，通过 `AreaCenter` 读取中心 |
+| `CheckTeam` | 读取 `source` 指向的单位，按与施法者的关系返回成功或失败。`team` 可选 `Ally`（包含自己）或 `Enemy` |
+| `CreateArea` | 在前摇结束时以 Point 落点或 Self 施法位置为固定中心，通过 `areaId` 引用独立区域，半径和持续时间取自该配置的 `radius` 和 `duration`。移动后对中心在圆内的存活单位逐个执行 `Condition`，成功时计入成员，未连接时接受全部候选。首次符合和失去资格时 `OnEnter`、`OnExit` 可读 `AreaTarget` 和 `AreaCenter`。区域结束时先清理成员再执行 `OnDestroy`。可只配置销毁回调，通过 `AreaCenter` 读取中心 |
 | `ReadBuff` | 按持有者 `source`、施加者 `caster`（默认 `Caster`）和 `buffId` 读取独立 Buff。`attribute` 支持 `StackCount`，层数写入 Number 变量 `output`，无实例时写入 0 |
 | `RemoveBuff` | 按相同条件移除一份 Buff，撤销实例持有的修正和控制并以 `Consumed` 触发 `OnRemove`。无实例时继续执行。Buff 图中移除自身仍使用 `RemoveSelf` |
 | `Channel` | 带 `Ability.Skill.Channel` 标签的主动技能，扣蓝和冷却均在 `WindupEnd` 提交。进入引导时执行 `OnStart`，每满 `tickInterval` 秒调用 `OnTick`，仅此回调提供从 1 开始的 `TickIndex`。达到 `tickCount` 次执行 `OnComplete`。引导被打断时执行 `OnInterrupt` 和技能中断入口，取消后续周期 |
@@ -525,6 +526,8 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 **Buff 读取与移除**　两个节点可在主动技能前摇结束或弹道命中时使用。同一持有者、施加者和 Buff ID 有多份独立实例时，按创建顺序选取第一份。持有者已死亡或目标引用无效时节点失败。读取只保存数值，后续移除或重新创建都不会改变已读出的变量。
 
 前摇结束入口中，从首个包含 `ReadBuff` 或 `RemoveBuff` 的顶层节点开始，剩余流程整体按序进入结算队列。此前的节点仍在提交时执行，适合锁定施法属性和位置。队列内的 `Sequence` 按连线顺序执行，`RemoveBuff → CreateBuff → ReadBuff` 会读到重建后的实例。此时范围查询直接使用本步移动后的目标位置。需要在移动前启动的弹道或区域应放在结算段之前。
+
+**区域成员条件**　从 `CreateArea.Condition` 连到判断子图。每次判定可读 `AreaTarget` 和 `AreaCenter`。例如[疑兵迷烟](../Data/MOBA/Json/Ability/100402.json)与[八阵伏钉](../Data/MOBA/Json/Ability/100702.json)连接 `CheckTeam(AreaTarget, Enemy)`，回生灵幡连接 `CheckTeam(AreaTarget, Ally)`。可用 `Sequence`、`Selector`、`Branch` 组合读取与条件节点。判断同步完成，不在其中提交伤害、创建 Buff 或等待。即使单位没有移动，条件变化也会触发进出。区域的 `allyOnly` 只控制可见性。独立的 `ForEachEnemyInCircle` 仍查询圆内敌方单位。
 
 **诸葛亮的八阵伏钉与霹雳炮**
 

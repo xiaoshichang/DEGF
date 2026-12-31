@@ -610,6 +610,11 @@ namespace Moba.Editor
                     node.Attribute = nameof(BuffAttribute.StackCount);
                 }
             }
+            if (kind == AbilityNodeKind.CheckTeam)
+            {
+                node.Source = Buff == null ? "AreaTarget" : "Owner";
+                node.Team = nameof(BattleTargetRelation.Enemy);
+            }
             if (kind == AbilityNodeKind.Wait)
             {
                 node.Duration = 0.2;
@@ -988,6 +993,7 @@ namespace Moba.Editor
                         $"{buff.Name} · {(buff.TickCount > 0 ? buff.TickCount + " 跳" : buff.Duration + " s")}\n{{Source}} → {buff.Id}",
                     AbilityNodeKind.ReadBuff => "{Source} · {BuffId}\n{Attribute} → {Output}",
                     AbilityNodeKind.RemoveBuff => "{Source} · {BuffId}",
+                    AbilityNodeKind.CheckTeam => "{Source} · {Team}",
                     AbilityNodeKind.CreateArea => "区域 · {AreaId}",
                     AbilityNodeKind.Blink => "→ {Source}",
                     AbilityNodeKind.Dash => "{Speed} m/s",
@@ -1124,6 +1130,7 @@ namespace Moba.Editor
                     {
                         yield return (null, port.Name switch
                         {
+                            nameof(AbilityNodeConfig.Condition) => GraphScope.AreaCondition,
                             nameof(AbilityNodeConfig.OnEnter) => GraphScope.AreaEnter,
                             nameof(AbilityNodeConfig.OnExit) => GraphScope.AreaExit,
                             _ => GraphScope.AreaDestroy

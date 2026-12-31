@@ -52,7 +52,8 @@
         "x": 304,
         "y": 180,
         "areaId": 10070201,
-        "onEnter": 3
+        "onEnter": 3,
+        "condition": 8
       },
       {
         "id": 3,
@@ -100,6 +101,14 @@
         "y": 492,
         "source": "Enemy",
         "buffId": 10070201
+      },
+      {
+        "id": 8,
+        "type": "CheckTeam",
+        "x": 590,
+        "y": 360,
+        "source": "AreaTarget",
+        "team": "Enemy"
       }
     ]
   }

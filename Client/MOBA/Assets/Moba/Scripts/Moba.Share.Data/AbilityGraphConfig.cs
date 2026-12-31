@@ -222,7 +222,7 @@ namespace Moba.Share.Data
         [NodeField("写入向量", AbilityVariableType.Vector, AbilityNodeKind.ReadPosition)]
         [DataMember(Name = "output", Order = 5, EmitDefaultValue = false)] public string Output;
         [NodeField("目标来源", AbilityVariableType.Target, AbilityNodeKind.GetTarget)]
-        [NodeField("读取目标", AbilityVariableType.Target, AbilityNodeKind.ReadAttribute, AbilityNodeKind.ReadPosition, AbilityNodeKind.Damage, AbilityNodeKind.Heal)]
+        [NodeField("读取目标", AbilityVariableType.Target, AbilityNodeKind.ReadAttribute, AbilityNodeKind.ReadPosition, AbilityNodeKind.Damage, AbilityNodeKind.Heal, AbilityNodeKind.CheckTeam)]
         [NodeField("Buff 持有者", AbilityVariableType.Target, AbilityNodeKind.CreateBuff, AbilityNodeKind.ReadBuff, AbilityNodeKind.RemoveBuff)]
         [NodeField("读取向量", AbilityVariableType.Vector, AbilityNodeKind.VectorLength, AbilityNodeKind.Blink)]
         [DataMember(Name = "source", Order = 6, EmitDefaultValue = false)] public string Source;
@@ -280,6 +280,10 @@ namespace Moba.Share.Data
         [DataMember(Name = "attributeOverrides", Order = 84, EmitDefaultValue = false)] public SpawnAttributeConfig[] AttributeOverrides;
         [NodeField("持续时间（秒）", AbilityNodeKind.SpawnUnit, AbilityNodeKind.Wait)]
         [DataMember(Name = "duration", Order = 51, EmitDefaultValue = false)] public double Duration;
+        [NodeField("Condition", AbilityNodeKind.CreateArea, Port = true)]
+        [DataMember(Name = "condition", Order = 61, EmitDefaultValue = false)] public int Condition;
+        [NodeField("阵营", AbilityNodeKind.CheckTeam, Choices = typeof(BattleTargetRelation))]
+        [DataMember(Name = "team", Order = 62, EmitDefaultValue = false)] public string Team;
         [NodeField("OnEnter", AbilityNodeKind.CreateArea, Port = true)]
         [DataMember(Name = "onEnter", Order = 52, EmitDefaultValue = false)] public int OnEnter;
         [NodeField("OnExit", AbilityNodeKind.CreateArea, Port = true)]
@@ -381,7 +385,7 @@ namespace Moba.Share.Data
                     summonId: n.SummonId, position: n.Position, maxCount: n.MaxCount, removeOnOwnerDeath: n.RemoveOnOwnerDeath,
                     attributeOverrides: n.AttributeOverrides == null ? null : Array.ConvertAll(n.AttributeOverrides, item =>
                         new AbilityVariableDefinition(item?.Attribute, AbilityVariableType.Number, item?.Expression)),
-                    duration: (FixedPoint)n.Duration, onEnter: n.OnEnter, onExit: n.OnExit, onStart: n.OnStart,
+                    duration: (FixedPoint)n.Duration, condition: n.Condition, team: n.Team, onEnter: n.OnEnter, onExit: n.OnExit, onStart: n.OnStart,
                     tickCount: n.TickCount, onComplete: n.OnComplete, onInterrupt: n.OnInterrupt);
             }
             return result;

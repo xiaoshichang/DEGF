@@ -1,0 +1,36 @@
+{
+  "id": 10090101,
+  "name": "闭月惊梦·睡眠",
+  "duration": 2,
+  "control": "Sleep",
+  "graph": {
+    "onDamageTakenSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "Sequence",
+        "x": 304,
+        "y": 24,
+        "children": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": 2,
+        "type": "Condition",
+        "x": 600,
+        "y": 24,
+        "expression": "IsDirect && HealthLost > 0"
+      },
+      {
+        "id": 3,
+        "type": "RemoveSelf",
+        "x": 600,
+        "y": 200
+      }
+    ]
+  }
+}

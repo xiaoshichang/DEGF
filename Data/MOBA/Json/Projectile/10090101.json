@@ -1,0 +1,12 @@
+{
+  "id": 10090101,
+  "name": "闭月惊梦·星体",
+  "type": "Linear",
+  "speed": 15,
+  "range": 11,
+  "width": 1.2,
+  "limit": 1,
+  "presentation": {
+    "active": "Cue.Projectile.DreamStar"
+  }
+}

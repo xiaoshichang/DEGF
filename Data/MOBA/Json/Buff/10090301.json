@@ -1,0 +1,48 @@
+{
+  "id": 10090301,
+  "name": "连环计",
+  "duration": 6,
+  "tags": [
+    "State.Dispellable"
+  ],
+  "graph": {
+    "onDamageTakenSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "Sequence",
+        "x": 304,
+        "y": 24,
+        "children": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": 2,
+        "type": "Condition",
+        "x": 600,
+        "y": 24,
+        "expression": "IsDirect && HealthLost > 0"
+      },
+      {
+        "id": 3,
+        "type": "Damage",
+        "x": 600,
+        "y": 200,
+        "source": "Input.Partner",
+        "damageType": "Magical",
+        "damageKind": "Derived",
+        "expression": "min(100, HealthLost * 0.3)"
+      }
+    ],
+    "inputs": [
+      {
+        "name": "Partner",
+        "type": "Target"
+      }
+    ]
+  }
+}

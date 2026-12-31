@@ -1,0 +1,12 @@
+{
+  "id": 10090102,
+  "name": "闭月惊梦·碎片",
+  "type": "Linear",
+  "speed": 18,
+  "range": 5,
+  "width": 0.6,
+  "limit": 1,
+  "presentation": {
+    "active": "Cue.Projectile.DreamShard"
+  }
+}

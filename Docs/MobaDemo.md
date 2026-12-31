@@ -532,6 +532,12 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 
 **区域成员条件**　从 `CreateArea.Condition` 连到判断子图。每次判定可读 `AreaTarget` 和 `AreaCenter`。例如[疑兵迷烟](../Data/MOBA/Json/Ability/100402.json)与[八阵伏钉](../Data/MOBA/Json/Ability/100702.json)连接 `CheckTeam(AreaTarget, Enemy)`，回生灵幡连接 `CheckTeam(AreaTarget, Ally)`。可用 `Sequence`、`Selector`、`Branch` 组合读取与条件节点。判断同步完成，不在其中提交伤害、创建 Buff 或等待。即使单位没有移动，条件变化也会触发进出。区域的 `allyOnly` 只控制可见性。独立的 `ForEachEnemyInCircle` 仍查询圆内敌方单位。
 
+**貂蝉**<a id="貂蝉"></a>
+
+- [闭月惊梦](../Data/MOBA/Json/Ability/100901.json) 在提交时锁定 AP。星体命中首名敌人，先造成 `80 + 0.6 * AP` 魔伤，再施加 2 秒[睡眠](../Data/MOBA/Json/Buff/10090101.json)。后续仅 `IsDirect && HealthLost > 0` 唤醒。弹心沿飞行方向在 60° 内分裂出 3 枚[碎片](../Data/MOBA/Json/Projectile/10090102.json)，每枚最多命中一人，排除首名目标且共用命中记录。碎片造成 `40 + 0.3 * AP` 魔伤并减速 45%，持续 1.5 秒。
+- [倾城一舞](../Data/MOBA/Json/Ability/100902.json) 魅惑敌人 2 秒。目标按当前有效移速的 60% 沿导航路径靠近施法者，进入 1 米内停止。定身暂停步行，睡眠和恐惧优先于魅惑，魅惑优先于嘲讽。来源失效时结束。睡眠和魅惑均受韧性、免控与净化影响。
+- [连环计](../Data/MOBA/Json/Ability/100903.json) 链接两名敌人 6 秒。[链接 Buff](../Data/MOBA/Json/Buff/10090301.json) 在一方直接扣血后向另一方传递 `min(100, HealthLost * 0.3)` 点派生魔伤，伤害归貂蝉。接收方独立计算魔抗和护盾，派生伤害不再回传。双方相距超过 10 米、任一方死亡、进入复起或被净化时断链。多条链接按实例独立维护。
+
 **华佗**<a id="华佗"></a>
 
 两项单体技能均可选择自己。施法时读取华佗的法强，实际治疗按每次生效时目标的受治疗倍率计算。

@@ -44,7 +44,7 @@ namespace Moba.Client
             int predictedSlot = Entities.RenderPoses(frame, args.IsReplay);
             Indicators.Collect(args.Input, args.Sync);
             Cues.Render(frame, predictedSlot, args.PlaybackRate);
-            Indicators.Submit();
+            Indicators.Submit(frame.VisibleWorld);
             Camera.Render(Entities.LocalHero.Pose.Position, Cues.CameraOffset);
         }
 

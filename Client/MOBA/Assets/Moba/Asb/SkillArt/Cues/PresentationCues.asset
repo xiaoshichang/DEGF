@@ -433,6 +433,62 @@ MonoBehaviour:
       Value: 0
     Executed: []
     Removed: []
+  - Id: Cue.Projectile.DreamStar
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive:
+    - Type: 0
+      Anchor: 0
+      Socket:
+      Start: 0
+      Duration: 0
+      Speed: 1
+      Prefab: {fileID: 45108302848282807, guid: 8afd415b37ae643499a9fd589b1a4728, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 1.15, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 1.65, y: 1.65, z: 1.65}
+      AlignRotation: 1
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Executed: []
+    Removed: []
+  - Id: Cue.Projectile.DreamShard
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive:
+    - Type: 0
+      Anchor: 0
+      Socket:
+      Start: 0
+      Duration: 0
+      Speed: 1
+      Prefab: {fileID: 45108302848282807, guid: 8afd415b37ae643499a9fd589b1a4728, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 1.15, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 0.85, y: 0.85, z: 0.85}
+      AlignRotation: 1
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
+    Executed: []
+    Removed: []
   - Id: Cue.Attack.XuChu.Release
     InstancingPolicy: 0
     OnActive: []

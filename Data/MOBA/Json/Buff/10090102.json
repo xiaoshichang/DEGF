@@ -1,0 +1,23 @@
+{
+  "id": 10090102,
+  "name": "闭月惊梦·减速",
+  "duration": 1.5,
+  "control": "Slow",
+  "mergeSameSource": true,
+  "graph": {
+    "buffCreateSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "AddModifier",
+        "x": 304,
+        "y": 24,
+        "attribute": "MoveSpeed",
+        "operation": "MultiplyCompound",
+        "expression": "0.55"
+      }
+    ]
+  }
+}

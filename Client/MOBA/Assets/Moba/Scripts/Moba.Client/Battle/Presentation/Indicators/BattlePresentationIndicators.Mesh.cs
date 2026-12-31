@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Moba.Battle;
 using UnityEngine;
 
 namespace Moba.Client
@@ -11,7 +12,7 @@ namespace Moba.Client
         private readonly List<Color32> _colors = new(2048);
         private readonly List<int> _indices = new(6144);
 
-        internal void Submit()
+        internal void Submit(in BattleWorldState world)
         {
             // Cue 已经处理本帧隐身与显形，观战和回放也遵循同一套可见性。
             for (int i = 0; i < _entities.HeroCount; i++)
@@ -21,6 +22,20 @@ namespace Moba.Client
             for (int i = 0; i < _entities.Summons.Count; i++)
             {
                 MarkUnit(_entities.Summons[i]);
+            }
+            for (int i = 0; i < world.LinkCount; ++i)
+            {
+                var link = world.LinkAt(i);
+                if (!_entities.TryView(new BattleEntityId(link.First), out var first) ||
+                    !_entities.TryView(new BattleEntityId(link.Second), out var second) ||
+                    !first.Root.gameObject.activeSelf || !second.Root.gameObject.activeSelf) continue;
+                var a = first.Pose.Position;
+                var b = second.Pose.Position;
+                var glow = new Color(1f, .14f, .66f, .45f);
+                Line(a, b, .20f, glow);
+                Line(a, b, .065f, new Color(1f, .72f, .96f));
+                Ring(a, .88f, glow, .08f);
+                Ring(b, .88f, glow, .08f);
             }
             _renderer.enabled = _vertices.Count != 0;
             if (!_renderer.enabled)

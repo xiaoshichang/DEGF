@@ -1,7 +1,7 @@
 {
   "id": 100902,
   "name": "倾城一舞",
-  "description": "魅惑目标，迫使其沿可行路径靠近自己。",
+  "description": "魅惑一名敌人 2 秒，使其以当前移速的 60% 沿可行路径接近自己，进入 1 米范围后停步。期间无法自主移动、普攻或施法。",
   "targetType": "Enemy",
   "inputMode": "SelectTarget",
   "indicatorType": "TargetCircle",
@@ -12,5 +12,26 @@
   "castPointSeconds": 0.2,
   "recoverySeconds": 0.2,
   "maxCharges": 0,
-  "rechargeSeconds": 0
+  "rechargeSeconds": 0,
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "presentation": {
+    "commit": "Cue.Attack.DiaoChan.Release"
+  },
+  "graph": {
+    "variables": [],
+    "abilityWindupEndSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "CreateBuff",
+        "x": 304,
+        "y": 24,
+        "source": "Target1",
+        "buffId": 10090201
+      }
+    ]
+  }
 }

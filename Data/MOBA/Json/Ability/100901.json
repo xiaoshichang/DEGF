@@ -1,7 +1,7 @@
 {
   "id": 100901,
   "name": "闭月惊梦",
-  "description": "星体命中后使目标睡眠并分裂，碎片减速其他敌人。",
+  "description": "星体命中首名敌人造成 80 + 60% 法强的魔法伤害，再使其睡眠 2 秒。后续直接伤害扣血时唤醒。星体分裂为 3 枚碎片，其他敌人至多受到一次 40 + 30% 法强的魔法伤害并减速 45%，持续 1.5 秒。",
   "targetType": "Direction",
   "inputMode": "Aim",
   "indicatorType": "DirectionArrow",
@@ -15,5 +15,124 @@
   "rechargeSeconds": 0,
   "shape": {
     "width": 1.2
+  },
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "presentation": {
+    "commit": "Cue.Attack.DiaoChan.Release"
+  },
+  "graph": {
+    "variables": [
+      {
+        "name": "AP",
+        "type": "Number"
+      }
+    ],
+    "abilityWindupEndSeq": [
+      1,
+      2
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "ReadAttribute",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "attribute": "AbilityPower",
+        "output": "AP"
+      },
+      {
+        "id": 2,
+        "type": "CreateProjectile",
+        "x": 304,
+        "y": 200,
+        "projectileId": 10090101,
+        "inputs": [
+          {
+            "name": "Power",
+            "type": "Number",
+            "value": "AP"
+          }
+        ],
+        "onHit": 3
+      },
+      {
+        "id": 3,
+        "type": "Sequence",
+        "x": 600,
+        "y": 200,
+        "children": [
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "id": 4,
+        "type": "Damage",
+        "x": 896,
+        "y": 24,
+        "source": "HitTarget",
+        "damageType": "Magical",
+        "expression": "80 + 0.6 * Input.Power"
+      },
+      {
+        "id": 5,
+        "type": "CreateBuff",
+        "x": 896,
+        "y": 200,
+        "source": "HitTarget",
+        "buffId": 10090101
+      },
+      {
+        "id": 6,
+        "type": "CreateProjectile",
+        "x": 896,
+        "y": 376,
+        "projectileId": 10090102,
+        "origin": "HitPosition",
+        "direction": "TravelDirection",
+        "count": 3,
+        "angleDegrees": 60,
+        "shareHits": true,
+        "exclude": "HitTarget",
+        "inputs": [
+          {
+            "name": "Power",
+            "type": "Number",
+            "value": "Input.Power"
+          }
+        ],
+        "onHit": 7
+      },
+      {
+        "id": 7,
+        "type": "Sequence",
+        "x": 1192,
+        "y": 376,
+        "children": [
+          8,
+          9
+        ]
+      },
+      {
+        "id": 8,
+        "type": "Damage",
+        "x": 1488,
+        "y": 288,
+        "source": "HitTarget",
+        "damageType": "Magical",
+        "expression": "40 + 0.3 * Input.Power"
+      },
+      {
+        "id": 9,
+        "type": "CreateBuff",
+        "x": 1488,
+        "y": 464,
+        "source": "HitTarget",
+        "buffId": 10090102
+      }
+    ]
   }
 }

@@ -589,34 +589,6 @@ MonoBehaviour:
       Property: 
       Value: 0
     Removed: []
-  - Id: Cue.Buff.Slow
-    InstancingPolicy: 1
-    OnActive: []
-    WhileActive:
-    - Type: 5
-      Anchor: 0
-      Socket: 
-      Start: 0
-      Duration: 0
-      Speed: 1
-      Prefab: {fileID: 1236759720453774878, guid: bf535b9524bd3cb45ad0338b598fff8c, type: 3}
-      EnemyPrefab: {fileID: 0}
-      Offset: {x: 0, y: 0, z: 0}
-      Rotation: {x: 0, y: 0, z: 0}
-      Scale: {x: 1, y: 1, z: 1}
-      AlignRotation: 0
-      ScaleByRadius: 0
-      Sound: {fileID: 0}
-      Volume: 1
-      SpatialBlend: 0
-      Loop: 0
-      Amplitude: {x: 0, y: 0, z: 0}
-      Frequency: 0
-      Clip: {fileID: 0}
-      Property: 
-      Value: 0
-    Executed: []
-    Removed: []
   - Id: Cue.Buff.EmpoweredAttack
     InstancingPolicy: 0
     OnActive: []

@@ -335,10 +335,7 @@
       "forcedBehavior": "None",
       "priority": 0,
       "dispellable": true,
-      "iconPath": "Moba/Asb/UI/Status/Slow.png",
-      "presentation": {
-        "active": "Cue.Buff.Slow"
-      }
+      "iconPath": "Moba/Asb/UI/Status/Slow.png"
     },
     {
       "status": "Blind",

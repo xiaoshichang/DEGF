@@ -12,7 +12,8 @@ namespace Moba.Editor
     public abstract class SkillObjectEditorWindow : EditorWindow
     {
         private long _writeTime;
-        private Vector2 _scroll;
+        private readonly EditorColumns _columns = new();
+        private (int Id, string Name)[] _items = Array.Empty<(int, string)>();
         private string _error;
         protected int Id;
         protected string Name;
@@ -20,25 +21,35 @@ namespace Moba.Editor
         protected abstract string FilePath { get; }
         protected abstract void LoadDraft(bool create);
         protected abstract void DrawDraft();
+        protected abstract void DrawProperties();
         protected abstract void SaveDraft();
 
         protected void OnEnable()
         {
+            minSize = new Vector2(960, 460);
             saveChangesMessage = "保存配置修改？";
             SelectItem(0);
         }
 
         protected void SelectItem(int id)
         {
+            _columns.Reveal();
             if (id > 0 && id == Id && _writeTime != 0 && hasUnsavedChanges) return;
+            LoadItem(id);
+        }
+
+        private void LoadItem(int id)
+        {
             if (hasUnsavedChanges && !EditorUtility.DisplayDialog("切换配置", "放弃未保存的修改？", "放弃", "取消")) return;
             try
             {
-                if (id == 0) id = Items().FirstOrDefault().Id;
+                _items = Items().ToArray();
+                if (id == 0) id = _items.FirstOrDefault().Id;
                 bool create = id <= 0;
-                Id = create ? checked(Items().LastOrDefault().Id + 1) : id;
-                _references = Array.Empty<string>();
+                Id = create ? checked(_items.LastOrDefault().Id + 1) : id;
+                _references = Array.Empty<(int, string)>();
                 LoadDraft(create);
+                if (create) _columns.Reveal();
                 _writeTime = create ? 0 : File.GetLastWriteTimeUtc(FilePath).Ticks;
                 hasUnsavedChanges = false;
                 _error = null;
@@ -61,6 +72,8 @@ namespace Moba.Editor
                 _writeTime = File.GetLastWriteTimeUtc(FilePath).Ticks;
                 _error = null;
                 base.SaveChanges();
+                _items = Items().ToArray();
+                _columns.Reveal();
             }
             catch (Exception ex) { _error = ex.Message; }
         }
@@ -69,43 +82,72 @@ namespace Moba.Editor
         {
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
-                if (GUILayout.Button("打开", EditorStyles.toolbarDropDown))
+                GUILayout.Label($"{Id}   {Name}", EditorStyles.boldLabel);
+                GUILayout.FlexibleSpace();
+                if (GUILayout.Button("新建", EditorStyles.toolbarButton))
                 {
-                    try
-                    {
-                        var menu = new GenericMenu();
-                        foreach (var item in Items())
-                            menu.AddItem(new GUIContent($"{item.Id} · {item.Name}"), item.Id == Id, () => SelectItem(item.Id));
-                        menu.ShowAsContext();
-                    }
-                    catch (Exception ex) { _error = ex.Message; }
+                    SelectItem(-1);
+                    GUIUtility.ExitGUI();
                 }
-                if (GUILayout.Button("新建", EditorStyles.toolbarButton)) SelectItem(-1);
+                if (GUILayout.Button("重新加载", EditorStyles.toolbarButton))
+                {
+                    LoadItem(_writeTime == 0 ? 0 : Id);
+                    GUIUtility.ExitGUI();
+                }
                 if (Id != 0 && GUILayout.Button("保存", EditorStyles.toolbarButton)) SaveChanges();
             }
             if (_error != null) EditorGUILayout.HelpBox(_error, MessageType.Error);
+            using var body = new EditorGUILayout.HorizontalScope();
+            _columns.List(position.width, titleContent.text.Replace("编辑器", "") + " ID", DrawList);
             if (Id == 0) return;
-            _scroll = EditorGUILayout.BeginScrollView(_scroll);
+            _columns.Main(DrawMain);
+            _columns.Inspector(position.width, DrawInspector);
+        }
+
+        private void DrawList()
+        {
+            if (Id != 0 && _writeTime == 0) _columns.Item($"{Id}   {Name}  ·  新建", true);
+            foreach (var item in _items)
+            {
+                bool selected = _writeTime != 0 && item.Id == Id;
+                string label = selected ? $"{Id}   {Name}" + (hasUnsavedChanges ? " *" : "") : $"{item.Id}   {item.Name}";
+                if (!_columns.Item(label, selected)) continue;
+                LoadItem(item.Id);
+                _columns.ResetContent();
+                GUIUtility.ExitGUI();
+            }
+        }
+
+        private void DrawMain()
+        {
             EditorGUI.BeginChangeCheck();
-            if (_writeTime == 0) Id = Math.Max(1, EditorGUILayout.IntField("ID", Id));
-            else EditorGUILayout.LabelField("ID", Id.ToString());
-            Name = EditorGUILayout.TextField("名称", Name);
             DrawDraft();
+            if (EditorGUI.EndChangeCheck()) hasUnsavedChanges = true;
+        }
+
+        private void DrawInspector()
+        {
+            EditorGUI.BeginChangeCheck();
+            using (new EditorGUI.DisabledScope(_writeTime != 0))
+                Id = Math.Max(1, EditorGUILayout.IntField("ID", Id));
+            Name = EditorGUILayout.TextField("名称", Name);
+            DrawProperties();
             if (EditorGUI.EndChangeCheck()) hasUnsavedChanges = true;
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("引用此配置的技能", EditorStyles.boldLabel);
             if (_writeTime == 0) EditorGUILayout.LabelField("新配置保存后可在技能图中选择。");
-            else foreach (var skill in _references) EditorGUILayout.LabelField(skill);
-            EditorGUILayout.EndScrollView();
+            else if (_references.Length == 0) EditorGUILayout.LabelField("暂无引用", EditorStyles.miniLabel);
+            else foreach (var skill in _references)
+                if (GUILayout.Button($"{skill.Id}   {skill.Name}", EditorStyles.linkLabel)) AbilityEditorWindow.Open(skill.Id);
         }
 
-        private string[] _references = Array.Empty<string>();
+        private (int Id, string Name)[] _references = Array.Empty<(int, string)>();
 
         protected void ReadReferences(Func<AbilityNodeConfig, bool> matches)
         {
             _references = AbilityConfigLoader.LoadAll(DataRoot).Values
                 .Where(skill => skill.Graph?.Nodes?.Any(matches) == true)
-                .Select(skill => $"{skill.Id} · {skill.Name}").ToArray();
+                .Select(skill => (skill.Id, skill.Name)).ToArray();
         }
     }
 }

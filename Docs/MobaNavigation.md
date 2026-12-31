@@ -4,7 +4,7 @@
 
 ## 编辑与烘焙
 
-在 Unity 选择 `MOBA/场景编辑器`，自动打开 Lane。点击 `退出编辑` 或关闭窗口回到 Runtime。切换场景前，Unity 会提示处理未保存的修改。取消退出会继续编辑。
+在 Unity 选择 `MOBA/场景编辑器`，自动打开 Lane。左侧列出地形的 Unity 实例 ID 和名称，中间切换场景工具、导航图和烘焙报告，右侧 Inspector 编辑当前地形。实例 ID 仅用于当前编辑会话。点击 `退出编辑` 或关闭窗口回到 Runtime。切换场景前，Unity 会提示处理未保存的修改。取消退出会继续编辑。
 
 1. 在 `场景` 页编辑 `/Regions` 下启用的 [LaneShape](../Client/MOBA/Assets/Moba/Scripts/Moba.Client/Battle/LaneShape.cs)，用 `添加地形` 新增。保留一个 Boundary 外环。Wall 代表实体，Lane、Base 是可叠加的主路和基地标记。不要直接编辑生成的 `/Lane`。
 2. Rectangle 填大小，Circle 填半径，Polygon 按顺序放顶点，允许凹角。Polyline 只用于墙体，填宽度并画中心线。Scene 里拖动顶点，点边中点插入，Shift 点击顶点删除。可平移、旋转、非均匀缩放及倾斜。烘焙时应用完整世界变换再投影到 XZ，不要求对齐格线。自交、重复环、折返和量化后塌边均报错。

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Moba.Battle;
+using Moba.Client;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -12,6 +13,10 @@ namespace Moba.Editor
     {
         private const string Runtime = "Assets/Scenes/Runtime.unity";
         private static readonly string[] Tabs = { "场景", "导航图", "烘焙报告" };
+        private readonly EditorColumns _columns = new();
+        private LaneShape[] _shapes = Array.Empty<LaneShape>();
+        private LaneShape _selected;
+        private UnityEditor.Editor _inspector;
         private int _tab;
         private LaneSurfacePreview _preview;
         private BattleNavigationMap _published;
@@ -45,18 +50,69 @@ namespace Moba.Editor
 
         private void OnEnable()
         {
-            minSize = new Vector2(380, 330);
+            minSize = new Vector2(960, 460);
+            OnHierarchyChange();
             SceneView.duringSceneGui += DrawScene;
         }
 
         private void OnDisable()
         {
             SceneView.duringSceneGui -= DrawScene;
+            if (_inspector) DestroyImmediate(_inspector);
             SceneView.RepaintAll();
             if (_map)
             {
                 DestroyImmediate(_map);
             }
+        }
+
+        private void OnHierarchyChange()
+        {
+            var regions = InLane ? GameObject.Find("/Regions") : null;
+            _shapes = regions ? regions.GetComponentsInChildren<LaneShape>(true) : Array.Empty<LaneShape>();
+            if (Array.IndexOf(_shapes, _selected) < 0) _selected = null;
+            OnSelectionChange();
+            Repaint();
+        }
+
+        private void OnSelectionChange()
+        {
+            var selected = Selection.activeGameObject;
+            if (!selected || !selected.TryGetComponent<LaneShape>(out var shape) || Array.IndexOf(_shapes, shape) < 0) return;
+            _selected = shape;
+            _columns.ResetInspector();
+            Repaint();
+        }
+
+        private void DrawList()
+        {
+            foreach (var shape in _shapes)
+            {
+                if (!shape) continue;
+                if (!_columns.Item($"{shape.GetInstanceID()}   {shape.name}\n{shape.Kind} · {shape.Shape}", shape == _selected)) continue;
+                Selection.activeGameObject = shape.gameObject;
+                _selected = shape;
+                _columns.ResetInspector();
+                GUIUtility.ExitGUI();
+            }
+        }
+
+        private void DrawInspector()
+        {
+            if (!_selected)
+            {
+                EditorGUILayout.HelpBox("选择左侧地形或场景中的地形对象以编辑形状。", MessageType.Info);
+                return;
+            }
+            EditorGUILayout.LabelField(_selected.name, EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("实例 ID", _selected.GetInstanceID().ToString());
+            if (GUILayout.Button("在场景中定位"))
+            {
+                Selection.activeGameObject = _selected.gameObject;
+                SceneView.lastActiveSceneView?.FrameSelected();
+            }
+            UnityEditor.Editor.CreateCachedEditor(_selected, typeof(LaneShapeEditor), ref _inspector);
+            _inspector.OnInspectorGUI();
         }
 
         private void Exit()
@@ -129,17 +185,17 @@ namespace Moba.Editor
                 }
             }
 
-            using var content = new EditorGUILayout.VerticalScope(EditorStyles.inspectorDefaultMargins);
-            if (!string.IsNullOrEmpty(_error))
+            if (!string.IsNullOrEmpty(_error)) EditorGUILayout.HelpBox(_error, MessageType.Error);
+            using var body = new EditorGUILayout.HorizontalScope();
+            _columns.List(position.width, "地形实例 ID", DrawList);
+            if (_tab == 0) _columns.Main(DrawTools);
+            else
             {
-                EditorGUILayout.HelpBox(_error, MessageType.Error);
+                using var content = new EditorGUILayout.VerticalScope(GUILayout.ExpandWidth(true));
+                if (_tab == 1) DrawMap();
+                else (_report ??= new LaneBakeReportView()).Draw();
             }
-            switch (_tab)
-            {
-                case 0: DrawTools(); break;
-                case 1: DrawMap(); break;
-                case 2: (_report ??= new LaneBakeReportView()).Draw(); break;
-            }
+            _columns.Inspector(position.width, DrawInspector);
         }
 
         private BattleNavigationMap Published()

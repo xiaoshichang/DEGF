@@ -46,7 +46,7 @@ namespace Moba.Editor
         }
 
         // 允许间隔字符，例如“贯箭”匹配“贯阵神箭”。多个关键词可分别命中不同字段。
-        private static bool Matches(string text, string term)
+        internal static bool Matches(string text, string term)
         {
             int start = 0;
             foreach (char ch in term)
@@ -137,6 +137,106 @@ namespace Moba.Editor
                 }
             }
             GUI.EndScrollView();
+        }
+    }
+
+    // 每个窗口独立保留筛选和三栏滚动位置。选择和保存仍由窗口管理。
+    internal sealed class EditorColumns
+    {
+        private Vector2 _list, _main, _inspector;
+        private string _query = "";
+        private string[] _terms = Array.Empty<string>();
+        private int _visible;
+        private bool _reveal;
+
+        internal void ResetContent()
+        {
+            _main = _inspector = default;
+            GUI.FocusControl(null);
+        }
+
+        internal void Reveal()
+        {
+            _query = "";
+            _terms = Array.Empty<string>();
+            _reveal = true;
+            _main = _inspector = default;
+        }
+
+        internal void ResetInspector() => _inspector = default;
+
+        internal void List(float width, string title, Action draw)
+        {
+            using var panel = new EditorGUILayout.VerticalScope(EditorStyles.helpBox,
+                GUILayout.Width(Mathf.Clamp(width * .2f, 190, 260)), GUILayout.ExpandHeight(true));
+            EditorGUILayout.LabelField(title, EditorStyles.boldLabel);
+            string query = EditorGUILayout.TextField(_query, EditorStyles.toolbarSearchField);
+            if (query != _query)
+            {
+                _query = query;
+                _terms = query.ToUpperInvariant().Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+                _list = default;
+            }
+            using var scroll = new EditorGUILayout.ScrollViewScope(_list);
+            _list = scroll.scrollPosition;
+            _visible = 0;
+            draw();
+            if (_visible == 0) EditorGUILayout.LabelField("没有匹配项", EditorStyles.centeredGreyMiniLabel);
+            if (Event.current.type == EventType.Repaint) _reveal = false;
+        }
+
+        internal bool Item(string label, bool selected, string hint = null, Texture icon = null)
+        {
+            if (_terms.Length != 0)
+            {
+                string text = (label + " " + hint).ToUpperInvariant();
+                foreach (string term in _terms)
+                    if (!AbilityPicker.Matches(text, term)) return false;
+            }
+            ++_visible;
+            float height = icon || label.Contains("\n") ? 44 : 30;
+            var rect = GUILayoutUtility.GetRect(1, height, GUILayout.ExpandWidth(true));
+            if (selected)
+            {
+                EditorGUI.DrawRect(rect, new Color(.19f, .49f, .76f, .32f));
+                EditorGUI.DrawRect(new Rect(rect.x, rect.y, 3, rect.height), new Color(.3f, .7f, 1));
+                if (_reveal && Event.current.type == EventType.Repaint) GUI.ScrollTo(rect);
+            }
+            else if (rect.Contains(Event.current.mousePosition))
+            {
+                EditorGUI.DrawRect(rect, new Color(.5f, .5f, .5f, .14f));
+            }
+            if (icon) GUI.DrawTexture(new Rect(rect.x + 6, rect.y + 4, 36, 36), icon, ScaleMode.ScaleToFit);
+            var textRect = rect;
+            textRect.xMin += icon ? 46 : 8;
+            GUI.Label(textRect, label, selected ? EditorStyles.boldLabel : EditorStyles.label);
+            return GUI.Button(rect, new GUIContent("", string.IsNullOrEmpty(hint) ? label : label + "\n" + hint), GUIStyle.none) && !selected;
+        }
+
+        internal void Main(Action draw)
+        {
+            using var panel = new EditorGUILayout.VerticalScope(GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+            using var scroll = new EditorGUILayout.ScrollViewScope(_main);
+            _main = scroll.scrollPosition;
+            DrawFields(150, draw);
+        }
+
+        internal void Inspector(float width, Action draw)
+        {
+            using var panel = new EditorGUILayout.VerticalScope(EditorStyles.helpBox,
+                GUILayout.Width(Mathf.Clamp(width * .31f, 310, 460)), GUILayout.ExpandHeight(true));
+            EditorGUILayout.LabelField("Inspector", EditorStyles.boldLabel);
+            using var scroll = new EditorGUILayout.ScrollViewScope(_inspector);
+            _inspector = scroll.scrollPosition;
+            DrawFields(120, draw);
+        }
+
+        private static void DrawFields(float labelWidth, Action draw)
+        {
+            float previous = EditorGUIUtility.labelWidth;
+            EditorGUIUtility.labelWidth = labelWidth;
+            try { draw(); }
+            finally { EditorGUIUtility.labelWidth = previous; }
         }
     }
 }

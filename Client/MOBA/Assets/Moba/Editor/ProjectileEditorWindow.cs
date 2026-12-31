@@ -30,6 +30,7 @@ namespace Moba.Editor
 
         protected override void DrawDraft()
         {
+            EditorGUILayout.LabelField("弹道运动与命中", EditorStyles.boldLabel);
             var current = Enum.Parse<ProjectileType>(_item.Type);
             var type = (ProjectileType)EditorGUILayout.EnumPopup("类型", current);
             if (type != current)
@@ -61,6 +62,10 @@ namespace Moba.Editor
                 _item.Width = EditorGUILayout.DoubleField("完整宽度（米）", _item.Width);
                 _item.Limit = EditorGUILayout.IntSlider("命中上限", _item.Limit, 1, BattleSeat.Capacity);
             }
+        }
+
+        protected override void DrawProperties()
+        {
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("表现绑定", EditorStyles.boldLabel);
             PresentationCueEditorWindow.DrawBindings(ref _item.Presentation, nameof(AbilityNodeKind.CreateProjectile));

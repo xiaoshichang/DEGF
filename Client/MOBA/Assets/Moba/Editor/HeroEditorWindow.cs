@@ -24,8 +24,7 @@ namespace Moba.Editor
 
         private readonly List<Entry> _entries = new();
         private SortedList<int, AbilityConfig> _abilities;
-        private Vector2 _listScroll, _formScroll;
-        private string _search = "";
+        private readonly EditorColumns _columns = new();
         private string _scanError;
         private string _readError;
         [SerializeField] private string _path;
@@ -40,7 +39,7 @@ namespace Moba.Editor
 
         private void OnEnable()
         {
-            minSize = new Vector2(720, 520);
+            minSize = new Vector2(980, 520);
             AbilityEditorWindow.Saved += RefreshAbilities;
             Scan();
             if (_dirty)
@@ -103,7 +102,7 @@ namespace Moba.Editor
             _path = entry?.Path;
             _hero = null;
             _readError = null;
-            _formScroll = default;
+            _columns.ResetInspector();
             SetDirty(false);
             if (entry == null)
             {
@@ -229,7 +228,7 @@ namespace Moba.Editor
             }
             using (new EditorGUILayout.HorizontalScope())
             {
-                DrawList();
+                _columns.List(position.width, "英雄 ID", DrawList);
                 using (new EditorGUILayout.VerticalScope())
                 {
                     if (_readError != null)
@@ -254,33 +253,14 @@ namespace Moba.Editor
 
         private void DrawList()
         {
-            using var panel = new EditorGUILayout.VerticalScope(EditorStyles.helpBox, GUILayout.Width(225));
-            _search = EditorGUILayout.TextField(_search, EditorStyles.toolbarSearchField);
-            using var scroll = new EditorGUILayout.ScrollViewScope(_listScroll);
-            _listScroll = scroll.scrollPosition;
-            var style = new GUIStyle(GUI.skin.button)
-            {
-                alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip,
-                padding = new RectOffset(48, 4, 4, 4)
-            };
             foreach (var entry in _entries)
             {
-                if (entry.Label.IndexOf(_search, StringComparison.OrdinalIgnoreCase) < 0)
-                {
-                    continue;
-                }
                 bool selected = entry.Path == _path;
                 string label = (entry.Error != null ? "! " : "") + entry.Label + (selected && _dirty ? " *" : "");
-                var item = new GUIContent(label, entry.Error ?? entry.Path);
-                var rect = GUILayoutUtility.GetRect(199, 46, GUILayout.ExpandWidth(false));
-                bool clicked = GUI.Toggle(rect, selected, item, style);
-                if (entry.Icon != null)
-                {
-                    GUI.DrawTexture(new Rect(rect.x + 5, rect.y + 5, 36, 36), entry.Icon, ScaleMode.ScaleToFit);
-                }
-                if (clicked && !selected && CanLeave())
+                if (_columns.Item(label, selected, entry.Error ?? entry.Path, entry.Icon) && CanLeave())
                 {
                     Select(entry);
+                    _columns.ResetContent();
                     GUIUtility.ExitGUI();
                 }
             }
@@ -307,11 +287,23 @@ namespace Moba.Editor
                     }
                 }
             }
-            using var scroll = new EditorGUILayout.ScrollViewScope(_formScroll);
-            _formScroll = scroll.scrollPosition;
+            using var row = new EditorGUILayout.HorizontalScope();
+            _columns.Main(DrawMain);
+            _columns.Inspector(position.width, DrawInspector);
+        }
+
+        private void DrawMain()
+        {
             EditorGUI.BeginChangeCheck();
             DrawPresentation();
+            if (EditorGUI.EndChangeCheck()) SetDirty(true);
             EditorGUILayout.Space();
+            DrawAbilities();
+        }
+
+        private void DrawInspector()
+        {
+            EditorGUI.BeginChangeCheck();
             EditorGUILayout.LabelField("英雄信息", EditorStyles.boldLabel);
             using (new EditorGUI.DisabledScope(true)) EditorGUILayout.IntField("英雄 ID", _hero.Id);
             _hero.Name = EditorGUILayout.TextField("英文名", _hero.Name);
@@ -325,7 +317,6 @@ namespace Moba.Editor
                 SetDirty(true);
             }
             EditorGUILayout.Space();
-            DrawAbilities();
             string error = ValidationError();
             if (error != null)
             {
@@ -385,7 +376,7 @@ namespace Moba.Editor
                 using var card = new EditorGUILayout.VerticalScope(EditorStyles.helpBox);
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    GUILayout.Label(binding.Slot, EditorStyles.boldLabel, GUILayout.Width(88));
+                    GUILayout.Label(binding.Slot, EditorStyles.boldLabel, GUILayout.Width(80));
                     var rect = EditorGUILayout.GetControlRect(false);
                     string label = ability == null ? $"选择技能（缺少 {binding.AbilityId}）" : $"{ability.Id}  {ability.Name}    ·    选择技能";
                     if (GUI.Button(rect, label))
@@ -402,17 +393,18 @@ namespace Moba.Editor
                             Repaint();
                         });
                     }
-                    using (new EditorGUI.DisabledScope(ability == null))
+                }
+                using (new EditorGUILayout.HorizontalScope())
+                using (new EditorGUI.DisabledScope(ability == null))
+                {
+                    if (GUILayout.Button("编辑技能", GUILayout.Width(72)))
                     {
-                        if (GUILayout.Button("编辑技能", GUILayout.Width(72)))
-                        {
-                            AbilityEditorWindow.Open(binding.AbilityId);
-                            GUIUtility.ExitGUI();
-                        }
-                        if (GUILayout.Button("定位 JSON", GUILayout.Width(76)))
-                        {
-                            EditorUtility.RevealInFinder(AbilityConfigLoader.GetFilePath(binding.AbilityId, DataRoot));
-                        }
+                        AbilityEditorWindow.Open(binding.AbilityId);
+                        GUIUtility.ExitGUI();
+                    }
+                    if (GUILayout.Button("定位 JSON", GUILayout.Width(76)))
+                    {
+                        EditorUtility.RevealInFinder(AbilityConfigLoader.GetFilePath(binding.AbilityId, DataRoot));
                     }
                 }
                 if (ability == null)

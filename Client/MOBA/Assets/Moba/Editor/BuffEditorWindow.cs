@@ -20,7 +20,6 @@ namespace Moba.Editor
         [SerializeField] private bool _dirty;
         private BuffConfig _buff;
         private int _tab, _newId;
-        private Vector2 _scroll;
         protected override BuffConfig Buff => _buff;
         private string FilePath => BuffConfigLoader.GetFilePath(_buff.Id, DataRoot);
 
@@ -31,6 +30,7 @@ namespace Moba.Editor
         {
             var window = GetWindow<BuffEditorWindow>("Buff 编辑器");
             window.SelectBuff(id);
+            window.Columns.Reveal();
             window.Focus();
         }
 
@@ -56,7 +56,7 @@ namespace Moba.Editor
 
         private void OnEnable()
         {
-            minSize = new Vector2(790, 470);
+            minSize = new Vector2(960, 470);
             wantsMouseMove = true;
             ReadGraphReferences();
             if (_dirty)
@@ -112,7 +112,7 @@ namespace Moba.Editor
             _selected = id;
             _writeTime = File.GetLastWriteTimeUtc(FilePath).Ticks;
             ResetGraphView();
-            _scroll = default;
+            Columns.ResetInspector();
             SetDirty(false);
             Repaint();
         }
@@ -176,11 +176,11 @@ namespace Moba.Editor
         {
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
-                var anchor = GUILayoutUtility.GetRect(new GUIContent("选择 Buff"), EditorStyles.toolbarButton);
-                if (GUI.Button(anchor, "选择 Buff", EditorStyles.toolbarButton))
-                {
-                    AbilityPicker.Show(anchor, Buffs.Values, _selected, SelectBuff);
-                }
+                var picker = GUILayoutUtility.GetRect(new GUIContent("选择 Buff"), EditorStyles.toolbarButton);
+                if (GUI.Button(picker, "选择 Buff", EditorStyles.toolbarButton))
+                    AbilityPicker.Show(picker, Buffs.Values, _selected, id => { SelectBuff(id); Columns.Reveal(); });
+                if (_buff != null) GUILayout.Label($"{_buff.Id}   {_buff.Name}", EditorStyles.boldLabel);
+                GUILayout.FlexibleSpace();
                 GUILayout.Label("新 ID", EditorStyles.miniLabel, GUILayout.Width(38));
                 _newId = EditorGUILayout.IntField(_newId, GUILayout.Width(88));
                 using (new EditorGUI.DisabledScope(_newId <= 0 || Buffs.ContainsKey(_newId)))
@@ -192,13 +192,12 @@ namespace Moba.Editor
                         _writeTime = 0;
                         _tab = 0;
                         _newId = 0;
-                        _scroll = default;
+                        Columns.Reveal();
                         ResetGraphView();
                         SetDirty(true);
                         GUIUtility.ExitGUI();
                     }
                 }
-                GUILayout.FlexibleSpace();
                 if (GUILayout.Button("定位 JSON", EditorStyles.toolbarButton))
                 {
                     EditorUtility.RevealInFinder(_writeTime == 0 ? BuffConfigLoader.GetDirectory(DataRoot) : FilePath);
@@ -224,23 +223,45 @@ namespace Moba.Editor
             {
                 EditorGUILayout.HelpBox(ReferenceError, MessageType.Error);
             }
-            if (_buff == null)
+            using var body = new EditorGUILayout.HorizontalScope();
+            Columns.List(position.width, "Buff ID", DrawList);
+            if (_buff == null) return;
+            DrawPages(ref _tab, Tabs, 1, DrawMain, DrawInspector);
+        }
+
+        private void DrawList()
+        {
+            if (_buff != null && _writeTime == 0)
+                Columns.Item($"{_buff.Id}   {_buff.Name} *", true);
+            foreach (var item in Buffs.Values)
             {
-                return;
+                bool selected = _buff?.Id == item.Id;
+                var buff = selected ? _buff : item;
+                if (!Columns.Item($"{buff.Id}   {buff.Name}" + (selected && _dirty ? " *" : ""), selected,
+                    $"{buff.Duration} 秒    {buff.Control}")) continue;
+                SelectBuff(item.Id);
+                Columns.ResetContent();
+                GUIUtility.ExitGUI();
             }
-            EditorGUILayout.LabelField($"{_buff.Id}    {_buff.Name}", EditorStyles.boldLabel);
-            _tab = GUILayout.Toolbar(_tab, Tabs);
-            if (_tab == 1)
-            {
-                DrawGraph();
-                return;
-            }
-            using var view = new EditorGUILayout.ScrollViewScope(_scroll);
-            _scroll = view.scrollPosition;
+        }
+
+        private void DrawInspector()
+        {
+            EditorGUI.BeginChangeCheck();
+            using (new EditorGUI.DisabledScope(true)) EditorGUILayout.IntField("ID", _buff.Id);
+            _buff.Name = EditorGUILayout.TextField("名称", _buff.Name);
+            var controls = Enum.GetValues(typeof(BattleStatusKind)).Cast<BattleStatusKind>().Where(BattleStatusRule.SupportsBuff);
+            _buff.Control = VariableChoice(new GUIContent("控制类型"), _buff.Control, controls.Select(kind => kind.ToString()));
+            BattleRuleFields.Tags("状态标签", ref _buff.Tags, BattleTags.State);
+            if (EditorGUI.EndChangeCheck()) SetDirty(true);
+        }
+
+        private void DrawMain()
+        {
             EditorGUI.BeginChangeCheck();
             if (_tab == 0)
             {
-                _buff.Name = EditorGUILayout.TextField("名称", _buff.Name);
+                EditorGUILayout.LabelField("持续时间与叠层", EditorStyles.boldLabel);
                 bool counted = EditorGUILayout.Toggle("按跳数结束", _buff.TickCount > 0);
                 if (counted)
                 {
@@ -256,9 +277,6 @@ namespace Moba.Editor
                 _buff.MergeSameSource = EditorGUILayout.Toggle("合并同一施加者的效果", _buff.MergeSameSource);
                 int stacks = _buff.MergeSameSource ? EditorGUILayout.IntField("最大层数", Math.Max(1, _buff.MaxStacks)) : 1;
                 _buff.MaxStacks = stacks > 1 ? stacks : 0;
-                var controls = Enum.GetValues(typeof(BattleStatusKind)).Cast<BattleStatusKind>().Where(BattleStatusRule.SupportsBuff);
-                _buff.Control = VariableChoice(new GUIContent("控制类型"), _buff.Control, controls.Select(kind => kind.ToString()));
-                BattleRuleFields.Tags("状态标签", ref _buff.Tags, BattleTags.State);
                 EditorGUILayout.Space();
                 InspectParameters();
             }

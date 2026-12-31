@@ -29,6 +29,7 @@ namespace Moba.Editor
 
         protected override void DrawDraft()
         {
+            EditorGUILayout.LabelField("区域范围与生命周期", EditorStyles.boldLabel);
             _item.Radius = EditorGUILayout.DoubleField("半径（米）", _item.Radius);
             _item.Duration = EditorGUILayout.DoubleField("持续时间（秒）", _item.Duration);
             _item.ActivationDelay = EditorGUILayout.DoubleField("生效延迟（秒）", _item.ActivationDelay);
@@ -37,6 +38,10 @@ namespace Moba.Editor
             _item.ReviveDelay = EditorGUILayout.DoubleField("一次复起延迟（秒）", _item.ReviveDelay);
             _item.ReviveHealthRatio = EditorGUILayout.DoubleField("复起生命比例", _item.ReviveHealthRatio);
             _item.AllyOnly = EditorGUILayout.Toggle("仅己方显示", _item.AllyOnly);
+        }
+
+        protected override void DrawProperties()
+        {
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("表现绑定", EditorStyles.boldLabel);
             PresentationCueEditorWindow.DrawBindings(ref _item.Presentation, nameof(AbilityNodeKind.CreateArea));

@@ -19,8 +19,8 @@ namespace Moba.Editor
         [SerializeField] private BattleRulesConfig _rules;
         [SerializeField] private long _writeTime;
         [SerializeField] private bool _dirty;
-        private Vector2 _scroll;
-        private int _tab, _status;
+        private readonly EditorColumns _columns = new();
+        private int _tab, _status, _intent, _action;
         private string _error, _abilityError;
         private AbilityConfig[] _skills;
         private readonly BattleRulePreview _preview = new();
@@ -30,7 +30,7 @@ namespace Moba.Editor
 
         private void OnEnable()
         {
-            minSize = new Vector2(570, 480);
+            minSize = new Vector2(990, 480);
             wantsMouseMove = true;
             saveChangesMessage = "是否保存对全局战斗规则的修改？";
             AbilityEditorWindow.Saved += LoadSkills;
@@ -67,6 +67,7 @@ namespace Moba.Editor
             {
                 long timestamp = File.GetLastWriteTimeUtc(FilePath).Ticks;
                 _rules = BattleRulesConfigLoader.Load(Root);
+                _status = _intent = _action = 0;
                 _writeTime = timestamp;
                 _dirty = hasUnsavedChanges = false;
                 _error = null;
@@ -143,16 +144,64 @@ namespace Moba.Editor
             int tab = GUILayout.Toolbar(_tab, Tabs);
             if (_tab != tab)
             {
-                _scroll = default;
+                _columns.Reveal();
+                GUI.FocusControl(null);
                 if (tab == 3)
                 {
                     LoadSkills();
                 }
                 _tab = tab;
+                GUIUtility.ExitGUI();
             }
-            using var view = new EditorGUILayout.ScrollViewScope(_scroll);
-            _scroll = view.scrollPosition;
-            using var body = new EditorGUILayout.VerticalScope(new GUIStyle { padding = new RectOffset(10, 10, 8, 8) });
+            using var body = new EditorGUILayout.HorizontalScope();
+            _columns.List(position.width, _tab == 3 ? "新操作 · 技能 ID" : "规则键", DrawList);
+            _columns.Main(DrawMain);
+            _columns.Inspector(position.width, DrawInspector);
+        }
+
+        private void DrawList()
+        {
+            void Pick(string label, int index, ref int selected)
+            {
+                if (!_columns.Item(label, selected == index)) return;
+                selected = index;
+                _columns.ResetContent();
+                GUIUtility.ExitGUI();
+            }
+            switch (_tab)
+            {
+                case 0:
+                    for (int i = 0; i < _rules.IntentRules.Length; i++)
+                    {
+                        string id = _rules.IntentRules[i].Current;
+                        Pick($"{id}   {Title(id)}", i, ref _intent);
+                    }
+                    break;
+                case 1:
+                    for (int i = 0; i < _rules.ActionRules.Length; i++)
+                    {
+                        var rule = _rules.ActionRules[i];
+                        Pick($"{rule.AbilityType}.{rule.Phase}\n{Title(rule.AbilityType)} · {Title(rule.Phase)}", i, ref _action);
+                    }
+                    break;
+                case 2:
+                    for (int i = 0; i < _rules.StatusRules.Length; i++)
+                    {
+                        string id = _rules.StatusRules[i].Status;
+                        Pick($"{id}   {Title(id)}", i, ref _status);
+                    }
+                    break;
+                case 3:
+                    if (_abilityError != null) return;
+                    Pick("Move   移动", 0, ref _preview.Incoming);
+                    for (int i = 0; i < _skills.Length; ++i)
+                        Pick($"{_skills[i].Id}   {_skills[i].Name}", i + 1, ref _preview.Incoming);
+                    break;
+            }
+        }
+
+        private void DrawMain()
+        {
             if (_tab != 3)
             {
                 EditorGUI.BeginChangeCheck();
@@ -185,19 +234,75 @@ namespace Moba.Editor
             }
         }
 
-        private void DrawIntent()
+        private void DrawInspector()
+        {
+            if (_tab == 3)
+            {
+                if (_abilityError != null) return;
+                if (_preview.Incoming == 0 || _preview.Incoming > _skills.Length)
+                {
+                    EditorGUILayout.LabelField("移动", EditorStyles.boldLabel);
+                    EditorGUILayout.HelpBox("仅在摇杆起步时仲裁。转向和回中保留能力意图。", MessageType.Info);
+                    return;
+                }
+                var skill = _skills[_preview.Incoming - 1];
+                EditorGUILayout.LabelField($"{skill.Id}   {skill.Name}", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField(skill.Description, EditorStyles.wordWrappedLabel);
+                if (GUILayout.Button("编辑技能")) AbilityEditorWindow.Open(skill.Id);
+                return;
+            }
+            EditorGUI.BeginChangeCheck();
+            if (_tab == 0)
+            {
+                var rule = _rules.IntentRules[_intent];
+                EditorGUILayout.LabelField(Title(rule.Current), EditorStyles.boldLabel);
+                rule.Move = IntentValue(BattleOperation.Move, rule.Move);
+                rule.BasicAttack = IntentValue(BattleOperation.BasicAttack, rule.BasicAttack);
+                rule.Skill = IntentValue(BattleOperation.Skill, rule.Skill);
+                rule.Independent = IntentValue(BattleOperation.Independent, rule.Independent);
+                EditorGUILayout.Space();
+                EditorGUILayout.LabelField("自动选敌与追击", EditorStyles.boldLabel);
+                DrawChase();
+            }
+            else if (_tab == 1)
+            {
+                var rule = _rules.ActionRules[_action];
+                EditorGUILayout.LabelField(Title(rule.AbilityType) + " · " + Title(rule.Phase), EditorStyles.boldLabel);
+                rule.Move = Choice<BattleActionConflict>("移动", rule.Move);
+                rule.BasicAttack = Choice<BattleActionConflict>("普攻", rule.BasicAttack);
+                rule.Skill = Choice<BattleActionConflict>("技能", rule.Skill);
+                rule.Independent = Choice<BattleActionConflict>("独立能力", rule.Independent);
+                rule.ExistingMovement = Choice<BattleExistingMovement>("已有移动", rule.ExistingMovement);
+            }
+            else DrawStatusProperties();
+            if (EditorGUI.EndChangeCheck()) _dirty = hasUnsavedChanges = true;
+        }
+
+        private static string IntentValue(BattleOperation operation, string value)
+        {
+            var names = BattleRuleMatrix.IntentChoices(operation);
+            int selected = EditorGUILayout.Popup(Title(operation.ToString()), Array.IndexOf(names, value), names.Select(Title).ToArray());
+            return names[selected];
+        }
+
+        private void DrawChase()
         {
             _rules.BasicAttackAcquireRange = EditorGUILayout.DoubleField("普攻自动选敌半径（米）", _rules.BasicAttackAcquireRange);
             _rules.ChaseRepathInterval = EditorGUILayout.DoubleField("追击重规划间隔（秒）", _rules.ChaseRepathInterval);
             _rules.ChaseRepathDistance = EditorGUILayout.DoubleField("追击重规划位移（米）", _rules.ChaseRepathDistance);
             EditorGUILayout.LabelField("自动选敌至少覆盖普攻射程。持续追击时，目标位移和间隔同时达到阈值才重新规划。", EditorStyles.wordWrappedMiniLabel);
-            EditorGUILayout.Space(8);
+        }
+
+        private void DrawIntent()
+        {
             var grid = BattleRuleMatrix.Begin("当前意图", _rules.IntentRules.Length, false);
             for (int i = 0; i < _rules.IntentRules.Length; i++)
             {
                 var row = _rules.IntentRules[i];
-                grid.Label(i, Title(row.Current));
+                bool selected = grid.SelectRow(i, Title(row.Current), i == _intent);
+                EditorGUI.BeginChangeCheck();
                 grid.Intent(i, row);
+                if (EditorGUI.EndChangeCheck() || selected) _intent = i;
             }
             EditorGUILayout.Space(8);
             EditorGUILayout.LabelField("点击单元格修改规则。移动仅在摇杆起步时仲裁，转向和回中保留能力意图。", EditorStyles.wordWrappedMiniLabel);
@@ -210,8 +315,10 @@ namespace Moba.Editor
             for (int i = 0; i < actions.Length; i++)
             {
                 var row = actions[i];
-                grid.Label(i, Title(row.AbilityType) + " · " + Title(row.Phase));
+                bool selected = grid.SelectRow(i, Title(row.AbilityType) + " · " + Title(row.Phase), row == _rules.ActionRules[_action]);
+                EditorGUI.BeginChangeCheck();
                 grid.Action(i, row);
+                if (EditorGUI.EndChangeCheck() || selected) _action = Array.IndexOf(_rules.ActionRules, row);
             }
             EditorGUILayout.Space(8);
             EditorGUILayout.LabelField("点击单元格修改规则。已有移动指进入该阶段前已按住的方向。普攻已按实际阶段仲裁。", EditorStyles.wordWrappedMiniLabel);
@@ -224,7 +331,13 @@ namespace Moba.Editor
             {
                 GUI.FocusControl(null);
                 _status = selected;
+                _columns.ResetInspector();
             }
+            EditorGUILayout.LabelField("勾选即禁止或打断。点击行名查看状态设置。", EditorStyles.wordWrappedMiniLabel);
+        }
+
+        private void DrawStatusProperties()
+        {
             var row = _rules.StatusRules[_status];
             EditorGUILayout.Space(6);
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
@@ -252,18 +365,14 @@ namespace Moba.Editor
                 }
                 SkillTags("禁止技能标签", ref row.BlockAbilityTags);
                 row.BlockedIntent = Choice<BlockedIntentPolicy>("受限意图", row.BlockedIntent);
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    row.Behavior = Choice<ForcedBehavior>("强制行为", row.Behavior);
-                    EditorGUIUtility.labelWidth = 54;
-                    row.Priority = EditorGUILayout.IntField("优先级", row.Priority, GUILayout.Width(132));
-                }
+                row.Behavior = Choice<ForcedBehavior>("强制行为", row.Behavior);
+                row.Priority = EditorGUILayout.IntField("优先级", row.Priority);
                 EditorGUIUtility.labelWidth = width;
                 EditorGUILayout.LabelField("状态表现（与技能节点的表现叠加）", EditorStyles.boldLabel);
                 PresentationCueEditorWindow.DrawBindings(ref row.Presentation, nameof(AbilityNodeKind.CreateBuff));
                 EditorGUILayout.LabelField("血条上方按状态出现顺序从左到右排列图标，同一状态只显示一次。", EditorStyles.wordWrappedMiniLabel);
             }
-            EditorGUILayout.LabelField("勾选即禁止或打断。点击行名编辑该状态的其他设置。强制行为按优先级仲裁，净化仅供预览。", EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.LabelField("强制行为按优先级仲裁，净化仅供预览。", EditorStyles.wordWrappedMiniLabel);
         }
     }
 }

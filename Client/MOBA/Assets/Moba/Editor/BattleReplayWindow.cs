@@ -21,13 +21,13 @@ namespace Moba.Editor
         private int _speed = 2;
         private static readonly float[] Speeds = { .25f, .5f, 1, 2, 4 };
         private static readonly string[] Labels = { "¼×", "½×", "1×", "2×", "4×" };
-        private Vector2 _scroll;
+        private readonly EditorColumns _columns = new();
 
         [MenuItem("MOBA/战斗回放")]
         private static void ShowReplay()
         {
             var window = GetWindow<BattleReplayWindow>("战斗回放");
-            window.minSize = new Vector2(780, 500);
+            window.minSize = new Vector2(960, 500);
         }
 
         private void Open()
@@ -46,6 +46,8 @@ namespace Moba.Editor
                 _file = BattleReplayFile.Open(path, _config.Definitions, map);
                 _map = LanePreview.CreateTexture(map);
                 _error = null;
+                _slot = 0;
+                _columns.Reveal();
                 Seek(0);
             }
             catch (Exception ex)
@@ -177,8 +179,29 @@ namespace Moba.Editor
                 Seek(step);
             }
             using var row = new EditorGUILayout.HorizontalScope();
-            float size = Mathf.Min(position.width - 330, position.height - 70);
-            var rect = GUILayoutUtility.GetRect(size, size, GUILayout.Width(size), GUILayout.Height(size));
+            _columns.List(position.width, "实体 ID", DrawList);
+            DrawMap();
+            _columns.Inspector(position.width, DrawInspector);
+        }
+
+        private void DrawList()
+        {
+            for (int i = 0; i < _state.Heroes.Length; ++i)
+            {
+                var hero = _file.Init.Heroes[i];
+                var sample = _state.Heroes[i];
+                string name = _config.Heroes[hero.Seat.HeroId].Title;
+                if (!_columns.Item($"{hero.EntityId.Value}   #{i + 1} {name}\nHP {sample.Health}/{sample.MaxHealth}   {sample.Movement.Control}", _slot == i)) continue;
+                _slot = i;
+                _columns.ResetInspector();
+            }
+        }
+
+        private void DrawMap()
+        {
+            var area = GUILayoutUtility.GetRect(1, 1, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+            float size = Mathf.Min(area.width, area.height);
+            var rect = new Rect(area.center.x - size / 2, area.center.y - size / 2, size, size);
             GUI.DrawTexture(rect, _map);
             for (int i = 0; i < _state.Heroes.Length; ++i)
             {
@@ -188,29 +211,23 @@ namespace Moba.Editor
                 float x = rect.center.x + size * p.X.ToFloat() / (2 * BattleNavigationMap.HalfExtent);
                 float y = rect.center.y - size * p.Y.ToFloat() / (2 * BattleNavigationMap.HalfExtent);
                 var marker = new Rect(x - 10, y - 10, 20, 20);
+                if (_slot == i) EditorGUI.DrawRect(new Rect(x - 12, y - 12, 24, 24), Color.yellow);
                 EditorGUI.DrawRect(marker, hero.Seat.TeamId == 1 ? new Color(.08f, .26f, .62f) : new Color(.66f, .13f, .08f));
                 if (GUI.Button(marker, (i + 1).ToString(), EditorStyles.whiteBoldLabel))
                 {
                     _slot = i;
+                    _columns.Reveal();
                 }
             }
-            using var column = new EditorGUILayout.VerticalScope();
-            _scroll = EditorGUILayout.BeginScrollView(_scroll);
-            for (int i = 0; i < _state.Heroes.Length; ++i)
-            {
-                var sample = _state.Heroes[i];
-                string name = _config.Heroes[_file.Init.Heroes[i].Seat.HeroId].Title;
-                if (GUILayout.Toggle(_slot == i, $"{i + 1}  {name}     HP {sample.Health}/{sample.MaxHealth}     {sample.Movement.Control}",
-                        EditorStyles.miniButton))
-                {
-                    _slot = i;
-                }
-            }
+        }
+
+        private void DrawInspector()
+        {
             var selected = _state.Heroes[_slot];
             var a = selected.Attributes;
             EditorGUILayout.Space();
             GUILayout.Label($"实体 {_file.Init.Heroes[_slot].EntityId.Value}     位置 {selected.Position}");
-            GUILayout.Label($"法力 {a.Mana}/{a.MaxMana}    攻击 {a.AttackDamage}    护甲 {a.Armor}    魔抗 {a.MagicResist}");
+            EditorGUILayout.LabelField($"法力 {a.Mana}/{a.MaxMana}    攻击 {a.AttackDamage}    护甲 {a.Armor}    魔抗 {a.MagicResist}", EditorStyles.wordWrappedLabel);
             GUILayout.Label($"移速 {a.MoveSpeed}    射程 {a.AttackRange}    动画 {selected.CurrentAnimation.Type}");
             GUILayout.Label("当前步操作", EditorStyles.boldLabel);
             GUILayout.Label(_events, EditorStyles.wordWrappedLabel);
@@ -239,7 +256,6 @@ namespace Moba.Editor
                     Seek(t);
                 }
             }
-            EditorGUILayout.EndScrollView();
         }
 
         private void CloseFile()

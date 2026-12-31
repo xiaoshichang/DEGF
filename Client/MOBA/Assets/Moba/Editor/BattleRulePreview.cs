@@ -11,9 +11,10 @@ namespace Moba.Editor
     /// <summary>只读预览。状态模板先作用于既有意图和动作，再仲裁一条新的普通操作。</summary>
     internal sealed class BattleRulePreview
     {
-        private int _pending, _active, _incoming, _phase;
+        private int _pending, _active, _phase;
         private string[] _selected = Array.Empty<string>();
         private bool _cleanse, _sameTarget;
+        internal int Incoming;
 
         private static string Source(string common, string phase = null) =>
             phase != null && phase != "Inherit" ? "阶段覆盖"
@@ -50,8 +51,8 @@ namespace Moba.Editor
                 active.TryGetAction(phase, out var resolved);
                 action = resolved;
             }
-            var incoming = Pick("新操作", ref _incoming, "移动", skills);
-            var operation = _incoming == 0 ? BattleOperation.Move : skills[_incoming - 1].IsBasicAttack ? BattleOperation.BasicAttack
+            var incoming = Pick("新操作", ref Incoming, "移动", skills);
+            var operation = Incoming == 0 ? BattleOperation.Move : skills[Incoming - 1].IsBasicAttack ? BattleOperation.BasicAttack
                 : incoming.ActivationGroup == AbilityActivationGroup.Independent ? BattleOperation.Independent : BattleOperation.Skill;
             bool repeat = _pending > 0 && exclusive[_pending - 1].IsBasicAttack && operation == BattleOperation.BasicAttack
                 && (_active == 0 || staged[_active - 1].IsBasicAttack);
@@ -73,7 +74,7 @@ namespace Moba.Editor
             _cleanse = EditorGUILayout.ToggleLeft("模拟净化，排除所有可净化状态", _cleanse);
             var states = rules.StatusRules.Where(s => _selected.Contains(s.Status) && !(_cleanse && s.Dispellable)).ToArray();
             var forced = states.Where(s => s.Priority > 0).OrderByDescending(s => s.Priority).FirstOrDefault();
-            var incomingTags = _incoming > 0 ? skills[_incoming - 1].ResolveTags() : default;
+            var incomingTags = Incoming > 0 ? skills[Incoming - 1].ResolveTags() : default;
             var blockedBy = states.Where(s => s.Blocks(operation, incomingTags)).ToArray();
             var interruptedBy = states.Where(s => key != null && s.Interrupt.Contains(key)).ToArray();
             var policy = BlockedIntentPolicy.Keep;

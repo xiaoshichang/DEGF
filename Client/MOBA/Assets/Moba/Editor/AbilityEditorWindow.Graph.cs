@@ -12,7 +12,8 @@ namespace Moba.Editor
 {
     public abstract class GraphEditorWindow : EditorWindow
     {
-        private Vector2 _graphPan, _inspectorScroll;
+        private Vector2 _graphPan;
+        internal readonly EditorColumns Columns = new();
         private int _selectedNode;
         private float _graphZoom = 1;
         private Vector2 _dragStart, _dragOffset;
@@ -134,7 +135,7 @@ namespace Moba.Editor
             _emptyGraph = new AbilityGraphConfig();
             _emptyBuffGraph = new BuffGraphConfig();
             _dragPort = null;
-            _inspectorScroll = default;
+            Columns.ResetInspector();
             _graphPan = new Vector2(20, 20);
             _graphZoom = 1;
         }
@@ -148,7 +149,28 @@ namespace Moba.Editor
         protected static string NodeTitle(AbilityNodeConfig n) => $"#{n.Id:D2} [{n.Type}]";
         private static string EdgeText(int[] ids) => string.Join("  ", ids.Select(id => $"→ #{id:D2}"));
 
-        protected void DrawGraph()
+        protected void DrawPages(ref int tab, string[] tabs, int graphTab, Action main, Action inspector, Action<int> onTabChanged = null)
+        {
+            using var content = new EditorGUILayout.VerticalScope(GUILayout.ExpandWidth(true));
+            int next = GUILayout.Toolbar(tab, tabs);
+            if (next != tab)
+            {
+                tab = next;
+                Columns.ResetContent();
+                onTabChanged?.Invoke(tab);
+                GUIUtility.ExitGUI();
+            }
+            if (tab == graphTab)
+            {
+                DrawGraph();
+                return;
+            }
+            using var row = new EditorGUILayout.HorizontalScope();
+            Columns.Main(main);
+            Columns.Inspector(position.width, inspector);
+        }
+
+        private void DrawGraph()
         {
             string error = ValidateDraft();
             if (error != null)
@@ -160,9 +182,11 @@ namespace Moba.Editor
             GUI.BeginGroup(rect);
             DrawCanvas(new Rect(Vector2.zero, rect.size));
             GUI.EndGroup();
-            float inspectorWidth = Mathf.Clamp(position.width * .25f, 235, 320) * 1.5f;
-            using var panel = new EditorGUILayout.ScrollViewScope(_inspectorScroll, GUILayout.Width(inspectorWidth));
-            _inspectorScroll = panel.scrollPosition;
+            Columns.Inspector(position.width, DrawGraphInspector);
+        }
+
+        private void DrawGraphInspector()
+        {
             EditorGUI.BeginChangeCheck();
             if (FindNode(_selectedNode) is AbilityNodeConfig selected)
             {
@@ -182,7 +206,7 @@ namespace Moba.Editor
         {
             if (id != _selectedNode)
             {
-                _inspectorScroll = default;
+                Columns.ResetInspector();
             }
             _selectedNode = id;
         }

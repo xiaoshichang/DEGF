@@ -19,7 +19,8 @@ namespace Moba.Editor
         [SerializeField] private AbilityConfig _ability;
         [SerializeField] private long _writeTime;
         [SerializeField] private bool _dirty;
-        private Vector2 _scroll;
+        private AbilityConfig[] _items = Array.Empty<AbilityConfig>();
+        private string _listError;
         private int _tab;
         private string _readError;
 
@@ -32,15 +33,17 @@ namespace Moba.Editor
         {
             var window = GetWindow<AbilityEditorWindow>("技能编辑器");
             window.SelectAbility(abilityId);
+            window.Columns.Reveal();
             window.Focus();
         }
 
         private void OnEnable()
         {
-            minSize = new Vector2(740, 460);
+            minSize = new Vector2(960, 460);
             wantsMouseMove = true;
             BattleRulesEditorWindow.Saved += LoadGlobal;
             LoadGlobal();
+            ReadList();
             ReadGraphReferences();
             if (_dirty)
             {
@@ -73,7 +76,7 @@ namespace Moba.Editor
                 ResetGraphView();
                 _writeTime = writeTime;
                 _readError = null;
-                _scroll = default;
+                Columns.ResetInspector();
                 SetDirty(false);
             }
             catch (Exception ex)
@@ -127,6 +130,7 @@ namespace Moba.Editor
                 _ = new BattleConfig(DataRoot, abilityDraft: _ability);
                 PresentationCueEditorWindow.ValidateBindings(_ability, PresentationCueEditorWindow.Catalog);
                 AbilityConfigLoader.Save(_ability, DataRoot);
+                ReadList();
                 _writeTime = File.GetLastWriteTimeUtc(FilePath).Ticks;
                 SetDirty(false);
                 base.SaveChanges();
@@ -147,28 +151,20 @@ namespace Moba.Editor
             }
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
-                var anchor = GUILayoutUtility.GetRect(new GUIContent("选择技能"), EditorStyles.toolbarButton);
-                if (GUI.Button(anchor, "选择技能", EditorStyles.toolbarButton))
-                {
-                    try
-                    {
-                        var abilities = AbilityConfigLoader.LoadAll(DataRoot);
-                        AbilityPicker.Show(anchor, abilities.Values, _ability?.Id ?? 0, SelectAbility);
-                    }
-                    catch (Exception ex) when (ex is not ExitGUIException)
-                    {
-                        _readError = ex.Message;
-                    }
-                }
+                var picker = GUILayoutUtility.GetRect(new GUIContent("选择技能"), EditorStyles.toolbarButton);
+                if (GUI.Button(picker, "选择技能", EditorStyles.toolbarButton))
+                    AbilityPicker.Show(picker, _items, _ability?.Id ?? 0, id => { SelectAbility(id); Columns.Reveal(); });
+                if (_ability != null) GUILayout.Label($"{_ability.Id}   {_ability.Name}", EditorStyles.boldLabel);
+                GUILayout.FlexibleSpace();
                 if (GUILayout.Button("定位 JSON", EditorStyles.toolbarButton))
                 {
                     EditorUtility.RevealInFinder(_ability == null ? AbilityConfigLoader.GetDirectory(DataRoot) : FilePath);
                 }
-                GUILayout.FlexibleSpace();
                 if (GUILayout.Button("重新加载", EditorStyles.toolbarButton)
                     && (!_dirty || EditorUtility.DisplayDialog("重新加载", "放弃当前技能的修改并从磁盘读取？", "重新加载", "取消")))
                 {
                     ReadGraphReferences();
+                    ReadList();
                     Load(_ability?.Id);
                     LoadGlobal();
                     GUIUtility.ExitGUI();
@@ -185,52 +181,39 @@ namespace Moba.Editor
             {
                 EditorGUILayout.HelpBox(_readError, MessageType.Error);
             }
-            if (_ability == null)
-            {
-                return;
-            }
-
-            EditorGUILayout.Space();
-            EditorGUILayout.LabelField($"{_ability.Id}   {_ability.Name}", EditorStyles.boldLabel);
+            if (_listError != null) EditorGUILayout.HelpBox(_listError, MessageType.Error);
             using var body = new EditorGUILayout.HorizontalScope();
-            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox, GUILayout.Width(96), GUILayout.ExpandHeight(true)))
+            Columns.List(position.width, "技能 ID", DrawList);
+            if (_ability == null) return;
+            DrawPages(ref _tab, Tabs, 3, DrawMain, DrawInspector, tab => { if (tab == 2) LoadGlobal(); });
+        }
+
+        private void ReadList()
+        {
+            try
             {
-                var tabStyle = new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleCenter };
-                for (int i = 0; i < Tabs.Length; ++i)
-                {
-                    var rect = GUILayoutUtility.GetRect(90, 32);
-                    if (_tab == i)
-                    {
-                        EditorGUI.DrawRect(rect, new Color(.19f, .49f, .76f, .32f));
-                        EditorGUI.DrawRect(new Rect(rect.x, rect.y, 3, rect.height), new Color(.3f, .7f, 1));
-                    }
-                    if (!GUI.Button(rect, Tabs[i], tabStyle) || _tab == i)
-                    {
-                        continue;
-                    }
-                    GUI.FocusControl(null);
-                    _tab = i;
-                    _scroll = default;
-                    if (_tab == 2)
-                    {
-                        LoadGlobal();
-                    }
-                    GUIUtility.ExitGUI();
-                }
-                GUILayout.FlexibleSpace();
+                _items = AbilityConfigLoader.LoadAll(DataRoot).Values.ToArray();
+                _listError = null;
             }
-            using var content = new EditorGUILayout.VerticalScope(GUILayout.ExpandWidth(true));
-            if (_tab == 2 && GUILayout.Button("打开全局战斗规则编辑器"))
+            catch (Exception ex) { _listError = ex.Message; }
+        }
+
+        private void DrawList()
+        {
+            foreach (var item in _items)
             {
-                BattleRulesEditorWindow.Open();
+                bool selected = item.Id == _ability?.Id;
+                var skill = selected ? _ability : item;
+                if (!Columns.Item($"{skill.Id}   {skill.Name}" + (selected && _dirty ? " *" : ""), selected, skill.Description)) continue;
+                SelectAbility(item.Id);
+                Columns.ResetContent();
+                GUIUtility.ExitGUI();
             }
-            if (_tab == 3)
-            {
-                DrawGraph();
-                return;
-            }
-            using var view = new EditorGUILayout.ScrollViewScope(_scroll);
-            _scroll = view.scrollPosition;
+        }
+
+        private void DrawMain()
+        {
+            if (_tab == 2 && GUILayout.Button("打开全局战斗规则编辑器")) BattleRulesEditorWindow.Open();
             EditorGUI.BeginChangeCheck();
             switch (_tab)
             {
@@ -270,7 +253,11 @@ namespace Moba.Editor
             }
         }
 
-        private void OnFocus() => ReadGraphReferences();
+        private void OnFocus()
+        {
+            ReadList();
+            ReadGraphReferences();
+        }
 
         protected override string ValidateDraft()
         {
@@ -290,16 +277,20 @@ namespace Moba.Editor
             }
         }
 
-        private void DrawConfig()
+        private void DrawInspector()
         {
-            EditorGUILayout.Space();
+            EditorGUI.BeginChangeCheck();
             EditorGUILayout.LabelField(nameof(AbilityConfig), EditorStyles.boldLabel);
             using (new EditorGUI.DisabledScope(true)) EditorGUILayout.IntField("id", _ability.Id);
             _ability.Name = EditorGUILayout.TextField("name", _ability.Name);
             BattleRuleFields.SkillTags("tags", ref _ability.Tags, useNames: true);
             EditorGUILayout.LabelField("description");
             _ability.Description = EditorGUILayout.TextArea(_ability.Description, EditorStyles.textArea, GUILayout.MinHeight(58));
-            EditorGUILayout.Space();
+            if (EditorGUI.EndChangeCheck()) SetDirty(true);
+        }
+
+        private void DrawConfig()
+        {
             if (_ability.IsBasicAttack)
             {
                 EditorGUILayout.LabelField(nameof(AbilityType), nameof(AbilityType.BasicAttack));

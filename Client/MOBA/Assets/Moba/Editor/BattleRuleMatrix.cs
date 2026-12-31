@@ -100,6 +100,16 @@ namespace Moba.Editor
 
         internal void Label(int row, string title) => GUI.Label(Cell(row, -1), title, Center);
 
+        internal bool SelectRow(int row, string title, bool selected)
+        {
+            var rect = Cell(row, -1, selected ? Highlight : default);
+            EditorGUIUtility.AddCursorRect(rect, MouseCursor.Link);
+            bool changed = GUI.changed;
+            bool clicked = GUI.Button(rect, title, selected ? Heading : Center);
+            GUI.changed = changed;
+            return clicked;
+        }
+
         private void Empty(int row, int col) => GUI.Label(Cell(row, col),
             new GUIContent("—", "只有进入动作阶段时才处理已有移动，待处理意图不控制移动。"), EditorStyles.centeredGreyMiniLabel);
 
@@ -157,15 +167,15 @@ namespace Moba.Editor
             _ => default
         };
 
+        internal static string[] IntentChoices(BattleOperation operation) =>
+            Enum.GetNames(typeof(BattleIntentConflict)).Where(name =>
+                IntentRuleConfig.Supports(operation, Enum.Parse<BattleIntentConflict>(name))).ToArray();
+
         // 使用 Unity 的 Popup 保留键盘和菜单操作，只替换折叠时的绘制样式。
         private string Select<T>(int row, int col, string value) where T : struct, Enum
         {
-            var choices = Enum.GetNames(typeof(T));
-            if (typeof(T) == typeof(BattleIntentConflict))
-            {
-                choices = choices.Where(name => IntentRuleConfig.Supports((BattleOperation)col,
-                    Enum.Parse<BattleIntentConflict>(name))).ToArray();
-            }
+            var choices = typeof(T) == typeof(BattleIntentConflict)
+                ? IntentChoices((BattleOperation)col) : Enum.GetNames(typeof(T));
             int index = Array.IndexOf(choices, value);
             var rect = Cell(row, col, Tint(value));
             EditorGUIUtility.AddCursorRect(rect, MouseCursor.Link);
@@ -336,15 +346,7 @@ namespace Moba.Editor
             {
                 var row = rules.StatusRules[i];
                 string name = Title(row.Status);
-                var rect = grid.Cell(i, -1, selected == i ? Highlight : default);
-                EditorGUIUtility.AddCursorRect(rect, MouseCursor.Link);
-                // 切换详情不应把配置标记为已修改。
-                bool changed = GUI.changed;
-                if (GUI.Button(rect, name, selected == i ? Heading : Center))
-                {
-                    selected = i;
-                }
-                GUI.changed = changed;
+                if (grid.SelectRow(i, name, selected == i)) selected = i;
                 for (int j = 0; j < Blocks.Length; j++)
                 {
                     if (grid.Check(i, j, ref row.Block, Blocks[j], $"{name} · 禁止{Title(Blocks[j])}"))

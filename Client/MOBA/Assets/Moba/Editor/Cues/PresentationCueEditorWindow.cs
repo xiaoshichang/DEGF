@@ -15,10 +15,10 @@ namespace Moba.Editor
     {
         [SerializeField] private PresentationCueCatalog _draft;
         [SerializeField] private int _index;
-        private Vector2 _list, _scroll;
+        private readonly EditorColumns _columns = new();
+        private GameplayCueEvent _phase;
+        private int _action = -1;
         private SerializedObject _serialized;
-        private string _filter = "";
-        private GUIStyle _cueButton;
 
         internal static PresentationCueCatalog Catalog =>
             AssetDatabase.LoadAssetAtPath<PresentationCueCatalog>("Assets/" + PresentationCueCatalog.AssetPath);
@@ -31,16 +31,16 @@ namespace Moba.Editor
             var window = GetWindow<PresentationCueEditorWindow>("表现 Cue");
             if (!string.IsNullOrEmpty(id))
             {
-                window._filter = "";
+                window._columns.Reveal();
                 window._index = Array.FindIndex(window._draft.Cues, cue => cue.Id == id);
-                window._scroll = default;
+                window._action = -1;
             }
             window.Focus();
         }
 
         private void OnEnable()
         {
-            minSize = new Vector2(720, 410);
+            minSize = new Vector2(960, 460);
             saveChangesMessage = "保存表现 Cue 目录的修改？";
             if (_draft == null)
             {
@@ -59,6 +59,9 @@ namespace Moba.Editor
                 DestroyImmediate(_draft);
             }
             _draft = Instantiate(Catalog);
+            _index = Mathf.Clamp(_index, 0, Math.Max(0, _draft.Cues.Length - 1));
+            _action = -1;
+            _columns.Reveal();
             BindDraft();
             hasUnsavedChanges = false;
         }
@@ -141,8 +144,10 @@ namespace Moba.Editor
                     Undo.RecordObject(_draft, "Add cue");
                     _index = _draft.Cues.Length;
                     ArrayUtility.Add(ref _draft.Cues, new GameplayCueConfig { Id = "Cue.New" });
-                    _filter = "";
+                    _columns.Reveal();
+                    _action = -1;
                     hasUnsavedChanges = true;
+                    GUIUtility.ExitGUI();
                 }
                 if (GUILayout.Button("定位资源", EditorStyles.toolbarButton))
                 {
@@ -161,53 +166,72 @@ namespace Moba.Editor
             }
             _serialized.Update();
             using var body = new EditorGUILayout.HorizontalScope();
-            using (new EditorGUILayout.VerticalScope(GUILayout.Width(252)))
-            {
-                _filter = EditorGUILayout.TextField(_filter, EditorStyles.toolbarSearchField);
-                using var list = new EditorGUILayout.ScrollViewScope(_list);
-                _list = list.scrollPosition;
-                _cueButton ??= new GUIStyle(GUI.skin.button) { alignment = TextAnchor.MiddleLeft };
-                for (int i = 0; i < _draft.Cues.Length; ++i)
-                {
-                    string id = _draft.Cues[i].Id ?? "";
-                    if (id.IndexOf(_filter, StringComparison.OrdinalIgnoreCase) < 0)
-                    {
-                        continue;
-                    }
-                    if (GUILayout.Toggle(i == _index, id, _cueButton) && _index != i)
-                    {
-                        GUI.FocusControl(null);
-                        _index = i;
-                        _scroll = default;
-                    }
-                }
-            }
-            using var view = new EditorGUILayout.ScrollViewScope(_scroll);
-            _scroll = view.scrollPosition;
-            if (_index >= 0 && _index < _draft.Cues.Length)
-            {
-                var selected = _serialized.FindProperty("Cues").GetArrayElementAtIndex(_index);
-                EditorGUILayout.PropertyField(selected.FindPropertyRelative("Id"));
-                EditorGUILayout.PropertyField(selected.FindPropertyRelative(nameof(GameplayCueConfig.InstancingPolicy)),
-                    new GUIContent("Buff 实例策略", "PerInstance 每个 Buff 独立播放。PerOwner 同一持有者共享一份，最后一个来源消失时结束。"));
-                EditorGUILayout.HelpBox("瞬时回调需填写 Duration。WhileActive 的负 Start 从结束时间倒推。PlayAnimation、CameraShake 和 SetMaterialProperty 请选择英雄挂点。", MessageType.Info);
-                foreach (var phase in Phases)
-                {
-                    DrawActions(selected, phase);
-                }
-                if (GUILayout.Button("删除 Cue") && EditorUtility.DisplayDialog("删除 Cue", _draft.Cues[_index].Id, "删除", "取消"))
-                {
-                    _serialized.FindProperty("Cues").DeleteArrayElementAtIndex(_index--);
-                }
-            }
+            _columns.List(position.width, "Cue ID", DrawList);
+            if (_index < 0 || _index >= _draft.Cues.Length) return;
+            _columns.Main(DrawMain);
+            _columns.Inspector(position.width, DrawInspector);
             if (_serialized.ApplyModifiedProperties())
             {
                 hasUnsavedChanges = true;
             }
-            if (_draft.Validate() is string error)
+        }
+
+        private SerializedProperty Selected => _serialized.FindProperty("Cues").GetArrayElementAtIndex(_index);
+
+        private void DrawList()
+        {
+            for (int i = 0; i < _draft.Cues.Length; ++i)
             {
-                EditorGUILayout.HelpBox(error, MessageType.Error);
+                if (!_columns.Item(_draft.Cues[i].Id ?? "", i == _index)) continue;
+                _index = i;
+                _action = -1;
+                _columns.ResetContent();
+                GUIUtility.ExitGUI();
             }
+        }
+
+        private void DrawMain()
+        {
+            EditorGUILayout.LabelField(_draft.Cues[_index].Id, EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("选择动作，在右侧编辑参数。", EditorStyles.miniLabel);
+            var selected = Selected;
+            foreach (var phase in Phases) DrawActions(selected, phase);
+        }
+
+        private void DrawInspector()
+        {
+            var selected = Selected;
+            EditorGUILayout.PropertyField(selected.FindPropertyRelative("Id"));
+            EditorGUILayout.PropertyField(selected.FindPropertyRelative(nameof(GameplayCueConfig.InstancingPolicy)),
+                new GUIContent("Buff 实例策略", "PerInstance 每个 Buff 独立播放。PerOwner 同一持有者共享一份，最后一个来源消失时结束。"));
+            if (_action >= 0)
+            {
+                var actions = selected.FindPropertyRelative(_phase.ToString());
+                if (_action < actions.arraySize)
+                {
+                    EditorGUILayout.Space();
+                    EditorGUILayout.LabelField($"{_phase}   #{_action + 1}", EditorStyles.boldLabel);
+                    DrawAction(actions.GetArrayElementAtIndex(_action));
+                }
+            }
+            EditorGUILayout.HelpBox("瞬时回调需填写 Duration。WhileActive 的负 Start 从结束时间倒推。PlayAnimation、CameraShake 和 SetMaterialProperty 请选择英雄挂点。", MessageType.Info);
+            if (_draft.Validate() is string error) EditorGUILayout.HelpBox(error, MessageType.Error);
+            if (GUILayout.Button("删除 Cue") && EditorUtility.DisplayDialog("删除 Cue", _draft.Cues[_index].Id, "删除", "取消"))
+            {
+                var cues = _serialized.FindProperty("Cues");
+                cues.DeleteArrayElementAtIndex(_index);
+                _index = Math.Min(_index, cues.arraySize - 1);
+                _action = -1;
+                _columns.Reveal();
+            }
+        }
+
+        private void SelectAction(GameplayCueEvent phase, int index)
+        {
+            _phase = phase;
+            _action = index;
+            _columns.ResetInspector();
+            GUI.FocusControl(null);
         }
 
         private static readonly GameplayCueEvent[] Phases = (GameplayCueEvent[])Enum.GetValues(typeof(GameplayCueEvent));
@@ -227,7 +251,7 @@ namespace Moba.Editor
             var actions = selected.FindPropertyRelative(key);
             EditorGUILayout.Space();
             EditorGUILayout.LabelField($"{key}   ({actions.arraySize})", EditorStyles.boldLabel);
-            EditorGUILayout.LabelField(hint, EditorStyles.miniLabel);
+            EditorGUILayout.LabelField(hint, EditorStyles.wordWrappedMiniLabel);
             for (int i = 0; i < actions.arraySize; ++i)
             {
                 using var box = new EditorGUILayout.VerticalScope(EditorStyles.helpBox);
@@ -235,12 +259,14 @@ namespace Moba.Editor
                 var type = item.FindPropertyRelative(nameof(CueAction.Type));
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    item.isExpanded = EditorGUILayout.Foldout(item.isExpanded, $"#{i + 1}", true);
+                    bool active = _action == i && _phase == phase;
+                    if (GUILayout.Toggle(active, $"#{i + 1}   编辑", EditorStyles.miniButton, GUILayout.Width(68)) && !active)
+                        SelectAction(phase, i);
                     int choice = EditorGUILayout.Popup(type.enumValueIndex, ActionNames, GUILayout.MinWidth(155));
                     if (choice != type.enumValueIndex)
                     {
                         type.enumValueIndex = choice;
-                        item.isExpanded = true;
+                        SelectAction(phase, i);
                         var next = (CueActionType)choice;
                         // Unity 会序列化隐藏字段，切换类型时清除不再使用的资源依赖。
                         if (next is not (CueActionType.PlayEffect or CueActionType.CustomAction))
@@ -268,65 +294,15 @@ namespace Moba.Editor
                     if (i > 0 && GUILayout.Button("上移", GUILayout.Width(44)))
                     {
                         actions.MoveArrayElement(i, i - 1);
+                        SelectAction(phase, i - 1);
                         break;
                     }
                     if (GUILayout.Button("移除", GUILayout.Width(44)))
                     {
                         actions.DeleteArrayElementAtIndex(i);
+                        if (_phase == phase && _action >= i) _action = _action == i ? -1 : _action - 1;
                         break;
                     }
-                }
-                if (!item.isExpanded)
-                {
-                    continue;
-                }
-                var kind = (CueActionType)type.enumValueIndex;
-                void Field(string name) => EditorGUILayout.PropertyField(item.FindPropertyRelative(name));
-                var anchor = item.FindPropertyRelative(nameof(CueAction.Anchor));
-                anchor.enumValueIndex = EditorGUILayout.Popup("Anchor", anchor.enumValueIndex, AnchorNames);
-                bool attached = (CueAnchor)anchor.enumValueIndex is CueAnchor.Caster or CueAnchor.Owner or CueAnchor.Target;
-                if (attached && kind is not (CueActionType.CameraShake or CueActionType.PlayAnimation))
-                {
-                    Field(nameof(CueAction.Socket));
-                }
-                Field(nameof(CueAction.Start));
-                Field(nameof(CueAction.Duration));
-                if (kind != CueActionType.SetMaterialProperty)
-                {
-                    Field(nameof(CueAction.Speed));
-                }
-                switch (kind)
-                {
-                    case CueActionType.PlayEffect:
-                    case CueActionType.CustomAction:
-                        Field(nameof(CueAction.Prefab));
-                        Field(nameof(CueAction.EnemyPrefab));
-                        Field(nameof(CueAction.Offset));
-                        Field(nameof(CueAction.Rotation));
-                        Field(nameof(CueAction.Scale));
-                        Field(nameof(CueAction.AlignRotation));
-                        Field(nameof(CueAction.ScaleByRadius));
-                        break;
-                    case CueActionType.PlaySound:
-                        Field(nameof(CueAction.Sound));
-                        Field(nameof(CueAction.Volume));
-                        Field(nameof(CueAction.SpatialBlend));
-                        Field(nameof(CueAction.Loop));
-                        Field(nameof(CueAction.Offset));
-                        Field(nameof(CueAction.AlignRotation));
-                        break;
-                    case CueActionType.CameraShake:
-                        Field(nameof(CueAction.Amplitude));
-                        Field(nameof(CueAction.Frequency));
-                        break;
-                    case CueActionType.PlayAnimation:
-                        Field(nameof(CueAction.Clip));
-                        Field(nameof(CueAction.Loop));
-                        break;
-                    case CueActionType.SetMaterialProperty:
-                        Field(nameof(CueAction.Property));
-                        Field(nameof(CueAction.Value));
-                        break;
                 }
             }
             if (!GUILayout.Button($"添加 {key} 动作"))
@@ -340,8 +316,60 @@ namespace Moba.Editor
             ArrayUtility.Add(ref list, new CueAction());
             typeof(GameplayCueConfig).GetField(key).SetValue(cue, list);
             _serialized.Update();
-            actions.GetArrayElementAtIndex(list.Length - 1).isExpanded = true;
+            SelectAction(phase, list.Length - 1);
             hasUnsavedChanges = true;
+        }
+
+        private static void DrawAction(SerializedProperty item)
+        {
+            var kind = (CueActionType)item.FindPropertyRelative(nameof(CueAction.Type)).enumValueIndex;
+            void Field(string name) => EditorGUILayout.PropertyField(item.FindPropertyRelative(name));
+            var anchor = item.FindPropertyRelative(nameof(CueAction.Anchor));
+            anchor.enumValueIndex = EditorGUILayout.Popup("Anchor", anchor.enumValueIndex, AnchorNames);
+            bool attached = (CueAnchor)anchor.enumValueIndex is CueAnchor.Caster or CueAnchor.Owner or CueAnchor.Target;
+            if (attached && kind is not (CueActionType.CameraShake or CueActionType.PlayAnimation))
+            {
+                Field(nameof(CueAction.Socket));
+            }
+            Field(nameof(CueAction.Start));
+            Field(nameof(CueAction.Duration));
+            if (kind != CueActionType.SetMaterialProperty)
+            {
+                Field(nameof(CueAction.Speed));
+            }
+            switch (kind)
+            {
+                case CueActionType.PlayEffect:
+                case CueActionType.CustomAction:
+                    Field(nameof(CueAction.Prefab));
+                    Field(nameof(CueAction.EnemyPrefab));
+                    Field(nameof(CueAction.Offset));
+                    Field(nameof(CueAction.Rotation));
+                    Field(nameof(CueAction.Scale));
+                    Field(nameof(CueAction.AlignRotation));
+                    Field(nameof(CueAction.ScaleByRadius));
+                    break;
+                case CueActionType.PlaySound:
+                    Field(nameof(CueAction.Sound));
+                    Field(nameof(CueAction.Volume));
+                    Field(nameof(CueAction.SpatialBlend));
+                    Field(nameof(CueAction.Loop));
+                    Field(nameof(CueAction.Offset));
+                    Field(nameof(CueAction.AlignRotation));
+                    break;
+                case CueActionType.CameraShake:
+                    Field(nameof(CueAction.Amplitude));
+                    Field(nameof(CueAction.Frequency));
+                    break;
+                case CueActionType.PlayAnimation:
+                    Field(nameof(CueAction.Clip));
+                    Field(nameof(CueAction.Loop));
+                    break;
+                case CueActionType.SetMaterialProperty:
+                    Field(nameof(CueAction.Property));
+                    Field(nameof(CueAction.Value));
+                    break;
+            }
         }
 
         private static string Select(string key, string id, PresentationCueCatalog catalog)

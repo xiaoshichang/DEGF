@@ -383,10 +383,12 @@ MOBA 自行维护插件、场景和 UI，避免引用 MMO 的 `Demo.*` 类型和
 
 [AbilityInstanceHandler](../Client/MOBA/Assets/Moba/Scripts/Moba.Shared.Battle/Systems/Ability/AbilityInstanceHandler.cs) 推进普攻和配置了节点图的主动技能。动作流程负责扣蓝、登记槽位冷却和出手提交。普通复活保留冷却。
 
-在 Unity 的 **MOBA → 英雄编辑器** 打开[英雄窗口](../Client/MOBA/Assets/Moba/Editor/HeroEditorWindow.cs)，按 ID、名字或职业搜索。右侧依次显示头像与模型、英雄信息、基础信息、移动、普通攻击和技能槽。普通攻击栏编辑射程、间隔和前摇。在技能槽中选择或编辑 `BasicAttack`，技能编辑器中的 `recoverySeconds` 控制后摇，追踪弹节点的 `speed` 控制弹速。
+MOBA 编辑器使用三栏布局。左侧按 ID 或名称筛选并切换条目，中间编辑当前内容，右侧 Inspector 显示选中条目的属性。全局战斗规则按规则键选择。场景编辑器列出地形实例，战斗回放按实体 ID 选择英雄。
+
+在 Unity 的 **MOBA → 英雄编辑器** 打开[英雄窗口](../Client/MOBA/Assets/Moba/Editor/HeroEditorWindow.cs)，按 ID、名字或职业搜索。中间编辑头像、模型和技能槽，右侧编辑英雄信息、基础属性、移动和普通攻击。普通攻击栏编辑射程、间隔和前摇。在技能槽中选择或编辑 `BasicAttack`，技能编辑器中的 `recoverySeconds` 控制后摇，追踪弹节点的 `speed` 控制弹速。
 
 - 点击槽位中的“选择技能”打开[技能选择器](../Client/MOBA/Assets/Moba/Editor/AbilityPicker.cs)。仅按 ID、名称和描述模糊搜索，可用空格组合关键词。例如“贯箭”可匹配“贯阵神箭”。点击结果或用方向键和回车确认，Esc 取消。更换槽位后在英雄窗口保存。
-- 点击槽位的“编辑技能”直达[技能编辑器](../Client/MOBA/Assets/Moba/Editor/AbilityEditorWindow.cs)，也可从 **MOBA → 技能编辑器** 打开。在左侧切换页签，右侧编辑当前页。配置字段沿用 JSON 键名，枚举选项保留代码原名，例如 `manaCostTiming` 的 `WindupStart` 和 `WindupEnd`。“基础配置”可编辑名称、描述、法力、前后摇、冷却和充能，可分别选择扣蓝时机和冷却起算时机。在“操作方式”中编辑以上四项、施法距离与对应的几何尺寸。切换目标后，不兼容的值会保留并报错，手动修正后才能保存。“技能行为”页签编辑[技能节点图](#技能节点图)。
+- 点击槽位的“编辑技能”直达[技能编辑器](../Client/MOBA/Assets/Moba/Editor/AbilityEditorWindow.cs)，也可从 **MOBA → 技能编辑器** 打开。左侧选择技能 ID，在中间上方切换页签。右侧 Inspector 可编辑名称、标签和描述，进入技能行为页后显示选中节点或图的属性。配置字段沿用 JSON 键名，枚举选项保留代码原名，例如 `manaCostTiming` 的 `WindupStart` 和 `WindupEnd`。“基础配置”可编辑法力、前后摇、冷却和充能，可分别选择扣蓝时机和冷却起算时机。在“操作方式”中编辑以上四项、施法距离与对应的几何尺寸。切换目标后，不兼容的值会保留并报错，手动修正后才能保存。“技能行为”页签编辑[技能节点图](#技能节点图)。
 - 两个窗口分别保存对应的 JSON，ID 与文件名固定。修改共享技能会影响所有引用它的英雄。技能保存后英雄窗口刷新预览，并保留正在编辑的英雄内容。若磁盘文件已被外部修改，需先重新加载。
 
 保存只更新源文件。客户端重新进入运行模式、服务端重启后加载新值，已发布的客户端需重新打包。
@@ -404,11 +406,11 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 - [幻身遁影](../Data/MOBA/Json/Ability/100602.json) 通过 [区域 10060201](../Data/MOBA/Json/Area/10060201.json) 定义替身。区域回调内的圆形查询省略半径时取当前区域半径。技能的 `shape` 仍用于施法指示器。
 - 技能图节点编号只供编辑和编译时解析连线、定位错误。运行时用配置 ID 找到定义，用局内实例 ID 区分多次创建。旧的内联弹道和区域配置需要迁移。
 
-**MOBA → 表现 Cue 编辑器** 维护共用的[特效目录](../Client/MOBA/Assets/Moba/Asb/SkillArt/Cues/PresentationCues.asset)。新增 Cue 后按需在 `OnActive`、`WhileActive`、`Executed`、`Removed` 中添加和排列动作。飞行拖尾用 `WhileActive → PlayEffect`，命中火花用 `Executed → PlayEffect`。选择 Prefab 并保存目录，再回技能编辑器绑定并保存技能。删除或改名时，先在引用它的技能、Buff 和状态规则中解除绑定。各触发时机、挂点和播放时钟见[技能特效](MobaPresentation.md#技能特效)。
+**MOBA → 表现 Cue 编辑器** 维护共用的[特效目录](../Client/MOBA/Assets/Moba/Asb/SkillArt/Cues/PresentationCues.asset)。新增 Cue 后按需在 `OnActive`、`WhileActive`、`Executed`、`Removed` 中添加和排列动作。点击动作编号旁的“编辑”，在右侧 Inspector 设置该动作的挂点、时长和资源。飞行拖尾用 `WhileActive → PlayEffect`，命中火花用 `Executed → PlayEffect`。选择 Prefab 并保存目录，再回技能编辑器绑定并保存技能。删除或改名时，先在引用它的技能、Buff 和状态规则中解除绑定。各触发时机、挂点和播放时钟见[技能特效](MobaPresentation.md#技能特效)。
 
 ### 技能节点图
 
-在 **MOBA → 技能编辑器** 选择[贯阵神箭](../Data/MOBA/Json/Ability/100201.json)，再打开左侧的“技能行为”。
+在 **MOBA → 技能编辑器** 选择[贯阵神箭](../Data/MOBA/Json/Ability/100201.json)，再打开中间上方的“技能行为”。
 选中 `AbilityGraphConfig` 入口或画布空白处，在右侧声明局部变量。选中节点时，右侧显示该节点的属性。
 
 | 画布操作 | 效果 |
@@ -687,7 +689,7 @@ MOBA 独立维护模型、材质和动画。十张 512×512 头像取自各自�
 **MOBA → 战斗标签编辑器** 维护共享的 [BattleTags.json](../Data/MOBA/Json/BattleTags.json)。技能和战斗规则编辑器也可通过“管理标签”进入。
 
 - 词典按树保存。根节点放在 `tags` 数组中，下级节点放在各自父级的 `children` 数组中。每一级都要填写本级名称 `name` 和非空的 `description`。可选的 `displayName` 用于树、选择器和矩阵的短名称。
-- 左侧按路径、显示名称或说明搜索，悬停可查看完整说明。点击“新建根节点”或已有节点旁的“+”，逐级添加并填写说明。例如在 `Ability.Skill.Displacement` 下新增 `Dash`，只填写 `Dash`。编辑器预览完整路径，技能和规则仍使用完整路径。
+- 左侧按 ID、路径、显示名称或说明搜索，中间显示标签树。悬停可查看完整说明。点击“新建根节点”或已有节点旁的“+”，逐级添加并填写说明。例如在 `Ability.Skill.Displacement` 下新增 `Dash`，只填写 `Dash`。编辑器预览完整路径，技能和规则仍使用完整路径。
 - 右侧可编辑各级显示名称和说明、复制路径和 C# 成员名。根节点、父节点和叶节点均可直接赋予和查询。修改本级名称会连同子标签一起更新路径。删除前需先移除下级标签。
 - 重命名和删除标签只修改词典。使用旧路径的配置和 C# 代码需同步更新。
 - 修改先保留在窗口内。点击“保存并编译”会校验标签定义、写入词典并触发 Unity 编译。直接修改外部词典后，在窗口重新加载并点击“重新编译”。词典变化还需要重新编译服务端。技能引用已有标签只需改技能 JSON。

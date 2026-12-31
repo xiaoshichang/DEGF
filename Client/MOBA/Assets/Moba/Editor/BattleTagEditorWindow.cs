@@ -29,7 +29,7 @@ namespace Moba.Editor
         private BattleTagTree _tree;
         private SearchField _search;
         private string _error;
-        private Vector2 _scroll;
+        private readonly EditorColumns _columns = new();
 
         [MenuItem("MOBA/战斗标签编辑器")]
         internal static void Open() => GetWindow<BattleTagEditorWindow>("战斗标签编辑器");
@@ -59,7 +59,7 @@ namespace Moba.Editor
 
         private void OnEnable()
         {
-            minSize = new Vector2(720, 420);
+            minSize = new Vector2(990, 450);
             saveChangesMessage = "是否保存战斗标签并重新编译？";
             _search = new SearchField();
             _search.downOrUpArrowKeyPressed += () => _tree.SetFocusAndEnsureSelectedItem();
@@ -105,7 +105,7 @@ namespace Moba.Editor
         {
             _current = node;
             _selected = node.Name;
-            _scroll = default;
+            _columns.ResetInspector();
             EditorGUIUtility.editingTextField = false;
         }
 
@@ -229,20 +229,27 @@ namespace Moba.Editor
             }
             using (new EditorGUILayout.HorizontalScope())
             {
-                using (new EditorGUILayout.VerticalScope(GUILayout.Width(Mathf.Clamp(position.width * 0.42f, 295, 440))))
-                    DrawTree();
-                using (var view = new EditorGUILayout.ScrollViewScope(_scroll))
-                {
-                    _scroll = view.scrollPosition;
-                    using var panel = new EditorGUILayout.VerticalScope(new GUIStyle { padding = new RectOffset(12, 14, 12, 12) });
-                    DrawDetails(_current);
-                }
+                _columns.List(position.width, "标签 ID", DrawList);
+                using (new EditorGUILayout.VerticalScope(GUILayout.ExpandWidth(true))) DrawTree();
+                _columns.Inspector(position.width, () => DrawDetails(_current));
             }
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
                 GUILayout.Label($"{_nodes.Length} 个标签", EditorStyles.miniLabel);
                 GUILayout.FlexibleSpace();
                 GUILayout.Label("保存会重新编译 Unity 脚本，服务端需单独编译。", EditorStyles.miniLabel);
+            }
+        }
+
+        private void DrawList()
+        {
+            foreach (var node in _nodes)
+            {
+                string title = node.Definition.Title;
+                if (!_columns.Item($"{node.Id}   {title}\n{node.Name}", node == _current, node.Name + "\n" + node.Definition.Description)) continue;
+                SelectNode(node);
+                _tree.Reveal(node);
+                GUIUtility.ExitGUI();
             }
         }
 
@@ -308,6 +315,7 @@ namespace Moba.Editor
                 }
                 GUILayout.Label(entry.Name, new GUIStyle(EditorStyles.boldLabel) { fontSize = 17 }, GUILayout.Height(26), GUILayout.MinWidth(80));
             }
+            CopyRow("标签 ID", node.Id.ToString());
             CopyRow("完整路径", node.Name);
             CopyRow("C# 成员", "BattleTags." + node.Name.Replace('.', '_'));
             EditorGUILayout.Space(8);

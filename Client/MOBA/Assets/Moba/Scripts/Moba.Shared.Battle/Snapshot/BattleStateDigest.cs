@@ -250,6 +250,7 @@ namespace Moba.Battle
                 Number("Health", unit.Resources.CurrentHealth);
                 Add("Life.State", (byte)unit.Life.State);
                 Number("Life.RespawnTime", unit.Life.RespawnTime.Raw);
+                Number("Life.ReviveHealthRatio", unit.Life.ReviveHealthRatio.Raw);
                 Add("Life.Killer", unit.Life.LastDeath?.Context.Instigator.Value ?? 0);
                 Add("Shield.LastHandle", unit.Shield.LastHandle);
                 Number("Shield.Count", unit.Shield.Shields.Count);

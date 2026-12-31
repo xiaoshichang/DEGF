@@ -294,8 +294,8 @@ namespace Moba.Battle
         internal bool Complete(in BattleEntityAttributeValues basis, ulong frameID)
         {
             SyncAttributes.MoveSpeed = Movement.Speed;
-            bool dead = LifeState == BattleLifeState.Dead;
-            if (LifeState == BattleLifeState.PendingDeath || dead != (Health == 0) || dead != (CurrentAnimation.Type == BattleAnimationType.Death)
+            bool dead = LifeState is BattleLifeState.Dead or BattleLifeState.Reviving;
+            if (!dead && LifeState != BattleLifeState.Alive || dead != (Health == 0) || dead != (CurrentAnimation.Type == BattleAnimationType.Death)
                 || PhysicalShield < 0 || MagicalShield < 0 || UniversalShield < 0)
             {
                 return false;

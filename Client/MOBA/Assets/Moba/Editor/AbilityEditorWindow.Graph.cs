@@ -615,6 +615,10 @@ namespace Moba.Editor
                 node.Source = Buff == null ? "AreaTarget" : "Owner";
                 node.Team = nameof(BattleTargetRelation.Enemy);
             }
+            if (kind == AbilityNodeKind.Cleanse)
+            {
+                node.Source = "Target1";
+            }
             if (kind == AbilityNodeKind.Wait)
             {
                 node.Duration = 0.2;
@@ -656,7 +660,7 @@ namespace Moba.Editor
             {
                 if (Buff != null && kind is AbilityNodeKind.Wait or AbilityNodeKind.Channel or AbilityNodeKind.Dash or AbilityNodeKind.CreateProjectile
                     or AbilityNodeKind.ForEachEnemyInCircle or AbilityNodeKind.ForEachEnemyInSector or AbilityNodeKind.ResetCooldown or AbilityNodeKind.ResetAttack or AbilityNodeKind.CreateArea
-                    or AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff or AbilityNodeKind.Blink)
+                    or AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff or AbilityNodeKind.Cleanse or AbilityNodeKind.Blink)
                 {
                     continue;
                 }
@@ -986,6 +990,7 @@ namespace Moba.Editor
                     AbilityNodeKind.VectorLength => "{Output} ← {Source}.Length",
                     AbilityNodeKind.ForEachEnemyInSector => "CastVector → {Output} · {DistanceOutput}",
                     AbilityNodeKind.ResetCooldown => "自身 · 间隔 {MinInterval} s",
+                    AbilityNodeKind.Cleanse => "净化 · {Source}",
                     AbilityNodeKind.Heal => "{Source} · 治疗\n{Expression}",
                     AbilityNodeKind.Damage => "{Source} · {DamageType}\n{Expression}",
                     AbilityNodeKind.AddShield => "{ShieldType} · {Expression}",

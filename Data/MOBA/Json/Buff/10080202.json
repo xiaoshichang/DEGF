@@ -1,0 +1,33 @@
+{
+  "id": 10080202,
+  "name": "刮骨疗毒·魔法盾",
+  "duration": 3,
+  "graph": {
+    "inputs": [
+      {
+        "name": "Amount",
+        "type": "Number"
+      }
+    ],
+    "buffCreateSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "AddShield",
+        "x": 304,
+        "y": 24,
+        "shieldType": "Magical",
+        "expression": "Input.Amount",
+        "onBreak": 2
+      },
+      {
+        "id": 2,
+        "type": "RemoveSelf",
+        "x": 590,
+        "y": 24
+      }
+    ]
+  }
+}

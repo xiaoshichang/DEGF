@@ -1,0 +1,21 @@
+{
+  "id": 10080301,
+  "name": "回生灵幡·移速光环",
+  "duration": 8,
+  "graph": {
+    "buffCreateSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "AddModifier",
+        "x": 304,
+        "y": 24,
+        "attribute": "MoveSpeed",
+        "operation": "StrongestAdditive",
+        "expression": "0.15"
+      }
+    ]
+  }
+}

@@ -17,7 +17,7 @@ namespace Moba.Battle
                 }
                 unit.Shield.Expire(now);
                 unit.Life.Expire(now);
-                if (unit is BattleHero hero && hero.Life.State == BattleLifeState.Dead && now >= hero.Life.RespawnTime)
+                if (unit is BattleHero hero && hero.Life.State is (BattleLifeState.Dead or BattleLifeState.Reviving) && now >= hero.Life.RespawnTime)
                 {
                     Respawn(hero);
                 }
@@ -27,14 +27,18 @@ namespace Moba.Battle
         internal static void Respawn(BattleHero hero)
         {
             var battle = hero.Battle;
-            var spawn = battle.GetSystem<BattleInitDataSystem>().Heroes[hero.Seat.SeatId - 1];
             battle.Events.Add(new BattleEvent(BattleEventType.Respawn, hero.Id, 0));
-            hero.Transform.SetPosition(spawn.SpawnPosition);
-            hero.Transform.Direction = spawn.SpawnDirection;
+            var ratio = hero.Life.ReviveHealthRatio;
+            if (hero.Life.State == BattleLifeState.Dead)
+            {
+                var spawn = battle.GetSystem<BattleInitDataSystem>().Heroes[hero.Seat.SeatId - 1];
+                hero.Transform.SetPosition(spawn.SpawnPosition);
+                hero.Transform.Direction = spawn.SpawnDirection;
+            }
             hero.Movement.LastChaseFailure = BattleChaseFailure.None;
             hero.Life.Revive();
             hero.Collision.SetEnabled(true);
-            hero.Resources.Refill();
+            hero.Resources.Refill(ratio);
         }
     }
 }

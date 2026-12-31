@@ -22,5 +22,5 @@
     {"op": "complete"},
     {"op": "state", "as": "resolved"}
   ],
-  "checks": {"castReceipt": {"result": "Accepted", "status": "Ready"}, "ally": 2, "self": 1, "none": null, "resolved": {"target": {"unit": 1}}}
+  "checks": {"castReceipt": {"result": "Accepted", "status": "Ready"}, "ally": 2, "self": 1, "none": null, "resolved": {"phase": "Windup", "actionSlot": "Skill1", "actionTarget": 1}}
 }

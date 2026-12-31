@@ -42,7 +42,7 @@ namespace Moba.Share.Data
             {
                 var parts = key.Split('.');
                 return (Enum.Parse<AbilityType>(parts[0]), Enum.Parse<AbilityPhase>(parts[1]));
-            }), Priority, Enum.Parse<ForcedBehavior>(Behavior));
+            }), Priority, Enum.Parse<ForcedBehavior>(Behavior), Dispellable);
 
         internal static void ValidateAll(StatusRuleConfig[] rows)
         {

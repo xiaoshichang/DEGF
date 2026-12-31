@@ -127,6 +127,19 @@ namespace Moba.Battle
                 inputs, cast.SearchRange, cast.Instance);
         }
 
+        // 重新获得光环时只沿用施加者、区域和原输入，层数和局部变量从新实例开始。
+        internal BuffGraph(BuffGraph previous)
+        {
+            Definition = previous.Definition;
+            Binding = previous.Binding;
+            Area = previous.Area;
+            var source = previous.Context;
+            var inputs = new GraphValue[source.Input.Count];
+            for (int i = 0; i < inputs.Length; ++i) inputs[i] = source.Input[i];
+            Context = new BuffContext(Definition.Variables, Definition.Inputs, source.Caster, source.Owner,
+                source.Origin, inputs, source.SearchRange, source.OwnerAbility);
+        }
+
         private bool Invoke(BuffCallback entry, IBuffEvent data = null)
         {
             bool success;
@@ -387,7 +400,7 @@ namespace Moba.Battle
         // 先判免控和韧性，再创建或刷新整份 Buff。控制打断举盾等动作后，既定到期时间保持不变。
         private static FixedPoint Duration(BattleUnit owner, BuffGraphDefinition data)
         {
-            if (data.Control.HasValue && owner.Controls.IsImmune)
+            if (data.Control is BattleStatusKind control && owner.Controls.Rejects(control))
             {
                 return 0;
             }
@@ -396,6 +409,8 @@ namespace Moba.Battle
 
         internal void Apply(BattleUnit owner, BuffGraph graph, FixedPoint now)
         {
+            // 同一轮结算中，先前的致死伤害可能已经消耗了刚进入的区域。
+            if (graph.Area != null && !graph.Area.Members.Contains(owner.Id)) return;
             var cast = graph.Context.Cast;
             if (graph.Binding == BuffLifetimeBinding.Action && (cast.Caster.Action.Instance?.Context != cast ||
                 cast.Caster.Action.Current.Phase is not (AbilityPhase.Holding or AbilityPhase.Dashing)))
@@ -405,7 +420,7 @@ namespace Moba.Battle
             var duration = Duration(owner, graph.Definition);
             if (duration <= 0)
             {
-                if (owner.Controls.IsImmune)
+                if (graph.Definition.Control is BattleStatusKind control && owner.Controls.Rejects(control))
                 {
                     graph.Area?.Pending.Add((owner, graph));
                 }
@@ -480,6 +495,22 @@ namespace Moba.Battle
                         break;
                     }
                 }
+            }
+        }
+
+        internal void Cleanse(BattleUnit owner)
+        {
+            owner.Controls.DispelManual();
+            for (int i = _active.Count - 1; i >= 0; --i)
+            {
+                var buff = _active[i];
+                if (buff.Owner != owner || !(buff.ControlRule?.Dispellable ?? buff.Data.Tags.HasTag(BattleTags.State_Dispellable)))
+                {
+                    continue;
+                }
+                // 仍在区域内时，免疫结束后恢复该来源，不重复触发整个 OnEnter。
+                buff.Graph.Area?.Pending.Add((owner, new BuffGraph(buff.Graph)));
+                RemoveAt(i, BuffRemoveReason.Dispelled);
             }
         }
 

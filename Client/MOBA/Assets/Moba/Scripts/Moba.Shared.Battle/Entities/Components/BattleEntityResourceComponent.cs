@@ -79,8 +79,14 @@ namespace Moba.Battle
             return true;
         }
 
-        internal void Refill()
+        internal void Refill(FixedPoint reviveHealthRatio)
         {
+            if (reviveHealthRatio > 0)
+            {
+                int health = Math.Max(1, (_attributes.MaxHealth.CurrentValue * reviveHealthRatio).ToInt());
+                _attributes.ApplyResourceChange(_attributes.Health, health, BattleResourceChangeReason.Respawn, null);
+                return;
+            }
             _attributes.ApplyResourceChange(_attributes.Health, MissingHealth, BattleResourceChangeReason.Respawn, null);
             _attributes.ApplyResourceChange(_attributes.Mana, MissingMana, BattleResourceChangeReason.Respawn, null);
         }

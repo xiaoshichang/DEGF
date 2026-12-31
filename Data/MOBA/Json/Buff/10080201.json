@@ -1,0 +1,11 @@
+{
+  "id": 10080201,
+  "name": "刮骨疗毒·免控",
+  "duration": 1,
+  "tags": [
+    "State.Immunity.DispellableControl"
+  ],
+  "presentation": {
+    "active": "Cue.Buff.Cleanse"
+  }
+}

@@ -197,7 +197,7 @@ namespace Moba.Battle
                 BattleAttributeId.MaxHealth or BattleAttributeId.AttackDamage or BattleAttributeId.AbilityPower
                     or BattleAttributeId.Armor or BattleAttributeId.MagicResist =>
                     op == BattleModifierOp.AddBase && value.Raw % FixedPoint.Scale == 0 && value >= int.MinValue && value <= int.MaxValue,
-                BattleAttributeId.MoveSpeed when op == BattleModifierOp.MultiplyAdditive => value >= 0 && value.Raw <= int.MaxValue,
+                BattleAttributeId.MoveSpeed when op is BattleModifierOp.MultiplyAdditive or BattleModifierOp.StrongestAdditive => value >= 0 && value.Raw <= int.MaxValue,
                 BattleAttributeId.MoveSpeed or BattleAttributeId.HealingReceivedMultiplier =>
                     op == BattleModifierOp.MultiplyCompound && value >= 0 && value <= 1,
                 BattleAttributeId.AttackRange => op == BattleModifierOp.AddBase && value.Raw is >= int.MinValue and <= int.MaxValue,

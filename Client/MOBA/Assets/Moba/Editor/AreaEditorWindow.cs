@@ -34,6 +34,8 @@ namespace Moba.Editor
             _item.ActivationDelay = EditorGUILayout.DoubleField("生效延迟（秒）", _item.ActivationDelay);
             _item.DestroyOnEnter = EditorGUILayout.Toggle("首次进入后销毁", _item.DestroyOnEnter);
             _item.MaxCount = EditorGUILayout.IntField("每人上限（0 不额外限制）", _item.MaxCount);
+            _item.ReviveDelay = EditorGUILayout.DoubleField("一次复起延迟（秒）", _item.ReviveDelay);
+            _item.ReviveHealthRatio = EditorGUILayout.DoubleField("复起生命比例", _item.ReviveHealthRatio);
             _item.AllyOnly = EditorGUILayout.Toggle("仅己方显示", _item.AllyOnly);
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("表现绑定", EditorStyles.boldLabel);

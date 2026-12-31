@@ -15,6 +15,18 @@ namespace Moba.Battle
         internal BuffInstance Active { get; private set; }
         internal bool HasForcedBehavior => _limits.Exists(rule => rule.Behavior != ForcedBehavior.None);
         public bool IsImmune => Unit.Buffs.HasTag(BattleTags.State_Immunity_Control);
+        internal bool Rejects(BattleStatusKind kind) => IsImmune ||
+            Rules[kind].Dispellable && Unit.Buffs.HasTag(BattleTags.State_Immunity_DispellableControl);
+
+        internal void DispelManual()
+        {
+            if (_manual.Count == 0) return;
+            foreach (var kind in new List<BattleStatusKind>(_manual))
+            {
+                if (Rules[kind].Dispellable) SetStatusActive(kind, false);
+            }
+        }
+
         public bool IsStatusActive(BattleStatusKind kind) =>
             Owner is BattleSummon summon && Owner.SimulationMode == BattleEntitySimulationMode.Proxy
                 ? (summon.ProxyFlags & (1u << (int)kind)) != 0 : _limits.Contains(Rules[kind]);
@@ -51,7 +63,7 @@ namespace Moba.Battle
             }
             if (active)
             {
-                if (!Unit.Life.IsAlive || IsImmune || !_manual.Add(kind))
+                if (!Unit.Life.IsAlive || Rejects(kind) || !_manual.Add(kind))
                 {
                     return;
                 }

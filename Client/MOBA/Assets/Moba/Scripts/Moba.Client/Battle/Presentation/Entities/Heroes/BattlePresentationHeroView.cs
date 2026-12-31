@@ -107,7 +107,7 @@ namespace Moba.Client
 
         internal Pose SamplePose(in BattleHeroState from, in BattleHeroState to, float alpha, float rotationAlpha)
         {
-            if ((from.LifeState == BattleLifeState.Dead || from.LastBlink != to.LastBlink) && alpha < 1)
+            if ((from.LifeState != BattleLifeState.Alive || from.LastBlink != to.LastBlink) && alpha < 1)
             {
                 return BattlePresentationPose.ToPose(from.Position, from.Direction);
             }
@@ -126,7 +126,7 @@ namespace Moba.Client
             ChannelRemaining = action.Phase is (AbilityPhase.Channeling or AbilityPhase.Charging) && action.CommandSeq != 0 && action.PhaseDuration > 0
                 ? Mathf.Clamp01(1 - (float)((seconds - BattleAttackSampling.StepTime(action.PhaseStartTime)) / action.PhaseDuration.ToDouble()))
                 : 0;
-            RespawnSeconds = state.LifeState == BattleLifeState.Dead
+            RespawnSeconds = state.LifeState != BattleLifeState.Alive
                 ? Mathf.Max(1, Mathf.CeilToInt((float)(state.RespawnTime.ToDouble() - seconds))) : 0;
         }
 

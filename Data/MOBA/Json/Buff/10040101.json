@@ -47,5 +47,8 @@
     "active": "Cue.Buff.Venom"
   },
   "maxStacks": 3,
-  "tickCount": 7
+  "tickCount": 7,
+  "tags": [
+    "State.Dispellable"
+  ]
 }

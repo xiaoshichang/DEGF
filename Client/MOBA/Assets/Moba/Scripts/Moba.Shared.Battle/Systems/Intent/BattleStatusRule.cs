@@ -17,6 +17,7 @@ namespace Moba.Battle
         public ForcedBehavior Behavior { get; }
         internal bool RequiresSource => Behavior == ForcedBehavior.Taunt;
         public int Priority { get; }
+        public bool Dispellable { get; }
         public bool BlockMove { get; }
         public bool BlockAttack { get; }
         public bool BlockSkill { get; }
@@ -25,10 +26,12 @@ namespace Moba.Battle
         private readonly HashSet<(AbilityType, AbilityPhase)> _interrupts;
 
         public BattleStatusRule(bool move, bool attack, bool skill, BattleTagContainer tags, BlockedIntentPolicy policy,
-            IEnumerable<(AbilityType, AbilityPhase)> interrupts, int priority = 0, ForcedBehavior behavior = ForcedBehavior.None)
+            IEnumerable<(AbilityType, AbilityPhase)> interrupts, int priority = 0, ForcedBehavior behavior = ForcedBehavior.None,
+            bool dispellable = false)
         {
             Behavior = behavior;
             Priority = priority;
+            Dispellable = dispellable;
             BlockMove = move;
             BlockAttack = attack;
             BlockSkill = skill;

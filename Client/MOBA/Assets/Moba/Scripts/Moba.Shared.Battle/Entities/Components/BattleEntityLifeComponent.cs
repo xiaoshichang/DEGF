@@ -4,7 +4,7 @@ using FixedNumerics;
 
 namespace Moba.Battle
 {
-    public enum BattleLifeState : byte { Alive, PendingDeath, Dead }
+    public enum BattleLifeState : byte { Alive, PendingDeath, Dead, Reviving }
 
     public readonly struct BattleDeathRecord
     {
@@ -28,6 +28,7 @@ namespace Moba.Battle
         [BattleProperty(BattlePropertyFlag.Sync)]
         public FixedPoint RespawnTime { get; private set; }
 
+        internal FixedPoint ReviveHealthRatio { get; private set; }
         public bool IsAlive => State == BattleLifeState.Alive;
         public BattleDamageResult LastDamage { get; internal set; }
         public BattleHealResult LastHeal { get; internal set; }
@@ -96,10 +97,21 @@ namespace Moba.Battle
 
         internal void MarkLethal(BattleEffectContext context, BattleDamageResult damage)
         {
-            Owner.Battle.Events.ReserveDeath();
-            State = BattleLifeState.PendingDeath;
-            _lethalSource = context;
-            _lethalDamage = damage;
+            var revival = Owner is BattleHero hero ? Owner.Battle.GetSystem<BattleAreaSystem>().ConsumeRevival(hero) : null;
+            if (revival != null)
+            {
+                State = BattleLifeState.Reviving;
+                RespawnTime = Owner.Battle.Time + revival.ReviveDelay;
+                ReviveHealthRatio = revival.ReviveHealthRatio;
+                Defenses.Clear();
+            }
+            else
+            {
+                Owner.Battle.Events.ReserveDeath();
+                State = BattleLifeState.PendingDeath;
+                _lethalSource = context;
+                _lethalDamage = damage;
+            }
             Owner.Battle.GetSystem<BattleSettlementSystem>().MarkLethal((BattleUnit)Owner);
         }
 
@@ -119,6 +131,7 @@ namespace Moba.Battle
         {
             State = BattleLifeState.Alive;
             RespawnTime = 0;
+            ReviveHealthRatio = 0;
         }
     }
 }

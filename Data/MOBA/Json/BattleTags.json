@@ -146,8 +146,18 @@
               "name": "Control",
               "displayName": "控制免疫",
               "description": "拒绝新增控制，包含减速、致盲和强制移动。已有控制继续计时。"
+            },
+            {
+              "name": "DispellableControl",
+              "displayName": "可解控制免疫",
+              "description": "只拒绝状态规则中可净化的新增控制，不影响强制位移和其他负面效果。"
             }
           ]
+        },
+        {
+          "name": "Dispellable",
+          "displayName": "可净化",
+          "description": "非控制类负面效果，可由净化移除。控制类效果按状态规则判断。"
         }
       ]
     }

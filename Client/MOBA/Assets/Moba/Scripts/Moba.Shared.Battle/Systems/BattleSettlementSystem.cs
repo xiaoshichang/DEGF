@@ -81,7 +81,7 @@ namespace Moba.Battle
 
         public void Enqueue(BattleHealRequest request) => Enqueue(request, null);
 
-        internal void Enqueue(BattleHealRequest request, BattleEvent? hit)
+        internal void Enqueue(BattleHealRequest request, BattleEvent? hit, AbilityNodeDefinition node = null)
         {
             if (_derived)
             {
@@ -92,7 +92,7 @@ namespace Moba.Battle
                 throw new ArgumentException("Invalid healing.");
             }
             ValidateSource(request.Context);
-            _queue.Enqueue(now => Heal(request, now, hit));
+            _queue.Enqueue(now => Heal(request, now, hit, node));
         }
 
         private void ValidateSource(BattleEffectContext context)
@@ -222,7 +222,7 @@ namespace Moba.Battle
             DamageResolved?.Invoke(result);
         }
 
-        private void Heal(BattleHealRequest request, FixedPoint now, BattleEvent? hit = null)
+        private void Heal(BattleHealRequest request, FixedPoint now, BattleEvent? hit = null, AbilityNodeDefinition node = null)
         {
             _entities.TryGetEntity(request.Target, out var entity);
             var target = entity as BattleUnit;
@@ -234,6 +234,11 @@ namespace Moba.Battle
             if (result.ValidTarget)
             {
                 (result.Applied, result.Overflow) = target.Resources.Heal(request.Amount, request.Context);
+                if (node?.OverflowShieldCap > 0)
+                {
+                    int shield = Math.Min(node.OverflowShieldCap, (result.Overflow * node.OverflowShieldRatio).ToInt());
+                    target.Shield.Replace(request.Context, BattleShieldType.Universal, shield, now + node.Duration);
+                }
             }
             if (target != null)
             {
@@ -314,11 +319,18 @@ namespace Moba.Battle
                 {
                     var dying = _pendingDeaths[cleaned++];
                     Battle.GetSystem<BattleBuffSystem>().RemoveOnDeath(dying.Id);
-                    if (dying is BattleHero) Battle.GetSystem<BattleSummonSystem>().OwnerDied(dying.Id);
+                    if (dying is BattleHero && dying.Life.State == BattleLifeState.PendingDeath)
+                        Battle.GetSystem<BattleSummonSystem>().OwnerDied(dying.Id);
                 }
             } while (_queue.Count > 0);
             foreach (var unit in _pendingDeaths)
             {
+                if (unit.Life.State == BattleLifeState.Reviving)
+                {
+                    ClearUnit(unit);
+                    unit.Animation.Update(BattleAnimationType.Death, now);
+                    continue;
+                }
                 unit.Life.ConfirmDeath(now, unit is BattleHero ? now + 8 : default);
                 var killingBlow = unit.Life.LastDeath.Value.Damage;
                 if (killingBlow?.ConfirmedKill != null)

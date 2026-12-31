@@ -1,7 +1,7 @@
 {
   "id": 100801,
   "name": "青囊回春",
-  "description": "为友方目标提供即时与持续治疗，即时治疗溢出部分转为护盾。",
+  "description": "立即为一名友军恢复 70 + 55% 法强的生命，溢出量的 50% 转为持续 3 秒的通用盾，最多 100 点。随后每秒恢复 25 + 20% 法强的生命，共 3 次。",
   "targetType": "Ally",
   "inputMode": "SelectTarget",
   "indicatorType": "TargetCircle",
@@ -12,5 +12,57 @@
   "castPointSeconds": 0.2,
   "recoverySeconds": 0.2,
   "maxCharges": 0,
-  "rechargeSeconds": 0
+  "rechargeSeconds": 0,
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "graph": {
+    "variables": [
+      {
+        "name": "AP",
+        "type": "Number"
+      }
+    ],
+    "abilityWindupEndSeq": [
+      1,
+      2,
+      3
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "ReadAttribute",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "attribute": "AbilityPower",
+        "output": "AP"
+      },
+      {
+        "id": 2,
+        "type": "Heal",
+        "x": 304,
+        "y": 180,
+        "source": "Target1",
+        "expression": "70 + 0.55 * AP",
+        "overflowShieldRatio": 0.5,
+        "overflowShieldCap": 100,
+        "duration": 3
+      },
+      {
+        "id": 3,
+        "type": "CreateBuff",
+        "x": 304,
+        "y": 365,
+        "source": "Target1",
+        "buffId": 10080101,
+        "inputs": [
+          {
+            "name": "Amount",
+            "type": "Number",
+            "value": "25 + 0.2 * AP"
+          }
+        ]
+      }
+    ]
+  }
 }

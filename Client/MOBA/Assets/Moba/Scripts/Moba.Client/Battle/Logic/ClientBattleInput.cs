@@ -278,7 +278,7 @@ namespace Moba.Client
                 return;
             }
             var hero = (BattleHero)_owner.Battle.GetSystem<BattleEntitySystem>().GetEntity(id);
-            bool dead = frame.Heroes[hero.Seat.SeatId - 1].LifeState == BattleLifeState.Dead;
+            bool dead = frame.Heroes[hero.Seat.SeatId - 1].LifeState != BattleLifeState.Alive;
             if (dead == Dead)
             {
                 return;

@@ -301,7 +301,7 @@ namespace Moba.Battle
         Sequence, Selector, Parallel, Branch, Loop, Condition,
         Set, GetTarget, ReadAttribute, ReadPosition, VectorLength, CreateProjectile, Damage, CreateBuff, ForEachEnemyInCircle,
         Dash, ResetAttack, AddAbilityOverride, RemoveSelf, AddModifier, RemoveModifier, RemoveAbilityOverride,
-        AddShield, Channel, ReadBuff, RemoveBuff, CreateArea, ForEachEnemyInSector, Heal, ResetCooldown, Blink, SpawnUnit, Wait, CheckTeam
+        AddShield, Channel, ReadBuff, RemoveBuff, CreateArea, ForEachEnemyInSector, Heal, ResetCooldown, Blink, SpawnUnit, Wait, CheckTeam, Cleanse
     }
 
     public enum BuffAttribute { StackCount }
@@ -330,6 +330,8 @@ namespace Moba.Battle
         internal readonly DamageKind DamageKind;
         internal readonly int LookupBuffId, Condition, OnEnter, OnExit;
         internal readonly BattleTargetRelation Team;
+        internal readonly FixedPoint OverflowShieldRatio;
+        internal readonly int OverflowShieldCap;
         internal readonly string Center, Exclude, Caster;
         internal readonly FixedPoint Radius, Duration, MinInterval;
         internal readonly int OnApplied, OnKill;
@@ -360,7 +362,7 @@ namespace Moba.Battle
             FixedPoint duration = default, int onEnter = 0, int onExit = 0, DamageKind damageKind = default,
             int onApplied = 0, int onKill = 0, FixedPoint minInterval = default, string distanceOutput = null, string slot = null,
             int summonId = 0, string position = null, int maxCount = 0, bool removeOnOwnerDeath = false, AbilityVariableDefinition[] attributeOverrides = null,
-            int condition = 0, string team = null)
+            int condition = 0, string team = null, FixedPoint overflowShieldRatio = default, int overflowShieldCap = 0)
         {
             Id = id;
             Kind = Parse<AbilityNodeKind>(type);
@@ -378,7 +380,9 @@ namespace Moba.Battle
                 || (Kind == AbilityNodeKind.CheckTeam) != (team != null)
                 || (Kind == AbilityNodeKind.CreateProjectile) != (projectile != null)
                 || (Kind == AbilityNodeKind.CreateArea) != (area != null)
-                || Kind is not (AbilityNodeKind.SpawnUnit or AbilityNodeKind.Wait) && duration != 0
+                || Kind is not (AbilityNodeKind.SpawnUnit or AbilityNodeKind.Wait or AbilityNodeKind.Heal) && duration != 0
+                || (overflowShieldRatio != 0 || overflowShieldCap != 0 || Kind == AbilityNodeKind.Heal && duration != 0) &&
+                    (Kind != AbilityNodeKind.Heal || overflowShieldRatio <= 0 || overflowShieldRatio > 1 || overflowShieldCap <= 0 || duration <= 0)
                 || Kind != AbilityNodeKind.Loop && limit != 0
                 || Kind != AbilityNodeKind.Dash && speed != 0
                 || Kind != AbilityNodeKind.SpawnUnit && (summonId != 0 || maxCount != 0 || position != null || removeOnOwnerDeath || attributeOverrides != null)
@@ -417,6 +421,8 @@ namespace Moba.Battle
             RemoveOnOwnerDeath = removeOnOwnerDeath;
             AttributeOverrides = attributeOverrides ?? Array.Empty<AbilityVariableDefinition>();
             DistanceOutput = distanceOutput;
+            OverflowShieldRatio = overflowShieldRatio;
+            OverflowShieldCap = overflowShieldCap;
             Condition = condition;
             if (team != null) Team = Parse<BattleTargetRelation>(team);
             OnEnter = onEnter;
@@ -906,6 +912,8 @@ namespace Moba.Battle
                     {
                         throw new InvalidDataException("首次进入后销毁的区域需要 OnEnter，不能连接 OnExit。");
                     }
+                    if (data.Area.ReviveDelay > 0 && data.OnEnter == 0)
+                        throw new InvalidDataException("复起区域需要 OnEnter 维护成员。");
                     if (data.Condition != 0)
                     {
                         if (data.OnEnter == 0) throw new InvalidDataException("区域 Condition 需要 OnEnter。");
@@ -1008,7 +1016,7 @@ namespace Moba.Battle
                 }
                 // 先标记访问，环路由 Link 报错。共享子图要为每个弹道入口复用同一结论。
                 settlement[id] = false;
-                return settlement[id] = data.Kind is AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff ||
+                return settlement[id] = data.Kind is AbilityNodeKind.ReadBuff or AbilityNodeKind.RemoveBuff or AbilityNodeKind.Cleanse ||
                     !attackType.HasValue && data.Kind == AbilityNodeKind.ReadAttribute && data.Source == "Target1" &&
                     data.Attribute is nameof(BattleAttributeId.Health) or nameof(BattleAttributeId.MaxHealth) ||
                     Array.Exists(data.Children, NeedsSettlement);
@@ -1169,6 +1177,8 @@ namespace Moba.Battle
                     add(area.ActivationDelay.Raw);
                     add(area.DestroyOnEnter ? 1 : 0);
                     add(area.MaxCount);
+                    add(area.ReviveDelay.Raw);
+                    add(area.ReviveHealthRatio.Raw);
                 }
                 add(n.Speed.Raw);
                 add(n.Limit);
@@ -1196,6 +1206,11 @@ namespace Moba.Battle
                 Text(n.Exclude);
                 add(n.Radius.Raw);
                 add(n.Duration.Raw);
+                if (n.Kind == AbilityNodeKind.Heal)
+                {
+                    add(n.OverflowShieldRatio.Raw);
+                    add(n.OverflowShieldCap);
+                }
                 if (n.Kind == AbilityNodeKind.SpawnUnit)
                 {
                     add(n.SummonId);

@@ -1,7 +1,7 @@
 {
   "id": 100803,
   "name": "回生灵幡",
-  "description": "立旗为友军提供移速光环，拦截一次致死并使该友军复起。",
+  "description": "立起持续 8 秒的灵幡，使 4 米内的友军移速提高 15%，同类光环不叠加。范围内首个受到致死伤害的友方英雄消耗灵幡，1.5 秒后原地恢复 35% 最大生命，保留法力。",
   "targetType": "Point",
   "inputMode": "TapPoint",
   "indicatorType": "GroundCircle",
@@ -15,5 +15,41 @@
   "rechargeSeconds": 0,
   "shape": {
     "radius": 4
+  },
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "graph": {
+    "variables": [],
+    "abilityWindupEndSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "CreateArea",
+        "x": 304,
+        "y": 24,
+        "areaId": 10080301,
+        "condition": 2,
+        "onEnter": 3
+      },
+      {
+        "id": 2,
+        "type": "CheckTeam",
+        "x": 590,
+        "y": 24,
+        "source": "AreaTarget",
+        "team": "Ally"
+      },
+      {
+        "id": 3,
+        "type": "CreateBuff",
+        "x": 590,
+        "y": 180,
+        "source": "AreaTarget",
+        "lifetimeBinding": "Area",
+        "buffId": 10080301
+      }
+    ]
   }
 }

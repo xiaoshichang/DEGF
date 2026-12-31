@@ -18,7 +18,7 @@ namespace Moba.Battle
                     // 复活当步可能再次死亡。权威端按确认时刻区分两次死亡，预测端保留快照动画。
                     if (!unit.Life.IsAlive)
                     {
-                        if (unit.Life.LastDeath is BattleDeathRecord death)
+                        if (unit.Life.State == BattleLifeState.Dead && unit.Life.LastDeath is BattleDeathRecord death)
                         {
                             unit.Animation.Update(BattleAnimationType.Death, death.Time);
                         }

@@ -144,7 +144,7 @@ namespace Moba.Battle
                 var (owner, graph) = Pending[i];
                 if (Members.Contains(owner.Id))
                 {
-                    if (owner.Controls.IsImmune)
+                    if (graph.Definition.Control is BattleStatusKind control && owner.Controls.Rejects(control))
                     {
                         continue;
                     }
@@ -188,6 +188,20 @@ namespace Moba.Battle
             else if (Active.Count >= Capacity || count >= MaxPerUnit) return false;
             Active.Add(new BattleArea(checked(++LastId), node, cast));
             return true;
+        }
+
+        // 成员在移动后、结算前确定。第一笔致死立即消耗最早创建的有效区域。
+        internal AreaDefinition ConsumeRevival(BattleHero hero)
+        {
+            for (int i = 0; i < Active.Count; ++i)
+            {
+                var area = Active[i];
+                if (area.Definition.ReviveDelay == 0 || !area.Members.Contains(hero.Id)) continue;
+                Active.RemoveAt(i);
+                area.Update(replaced: true);
+                return area.Definition;
+            }
+            return null;
         }
 
         internal void Publish(Dictionary<uint, BattleAreaState> areas)

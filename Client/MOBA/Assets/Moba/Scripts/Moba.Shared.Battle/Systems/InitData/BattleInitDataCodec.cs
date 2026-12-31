@@ -280,6 +280,7 @@ namespace Moba.Battle
                 Add((int)status.Policy);
                 Add((int)status.Behavior);
                 Add(status.Priority);
+                Add(status.Dispellable ? 1 : 0);
                 for (var type = AbilityType.BasicAttack; type <= AbilityType.Skill; type++)
                 {
                     for (var phase = AbilityPhase.Windup; phase <= AbilityPhase.Executing; phase++)

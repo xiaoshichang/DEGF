@@ -1,0 +1,30 @@
+{
+  "id": 10080101,
+  "name": "青囊回春",
+  "tickInterval": 1,
+  "tickCount": 3,
+  "presentation": {
+    "active": "Cue.Buff.Rejuvenation"
+  },
+  "graph": {
+    "inputs": [
+      {
+        "name": "Amount",
+        "type": "Number"
+      }
+    ],
+    "buffTickSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "Heal",
+        "x": 304,
+        "y": 24,
+        "source": "Owner",
+        "expression": "Input.Amount"
+      }
+    ]
+  }
+}

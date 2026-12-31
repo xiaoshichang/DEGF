@@ -46,6 +46,15 @@ namespace Moba.Battle
             _ => Universal
         };
 
+        // 同一施法者的同一技能只保留最新的同类盾。独立的调试加盾仍可叠加。
+        internal ulong Replace(BattleEffectContext context, BattleShieldType type, int amount, FixedPoint expireTime)
+        {
+            int index = _shields.FindIndex(s => s.Context.Instigator == context.Instigator &&
+                s.Context.AbilityId == context.AbilityId && s.Type == type);
+            if (index >= 0) RemoveAt(index);
+            return amount > 0 ? Add(context, type, amount, expireTime) : 0;
+        }
+
         public ulong Add(BattleEffectContext context, BattleShieldType type, int amount, FixedPoint expireTime)
         {
             if (Owner.SimulationMode != BattleEntitySimulationMode.Authority || !Owner.GetComponent<BattleEntityLifeComponent>().IsAlive)

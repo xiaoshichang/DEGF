@@ -42,5 +42,8 @@
     "active": "Cue.Buff.Bleed"
   },
   "maxStacks": 3,
-  "tickCount": 4
+  "tickCount": 4,
+  "tags": [
+    "State.Dispellable"
+  ]
 }

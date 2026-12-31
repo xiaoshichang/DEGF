@@ -1,0 +1,12 @@
+{
+  "id": 10080301,
+  "name": "回生灵幡",
+  "radius": 4,
+  "duration": 8,
+  "maxCount": 1,
+  "reviveDelay": 1.5,
+  "reviveHealthRatio": 0.35,
+  "presentation": {
+    "active": "Cue.Area.RevivalBanner"
+  }
+}

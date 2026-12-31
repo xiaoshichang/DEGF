@@ -70,6 +70,7 @@ namespace Moba.Battle
             AbilityNodeKind.RemoveBuff => new RemoveBuffNode(data, slots),
             AbilityNodeKind.SpawnUnit => new SpawnUnitNode(data, slots),
             AbilityNodeKind.CreateArea => new CreateAreaNode(data, slots),
+            AbilityNodeKind.Cleanse => new CleanseNode(data, slots),
             AbilityNodeKind.Heal => new HealNode(data, slots),
             AbilityNodeKind.ResetCooldown => new ResetCooldownNode(data, slots),
             AbilityNodeKind.ForEachEnemyInSector or AbilityNodeKind.ForEachEnemyInCircle => new CircleNode(data, slots),
@@ -989,8 +990,28 @@ namespace Moba.Battle
             {
                 return false;
             }
-            buff.ShieldHandle = buff.Owner.Shield.Add(context.Origin, _type, amount.ToInt(), buff.End);
+            buff.ShieldHandle = buff.Owner.Shield.Replace(context.Origin, _type, amount.ToInt(), buff.End);
             buff.ShieldNode = this;
+            return true;
+        }
+    }
+
+    internal sealed class CleanseNode : GraphNode<AbilityContext>
+    {
+        private readonly Func<GraphContext, GraphValue> _target;
+
+        internal CleanseNode(AbilityNodeDefinition data, GraphSlots slots) : base(data, slots)
+        {
+            if (slots.Scope != GraphScope.Settlement)
+                throw new InvalidDataException("Cleanse 需要主动技能的结算入口。");
+            _target = slots.Read(data.Source, AbilityVariableType.Target);
+        }
+
+        protected override bool Execute(AbilityContext context)
+        {
+            if (!context.Resolve(_target(context).Target, out var target) || !target.Life.IsAlive ||
+                !BattleTargetRules.IsAlly(context.Caster, target)) return false;
+            context.Battle.GetSystem<BattleBuffSystem>().Cleanse(target);
             return true;
         }
     }
@@ -1021,7 +1042,7 @@ namespace Moba.Battle
                     hit = new BattleEvent(BattleEventType.SkillHit, enemy.Id, 0, context.Caster.Id, context.Origin.ActionSequence,
                         buff.Cast.Spec.Slot, enemy.Transform.Position, abilityId: context.Origin.AbilityId);
                 }
-                context.Battle.GetSystem<BattleSettlementSystem>().Enqueue(new BattleHealRequest(context.Origin, target.Id, amount), hit);
+                context.Battle.GetSystem<BattleSettlementSystem>().Enqueue(new BattleHealRequest(context.Origin, target.Id, amount), hit, Data);
             }
             return true;
         }
@@ -1063,7 +1084,7 @@ namespace Moba.Battle
         private readonly Func<GraphContext, GraphValue> _input;
         private readonly BattleDamageType _type;
 
-        private void Applied(AbilityContext cast, BattleDamageResult result)
+        private void Applied(AbilityContext cast, BattleDamageResult result, BattleUnit target)
         {
             // 同一范围查询共用变量槽。按本笔结果取命中者，不能读取遍历结束时的最后一个目标。
             void Dispatch(GraphNode child)
@@ -1077,7 +1098,7 @@ namespace Moba.Battle
             {
                 Dispatch(OnApplied);
             }
-            if (result.Lethal && OnKill != null)
+            if (result.Lethal && OnKill != null && target.Life.State == BattleLifeState.PendingDeath)
             {
                 result.ConfirmedKill = () => Dispatch(OnKill);
             }
@@ -1129,7 +1150,7 @@ namespace Moba.Battle
             }
             var request = new BattleDamageRequest(context.Origin, target.Id, _type, amount, Data.Penetration, tags, incoming);
             context.Battle.GetSystem<BattleSettlementSystem>().SubmitDamage(request, _inSettlement,
-                OnApplied == null && OnKill == null ? null : result => Applied(context.Cast, result));
+                OnApplied == null && OnKill == null ? null : result => Applied(context.Cast, result, target));
             return true;
         }
     }

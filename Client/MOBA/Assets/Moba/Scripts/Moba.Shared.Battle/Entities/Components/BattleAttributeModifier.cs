@@ -8,7 +8,8 @@ namespace Moba.Battle
     {
         AddBase,
         MultiplyAdditive,
-        MultiplyCompound
+        MultiplyCompound,
+        StrongestAdditive
     }
 
     public readonly struct BattleAttributeModifier
@@ -52,6 +53,7 @@ namespace Moba.Battle
     internal sealed class BattleAttributeAggregator
     {
         private FixedPoint _addBase;
+        private FixedPoint _strongestAdditive;
         private FixedPoint _multiplyAdditive = FixedPoint.One;
         private FixedPoint _multiplyCompound = FixedPoint.One;
 
@@ -64,6 +66,9 @@ namespace Moba.Battle
                     break;
                 case BattleModifierOp.MultiplyAdditive:
                     _multiplyAdditive += modifier.Magnitude;
+                    break;
+                case BattleModifierOp.StrongestAdditive:
+                    if (modifier.Magnitude > _strongestAdditive) _strongestAdditive = modifier.Magnitude;
                     break;
                 case BattleModifierOp.MultiplyCompound:
                     _multiplyCompound = BattleEntityAttributeComponent.UseStrongest(modifier.Attribute)
@@ -79,7 +84,7 @@ namespace Moba.Battle
             {
                 throw new ArgumentException($"Invalid combined multiplier {_multiplyAdditive}.");
             }
-            return (baseValue + _addBase) * _multiplyAdditive * _multiplyCompound;
+            return (baseValue + _addBase) * (_multiplyAdditive + _strongestAdditive) * _multiplyCompound;
         }
     }
 }

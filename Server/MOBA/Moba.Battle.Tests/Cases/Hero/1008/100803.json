@@ -1,7 +1,7 @@
 {
   "intent": "验证华佗的「回生灵幡」在第 3 技能槽的输入和目标解析，预期配置为地面圆形。",
   "flow": "提交点选地面产生的射程内落点 (2, 1)。",
-  "expected": "落点保持为 (2, 1)，生成施法意图且不锁定单位。",
+  "expected": "落点保持为 (2, 1)，进入前摇且不锁定单位。",
   "duration": 0.1,
   "initial": {
     "seed": 100,
@@ -53,10 +53,11 @@
       "lock": null,
       "independent": [],
       "fullMana": true,
-      "intent": "CastAbility",
-      "slot": "Skill3",
-      "target": { "point": [2, 1] },
-      "sequence": 1
+      "intent": null,
+      "phase": "Windup",
+      "actionCommand": 1,
+      "actionSlot": "Skill3",
+      "actionPoint": [2, 1]
     }
   ]
 }

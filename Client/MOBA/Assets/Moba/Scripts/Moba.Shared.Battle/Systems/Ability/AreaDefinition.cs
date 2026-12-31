@@ -12,8 +12,11 @@ namespace Moba.Battle
         public readonly FixedPoint ActivationDelay;
         public readonly bool DestroyOnEnter;
         public readonly int MaxCount;
+        public readonly FixedPoint ReviveDelay;
+        public readonly FixedPoint ReviveHealthRatio;
 
-        public AreaDefinition(int id, FixedPoint radius, FixedPoint duration, FixedPoint activationDelay, bool destroyOnEnter, int maxCount)
+        public AreaDefinition(int id, FixedPoint radius, FixedPoint duration, FixedPoint activationDelay, bool destroyOnEnter, int maxCount,
+            FixedPoint reviveDelay = default, FixedPoint reviveHealthRatio = default)
         {
             Id = id;
             Radius = radius;
@@ -21,6 +24,8 @@ namespace Moba.Battle
             ActivationDelay = activationDelay;
             DestroyOnEnter = destroyOnEnter;
             MaxCount = maxCount;
+            ReviveDelay = reviveDelay;
+            ReviveHealthRatio = reviveHealthRatio;
         }
     }
 }

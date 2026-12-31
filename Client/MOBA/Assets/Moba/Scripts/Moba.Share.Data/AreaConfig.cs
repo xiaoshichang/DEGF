@@ -22,6 +22,9 @@ namespace Moba.Share.Data
         [DataMember(Name = "maxCount", Order = 7, EmitDefaultValue = false)] public int MaxCount;
         [DataMember(Name = "allyOnly", Order = 8, EmitDefaultValue = false)] public bool AllyOnly;
 
+        [DataMember(Name = "reviveDelay", Order = 9, EmitDefaultValue = false)] public double ReviveDelay;
+        [DataMember(Name = "reviveHealthRatio", Order = 10, EmitDefaultValue = false)] public double ReviveHealthRatio;
+
         internal AreaDefinition Compile()
         {
             if (Id <= 0 || string.IsNullOrWhiteSpace(Name) || !AbilityConfig.ValidNumber(Radius) || Radius <= 0 ||
@@ -34,7 +37,13 @@ namespace Moba.Share.Data
             {
                 throw new InvalidDataException($"区域 {Id} 的生效延迟必须小于持续时间，数量上限为 0～{AreaDefinition.MaxPerUnit}。");
             }
-            return new AreaDefinition(Id, (FixedPoint)Radius, (FixedPoint)Duration, (FixedPoint)ActivationDelay, DestroyOnEnter, MaxCount);
+            if (!AbilityConfig.ValidNumber(ReviveDelay) || !AbilityConfig.ValidNumber(ReviveHealthRatio) ||
+                (ReviveDelay == 0) != (ReviveHealthRatio == 0) || ReviveHealthRatio > 1 || ReviveDelay > 0 && DestroyOnEnter)
+            {
+                throw new InvalidDataException($"区域 {Id} 需要同时配置复起延迟和生命比例（0～1），不能与首次进入销毁共用。");
+            }
+            return new AreaDefinition(Id, (FixedPoint)Radius, (FixedPoint)Duration, (FixedPoint)ActivationDelay,
+                DestroyOnEnter, MaxCount, (FixedPoint)ReviveDelay, (FixedPoint)ReviveHealthRatio);
         }
     }
 }

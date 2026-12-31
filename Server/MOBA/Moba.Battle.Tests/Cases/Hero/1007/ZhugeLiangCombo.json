@@ -1,7 +1,7 @@
 {
   "milestones": ["M6-16", "M6-17", "M6-18"],
   "intent": "诸葛亮先架弩布钉，再用霹雳炮追击踏入阵地的敌人。",
-  "flow": "0.8 秒架弩，1.8 秒布钉，2.8 秒开始蓄力。6 号位在 3.7 秒向西走入弩机射程并踩中伏钉。4.3 秒朝定身位置发射满蓄霹雳炮。7 号位看到落点后向北撤离。",
+  "flow": "0.8 秒架弩，1.8 秒布钉，2.8 秒开始蓄力。6 号位在 3.7 秒向西走入弩机射程并踩中伏钉。4.3 秒朝定身位置发射满蓄霹雳炮。7 号位看到落点后向北撤离 0.2 秒，在墙前停下。",
   "expected": "伏钉定住并显形 6 号位，弩箭随后命中。5.1 秒炮弹落地，6 号位先同时定身和击飞，再依次解除定身、击飞和显形。7 号位走出炮击范围，全程无伤。",
   "duration": 7.5,
   "initial": {"seed": 100, "heroes": [
@@ -17,7 +17,7 @@
     {"at": 4.3, "actor": 1, "op": "Release", "slot": "Skill3", "begin": 3, "target": {"point": [3, 0]}},
     {"at": 4.5, "actor": 6, "op": "Move", "stick": [0, 0]},
     {"at": 4.5, "actor": 7, "op": "Move", "stick": [0, 127]},
-    {"at": 4.9, "actor": 7, "op": "Move", "stick": [0, 0]}
+    {"at": 4.7, "actor": 7, "op": "Move", "stick": [0, 0]}
   ],
   "checks": [
     {"at": 0.8, "actor": 1, "phase": "Windup", "actionSlot": "Skill1", "summons": []},
@@ -29,7 +29,7 @@
     {"at": 4.2, "actor": 1, "areaCount": 0},
     {"at": 4.3, "actor": 1, "held": 0, "phase": "Recovery", "mana": 369, "areaCenters": [[3, 0]], "skill3CooldownEnd": 32.3},
     {"at": 4.3, "actor": 7, "position": [5, 2.5]},
-    {"at": 4.9, "actor": 7, "position": [5, 5.1]},
+    {"at": 4.7, "until": 5.1, "actor": 7, "position": [5, 3.8]},
     {"at": 4.4, "until": 5, "eventually": true, "actor": 6, "damageResult": {"abilityId": 100704, "source": 11, "type": "Physical", "raw": 58, "healthLost": 36}, "health": 1533},
     {"at": 5.1, "actor": 1, "areaCount": 0},
     {"at": 5.1, "actor": 6, "damageResult": {"abilityId": 100703, "source": 1, "type": "Magical", "raw": 390, "healthLost": 268}, "health": 1265, "rooted": true, "knockedUp": true, "buffs": [{"buffId": 10070202, "source": 1, "stacks": 1}, {"buffId": 10070201, "source": 1, "stacks": 1}, {"buffId": 10070301, "source": 1, "stacks": 1}]},

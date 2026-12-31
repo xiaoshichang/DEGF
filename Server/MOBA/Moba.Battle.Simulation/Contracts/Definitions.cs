@@ -230,9 +230,18 @@ internal sealed partial class ContractRun
                     && Seconds(basis.AttackIntervalSeconds) == attack.AttackIntervalSeconds
             });
         }
+        var definitions = client.Definitions.Values.First();
+        foreach (var summon in client.Summons.Values)
+        {
+            var unit = definitions.Summons[summon.Id];
+            foreach (var binding in summon.Abilities)
+            {
+                skills.Add(unit[Enum.Parse<AbilitySlot>(binding.Slot)]?.Id == binding.AbilityId ? binding.AbilityId : -1);
+            }
+        }
         return new { decoded = true, size = payload.Length == BattleInitDataCodec.MessageBytes, seed = init.RandomSeed == decoded.RandomSeed,
             heroes = client.Heroes.Count, abilities = client.Abilities.Count,
-            bindings = skills.Concat(client.Definitions.Values.First().OverrideAbilities.Keys.Select(key => key.AbilityId)).Distinct().Order()
+            bindings = skills.Concat(definitions.OverrideAbilities.Keys.Select(key => key.AbilityId)).Distinct().Order()
                 .SequenceEqual(client.Abilities.Keys.Order()), seats };
     }
 

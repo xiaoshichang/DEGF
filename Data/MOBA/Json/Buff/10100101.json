@@ -1,0 +1,66 @@
+{
+  "id": 10100101,
+  "name": "虎痴连拳·连击",
+  "passive": true,
+  "graph": {
+    "variables": [
+      {
+        "name": "MarkStacks",
+        "type": "Number"
+      }
+    ],
+    "beforeBasicAttackResultSeq": [
+      1
+    ],
+    "afterBasicAttackResultSeq": [
+      5
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "Sequence",
+        "x": 304,
+        "y": 24,
+        "children": [
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "id": 2,
+        "type": "ReadBuff",
+        "x": 600,
+        "y": 24,
+        "source": "HitTarget",
+        "caster": "Owner",
+        "buffId": 10100103,
+        "attribute": "StackCount",
+        "output": "MarkStacks"
+      },
+      {
+        "id": 3,
+        "type": "Condition",
+        "x": 600,
+        "y": 214,
+        "expression": "MarkStacks == 2"
+      },
+      {
+        "id": 4,
+        "type": "Set",
+        "x": 600,
+        "y": 404,
+        "output": "BaseDamageMultiplier",
+        "expression": "BaseDamageMultiplier * 1.75"
+      },
+      {
+        "id": 5,
+        "type": "CreateBuff",
+        "x": 304,
+        "y": 594,
+        "source": "HitTarget",
+        "buffId": 10100103
+      }
+    ]
+  }
+}

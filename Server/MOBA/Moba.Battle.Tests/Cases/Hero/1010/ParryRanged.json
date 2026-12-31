@@ -1,0 +1,20 @@
+{
+  "milestones": ["M6-15"],
+  "intent": "远程普攻以命中时攻击者的位置判定格挡方向。",
+  "flow": "太史慈从扇形外出手，箭飞行期间朝右走入扇形。",
+  "expected": "箭命中时位于扇形内，许褚不掉血，太史慈被缴械。",
+  "duration": 0.9,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1010, "position": [0, 0]}, {"seat": 6, "heroId": 1002, "position": [0, 5]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Begin", "slot": "Skill2", "target": {"direction": [1, 0]}},
+    {"at": 0.1, "actor": 6, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 1}},
+    {"at": 0.3333, "actor": 6, "op": "Move", "stick": [127, 0]},
+    {"at": 0.6666, "actor": 6, "op": "Move", "stick": [0, 0]}
+  ],
+  "checks": [
+    {"at": 0.3, "actor": 6, "projectileAbilities": [100200]},
+    {"at": 0.3, "actor": 1, "phase": "Holding", "health": 1290},
+    {"at": 0.8, "actor": 1, "health": 1290, "held": 0, "buffs": [{"buffId": 10100101, "source": 1, "stacks": 1}]},
+    {"at": 0.8, "actor": 6, "xSign": 1, "disarmed": true}
+  ]
+}

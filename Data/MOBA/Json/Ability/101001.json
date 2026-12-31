@@ -1,7 +1,7 @@
 {
   "id": 101001,
   "name": "虎痴连拳",
-  "description": "消耗一层充能沿移动方向突进并强化普攻，第三次有效命中放大基础普攻伤害。",
+  "description": "沿移动方向突进 4 米，落地重置普攻，5 秒内下一次普攻附加 30 + 0.35 × 攻击力的物理伤害。被动：有效普攻留下持续 5 秒的拳印，每第三次命中同一目标，基础伤害变为 175% 并清除拳印。",
   "targetType": "Direction",
   "inputMode": "MoveTap",
   "indicatorType": "DashArrow",
@@ -16,5 +16,57 @@
   "tags": [
     "Ability.Skill.Displacement.Dash",
     "Ability.Skill.EnhanceAttack"
-  ]
+  ],
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "passiveBuffId": 10100101,
+  "presentation": {
+    "commit": "Cue.Attack.XuChu.Release"
+  },
+  "graph": {
+    "variables": [],
+    "abilityWindupEndSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "Dash",
+        "presentation": {
+          "active": "Cue.Ability.Dash",
+          "land": "Cue.Ability.Dash.Land"
+        },
+        "x": 304,
+        "y": 24,
+        "speed": 20,
+        "children": [
+          2
+        ]
+      },
+      {
+        "id": 2,
+        "type": "Sequence",
+        "x": 572,
+        "y": 90,
+        "children": [
+          3,
+          4
+        ]
+      },
+      {
+        "id": 3,
+        "type": "ResetAttack",
+        "x": 840,
+        "y": 90
+      },
+      {
+        "id": 4,
+        "type": "CreateBuff",
+        "x": 1108,
+        "y": 90,
+        "source": "Caster",
+        "buffId": 10100102
+      }
+    ]
+  }
 }

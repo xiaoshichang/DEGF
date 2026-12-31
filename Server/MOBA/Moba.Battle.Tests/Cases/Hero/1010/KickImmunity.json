@@ -1,0 +1,28 @@
+{
+  "milestones": ["M6-19"],
+  "intent": "免控保留飞踢首击，拒绝击退及连带效果。",
+  "flow": "张飞向右冲锋，许褚在冲锋刚开始时提交飞踢，另一名敌人位于路径上。",
+  "expected": "张飞正常完成冲锋并承受 155 点伤害，路径上的敌人不受波及。",
+  "duration": 1,
+  "initial": {
+    "seed": 100,
+    "heroes": [{"seat": 1, "heroId": 1010, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [1.5, 0]}, {"seat": 7, "heroId": 1001, "position": [5, 0]}]
+  },
+  "inputs": [
+    {"at": 0, "actor": 6, "op": "Cast", "slot": "Skill3", "target": {"direction": [1, 0]}},
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"unit": 6}}
+  ],
+  "checks": [
+    {
+      "at": 0.3,
+      "actor": 6,
+      "controlImmune": true,
+      "phase": "Dashing",
+      "health": 1495,
+      "knockedBack": false,
+      "damageResult": {"raw": 248.4, "healthLost": 155}
+    },
+    {"at": 0.3, "actor": 7, "until": 1, "health": 1650, "knockedUp": false, "damageCount": 0},
+    {"at": 1, "actor": 6, "position": [10.5, 0], "knockedBack": false}
+  ]
+}

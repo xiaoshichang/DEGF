@@ -1,0 +1,66 @@
+{
+  "id": 10100301,
+  "name": "撼军飞踢·击退",
+  "duration": 0.3,
+  "tags": [
+    "State.Control.Knockback"
+  ],
+  "graph": {
+    "inputs": [
+      {
+        "name": "AD",
+        "type": "Number"
+      }
+    ],
+    "buffCreateSeq": [
+      1
+    ],
+    "buffWallHitSeq": [
+      5
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "Knockback",
+        "x": 304,
+        "y": 24,
+        "onHit": 2
+      },
+      {
+        "id": 2,
+        "type": "Sequence",
+        "x": 600,
+        "y": 24,
+        "children": [
+          3,
+          4
+        ]
+      },
+      {
+        "id": 3,
+        "type": "Damage",
+        "x": 896,
+        "y": 24,
+        "source": "HitTarget",
+        "damageType": "Physical",
+        "expression": "80 + 0.6 * Input.AD"
+      },
+      {
+        "id": 4,
+        "type": "CreateBuff",
+        "x": 896,
+        "y": 214,
+        "source": "HitTarget",
+        "buffId": 10100302
+      },
+      {
+        "id": 5,
+        "type": "CreateBuff",
+        "x": 304,
+        "y": 404,
+        "source": "Owner",
+        "buffId": 10100303
+      }
+    ]
+  }
+}

@@ -8,7 +8,8 @@
     {"seat": 1, "heroId": 1002, "position": [0, 0]},
     {"seat": 2, "heroId": 1002, "position": [1, 0]},
     {"seat": 3, "heroId": 1002, "position": [2, 0]},
-    {"seat": 6, "heroId": 1001, "position": [5, 0]}
+    {"seat": 6, "heroId": 1001, "position": [5, 0]},
+    {"seat": 10, "heroId": 1001, "position": [65, 4]}
   ]},
   "inputs": [
     {

@@ -6,7 +6,8 @@
   "expected": "预测走到落点且解除移动限制，不提前发放强化或重置攻击。落地帧保留两份效果，第一枚箭来自独立的强化技能，第二枚来自默认普攻。",
   "initial": {"duration": 2.6, "seed": 100, "heroes": [
     {"seat": 1, "heroId": 1002, "position": [0, 0]},
-    {"seat": 6, "heroId": 1002, "position": [6, 0]}
+    {"seat": 6, "heroId": 1002, "position": [6, 0]},
+    {"seat": 10, "heroId": 1001, "position": [65, 4]}
   ]},
   "inputs": [
     {"op": "schedule", "commands": [

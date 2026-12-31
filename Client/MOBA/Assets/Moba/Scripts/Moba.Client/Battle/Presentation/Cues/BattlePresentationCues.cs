@@ -20,7 +20,8 @@ namespace Moba.Client
         private readonly Dictionary<int, PresentationBindings> _phaseBindings = new();
         private readonly IReadOnlyDictionary<int, ProjectileConfig> _projectiles;
         private readonly IReadOnlyDictionary<int, AreaConfig> _areas;
-        internal const string Venom = "Cue.Buff.Venom", Bleed = "Cue.Buff.Bleed", BladeMark = "Cue.Buff.BladeMark";
+        internal const string Venom = "Cue.Buff.Venom", Bleed = "Cue.Buff.Bleed", BladeMark = "Cue.Buff.BladeMark",
+            FistMark = "Cue.Buff.FistMark";
         private readonly HashSet<int> _stealth = new();
         private readonly HashSet<int> _revealed = new();
         private readonly Dictionary<int, (BattleTag control, Sprite icon, string mark, PresentationBindings[] cues)> _buffs = new();
@@ -81,7 +82,7 @@ namespace Moba.Client
                 }
                 if (definition.Tags.HasTag(BattleTags.State_Revealed))
                     _revealed.Add(buff.Id);
-                var mark = active is Venom or Bleed or BladeMark ? active : null;
+                var mark = active is Venom or Bleed or BladeMark or FistMark ? active : null;
                 _buffs.Add(buff.Id, (control, icon, mark, BuffBindings(rule?.Presentation, buff.Presentation)));
             }
         }

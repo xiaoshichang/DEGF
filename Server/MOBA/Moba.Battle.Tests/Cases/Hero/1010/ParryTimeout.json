@@ -1,0 +1,19 @@
+{
+  "milestones": ["M6-15"],
+  "intent": "空手夺刃允许移动，期间保持施法朝向。",
+  "flow": "按住朝右格挡，向左走 0.2 秒，持续按住直至自然到期。",
+  "expected": "移动没有改变格挡方向，满 3 秒清除架势与按住序号，不返还冷却。",
+  "duration": 3.3,
+  "initial": {"seed": 100, "heroes": [{"seat": 1, "heroId": 1010, "position": [0, 0]}]},
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Begin", "slot": "Skill2", "target": {"direction": [1, 0]}},
+    {"at": 0.2, "actor": 1, "op": "Move", "stick": [-127, 0]},
+    {"at": 0.4, "actor": 1, "op": "Move", "stick": [0, 0]}
+  ],
+  "checks": [
+    {"at": 0.3, "actor": 1, "phase": "Holding", "direction": [1, 0], "xSign": -1, "mana": 325, "skill2CooldownEnd": 10.1},
+    {"at": 3.0666, "actor": 1, "held": 1, "buffs": [{"buffId": 10100101, "source": 1, "stacks": 1}, {"buffId": 10100201, "source": 1, "stacks": 1}]},
+    {"at": 3.1, "actor": 1, "held": 0, "buffs": [{"buffId": 10100101, "source": 1, "stacks": 1}], "skill2CooldownEnd": 10.1},
+    {"at": 3.3, "actor": 1, "phase": null}
+  ]
+}

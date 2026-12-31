@@ -1,0 +1,38 @@
+{
+  "milestones": ["M6-15"],
+  "intent": "同一步启动格挡并受到两次正面普攻，按伤害顺序只挡一次。",
+  "flow": "两名张飞同时起手，座位靠后的许褚在普攻出手帧向左格挡。",
+  "expected": "先结算的一拳被格挡并缴械来源，第二拳正常结算，架势和按住序号消失。",
+  "duration": 1.9,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1001, "position": [-1.5, 0]},
+      {"seat": 2, "heroId": 1001, "position": [-1.5, 0.5]},
+      {"seat": 6, "heroId": 1010, "position": [0, 0]}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+    {"at": 0.1, "actor": 2, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+    {"at": 0.4, "actor": 6, "op": "Begin", "slot": "Skill2", "target": {"direction": [-1, 0]}},
+    {"at": 0.5, "actor": 1, "op": "Move", "stick": [-127, 0]},
+    {"at": 0.5, "actor": 2, "op": "Move", "stick": [-127, 0]}
+  ],
+  "checks": [
+    {
+      "at": 0.4,
+      "actor": 6,
+      "health": 1240,
+      "damageCount": 2,
+      "held": 0,
+      "buffs": [{"buffId": 10100101, "source": 6, "stacks": 1}],
+      "damageResult": {"raw": 70, "healthLost": 0, "index": 0, "source": 1, "outcome": "Blocked"}
+    },
+    {"at": 0.4, "actor": 6, "damageResult": {"raw": 70, "healthLost": 50, "index": 1, "source": 2, "outcome": "Applied"}},
+    {"at": 0.4, "actor": 1, "disarmed": true, "buffs": [{"buffId": 10100202, "source": 6, "stacks": 1}]},
+    {"at": 0.4, "actor": 2, "disarmed": false},
+    {"at": 1.8666, "actor": 1, "disarmed": true},
+    {"at": 1.9, "actor": 1, "disarmed": false, "buffCount": 0}
+  ]
+}

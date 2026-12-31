@@ -1,0 +1,8 @@
+{
+  "id": 10100202,
+  "name": "空手夺刃·缴械",
+  "duration": 1.5,
+  "tags": [
+    "State.Control.Disarm"
+  ]
+}

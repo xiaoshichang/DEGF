@@ -53,7 +53,9 @@
       "actor": 1,
       "held": 1,
       "intent": "BeginAbility",
-      "target": { "direction": [0.6, 0.8] }
+      "target": { "direction": [0.6, 0.8] },
+      "phase": "Holding",
+      "direction": [0.6, 0.8]
     },
     {
       "at": 0.1,
@@ -61,8 +63,19 @@
       "held": 0,
       "lock": null,
       "independent": [],
-      "fullMana": true,
-      "intent": null
+      "intent": null,
+      "actionCommand": 1,
+      "actionSlot": "Skill2",
+      "mana": 325,
+      "phase": "Recovery",
+      "skill2CooldownEnd": 10.0333,
+      "buffs": [
+        {
+          "buffId": 10100101,
+          "source": 1,
+          "stacks": 1
+        }
+      ]
     }
   ]
 }

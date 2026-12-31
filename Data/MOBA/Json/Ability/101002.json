@@ -1,7 +1,7 @@
 {
   "id": 101002,
   "name": "空手夺刃",
-  "description": "按住防御，格挡一次正面攻击并缴械攻击来源。松开或格挡成功时结束。",
+  "description": "按住锁定朝向，最多维持 3 秒。格挡来自正面 150° 内的首次敌方英雄普攻及附伤，缴械攻击者 1.5 秒。松手或格挡成功结束。",
   "targetType": "Direction",
   "inputMode": "Hold",
   "indicatorType": "Sector",
@@ -32,5 +32,39 @@
   },
   "tags": [
     "Ability.Skill.Defense"
-  ]
+  ],
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "presentation": {
+    "commit": "Cue.Attack.XuChu.Release"
+  },
+  "graph": {
+    "variables": [],
+    "abilityWindupEndSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "CreateBuff",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "buffId": 10100201,
+        "lifetimeBinding": "Action",
+        "inputs": [
+          {
+            "name": "GuardDirection",
+            "type": "Vector",
+            "value": "CastVector"
+          },
+          {
+            "name": "Threshold",
+            "type": "Number",
+            "value": "HalfAngleCos"
+          }
+        ]
+      }
+    ]
+  }
 }

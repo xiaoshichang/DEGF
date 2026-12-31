@@ -1,0 +1,56 @@
+{
+  "format": "contract",
+  "milestones": ["M6-15", "M6-18"],
+  "intent": "全量帧和增量帧在复起、死亡和复活时保留技能被动。",
+  "flow": "华佗的灵幡先拦截许褚的一次致死伤害。许褚起身后再次死亡，等待正常复活。代理读取各阶段快照并比对录像。",
+  "expected": "灵幡光环随消耗移除，所有阶段只保留开局的被动实例，复活时 ID 和生效时间不变。",
+  "initial": {
+    "duration": 10.4,
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1010, "position": [0, 0]},
+      {"seat": 2, "heroId": 1008, "position": [-1, 0]},
+      {"seat": 6, "heroId": 1001, "position": [6, 0]}
+    ]
+  },
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0.1, "actor": 2, "op": "Cast", "slot": "Skill3", "target": {"point": [0, 0]}},
+        {"at": 0.6, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 1500},
+        {"at": 2.3, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 1500}
+      ]
+    },
+    {"op": "start", "record": true},
+    {"op": "network", "action": "capture", "full": [30, 75, 309]},
+    {"op": "network", "action": "proxy"},
+    {"op": "network", "action": "apply", "frame": 1},
+    {"op": "network", "action": "client", "actor": 1, "as": "initial"},
+    {"op": "network", "action": "apply", "frame": 18},
+    {"op": "network", "action": "client", "actor": 1, "as": "intercept"},
+    {"op": "network", "action": "apply", "frame": 30},
+    {"op": "network", "action": "client", "actor": 1, "as": "revivingFull"},
+    {"op": "network", "action": "apply", "frame": 63},
+    {"op": "network", "action": "client", "actor": 1, "as": "revived"},
+    {"op": "network", "action": "apply", "frame": 69},
+    {"op": "network", "action": "client", "actor": 1, "as": "death"},
+    {"op": "network", "action": "apply", "frame": 75},
+    {"op": "network", "action": "client", "actor": 1, "as": "deadFull"},
+    {"op": "network", "action": "apply", "frame": 309},
+    {"op": "network", "action": "client", "actor": 1, "as": "respawn"},
+    {"op": "close"},
+    {"op": "recording", "action": "open"},
+    {"op": "recording", "action": "verify"},
+    {"op": "recording", "action": "compareSnapshots"}
+  ],
+  "checks": {
+    "initial": {"lifeState": "Alive", "buffs": [{"id": 1, "source": 1, "buffId": 10100101, "start": 0, "end": 0, "stacks": 1}]},
+    "intercept": {"lifeState": "Reviving", "buffs": [{"id": 1, "source": 1, "buffId": 10100101, "start": 0, "end": 0, "stacks": 1}]},
+    "revivingFull": {"lifeState": "Reviving", "buffs": [{"id": 1, "source": 1, "buffId": 10100101, "start": 0, "end": 0, "stacks": 1}]},
+    "revived": {"lifeState": "Alive", "buffs": [{"id": 1, "source": 1, "buffId": 10100101, "start": 0, "end": 0, "stacks": 1}]},
+    "death": {"lifeState": "Dead", "buffs": [{"id": 1, "source": 1, "buffId": 10100101, "start": 0, "end": 0, "stacks": 1}]},
+    "deadFull": {"lifeState": "Dead", "buffs": [{"id": 1, "source": 1, "buffId": 10100101, "start": 0, "end": 0, "stacks": 1}]},
+    "respawn": {"lifeState": "Alive", "buffs": [{"id": 1, "source": 1, "buffId": 10100101, "start": 0, "end": 0, "stacks": 1}]}
+  }
+}

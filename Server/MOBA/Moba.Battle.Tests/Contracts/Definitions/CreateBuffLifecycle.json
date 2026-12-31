@@ -6,7 +6,8 @@
   "expected": "两个实例都用创建时的输入 10，首次施加各加 1。驱散造成 12 点伤害。重置时长不触发施加回调。首个实例越过原到期时间，死亡时造成 35 点伤害，移除回调只执行一次。",
   "initial": {"seed": 100, "duration": 1, "heroes": [
     {"seat": 1, "heroId": 1002, "position": [0, 0]},
-    {"seat": 6, "heroId": 1001, "position": [6, 0]}
+    {"seat": 6, "heroId": 1001, "position": [6, 0]},
+    {"seat": 10, "heroId": 1001, "position": [65, 4]}
   ]},
   "inputs": [
     {

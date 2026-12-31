@@ -12,7 +12,8 @@
       {"seat": 2, "heroId": 1005, "position": [1, 0]},
       {"seat": 6, "heroId": 1001, "position": [3, 0]},
       {"seat": 7, "heroId": 1005, "position": [4, 0]},
-      {"seat": 8, "heroId": 1005, "position": [6, 0]}
+      {"seat": 8, "heroId": 1005, "position": [6, 0]},
+      {"seat": 10, "heroId": 1001, "position": [65, 4]}
     ]
   },
   "inputs": [

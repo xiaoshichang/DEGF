@@ -6,7 +6,8 @@
   "duration": 2,
   "initial": {"seed": 100, "heroes": [
     {"seat": 1, "heroId": 1002, "position": [0, 0]},
-    {"seat": 6, "heroId": 1001, "position": [7, 0]}
+    {"seat": 6, "heroId": 1001, "position": [7, 0]},
+    {"seat": 10, "heroId": 1001, "position": [65, 4]}
   ]},
   "inputs": [
     {"at": 0, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},

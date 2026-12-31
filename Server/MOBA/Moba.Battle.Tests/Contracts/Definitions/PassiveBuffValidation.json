@@ -1,0 +1,100 @@
+{
+  "format": "contract",
+  "milestones": ["M6-15"],
+  "intent": "技能被动与普通限时 Buff 的绑定边界。",
+  "flow": "在其他技能上引用合法被动，再尝试错误 ID、定时、合并、控制、施法变量和直接创建。",
+  "expected": "技能可以共享一份独立被动配置，错误的引用和生命周期必须在加载时拒绝。",
+  "initial": {
+    "seed": 100,
+    "duration": 1,
+    "heroes": [{"seat": 1, "heroId": 1010, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [1.5, 0]}]
+  },
+  "inputs": [
+    {"op": "config", "action": "ability", "id": 100201, "set": {"passiveBuffId": 10100101}, "as": "sharedPassive"},
+    {"op": "config", "action": "ability", "id": 101001, "set": {"passiveBuffId": 10100102}, "as": "timedBuff"},
+    {"op": "config", "action": "ability", "id": 101001, "set": {"passiveBuffId": 99999999}, "as": "missingBuff"},
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101001,
+      "set": {},
+      "as": "timedPassive",
+      "buffDefinitions": [
+        {
+          "id": 10100101,
+          "name": "结算监听",
+          "passive": true,
+          "graph": {"beforeBasicAttackResultSeq": [1], "nodes": [{"id": 1, "type": "Set", "output": "BonusDamage", "expression": "1"}]},
+          "duration": 1
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101001,
+      "set": {},
+      "as": "mergedPassive",
+      "buffDefinitions": [
+        {
+          "id": 10100101,
+          "name": "结算监听",
+          "passive": true,
+          "graph": {"beforeBasicAttackResultSeq": [1], "nodes": [{"id": 1, "type": "Set", "output": "BonusDamage", "expression": "1"}]},
+          "mergeSameSource": true
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101001,
+      "set": {},
+      "as": "controlledPassive",
+      "buffDefinitions": [
+        {
+          "id": 10100101,
+          "name": "结算监听",
+          "passive": true,
+          "graph": {"beforeBasicAttackResultSeq": [1], "nodes": [{"id": 1, "type": "Set", "output": "BonusDamage", "expression": "1"}]},
+          "tags": ["State.Control.Stun"]
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101001,
+      "set": {},
+      "as": "ownerCast",
+      "buffDefinitions": [
+        {
+          "id": 10100101,
+          "name": "结算监听",
+          "passive": true,
+          "graph": {
+            "beforeBasicAttackResultSeq": [1],
+            "nodes": [{"id": 1, "type": "Set", "output": "BonusDamage", "expression": "OwnerAbility.N"}]
+          }
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100201,
+      "set": {"graph": {"abilityWindupEndSeq": [1], "nodes": [{"id": 1, "type": "CreateBuff", "source": "Caster", "buffId": 10100101}]}},
+      "as": "castCreatesPassive"
+    }
+  ],
+  "checks": {
+    "sharedPassive": true,
+    "timedBuff": false,
+    "missingBuff": false,
+    "timedPassive": false,
+    "mergedPassive": false,
+    "controlledPassive": false,
+    "ownerCast": false,
+    "castCreatesPassive": false
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "id": 101004,
+  "name": "许褚·虎痴强化普攻",
+  "description": "下一击附加 30 + 0.35 × 攻击力的物理伤害，拳印只放大基础伤害。",
+  "attackType": "Melee",
+  "targetType": "Enemy",
+  "inputMode": "SelectTarget",
+  "indicatorType": "None",
+  "outOfRangePolicy": "Chase",
+  "castRange": 0,
+  "manaCost": 0,
+  "cooldownSeconds": 0,
+  "castPointSeconds": 0,
+  "recoverySeconds": 0.3,
+  "maxCharges": 0,
+  "rechargeSeconds": 0,
+  "presentation": {
+    "commit": "Cue.Attack.XuChu.Release"
+  },
+  "graph": {
+    "variables": [],
+    "abilityWindupEndSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "Damage",
+        "x": 286,
+        "y": 176,
+        "source": "Target1",
+        "damageType": "Physical",
+        "expression": "AttackDamage",
+        "bonusExpression": "30 + 0.35 * AttackDamage"
+      }
+    ]
+  }
+}

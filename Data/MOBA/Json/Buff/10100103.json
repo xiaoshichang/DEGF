@@ -1,0 +1,40 @@
+{
+  "id": 10100103,
+  "name": "虎痴连拳·拳印",
+  "duration": 5,
+  "mergeSameSource": true,
+  "maxStacks": 3,
+  "presentation": {
+    "active": "Cue.Buff.FistMark"
+  },
+  "graph": {
+    "buffStackChangedSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "Sequence",
+        "x": 304,
+        "y": 24,
+        "children": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": 2,
+        "type": "Condition",
+        "x": 600,
+        "y": 24,
+        "expression": "StackCount >= 3"
+      },
+      {
+        "id": 3,
+        "type": "RemoveSelf",
+        "x": 600,
+        "y": 214
+      }
+    ]
+  }
+}

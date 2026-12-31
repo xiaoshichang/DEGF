@@ -1,0 +1,61 @@
+{
+  "format": "contract",
+  "milestones": ["M6-15"],
+  "intent": "技能被动的实例、层数和局部变量在死亡期间保留。",
+  "flow": "用被动记录普攻次数，首击后把层数设为 3，受到致死伤害，等待 8 秒正常复活后再次攻击。",
+  "expected": "实例 ID 和开始时间不变，死亡与复活后仍为 3 层，计数从 1 继续到 2。",
+  "initial": {"duration": 9, "seed": 100, "heroes": [{"seat": 1, "heroId": 1010, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [1.5, 0]}]},
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+        {"at": 0.5, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "amount": 1500, "type": "True"},
+        {"at": 8.6, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
+      ]
+    },
+    {
+      "op": "graph",
+      "action": "start",
+      "id": 101001,
+      "buffDefinitions": [
+        {
+          "id": 10100101,
+          "name": "普攻计数",
+          "passive": true,
+          "graph": {
+            "variables": [{"name": "Hits", "type": "Number"}],
+            "afterBasicAttackResultSeq": [1],
+            "nodes": [{"id": 1, "type": "Set", "output": "Hits", "expression": "Hits + 1"}]
+          }
+        }
+      ]
+    },
+    {"op": "until", "at": 0.3},
+    {"op": "graph", "action": "stackBuff", "id": 1, "count": 3, "as": "stacked"},
+    {"op": "step"},
+    {"op": "state", "as": "before"},
+    {"op": "graph", "action": "activeVariables", "id": 1, "as": "beforeVars"},
+    {"op": "until", "at": 0.5},
+    {"op": "state", "as": "dead"},
+    {"op": "graph", "action": "activeVariables", "id": 1, "as": "deadVars"},
+    {"op": "until", "at": 8.5},
+    {"op": "state", "as": "respawn"},
+    {"op": "graph", "action": "activeVariables", "id": 1, "as": "respawnVars"},
+    {"op": "until", "at": 8.8},
+    {"op": "state", "as": "next"},
+    {"op": "graph", "action": "activeVariables", "id": 1, "as": "nextVars"},
+    {"op": "complete"}
+  ],
+  "checks": {
+    "stacked": true,
+    "before": {"lifeState": "Alive", "buffs": [{"id": 1, "source": 1, "buffId": 10100101, "start": 0, "end": 0, "stacks": 3}]},
+    "beforeVars": [{"name": "Hits", "number": 1}],
+    "dead": {"lifeState": "Dead", "buffs": [{"id": 1, "source": 1, "buffId": 10100101, "start": 0, "end": 0, "stacks": 3}]},
+    "deadVars": [{"name": "Hits", "number": 1}],
+    "respawn": {"lifeState": "Alive", "buffs": [{"id": 1, "source": 1, "buffId": 10100101, "start": 0, "end": 0, "stacks": 3}]},
+    "respawnVars": [{"name": "Hits", "number": 1}],
+    "next": {"lifeState": "Alive", "buffs": [{"id": 1, "source": 1, "buffId": 10100101, "start": 0, "end": 0, "stacks": 3}]},
+    "nextVars": [{"name": "Hits", "number": 2}]
+  }
+}

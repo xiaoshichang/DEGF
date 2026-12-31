@@ -1,0 +1,85 @@
+{
+  "id": 10100201,
+  "name": "空手夺刃·格挡架势",
+  "duration": 3,
+  "tags": [
+    "State.Block"
+  ],
+  "presentation": {
+    "active": "Cue.Buff.Guard"
+  },
+  "graph": {
+    "inputs": [
+      {
+        "name": "GuardDirection",
+        "type": "Vector"
+      },
+      {
+        "name": "Threshold",
+        "type": "Number"
+      }
+    ],
+    "buffCreateSeq": [
+      1
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "AddBlock",
+        "x": 304,
+        "y": 214,
+        "condition": 6,
+        "onBlock": 3
+      },
+      {
+        "id": 2,
+        "type": "Condition",
+        "x": 896,
+        "y": 214,
+        "expression": "IsHero && IsBasicAttack && !IsDerived && dot(Input.GuardDirection, IncomingDirection) >= Input.Threshold"
+      },
+      {
+        "id": 3,
+        "type": "Parallel",
+        "x": 600,
+        "y": 404,
+        "children": [
+          4,
+          5
+        ]
+      },
+      {
+        "id": 4,
+        "type": "CreateBuff",
+        "x": 896,
+        "y": 404,
+        "source": "Attacker",
+        "buffId": 10100202
+      },
+      {
+        "id": 5,
+        "type": "RemoveSelf",
+        "x": 896,
+        "y": 594
+      },
+      {
+        "id": 6,
+        "type": "Sequence",
+        "x": 600,
+        "y": 214,
+        "children": [
+          7,
+          2
+        ]
+      },
+      {
+        "id": 7,
+        "type": "CheckTeam",
+        "x": 896,
+        "y": 24,
+        "source": "Attacker",
+        "team": "Enemy"
+      }
+    ]
+  }
+}

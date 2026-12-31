@@ -1,0 +1,53 @@
+{
+  "milestones": ["M6-15", "M6-19"],
+  "intent": "虎痴连拳突进强化普攻，空手夺刃挡下反击，再用撼军飞踢穿过后排。",
+  "flow": "许褚从 0 米突进，强化攻击 5.5 米处的张飞，在反击前举起架势，成功缴械后飞踢张飞撞向 9 米处的第二名敌人。",
+  "expected": "强化消耗后被动保留，格挡不扣血。飞踢继承同一施法来源并击飞后排，主目标拳印不因技能伤害增加。",
+  "duration": 1.8,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1010, "position": [0, 0]},
+      {"seat": 6, "heroId": 1001, "position": [5.5, 0]},
+      {"seat": 7, "heroId": 1001, "position": [9, 0]},
+      {"seat": 10, "heroId": 1001, "position": [65, 4]}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+    {"at": 0.4, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}, "overrideBuffInstanceId": 2},
+    {"at": 0.5, "actor": 6, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 1}},
+    {"at": 0.7, "actor": 1, "op": "Begin", "slot": "Skill2", "target": {"direction": [1, 0]}},
+    {"at": 1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"unit": 6}}
+  ],
+  "checks": [
+    {"at": 0.3, "actor": 1, "position": [4, 0], "basicAttackId": 101004},
+    {
+      "at": 0.6,
+      "actor": 6,
+      "health": 1563,
+      "buffs": [{"buffId": 10100103, "source": 1, "stacks": 1}],
+      "damageResult": {"raw": 140.7, "healthLost": 87, "bonusDamage": 58.7}
+    },
+    {"at": 0.7, "actor": 1, "phase": "Holding", "mana": 300},
+    {
+      "at": 0.8,
+      "actor": 1,
+      "health": 1290,
+      "held": 0,
+      "buffs": [{"buffId": 10100101, "source": 1, "stacks": 1}],
+      "damageResult": {"raw": 70, "healthLost": 0, "outcome": "Blocked"}
+    },
+    {"at": 0.8, "actor": 6, "disarmed": true},
+    {"at": 1.2, "actor": 6, "health": 1408, "knockedBack": true},
+    {"at": 1.5, "actor": 1, "basicAttackId": 101000, "mana": 238, "skill1Charges": 1, "skill2CooldownEnd": 10.7, "skill3CooldownEnd": 25.2},
+    {
+      "at": 1.5,
+      "actor": 6,
+      "position": [11.5, 0],
+      "knockedBack": false,
+      "buffs": [{"buffId": 10100103, "source": 1, "stacks": 1}, {"buffId": 10100202, "source": 1, "stacks": 1}]
+    },
+    {"at": 1.5, "actor": 7, "health": 1570, "knockedUp": true, "buffs": [{"buffId": 10100302, "source": 1, "stacks": 1}]}
+  ]
+}

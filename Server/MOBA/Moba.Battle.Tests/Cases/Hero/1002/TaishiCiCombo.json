@@ -8,7 +8,8 @@
     "seed": 100,
     "heroes": [
       {"seat": 1, "heroId": 1002, "position": [0, 0]},
-      {"seat": 6, "heroId": 1001, "position": [8.75, 0]}
+      {"seat": 6, "heroId": 1001, "position": [8.75, 0]},
+      {"seat": 10, "heroId": 1001, "position": [65, 4]}
     ],
     "setup": [{"actor": 1, "op": "ApplyDamage", "target": {"unit": 6}, "type": "True", "amount": 1360}]
   },

@@ -1661,6 +1661,34 @@ MonoBehaviour:
       Clip: {fileID: 0}
       Property:
       Value: 0
+  - Id: Cue.Buff.FistMark
+    InstancingPolicy: 0
+    OnActive: []
+    WhileActive: []
+    Executed: []
+    Removed:
+    - Type: 0
+      Anchor: 2
+      Socket:
+      Start: 0
+      Duration: 0.18
+      Speed: 1
+      Prefab: {fileID: 5368263887417990114, guid: 122818ecdc90a804fa9c999af92e754f, type: 3}
+      EnemyPrefab: {fileID: 0}
+      Offset: {x: 0, y: 1.35, z: 0}
+      Rotation: {x: 0, y: 0, z: 0}
+      Scale: {x: 0.9, y: 0.9, z: 0.9}
+      AlignRotation: 0
+      ScaleByRadius: 0
+      Sound: {fileID: 0}
+      Volume: 1
+      SpatialBlend: 0
+      Loop: 0
+      Amplitude: {x: 0, y: 0, z: 0}
+      Frequency: 0
+      Clip: {fileID: 0}
+      Property:
+      Value: 0
   - Id: Cue.Area.SpikeTrap
     InstancingPolicy: 0
     OnActive: []

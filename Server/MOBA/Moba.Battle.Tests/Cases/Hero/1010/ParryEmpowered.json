@@ -1,0 +1,42 @@
+{
+  "milestones": ["M6-15"],
+  "intent": "格挡整次强化普攻，强化已在出手时消费，已有拳印不变。",
+  "flow": "许褚对位，两次普通命中后突进重置间隔，对手在第三拳前按住格挡。",
+  "expected": "倍率回调未执行，基础伤害与附伤都被挡下。拳印仍为两层，攻击者失去强化并被缴械。",
+  "duration": 2,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1010, "position": [0, 0]},
+      {"seat": 6, "heroId": 1010, "position": [1.5, 0]},
+      {"seat": 10, "heroId": 1001, "position": [65, 4]}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+    {"at": 1.2, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+    {"at": 1.2, "actor": 6, "op": "Move", "stick": [127, 0]},
+    {"at": 1.3333, "actor": 6, "op": "Move", "stick": [0, 0]},
+    {"at": 1.5, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}, "overrideBuffInstanceId": 4},
+    {"at": 1.6, "actor": 6, "op": "Begin", "slot": "Skill2", "target": {"direction": [1, 0]}}
+  ],
+  "checks": [
+    {"at": 1.1333, "actor": 6, "health": 1174, "buffs": [{"buffId": 10100101, "source": 6, "stacks": 1}, {"buffId": 10100103, "source": 1, "stacks": 2}]},
+    {"at": 1.6, "actor": 6, "phase": "Holding"},
+    {
+      "at": 1.7,
+      "actor": 6,
+      "health": 1174,
+      "held": 0,
+      "buffs": [{"buffId": 10100101, "source": 6, "stacks": 1}, {"buffId": 10100103, "source": 1, "stacks": 2}],
+      "damageResult": {"raw": 140.7, "healthLost": 0, "outcome": "Blocked", "baseDamageMultiplier": 1, "bonusDamage": 58.7, "abilityId": 101004}
+    },
+    {
+      "at": 1.7,
+      "actor": 1,
+      "basicAttackId": 101000,
+      "disarmed": true,
+      "buffs": [{"buffId": 10100101, "source": 1, "stacks": 1}, {"buffId": 10100202, "source": 6, "stacks": 1}]
+    }
+  ]
+}

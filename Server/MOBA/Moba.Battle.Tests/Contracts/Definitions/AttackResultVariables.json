@@ -1,0 +1,102 @@
+{
+  "format": "contract",
+  "milestones": ["M6-15"],
+  "intent": "普攻结算前写回倍率和附伤，结算后读取最终值，事件参数不能残留。",
+  "flow": "初始附伤 7，被动将倍率乘 1.5，附伤加 5 和已命中次数。两拳依次结算在 100 点护盾上，逐次读取实例的完整变量表。",
+  "expected": "第一次 135 被全额吸收，第二次 136 只被吸收 16 点。两次均从默认倍率起算，回调结束仅保留七个局部变量。",
+  "initial": {
+    "seed": 100,
+    "duration": 1.2,
+    "heroes": [{"seat": 1, "heroId": 1010, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [1.5, 0]}]
+  },
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0.1, "actor": 6, "op": "AddShield", "target": {"unit": 6}, "type": "Universal", "duration": 5, "amount": 100},
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
+      ]
+    },
+    {
+      "op": "graph",
+      "action": "start",
+      "id": 101000,
+      "graph": {
+        "variables": [],
+        "abilityWindupEndSeq": [1],
+        "nodes": [
+          {
+            "id": 1,
+            "type": "Damage",
+            "x": 286,
+            "y": 176,
+            "source": "Target1",
+            "damageType": "Physical",
+            "expression": "AttackDamage",
+            "bonusExpression": "7"
+          }
+        ]
+      },
+      "buffDefinitions": [
+        {
+          "id": 10100101,
+          "name": "普攻结算读写",
+          "passive": true,
+          "graph": {
+            "variables": [
+              {"name": "Hits", "type": "Number"},
+              {"name": "Base", "type": "Number"},
+              {"name": "Multiplier", "type": "Number"},
+              {"name": "Bonus", "type": "Number"},
+              {"name": "Raw", "type": "Number"},
+              {"name": "Absorbed", "type": "Number"},
+              {"name": "Lost", "type": "Number"}
+            ],
+            "beforeBasicAttackResultSeq": [1, 2],
+            "afterBasicAttackResultSeq": [3, 4, 5, 6, 7, 8, 9],
+            "nodes": [
+              {"id": 1, "type": "Set", "output": "BaseDamageMultiplier", "expression": "BaseDamageMultiplier * 1.5"},
+              {"id": 2, "type": "Set", "output": "BonusDamage", "expression": "BonusDamage + 5 + Hits"},
+              {"id": 3, "type": "Set", "output": "Hits", "expression": "Hits + 1"},
+              {"id": 4, "type": "Set", "output": "Base", "expression": "BaseDamage"},
+              {"id": 5, "type": "Set", "output": "Multiplier", "expression": "BaseDamageMultiplier"},
+              {"id": 6, "type": "Set", "output": "Bonus", "expression": "BonusDamage"},
+              {"id": 7, "type": "Set", "output": "Raw", "expression": "RawDamage"},
+              {"id": 8, "type": "Set", "output": "Absorbed", "expression": "ShieldAbsorbed"},
+              {"id": 9, "type": "Set", "output": "Lost", "expression": "HealthLost"}
+            ]
+          }
+        }
+      ]
+    },
+    {"op": "until", "at": 0.3},
+    {"op": "graph", "action": "activeVariables", "id": 1, "as": "first"},
+    {"op": "graph", "action": "damage", "as": "hit1"},
+    {"op": "until", "at": 1.1333},
+    {"op": "graph", "action": "activeVariables", "id": 1, "as": "second"},
+    {"op": "graph", "action": "damage", "as": "hit2"},
+    {"op": "complete"}
+  ],
+  "checks": {
+    "first": [
+      {"name": "Hits", "number": 1},
+      {"name": "Base", "number": 82},
+      {"name": "Multiplier", "number": 1.5},
+      {"name": "Bonus", "number": 12},
+      {"name": "Raw", "number": 135},
+      {"name": "Absorbed", "number": 84},
+      {"name": "Lost", "number": 0}
+    ],
+    "second": [
+      {"name": "Hits", "number": 2},
+      {"name": "Base", "number": 82},
+      {"name": "Multiplier", "number": 1.5},
+      {"name": "Bonus", "number": 13},
+      {"name": "Raw", "number": 136},
+      {"name": "Absorbed", "number": 16},
+      {"name": "Lost", "number": 69}
+    ],
+    "hit1": [{"target": 6, "action": 1, "raw": 135}],
+    "hit2": [{"target": 6, "action": 2, "raw": 136}]
+  }
+}

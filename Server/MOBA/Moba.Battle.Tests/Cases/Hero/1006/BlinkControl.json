@@ -5,7 +5,8 @@
   "expected": "两次被控均保留覆盖和原点，第一次有效返回立即消费覆盖。重复指令失效。",
   "duration": 0.95,
   "initial": {"seed": 100, "heroes": [
-    {"seat": 1, "heroId": 1006, "position": [0, 0]}
+    {"seat": 1, "heroId": 1006, "position": [0, 0]},
+    {"seat": 10, "heroId": 1001, "position": [65, 4]}
   ]},
   "inputs": [
     {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [4, 0]}},

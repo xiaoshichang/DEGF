@@ -1,0 +1,35 @@
+{
+  "milestones": ["M6-15"],
+  "intent": "打断前摇保留强化，致盲出手消耗强化。",
+  "flow": "突进后先起手再移动取消，随后致盲期间再次出手。",
+  "expected": "第一次取消时覆盖仍在，第二次出手后恢复普通攻击，敌人未受伤且没有拳印。",
+  "duration": 1,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1010, "position": [0, 0]},
+      {"seat": 6, "heroId": 1001, "position": [5.5, 0]},
+      {"seat": 10, "heroId": 1001, "position": [65, 4]}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+    {"at": 0.4, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}, "overrideBuffInstanceId": 2},
+    {"at": 0.5, "actor": 1, "op": "Move", "stick": [127, 0]},
+    {"at": 0.5333, "actor": 1, "op": "Move", "stick": [0, 0]},
+    {"at": 0.6, "actor": 1, "op": "ActivateStatus", "type": "Blind"},
+    {"at": 0.7, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}, "overrideBuffInstanceId": 2}
+  ],
+  "checks": [
+    {
+      "at": 0.5,
+      "actor": 1,
+      "phase": null,
+      "basicAttackId": 101004,
+      "buffs": [{"buffId": 10100101, "source": 1, "stacks": 1}, {"buffId": 10100102, "source": 1, "stacks": 1}]
+    },
+    {"at": 0.8, "actor": 1, "phase": "Windup", "blinded": true, "actionAbilityId": 101004},
+    {"at": 0.9, "actor": 1, "phase": "Recovery", "basicAttackId": 101000, "buffs": [{"buffId": 10100101, "source": 1, "stacks": 1}]},
+    {"at": 0.1, "actor": 6, "until": 1, "health": 1650, "buffs": [], "damageCount": 0}
+  ]
+}

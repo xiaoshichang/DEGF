@@ -1,0 +1,40 @@
+{
+  "milestones": ["M6-19"],
+  "intent": "撼军飞踢沿整段轨迹扫掠，排除友军和路径外目标。",
+  "flow": "把张飞从 2 米踢到 8 米，路上放置两名敌人、一名友军和一名距轴线 1.26 米的敌人。",
+  "expected": "主目标只受首击。沿途两敌各受一次 129.2 原始伤害并击飞，许褚后摇结束后仍完成全程。",
+  "duration": 1.5,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1010, "position": [0, 0]},
+      {"seat": 2, "heroId": 1001, "position": [4, 0]},
+      {"seat": 6, "heroId": 1001, "position": [2, 0]},
+      {"seat": 7, "heroId": 1001, "position": [4, 0]},
+      {"seat": 8, "heroId": 1001, "position": [7, 1.2]},
+      {"seat": 9, "heroId": 1001, "position": [5, 1.26]}
+    ]
+  },
+  "inputs": [{"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"unit": 6}}],
+  "checks": [
+    {"at": 0.2666, "actor": 1, "phase": "Windup", "fullMana": true},
+    {"at": 0.3, "actor": 1, "mana": 290, "skill3CooldownEnd": 24.3},
+    {
+      "at": 0.3,
+      "actor": 6,
+      "position": [2, 0],
+      "knockedBack": true,
+      "health": 1495,
+      "damageResult": {"raw": 248.4, "healthLost": 155, "abilityId": 101003, "source": 1}
+    },
+    {"at": 0.4, "actor": 6, "position": [4, 0], "knockedBack": true},
+    {"at": 0.3666, "actor": 7, "knockedUp": true, "health": 1570, "damageResult": {"raw": 129.2, "healthLost": 80, "source": 1, "abilityId": 101003}},
+    {"at": 0.5666, "actor": 1, "phase": null},
+    {"at": 0.6, "actor": 6, "position": [8, 0], "health": 1495, "knockedBack": false, "stunned": false},
+    {"at": 0.6, "actor": 8, "health": 1570, "knockedUp": true},
+    {"at": 0.6, "actor": 2, "health": 1650, "buffCount": 0},
+    {"at": 0.6, "actor": 9, "health": 1650, "buffCount": 0},
+    {"at": 1.5, "actor": 7, "health": 1570, "knockedUp": false},
+    {"at": 1.5, "actor": 8, "health": 1570, "knockedUp": false}
+  ]
+}

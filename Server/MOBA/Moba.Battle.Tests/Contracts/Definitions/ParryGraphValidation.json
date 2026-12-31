@@ -1,0 +1,145 @@
+{
+  "format": "contract",
+  "milestones": ["M6-15"],
+  "intent": "格挡条件只读，成功回调可以使用攻击者。",
+  "flow": "验证 AddBlock 的入口、注册数量、条件副作用及攻击参数范围。",
+  "expected": "仅 OnCreate 可注册单次格挡，攻击者只在两个端点中有效。",
+  "initial": {
+    "seed": 100,
+    "duration": 1,
+    "heroes": [{"seat": 1, "heroId": 1010, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [1.5, 0]}]
+  },
+  "inputs": [
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101002,
+      "set": {},
+      "as": "checkAttacker",
+      "buffDefinitions": [
+        {
+          "id": 10100201,
+          "name": "空手夺刃·格挡架势",
+          "duration": 3,
+          "tags": ["State.Block"],
+          "presentation": {"active": "Cue.Buff.Guard"},
+          "graph": {
+            "inputs": [{"name": "GuardDirection", "type": "Vector"}, {"name": "Threshold", "type": "Number"}],
+            "buffCreateSeq": [1],
+            "nodes": [
+              {"id": 1, "type": "AddBlock", "condition": 2, "onBlock": 3},
+              {"id": 2, "type": "CheckTeam", "source": "Attacker", "team": "Enemy"},
+              {"id": 3, "type": "CreateBuff", "source": "Attacker", "buffId": 10100202}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101002,
+      "set": {},
+      "as": "wrongCallback",
+      "buffDefinitions": [
+        {
+          "id": 10100201,
+          "name": "空手夺刃·格挡架势",
+          "duration": 3,
+          "tags": ["State.Block"],
+          "presentation": {"active": "Cue.Buff.Guard"},
+          "graph": {
+            "inputs": [{"name": "GuardDirection", "type": "Vector"}, {"name": "Threshold", "type": "Number"}],
+            "nodes": [{"id": 1, "type": "AddBlock"}],
+            "buffApplySeq": [1]
+          }
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101002,
+      "set": {},
+      "as": "sideEffect",
+      "buffDefinitions": [
+        {
+          "id": 10100201,
+          "name": "空手夺刃·格挡架势",
+          "duration": 3,
+          "tags": ["State.Block"],
+          "presentation": {"active": "Cue.Buff.Guard"},
+          "graph": {
+            "inputs": [{"name": "GuardDirection", "type": "Vector"}, {"name": "Threshold", "type": "Number"}],
+            "buffCreateSeq": [1],
+            "nodes": [{"id": 1, "type": "AddBlock", "condition": 2}, {"id": 2, "type": "CreateBuff", "source": "Attacker", "buffId": 10100202}]
+          }
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101002,
+      "set": {},
+      "as": "lateValue",
+      "buffDefinitions": [
+        {
+          "id": 10100201,
+          "name": "空手夺刃·格挡架势",
+          "duration": 3,
+          "tags": ["State.Block"],
+          "presentation": {"active": "Cue.Buff.Guard"},
+          "graph": {
+            "inputs": [{"name": "GuardDirection", "type": "Vector"}, {"name": "Threshold", "type": "Number"}],
+            "buffCreateSeq": [1],
+            "nodes": [{"id": 1, "type": "AddBlock", "condition": 2}, {"id": 2, "type": "Condition", "expression": "HealthLost > 0"}]
+          }
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101002,
+      "set": {},
+      "as": "leakedAttacker",
+      "buffDefinitions": [
+        {
+          "id": 10100201,
+          "name": "空手夺刃·格挡架势",
+          "duration": 3,
+          "tags": ["State.Block"],
+          "presentation": {"active": "Cue.Buff.Guard"},
+          "graph": {
+            "inputs": [{"name": "GuardDirection", "type": "Vector"}, {"name": "Threshold", "type": "Number"}],
+            "buffCreateSeq": [1],
+            "nodes": [{"id": 1, "type": "CheckTeam", "source": "Attacker", "team": "Enemy"}]
+          }
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101002,
+      "set": {},
+      "as": "duplicate",
+      "buffDefinitions": [
+        {
+          "id": 10100201,
+          "name": "空手夺刃·格挡架势",
+          "duration": 3,
+          "tags": ["State.Block"],
+          "presentation": {"active": "Cue.Buff.Guard"},
+          "graph": {
+            "inputs": [{"name": "GuardDirection", "type": "Vector"}, {"name": "Threshold", "type": "Number"}],
+            "buffCreateSeq": [1],
+            "nodes": [{"id": 1, "type": "Sequence", "children": [2, 3]}, {"id": 2, "type": "AddBlock"}, {"id": 3, "type": "AddBlock"}]
+          }
+        }
+      ]
+    }
+  ],
+  "checks": {"checkAttacker": true, "wrongCallback": false, "sideEffect": false, "lateValue": false, "leakedAttacker": false, "duplicate": false}
+}

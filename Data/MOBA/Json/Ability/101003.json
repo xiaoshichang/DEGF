@@ -1,7 +1,7 @@
 {
   "id": 101003,
   "name": "撼军飞踢",
-  "description": "踢退目标并击飞沿途敌人，目标撞墙后停止移动。",
+  "description": "造成 150 + 1.2 × 攻击力的物理伤害，0.3 秒内将目标踢退 6 米。沿途敌人受到 80 + 0.6 × 攻击力的物理伤害并击飞 0.75 秒。撞墙时目标停下并眩晕 1 秒。",
   "targetType": "Enemy",
   "inputMode": "SelectTarget",
   "indicatorType": "Knockback",
@@ -16,5 +16,59 @@
   "shape": {
     "width": 1.5,
     "distance": 6
+  },
+  "manaCostTiming": "WindupEnd",
+  "cooldownStartTiming": "WindupEnd",
+  "presentation": {
+    "commit": "Cue.Ability.Execute",
+    "hit": "Cue.Ability.Dash.Land"
+  },
+  "graph": {
+    "variables": [
+      {
+        "name": "AD",
+        "type": "Number"
+      }
+    ],
+    "abilityWindupEndSeq": [
+      1,
+      2
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "ReadAttribute",
+        "x": 304,
+        "y": 24,
+        "source": "Caster",
+        "attribute": "AttackDamage",
+        "output": "AD"
+      },
+      {
+        "id": 2,
+        "type": "Damage",
+        "x": 304,
+        "y": 214,
+        "source": "Target1",
+        "damageType": "Physical",
+        "expression": "150 + 1.2 * AD",
+        "onApplied": 3
+      },
+      {
+        "id": 3,
+        "type": "CreateBuff",
+        "x": 600,
+        "y": 214,
+        "source": "HitTarget",
+        "buffId": 10100301,
+        "inputs": [
+          {
+            "name": "AD",
+            "type": "Number",
+            "value": "AD"
+          }
+        ]
+      }
+    ]
   }
 }

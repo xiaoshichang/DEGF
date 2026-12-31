@@ -1,0 +1,225 @@
+{
+  "format": "contract",
+  "milestones": ["M6-19"],
+  "intent": "独立击退只能随击退控制生效。",
+  "flow": "对飞踢图替换控制和入口，尝试同源合并和跨端口访问沿途目标。",
+  "expected": "仅独立定时击退使用合法轨迹，撞墙回调不能读取沿途的 HitTarget。",
+  "initial": {
+    "seed": 100,
+    "duration": 1,
+    "heroes": [{"seat": 1, "heroId": 1010, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [1.5, 0]}]
+  },
+  "inputs": [
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101003,
+      "set": {},
+      "as": "sweep",
+      "buffDefinitions": [
+        {
+          "id": 10100301,
+          "name": "撼军飞踢·击退",
+          "duration": 0.3,
+          "tags": ["State.Control.Knockback"],
+          "graph": {
+            "inputs": [{"name": "AD", "type": "Number"}],
+            "buffCreateSeq": [1],
+            "buffWallHitSeq": [5],
+            "nodes": [
+              {"id": 1, "type": "Knockback", "x": 304, "y": 24, "onHit": 2},
+              {"id": 2, "type": "Sequence", "x": 600, "y": 24, "children": [3, 4]},
+              {
+                "id": 3,
+                "type": "Damage",
+                "x": 896,
+                "y": 24,
+                "source": "HitTarget",
+                "damageType": "Physical",
+                "expression": "80 + 0.6 * Input.AD"
+              },
+              {"id": 4, "type": "CreateBuff", "x": 896, "y": 214, "source": "HitTarget", "buffId": 10100302},
+              {"id": 5, "type": "CreateBuff", "x": 304, "y": 404, "source": "Owner", "buffId": 10100303}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101003,
+      "set": {},
+      "as": "merged",
+      "buffDefinitions": [
+        {
+          "id": 10100301,
+          "name": "撼军飞踢·击退",
+          "duration": 0.3,
+          "tags": ["State.Control.Knockback"],
+          "graph": {
+            "inputs": [{"name": "AD", "type": "Number"}],
+            "buffCreateSeq": [1],
+            "buffWallHitSeq": [5],
+            "nodes": [
+              {"id": 1, "type": "Knockback", "x": 304, "y": 24, "onHit": 2},
+              {"id": 2, "type": "Sequence", "x": 600, "y": 24, "children": [3, 4]},
+              {
+                "id": 3,
+                "type": "Damage",
+                "x": 896,
+                "y": 24,
+                "source": "HitTarget",
+                "damageType": "Physical",
+                "expression": "80 + 0.6 * Input.AD"
+              },
+              {"id": 4, "type": "CreateBuff", "x": 896, "y": 214, "source": "HitTarget", "buffId": 10100302},
+              {"id": 5, "type": "CreateBuff", "x": 304, "y": 404, "source": "Owner", "buffId": 10100303}
+            ]
+          },
+          "mergeSameSource": true
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101003,
+      "set": {},
+      "as": "wrongControl",
+      "buffDefinitions": [
+        {
+          "id": 10100301,
+          "name": "撼军飞踢·击退",
+          "duration": 0.3,
+          "tags": ["State.Control.Stun"],
+          "graph": {
+            "inputs": [{"name": "AD", "type": "Number"}],
+            "buffCreateSeq": [1],
+            "buffWallHitSeq": [5],
+            "nodes": [
+              {"id": 1, "type": "Knockback", "x": 304, "y": 24, "onHit": 2},
+              {"id": 2, "type": "Sequence", "x": 600, "y": 24, "children": [3, 4]},
+              {
+                "id": 3,
+                "type": "Damage",
+                "x": 896,
+                "y": 24,
+                "source": "HitTarget",
+                "damageType": "Physical",
+                "expression": "80 + 0.6 * Input.AD"
+              },
+              {"id": 4, "type": "CreateBuff", "x": 896, "y": 214, "source": "HitTarget", "buffId": 10100302},
+              {"id": 5, "type": "CreateBuff", "x": 304, "y": 404, "source": "Owner", "buffId": 10100303}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101003,
+      "set": {},
+      "as": "wrongEntry",
+      "buffDefinitions": [
+        {
+          "id": 10100301,
+          "name": "撼军飞踢·击退",
+          "duration": 0.3,
+          "tags": ["State.Control.Knockback"],
+          "graph": {
+            "inputs": [{"name": "AD", "type": "Number"}],
+            "buffWallHitSeq": [5],
+            "nodes": [
+              {"id": 1, "type": "Knockback", "x": 304, "y": 24, "onHit": 2},
+              {"id": 2, "type": "Sequence", "x": 600, "y": 24, "children": [3, 4]},
+              {
+                "id": 3,
+                "type": "Damage",
+                "x": 896,
+                "y": 24,
+                "source": "HitTarget",
+                "damageType": "Physical",
+                "expression": "80 + 0.6 * Input.AD"
+              },
+              {"id": 4, "type": "CreateBuff", "x": 896, "y": 214, "source": "HitTarget", "buffId": 10100302},
+              {"id": 5, "type": "CreateBuff", "x": 304, "y": 404, "source": "Owner", "buffId": 10100303}
+            ],
+            "buffApplySeq": [1]
+          }
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101003,
+      "set": {},
+      "as": "leakedHit",
+      "buffDefinitions": [
+        {
+          "id": 10100301,
+          "name": "撼军飞踢·击退",
+          "duration": 0.3,
+          "tags": ["State.Control.Knockback"],
+          "graph": {
+            "inputs": [{"name": "AD", "type": "Number"}],
+            "buffCreateSeq": [1],
+            "buffWallHitSeq": [5],
+            "nodes": [
+              {"id": 1, "type": "Knockback", "x": 304, "y": 24, "onHit": 2},
+              {"id": 2, "type": "Sequence", "x": 600, "y": 24, "children": [3, 4]},
+              {
+                "id": 3,
+                "type": "Damage",
+                "x": 896,
+                "y": 24,
+                "source": "HitTarget",
+                "damageType": "Physical",
+                "expression": "80 + 0.6 * Input.AD"
+              },
+              {"id": 4, "type": "CreateBuff", "x": 896, "y": 214, "source": "HitTarget", "buffId": 10100302},
+              {"id": 5, "type": "CreateBuff", "x": 304, "y": 404, "source": "HitTarget", "buffId": 10100303}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100503,
+      "set": {
+        "graph": {
+          "variables": [{"name": "AD", "type": "Number"}],
+          "abilityWindupEndSeq": [1, 2],
+          "nodes": [
+            {"id": 1, "type": "ReadAttribute", "x": 304, "y": 24, "source": "Caster", "attribute": "AttackDamage", "output": "AD"},
+            {
+              "id": 2,
+              "type": "Damage",
+              "x": 304,
+              "y": 214,
+              "source": "Target1",
+              "damageType": "Physical",
+              "expression": "150 + 1.2 * AD",
+              "onApplied": 3
+            },
+            {
+              "id": 3,
+              "type": "CreateBuff",
+              "x": 600,
+              "y": 214,
+              "source": "HitTarget",
+              "buffId": 10100301,
+              "inputs": [{"name": "AD", "type": "Number", "value": "AD"}]
+            }
+          ]
+        }
+      },
+      "as": "missingGeometry"
+    }
+  ],
+  "checks": {"sweep": true, "merged": false, "wrongControl": false, "wrongEntry": false, "leakedHit": false, "missingGeometry": false}
+}

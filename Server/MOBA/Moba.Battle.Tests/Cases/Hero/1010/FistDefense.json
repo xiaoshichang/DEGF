@@ -1,0 +1,46 @@
+{
+  "milestones": ["M6-15"],
+  "intent": "拳印仅统计有效普攻。",
+  "flow": "四名许褚分别打向全额护盾、格挡、免疫和普通目标，第四名出手时处于致盲。",
+  "expected": "仅全额护盾产生一层拳印，格挡和免疫有结算结果，致盲无伤害结算。",
+  "duration": 0.5,
+  "initial": {
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1010, "position": [0, -3]},
+      {"seat": 2, "heroId": 1010, "position": [0, -1]},
+      {"seat": 3, "heroId": 1010, "position": [0, 1]},
+      {"seat": 4, "heroId": 1010, "position": [0, 3]},
+      {"seat": 6, "heroId": 1001, "position": [1.5, -3]},
+      {"seat": 7, "heroId": 1001, "position": [1.5, -1]},
+      {"seat": 8, "heroId": 1001, "position": [1.5, 1]},
+      {"seat": 9, "heroId": 1001, "position": [1.5, 3]}
+    ],
+    "setup": [
+      {"actor": 6, "op": "AddShield", "target": {"unit": 6}, "amount": 100, "type": "Universal", "duration": 5},
+      {"actor": 7, "op": "AddDefense", "target": {"unit": 7}, "type": "State.Block", "duration": 2},
+      {"actor": 8, "op": "AddDefense", "target": {"unit": 8}, "type": "State.DamageImmune", "duration": 2}
+    ]
+  },
+  "inputs": [
+    {"at": 0.1, "actor": 4, "op": "ActivateStatus", "type": "Blind"},
+    {"at": 0.2, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}},
+    {"at": 0.2, "actor": 2, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 7}},
+    {"at": 0.2, "actor": 3, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 8}},
+    {"at": 0.2, "actor": 4, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 9}}
+  ],
+  "checks": [
+    {
+      "at": 0.4,
+      "actor": 6,
+      "health": 1650,
+      "shield": 49,
+      "buffs": [{"buffId": 10100103, "source": 1, "stacks": 1}],
+      "damageResult": {"raw": 82, "healthLost": 0, "outcome": "Applied", "shieldAbsorbed": 51}
+    },
+    {"at": 0.4, "actor": 7, "buffs": [], "damageResult": {"raw": 82, "healthLost": 0, "outcome": "Blocked"}},
+    {"at": 0.4, "actor": 8, "buffs": [], "damageResult": {"raw": 82, "healthLost": 0, "outcome": "Immune"}},
+    {"at": 0.4, "actor": 4, "blinded": true},
+    {"at": 0.4, "actor": 9, "health": 1650, "damageCount": 0, "buffs": []}
+  ]
+}

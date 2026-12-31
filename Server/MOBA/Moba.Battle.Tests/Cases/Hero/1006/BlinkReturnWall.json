@@ -5,7 +5,8 @@
   "expected": "返回沿直线停在西侧墙面，消费覆盖，首段冷却保持不变。",
   "duration": 2.5,
   "initial": {"seed": 100, "heroes": [
-    {"seat": 1, "heroId": 1006, "position": [25, -3.2]}
+    {"seat": 1, "heroId": 1006, "position": [25, -3.2]},
+    {"seat": 10, "heroId": 1001, "position": [65, 4]}
   ]},
   "inputs": [
     {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [25, 2.12]}},

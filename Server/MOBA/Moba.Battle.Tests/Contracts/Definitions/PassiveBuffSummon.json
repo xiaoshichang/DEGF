@@ -1,0 +1,29 @@
+{
+  "format": "contract",
+  "milestones": ["M6-15", "M6-18"],
+  "intent": "召唤物随主人阵亡离场时清理其技能被动。",
+  "flow": "给元戎连弩的普攻配置被动。诸葛亮在空地架设弩机，随后受到致死伤害。",
+  "expected": "弩机持有一份没有施法实例的被动，撤机后活动列表为空。",
+  "initial": {
+    "duration": 1,
+    "seed": 100,
+    "heroes": [
+      {"seat": 1, "heroId": 1007, "position": [-3, 0]},
+      {"seat": 6, "heroId": 1001, "position": [12, 0]},
+      {"seat": 10, "heroId": 1001, "position": [65, 4]}
+    ]
+  },
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [{"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"point": [0, 0]}}, {"at": 0.8, "actor": 6, "op": "ApplyDamage", "target": {"unit": 1}, "type": "True", "amount": 9999}]
+    },
+    {"op": "graph", "action": "start", "id": 100704, "passiveBuffId": 10100101},
+    {"op": "until", "at": 0.7},
+    {"op": "graph", "action": "activeBuffs", "as": "deployed"},
+    {"op": "until", "at": 0.8},
+    {"op": "graph", "action": "activeBuffs", "as": "retired"},
+    {"op": "complete"}
+  ],
+  "checks": {"deployed": [{"id": 1, "owner": 11, "action": null, "stacks": 1, "ticks": 0}], "retired": []}
+}

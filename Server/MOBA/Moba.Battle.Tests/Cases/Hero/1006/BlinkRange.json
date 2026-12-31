@@ -5,7 +5,8 @@
   "expected": "首段停在 (-6, 0)。返回距离超过 6 米也能免费抵达原点，不重复附加不可选中或重算首段冷却。",
   "duration": 0.9,
   "initial": {"seed": 100, "heroes": [
-    {"seat": 1, "heroId": 1006, "position": [0, 0]}
+    {"seat": 1, "heroId": 1006, "position": [0, 0]},
+    {"seat": 10, "heroId": 1001, "position": [65, 4]}
   ]},
   "inputs": [
     {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill3", "target": {"point": [-12, 0]}},

@@ -6,7 +6,8 @@
   "expected": "第一次出手移除监听 Buff 和最新覆盖，第二次移除剩余覆盖，第三次恢复默认普攻。已发出的箭保留出手时的技能。",
   "initial": {"seed": 100, "duration": 2.6, "heroes": [
     {"seat": 1, "heroId": 1002, "position": [0, 0]},
-    {"seat": 6, "heroId": 1001, "position": [6, 0]}
+    {"seat": 6, "heroId": 1001, "position": [6, 0]},
+    {"seat": 10, "heroId": 1001, "position": [65, 4]}
   ]},
   "inputs": [
     {

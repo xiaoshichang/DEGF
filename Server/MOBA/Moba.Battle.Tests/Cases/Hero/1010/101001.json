@@ -1,7 +1,7 @@
 {
   "intent": "验证许褚的「虎痴连拳」在第 1 技能槽的输入和目标解析，预期配置为位移箭头。",
   "flow": "提交移动定向操作产生的方向 (3, 4)。",
-  "expected": "施法意图保存单位方向 (0.6, 0.8)，不锁定单位。",
+  "expected": "方向归一化为 (0.6, 0.8)，突进期间不锁定单位，扣除 25 法力和一层充能。",
   "duration": 0.1,
   "initial": {
     "seed": 100,
@@ -52,11 +52,13 @@
       "held": 0,
       "lock": null,
       "independent": [],
-      "fullMana": true,
-      "intent": "CastAbility",
-      "slot": "Skill1",
-      "target": { "direction": [0.6, 0.8] },
-      "sequence": 1
+      "intent": null,
+      "actionCommand": 1,
+      "actionSlot": "Skill1",
+      "mana": 335,
+      "phase": "Dashing",
+      "direction": [0.6, 0.8],
+      "skill1Charges": 1
     }
   ]
 }

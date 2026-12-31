@@ -100,7 +100,7 @@ namespace Moba.Client
             private const float Size = 28, Gap = 3;
             private readonly RectTransform _row;
             private readonly List<Image> _controls = new();
-            private readonly TMP_Text _venom, _bleed;
+            private readonly TMP_Text _venom, _bleed, _fist;
             private readonly RectTransform _mark;
             internal float Height => _row.gameObject.activeSelf ? Size + Gap : 0;
 
@@ -126,6 +126,15 @@ namespace Moba.Client
                 tip.localRotation = Quaternion.Euler(0, 0, 45);
                 _bleed = layout.Label(bleed, "", 18, new Color32(255, 209, 164, 255));
                 _bleed.rectTransform.anchoredPosition = new(0, -2);
+
+                var fist = Create(_row, "FistMark", center, Vector2.zero, new(Size, Size));
+                var gold = new Color32(255, 211, 113, 255);
+                Fill(Create(fist, "Palm", center, new(0, -2), new(24, 21)), new Color32(92, 53, 23, 248));
+                for (int i = 0; i < 4; ++i)
+                    Fill(Create(fist, "Knuckle", center, new(i * 6 - 9, 10), new(5, 6)), gold);
+                _fist = layout.Label(fist, "", 18, gold);
+                _fist.rectTransform.anchoredPosition = new(0, -2);
+
                 _mark = Create(_row, "BladeMark", center, Vector2.zero, new(Size, Size));
                 var seal = Create(_mark, "Seal", center, Vector2.zero, new(19, 19));
                 seal.localRotation = Quaternion.Euler(0, 0, 45);
@@ -146,7 +155,7 @@ namespace Moba.Client
                 // 从血条左端排起，超出血条宽度时整行居中展开。
                 float x = (Size - Mathf.Max(BarWidth, icons.Count * (Size + Gap) - Gap)) / 2;
                 int used = 0;
-                bool venom = false, bleed = false, mark = false;
+                bool venom = false, bleed = false, fist = false, mark = false;
                 foreach (var (kind, icon, stacks) in icons)
                 {
                     RectTransform rect;
@@ -173,7 +182,9 @@ namespace Moba.Client
                     {
                         venom |= kind == BattlePresentationCues.Venom;
                         bleed |= kind == BattlePresentationCues.Bleed;
-                        var label = kind == BattlePresentationCues.Venom ? _venom : _bleed;
+                        fist |= kind == BattlePresentationCues.FistMark;
+                        var label = kind == BattlePresentationCues.Venom ? _venom :
+                            kind == BattlePresentationCues.FistMark ? _fist : _bleed;
                         label.SetText("{0}", stacks);
                         rect = (RectTransform)label.transform.parent;
                     }
@@ -183,6 +194,7 @@ namespace Moba.Client
                 _mark.gameObject.SetActive(mark);
                 _venom.transform.parent.gameObject.SetActive(venom);
                 _bleed.transform.parent.gameObject.SetActive(bleed);
+                _fist.transform.parent.gameObject.SetActive(fist);
                 for (int i = used; i < _controls.Count; ++i)
                 {
                     _controls[i].enabled = false;

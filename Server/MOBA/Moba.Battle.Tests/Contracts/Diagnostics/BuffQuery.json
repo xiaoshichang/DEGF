@@ -7,7 +7,8 @@
   "expected": "生效期间能查到施法者、技能、动作、层数和到期时间，结束后列表为空。",
   "initial": {"seed": 100, "duration": 2.5, "heroes": [
     {"seat": 1, "heroId": 1002, "position": [0, 0]},
-    {"seat": 6, "heroId": 1001, "position": [5, 0]}
+    {"seat": 6, "heroId": 1001, "position": [5, 0]},
+    {"seat": 10, "heroId": 1001, "position": [65, 4]}
   ]},
   "inputs": [
     {"op": "schedule", "commands": [

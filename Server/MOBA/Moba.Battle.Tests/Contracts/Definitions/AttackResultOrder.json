@@ -1,0 +1,76 @@
+{
+  "format": "contract",
+  "milestones": ["M6-15"],
+  "intent": "同一击上的多份结算前回调按实例创建顺序依次写回。",
+  "flow": "被动先加 0.5 倍率和 10 点附伤。落地临时 Buff 再将倍率乘 2，并把新倍率加到附伤。下一击前临时 Buff 到期。",
+  "expected": "第一击为 82 × 3 + 13，第二击为 82 × 1.5 + 10。两次只各结算一笔。",
+  "initial": {
+    "duration": 1.5,
+    "seed": 100,
+    "heroes": [{"seat": 1, "heroId": 1010, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [5.5, 0]}]
+  },
+  "inputs": [
+    {
+      "op": "schedule",
+      "commands": [
+        {"at": 0.1, "actor": 1, "op": "Cast", "slot": "Skill1", "target": {"direction": [1, 0]}},
+        {"at": 0.4, "actor": 1, "op": "Cast", "slot": "BasicAttack", "target": {"unit": 6}}
+      ]
+    },
+    {
+      "op": "graph",
+      "action": "start",
+      "id": 101001,
+      "graph": {
+        "variables": [],
+        "abilityWindupEndSeq": [1],
+        "nodes": [
+          {
+            "id": 1,
+            "type": "Dash",
+            "presentation": {"active": "Cue.Ability.Dash", "land": "Cue.Ability.Dash.Land"},
+            "x": 304,
+            "y": 24,
+            "speed": 20,
+            "children": [2]
+          },
+          {"id": 2, "type": "Sequence", "x": 572, "y": 90, "children": [3, 4]},
+          {"id": 3, "type": "ResetAttack", "x": 840, "y": 90},
+          {"id": 4, "type": "CreateBuff", "x": 1108, "y": 90, "source": "Caster", "buffId": 90000001}
+        ]
+      },
+      "buffDefinitions": [
+        {
+          "id": 10100101,
+          "name": "先加倍率",
+          "graph": {
+            "beforeBasicAttackResultSeq": [1, 2],
+            "nodes": [
+              {"id": 1, "type": "Set", "output": "BaseDamageMultiplier", "expression": "BaseDamageMultiplier + 0.5"},
+              {"id": 2, "type": "Set", "output": "BonusDamage", "expression": "BonusDamage + 10"}
+            ]
+          },
+          "passive": true
+        },
+        {
+          "id": 90000001,
+          "name": "后乘倍率",
+          "graph": {
+            "beforeBasicAttackResultSeq": [1, 2],
+            "nodes": [
+              {"id": 1, "type": "Set", "output": "BaseDamageMultiplier", "expression": "BaseDamageMultiplier * 2"},
+              {"id": 2, "type": "Set", "output": "BonusDamage", "expression": "BonusDamage + BaseDamageMultiplier"}
+            ]
+          },
+          "duration": 0.6
+        }
+      ]
+    },
+    {"op": "until", "at": 0.6},
+    {"op": "graph", "action": "damage", "as": "both"},
+    {"op": "until", "at": 1.4333},
+    {"op": "graph", "action": "damage", "as": "passiveOnly"},
+    {"op": "complete"}
+  ],
+  "checks": {"both": [{"target": 6, "action": 2, "raw": 259}], "passiveOnly": [{"target": 6, "action": 3, "raw": 133}]}
+}

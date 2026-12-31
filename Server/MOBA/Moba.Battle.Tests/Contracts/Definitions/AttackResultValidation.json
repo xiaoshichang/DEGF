@@ -1,0 +1,182 @@
+{
+  "format": "contract",
+  "milestones": ["M6-15"],
+  "intent": "限定结算前后的可写变量和操作。",
+  "flow": "分别写入两个合法输出、只读基础值、读取尚未产生的结果，并在计算阶段提交伤害或增删效果。",
+  "expected": "仅结算前可以写倍率和附伤，结算后全部只读，主动技能不能使用普攻附伤字段。",
+  "initial": {
+    "seed": 100,
+    "duration": 1,
+    "heroes": [{"seat": 1, "heroId": 1010, "position": [0, 0]}, {"seat": 6, "heroId": 1001, "position": [1.5, 0]}]
+  },
+  "inputs": [
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101001,
+      "set": {},
+      "as": "beforeMultiplier",
+      "buffDefinitions": [
+        {
+          "id": 10100101,
+          "name": "结算监听",
+          "passive": true,
+          "graph": {
+            "beforeBasicAttackResultSeq": [1],
+            "nodes": [{"id": 1, "type": "Set", "output": "BaseDamageMultiplier", "expression": "BaseDamageMultiplier + 0.5"}]
+          }
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101001,
+      "set": {},
+      "as": "beforeBonus",
+      "buffDefinitions": [
+        {
+          "id": 10100101,
+          "name": "结算监听",
+          "passive": true,
+          "graph": {
+            "beforeBasicAttackResultSeq": [1],
+            "nodes": [{"id": 1, "type": "Set", "output": "BonusDamage", "expression": "BaseDamage + BonusDamage"}]
+          }
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101001,
+      "set": {},
+      "as": "baseReadonly",
+      "buffDefinitions": [
+        {
+          "id": 10100101,
+          "name": "结算监听",
+          "passive": true,
+          "graph": {"beforeBasicAttackResultSeq": [1], "nodes": [{"id": 1, "type": "Set", "output": "BaseDamage", "expression": "1"}]}
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101001,
+      "set": {},
+      "as": "lateValue",
+      "buffDefinitions": [
+        {
+          "id": 10100101,
+          "name": "结算监听",
+          "passive": true,
+          "graph": {"beforeBasicAttackResultSeq": [1], "nodes": [{"id": 1, "type": "Set", "output": "BonusDamage", "expression": "HealthLost"}]}
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101001,
+      "set": {},
+      "as": "illegalCreate",
+      "buffDefinitions": [
+        {
+          "id": 10100101,
+          "name": "结算监听",
+          "passive": true,
+          "graph": {"beforeBasicAttackResultSeq": [1], "nodes": [{"id": 1, "type": "CreateBuff", "source": "HitTarget", "buffId": 10100103}]}
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101001,
+      "set": {},
+      "as": "illegalDelete",
+      "buffDefinitions": [
+        {
+          "id": 10100101,
+          "name": "结算监听",
+          "passive": true,
+          "graph": {"beforeBasicAttackResultSeq": [1], "nodes": [{"id": 1, "type": "RemoveBuff", "source": "HitTarget", "buffId": 10100103}]}
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101001,
+      "set": {},
+      "as": "illegalDamage",
+      "buffDefinitions": [
+        {
+          "id": 10100101,
+          "name": "结算监听",
+          "passive": true,
+          "graph": {
+            "beforeBasicAttackResultSeq": [1],
+            "nodes": [{"id": 1, "type": "Damage", "damageType": "Physical", "expression": "10", "source": "HitTarget"}]
+          }
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101001,
+      "set": {},
+      "as": "afterReadonly",
+      "buffDefinitions": [
+        {
+          "id": 10100101,
+          "name": "结算监听",
+          "passive": true,
+          "graph": {"afterBasicAttackResultSeq": [1], "nodes": [{"id": 1, "type": "Set", "output": "BonusDamage", "expression": "1"}]}
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 101001,
+      "set": {},
+      "as": "afterMultiplierReadonly",
+      "buffDefinitions": [
+        {
+          "id": 10100101,
+          "name": "结算监听",
+          "passive": true,
+          "graph": {"afterBasicAttackResultSeq": [1], "nodes": [{"id": 1, "type": "Set", "output": "BaseDamageMultiplier", "expression": "1"}]}
+        }
+      ]
+    },
+    {
+      "op": "config",
+      "action": "ability",
+      "id": 100201,
+      "set": {
+        "graph": {
+          "abilityWindupEndSeq": [1],
+          "nodes": [{"id": 1, "type": "Damage", "source": "Caster", "expression": "1", "damageType": "Physical", "bonusExpression": "1"}]
+        }
+      },
+      "as": "skillBonus"
+    }
+  ],
+  "checks": {
+    "beforeMultiplier": true,
+    "beforeBonus": true,
+    "baseReadonly": false,
+    "lateValue": false,
+    "illegalCreate": false,
+    "illegalDelete": false,
+    "illegalDamage": false,
+    "afterReadonly": false,
+    "afterMultiplierReadonly": false,
+    "skillBonus": false
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "id": 10100102,
+  "name": "虎痴连拳·强化普攻",
+  "duration": 5,
+  "mergeSameSource": true,
+  "graph": {
+    "buffCreateSeq": [
+      5
+    ],
+    "buffBasicAttackRecoveryStartSeq": [
+      6
+    ],
+    "nodes": [
+      {
+        "id": 5,
+        "type": "AddAbilityOverride",
+        "x": 304,
+        "y": 24,
+        "abilityId": 101004,
+        "slot": "BasicAttack"
+      },
+      {
+        "id": 6,
+        "type": "Sequence",
+        "x": 304,
+        "y": 219,
+        "children": [
+          7,
+          8
+        ]
+      },
+      {
+        "id": 7,
+        "type": "Condition",
+        "x": 572,
+        "y": 219,
+        "expression": "IsOverride"
+      },
+      {
+        "id": 8,
+        "type": "RemoveSelf",
+        "x": 840,
+        "y": 219
+      }
+    ]
+  },
+  "presentation": {
+    "active": "Cue.Buff.EmpoweredAttack"
+  }
+}

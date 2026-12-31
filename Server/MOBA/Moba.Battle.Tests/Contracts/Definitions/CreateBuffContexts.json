@@ -6,7 +6,8 @@
   "expected": "各自保留弹道局部变量快照、命中目标和方向，各自累加 Count。共享的施法计数按创建顺序递增，第二次施法的 Buff 独立存在。",
   "initial": {"seed": 100, "duration": 1.5, "heroes": [
     {"seat": 1, "heroId": 1002, "position": [0, 0]},
-    {"seat": 6, "heroId": 1001, "position": [6, 0]}
+    {"seat": 6, "heroId": 1001, "position": [6, 0]},
+    {"seat": 10, "heroId": 1001, "position": [65, 4]}
   ]},
   "inputs": [
     {
